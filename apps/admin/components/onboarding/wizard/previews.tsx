@@ -20,6 +20,7 @@ import {
 import { generateThemeStyles } from "@frontlit/page-builder/renderer";
 import { Users } from "lucide-react";
 import { createContext, type ReactNode, useContext, useId, useMemo } from "react";
+import { LearnerIntlPreview } from "@/components/learner-intl-preview";
 import { PreviewBrowser } from "@/components/ui/codelit/onboarding-shell";
 import {
   addressPreview,
@@ -119,9 +120,11 @@ export function HomePreview({
 }) {
   return (
     <PreviewBrowser url={fullUrl}>
-      <ThemedSite themeId={data.brand.themeId}>
-        <HomeBody data={data} schoolName={schoolName} />
-      </ThemedSite>
+      <LearnerIntlPreview locale={data.locale}>
+        <ThemedSite themeId={data.brand.themeId}>
+          <HomeBody data={data} schoolName={schoolName} />
+        </ThemedSite>
+      </LearnerIntlPreview>
     </PreviewBrowser>
   );
 }
@@ -227,9 +230,11 @@ export function ProductPreview({
 }) {
   return (
     <PreviewBrowser url={fullUrl} path={offerSharePath(data)}>
-      <ThemedSite themeId={data.brand.themeId}>
-        <ProductBody data={data} schoolName={schoolName} />
-      </ThemedSite>
+      <LearnerIntlPreview locale={data.locale}>
+        <ThemedSite themeId={data.brand.themeId}>
+          <ProductBody data={data} schoolName={schoolName} />
+        </ThemedSite>
+      </LearnerIntlPreview>
     </PreviewBrowser>
   );
 }
