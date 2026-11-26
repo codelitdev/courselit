@@ -1,1 +1,106 @@
-{}
+{
+  "shellTitle": "Cuenta",
+  "tabs": {
+    "label": "Secciones de la cuenta",
+    "profile": "Perfil",
+    "notifications": "Notificaciones",
+    "purchases": "Compras"
+  },
+  "profile": {
+    "loading": "Cargando cuenta…",
+    "eyebrow": "Cuenta de estudiante",
+    "title": "Cuenta",
+    "subtitle": "Administra la información de perfil que ven otros estudiantes.",
+    "photoEyebrow": "Foto de perfil",
+    "photoTitle": "Tu foto de perfil",
+    "photoBody": "Tu foto pública, visible para otros estudiantes.",
+    "photoDialogTitle": "Seleccionar foto de perfil",
+    "changePhoto": "Cambiar foto",
+    "removePhoto": "Quitar foto",
+    "photoHint": "JPG, PNG o WebP. Máximo {size} MB.",
+    "photoNameRequired": "Escribe tu nombre antes de cambiar tu foto.",
+    "photoSelectUploaded": "Selecciona una imagen subida.",
+    "photoUpdateError": "No se pudo actualizar tu foto.",
+    "detailsEyebrow": "Datos",
+    "detailsTitle": "Tu perfil de estudiante",
+    "detailsBody": "Actualiza la información personal que aparece en tu cuenta de estudiante.",
+    "email": "Correo electrónico",
+    "name": "Nombre",
+    "bio": "Biografía",
+    "bioPlaceholder": "Una breve biografía sobre ti…",
+    "saving": "Guardando…",
+    "saveChanges": "Guardar cambios",
+    "saved": "Perfil actualizado.",
+    "nameRequired": "Escribe tu nombre.",
+    "nameUpdateError": "No se pudo actualizar tu nombre.",
+    "emailEyebrow": "Correo electrónico",
+    "emailTitle": "Preferencias de correo",
+    "newsletter": "Boletín y correos de marketing",
+    "newsletterNote": "Los códigos de inicio de sesión y los recibos te llegan igualmente.",
+    "emailNameRequired": "Escribe tu nombre antes de cambiar tus preferencias de correo.",
+    "emailUpdateError": "No se pudieron actualizar tus preferencias de correo.",
+    "sessionEyebrow": "Sesión",
+    "sessionTitle": "Mantén el control",
+    "sessionBody": "Cierra esta sesión de estudiante cuando termines.",
+    "signingOut": "Cerrando sesión…",
+    "logOut": "Cerrar sesión"
+  },
+  "profilePhotoUpload": {
+    "tooLarge": "Elige una foto de menos de {size} MB.",
+    "unsupportedType": "Elige una imagen PNG, JPEG o WebP.",
+    "authorizeError": "No se pudo autorizar la subida de esta foto de perfil.",
+    "registerError": "No se pudo guardar la foto de perfil.",
+    "defaultAlt": "Foto de perfil"
+  },
+  "notifications": {
+    "loading": "Cargando la configuración de notificaciones…",
+    "title": "Notificaciones",
+    "subtitle": "Elige cómo recibes las notificaciones de cada actividad.",
+    "general": "General",
+    "loadingPreferences": "Cargando preferencias…",
+    "activity": "Actividad",
+    "channelApp": "App",
+    "channelEmail": "Correo",
+    "switchLabel": "{channel}: {activity}",
+    "loadError": "No se pudo cargar la configuración de notificaciones.",
+    "saveError": "No se pudo guardar la configuración de notificaciones.",
+    "types": {
+      "communityPostCreated": "Nueva publicación en un espacio",
+      "communityPostLiked": "Me gusta en una publicación",
+      "communityComment": "Nuevo comentario en un espacio",
+      "communityCommentLiked": "Me gusta en un comentario",
+      "communityReply": "Nueva respuesta en un espacio",
+      "communityReplyLiked": "Me gusta en una respuesta",
+      "communityMembershipGranted": "Acceso a la comunidad concedido"
+    }
+  },
+  "purchases": {
+    "title": "Compras",
+    "subtitle": "Todo lo que has comprado en esta escuela, con los números de pedido para tus registros.",
+    "loading": "Cargando compras…",
+    "loadError": "No se pudieron cargar tus compras.",
+    "emptyTitle": "Todavía no hay compras",
+    "emptyBody": "Aquí aparecerán los productos y las comunidades que compres.",
+    "browseProducts": "Explorar productos",
+    "listLabel": "Tus compras",
+    "planLine": "{plan} · {kind}",
+    "dateAndOrder": "{date} · Pedido {orderId}",
+    "refundedAmount": "{amount} reembolsado",
+    "partlyRefunded": "Reembolso parcial",
+    "goToCommunity": "Ir a la comunidad",
+    "openDownload": "Abrir descarga",
+    "openCourse": "Abrir curso",
+    "planKinds": {
+      "free": "Gratis",
+      "oneTime": "Pago único",
+      "subscription": "Suscripción",
+      "installment": "Cuotas"
+    },
+    "statuses": {
+      "paid": "Pagado",
+      "refunded": "Reembolsado",
+      "disputed": "En disputa",
+      "failed": "Fallido"
+    }
+  }
+}

@@ -1,1 +1,106 @@
-{}
+{
+  "shellTitle": "Compte",
+  "tabs": {
+    "label": "Sections du compte",
+    "profile": "Profil",
+    "notifications": "Notifications",
+    "purchases": "Achats"
+  },
+  "profile": {
+    "loading": "Chargement du compte…",
+    "eyebrow": "Compte apprenant",
+    "title": "Compte",
+    "subtitle": "Gérez les informations de profil visibles par les autres apprenants.",
+    "photoEyebrow": "Photo de profil",
+    "photoTitle": "Votre photo de profil",
+    "photoBody": "Votre photo publique, visible par les autres apprenants.",
+    "photoDialogTitle": "Choisir une photo de profil",
+    "changePhoto": "Changer de photo",
+    "removePhoto": "Supprimer la photo",
+    "photoHint": "JPG, PNG ou WebP. {size} Mo maximum.",
+    "photoNameRequired": "Saisissez votre nom avant de changer de photo.",
+    "photoSelectUploaded": "Choisissez une image importée.",
+    "photoUpdateError": "Impossible de mettre à jour votre photo.",
+    "detailsEyebrow": "Informations",
+    "detailsTitle": "Votre profil d’apprenant",
+    "detailsBody": "Mettez à jour les informations personnelles affichées dans votre compte.",
+    "email": "E-mail",
+    "name": "Nom",
+    "bio": "Biographie",
+    "bioPlaceholder": "Quelques mots sur vous…",
+    "saving": "Enregistrement…",
+    "saveChanges": "Enregistrer les modifications",
+    "saved": "Profil mis à jour.",
+    "nameRequired": "Saisissez votre nom.",
+    "nameUpdateError": "Impossible de mettre à jour votre nom.",
+    "emailEyebrow": "E-mail",
+    "emailTitle": "Préférences e-mail",
+    "newsletter": "Newsletter et e-mails marketing",
+    "newsletterNote": "Les codes de connexion et les reçus vous sont envoyés dans tous les cas.",
+    "emailNameRequired": "Saisissez votre nom avant de modifier vos préférences e-mail.",
+    "emailUpdateError": "Impossible de mettre à jour vos préférences e-mail.",
+    "sessionEyebrow": "Session",
+    "sessionTitle": "Gardez le contrôle",
+    "sessionBody": "Déconnectez-vous de cette session lorsque vous avez terminé.",
+    "signingOut": "Déconnexion…",
+    "logOut": "Se déconnecter"
+  },
+  "profilePhotoUpload": {
+    "tooLarge": "Choisissez une photo de moins de {size} Mo.",
+    "unsupportedType": "Choisissez une image PNG, JPEG ou WebP.",
+    "authorizeError": "Impossible d’autoriser l’import de cette photo de profil.",
+    "registerError": "Impossible d’enregistrer la photo de profil.",
+    "defaultAlt": "Photo de profil"
+  },
+  "notifications": {
+    "loading": "Chargement des paramètres de notification…",
+    "title": "Notifications",
+    "subtitle": "Choisissez comment recevoir les notifications pour chaque activité.",
+    "general": "Général",
+    "loadingPreferences": "Chargement des préférences…",
+    "activity": "Activité",
+    "channelApp": "Application",
+    "channelEmail": "E-mail",
+    "switchLabel": "{channel} : {activity}",
+    "loadError": "Impossible de charger les paramètres de notification.",
+    "saveError": "Impossible d’enregistrer le paramètre de notification.",
+    "types": {
+      "communityPostCreated": "Nouvelle publication dans un espace",
+      "communityPostLiked": "J’aime sur une publication",
+      "communityComment": "Nouveau commentaire dans un espace",
+      "communityCommentLiked": "J’aime sur un commentaire",
+      "communityReply": "Nouvelle réponse dans un espace",
+      "communityReplyLiked": "J’aime sur une réponse",
+      "communityMembershipGranted": "Accès à la communauté accordé"
+    }
+  },
+  "purchases": {
+    "title": "Achats",
+    "subtitle": "Tout ce que vous avez acheté auprès de cette école, avec les numéros de commande pour vos dossiers.",
+    "loading": "Chargement des achats…",
+    "loadError": "Impossible de charger vos achats.",
+    "emptyTitle": "Aucun achat pour l’instant",
+    "emptyBody": "Les produits et les communautés que vous achetez apparaîtront ici.",
+    "browseProducts": "Parcourir les produits",
+    "listLabel": "Vos achats",
+    "planLine": "{plan} · {kind}",
+    "dateAndOrder": "{date} · Commande {orderId}",
+    "refundedAmount": "{amount} remboursé",
+    "partlyRefunded": "Partiellement remboursé",
+    "goToCommunity": "Aller à la communauté",
+    "openDownload": "Ouvrir le téléchargement",
+    "openCourse": "Ouvrir le cours",
+    "planKinds": {
+      "free": "Gratuit",
+      "oneTime": "Paiement unique",
+      "subscription": "Abonnement",
+      "installment": "Paiement en plusieurs fois"
+    },
+    "statuses": {
+      "paid": "Payé",
+      "refunded": "Remboursé",
+      "disputed": "Contesté",
+      "failed": "Échoué"
+    }
+  }
+}

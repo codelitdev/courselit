@@ -4,8 +4,10 @@ import { LEARNER_AVATAR_MAX_BYTES, LEARNER_AVATAR_MIME_TYPES } from "@courselit/
 import { ImageUploadDialog, type SelectedImage } from "@frontlit/media-uploader";
 import { Camera, LogOut, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import { LearnerAccountTabs } from "@/components/account/learner-account-tabs";
+import { useMediaUploaderLabels } from "@/components/frontlit-labels";
 import {
   requestJson,
   useLearnerSession,
@@ -48,6 +50,8 @@ function initialsFor(profile: LearnerProfile, email: string) {
 }
 
 export default function AccountPage() {
+  const t = useTranslations("account");
+  const mediaUploaderLabels = useMediaUploaderLabels();
   const { learner, checking } = useLearnerSession("/dashboard/account/profile");
   const [signingOut, setSigningOut] = useState(false);
   const [name, setName] = useState("");
@@ -92,7 +96,7 @@ export default function AccountPage() {
   ) {
     const nextName = name.trim();
     if (!nextName) {
-      setPhotoError("Enter your name before changing your photo.");
+      setPhotoError(t("profile.photoNameRequired"));
       setAvatarMediaId(previous.avatarMediaId);
       setAvatarSrc(previous.image);
       return;
@@ -118,7 +122,7 @@ export default function AccountPage() {
       setAvatarMediaId(previous.avatarMediaId);
       setAvatarSrc(previous.image);
       setPhotoError(
-        error instanceof Error ? error.message : "Unable to update your photo.",
+        error instanceof Error ? error.message : t("profile.photoUpdateError"),
       );
     } finally {
       setSavingPhoto(false);
@@ -127,7 +131,7 @@ export default function AccountPage() {
 
   async function selectPhoto(selected: SelectedImage<LearnerAvatarMedia>) {
     if (!selected.media) {
-      setPhotoError("Select an uploaded image.");
+      setPhotoError(t("profile.photoSelectUploaded"));
       return;
     }
     const previous = { avatarMediaId, image: avatarSrc };
@@ -142,7 +146,7 @@ export default function AccountPage() {
     event.preventDefault();
     const nextName = name.trim();
     if (!nextName) {
-      setNameError("Enter your name.");
+      setNameError(t("profile.nameRequired"));
       setProfileSaved(false);
       return;
     }
@@ -168,7 +172,7 @@ export default function AccountPage() {
       setProfileSaved(true);
     } catch (error) {
       setNameError(
-        error instanceof Error ? error.message : "Unable to update your name.",
+        error instanceof Error ? error.message : t("profile.nameUpdateError"),
       );
     } finally {
       setSavingName(false);
@@ -178,7 +182,7 @@ export default function AccountPage() {
   async function saveEmailPreference(next: boolean) {
     const nextName = (profile?.name ?? name).trim();
     if (!nextName) {
-      setEmailPreferenceError("Enter your name before changing email preferences.");
+      setEmailPreferenceError(t("profile.emailNameRequired"));
       return;
     }
 
@@ -199,9 +203,7 @@ export default function AccountPage() {
     } catch (error) {
       setEmailUpdatesEnabled(!next);
       setEmailPreferenceError(
-        error instanceof Error
-          ? error.message
-          : "Unable to update your email preferences.",
+        error instanceof Error ? error.message : t("profile.emailUpdateError"),
       );
     } finally {
       setSavingEmailPreference(false);
@@ -216,9 +218,9 @@ export default function AccountPage() {
 
   if (checking) {
     return (
-      <LearnerShell user={null} loading headerTitle="Account">
+      <LearnerShell user={null} loading headerTitle={t("shellTitle")}>
         <main className="flex min-h-[400px] items-center justify-center p-6">
-          <CourseLitLoading label="Loading account…" />
+          <CourseLitLoading label={t("profile.loading")} />
         </main>
       </LearnerShell>
     );
@@ -240,13 +242,13 @@ export default function AccountPage() {
     currentProfile.bio !== bio;
 
   return (
-    <LearnerShell user={{ ...learner, ...currentProfile }} headerTitle="Account">
+    <LearnerShell user={{ ...learner, ...currentProfile }} headerTitle={t("shellTitle")}>
       <main className="grid gap-7">
         <header>
-          <LearnerText2 className="text-muted-foreground">Learner account</LearnerText2>
-          <LearnerHeader1>Account</LearnerHeader1>
+          <LearnerText2 className="text-muted-foreground">{t("profile.eyebrow")}</LearnerText2>
+          <LearnerHeader1>{t("profile.title")}</LearnerHeader1>
           <LearnerText2 className="mt-2 text-muted-foreground">
-            Manage the profile information shown to other learners.
+            {t("profile.subtitle")}
           </LearnerText2>
         </header>
         <LearnerAccountTabs />
@@ -256,13 +258,13 @@ export default function AccountPage() {
             <PageCardContent className="grid justify-items-center gap-5 text-center">
               <div>
                 <LearnerText2 className="text-muted-foreground">
-                  Display picture
+                  {t("profile.photoEyebrow")}
                 </LearnerText2>
                 <LearnerHeader2 id="display-picture-title">
-                  Your profile photo
+                  {t("profile.photoTitle")}
                 </LearnerHeader2>
                 <LearnerText2 className="mt-2 text-muted-foreground">
-                  Your public photo visible to other learners.
+                  {t("profile.photoBody")}
                 </LearnerText2>
               </div>
               <LearnerAvatar className="size-28">
@@ -275,7 +277,8 @@ export default function AccountPage() {
                 {...mediaAdapters}
                 open={photoDialogOpen}
                 onOpenChange={setPhotoDialogOpen}
-                title="Select profile photo"
+                title={t("profile.photoDialogTitle")}
+                labels={mediaUploaderLabels}
                 allowExistingMedia={false}
                 acceptedTypes={PROFILE_PHOTO_ACCEPTED_TYPES}
                 maxUploadBytes={LEARNER_AVATAR_MAX_BYTES}
@@ -290,11 +293,11 @@ export default function AccountPage() {
                   onClick={() => setPhotoError(null)}
                 >
                   <Camera />
-                  {savingPhoto ? "Saving…" : "Change photo"}
+                  {savingPhoto ? t("profile.saving") : t("profile.changePhoto")}
                 </Button>
               </ImageUploadDialog>
               <LearnerText2 className="text-xs text-muted-foreground">
-                JPG, PNG or WebP. Max 2MB.
+                {t("profile.photoHint", { size: LEARNER_AVATAR_MAX_BYTES / (1024 * 1024) })}
               </LearnerText2>
               {avatarSrc ? (
                 <Button
@@ -309,7 +312,7 @@ export default function AccountPage() {
                   }}
                 >
                   <Trash2 />
-                  Remove photo
+                  {t("profile.removePhoto")}
                 </Button>
               ) : null}
               {photoError ? (
@@ -321,10 +324,12 @@ export default function AccountPage() {
           <PageCard aria-labelledby="profile-title">
             <PageCardContent className="grid gap-5">
               <div>
-                <LearnerText2 className="text-muted-foreground">Details</LearnerText2>
-                <LearnerHeader2 id="profile-title">Your learner profile</LearnerHeader2>
+                <LearnerText2 className="text-muted-foreground">
+                  {t("profile.detailsEyebrow")}
+                </LearnerText2>
+                <LearnerHeader2 id="profile-title">{t("profile.detailsTitle")}</LearnerHeader2>
                 <LearnerText2 className="mt-2 text-muted-foreground">
-                  Update the personal information shown in your learner account.
+                  {t("profile.detailsBody")}
                 </LearnerText2>
               </div>
               <form
@@ -332,11 +337,11 @@ export default function AccountPage() {
                 onSubmit={(event) => void saveProfile(event)}
               >
                 <LearnerLabel>
-                  Email
+                  {t("profile.email")}
                   <LearnerInput readOnly value={learner.email} />
                 </LearnerLabel>
                 <LearnerLabel>
-                  Name
+                  {t("profile.name")}
                   <LearnerInput
                     value={name}
                     onChange={(event) => {
@@ -349,10 +354,10 @@ export default function AccountPage() {
                   />
                 </LearnerLabel>
                 <LearnerLabel>
-                  Bio
+                  {t("profile.bio")}
                   <LearnerTextarea
                     rows={4}
-                    placeholder="A brief bio about yourself…"
+                    placeholder={t("profile.bioPlaceholder")}
                     value={bio}
                     onChange={(event) => {
                       setBio(event.target.value);
@@ -364,11 +369,11 @@ export default function AccountPage() {
                 </LearnerLabel>
                 <div className="flex flex-wrap items-center gap-3">
                   <Button type="submit" disabled={savingName || !hasChanges}>
-                    {savingName ? "Saving…" : "Save changes"}
+                    {savingName ? t("profile.saving") : t("profile.saveChanges")}
                   </Button>
                   {profileSaved ? (
                     <LearnerText2 className="text-muted-foreground">
-                      Profile updated.
+                      {t("profile.saved")}
                     </LearnerText2>
                   ) : null}
                   {nameError ? (
@@ -385,18 +390,20 @@ export default function AccountPage() {
         <PageCard aria-labelledby="email-preferences-title">
           <PageCardContent className="grid gap-5">
             <div>
-              <LearnerText2 className="text-muted-foreground">Email</LearnerText2>
+              <LearnerText2 className="text-muted-foreground">
+                {t("profile.emailEyebrow")}
+              </LearnerText2>
               <LearnerHeader2 id="email-preferences-title">
-                Email preferences
+                {t("profile.emailTitle")}
               </LearnerHeader2>
             </div>
             <div className="flex items-center justify-between gap-4">
               <div className="grid gap-1">
                 <LearnerLabel htmlFor="email-updates-enabled">
-                  Newsletter and marketing emails
+                  {t("profile.newsletter")}
                 </LearnerLabel>
                 <LearnerText2 className="text-muted-foreground">
-                  Sign-in codes and receipts arrive either way.
+                  {t("profile.newsletterNote")}
                 </LearnerText2>
               </div>
               <LearnerSwitch
@@ -417,12 +424,14 @@ export default function AccountPage() {
         <PageCard aria-labelledby="account-actions-title">
           <PageCardContent className="grid gap-5">
             <div>
-              <LearnerText2 className="text-muted-foreground">Session</LearnerText2>
+              <LearnerText2 className="text-muted-foreground">
+                {t("profile.sessionEyebrow")}
+              </LearnerText2>
               <LearnerHeader2 id="account-actions-title">
-                Stay in control
+                {t("profile.sessionTitle")}
               </LearnerHeader2>
               <LearnerText2 className="mt-2 text-muted-foreground">
-                Sign out of this learner session when you are finished.
+                {t("profile.sessionBody")}
               </LearnerText2>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -433,7 +442,7 @@ export default function AccountPage() {
                 onClick={() => void signOut()}
               >
                 <LogOut />
-                {signingOut ? "Signing out…" : "Log out"}
+                {signingOut ? t("profile.signingOut") : t("profile.logOut")}
               </Button>
             </div>
           </PageCardContent>

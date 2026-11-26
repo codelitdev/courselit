@@ -5,6 +5,7 @@ import { type TextEditorContent, TextRenderer } from "@frontlit/text-editor";
 import { FileText, Megaphone, MessagesSquare, Pin, Reply, SmilePlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useFormatter, useTranslations } from "use-intl";
 import { z } from "zod";
 import { useLearnerSession } from "@/components/communities/learner-community";
 import { LearnerCommunityMembershipBar } from "@/components/communities/learner-community-membership";
@@ -15,6 +16,7 @@ import {
 } from "@/components/communities/learner-youtube-picker";
 import { LearnerPostComposerDialog } from "@/components/communities/learner-post-composer-dialog";
 import { CourseLitLoading, CourseLitLoadingIcon } from "@/components/course-lit-loader";
+import { useTextEditorLabels } from "@/components/frontlit-labels";
 import {
   LearnerButton as Button,
   LearnerAvatar,
@@ -39,6 +41,7 @@ import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 import { LearnerSpacePost } from "@/components/communities/learner-community";
 
 const FEED_PAGE_SIZE = 20;
+const MAX_POST_ATTACHMENTS = 10;
 const REACTION_EMOJIS = ["👍", "❤️", "😄", "🎉", "😢", "😮"] as const;
 
 const mediaRefSchema = z.object({
@@ -185,23 +188,19 @@ function initials(name: string) {
     .toUpperCase();
 }
 
-function formatPostDate(value?: string) {
-  if (!value) return "";
+function parseDate(value?: string | null): Date | null {
+  if (!value) return null;
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(date);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function PostAuthor({ post }: { post: FeedPost }) {
-  const name = post.author?.name || post.author?.email || "Learner";
+  const t = useTranslations("dashboard.feed");
+  const name = post.author?.name || post.author?.email || t("learnerFallbackName");
   return (
     <LearnerAvatar className="size-12">
       {post.author?.imageUrl ? (
-        <LearnerAvatarImage src={post.author.imageUrl} alt={`${name}'s profile`} />
+        <LearnerAvatarImage src={post.author.imageUrl} alt={t("authorPhotoAlt", { name })} />
       ) : null}
       <LearnerAvatarFallback>{initials(name)}</LearnerAvatarFallback>
     </LearnerAvatar>
@@ -210,12 +209,14 @@ function PostAuthor({ post }: { post: FeedPost }) {
 
 function PostContent({ value, className }: { value: string; className?: string }) {
   const theme = useSchoolThemeStyle();
+  const labels = useTextEditorLabels();
   const richText = parseContent(value);
   if (richText) {
     return (
       <TextRenderer
         json={richText}
         theme={theme}
+        labels={labels}
         className={`text-base leading-7 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg ${className ?? ""}`}
       />
     );
@@ -298,10 +299,11 @@ function ReactionsBar({
   onReact: (emoji: string) => void;
   onReply: () => void;
 }) {
+  const t = useTranslations("dashboard.feed");
   return (
     <fieldset
       className="m-0 flex flex-wrap items-center gap-2 border-0 p-0"
-      aria-label={`${reactionCount(reactions)} reactions`}
+      aria-label={t("reactions", { count: reactionCount(reactions) })}
     >
       {reactions
         .filter((reaction) => reaction.count > 0)
@@ -331,7 +333,7 @@ function ReactionsBar({
           event.stopPropagation();
           onReply();
         }}
-        aria-label="Reply to post"
+        aria-label={t("replyToPost")}
       >
         <Reply className="size-5" aria-hidden="true" />
         <span>{commentsCount}</span>
@@ -353,11 +355,24 @@ function FeedPostCard({
   onOpen: () => void;
   onReply: () => void;
 }) {
+  const t = useTranslations("dashboard.feed");
+  const format = useFormatter();
   const postSpace = post.space ?? space;
-  const authorName = post.author?.name || post.author?.email || "Learner";
-  const date = formatPostDate(post.createdAt ?? post.updatedAt);
-  const edited = editedNote(post.editedAt);
-  const spaceName = postSpace?.name ?? post.category ?? "Space";
+  const authorName = post.author?.name || post.author?.email || t("learnerFallbackName");
+  const postedAt = parseDate(post.createdAt ?? post.updatedAt);
+  const date = postedAt
+    ? format.dateTime(postedAt, { month: "short", day: "numeric", year: "numeric" })
+    : "";
+  const editedAt = editedNote(post.editedAt) ? parseDate(post.editedAt) : null;
+  const edited = editedAt
+    ? {
+        label: t("edited"),
+        title: t("editedAt", {
+          date: format.dateTime(editedAt, { dateStyle: "medium", timeStyle: "short" }),
+        }),
+      }
+    : null;
+  const spaceName = postSpace?.name ?? post.category ?? t("spaceFallbackName");
 
   return (
     <LearnerCard
@@ -389,7 +404,7 @@ function FeedPostCard({
             </LearnerText2>
           </div>
           {post.pinned ? (
-            <Pin className="size-5 shrink-0" aria-label="Pinned post" />
+            <Pin className="size-5 shrink-0" aria-label={t("pinnedPost")} />
           ) : null}
         </div>
         <div className="grid gap-7">
@@ -411,6 +426,7 @@ function FeedPostCard({
 }
 
 function FeedComposer({ onOpen }: { onOpen: () => void }) {
+  const t = useTranslations("dashboard.feed");
   return (
     <LearnerCard
       className="cursor-pointer"
@@ -425,19 +441,20 @@ function FeedComposer({ onOpen }: { onOpen: () => void }) {
       }}
     >
       <LearnerCardContent>
-        <LearnerText2 className="text-muted-foreground">Write something…</LearnerText2>
+        <LearnerText2 className="text-muted-foreground">{t("writeSomething")}</LearnerText2>
       </LearnerCardContent>
     </LearnerCard>
   );
 }
 
 function FeedAnnouncement({ banner }: { banner: string }) {
+  const t = useTranslations("dashboard.feed");
   if (!contentHasText(banner)) return null;
 
   return (
     <LearnerCard
       role="note"
-      aria-label="Welcome banner"
+      aria-label={t("welcomeBanner")}
       className="border-primary/30 bg-primary/5"
     >
       <LearnerCardContent className="flex items-start gap-3">
@@ -465,6 +482,7 @@ export function LearnerFeed({
   onEmbeddedPostIdChange?: (postId: string | null) => void;
 }) {
   const router = useRouter();
+  const t = useTranslations("dashboard.feed");
   const requestedSpaceId = spaceId ?? null;
   const currentPath = requestedSpaceId
     ? `/dashboard/s/${encodeURIComponent(requestedSpaceId)}`
@@ -523,7 +541,7 @@ export function LearnerFeed({
     void requestJson<{ items: unknown[] }>("/api/v1/learner/spaces")
       .then((body) => {
         const parsed = z.array(spaceSchema).safeParse(body.items);
-        if (!parsed.success) throw new Error("Unable to load your spaces.");
+        if (!parsed.success) throw new Error(t("loadSpacesError"));
         if (!active) return;
         setSpaces(parsed.data);
         const validSpaceId = parsed.data.some((space) => space.id === requestedSpaceId)
@@ -535,7 +553,7 @@ export function LearnerFeed({
       .then((body) => {
         if (!active || !body) return;
         const parsed = feedResponseSchema.safeParse(body);
-        if (!parsed.success) throw new Error("Unable to load your feed.");
+        if (!parsed.success) throw new Error(t("loadFeedError"));
         setPosts(parsed.data.items);
         setBanner(parsed.data.banner);
         setNextCursor(parsed.data.nextCursor);
@@ -543,7 +561,7 @@ export function LearnerFeed({
       .catch((caught) => {
         if (active) {
           setError(
-            caught instanceof Error ? caught.message : "Unable to load your feed.",
+            caught instanceof Error ? caught.message : t("loadFeedError"),
           );
         }
       })
@@ -553,7 +571,7 @@ export function LearnerFeed({
     return () => {
       active = false;
     };
-  }, [feedRevision, requestedSpaceId, router]);
+  }, [feedRevision, requestedSpaceId, router, t]);
 
   useEffect(() => {
     if (!composeOpen && postableSpaces.length > 0) {
@@ -581,12 +599,12 @@ export function LearnerFeed({
         learnerFeedPath(selectedSpaceId, nextCursor),
       );
       const parsed = feedResponseSchema.safeParse(body);
-      if (!parsed.success) throw new Error("Unable to load more posts.");
+      if (!parsed.success) throw new Error(t("loadMoreError"));
       setPosts((current) => [...current, ...parsed.data.items]);
       setBanner(parsed.data.banner);
       setNextCursor(parsed.data.nextCursor);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to load more posts.");
+      setError(caught instanceof Error ? caught.message : t("loadMoreError"));
     } finally {
       setLoadingMore(false);
     }
@@ -618,7 +636,7 @@ export function LearnerFeed({
       );
     } catch (caught) {
       toast.error(
-        caught instanceof Error ? caught.message : "Unable to react to this post.",
+        caught instanceof Error ? caught.message : t("reactError"),
       );
     }
   }
@@ -652,10 +670,10 @@ export function LearnerFeed({
       setPostGifs([]);
       setPostVideos([]);
       setComposeOpen(false);
-      toast.success("Post published.");
+      toast.success(t("postPublished"));
     } catch (caught) {
       toast.error(
-        caught instanceof Error ? caught.message : "Unable to publish the post.",
+        caught instanceof Error ? caught.message : t("publishError"),
       );
     } finally {
       setPublishing(false);
@@ -664,15 +682,15 @@ export function LearnerFeed({
 
   function selectPostMedia(selected: SelectedMedia<LearnerCommunityMedia>) {
     if (!selected.media) {
-      toast.error("Select a media item or upload the file first.");
+      toast.error(t("selectMediaFirst"));
       return;
     }
     const next = [
       ...postMediaRef.current.filter((media) => media.id !== selected.media?.id),
       selected.media,
     ];
-    if (next.length > 10) {
-      toast.error("A post can contain up to 10 attachments.");
+    if (next.length > MAX_POST_ATTACHMENTS) {
+      toast.error(t("attachmentLimit", { max: MAX_POST_ATTACHMENTS }));
       return;
     }
     postMediaRef.current = next;
@@ -735,9 +753,9 @@ export function LearnerFeed({
       ) : null}
 
       {loading ? (
-        <CourseLitLoading label="Loading feed…" className="min-h-64" />
+        <CourseLitLoading label={t("loading")} className="min-h-64" />
       ) : (
-        <section className="grid gap-6" aria-label="Feed">
+        <section className="grid gap-6" aria-label={t("feedLabel")}>
           {posts.length === 0 ? (
             <LearnerCard>
               <LearnerCardContent className="grid justify-items-start gap-4">
@@ -746,17 +764,17 @@ export function LearnerFeed({
                   aria-hidden="true"
                 />
                 <LearnerHeader2>
-                  {selectedSpace ? "No posts in this space yet" : "No posts yet"}
+                  {selectedSpace ? t("emptySpaceTitle") : t("emptyTitle")}
                 </LearnerHeader2>
                 <LearnerText2 className="text-muted-foreground">
                   {selectedSpace
-                    ? "Be the first member to start a conversation."
+                    ? t("emptySpaceBody")
                     : spaces.length
-                      ? "Posts from your accessible spaces will appear here."
-                      : "You do not have access to any spaces yet."}
+                      ? t("emptyBody")
+                      : t("noSpacesBody")}
                 </LearnerText2>
                 {!spaces.length ? (
-                  <LearnerLink href="/join">Browse spaces</LearnerLink>
+                  <LearnerLink href="/join">{t("browseSpaces")}</LearnerLink>
                 ) : null}
               </LearnerCardContent>
             </LearnerCard>
@@ -778,13 +796,13 @@ export function LearnerFeed({
               variant="outline"
               className="justify-self-center"
               disabled={loadingMore}
-              aria-label={loadingMore ? "Loading posts" : "Load more posts"}
+              aria-label={loadingMore ? t("loadingPosts") : t("loadMorePosts")}
               onClick={() => void loadMore()}
             >
               {loadingMore ? (
                 <CourseLitLoadingIcon size={14} />
               ) : (
-                "Load more posts"
+                t("loadMorePosts")
               )}
             </Button>
           ) : null}
@@ -804,10 +822,10 @@ export function LearnerFeed({
             setPostVideos([]);
           }
         }}
-        learnerName={learner?.name || learner?.email || "Learner"}
+        learnerName={learner?.name || learner?.email || t("learnerFallbackName")}
         destinations={postableSpaces}
         destinationId={composeSpaceId}
-        destinationLabel="Select a space"
+        destinationLabel={t("selectSpace")}
         destinationLocked={Boolean(requestedSpaceId)}
         onDestinationChange={setComposeSpaceId}
         title={title}

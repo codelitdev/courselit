@@ -47,14 +47,10 @@ function mediaFromApi(item: ProfileMediaDto): LearnerAvatarMedia {
   };
 }
 
-const REASON_MESSAGES: Record<string, string> = {
-  file_too_large: `Choose a photo under ${LEARNER_AVATAR_MAX_BYTES / (1024 * 1024)} MB.`,
-  unsupported_avatar_type: "Choose a PNG, JPEG or WebP image.",
-};
-
 async function throwResponseError(
   response: Response,
   fallback: string,
+  reasonMessages: Record<string, string>,
   t: UploadMessagesTranslator,
 ): Promise<void> {
   if (response.ok) return;
@@ -64,13 +60,25 @@ async function throwResponseError(
   } | null;
   const reason = typeof body?.details?.reason === "string" ? body.details.reason : "";
   throw new Error(
-    REASON_MESSAGES[reason] ??
-      learnerUploadErrorMessage(response.status, reason, fallback, t),
+    reasonMessages[reason] ?? learnerUploadErrorMessage(response.status, reason, fallback, t),
   );
 }
 
 export function useLearnerProfileMediaUploader(): MediaUploaderAdapters<LearnerAvatarMedia> {
-  const t = useTranslations("editor");
+  const uploadT = useTranslations("editor");
+  const t = useTranslations("account.profilePhotoUpload");
+  const text = useMemo(
+    () => ({
+      reasons: {
+        file_too_large: t("tooLarge", { size: LEARNER_AVATAR_MAX_BYTES / (1024 * 1024) }),
+        unsupported_avatar_type: t("unsupportedType"),
+      } as Record<string, string>,
+      authorizeError: t("authorizeError"),
+      registerError: t("registerError"),
+      defaultAlt: t("defaultAlt"),
+    }),
+    [t],
+  );
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const uploadMedia = useCallback(
@@ -93,15 +101,16 @@ export function useLearnerProfileMediaUploader(): MediaUploaderAdapters<LearnerA
         );
         await throwResponseError(
           authorizationResponse,
-          "Unable to authorize this profile photo upload.",
-          t,
+          text.authorizeError,
+          text.reasons,
+          uploadT,
         );
         const authorization =
           (await authorizationResponse.json()) as MediaUploadAuthorization;
         const uploadId = await uploadAuthorizedMedia(file, authorization, {
           accessPolicy: "public",
           onProgress: setUploadProgress,
-          t,
+          t: uploadT,
         });
         const finalizedResponse = await fetch("/api/v1/learner/profile-media", {
           method: "POST",
@@ -109,21 +118,17 @@ export function useLearnerProfileMediaUploader(): MediaUploaderAdapters<LearnerA
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             uploadId,
-            altText: (meta.alt ?? "Profile photo").slice(0, 1_000),
+            altText: (meta.alt ?? text.defaultAlt).slice(0, 1_000),
             caption: (meta.title ?? "").slice(0, 2_000),
           }),
         });
-        await throwResponseError(
-          finalizedResponse,
-          "Unable to register the profile photo.",
-          t,
-        );
+        await throwResponseError(finalizedResponse, text.registerError, text.reasons, uploadT);
         return mediaFromApi((await finalizedResponse.json()) as ProfileMediaDto);
       } finally {
         setIsUploading(false);
       }
     },
-    [t],
+    [text, uploadT],
   );
 
   return useMemo(

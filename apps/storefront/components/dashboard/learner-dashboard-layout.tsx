@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { useTranslations } from "use-intl";
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import { useLearnerSession } from "@/components/communities/learner-community";
 import { LearnerShell } from "@/components/layout/learner-shell";
@@ -34,16 +35,17 @@ function LearnerDashboardContent({
   nextPath: string;
   children: React.ReactNode;
 }) {
+  const t = useTranslations("dashboard");
   const { learner, checking } = useLearnerSession(nextPath);
 
   return (
     <LearnerShell
       user={learner}
       loading={checking}
-      headerTitle={isProducts ? "Products" : "Feed"}
+      headerTitle={isProducts ? t("layout.products") : t("layout.feed")}
     >
       <main className="grid gap-7">
-        {checking ? <CourseLitLoading label="Loading your content…" /> : null}
+        {checking ? <CourseLitLoading label={t("layout.loading")} /> : null}
         {!checking && learner ? children : null}
       </main>
     </LearnerShell>

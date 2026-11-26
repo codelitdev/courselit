@@ -1,1 +1,106 @@
-{}
+{
+  "shellTitle": "Konto",
+  "tabs": {
+    "label": "Kontobereiche",
+    "profile": "Profil",
+    "notifications": "Benachrichtigungen",
+    "purchases": "Käufe"
+  },
+  "profile": {
+    "loading": "Konto wird geladen…",
+    "eyebrow": "Teilnehmerkonto",
+    "title": "Konto",
+    "subtitle": "Verwalte die Profilangaben, die andere Teilnehmende sehen.",
+    "photoEyebrow": "Profilbild",
+    "photoTitle": "Dein Profilfoto",
+    "photoBody": "Dein öffentliches Foto, für andere Teilnehmende sichtbar.",
+    "photoDialogTitle": "Profilfoto auswählen",
+    "changePhoto": "Foto ändern",
+    "removePhoto": "Foto entfernen",
+    "photoHint": "JPG, PNG oder WebP. Max. {size} MB.",
+    "photoNameRequired": "Gib deinen Namen ein, bevor du dein Foto änderst.",
+    "photoSelectUploaded": "Wähle ein hochgeladenes Bild aus.",
+    "photoUpdateError": "Dein Foto konnte nicht aktualisiert werden.",
+    "detailsEyebrow": "Angaben",
+    "detailsTitle": "Dein Profil",
+    "detailsBody": "Aktualisiere die persönlichen Angaben in deinem Konto.",
+    "email": "E-Mail",
+    "name": "Name",
+    "bio": "Über mich",
+    "bioPlaceholder": "Ein paar Worte über dich…",
+    "saving": "Wird gespeichert…",
+    "saveChanges": "Änderungen speichern",
+    "saved": "Profil aktualisiert.",
+    "nameRequired": "Gib deinen Namen ein.",
+    "nameUpdateError": "Dein Name konnte nicht aktualisiert werden.",
+    "emailEyebrow": "E-Mail",
+    "emailTitle": "E-Mail-Einstellungen",
+    "newsletter": "Newsletter und Marketing-E-Mails",
+    "newsletterNote": "Anmeldecodes und Belege bekommst du in jedem Fall.",
+    "emailNameRequired": "Gib deinen Namen ein, bevor du deine E-Mail-Einstellungen änderst.",
+    "emailUpdateError": "Deine E-Mail-Einstellungen konnten nicht aktualisiert werden.",
+    "sessionEyebrow": "Sitzung",
+    "sessionTitle": "Behalte die Kontrolle",
+    "sessionBody": "Melde dich ab, wenn du fertig bist.",
+    "signingOut": "Wird abgemeldet…",
+    "logOut": "Abmelden"
+  },
+  "profilePhotoUpload": {
+    "tooLarge": "Wähle ein Foto unter {size} MB.",
+    "unsupportedType": "Wähle ein PNG-, JPEG- oder WebP-Bild.",
+    "authorizeError": "Der Upload dieses Profilfotos konnte nicht freigegeben werden.",
+    "registerError": "Das Profilfoto konnte nicht gespeichert werden.",
+    "defaultAlt": "Profilfoto"
+  },
+  "notifications": {
+    "loading": "Benachrichtigungseinstellungen werden geladen…",
+    "title": "Benachrichtigungen",
+    "subtitle": "Lege fest, wie du für jede Aktivität benachrichtigt wirst.",
+    "general": "Allgemein",
+    "loadingPreferences": "Einstellungen werden geladen…",
+    "activity": "Aktivität",
+    "channelApp": "App",
+    "channelEmail": "E-Mail",
+    "switchLabel": "{channel}: {activity}",
+    "loadError": "Benachrichtigungseinstellungen konnten nicht geladen werden.",
+    "saveError": "Die Benachrichtigungseinstellung konnte nicht gespeichert werden.",
+    "types": {
+      "communityPostCreated": "Neuer Beitrag in einem Bereich",
+      "communityPostLiked": "Gefällt-mir für einen Beitrag",
+      "communityComment": "Neuer Kommentar in einem Bereich",
+      "communityCommentLiked": "Gefällt-mir für einen Kommentar",
+      "communityReply": "Neue Antwort in einem Bereich",
+      "communityReplyLiked": "Gefällt-mir für eine Antwort",
+      "communityMembershipGranted": "Zugang zur Community erhalten"
+    }
+  },
+  "purchases": {
+    "title": "Käufe",
+    "subtitle": "Alles, was du bei dieser Schule gekauft hast, mit Bestellnummern für deine Unterlagen.",
+    "loading": "Käufe werden geladen…",
+    "loadError": "Deine Käufe konnten nicht geladen werden.",
+    "emptyTitle": "Noch keine Käufe",
+    "emptyBody": "Hier erscheinen Produkte und Communitys, die du kaufst.",
+    "browseProducts": "Produkte entdecken",
+    "listLabel": "Deine Käufe",
+    "planLine": "{plan} · {kind}",
+    "dateAndOrder": "{date} · Bestellung {orderId}",
+    "refundedAmount": "{amount} erstattet",
+    "partlyRefunded": "Teilweise erstattet",
+    "goToCommunity": "Zur Community",
+    "openDownload": "Download öffnen",
+    "openCourse": "Kurs öffnen",
+    "planKinds": {
+      "free": "Kostenlos",
+      "oneTime": "Einmalzahlung",
+      "subscription": "Abo",
+      "installment": "Ratenzahlung"
+    },
+    "statuses": {
+      "paid": "Bezahlt",
+      "refunded": "Erstattet",
+      "disputed": "Angefochten",
+      "failed": "Fehlgeschlagen"
+    }
+  }
+}

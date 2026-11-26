@@ -3,23 +3,25 @@
 import { Bell, Receipt, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "use-intl";
 import { LearnerButton } from "@/components/themed-page-builder";
 
 const ACCOUNT_TABS = [
-  { href: "/dashboard/account/profile", label: "Profile", icon: UserRound },
+  { href: "/dashboard/account/profile", label: "profile", icon: UserRound },
   {
     href: "/dashboard/account/notifications",
-    label: "Notifications",
+    label: "notifications",
     icon: Bell,
   },
-  { href: "/dashboard/account/purchases", label: "Purchases", icon: Receipt },
+  { href: "/dashboard/account/purchases", label: "purchases", icon: Receipt },
 ] as const;
 
 export function LearnerAccountTabs() {
   const pathname = usePathname();
+  const t = useTranslations("account.tabs");
 
   return (
-    <nav aria-label="Account sections" className="flex flex-wrap gap-2">
+    <nav aria-label={t("label")} className="flex flex-wrap gap-2">
       {ACCOUNT_TABS.map((tab) => {
         const active = pathname === tab.href;
         const Icon = tab.icon;
@@ -32,7 +34,7 @@ export function LearnerAccountTabs() {
           >
             <Link href={tab.href} aria-current={active ? "page" : undefined}>
               <Icon />
-              {tab.label}
+              {t(tab.label)}
             </Link>
           </LearnerButton>
         );

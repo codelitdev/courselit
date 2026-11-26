@@ -2,6 +2,7 @@
 
 import type { notificationPreferenceSchema } from "@courselit/api-contract";
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 import type { z } from "zod";
 import { LearnerAccountTabs } from "@/components/account/learner-account-tabs";
 import { CourseLitLoading } from "@/components/course-lit-loader";
@@ -22,26 +23,27 @@ import {
 type NotificationPreference = z.infer<typeof notificationPreferenceSchema>;
 type PreferenceChannel = "appEnabled" | "emailEnabled";
 
-const preferenceChannels: Array<{
-  key: PreferenceChannel;
-  label: string;
-}> = [
-  { key: "appEnabled", label: "App" },
-  { key: "emailEnabled", label: "Email" },
-];
+const preferenceChannels = [
+  { key: "appEnabled", label: "channelApp" },
+  { key: "emailEnabled", label: "channelEmail" },
+] as const satisfies ReadonlyArray<{ key: PreferenceChannel; label: string }>;
 
-const preferenceTitles: Record<NotificationPreference["type"], string> = {
-  community_post_created: "Space post created",
-  community_post_liked: "Space post liked",
-  community_comment: "Space comment created",
-  community_comment_liked: "Space comment liked",
-  community_reply: "Space reply created",
-  community_reply_liked: "Space reply liked",
-  community_membership_granted: "Community membership granted",
-};
+/** Message keys (`account.notifications.types.*`) for each activity. */
+const preferenceTitleKeys = {
+  community_post_created: "communityPostCreated",
+  community_post_liked: "communityPostLiked",
+  community_comment: "communityComment",
+  community_comment_liked: "communityCommentLiked",
+  community_reply: "communityReply",
+  community_reply_liked: "communityReplyLiked",
+  community_membership_granted: "communityMembershipGranted",
+} as const satisfies Record<NotificationPreference["type"], string>;
 
 export function LearnerNotifications() {
+  const t = useTranslations("account");
   const { learner, checking } = useLearnerSession("/dashboard/account/notifications");
+  const preferenceTitle = (type: NotificationPreference["type"]) =>
+    t(`notifications.types.${preferenceTitleKeys[type]}`);
   const [preferences, setPreferences] = useState<NotificationPreference[]>([]);
   const [preferencesLoading, setPreferencesLoading] = useState(true);
   const [updatingPreferenceTypes, setUpdatingPreferenceTypes] = useState<string[]>([]);
@@ -65,9 +67,7 @@ export function LearnerNotifications() {
       .catch((caught) => {
         if (active) {
           setError(
-            caught instanceof Error
-              ? caught.message
-              : "Unable to load notification settings.",
+            caught instanceof Error ? caught.message : t("notifications.loadError"),
           );
         }
       })
@@ -78,7 +78,7 @@ export function LearnerNotifications() {
     return () => {
       active = false;
     };
-  }, [learner]);
+  }, [learner, t]);
 
   async function updatePreference(
     type: NotificationPreference["type"],
@@ -125,9 +125,7 @@ export function LearnerNotifications() {
         ),
       );
       setError(
-        caught instanceof Error
-          ? caught.message
-          : "Unable to save notification setting.",
+        caught instanceof Error ? caught.message : t("notifications.saveError"),
       );
     } finally {
       setUpdatingPreferenceTypes((current) => current.filter((item) => item !== type));
@@ -136,9 +134,9 @@ export function LearnerNotifications() {
 
   if (checking) {
     return (
-      <LearnerShell user={null} loading headerTitle="Account">
+      <LearnerShell user={null} loading headerTitle={t("shellTitle")}>
         <main className="flex min-h-[400px] items-center justify-center p-6">
-          <CourseLitLoading label="Loading notification settings…" />
+          <CourseLitLoading label={t("notifications.loading")} />
         </main>
       </LearnerShell>
     );
@@ -146,12 +144,12 @@ export function LearnerNotifications() {
   if (!learner) return null;
 
   return (
-    <LearnerShell user={learner} headerTitle="Account">
+    <LearnerShell user={learner} headerTitle={t("shellTitle")}>
       <main className="grid gap-7">
         <header>
-          <LearnerHeader1>Notifications</LearnerHeader1>
+          <LearnerHeader1>{t("notifications.title")}</LearnerHeader1>
           <LearnerText2 className="mt-2 text-muted-foreground">
-            Manage how you receive notifications for each activity.
+            {t("notifications.subtitle")}
           </LearnerText2>
         </header>
         <LearnerAccountTabs />
@@ -162,21 +160,25 @@ export function LearnerNotifications() {
         ) : null}
         <PageCard aria-labelledby="notification-preferences-title">
           <PageCardContent className="grid gap-5">
-            <LearnerHeader2 id="notification-preferences-title">General</LearnerHeader2>
+            <LearnerHeader2 id="notification-preferences-title">
+              {t("notifications.general")}
+            </LearnerHeader2>
             {preferencesLoading ? (
-              <CourseLitLoading label="Loading preferences…" />
+              <CourseLitLoading label={t("notifications.loadingPreferences")} />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[520px]">
                   <thead>
                     <tr className="border-b border-border">
                       <th className="pb-3 pr-4 text-left">
-                        <LearnerText2 className="font-medium">Activity</LearnerText2>
+                        <LearnerText2 className="font-medium">
+                          {t("notifications.activity")}
+                        </LearnerText2>
                       </th>
                       {preferenceChannels.map((channel) => (
                         <th className="w-24 pb-3 text-center" key={channel.key}>
                           <LearnerText2 className="font-medium">
-                            {channel.label}
+                            {t(`notifications.${channel.label}`)}
                           </LearnerText2>
                         </th>
                       ))}
@@ -194,7 +196,7 @@ export function LearnerNotifications() {
                         >
                           <td className="py-3 pr-4">
                             <LearnerText2>
-                              {preferenceTitles[preference.type]}
+                              {preferenceTitle(preference.type)}
                             </LearnerText2>
                           </td>
                           {preferenceChannels.map((channel) => (
@@ -204,7 +206,10 @@ export function LearnerNotifications() {
                             >
                               <div className="flex justify-center">
                                 <LearnerSwitch
-                                  aria-label={`${channel.label}: ${preferenceTitles[preference.type]}`}
+                                  aria-label={t("notifications.switchLabel", {
+                                    channel: t(`notifications.${channel.label}`),
+                                    activity: preferenceTitle(preference.type),
+                                  })}
                                   checked={preference[channel.key]}
                                   disabled={isUpdating}
                                   onCheckedChange={(value) =>

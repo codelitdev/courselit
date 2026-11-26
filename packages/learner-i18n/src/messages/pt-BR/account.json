@@ -1,1 +1,106 @@
-{}
+{
+  "shellTitle": "Conta",
+  "tabs": {
+    "label": "Seções da conta",
+    "profile": "Perfil",
+    "notifications": "Notificações",
+    "purchases": "Compras"
+  },
+  "profile": {
+    "loading": "Carregando conta…",
+    "eyebrow": "Conta de aluno",
+    "title": "Conta",
+    "subtitle": "Gerencie as informações de perfil que outros alunos veem.",
+    "photoEyebrow": "Foto de perfil",
+    "photoTitle": "Sua foto de perfil",
+    "photoBody": "Sua foto pública, visível para outros alunos.",
+    "photoDialogTitle": "Selecionar foto de perfil",
+    "changePhoto": "Alterar foto",
+    "removePhoto": "Remover foto",
+    "photoHint": "JPG, PNG ou WebP. Máximo de {size} MB.",
+    "photoNameRequired": "Informe seu nome antes de alterar sua foto.",
+    "photoSelectUploaded": "Selecione uma imagem enviada.",
+    "photoUpdateError": "Não foi possível atualizar sua foto.",
+    "detailsEyebrow": "Dados",
+    "detailsTitle": "Seu perfil de aluno",
+    "detailsBody": "Atualize as informações pessoais exibidas na sua conta.",
+    "email": "E-mail",
+    "name": "Nome",
+    "bio": "Bio",
+    "bioPlaceholder": "Uma breve bio sobre você…",
+    "saving": "Salvando…",
+    "saveChanges": "Salvar alterações",
+    "saved": "Perfil atualizado.",
+    "nameRequired": "Informe seu nome.",
+    "nameUpdateError": "Não foi possível atualizar seu nome.",
+    "emailEyebrow": "E-mail",
+    "emailTitle": "Preferências de e-mail",
+    "newsletter": "Newsletter e e-mails de marketing",
+    "newsletterNote": "Códigos de acesso e recibos continuam chegando normalmente.",
+    "emailNameRequired": "Informe seu nome antes de alterar suas preferências de e-mail.",
+    "emailUpdateError": "Não foi possível atualizar suas preferências de e-mail.",
+    "sessionEyebrow": "Sessão",
+    "sessionTitle": "Fique no controle",
+    "sessionBody": "Saia desta sessão quando terminar.",
+    "signingOut": "Saindo…",
+    "logOut": "Sair"
+  },
+  "profilePhotoUpload": {
+    "tooLarge": "Escolha uma foto com menos de {size} MB.",
+    "unsupportedType": "Escolha uma imagem PNG, JPEG ou WebP.",
+    "authorizeError": "Não foi possível autorizar o envio desta foto de perfil.",
+    "registerError": "Não foi possível salvar a foto de perfil.",
+    "defaultAlt": "Foto de perfil"
+  },
+  "notifications": {
+    "loading": "Carregando configurações de notificação…",
+    "title": "Notificações",
+    "subtitle": "Escolha como você recebe notificações de cada atividade.",
+    "general": "Geral",
+    "loadingPreferences": "Carregando preferências…",
+    "activity": "Atividade",
+    "channelApp": "App",
+    "channelEmail": "E-mail",
+    "switchLabel": "{channel}: {activity}",
+    "loadError": "Não foi possível carregar as configurações de notificação.",
+    "saveError": "Não foi possível salvar a configuração de notificação.",
+    "types": {
+      "communityPostCreated": "Nova publicação em um espaço",
+      "communityPostLiked": "Curtida em uma publicação",
+      "communityComment": "Novo comentário em um espaço",
+      "communityCommentLiked": "Curtida em um comentário",
+      "communityReply": "Nova resposta em um espaço",
+      "communityReplyLiked": "Curtida em uma resposta",
+      "communityMembershipGranted": "Acesso à comunidade liberado"
+    }
+  },
+  "purchases": {
+    "title": "Compras",
+    "subtitle": "Tudo o que você comprou desta escola, com os números dos pedidos para seu controle.",
+    "loading": "Carregando compras…",
+    "loadError": "Não foi possível carregar suas compras.",
+    "emptyTitle": "Nenhuma compra ainda",
+    "emptyBody": "Os produtos e as comunidades que você comprar vão aparecer aqui.",
+    "browseProducts": "Ver produtos",
+    "listLabel": "Suas compras",
+    "planLine": "{plan} · {kind}",
+    "dateAndOrder": "{date} · Pedido {orderId}",
+    "refundedAmount": "{amount} reembolsado",
+    "partlyRefunded": "Reembolso parcial",
+    "goToCommunity": "Ir para a comunidade",
+    "openDownload": "Abrir download",
+    "openCourse": "Abrir curso",
+    "planKinds": {
+      "free": "Grátis",
+      "oneTime": "Pagamento único",
+      "subscription": "Assinatura",
+      "installment": "Parcelado"
+    },
+    "statuses": {
+      "paid": "Pago",
+      "refunded": "Reembolsado",
+      "disputed": "Contestado",
+      "failed": "Falhou"
+    }
+  }
+}
