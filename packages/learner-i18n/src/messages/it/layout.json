@@ -1,0 +1,8 @@
+{
+  "notFoundTitle": "Pagina non trovata",
+  "notFoundBody": "Impossibile trovare la pagina richiesta.",
+  "returnHome": "Torna alla home",
+  "errorTitle": "Qualcosa è andato storto",
+  "errorBody": "Si è verificato un errore imprevisto.",
+  "tryAgain": "Riprova"
+}

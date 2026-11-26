@@ -11,7 +11,7 @@
  *
  * Credentials: ANTHROPIC_API_KEY, or an `ant auth login` profile.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Anthropic from "@anthropic-ai/sdk";
@@ -21,12 +21,13 @@ import {
   flattenMessages,
   translationProblem,
   unflattenMessages,
-} from "../src/catalogue-checks.js";
+} from "../src/catalogue-checks.ts";
 import {
   LEARNER_LOCALE_LABELS,
   LEARNER_LOCALES,
   type LearnerLocale,
-} from "../src/locales.js";
+} from "../src/locales.ts";
+import { listNamespaces } from "./generate-catalogues.ts";
 
 type MessageTree = { [key: string]: string | MessageTree };
 
@@ -34,7 +35,16 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const messagesDir = join(root, "src", "messages");
 const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 
-const englishTree = readJson(join(messagesDir, "en.json")) as MessageTree;
+/** One JSON file per namespace: src/messages/<locale>/<namespace>.json. */
+const namespaces = listNamespaces();
+const readCatalogue = (locale: string): MessageTree =>
+  Object.fromEntries(
+    namespaces.map((namespace) => {
+      const file = join(messagesDir, locale, `${namespace}.json`);
+      return [namespace, existsSync(file) ? (readJson(file) as MessageTree) : {}];
+    }),
+  );
+const englishTree = readCatalogue("en");
 const english = flattenMessages(englishTree);
 const glossary = readJson(join(root, "glossary.json")) as {
   register: Record<string, string>;
@@ -102,8 +112,7 @@ if (requested.length > 0 && targets.length !== requested.length) {
 
 let failed = false;
 for (const locale of targets) {
-  const path = join(messagesDir, `${locale}.json`);
-  const current = flattenMessages(readJson(path) as MessageTree);
+  const current = flattenMessages(readCatalogue(locale));
   const missing = [...english].filter(([key]) => !current.has(key));
   if (missing.length === 0) {
     console.log(`${locale}: complete`);
@@ -144,10 +153,13 @@ for (const locale of targets) {
     current.set(key, message!);
     added++;
   }
-  writeFileSync(
-    path,
-    `${JSON.stringify(unflattenMessages(current, englishTree), null, 2)}\n`,
-  );
+  const tree = unflattenMessages(current, englishTree);
+  for (const namespace of namespaces) {
+    writeFileSync(
+      join(messagesDir, locale, `${namespace}.json`),
+      `${JSON.stringify(tree[namespace] ?? {}, null, 2)}\n`,
+    );
+  }
   console.log(`${locale}: added ${added} of ${missing.length}`);
 }
 

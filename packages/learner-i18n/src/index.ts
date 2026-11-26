@@ -1,8 +1,15 @@
-export * from "./locales.js";
+export {
+  DEFAULT_LEARNER_LOCALE,
+  isLearnerLocale,
+  LEARNER_LOCALE_LABELS,
+  LEARNER_LOCALES,
+  type LearnerLocale,
+  resolveLearnerLocale,
+} from "./locales.ts";
 export {
   getLearnerMessages,
   type LearnerMessages,
   type LearnerNamespace,
   pickLearnerNamespaces,
-} from "./messages.js";
-export { createLearnerTranslator, type LearnerTranslator } from "./translator.js";
+} from "./messages.ts";
+export { createLearnerTranslator, type LearnerTranslator } from "./translator.ts";

@@ -1,6 +1,6 @@
 import { createFormatter, createTranslator } from "use-intl/core";
-import { resolveLearnerLocale } from "./locales.js";
-import { getLearnerMessages } from "./messages.js";
+import { resolveLearnerLocale } from "./locales.ts";
+import { getLearnerMessages } from "./messages.ts";
 
 /**
  * A translator and formatter for code outside React (API emails and

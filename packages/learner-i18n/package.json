@@ -16,7 +16,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "bun test",
-    "i18n:draft": "bun scripts/draft.ts"
+    "i18n:draft": "bun scripts/draft.ts",
+    "i18n:catalogues": "bun scripts/generate-catalogues.ts"
   },
   "dependencies": {
     "use-intl": "4.15.0"

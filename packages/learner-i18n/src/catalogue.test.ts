@@ -3,14 +3,23 @@ import {
   flattenMessages,
   messageShape,
   translationProblem,
-} from "./catalogue-checks.js";
-import { LEARNER_LOCALES } from "./locales.js";
-import { getRawCatalogue } from "./messages.js";
+} from "./catalogue-checks.ts";
+import { listNamespaces } from "../scripts/generate-catalogues.ts";
+import { NAMESPACES } from "./catalogues.ts";
+import { LEARNER_LOCALES } from "./locales.ts";
+import { getRawCatalogue } from "./messages.ts";
 
 /** Markup a message may contain; renderers map each tag to safe output. */
 const ALLOWED_TAGS = new Set(["b", "link"]);
 
 const english = flattenMessages(getRawCatalogue("en"));
+
+describe("catalogue files", () => {
+  test("catalogues.ts imports every namespace file", () => {
+    // Added a namespace? Run `bun run --filter @courselit/learner-i18n i18n:catalogues`.
+    expect<string[]>([...NAMESPACES]).toEqual(listNamespaces());
+  });
+});
 
 describe("English catalogue", () => {
   test("every message is valid ICU and uses only allowed tags", () => {

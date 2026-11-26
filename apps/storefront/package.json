@@ -11,15 +11,16 @@
     "start": "next start --port 3001"
   },
   "dependencies": {
-    "@codelitdev/design-system": "0.16.0",
+    "@codelitdev/design-system": "0.18.0",
     "@codelitdev/observability": "0.15.0",
     "@courselit/api-contract": "workspace:*",
+    "@courselit/learner-i18n": "workspace:*",
     "@courselit/lesson-content": "workspace:*",
     "@courselit/page-blocks": "workspace:*",
-    "@frontlit/media-uploader": "0.1.0",
-    "@frontlit/page-builder": "0.2.0",
+    "@frontlit/media-uploader": "0.2.0",
+    "@frontlit/page-builder": "0.3.0",
     "@frontlit/site-seo": "0.1.1",
-    "@frontlit/text-editor": "0.1.0",
+    "@frontlit/text-editor": "0.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "fflate": "0.4.9",
@@ -32,6 +33,7 @@
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.6.0",
     "tus-js-client": "^4.3.1",
+    "use-intl": "4.15.0",
     "zod": "3.25.76"
   },
   "devDependencies": {

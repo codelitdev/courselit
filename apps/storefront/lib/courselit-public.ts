@@ -26,6 +26,8 @@ export interface PublicSettings {
   hideFromSearch?: boolean;
   /** robots.txt blocks AI training crawlers. */
   blockAiTraining?: boolean;
+  /** The learner-side language; read it through `resolveLearnerLocale`. */
+  locale?: string;
 }
 
 export interface PublicPage {

@@ -1,0 +1,8 @@
+{
+  "notFoundTitle": "Page not found",
+  "notFoundBody": "The requested page could not be found.",
+  "returnHome": "Return home",
+  "errorTitle": "Something went wrong",
+  "errorBody": "An unexpected error occurred.",
+  "tryAgain": "Try again"
+}

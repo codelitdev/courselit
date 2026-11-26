@@ -1,26 +1,14 @@
-import { type LearnerLocale, resolveLearnerLocale } from "./locales.js";
-import de from "./messages/de.json" with { type: "json" };
-import en from "./messages/en.json" with { type: "json" };
-import es from "./messages/es.json" with { type: "json" };
-import fr from "./messages/fr.json" with { type: "json" };
-import it from "./messages/it.json" with { type: "json" };
-import ptBR from "./messages/pt-BR.json" with { type: "json" };
+import type {} from "use-intl";
+import { CATALOGUES } from "./catalogues.ts";
+import { type LearnerLocale, resolveLearnerLocale } from "./locales.ts";
 
 /** The English catalogue is the source: its shape is every catalogue's type. */
-export type LearnerMessages = typeof en;
+export type LearnerMessages = (typeof CATALOGUES)["en"];
 export type LearnerNamespace = keyof LearnerMessages;
 
 type MessageTree = { [key: string]: string | MessageTree };
 
-/** A fixed map: a stored value can never become a file path. */
-const CATALOGUES: Record<LearnerLocale, MessageTree> = {
-  en,
-  es,
-  fr,
-  de,
-  "pt-BR": ptBR,
-  it,
-};
+const en: LearnerMessages = CATALOGUES.en;
 
 /**
  * `messages` laid over English, key by key, so a key missing from a
@@ -56,7 +44,7 @@ export function getLearnerMessages(value: unknown): LearnerMessages {
     messages =
       locale === "en"
         ? en
-        : (withEnglishFallback(en, CATALOGUES[locale]) as LearnerMessages);
+        : (withEnglishFallback(en, CATALOGUES[locale] as MessageTree) as LearnerMessages);
     resolved.set(locale, messages);
   }
   return messages;
@@ -74,5 +62,14 @@ export function pickLearnerNamespaces<const N extends LearnerNamespace>(
 
 /** The raw catalogue of one locale, without the English fallback (for checks). */
 export function getRawCatalogue(locale: LearnerLocale): MessageTree {
-  return CATALOGUES[locale];
+  return CATALOGUES[locale] as MessageTree;
+}
+
+// Types `useTranslations` / `createTranslator` keys in every app that imports
+// this package: a misspelt or missing key fails typecheck.
+declare module "use-intl" {
+  interface AppConfig {
+    Locale: LearnerLocale;
+    Messages: LearnerMessages;
+  }
 }

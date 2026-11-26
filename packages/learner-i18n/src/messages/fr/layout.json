@@ -1,0 +1,8 @@
+{
+  "notFoundTitle": "Page introuvable",
+  "notFoundBody": "La page demandée est introuvable.",
+  "returnHome": "Retour à l’accueil",
+  "errorTitle": "Une erreur s’est produite",
+  "errorBody": "Une erreur inattendue s’est produite.",
+  "tryAgain": "Réessayer"
+}

@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { translationProblem } from "./catalogue-checks.js";
-import { resolveLearnerLocale } from "./locales.js";
+import { translationProblem } from "./catalogue-checks.ts";
+import { resolveLearnerLocale } from "./locales.ts";
 import {
   getLearnerMessages,
   pickLearnerNamespaces,
   withEnglishFallback,
-} from "./messages.js";
-import { createLearnerTranslator } from "./translator.js";
+} from "./messages.ts";
+import { createLearnerTranslator } from "./translator.ts";
 
 describe("resolveLearnerLocale", () => {
   test.each([
