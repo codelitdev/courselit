@@ -33,7 +33,8 @@
     "recharts": "3.8.0",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.6.0",
-    "tus-js-client": "^4.3.1"
+    "tus-js-client": "^4.3.1",
+    "use-intl": "4.15.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",

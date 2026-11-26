@@ -1,4 +1,6 @@
-import { formatPlanPrice } from "@/lib/price";
+"use client";
+
+import { formatPlanPrice, type PriceText } from "@/lib/price";
 import type { ThemeStyle } from "@frontlit/page-builder/models";
 import {
   Badge,
@@ -10,6 +12,8 @@ import {
 } from "@frontlit/page-builder/primitives";
 import { ChevronDown, Link2 } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "use-intl";
+import { usePriceText } from "@/components/use-price-text";
 
 export type ProductPlan = {
   id: string;
@@ -37,8 +41,8 @@ type ProductCurriculum = {
   }>;
 };
 
-export function formatProductPlanPrice(plan: ProductPlan): string {
-  return formatPlanPrice(plan);
+export function formatProductPlanPrice(plan: ProductPlan, text?: PriceText): string {
+  return formatPlanPrice(plan, { text });
 }
 
 /** CourseLit-owned curriculum block injected into a product sales page. */
@@ -49,6 +53,7 @@ export function ProductCurriculumBlock({
   product: ProductCurriculum;
   theme: ThemeStyle;
 }) {
+  const t = useTranslations("blocks");
   const unsectioned = product.lessons.filter((lesson) => !lesson.sectionId);
   const groups = [
     ...product.sections.map((section) => ({
@@ -56,14 +61,14 @@ export function ProductCurriculumBlock({
       lessons: product.lessons.filter((lesson) => lesson.sectionId === section.id),
     })),
     ...(unsectioned.length > 0
-      ? [{ id: "unsectioned", title: "Additional content", lessons: unsectioned }]
+      ? [{ id: "unsectioned", title: t("additionalContent"), lessons: unsectioned }]
       : []),
   ];
 
   return (
     <section id="curriculum" className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <Header1 theme={theme} className="text-center">
-        Content
+        {t("content")}
       </Header1>
       {groups.length > 0 ? (
         <PageCard theme={theme} className="overflow-hidden p-0">
@@ -82,8 +87,7 @@ export function ProductCurriculumBlock({
                   {group.title}
                 </Text2>
                 <Badge theme={theme} variant="outline">
-                  {group.lessons.length}{" "}
-                  {group.lessons.length === 1 ? "lesson" : "lessons"}
+                  {t("lessonCount", { count: group.lessons.length })}
                 </Badge>
                 <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
               </summary>
@@ -113,7 +117,7 @@ export function ProductCurriculumBlock({
                       >
                         {content}
                         <Badge theme={theme} variant="outline" className="shrink-0">
-                          Preview
+                          {t("preview")}
                         </Badge>
                       </Link>
                     ) : (
@@ -127,7 +131,7 @@ export function ProductCurriculumBlock({
                   })
                 ) : (
                   <Text2 theme={theme} className="px-2 py-2 text-muted-foreground">
-                    No lessons in this section yet.
+                    {t("noLessonsInSection")}
                   </Text2>
                 )}
               </div>
@@ -137,8 +141,8 @@ export function ProductCurriculumBlock({
       ) : (
         <Text2 theme={theme} className="text-center text-muted-foreground">
           {product.kind === "course"
-            ? "The curriculum will appear here soon."
-            : "The downloadable files will appear here soon."}
+            ? t("curriculumSoon")
+            : t("downloadsSoon")}
         </Text2>
       )}
     </section>
@@ -154,7 +158,7 @@ export function ProductPurchaseBlock({
   selectedPlanId,
   onSelectPlan,
   continueHref,
-  continueLabel = "Continue learning",
+  continueLabel,
 }: {
   plans: ProductPlan[];
   theme: ThemeStyle;
@@ -165,6 +169,8 @@ export function ProductPurchaseBlock({
   continueHref?: string;
   continueLabel?: string;
 }) {
+  const t = useTranslations("blocks");
+  const priceText = usePriceText();
   const selectedPlan =
     plans.find((plan) => plan.id === selectedPlanId) ??
     plans.find((plan) => plan.isDefault) ??
@@ -174,10 +180,10 @@ export function ProductPurchaseBlock({
   if (continueHref) {
     return (
       <div className="flex flex-col items-start gap-4">
-        <Text2 theme={theme}>You already have access.</Text2>
+        <Text2 theme={theme}>{t("alreadyHaveAccess")}</Text2>
         <Link href={continueHref}>
           <Button theme={theme} type="button">
-            {continueLabel}
+            {continueLabel ?? t("continueLearning")}
           </Button>
         </Link>
       </div>
@@ -185,7 +191,7 @@ export function ProductPurchaseBlock({
   }
 
   if (!selectedPlan) {
-    return <Text2 theme={theme}>This product is not available for checkout yet.</Text2>;
+    return <Text2 theme={theme}>{t("notAvailableForCheckout")}</Text2>;
   }
 
   return (
@@ -207,7 +213,7 @@ export function ProductPurchaseBlock({
         </div>
       ) : null}
       <div className="flex flex-wrap items-center gap-4">
-        <Header4 theme={theme}>{formatProductPlanPrice(selectedPlan)}</Header4>
+        <Header4 theme={theme}>{formatProductPlanPrice(selectedPlan, priceText)}</Header4>
         <Button
           theme={theme}
           type="button"
@@ -215,10 +221,10 @@ export function ProductPurchaseBlock({
           onClick={() => onChoosePlan(selectedPlan)}
         >
           {busyPlanId === selectedPlan.id
-            ? "Please wait…"
+            ? t("pleaseWait")
             : selectedPlan.type === "free"
-              ? "Start learning for free"
-              : "Buy now"}
+              ? t("startLearningForFree")
+              : t("buyNow")}
         </Button>
       </div>
       {selectedPlan.description ? (

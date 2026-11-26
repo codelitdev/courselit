@@ -15,6 +15,7 @@ import { ThemedSkeleton } from "../_shared/themed-skeleton";
 import type { CourseLitProductPreview } from "../shared/types";
 import { publicApiPath, salesData, sectionTheme } from "../shared/utils";
 import type { CurriculumSettings } from "./settings";
+import { useBlocksText } from "../../i18n";
 
 export default function CurriculumWidget({
   settings,
@@ -22,6 +23,7 @@ export default function CurriculumWidget({
   pageData,
 }: WidgetProps<CurriculumSettings>) {
   const data = salesData(pageData);
+  const { t } = useBlocksText();
   const sourceProduct =
     data?.resourceType === "product" && data.product.kind === "course"
       ? data.product
@@ -53,7 +55,8 @@ export default function CurriculumWidget({
       cache: "no-store",
     })
       .then(async (response) => {
-        if (!response.ok) throw new Error("Unable to load curriculum.");
+        // Never shown: the preview below falls back to the page data.
+        if (!response.ok) throw new Error("curriculum_unavailable");
         return (await response.json()) as Partial<CourseLitProductPreview>;
       })
       .then((loaded) => {
@@ -94,7 +97,7 @@ export default function CurriculumWidget({
   if (unsectioned.length > 0) {
     groups.push({
       id: "unsectioned",
-      title: "Additional content",
+      title: t("additionalContent"),
       lessons: unsectioned,
     });
   }
@@ -110,7 +113,7 @@ export default function CurriculumWidget({
           }
         >
           <Header1 theme={resolvedTheme}>
-            {settings.title?.trim() || "Curriculum"}
+            {settings.title?.trim() || t("curriculum")}
           </Header1>
           {settings.description ? (
             <TextRenderer json={settings.description} theme={resolvedTheme} />
@@ -120,7 +123,7 @@ export default function CurriculumWidget({
           <div
             className="flex flex-col gap-2"
             role="status"
-            aria-label="Loading curriculum"
+            aria-label={t("loadingCurriculum")}
           >
             {[1, 2, 3, 4].map((item) => (
               <div key={item} className="flex items-center gap-2 border-b py-2">
@@ -150,8 +153,7 @@ export default function CurriculumWidget({
                     {group.title}
                   </Text2>
                   <Badge theme={resolvedTheme} variant="outline">
-                    {group.lessons.length}{" "}
-                    {group.lessons.length === 1 ? "lesson" : "lessons"}
+                    {t("lessonCount", { count: group.lessons.length })}
                   </Badge>
                   <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                 </summary>
@@ -188,14 +190,14 @@ export default function CurriculumWidget({
                             variant="outline"
                             className="shrink-0"
                           >
-                            Preview
+                            {t("preview")}
                           </Badge>
                         </a>
                       );
                     })
                   ) : (
                     <Text2 theme={resolvedTheme} className="py-2 text-muted-foreground">
-                      No lessons in this section yet.
+                      {t("noLessonsInSection")}
                     </Text2>
                   )}
                 </div>
@@ -204,7 +206,7 @@ export default function CurriculumWidget({
           </PageCard>
         ) : (
           <Text2 theme={resolvedTheme} className="text-center text-muted-foreground">
-            The curriculum will appear here soon.
+            {t("curriculumSoon")}
           </Text2>
         )}
       </div>

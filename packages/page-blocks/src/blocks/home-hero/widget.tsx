@@ -18,6 +18,7 @@ import {
 } from "../shared/utils";
 import type { HomeHeroSettings } from "./settings";
 import { homeCtaLabel } from "./cta";
+import { useBlocksText } from "../../i18n";
 
 /**
  * Real data only: the tagline (or school name) as the headline, the first
@@ -31,6 +32,7 @@ export default function HomeHeroWidget({
   editing,
 }: WidgetProps<HomeHeroSettings>) {
   const resolvedTheme = sectionTheme(theme.theme, settings);
+  const text = useBlocksText();
   const tagline = pageData.siteSubtitle?.trim() || "";
   const name = pageData.siteTitle?.trim() || "";
   const offer = homeData(pageData)?.offers[0] ?? null;
@@ -61,7 +63,7 @@ export default function HomeHeroWidget({
           ) : null}
           {offer ? (
             <NavLink href={offerHref(offer)}>
-              <Button theme={resolvedTheme}>{homeCtaLabel(offer)}</Button>
+              <Button theme={resolvedTheme}>{homeCtaLabel(offer, text)}</Button>
             </NavLink>
           ) : null}
         </div>

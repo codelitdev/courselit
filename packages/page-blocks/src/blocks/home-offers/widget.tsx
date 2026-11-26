@@ -21,6 +21,7 @@ import {
   sectionTheme,
 } from "../shared/utils";
 import type { HomeOffersSettings } from "./settings";
+import { useBlocksText } from "../../i18n";
 
 /** Hidden entirely when the school has no published offer. */
 export default function HomeOffersWidget({
@@ -30,6 +31,7 @@ export default function HomeOffersWidget({
   editing,
 }: WidgetProps<HomeOffersSettings>) {
   const resolvedTheme = sectionTheme(theme.theme, settings);
+  const text = useBlocksText();
   const offers = homeData(pageData)?.offers ?? [];
 
   if (offers.length === 0) {
@@ -43,7 +45,7 @@ export default function HomeOffersWidget({
   }
 
   const onlyCommunity = offers.every((offer) => offer.kind === "community");
-  const heading = onlyCommunity ? "Community" : "Offers";
+  const heading = onlyCommunity ? text.t("community") : text.t("offers");
 
   return (
     <Section theme={resolvedTheme} id={settings.cssId} background={settings.background}>
@@ -74,10 +76,10 @@ export default function HomeOffersWidget({
                   <div className="flex items-start justify-between gap-3">
                     <Header4 theme={resolvedTheme}>{offer.title}</Header4>
                     <Badge theme={resolvedTheme} variant="secondary">
-                      {offerPriceLabel(offer)}
+                      {offerPriceLabel(offer, text)}
                     </Badge>
                   </div>
-                  <Caption theme={resolvedTheme}>{offerKindLabel(offer)}</Caption>
+                  <Caption theme={resolvedTheme}>{offerKindLabel(offer, text)}</Caption>
                 </PageCardContent>
               </PageCard>
             </NavLink>
