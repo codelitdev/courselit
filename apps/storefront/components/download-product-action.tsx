@@ -2,6 +2,7 @@
 
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { useTranslations } from "use-intl";
 import { LearnerButton, LearnerText2 } from "@/components/themed-page-builder";
 import { learnerHeaders } from "@/lib/school";
 
@@ -10,11 +11,12 @@ import { learnerHeaders } from "@/lib/school";
  * product renders this. */
 export function DownloadProductAction({
   productId,
-  label = "Download files",
+  label,
 }: {
   productId: string;
   label?: string;
 }) {
+  const t = useTranslations("course");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,12 +43,12 @@ export function DownloadProductAction({
         ? ((await response.json()) as { token?: string })
         : null;
       if (!result?.token) {
-        setError("Unable to prepare the download.");
+        setError(t("download.failed"));
         return;
       }
       window.location.assign(`/api/v1/learner/downloads/${result.token}`);
     } catch {
-      setError("Unable to prepare the download.");
+      setError(t("download.failed"));
     } finally {
       setBusy(false);
     }
@@ -56,7 +58,7 @@ export function DownloadProductAction({
     <div className="flex flex-col items-start gap-2">
       <LearnerButton type="button" disabled={busy} onClick={() => void download()}>
         <Download className="size-4" />
-        {busy ? "Preparing download…" : label}
+        {busy ? t("download.preparing") : (label ?? t("download.files"))}
       </LearnerButton>
       {error ? (
         <LearnerText2 role="alert" className="text-destructive">

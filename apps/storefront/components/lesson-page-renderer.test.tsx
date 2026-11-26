@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { lessonProfile } from "@courselit/lesson-content";
 import { ContentRenderer } from "@frontlit/text-editor/renderer";
+import type { LearnerLocale } from "@courselit/learner-i18n";
 import { renderToStaticMarkup } from "react-dom/server";
+import { LearnerIntlTestProvider } from "./learner-intl-test-provider";
 import { LESSON_BLOCK_RENDERERS, LessonPageRenderer } from "./lesson-page-renderer";
 import { SchoolProvider } from "./school-context";
 
@@ -37,31 +39,37 @@ const text = (value: string) => ({
 function renderPage(
   content: Record<string, unknown>[],
   previewToken: string | null = null,
+  locale: LearnerLocale = "en",
 ) {
   return renderToStaticMarkup(
-    <SchoolProvider schoolId="sch_1">
-      <LessonPageRenderer
-        document={{ type: "doc", content }}
-        productId="p1"
-        lessonId="l1"
-        previewToken={previewToken}
-        onQuizChanged={() => undefined}
-      />
-    </SchoolProvider>,
+    <LearnerIntlTestProvider locale={locale}>
+      <SchoolProvider schoolId="sch_1">
+        <LessonPageRenderer
+          document={{ type: "doc", content }}
+          productId="p1"
+          lessonId="l1"
+          previewToken={previewToken}
+          onQuizChanged={() => undefined}
+        />
+      </SchoolProvider>
+    </LearnerIntlTestProvider>,
   );
 }
 
 function renderBlocks(
   content: Record<string, unknown>[],
   media: Record<string, { url: string; name?: string }> = {},
+  locale: LearnerLocale = "en",
 ) {
   return renderToStaticMarkup(
-    <ContentRenderer
-      profile={lessonProfile}
-      json={{ type: "doc", content }}
-      blocks={LESSON_BLOCK_RENDERERS}
-      resolveMedia={(id) => media[id] ?? null}
-    />,
+    <LearnerIntlTestProvider locale={locale}>
+      <ContentRenderer
+        profile={lessonProfile}
+        json={{ type: "doc", content }}
+        blocks={LESSON_BLOCK_RENDERERS}
+        resolveMedia={(id) => media[id] ?? null}
+      />
+    </LearnerIntlTestProvider>,
   );
 }
 
@@ -105,6 +113,18 @@ describe("LessonPageRenderer quiz", () => {
     expect(html).not.toContain("Submit answers");
     expect(html).toContain("Enrolled learners answer this quiz");
   });
+
+  test("speaks the school's language", () => {
+    const html = renderPage([{ type: "quiz", attrs: quiz }], null, "es");
+    expect(html).toContain("Cuestionario");
+    expect(html).toContain("Obtén 70 % o más para aprobar.");
+    expect(html).toContain("Elige todas las que correspondan.");
+    expect(html).toContain("Enviar respuestas");
+    expect(html).not.toContain("Submit answers");
+    // The author's questions and options are never translated.
+    expect(html).toContain("Pick one");
+    expect(html).toContain("Alpha");
+  });
 });
 
 describe("lesson media and embed blocks", () => {
@@ -147,6 +167,22 @@ describe("lesson media and embed blocks", () => {
       /<a[^>]*href="https:\/\/cdn.example\/s.key"[^>]*download="s.key"/,
     );
     expect(html).toContain("Slides");
+  });
+
+  test("label unnamed files in the school's language", () => {
+    const html = renderBlocks(
+      [
+        { type: "pdf", attrs: { media: "m_pdf" } },
+        { type: "file", attrs: { media: "m_file" } },
+      ],
+      {
+        m_pdf: { url: "https://cdn.example/n.pdf" },
+        m_file: { url: "https://cdn.example/s.key" },
+      },
+      "de",
+    );
+    expect(html).toContain("PDF öffnen");
+    expect(html).toContain("Datei herunterladen");
   });
 
   test("show Unsplash images and YouTube/Vimeo players without a lookup", () => {

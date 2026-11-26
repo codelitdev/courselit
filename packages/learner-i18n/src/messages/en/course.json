@@ -1,1 +1,127 @@
-{}
+{
+  "loadingCourse": "Loading course…",
+  "loadingLesson": "Loading lesson…",
+  "courseUnavailable": "That course is not available.",
+  "courseLoadFailed": "Unable to load this course.",
+  "lessonUnavailable": "That lesson is not available.",
+  "backToProduct": "Back to product",
+  "backToCourse": "Back to course",
+  "backToDashboard": "Back to dashboard",
+  "joinCommunity": "Join the community",
+  "tableOfContents": "Table of Contents",
+  "access": {
+    "notAvailable": "This course is not available for checkout yet.",
+    "choosePlan": "Choose an access plan",
+    "chooseAccess": "Choose access",
+    "planOption": "{name} · {price}",
+    "planInstallments": "{name} · {price} · {count, plural, one {# payment} other {# payments}}",
+    "pleaseWait": "Please wait…",
+    "buyNow": "Buy now",
+    "getAccess": "Get access",
+    "enroll": "Enroll",
+    "checkoutFailed": "Unable to start checkout.",
+    "checkoutSessionFailed": "Unable to create checkout session.",
+    "enrollFailed": "Unable to enroll."
+  },
+  "overview": {
+    "course": "Course",
+    "digitalDownload": "Digital download",
+    "product": "Product",
+    "downloadOwned": "You already have access to this download.",
+    "continueLearning": "Continue learning",
+    "startLearning": "Start learning",
+    "viewCourse": "View course",
+    "previewMode": "Preview mode",
+    "openDiscussions": "Open discussions",
+    "openLesson": "Open lesson",
+    "viewCourseCertificate": "View your course certificate"
+  },
+  "lesson": {
+    "kicker": "Lesson",
+    "nothingHereYet": "Nothing here yet",
+    "contentLocked": "Content Locked",
+    "unlocksOn": "This lesson unlocks on {date}.",
+    "noContentYet": "This lesson has no content yet. Check back later.",
+    "notEnrolled": "You are not enrolled in the course.",
+    "enrollToView": "Enroll to view this lesson.",
+    "enrollToRead": "Enroll to read this lesson.",
+    "cannotShow": "This lesson can't be shown.",
+    "loadingMedia": "Loading lesson media…",
+    "mediaUnavailable": "This media is unavailable.",
+    "scormAfterEnrollment": "SCORM content is available after enrollment.",
+    "openFile": "Open {fileName}",
+    "completed": "Completed",
+    "markComplete": "Mark complete",
+    "lessonCompleted": "Lesson completed.",
+    "viewCertificate": "View certificate",
+    "navigation": "Lesson navigation",
+    "previous": "Previous",
+    "overview": "Overview",
+    "next": "Next",
+    "finish": "Finish",
+    "previousLesson": "Previous: {title}",
+    "courseOverview": "Course overview",
+    "nextLesson": "Next: {title}",
+    "finishCourse": "Finish course"
+  },
+  "completionErrors": {
+    "needToPass": "Pass the quiz to complete this lesson.",
+    "scormIncomplete": "Finish the SCORM activity to complete this lesson.",
+    "signIn": "Sign in to complete this lesson.",
+    "notYet": "This lesson can't be completed yet.",
+    "failed": "Unable to complete the lesson."
+  },
+  "quiz": {
+    "title": "Quiz",
+    "passingGrade": "Score {grade}% or more to pass.",
+    "chooseAll": "Choose all that apply.",
+    "passed": "Passed",
+    "notPassed": "Not passed",
+    "score": "Score: {score, number, ::.00}%",
+    "scoreWithPassingGrade": "Score: {score, number, ::.00}% · Passing grade: {grade}%",
+    "checking": "Checking…",
+    "submit": "Submit answers",
+    "previewNotice": "Enrolled learners answer this quiz to complete the lesson.",
+    "errors": {
+      "quizChanged": "This quiz has changed since you opened it. Loading the new quiz…",
+      "tooManyAttempts": "You've made many attempts in a short time. Please wait a few minutes and try again.",
+      "notAvailable": "This quiz is not available yet.",
+      "failed": "Unable to evaluate the quiz."
+    }
+  },
+  "blocks": {
+    "video": "Video",
+    "pdf": "PDF",
+    "openPdf": "Open PDF",
+    "openNamedPdf": "Open {title}",
+    "downloadFile": "Download file"
+  },
+  "scorm": {
+    "launchHint": "Launch the SCORM learning activity in a separate window.",
+    "enter": "Enter SCORM content"
+  },
+  "download": {
+    "files": "Download files",
+    "preparing": "Preparing download…",
+    "failed": "Unable to prepare the download."
+  },
+  "shell": {
+    "breadcrumb": "Course breadcrumb",
+    "course": "Course",
+    "lesson": "Lesson",
+    "preview": "Preview",
+    "openDiscussions": "Open discussions",
+    "discussions": "Discussions",
+    "exitCourse": "Exit course",
+    "exit": "Exit",
+    "backToDiscussionSpace": "Back to discussion space",
+    "discussionSpace": "Discussion space"
+  },
+  "sidebar": {
+    "locked": "Locked",
+    "completed": "Completed",
+    "notCompleted": "Not completed",
+    "otherLessons": "Other lessons",
+    "availableInDays": "{days, plural, one {# day} other {# days}}"
+  }
+}

@@ -2,6 +2,7 @@
 
 import type { LearnerQuiz, QuizAnswers } from "@courselit/api-contract/quiz";
 import { useId, useState } from "react";
+import { useTranslations } from "use-intl";
 import {
   LearnerBadge,
   LearnerButton,
@@ -17,8 +18,6 @@ import {
 } from "@/components/themed-page-builder";
 import {
   type QuizEvaluation,
-  quizEvaluationError,
-  quizEvaluationSummary,
   submitQuizAttempt,
   toggleQuizAnswer,
 } from "@/lib/quiz-attempt";
@@ -45,6 +44,7 @@ export function LessonQuiz({
   onQuizChanged: () => void;
   onPassed?: () => void;
 }) {
+  const t = useTranslations("course");
   const baseId = useId();
   const [answers, setAnswers] = useState<QuizAnswers>({});
   const [evaluation, setEvaluation] = useState<QuizEvaluation | null>(null);
@@ -68,12 +68,12 @@ export function LessonQuiz({
     });
     setSubmitting(false);
     if (result.kind === "quiz_changed") {
-      setError(quizEvaluationError(409, "quiz_changed"));
+      setError(t("quiz.errors.quizChanged"));
       onQuizChanged();
       return;
     }
     if (result.kind === "failed") {
-      setError(result.message);
+      setError(t(`quiz.errors.${result.error}`));
       return;
     }
     setEvaluation(result.evaluation);
@@ -84,10 +84,10 @@ export function LessonQuiz({
     <LearnerCard data-lesson-quiz={quiz.id}>
       <LearnerCardContent className="grid gap-6">
         <div className="grid gap-1">
-          <LearnerHeader4>Quiz</LearnerHeader4>
+          <LearnerHeader4>{t("quiz.title")}</LearnerHeader4>
           {quiz.passingGrade !== null ? (
             <LearnerText2 className="text-muted-foreground">
-              Score {quiz.passingGrade}% or more to pass.
+              {t("quiz.passingGrade", { grade: quiz.passingGrade })}
             </LearnerText2>
           ) : null}
         </div>
@@ -103,7 +103,7 @@ export function LessonQuiz({
                 // biome-ignore lint/a11y/useSemanticElements: mirrors the radio group's ARIA grouping; a fieldset brings its own browser chrome.
                 <div role="group" aria-labelledby={labelId} className="grid gap-2">
                   <LearnerText2 className="text-muted-foreground">
-                    Choose all that apply.
+                    {t("quiz.chooseAll")}
                   </LearnerText2>
                   {question.options.map((option) => {
                     const inputId = `${labelId}-${option.id}`;
@@ -150,9 +150,17 @@ export function LessonQuiz({
         {evaluation ? (
           <div role="status" className="flex flex-wrap items-center gap-2">
             <LearnerBadge variant={evaluation.pass ? "default" : "destructive"}>
-              {evaluation.pass ? "Passed" : "Not passed"}
+              {evaluation.pass ? t("quiz.passed") : t("quiz.notPassed")}
             </LearnerBadge>
-            <LearnerText2>{quizEvaluationSummary(evaluation)}</LearnerText2>
+            <LearnerText2>
+              {/* Pass or fail is shown beside it; which answers were right never is (5.5). */}
+              {evaluation.passingGrade === null
+                ? t("quiz.score", { score: evaluation.score })
+                : t("quiz.scoreWithPassingGrade", {
+                    score: evaluation.score,
+                    grade: evaluation.passingGrade,
+                  })}
+            </LearnerText2>
           </div>
         ) : null}
         {gradable ? (
@@ -162,11 +170,11 @@ export function LessonQuiz({
             type="button"
             onClick={() => void submit()}
           >
-            {submitting ? "Checking…" : "Submit answers"}
+            {submitting ? t("quiz.checking") : t("quiz.submit")}
           </LearnerButton>
         ) : (
           <LearnerText2 className="text-muted-foreground">
-            Enrolled learners answer this quiz to complete the lesson.
+            {t("quiz.previewNotice")}
           </LearnerText2>
         )}
       </LearnerCardContent>

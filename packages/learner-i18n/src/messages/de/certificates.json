@@ -1,1 +1,12 @@
-{}
+{
+  "verification": "Zertifikatsprüfung",
+  "learnerSignIn": "Anmelden",
+  "print": "Zertifikat drucken",
+  "checking": "Zertifikat wird geprüft…",
+  "notVerified": "Dieses Zertifikat konnte nicht bestätigt werden.",
+  "schoolLogo": "Logo der Schule",
+  "verified": "Bestätigtes Zertifikat",
+  "signature": "Unterschrift",
+  "completionDate": "Abschlussdatum",
+  "id": "ID: {id}"
+}

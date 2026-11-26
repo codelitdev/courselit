@@ -1,17 +1,28 @@
-/** What a learner is told when "Mark complete" is refused (section 5.4). */
-export function lessonCompletionError(status: number, reason: string | null): string {
-  if (reason === "need_to_pass") return "Pass the quiz to complete this lesson.";
-  if (reason === "scorm_content_incomplete") {
-    return "Finish the SCORM activity to complete this lesson.";
-  }
-  if (status === 401) return "Sign in to complete this lesson.";
-  if (status === 403) return "This lesson can't be completed yet.";
-  return "Unable to complete the lesson.";
+/**
+ * Why "Mark complete" was refused (section 5.4), as a key under the `course`
+ * namespace's `completionErrors`: `t(`completionErrors.${error}`)`.
+ */
+export type LessonCompletionError =
+  | "needToPass"
+  | "scormIncomplete"
+  | "signIn"
+  | "notYet"
+  | "failed";
+
+export function lessonCompletionError(
+  status: number,
+  reason: string | null,
+): LessonCompletionError {
+  if (reason === "need_to_pass") return "needToPass";
+  if (reason === "scorm_content_incomplete") return "scormIncomplete";
+  if (status === 401) return "signIn";
+  if (status === 403) return "notYet";
+  return "failed";
 }
 
 export type LessonCompletionResult =
   | { ok: true; courseCompleted: boolean; certificateId: string | null }
-  | { ok: false; status: number; message: string };
+  | { ok: false; status: number; error: LessonCompletionError };
 
 /** Marks a lesson complete for the signed-in learner. */
 export async function requestLessonCompletion(
@@ -35,7 +46,7 @@ export async function requestLessonCompletion(
       return {
         ok: false,
         status: response.status,
-        message: lessonCompletionError(response.status, body?.details?.reason ?? null),
+        error: lessonCompletionError(response.status, body?.details?.reason ?? null),
       };
     }
     const body = (await response.json().catch(() => ({}))) as {
@@ -48,6 +59,6 @@ export async function requestLessonCompletion(
       certificateId: body.certificateId ?? null,
     };
   } catch {
-    return { ok: false, status: 0, message: "Unable to complete the lesson." };
+    return { ok: false, status: 0, error: "failed" };
   }
 }

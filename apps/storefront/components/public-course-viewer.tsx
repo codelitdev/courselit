@@ -13,6 +13,9 @@ import { ArrowLeft, ArrowRight, Check, LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useFormatter, useTranslations } from "use-intl";
+import { useTextEditorLabels } from "@/components/frontlit-labels";
+import { usePriceText } from "@/components/use-price-text";
 import {
   CourseViewerShell,
   courseViewerPath,
@@ -90,6 +93,7 @@ type CommunityPlanSummary = { name: string; includedProducts?: string[] };
 /** Tells a visitor who doesn't have the course that a community plan also
  * unlocks it, with the way in. */
 function CommunityAccessNote({ product }: { product: Product }) {
+  const t = useTranslations("course");
   const schoolId = useSchoolId();
   const [note, setNote] = useState<string | null>(null);
 
@@ -124,7 +128,7 @@ function CommunityAccessNote({ product }: { product: Product }) {
   if (!note) return null;
   return (
     <LearnerText2 className="text-muted-foreground">
-      {note} <LearnerLink href="/join">Join the community</LearnerLink>
+      {note} <LearnerLink href="/join">{t("joinCommunity")}</LearnerLink>
     </LearnerText2>
   );
 }
@@ -155,9 +159,17 @@ function ProductDescription({
   content: TextEditorContent | null;
 }) {
   const theme = useSchoolThemeStyle();
+  const labels = useTextEditorLabels();
   if (!value) return null;
   if (content) {
-    return <TextRenderer json={content} theme={theme} className="lesson-rich-text" />;
+    return (
+      <TextRenderer
+        json={content}
+        theme={theme}
+        labels={labels}
+        className="lesson-rich-text"
+      />
+    );
   }
   return (
     <LearnerText2 className="whitespace-pre-wrap text-muted-foreground">
@@ -166,8 +178,9 @@ function ProductDescription({
   );
 }
 
-function formatPlan(plan: Plan) {
-  return formatPlanPrice(plan, { wholeAmounts: true });
+function useFormatPlan() {
+  const text = usePriceText();
+  return (plan: Plan) => formatPlanPrice(plan, { wholeAmounts: true, text });
 }
 
 function AccessActions({
@@ -183,6 +196,8 @@ function AccessActions({
   selectedPlanId?: string | null;
   onSelectedPlanIdChange?: (planId: string) => void;
 }) {
+  const t = useTranslations("course");
+  const formatPlan = useFormatPlan();
   const schoolId = useSchoolId();
   const [internalSelectedPlanId, setInternalSelectedPlanId] = useState<string | null>(
     null,
@@ -212,17 +227,17 @@ function AccessActions({
           );
           return;
         }
-        onError("Unable to start checkout.");
+        onError(t("access.checkoutFailed"));
         return;
       }
       const body = (await response.json()) as { id?: string };
       if (!body.id) {
-        onError("Unable to create checkout session.");
+        onError(t("access.checkoutSessionFailed"));
         return;
       }
       window.location.assign(`/checkout?session=${encodeURIComponent(body.id)}`);
     } catch {
-      onError("Unable to start checkout.");
+      onError(t("access.checkoutFailed"));
     } finally {
       setBusyPlanId(null);
     }
@@ -231,7 +246,7 @@ function AccessActions({
   if (!selectedPlan) {
     return (
       <LearnerText2 className="text-muted-foreground">
-        This course is not available for checkout yet.
+        {t("access.notAvailable")}
       </LearnerText2>
     );
   }
@@ -240,7 +255,7 @@ function AccessActions({
     <div className="flex flex-wrap items-center gap-3">
       {plans.length > 1 ? (
         <LearnerSelect
-          aria-label="Choose an access plan"
+          aria-label={t("access.choosePlan")}
           value={selectedPlan.id}
           onValueChange={(planId) => {
             onSelectedPlanIdChange?.(planId);
@@ -248,12 +263,12 @@ function AccessActions({
           }}
         >
           <LearnerSelectTrigger>
-            <LearnerSelectValue placeholder="Choose an access plan" />
+            <LearnerSelectValue placeholder={t("access.choosePlan")} />
           </LearnerSelectTrigger>
           <LearnerSelectContent>
             {plans.map((plan) => (
               <LearnerSelectItem key={plan.id} value={plan.id}>
-                {plan.name} · {formatPlan(plan)}
+                {t("access.planOption", { name: plan.name, price: formatPlan(plan) })}
               </LearnerSelectItem>
             ))}
           </LearnerSelectContent>
@@ -264,7 +279,7 @@ function AccessActions({
         disabled={busyPlanId !== null}
         onClick={() => void checkout()}
       >
-        {busyPlanId ? "Please wait…" : "Buy now"}
+        {busyPlanId ? t("access.pleaseWait") : t("access.buyNow")}
       </Button>
     </div>
   );
@@ -283,6 +298,8 @@ function CourseOverview({
   actionError: string | null;
   onError: (message: string) => void;
 }) {
+  const t = useTranslations("course");
+  const formatPlan = useFormatPlan();
   const searchParams = useSearchParams();
   const entryPoint = courseViewerEntryPointFromParam(searchParams.get("from"));
   const firstLesson = product.lessons.find(hasLessonContent);
@@ -335,7 +352,7 @@ function CourseOverview({
       {product.kind === "download" && product.enrolled && !previewToken ? (
         <div className="flex flex-col items-start gap-2">
           <LearnerText2 className="text-muted-foreground">
-            You already have access to this download.
+            {t("overview.downloadOwned")}
           </LearnerText2>
           <DownloadProductAction productId={product.id} />
         </div>
@@ -356,9 +373,9 @@ function CourseOverview({
             <Button type="button">
               {firstLesson
                 ? product.enrolled
-                  ? "Continue learning"
-                  : "Start learning"
-                : "View course"}
+                  ? t("overview.continueLearning")
+                  : t("overview.startLearning")
+                : t("overview.viewCourse")}
             </Button>
           </Link>
         </div>
@@ -366,7 +383,7 @@ function CourseOverview({
 
       {previewToken && !product.enrolled ? (
         <LearnerBadge variant="secondary" className="w-fit">
-          Preview mode
+          {t("overview.previewMode")}
         </LearnerBadge>
       ) : null}
 
@@ -406,6 +423,8 @@ function LessonPage({
   onQuizChanged: () => void;
   onQuizPassed: () => void;
 }) {
+  const t = useTranslations("course");
+  const format = useFormatter();
   const searchParams = useSearchParams();
   const entryPoint = courseViewerEntryPointFromParam(searchParams.get("from"));
   const hasContent = hasLessonContent(lesson);
@@ -439,14 +458,19 @@ function LessonPage({
                 <LockKeyhole className="size-8 text-muted-foreground" />
               )}
               <LearnerHeader2>
-                {lockState === "empty" ? "Nothing here yet" : "Content Locked"}
+                {lockState === "empty" ? t("lesson.nothingHereYet") : t("lesson.contentLocked")}
               </LearnerHeader2>
               <LearnerText2 className="text-muted-foreground">
                 {lockState === "dripped" && lesson.availableAt
-                  ? `This lesson unlocks on ${new Date(lesson.availableAt).toLocaleString()}.`
+                  ? t("lesson.unlocksOn", {
+                      date: format.dateTime(new Date(lesson.availableAt), {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      }),
+                    })
                   : lockState === "empty"
-                    ? "This lesson has no content yet. Check back later."
-                    : "You are not enrolled in the course."}
+                    ? t("lesson.noContentYet")
+                    : t("lesson.notEnrolled")}
               </LearnerText2>
               {!product.enrolled && !previewToken ? (
                 <AccessActions
@@ -473,7 +497,7 @@ function LessonPage({
             />
           ) : (
             <LearnerText2 className="text-muted-foreground">
-              Enroll to view this lesson.
+              {t("lesson.enrollToView")}
             </LearnerText2>
           )}
 
@@ -481,11 +505,11 @@ function LessonPage({
             <div className="flex flex-wrap items-center gap-3 border-t pt-5">
               {completed ? (
                 <Button type="button" variant="secondary" disabled>
-                  <Check className="size-4" /> Completed
+                  <Check className="size-4" /> {t("lesson.completed")}
                 </Button>
               ) : (
                 <Button type="button" onClick={onComplete}>
-                  Mark complete
+                  {t("lesson.markComplete")}
                 </Button>
               )}
               {certificateId ? (
@@ -493,7 +517,7 @@ function LessonPage({
                   className="text-sm font-medium text-primary hover:underline"
                   href={`/certificates/${encodeURIComponent(certificateId)}`}
                 >
-                  View certificate
+                  {t("lesson.viewCertificate")}
                 </Link>
               ) : null}
             </div>
@@ -506,7 +530,7 @@ function LessonPage({
 
           <nav
             className="flex justify-end gap-2 border-t pt-5"
-            aria-label="Lesson navigation"
+            aria-label={t("lesson.navigation")}
           >
             <Link
               href={courseViewerHref(
@@ -520,7 +544,7 @@ function LessonPage({
               <Button type="button" variant="outline" size="sm">
                 <ArrowLeft className="size-4" />
                 <LearnerText2 component="span" className="hidden sm:inline">
-                  {previousLesson ? "Previous" : "Overview"}
+                  {previousLesson ? t("lesson.previous") : t("lesson.overview")}
                 </LearnerText2>
               </Button>
             </Link>
@@ -535,7 +559,7 @@ function LessonPage({
             >
               <Button type="button" variant="outline" size="sm">
                 <LearnerText2 component="span" className="hidden sm:inline">
-                  {nextLesson ? "Next" : "Finish"}
+                  {nextLesson ? t("lesson.next") : t("lesson.finish")}
                 </LearnerText2>
                 <ArrowRight className="size-4" />
               </Button>
@@ -556,6 +580,7 @@ export function PublicCourseViewer({
   productId: string;
   lessonId?: string;
 }) {
+  const t = useTranslations("course");
   const router = useRouter();
   const schoolId = useSchoolId();
   const searchParams = useSearchParams();
@@ -629,12 +654,12 @@ export function PublicCourseViewer({
       .then(async ([productResponse, plansResponse]) => {
         if (!active) return;
         if (!productResponse.ok) {
-          setError("That course is not available.");
+          setError(t("courseUnavailable"));
           return;
         }
         const loaded = (await productResponse.json()) as Product;
         if (loaded.slug !== productSlug) {
-          setError("That course is not available.");
+          setError(t("courseUnavailable"));
           return;
         }
         const plans = plansResponse.ok
@@ -643,7 +668,7 @@ export function PublicCourseViewer({
         setProduct({ ...loaded, plans });
       })
       .catch(() => {
-        if (active) setError("Unable to load this course.");
+        if (active) setError(t("courseLoadFailed"));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -651,7 +676,7 @@ export function PublicCourseViewer({
     return () => {
       active = false;
     };
-  }, [previewChecked, previewToken, productId, productSlug, reloads, schoolId]);
+  }, [previewChecked, previewToken, productId, productSlug, reloads, schoolId, t]);
 
   useEffect(() => {
     if (!learner || previewToken) return;
@@ -717,7 +742,7 @@ export function PublicCourseViewer({
       headers: learnerHeaders,
     });
     if (!result.ok) {
-      setActionError(result.message);
+      setActionError(t(`completionErrors.${result.error}`));
       return;
     }
     setCompletedLessonIds((current) => new Set(current).add(lesson.id));
@@ -727,7 +752,7 @@ export function PublicCourseViewer({
   if (loading || !previewChecked) {
     return (
       <main className="p-8">
-        <CourseLitLoading label="Loading course…" />
+        <CourseLitLoading label={t("loadingCourse")} />
       </main>
     );
   }
@@ -735,13 +760,13 @@ export function PublicCourseViewer({
     return (
       <main className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
         <LearnerText2 role="alert" className="text-destructive">
-          {error ?? "That course is not available."}
+          {error ?? t("courseUnavailable")}
         </LearnerText2>
         <Link
           href={courseViewerExitHref(productSlug, entryPoint)}
           className="font-medium text-primary hover:underline"
         >
-          Back to product
+          {t("backToProduct")}
         </Link>
       </main>
     );
@@ -750,7 +775,7 @@ export function PublicCourseViewer({
     return (
       <main className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
         <LearnerText2 role="alert" className="text-destructive">
-          That lesson is not available.
+          {t("lessonUnavailable")}
         </LearnerText2>
         <Link
           href={courseViewerHref(
@@ -760,7 +785,7 @@ export function PublicCourseViewer({
           )}
           className="font-medium text-primary hover:underline"
         >
-          Back to course
+          {t("backToCourse")}
         </Link>
       </main>
     );
@@ -769,7 +794,7 @@ export function PublicCourseViewer({
   if (!lessonId && product.lessons.length > 0 && product.kind !== "download") {
     return (
       <main className="p-8">
-        <CourseLitLoading label="Loading lesson…" />
+        <CourseLitLoading label={t("loadingLesson")} />
       </main>
     );
   }
