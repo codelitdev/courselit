@@ -1,3 +1,26 @@
 {
-  "generic": "Algo salió mal. Inténtalo de nuevo."
+  "generic": "Algo salió mal. Inténtalo de nuevo.",
+  "codes": {
+    "unauthenticated": "Inicia sesión para continuar.",
+    "forbidden": "No tienes acceso a esto.",
+    "not_found": "No se encontró. Es posible que se haya eliminado.",
+    "conflict": "Algo cambió mientras tanto. Actualiza la página e inténtalo de nuevo.",
+    "validation_failed": "Algunos datos no son válidos. Revísalos e inténtalo de nuevo.",
+    "rate_limited": "Demasiados intentos. Espera un momento e inténtalo de nuevo."
+  },
+  "reasons": {
+    "expired": "Esto ha caducado. Empieza de nuevo.",
+    "already_member": "Ya tienes acceso.",
+    "sign_in_method_disabled": "Este método de inicio de sesión no está disponible aquí.",
+    "sso_required": "Inicia sesión con la cuenta de tu organización.",
+    "captcha_required": "Completa la verificación e inténtalo de nuevo.",
+    "captcha_failed": "La verificación falló. Inténtalo de nuevo.",
+    "checkout_in_progress": "Ya hay un pago en curso. Termínalo o inténtalo de nuevo en unos minutos.",
+    "checkout_refused": "No se pudo iniciar este pago.",
+    "plan_archived": "Este plan ya no está disponible.",
+    "provider_unavailable": "Los pagos no están disponibles en este momento. Inténtalo más tarde.",
+    "lesson_locked": "Esta lección aún no está disponible.",
+    "too_large": "Este archivo es demasiado grande.",
+    "upload_not_allowed": "No se puede subir este archivo."
+  }
 }

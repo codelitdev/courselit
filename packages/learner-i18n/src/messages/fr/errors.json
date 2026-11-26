@@ -1,3 +1,26 @@
 {
-  "generic": "Une erreur s’est produite. Veuillez réessayer."
+  "generic": "Une erreur s’est produite. Veuillez réessayer.",
+  "codes": {
+    "unauthenticated": "Connectez-vous pour continuer.",
+    "forbidden": "Vous n’avez pas accès à ce contenu.",
+    "not_found": "Introuvable. Il a peut-être été supprimé.",
+    "conflict": "Quelque chose a changé entre-temps. Actualisez la page et réessayez.",
+    "validation_failed": "Certaines informations ne sont pas valides. Vérifiez-les et réessayez.",
+    "rate_limited": "Trop de tentatives. Patientez un instant et réessayez."
+  },
+  "reasons": {
+    "expired": "Cette demande a expiré. Recommencez.",
+    "already_member": "Vous avez déjà accès.",
+    "sign_in_method_disabled": "Ce mode de connexion n’est pas disponible ici.",
+    "sso_required": "Connectez-vous avec le compte de votre organisation.",
+    "captcha_required": "Effectuez la vérification et réessayez.",
+    "captcha_failed": "La vérification a échoué. Réessayez.",
+    "checkout_in_progress": "Un paiement est déjà en cours. Terminez-le ou réessayez dans quelques minutes.",
+    "checkout_refused": "Ce paiement n’a pas pu être lancé.",
+    "plan_archived": "Cette formule n’est plus disponible.",
+    "provider_unavailable": "Les paiements sont indisponibles pour le moment. Réessayez plus tard.",
+    "lesson_locked": "Cette leçon n’est pas encore disponible.",
+    "too_large": "Ce fichier est trop volumineux.",
+    "upload_not_allowed": "Ce fichier ne peut pas être importé."
+  }
 }

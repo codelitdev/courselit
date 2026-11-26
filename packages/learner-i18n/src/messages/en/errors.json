@@ -1,3 +1,26 @@
 {
-  "generic": "Something went wrong. Please try again."
+  "generic": "Something went wrong. Please try again.",
+  "codes": {
+    "unauthenticated": "Sign in to continue.",
+    "forbidden": "You don't have access to this.",
+    "not_found": "This couldn't be found. It may have been removed.",
+    "conflict": "Something changed in the meantime. Refresh the page and try again.",
+    "validation_failed": "Some details aren't valid. Check them and try again.",
+    "rate_limited": "Too many attempts. Wait a moment and try again."
+  },
+  "reasons": {
+    "expired": "This has expired. Start again.",
+    "already_member": "You already have access.",
+    "sign_in_method_disabled": "This sign-in method isn't available here.",
+    "sso_required": "Sign in with your organization's account.",
+    "captcha_required": "Complete the verification and try again.",
+    "captcha_failed": "The verification failed. Try again.",
+    "checkout_in_progress": "A checkout is already in progress. Finish it, or try again in a few minutes.",
+    "checkout_refused": "This checkout couldn't be started.",
+    "plan_archived": "This plan is no longer available.",
+    "provider_unavailable": "Payments are unavailable right now. Try again later.",
+    "lesson_locked": "This lesson isn't available yet.",
+    "too_large": "This file is too large.",
+    "upload_not_allowed": "This file can't be uploaded."
+  }
 }
