@@ -2,6 +2,8 @@
 
 import { Caption, Header1, Subheader1, Text2 } from "@frontlit/page-builder/primitives";
 import { TextRenderer } from "@frontlit/text-editor";
+import { useFormatter, useTranslations } from "use-intl";
+import { useTextEditorLabels } from "@/components/frontlit-labels";
 import { TableOfContents } from "@/components/table-of-contents";
 import {
   LearnerAvatar,
@@ -16,6 +18,9 @@ import { useSchoolBrand, useSchoolThemeStyle } from "@/lib/school-theme-context"
 export function PublicBlogArticle({ article }: { article: PublicArticle }) {
   const theme = useSchoolThemeStyle();
   const { title: schoolTitle } = useSchoolBrand();
+  const t = useTranslations("catalog.blog");
+  const format = useFormatter();
+  const textEditorLabels = useTextEditorLabels();
   const featuredImage = article.featuredImage;
   const imageUrl = featuredImage?.url ?? null;
   const imageAlt = featuredImage?.alt ?? article.title ?? article.slug;
@@ -35,12 +40,12 @@ export function PublicBlogArticle({ article }: { article: PublicArticle }) {
     : [];
 
   const formatDate = (date: string) =>
-    new Intl.DateTimeFormat("en-US", {
+    format.dateTime(new Date(date), {
       year: "numeric",
       month: "short",
       day: "numeric",
       timeZone: "UTC",
-    }).format(new Date(date));
+    });
 
   return (
     <article className="mx-auto flex w-full max-w-[640px] flex-col gap-6">
@@ -69,12 +74,9 @@ export function PublicBlogArticle({ article }: { article: PublicArticle }) {
                 <span aria-hidden="true"> · </span>
               ) : null}
               {article.updatedAt ? (
-                <>
-                  Updated{" "}
-                  <time dateTime={article.updatedAt}>
-                    {formatDate(article.updatedAt)}
-                  </time>
-                </>
+                <time dateTime={article.updatedAt}>
+                  {t("updated", { date: formatDate(article.updatedAt) })}
+                </time>
               ) : null}
             </Caption>
           ) : null}
@@ -91,11 +93,11 @@ export function PublicBlogArticle({ article }: { article: PublicArticle }) {
       {article.content ? (
         <div className="flex flex-col gap-4">
           <TableOfContents json={article.content} />
-          <TextRenderer json={article.content} theme={theme} />
+          <TextRenderer json={article.content} theme={theme} labels={textEditorLabels} />
         </div>
       ) : null}
       {tags.length > 0 ? (
-        <ul aria-label="Article tags" className="flex flex-wrap gap-2">
+        <ul aria-label={t("tags")} className="flex flex-wrap gap-2">
           {tags.map((tag) => (
             <li key={tag}>
               <LearnerBadge variant="secondary">{tag}</LearnerBadge>

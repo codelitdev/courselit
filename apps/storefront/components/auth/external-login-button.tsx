@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "use-intl";
 import {
   LearnerButton as Button,
   LearnerText2,
@@ -39,6 +40,7 @@ export function ExternalLoginButton({
   onClick: () => Promise<void> | void;
   disabled?: boolean;
 }) {
+  const t = useTranslations("auth");
   return (
     <Button
       type="button"
@@ -49,7 +51,7 @@ export function ExternalLoginButton({
     >
       {provider === "google" ? <GoogleLogo /> : null}
       <LearnerText2 component="span">
-        {label ?? (provider === "google" ? "Continue with Google" : "Sign in with SSO")}
+        {label ?? (provider === "google" ? t("continueWithGoogle") : t("signInWithSso"))}
       </LearnerText2>
     </Button>
   );

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getPublicArticleBySlug } from "@/lib/courselit-public";
+import { getStorefrontTranslator } from "@/lib/i18n";
 
 interface Props {
   params: Promise<{ schoolId: string; slug: string; id: string }>;
@@ -22,7 +23,10 @@ async function loadBlogArticle({
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { schoolId, slug, id } = await params;
   const article = await loadBlogArticle({ slug, id, schoolId });
-  if (!article) return { title: "Post not found" };
+  if (!article) {
+    const { t } = await getStorefrontTranslator(schoolId);
+    return { title: t("catalog.metadata.postNotFound") };
+  }
   const image = article.featuredImage;
   const imageUrl = image?.url ?? null;
   return {

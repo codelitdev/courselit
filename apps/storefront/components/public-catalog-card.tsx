@@ -1,6 +1,10 @@
-import { formatPrice } from "@/lib/price";
+"use client";
+
+import { ENGLISH_PRICE_TEXT, formatPrice, type PriceText } from "@/lib/price";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useTranslations } from "use-intl";
+import { usePriceText } from "@/components/use-price-text";
 import type { MediaRef } from "@courselit/api-contract";
 import { ImagePlaceholder } from "@/components/image-placeholder";
 import {
@@ -14,12 +18,17 @@ import {
 
 type CatalogImage = MediaRef | null;
 
+/** A catalog price; no price at all means free access. */
 export function formatCatalogPrice(
   priceMinor: number | null,
   currency: string,
+  { text = ENGLISH_PRICE_TEXT, freeAccess = "Free access" }: {
+    text?: PriceText;
+    freeAccess?: string;
+  } = {},
 ): string {
-  if (priceMinor === null) return "Free access";
-  return formatPrice(priceMinor, currency);
+  if (priceMinor === null) return freeAccess;
+  return formatPrice(priceMinor, currency, { text });
 }
 
 export function PublicCatalogCard({
@@ -37,6 +46,8 @@ export function PublicCatalogCard({
   currency: string;
   meta: ReactNode;
 }) {
+  const t = useTranslations("catalog");
+  const priceText = usePriceText();
   return (
     <Link href={href} className="group block h-full">
       <LearnerCard
@@ -56,7 +67,10 @@ export function PublicCatalogCard({
           <div className="flex items-start justify-between gap-3">
             <LearnerHeader4>{title}</LearnerHeader4>
             <LearnerBadge variant="secondary">
-              {formatCatalogPrice(priceMinor, currency)}
+              {formatCatalogPrice(priceMinor, currency, {
+                text: priceText,
+                freeAccess: t("freeAccess"),
+              })}
             </LearnerBadge>
           </div>
           <LearnerCaption>{meta}</LearnerCaption>

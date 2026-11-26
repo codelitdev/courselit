@@ -1,12 +1,17 @@
 import { CAPTCHA_ERROR_MESSAGE, captchaHeaders } from "@courselit/page-blocks/captcha";
-import { SignInRefusedError, SSO_REQUIRED_MESSAGE } from "@/lib/login-methods";
+import { type AuthText, ENGLISH_AUTH_TEXT, SignInRefusedError } from "@/lib/login-methods";
 import { writeSignedInHint } from "@/lib/header-account";
 import { learnerHeaders } from "@/lib/school";
 
 // Learners sign in to this school only. Email codes and Google both end in a
 // school session cookie on this host; nothing here talks to Better Auth.
+// `text` (from `useAuthText()`) gives the messages in the school's language.
 
-async function errorMessage(response: Response, fallback: string): Promise<string> {
+async function errorMessage(
+  response: Response,
+  fallback: string,
+  text: AuthText,
+): Promise<string> {
   const body = (await response.json().catch(() => null)) as {
     code?: string;
     message?: string;
@@ -14,26 +19,32 @@ async function errorMessage(response: Response, fallback: string): Promise<strin
   } | null;
   const reason = body?.details?.reason;
   if (reason === "captcha_required" || reason === "captcha_failed") {
-    return CAPTCHA_ERROR_MESSAGE;
+    return text.captchaFailed;
   }
   if (reason === "sso_required") {
-    throw new SignInRefusedError(reason, SSO_REQUIRED_MESSAGE);
+    throw new SignInRefusedError(reason, text.ssoRequired);
   }
   if (reason === "sign_in_method_disabled") {
-    throw new SignInRefusedError(
-      reason,
-      "Email sign-in isn't available for this school.",
-    );
+    throw new SignInRefusedError(reason, text.emailSignInDisabled);
   }
   if (body?.code === "rate_limited") {
-    return "Please wait a moment before asking for another code.";
+    return text.rateLimited;
   }
   return fallback;
 }
 
 /** Email a six-digit sign-in code for this school. */
-export async function requestEmailCode(email: string): Promise<void> {
-  const captcha = await captchaHeaders("login");
+export async function requestEmailCode(
+  email: string,
+  text: AuthText = ENGLISH_AUTH_TEXT,
+): Promise<void> {
+  const captcha = await captchaHeaders("login").catch((caught: unknown) => {
+    // The captcha package fails in English; say it in the school's language.
+    if (caught instanceof Error && caught.message === CAPTCHA_ERROR_MESSAGE) {
+      throw new Error(text.captchaFailed);
+    }
+    throw caught;
+  });
   const response = await fetch("/api/v1/learner/auth/email-code", {
     method: "POST",
     headers: learnerHeaders({ "content-type": "application/json", ...captcha }),
@@ -41,7 +52,7 @@ export async function requestEmailCode(email: string): Promise<void> {
     body: JSON.stringify({ email }),
   });
   if (!response.ok) {
-    throw new Error(await errorMessage(response, "Unable to send a sign-in code."));
+    throw new Error(await errorMessage(response, text.sendCodeFailed, text));
   }
 }
 
@@ -50,6 +61,7 @@ export async function requestEmailCode(email: string): Promise<void> {
 export async function verifyEmailCode(
   email: string,
   code: string,
+  text: AuthText = ENGLISH_AUTH_TEXT,
 ): Promise<{ needsName: boolean }> {
   const response = await fetch("/api/v1/learner/auth/email-code/verify", {
     method: "POST",
@@ -58,7 +70,7 @@ export async function verifyEmailCode(
     body: JSON.stringify({ email, code }),
   });
   if (!response.ok) {
-    throw new Error(await errorMessage(response, "Invalid or expired code."));
+    throw new Error(await errorMessage(response, text.invalidCode, text));
   }
   writeSignedInHint(true);
   const body = (await response.json().catch(() => null)) as { needsName?: boolean } | null;
@@ -66,7 +78,10 @@ export async function verifyEmailCode(
 }
 
 /** Save the name the learner wants to be called by. */
-export async function saveLearnerName(name: string): Promise<void> {
+export async function saveLearnerName(
+  name: string,
+  text: AuthText = ENGLISH_AUTH_TEXT,
+): Promise<void> {
   const response = await fetch("/api/v1/learner/me", {
     method: "PATCH",
     headers: learnerHeaders({ "content-type": "application/json" }),
@@ -74,7 +89,7 @@ export async function saveLearnerName(name: string): Promise<void> {
     body: JSON.stringify({ name }),
   });
   if (!response.ok) {
-    throw new Error(await errorMessage(response, "Unable to save your name."));
+    throw new Error(await errorMessage(response, text.saveNameFailed, text));
   }
 }
 

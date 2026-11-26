@@ -7,6 +7,8 @@ import { Caption, Header1, Text2 } from "@frontlit/page-builder/primitives";
 import { type TextEditorContent, TextRenderer } from "@frontlit/text-editor";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
+import { useTextEditorLabels } from "@/components/frontlit-labels";
 import { LearnerCard, LearnerCardImage } from "@/components/themed-page-builder";
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import { learnerHeaders } from "@/lib/school";
@@ -36,11 +38,19 @@ type PublicProduct = {
 };
 
 function ProductDescription({ value, theme }: { value: string; theme: ThemeStyle }) {
+  const labels = useTextEditorLabels();
   if (!value) return null;
   try {
     const parsed = JSON.parse(value) as TextEditorContent;
     if (parsed.type === "doc" && Array.isArray(parsed.content)) {
-      return <TextRenderer json={parsed} theme={theme} className="lesson-rich-text" />;
+      return (
+        <TextRenderer
+          json={parsed}
+          theme={theme}
+          className="lesson-rich-text"
+          labels={labels}
+        />
+      );
     }
   } catch {
     // Descriptions created before rich-text support are plain strings.
@@ -51,6 +61,7 @@ function ProductDescription({ value, theme }: { value: string; theme: ThemeStyle
 export function PublicProductDetail({ productId }: { productId: string }) {
   const theme = useSchoolThemeStyle();
   const schoolId = useSchoolId();
+  const t = useTranslations("catalog");
   const [product, setProduct] = useState<PublicProduct | null>(null);
   const [plans, setPlans] = useState<ProductPlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,7 +87,7 @@ export function PublicProductDetail({ productId }: { productId: string }) {
       .then(async ([productResponse, plansResponse]) => {
         if (!active) return;
         if (!productResponse.ok) {
-          setError("This product is not available.");
+          setError(t("product.unavailable"));
           return;
         }
         setProduct((await productResponse.json()) as PublicProduct);
@@ -87,7 +98,7 @@ export function PublicProductDetail({ productId }: { productId: string }) {
         }
       })
       .catch(() => {
-        if (active) setError("Unable to load this product.");
+        if (active) setError(t("product.loadFailed"));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -95,7 +106,7 @@ export function PublicProductDetail({ productId }: { productId: string }) {
     return () => {
       active = false;
     };
-  }, [productId, schoolId]);
+  }, [productId, schoolId, t]);
 
   async function choosePlan(plan: ProductPlan) {
     setError(null);
@@ -109,20 +120,20 @@ export function PublicProductDetail({ productId }: { productId: string }) {
         }),
         body: JSON.stringify({ productId, planId: plan.id }),
       });
-      if (!response.ok) throw new Error("Unable to start checkout.");
+      if (!response.ok) throw new Error(t("startCheckoutFailed"));
       const body = (await response.json()) as { id?: string };
-      if (!body.id) throw new Error("Unable to create checkout session.");
+      if (!body.id) throw new Error(t("createCheckoutFailed"));
       window.location.assign(`/checkout?session=${encodeURIComponent(body.id)}`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to continue.");
+      setError(caught instanceof Error ? caught.message : t("continueFailed"));
     } finally {
       setBusyPlanId(null);
     }
   }
 
-  if (loading) return <CourseLitLoading label="Loading product" />;
+  if (loading) return <CourseLitLoading label={t("product.loading")} />;
   if (error || !product) {
-    return <Text2 theme={theme}>{error ?? "This product is not available."}</Text2>;
+    return <Text2 theme={theme}>{error ?? t("product.unavailable")}</Text2>;
   }
 
   return (
@@ -143,7 +154,7 @@ export function PublicProductDetail({ productId }: { productId: string }) {
           )}
           <div className="flex flex-col items-start gap-4">
             <Caption theme={theme}>
-              {product.kind === "course" ? "Course" : "Digital download"}
+              {product.kind === "course" ? t("course") : t("digitalDownload")}
             </Caption>
             <Header1 theme={theme}>{product.title}</Header1>
             <ProductDescription value={product.description} theme={theme} />
@@ -160,7 +171,9 @@ export function PublicProductDetail({ productId }: { productId: string }) {
                   : undefined
               }
               continueLabel={
-                product.kind === "download" ? "Open your download" : "Continue learning"
+                product.kind === "download"
+                  ? t("product.openDownload")
+                  : t("product.continueLearning")
               }
             />
           </div>
@@ -172,7 +185,7 @@ export function PublicProductDetail({ productId }: { productId: string }) {
       ) : null}
       <Link href="/products" className="w-fit">
         <Text2 theme={theme} className="hover:underline">
-          ← All products
+          {t("product.allProducts")}
         </Text2>
       </Link>
     </div>

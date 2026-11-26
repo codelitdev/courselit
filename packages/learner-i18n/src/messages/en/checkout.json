@@ -1,1 +1,63 @@
-{}
+{
+  "title": "Checkout",
+  "loading": "Loading checkout",
+  "personalInformation": "Personal Information",
+  "learnerEmail": "<b>Email:</b> {email}",
+  "learnerName": "<b>Name:</b> {name}",
+  "termsNotice": "By submitting, you accept the <link>Terms</link>.",
+  "selectPlan": "Select Your Plan",
+  "loadingPlans": "Loading plans…",
+  "notAvailable": "{resourceType, select, community {This community is not available for checkout yet.} other {This product is not available for checkout yet.}}",
+  "includedProducts": "{count, plural, one {# product included} other {# products included}}",
+  "joiningReasonDefault": "Why do you want to join this community?",
+  "joiningReasonPlaceholder": "Enter your answer",
+  "pleaseWait": "Please wait…",
+  "requestToJoin": "Request to join",
+  "joinForFree": "Join for free",
+  "getForFree": "Get for free",
+  "completePurchase": "Complete Purchase",
+  "orderSummary": "Order summary",
+  "total": "Total",
+  "freePlan": "Free plan",
+  "paymentSubmitted": "Payment submitted. We’ll update access after confirmation.",
+  "paymentProcessing": "Your payment is processing. This page will update automatically.",
+  "access": {
+    "alreadyTitle": "You already have access",
+    "alreadyBody": "You already have access to {title}, so there is nothing to buy.",
+    "alreadyBodyUntitled": "{resourceType, select, community {You already have access to this community, so there is nothing to buy.} other {You already have access to this product, so there is nothing to buy.}}",
+    "deniedTitle": "Access denied",
+    "deniedBody": "You have been rejected and cannot proceed with checkout.",
+    "goToCommunity": "Go to the community",
+    "openDownload": "Open your download",
+    "openCourse": "Open the course"
+  },
+  "status": {
+    "thankYouPurchase": "Thank you for your purchase!",
+    "thankYouOrder": "Thank you for your order!",
+    "orderNumber": "Your order number is: <b>{orderNumber}</b>",
+    "paid": "Payment verified successfully. Your access is ready.",
+    "pending": "Payment not received yet. We’re waiting for confirmation from the payment provider.",
+    "failed": "Payment verification failed. Please try again or contact the school.",
+    "cancelled": "This payment was cancelled.",
+    "refunded": "This payment was refunded, so access is no longer active.",
+    "underReview": "This payment is under review. Please contact the school for help.",
+    "checking": "Checking…",
+    "checkAgain": "Check status again"
+  },
+  "errors": {
+    "sessionExpired": "This checkout session has expired.",
+    "loadFailed": "Unable to load checkout.",
+    "unavailable": "Checkout is unavailable.",
+    "statusFailed": "Unable to check payment status.",
+    "selectPlanFailed": "Unable to select this plan.",
+    "paymentsRefused": "This school can't take payments right now. We've let the school know. Please try again later.",
+    "providerUnavailable": "This school isn't set up to take payments yet.",
+    "startFailed": "Unable to start checkout.",
+    "continueFailed": "Unable to continue."
+  },
+  "razorpay": {
+    "loadFailed": "Unable to load Razorpay.",
+    "misconfigured": "Razorpay checkout is not configured correctly.",
+    "unavailable": "Razorpay is unavailable."
+  }
+}

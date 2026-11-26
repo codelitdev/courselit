@@ -1,1 +1,55 @@
-{}
+{
+  "course": "Corso",
+  "digitalDownload": "Download digitale",
+  "community": "Community",
+  "freeAccess": "Accesso gratuito",
+  "membersCount": "{count, plural, one {# membro} other {# membri}}",
+  "pleaseWait": "Attendi…",
+  "startCheckoutFailed": "Impossibile avviare il pagamento.",
+  "createCheckoutFailed": "Impossibile creare la sessione di pagamento.",
+  "continueFailed": "Impossibile continuare.",
+  "products": {
+    "title": "Prodotti",
+    "subtitle": "Scopri i prodotti disponibili in questa scuola.",
+    "loading": "Caricamento dei prodotti",
+    "empty": "Non ci sono ancora prodotti disponibili."
+  },
+  "product": {
+    "loading": "Caricamento del prodotto",
+    "unavailable": "Questo prodotto non è disponibile.",
+    "loadFailed": "Impossibile caricare questo prodotto.",
+    "openDownload": "Apri il tuo download",
+    "continueLearning": "Continua a imparare",
+    "allProducts": "← Tutti i prodotti"
+  },
+  "communities": {
+    "title": "Community",
+    "subtitle": "Impara insieme agli altri, fai domande e condividi i tuoi progressi.",
+    "loading": "Caricamento delle community",
+    "loadFailed": "Non siamo riusciti a caricare le community in questo momento.",
+    "empty": "Non ci sono ancora community disponibili.",
+    "loadMore": "Carica altre community"
+  },
+  "communityDetail": {
+    "loading": "Caricamento della community",
+    "unavailable": "Questa community non è disponibile.",
+    "join": "Unisciti alla community",
+    "allCommunities": "← Community"
+  },
+  "blog": {
+    "title": "Blog",
+    "titleWithSite": "Blog di {siteTitle}",
+    "empty": "Nessun articolo pubblicato.",
+    "authorFallback": "Autore",
+    "updated": "Aggiornato il {date}",
+    "tags": "Tag dell’articolo"
+  },
+  "metadata": {
+    "products": "Prodotti",
+    "product": "Prodotto",
+    "community": "Community",
+    "join": "Unisciti",
+    "blog": "Blog",
+    "postNotFound": "Articolo non trovato"
+  }
+}

@@ -21,13 +21,26 @@ declare global {
   }
 }
 
-async function loadRazorpayScript() {
+/** Razorpay errors in one language (`checkout.razorpay.*` in client components). */
+export type RazorpayText = {
+  loadFailed: string;
+  misconfigured: string;
+  unavailable: string;
+};
+
+export const ENGLISH_RAZORPAY_TEXT: RazorpayText = {
+  loadFailed: "Unable to load Razorpay.",
+  misconfigured: "Razorpay checkout is not configured correctly.",
+  unavailable: "Razorpay is unavailable.",
+};
+
+async function loadRazorpayScript(text: RazorpayText) {
   if (window.Razorpay) return;
   await new Promise<void>((resolve, reject) => {
     const existing = document.querySelector<HTMLScriptElement>("script[data-razorpay]");
     if (existing) {
       existing.addEventListener("load", () => resolve(), { once: true });
-      existing.addEventListener("error", () => reject(new Error("Unable to load Razorpay.")), { once: true });
+      existing.addEventListener("error", () => reject(new Error(text.loadFailed)), { once: true });
       return;
     }
     const script = document.createElement("script");
@@ -35,7 +48,7 @@ async function loadRazorpayScript() {
     script.async = true;
     script.dataset.razorpay = "true";
     script.onload = () => resolve();
-    script.onerror = () => reject(new Error("Unable to load Razorpay."));
+    script.onerror = () => reject(new Error(text.loadFailed));
     document.head.appendChild(script);
   });
 }
@@ -44,14 +57,16 @@ export async function openRazorpayCheckout(input: {
   data: RazorpayCheckoutData;
   name: string;
   description: string;
+  text?: RazorpayText;
 }) {
   const { data } = input;
+  const text = input.text ?? ENGLISH_RAZORPAY_TEXT;
   if (!data.publicKey || (!data.orderId && !data.subscriptionId)) {
-    throw new Error("Razorpay checkout is not configured correctly.");
+    throw new Error(text.misconfigured);
   }
-  await loadRazorpayScript();
+  await loadRazorpayScript(text);
   const Razorpay = window.Razorpay;
-  if (!Razorpay) throw new Error("Razorpay is unavailable.");
+  if (!Razorpay) throw new Error(text.unavailable);
   await new Promise<void>((resolve) => {
     const checkout = new Razorpay({
       key: data.publicKey,

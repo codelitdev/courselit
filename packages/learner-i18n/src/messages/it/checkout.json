@@ -1,1 +1,63 @@
-{}
+{
+  "title": "Pagamento",
+  "loading": "Caricamento del pagamento",
+  "personalInformation": "Dati personali",
+  "learnerEmail": "<b>Email:</b> {email}",
+  "learnerName": "<b>Nome:</b> {name}",
+  "termsNotice": "Inviando, accetti i <link>Termini</link>.",
+  "selectPlan": "Scegli il tuo piano",
+  "loadingPlans": "Caricamento dei piani…",
+  "notAvailable": "{resourceType, select, community {Questa community non è ancora disponibile per l’acquisto.} other {Questo prodotto non è ancora disponibile per l’acquisto.}}",
+  "includedProducts": "{count, plural, one {# prodotto incluso} other {# prodotti inclusi}}",
+  "joiningReasonDefault": "Perché vuoi unirti a questa community?",
+  "joiningReasonPlaceholder": "Scrivi la tua risposta",
+  "pleaseWait": "Attendi…",
+  "requestToJoin": "Richiedi di unirti",
+  "joinForFree": "Unisciti gratis",
+  "getForFree": "Ottieni gratis",
+  "completePurchase": "Completa l’acquisto",
+  "orderSummary": "Riepilogo dell’ordine",
+  "total": "Totale",
+  "freePlan": "Piano gratuito",
+  "paymentSubmitted": "Pagamento inviato. Aggiorneremo il tuo accesso dopo la conferma.",
+  "paymentProcessing": "Il tuo pagamento è in elaborazione. Questa pagina si aggiornerà automaticamente.",
+  "access": {
+    "alreadyTitle": "Hai già accesso",
+    "alreadyBody": "Hai già accesso a {title}, quindi non c’è nulla da acquistare.",
+    "alreadyBodyUntitled": "{resourceType, select, community {Hai già accesso a questa community, quindi non c’è nulla da acquistare.} other {Hai già accesso a questo prodotto, quindi non c’è nulla da acquistare.}}",
+    "deniedTitle": "Accesso negato",
+    "deniedBody": "La tua richiesta è stata rifiutata e non puoi procedere con il pagamento.",
+    "goToCommunity": "Vai alla community",
+    "openDownload": "Apri il tuo download",
+    "openCourse": "Apri il corso"
+  },
+  "status": {
+    "thankYouPurchase": "Grazie per il tuo acquisto!",
+    "thankYouOrder": "Grazie per il tuo ordine!",
+    "orderNumber": "Il numero del tuo ordine è: <b>{orderNumber}</b>",
+    "paid": "Pagamento verificato. Il tuo accesso è pronto.",
+    "pending": "Pagamento non ancora ricevuto. Siamo in attesa della conferma del fornitore di pagamento.",
+    "failed": "Verifica del pagamento non riuscita. Riprova o contatta la scuola.",
+    "cancelled": "Questo pagamento è stato annullato.",
+    "refunded": "Questo pagamento è stato rimborsato, quindi l’accesso non è più attivo.",
+    "underReview": "Questo pagamento è in fase di verifica. Contatta la scuola per ricevere assistenza.",
+    "checking": "Verifica in corso…",
+    "checkAgain": "Controlla di nuovo lo stato"
+  },
+  "errors": {
+    "sessionExpired": "Questa sessione di pagamento è scaduta.",
+    "loadFailed": "Impossibile caricare il pagamento.",
+    "unavailable": "Il pagamento non è disponibile.",
+    "statusFailed": "Impossibile verificare lo stato del pagamento.",
+    "selectPlanFailed": "Impossibile selezionare questo piano.",
+    "paymentsRefused": "Questa scuola non può ricevere pagamenti in questo momento. Abbiamo avvisato la scuola. Riprova più tardi.",
+    "providerUnavailable": "Questa scuola non è ancora configurata per ricevere pagamenti.",
+    "startFailed": "Impossibile avviare il pagamento.",
+    "continueFailed": "Impossibile continuare."
+  },
+  "razorpay": {
+    "loadFailed": "Impossibile caricare Razorpay.",
+    "misconfigured": "Il pagamento con Razorpay non è configurato correttamente.",
+    "unavailable": "Razorpay non è disponibile."
+  }
+}
