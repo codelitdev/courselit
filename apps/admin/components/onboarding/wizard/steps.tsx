@@ -309,7 +309,7 @@ export function SchoolStep({
           <FieldBlock
             label="Language"
             htmlFor="f-lang"
-            hint="For your site and learner emails."
+            hint="For your site and learner emails. You can change it later in Settings."
           >
             <Select
               value={data.locale}
@@ -332,7 +332,8 @@ export function SchoolStep({
         {locked ? (
           <Note tone="info" className="py-2.5 text-[13.5px]">
             Your school is already created, so its name, address, currency and language
-            are fixed here. Continue to pick up where you left off.
+            are fixed here. You can change the language later in Settings. Continue to
+            pick up where you left off.
           </Note>
         ) : null}
       </div>
