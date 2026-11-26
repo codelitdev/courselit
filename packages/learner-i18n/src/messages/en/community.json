@@ -1,1 +1,198 @@
-{}
+{
+  "headerCommunity": "Community",
+  "headerSpace": "Space",
+  "headerDiscussion": "Discussion",
+  "editedNote": {
+    "label": "Edited",
+    "title": "Edited {when}"
+  },
+  "accessNote": {
+    "membership": "Also included with a {community} membership.",
+    "plans": "{count, plural, one {Also included in {community} with the {plans} plan.} other {Also included in {community} with the {plans} plans.}}"
+  },
+  "loading": {
+    "discussion": "Loading discussion…",
+    "community": "Loading community…",
+    "discussions": "Loading discussions…"
+  },
+  "postPage": {
+    "unavailableTitle": "This discussion isn't available",
+    "unavailableBody": "It may have been removed, or it's in a space you don't have access to.",
+    "failedTitle": "We couldn't load this discussion",
+    "failedBody": "Check your connection and try again.",
+    "tryAgain": "Try again",
+    "backToDashboard": "Back to dashboard"
+  },
+  "errors": {
+    "loadCommunity": "Unable to load this community.",
+    "loadDiscussions": "Unable to load discussions.",
+    "loadDiscussion": "Unable to load this discussion.",
+    "loadMorePosts": "Unable to load more posts.",
+    "loadComments": "Unable to load comments.",
+    "join": "Unable to join this community.",
+    "publishPost": "Unable to publish your post.",
+    "addComment": "Unable to add your comment.",
+    "reactPost": "Unable to react to this post.",
+    "reactComment": "Unable to react to this comment.",
+    "updateNotifications": "Unable to update notifications.",
+    "report": "Unable to report this content.",
+    "deletePost": "Unable to delete this post.",
+    "deleteComment": "Unable to delete this comment.",
+    "updatePost": "Unable to update this post.",
+    "updateComment": "Unable to update this comment.",
+    "pinPost": "Unable to pin this post."
+  },
+  "toasts": {
+    "membershipRequested": "Your community membership request was submitted.",
+    "membershipProcessing": "Your community membership is being processed.",
+    "postPublished": "Post published.",
+    "reported": "Thanks. The content was sent for review."
+  },
+  "join": {
+    "title": "Join this community",
+    "pendingTitle": "Request pending",
+    "pendingBody": "An administrator needs to approve your membership before you can participate.",
+    "defaultBody": "Join to post, comment, and follow the conversation.",
+    "joining": "Joining…",
+    "joinCommunity": "Join community",
+    "continueToPayment": "Continue to payment",
+    "noPlans": "No active community plans are available right now.",
+    "reasonDescription": "Tell the community owner why you would like to join.",
+    "reasonPlaceholder": "Reason to join",
+    "submit": "Submit"
+  },
+  "media": {
+    "attachedMedia": "Attached media",
+    "openVideo": "Open video",
+    "remove": "Remove",
+    "removeFile": "Remove {fileName}",
+    "attachTitle": "Attach media",
+    "attachToComment": "Add an image, video, or PDF to your comment.",
+    "attachToDiscussion": "Add an image, video, or PDF to your discussion.",
+    "attach": "Attach",
+    "uploadFile": "Upload a file",
+    "uploadDescription": "Add an image, video, or PDF from your device or your media.",
+    "uploadTooltip": "Upload an image, video or PDF",
+    "selectImage": "Select image",
+    "imageTypesOnly": "Only JPEG, PNG, GIF, or WebP images can be inserted.",
+    "selectFirst": "Select a media library item or upload the file first.",
+    "discussionLimit": "{max, plural, one {A discussion can contain up to # attachment.} other {A discussion can contain up to # attachments.}}",
+    "commentLimit": "{max, plural, one {A comment can contain up to # attachment.} other {A comment can contain up to # attachments.}}",
+    "authorizeFailed": "Unable to authorize this upload.",
+    "registerFailed": "Unable to register the uploaded media.",
+    "loadFailed": "Unable to load your media."
+  },
+  "reactions": {
+    "summary": "{count, plural, one {# reaction} other {# reactions}}",
+    "replyToPost": "Reply to post"
+  },
+  "actions": {
+    "menu": "Post actions",
+    "report": "Report",
+    "pin": "Pin post",
+    "unpin": "Unpin post",
+    "edit": "Edit",
+    "delete": "Delete"
+  },
+  "feed": {
+    "writeSomething": "Write something…",
+    "selectCategory": "Select a category",
+    "categories": "Discussion categories",
+    "allCategories": "All",
+    "fewerCategories": "Less",
+    "moreCategories": "More…",
+    "welcomeBanner": "Welcome banner",
+    "discussionsLabel": "Community discussions",
+    "discussions": "Discussions",
+    "postCount": "{count, plural, one {# post} other {# posts}}",
+    "noLongerAvailable": "This discussion is no longer available.",
+    "empty": "No discussions yet.",
+    "admin": "Admin",
+    "member": "Community member",
+    "pinned": "Pinned",
+    "editTitle": "Edit post title",
+    "editPlaceholder": "Share something with the community…",
+    "addYoutubeVideo": "Add YouTube video",
+    "addGif": "Add GIF",
+    "following": "Following",
+    "follow": "Follow",
+    "deleted": "Deleted",
+    "saving": "Saving…",
+    "loadMoreComments": "Load more comments",
+    "pages": "Discussion pages",
+    "previous": "Previous",
+    "next": "Next",
+    "loadMorePosts": "Load more posts",
+    "pageTotal": "of {total}"
+  },
+  "comments": {
+    "replyPlaceholder": "Write a reply…",
+    "commentPlaceholder": "Add a comment…",
+    "reply": "Reply",
+    "comment": "Comment"
+  },
+  "deleteDialog": {
+    "title": "{kind, select, comment {Delete comment} other {Delete post}}",
+    "description": "This action cannot be undone. The content and its media references will be removed from the feed.",
+    "confirm": "Delete"
+  },
+  "reportDialog": {
+    "title": "Report content",
+    "description": "Tell the community moderators why this content should be reviewed.",
+    "placeholder": "Reason for reporting",
+    "label": "Report reason",
+    "submit": "Submit report"
+  },
+  "membership": {
+    "pending": "Your request to join {community} is waiting for approval. We'll let you know.",
+    "left": "You left {community}.",
+    "leftWithBilling": "You left {community}. Your billing has been cancelled.",
+    "leaveFailed": "Unable to leave {community}. Your membership and billing are unchanged. Try again, or contact the school if this keeps happening.",
+    "moderator": "Moderator",
+    "options": "{community} options",
+    "leave": "Leave community",
+    "confirmTitle": "Leave {community}?",
+    "loseAccess": "You will lose access to {community} right away, including its spaces, discussions, and any products included with your membership.",
+    "loseAccessSubscription": "You will lose access to {community} right away, including its spaces, discussions, and any products included with your membership. Your subscription will be cancelled and you will not be charged again. Access ends now, not at the end of your current billing period.",
+    "loseAccessInstallments": "You will lose access to {community} right away, including its spaces, discussions, and any products included with your membership. Your remaining installments will be cancelled and you will not be charged again. Access ends now, not at the end of your current billing period.",
+    "stay": "Stay",
+    "leaveAndCancelBilling": "Leave and cancel billing"
+  },
+  "gifs": {
+    "loadFailed": "Unable to load GIFs right now.",
+    "search": "Search GIFs",
+    "loading": "Loading GIFs…",
+    "empty": "No GIFs found.",
+    "results": "GIF results",
+    "addNamed": "Add GIF: {title}",
+    "poweredBy": "Powered by GIPHY",
+    "limit": "{max, plural, one {A post can contain up to # GIF.} other {A post can contain up to # GIFs.}}",
+    "tooltip": "Add a GIF",
+    "add": "Add GIF",
+    "list": "GIFs",
+    "alt": "GIF",
+    "remove": "Remove GIF"
+  },
+  "youtube": {
+    "invalidLink": "Paste a link to a YouTube video.",
+    "limit": "{max, plural, one {A post can contain up to # YouTube video.} other {A post can contain up to # YouTube videos.}}",
+    "tooltip": "Add a YouTube video",
+    "add": "Add YouTube video",
+    "link": "YouTube link",
+    "hint": "Learners watch it right in the post.",
+    "addVideo": "Add video",
+    "list": "YouTube videos",
+    "frameTitle": "YouTube video",
+    "remove": "Remove YouTube video"
+  },
+  "composer": {
+    "titlePlaceholder": "Title",
+    "titleLabel": "Post title",
+    "contentPlaceholder": "What's on your mind?",
+    "posting": "Posting…",
+    "post": "Post"
+  },
+  "courseDiscussion": {
+    "previewOnly": "Discussion space content is available to enrolled learners."
+  }
+}

@@ -8,6 +8,8 @@ import {
   type PickedImage,
 } from "@frontlit/text-editor";
 import { useCallback, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
+import { useMediaUploaderLabels, useTextEditorLabels } from "@/components/frontlit-labels";
 import { LearnerText2 } from "@/components/themed-page-builder";
 import {
   type LearnerCommunityMedia,
@@ -64,6 +66,9 @@ export function LearnerRichTextEditor({
   const pendingPicker = useRef<((image: PickedImage | null) => void) | null>(null);
   const selectedMediaByUrl = useRef(new Map<string, string>());
   const adapters = useLearnerCommunityMediaUploader();
+  const t = useTranslations("community.media");
+  const textEditorLabels = useTextEditorLabels();
+  const mediaUploaderLabels = useMediaUploaderLabels();
 
   const filteredAdapters = {
     ...adapters,
@@ -91,7 +96,7 @@ export function LearnerRichTextEditor({
       selected.media &&
       !COMMUNITY_TEXT_IMAGE_TYPES.includes(selected.media.mimeType ?? "")
     ) {
-      setError("Only JPEG, PNG, GIF, or WebP images can be inserted.");
+      setError(t("imageTypesOnly"));
       resolve?.(null);
       return;
     }
@@ -123,13 +128,19 @@ export function LearnerRichTextEditor({
   return (
     <div className="space-y-2">
       <ImagePickerContextProvider pickImage={pickImage}>
-        <Editor {...editorProps} onChange={handleChange} onError={handleError} />
+        <Editor
+          labels={textEditorLabels}
+          {...editorProps}
+          onChange={handleChange}
+          onError={handleError}
+        />
       </ImagePickerContextProvider>
       <ImageUploadDialog<LearnerCommunityMedia>
         {...filteredAdapters}
         open={pickerOpen}
         onOpenChange={closePicker}
-        title="Select image"
+        title={t("selectImage")}
+        labels={mediaUploaderLabels}
         acceptedTypes={COMMUNITY_TEXT_IMAGE_TYPES}
         allowUnsplash={false}
         metadataMode="alt"

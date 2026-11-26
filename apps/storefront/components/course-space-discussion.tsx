@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "use-intl";
 import { LearnerCard, LearnerCardContent, LearnerText2 } from "./themed-page-builder";
 import { LearnerSessionProvider } from "./auth/learner-session";
 import { LearnerFeed } from "./dashboard/learner-feed";
@@ -19,6 +20,7 @@ export function CourseSpaceDiscussion({
   embeddedPostId?: string | null;
   onEmbeddedPostIdChange?: (postId: string | null) => void;
 }) {
+  const t = useTranslations("community.courseDiscussion");
   if (!spaceId) return null;
 
   if (previewToken) {
@@ -26,7 +28,7 @@ export function CourseSpaceDiscussion({
       <LearnerCard>
         <LearnerCardContent>
           <LearnerText2 className="text-muted-foreground">
-            Discussion space content is available to enrolled learners.
+            {t("previewOnly")}
           </LearnerText2>
         </LearnerCardContent>
       </LearnerCard>

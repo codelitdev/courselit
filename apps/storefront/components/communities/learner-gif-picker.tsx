@@ -6,6 +6,7 @@ import type {
 } from "@courselit/api-contract";
 import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 import type { z } from "zod";
 import {
   LearnerButton as Button,
@@ -65,6 +66,7 @@ function useGifSearchConfigured() {
 }
 
 function GifResults({ onSelect }: { onSelect: (url: string) => void }) {
+  const t = useTranslations("community.gifs");
   const [search, setSearch] = useState("");
   const [gifs, setGifs] = useState<Gif[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,7 +89,7 @@ function GifResults({ onSelect }: { onSelect: (url: string) => void }) {
             if ((caught as Error).name === "AbortError") return;
             if (requestId === requestSeqRef.current) {
               setGifs([]);
-              setError("Unable to load GIFs right now.");
+              setError(t("loadFailed"));
             }
           })
           .finally(() => {
@@ -100,7 +102,7 @@ function GifResults({ onSelect }: { onSelect: (url: string) => void }) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [search]);
+  }, [search, t]);
 
   return (
     <div className="grid w-full gap-3">
@@ -112,8 +114,8 @@ function GifResults({ onSelect }: { onSelect: (url: string) => void }) {
         <LearnerInput
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search GIFs"
-          aria-label="Search GIFs"
+          placeholder={t("search")}
+          aria-label={t("search")}
           className="pl-8"
           autoFocus
         />
@@ -121,7 +123,7 @@ function GifResults({ onSelect }: { onSelect: (url: string) => void }) {
       <div className="h-[300px] overflow-y-auto">
         {loading ? (
           <LearnerText2 className="flex h-full items-center justify-center text-muted-foreground">
-            Loading GIFs…
+            {t("loading")}
           </LearnerText2>
         ) : error ? (
           <LearnerText2 className="flex h-full items-center justify-center text-destructive">
@@ -129,10 +131,10 @@ function GifResults({ onSelect }: { onSelect: (url: string) => void }) {
           </LearnerText2>
         ) : gifs.length === 0 ? (
           <LearnerText2 className="flex h-full items-center justify-center text-muted-foreground">
-            No GIFs found.
+            {t("empty")}
           </LearnerText2>
         ) : (
-          <ul className="grid list-none grid-cols-2 gap-2 p-0" aria-label="GIF results">
+          <ul className="grid list-none grid-cols-2 gap-2 p-0" aria-label={t("results")}>
             {gifs.map((gif) => (
               <li key={gif.id}>
                 <Button
@@ -140,7 +142,7 @@ function GifResults({ onSelect }: { onSelect: (url: string) => void }) {
                   variant="ghost"
                   className="h-auto w-full p-0"
                   onClick={() => onSelect(gif.url)}
-                  aria-label={`Add GIF: ${gif.title}`}
+                  aria-label={t("addNamed", { title: gif.title })}
                 >
                   <LearnerCardImage
                     src={gif.previewUrl}
@@ -155,7 +157,7 @@ function GifResults({ onSelect }: { onSelect: (url: string) => void }) {
         )}
       </div>
       <LearnerCaption className="text-right text-muted-foreground">
-        Powered by GIPHY
+        {t("poweredBy")}
       </LearnerCaption>
     </div>
   );
@@ -173,6 +175,7 @@ export function LearnerGifPicker({
   variant?: "ghost" | "outline";
   label?: string;
 }) {
+  const t = useTranslations("community.gifs");
   const configured = useGifSearchConfigured();
   const [open, setOpen] = useState(false);
   if (!configured) return null;
@@ -180,7 +183,7 @@ export function LearnerGifPicker({
   return (
     <LearnerPopover open={open} onOpenChange={setOpen} modal>
       <ComposerTooltip
-        label={disabled ? `A post can contain up to ${MAX_POST_GIFS} GIFs.` : "Add a GIF"}
+        label={disabled ? t("limit", { max: MAX_POST_GIFS }) : t("tooltip")}
         trigger={PopoverTriggerSlot}
       >
         <Button
@@ -188,7 +191,7 @@ export function LearnerGifPicker({
           variant={variant}
           size={label ? "sm" : "icon"}
           disabled={disabled}
-          aria-label="Add GIF"
+          aria-label={t("add")}
         >
           <span className="text-xs font-semibold" aria-hidden="true">
             GIF
@@ -218,14 +221,15 @@ export function LearnerPostGifs({
   urls: readonly string[];
   onRemove?: (url: string) => void;
 }) {
+  const t = useTranslations("community.gifs");
   if (urls.length === 0) return null;
   return (
-    <ul className="flex list-none flex-wrap gap-3 p-0" aria-label="GIFs">
+    <ul className="flex list-none flex-wrap gap-3 p-0" aria-label={t("list")}>
       {urls.map((url) => (
         <li key={url} className="relative">
           <LearnerCardImage
             src={url}
-            alt="GIF"
+            alt={t("alt")}
             loading="lazy"
             className="h-48 w-auto max-w-full object-cover"
           />
@@ -236,7 +240,7 @@ export function LearnerPostGifs({
               size="icon"
               className="absolute top-2 right-2 size-7"
               onClick={() => onRemove(url)}
-              aria-label="Remove GIF"
+              aria-label={t("remove")}
             >
               <X className="size-4" aria-hidden="true" />
             </Button>

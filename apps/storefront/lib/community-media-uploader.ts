@@ -64,6 +64,7 @@ async function throwResponseError(
 
 export function useLearnerCommunityMediaUploader(): MediaUploaderAdapters<LearnerCommunityMedia> {
   const t = useTranslations("editor");
+  const tm = useTranslations("community.media");
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const uploadMedia = useCallback(
@@ -87,7 +88,7 @@ export function useLearnerCommunityMediaUploader(): MediaUploaderAdapters<Learne
         );
         await throwResponseError(
           authorizationResponse,
-          "Unable to authorize this upload.",
+          tm("authorizeFailed"),
           t,
         );
         const authorization =
@@ -110,7 +111,7 @@ export function useLearnerCommunityMediaUploader(): MediaUploaderAdapters<Learne
         });
         await throwResponseError(
           finalizedResponse,
-          "Unable to register the uploaded media.",
+          tm("registerFailed"),
           t,
         );
         return mediaFromApi(
@@ -120,7 +121,7 @@ export function useLearnerCommunityMediaUploader(): MediaUploaderAdapters<Learne
         setIsUploading(false);
       }
     },
-    [t],
+    [t, tm],
   );
   const listMedia = useCallback(
     async (query: string) => {
@@ -130,11 +131,11 @@ export function useLearnerCommunityMediaUploader(): MediaUploaderAdapters<Learne
         credentials: "include",
         cache: "no-store",
       });
-      await throwResponseError(response, "Unable to load your media.", t);
+      await throwResponseError(response, tm("loadFailed"), t);
       const body = (await response.json()) as { items?: LearnerCommunityMediaRecord[] };
       return (body.items ?? []).map(mediaFromApi);
     },
-    [t],
+    [t, tm],
   );
 
   return useMemo(

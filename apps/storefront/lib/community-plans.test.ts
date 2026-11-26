@@ -1,5 +1,26 @@
 import { describe, expect, it } from "bun:test";
-import { communityAccessNote, communityPlansIncludingProduct } from "./community-plans";
+import { createLearnerTranslator } from "@courselit/learner-i18n";
+import {
+  communityAccessNote,
+  communityAccessTextFor,
+  communityPlansIncludingProduct,
+} from "./community-plans";
+
+describe("communityAccessTextFor", () => {
+  it("writes the note in the school's language", () => {
+    const { t, format } = createLearnerTranslator("de");
+    const text = communityAccessTextFor(t, format);
+    expect(communityAccessNote("Makers", {}, [{ name: "Monatlich" }], text)).toBe(
+      "Auch in Makers mit dem Plan Monatlich enthalten.",
+    );
+    expect(
+      communityAccessNote("Makers", {}, [{ name: "Monatlich" }, { name: "Jährlich" }], text),
+    ).toBe("Auch in Makers mit den Plänen Monatlich oder Jährlich enthalten.");
+    expect(
+      communityAccessNote("Makers", { includedWithCommunity: true }, [{ name: "Free" }], text),
+    ).toBe("Auch in einer Mitgliedschaft bei Makers enthalten.");
+  });
+});
 
 const free = { id: "free", includedProducts: [] as string[] };
 const monthly = { id: "monthly", includedProducts: ["prd_course"] };

@@ -4,6 +4,7 @@ import type { learnerCommunityMembershipSchema } from "@courselit/api-contract";
 import { EllipsisVertical, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 import type { z } from "zod";
 import { requestJson } from "@/lib/request-json";
 import { publicApiPath, useSchoolId } from "@/components/school-context";
@@ -34,19 +35,22 @@ import { LEARNER_ACCESS_CHANGED } from "@/lib/learner-access-events";
 type LearnerCommunityMembership = z.infer<typeof learnerCommunityMembershipSchema>;
 
 
+type CommunityTranslate = ReturnType<typeof useTranslations<"community">>;
+
 /**
  * What happens when the learner leaves. Leaving cancels any running billing
  * at the payment provider and ends access straight away, with no grace period
  * for the rest of the billing cycle.
  */
-export function leaveCommunityDescription(community: LearnerCommunityMembership) {
-  const access = `You will lose access to ${community.name} right away, including its spaces, discussions, and any products included with your membership.`;
-  if (!community.billing) return access;
-  const plan =
-    community.billing.kind === "installment"
-      ? "Your remaining installments will be cancelled"
-      : "Your subscription will be cancelled";
-  return `${access} ${plan} and you will not be charged again. Access ends now, not at the end of your current billing period.`;
+export function leaveCommunityDescription(
+  community: LearnerCommunityMembership,
+  t: CommunityTranslate,
+) {
+  const values = { community: community.name };
+  if (!community.billing) return t("membership.loseAccess", values);
+  return community.billing.kind === "installment"
+    ? t("membership.loseAccessInstallments", values)
+    : t("membership.loseAccessSubscription", values);
 }
 
 /**
@@ -55,6 +59,7 @@ export function leaveCommunityDescription(community: LearnerCommunityMembership)
  * list: a learner who is not a member sees nothing here.
  */
 export function LearnerCommunityMembershipBar() {
+  const t = useTranslations("community");
   const router = useRouter();
   const schoolId = useSchoolId();
   const [community, setCommunity] = useState<LearnerCommunityMembership | null>(null);
@@ -92,8 +97,7 @@ export function LearnerCommunityMembershipBar() {
     if (!pendingName) return null;
     return (
       <LearnerText2 className="text-muted-foreground" role="status">
-        Your request to join {pendingName} is waiting for approval. We&apos;ll let
-        you know.
+        {t("membership.pending", { community: pendingName })}
       </LearnerText2>
     );
   }
@@ -107,17 +111,15 @@ export function LearnerCommunityMembershipBar() {
       );
       setCommunity(null);
       toast.success(
-        target.billing
-          ? `You left ${target.name}. Your billing has been cancelled.`
-          : `You left ${target.name}.`,
+        t(target.billing ? "membership.leftWithBilling" : "membership.left", {
+          community: target.name,
+        }),
       );
       // Spaces and posts this community unlocked are no longer available.
       router.refresh();
       window.dispatchEvent(new Event(LEARNER_ACCESS_CHANGED));
     } catch {
-      toast.error(
-        `Unable to leave ${target.name}. Your membership and billing are unchanged. Try again, or contact the school if this keeps happening.`,
-      );
+      toast.error(t("membership.leaveFailed", { community: target.name }));
     } finally {
       setLeaving(false);
     }
@@ -129,7 +131,7 @@ export function LearnerCommunityMembershipBar() {
         {community.name}
       </LearnerText2>
       {community.membership?.role === "moderator" ? (
-        <LearnerBadge variant="secondary">Moderator</LearnerBadge>
+        <LearnerBadge variant="secondary">{t("membership.moderator")}</LearnerBadge>
       ) : null}
       {community.canLeave ? (
         <LearnerDropdownMenu>
@@ -140,7 +142,7 @@ export function LearnerCommunityMembershipBar() {
               size="icon"
               className="ml-auto"
               disabled={leaving}
-              aria-label={`${community.name} options`}
+              aria-label={t("membership.options", { community: community.name })}
             >
               <EllipsisVertical />
             </LearnerButton>
@@ -148,7 +150,7 @@ export function LearnerCommunityMembershipBar() {
           <LearnerDropdownMenuContent align="end">
             <LearnerDropdownMenuItem onSelect={() => setConfirming(true)}>
               <LogOut />
-              <LearnerText2 component="span">Leave community</LearnerText2>
+              <LearnerText2 component="span">{t("membership.leave")}</LearnerText2>
             </LearnerDropdownMenuItem>
           </LearnerDropdownMenuContent>
         </LearnerDropdownMenu>
@@ -156,18 +158,22 @@ export function LearnerCommunityMembershipBar() {
       <LearnerAlertDialog open={confirming} onOpenChange={setConfirming}>
         <LearnerAlertDialogContent>
           <LearnerAlertDialogHeader>
-            <LearnerAlertDialogTitle>Leave {community.name}?</LearnerAlertDialogTitle>
+            <LearnerAlertDialogTitle>
+              {t("membership.confirmTitle", { community: community.name })}
+            </LearnerAlertDialogTitle>
             <LearnerAlertDialogDescription>
-              {leaveCommunityDescription(community)}
+              {leaveCommunityDescription(community, t)}
             </LearnerAlertDialogDescription>
           </LearnerAlertDialogHeader>
           <LearnerAlertDialogFooter>
             <LearnerButton asChild variant="outline">
-              <LearnerAlertDialogCancel>Stay</LearnerAlertDialogCancel>
+              <LearnerAlertDialogCancel>{t("membership.stay")}</LearnerAlertDialogCancel>
             </LearnerButton>
             <LearnerButton asChild variant="destructive">
               <LearnerAlertDialogAction onClick={() => void leave(community)}>
-                {community.billing ? "Leave and cancel billing" : "Leave community"}
+                {community.billing
+                  ? t("membership.leaveAndCancelBilling")
+                  : t("membership.leave")}
               </LearnerAlertDialogAction>
             </LearnerButton>
           </LearnerAlertDialogFooter>
