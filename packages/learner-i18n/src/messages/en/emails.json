@@ -1,1 +1,61 @@
-{}
+{
+  "poweredBy": "Powered by <link>CourseLit</link>",
+  "poweredByText": "Powered by CourseLit: {url}",
+  "signIn": {
+    "subject": "Sign in to {school}",
+    "body": "Enter this code to sign in to {school}:",
+    "footer": "The code expires in {minutes, plural, one {# minute} other {# minutes}}. If you didn't ask for it, you can ignore this email."
+  },
+  "notification": {
+    "button": "View notification",
+    "footer": "You're receiving this because of your notification settings.",
+    "manage": "Manage notification emails"
+  },
+  "accessGranted": {
+    "subject": "You have been invited to {product}",
+    "body": "You have been given access to {product}.",
+    "button": "Sign in to get started"
+  },
+  "leadMagnet": {
+    "subject": "Thank you for signing up for {product}",
+    "body": "Thank you for signing up for {product}.",
+    "signInHint": "Sign in with this email address to access it any time.",
+    "download": "Download now",
+    "start": "Start learning"
+  },
+  "communityInvite": {
+    "subject": "You're invited to {community}",
+    "body": "You have been invited to join {community}.",
+    "signInHint": "Sign in with this email address to meet the other members.",
+    "button": "Go to the community"
+  },
+  "receipt": {
+    "subjectRenewal": "Payment received for {item}",
+    "subjectFree": "You're in: {item}",
+    "subjectPaid": "Your receipt for {item}",
+    "renewalBody": "We received your payment for {item}. Thank you!",
+    "freeBody": "You now have access to {item}.",
+    "paidBody": "Thank you for your purchase from {school}. You now have access to {item}.",
+    "item": "Item: {item} ({plan})",
+    "amount": "Amount: {amount}",
+    "date": "Date: {date}",
+    "orderNumber": "Order number: {order}",
+    "free": "Free",
+    "viewPurchases": "View your purchases",
+    "openItem": "Open {item}",
+    "goToCommunity": "Go to the community",
+    "footer": "Your purchases and receipts are always in your account."
+  },
+  "learnerNotifications": {
+    "newSpacePostTitle": "New space post",
+    "newSpacePostBody": "Someone posted in “{space}”.",
+    "membershipApprovedTitle": "Community membership approved",
+    "membershipApprovedBody": "Your request to join the community was approved.",
+    "newCommentTitle": "New comment",
+    "newCommentBody": "Someone commented on “{post}”.",
+    "newReplyTitle": "New reply",
+    "newReplyBody": "Someone replied to “{post}”.",
+    "newReactionTitle": "New space reaction",
+    "newReactionBody": "{kind, select, post {Someone reacted to your community post.} reply {Someone reacted to your community reply.} other {Someone reacted to your community comment.}}"
+  }
+}

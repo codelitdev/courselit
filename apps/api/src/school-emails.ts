@@ -1,4 +1,5 @@
 import { type Clock, uuidv7 } from "@codelitdev/platform";
+import { createLearnerTranslator, type LearnerTranslator } from "@courselit/learner-i18n";
 import { and, count, eq, gte } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { schoolSiteUrl } from "./membership-events.js";
@@ -76,9 +77,16 @@ export function emailShowsCourseLitBadge(school: {
 export function withCourseLitBadge(
   email: { html: string; text: string },
   subdomain: string,
+  locale = "en",
 ): { html: string; text: string } {
+  const { t } = createLearnerTranslator(locale);
   const url = escapeHtml(courseLitBadgeUrl(subdomain));
-  const badge = `<p style="margin:24px 0 0;font-size:12px;color:#6b7280;text-align:center">Powered by <a href="${url}" rel="nofollow" style="color:#6b7280;font-weight:bold">CourseLit</a></p>`;
+  // The message is ours; only the link wraps its "CourseLit".
+  const poweredBy = t.markup("emails.poweredBy", {
+    link: (chunks) =>
+      `<a href="${url}" rel="nofollow" style="color:#6b7280;font-weight:bold">${chunks}</a>`,
+  });
+  const badge = `<p style="margin:24px 0 0;font-size:12px;color:#6b7280;text-align:center">${poweredBy}</p>`;
   const html = email.html.includes("</div></body>")
     ? email.html.replace(
         /<\/div><\/body>(?![\s\S]*<\/div><\/body>)/,
@@ -87,7 +95,7 @@ export function withCourseLitBadge(
     : `${email.html}${badge}`;
   return {
     html,
-    text: `${email.text}\n\nPowered by CourseLit: ${courseLitBadgeUrl(subdomain)}`,
+    text: `${email.text}\n\n${t("emails.poweredByText", { url: courseLitBadgeUrl(subdomain) })}`,
   };
 }
 
@@ -97,6 +105,8 @@ function startOfUtcDay(date: Date): Date {
 
 type EmailBody = {
   schoolName: string;
+  /** The email's language, for `<html lang>`. */
+  lang?: string;
   paragraphs: string[];
   /** A one-time code, shown large under the paragraphs. */
   code?: string;
@@ -125,7 +135,7 @@ export function renderSchoolEmail(body: EmailBody): { html: string; text: string
           : ""
       }</p>`
     : "";
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#ffffff;font-family:Arial,sans-serif"><div style="max-width:560px;margin:0 auto">${paragraphs}${code}${button}<p style="margin:0;font-size:14px;color:#374151">${escapeHtml(body.schoolName)}</p>${footer}</div></body></html>`;
+  const html = `<!doctype html><html lang="${escapeHtml(body.lang ?? "en")}"><body style="margin:0;padding:24px;background:#ffffff;font-family:Arial,sans-serif"><div style="max-width:560px;margin:0 auto">${paragraphs}${code}${button}<p style="margin:0;font-size:14px;color:#374151">${escapeHtml(body.schoolName)}</p>${footer}</div></body></html>`;
 
   const text = [
     ...body.paragraphs,
@@ -198,6 +208,7 @@ export async function queueSchoolEmail(
   const [school] = await db
     .select({
       name: schema.schools.name,
+      locale: schema.schools.locale,
       subdomain: schema.schools.subdomain,
       lastPlan: schema.schools.lastPlan,
       hideCourseLitBranding: schema.schools.hideCourseLitBranding,
@@ -248,14 +259,20 @@ export async function queueSchoolEmail(
   }
 
   const schoolName = school.name.replace(/[\r\n]+/g, " ").trim();
-  const subject = payload.subject.includes(schoolName)
-    ? payload.subject
-    : `${payload.subject} | ${schoolName}`;
+  // Subjects carry product and community titles: never let one break the header.
+  const payloadSubject = payload.subject.replace(/[\r\n]+/g, " ").trim();
+  const subject = payloadSubject.includes(schoolName)
+    ? payloadSubject
+    : `${payloadSubject} | ${schoolName}`;
   // Staff mail (team invites, owner notices) is CourseLit's own and is
   // branded on every plan; learner mail carries the badge (section 4).
   const body =
     stream !== "staff" && emailShowsCourseLitBadge(school)
-      ? withCourseLitBadge({ html: payload.html, text: payload.text }, school.subdomain)
+      ? withCourseLitBadge(
+          { html: payload.html, text: payload.text },
+          school.subdomain,
+          school.locale,
+        )
       : { html: payload.html, text: payload.text };
   await db.insert(schema.integrationOutboxJobs).values({
     id: uuidv7(clock),
@@ -292,13 +309,17 @@ function absoluteUrl(origin: string, href: string): string {
   return `${origin}${href.startsWith("/") ? "" : "/"}${href}`;
 }
 
-async function loadSchoolName(db: AppDb, schoolId: string): Promise<string | null> {
+/** The school's name and a translator in its learner language. */
+async function loadSchool(
+  db: AppDb,
+  schoolId: string,
+): Promise<{ name: string; i18n: LearnerTranslator } | null> {
   const [school] = await db
-    .select({ name: schema.schools.name })
+    .select({ name: schema.schools.name, locale: schema.schools.locale })
     .from(schema.schools)
     .where(eq(schema.schools.id, schoolId))
     .limit(1);
-  return school?.name ?? null;
+  return school ? { name: school.name, i18n: createLearnerTranslator(school.locale) } : null;
 }
 
 async function loadRecipient(db: AppDb, schoolId: string, schoolAccountId: string) {
@@ -335,27 +356,30 @@ export async function queueNotificationEmail(
   clock: Clock,
 ): Promise<void> {
   const recipient = await loadRecipient(db, input.schoolId, input.schoolAccountId);
-  const schoolName = await loadSchoolName(db, input.schoolId);
-  if (!recipient || !schoolName) return;
+  const school = await loadSchool(db, input.schoolId);
+  if (!recipient || !school) return;
   const origin =
     input.audience === "admin"
       ? adminSiteUrl()
       : await schoolSiteUrl(db, input.schoolId);
   if (!origin) return;
+  // Staff use the English admin app; learners get the school's language.
+  const { locale, t } = input.audience === "admin" ? createLearnerTranslator("en") : school.i18n;
 
   const settingsUrl =
     input.audience === "admin"
       ? `${origin}/settings/notifications`
       : `${origin}/dashboard/account/notifications`;
   const rendered = renderSchoolEmail({
-    schoolName,
+    schoolName: school.name,
+    lang: locale,
     paragraphs: [input.body],
     button: input.href
-      ? { label: "View notification", url: absoluteUrl(origin, input.href) }
+      ? { label: t("emails.notification.button"), url: absoluteUrl(origin, input.href) }
       : undefined,
     footer: {
-      text: "You're receiving this because of your notification settings.",
-      link: { label: "Manage notification emails", url: settingsUrl },
+      text: t("emails.notification.footer"),
+      link: { label: t("emails.notification.manage"), url: settingsUrl },
     },
   });
   await queueSchoolEmail(
@@ -398,15 +422,17 @@ export async function queueAccessGrantedEmail(
 ): Promise<void> {
   const recipient = await loadRecipient(db, input.schoolId, input.schoolAccountId);
   const product = await loadProduct(db, input.schoolId, input.productPublicId);
-  const schoolName = await loadSchoolName(db, input.schoolId);
+  const school = await loadSchool(db, input.schoolId);
   const origin = await schoolSiteUrl(db, input.schoolId);
-  if (!recipient || !product || !schoolName || !origin) return;
+  if (!recipient || !product || !school || !origin) return;
+  const { locale, t } = school.i18n;
 
   const rendered = renderSchoolEmail({
-    schoolName,
-    paragraphs: [`You have been given access to ${product.title}.`],
+    schoolName: school.name,
+    lang: locale,
+    paragraphs: [t("emails.accessGranted.body", { product: product.title })],
     button: {
-      label: "Sign in to get started",
+      label: t("emails.accessGranted.button"),
       url: `${origin}/dashboard/courses/${encodeURIComponent(product.publicId)}`,
     },
   });
@@ -415,7 +441,7 @@ export async function queueAccessGrantedEmail(
     input.schoolId,
     {
       to: recipient.email,
-      subject: `You have been invited to ${product.title}`,
+      subject: t("emails.accessGranted.subject", { product: product.title }),
       ...rendered,
       idempotencyKey: `access:${input.schoolAccountId}:${product.publicId}:${clock.now().getTime()}`,
     },
@@ -431,18 +457,23 @@ export async function queueLeadMagnetEmail(
 ): Promise<void> {
   const recipient = await loadRecipient(db, input.schoolId, input.schoolAccountId);
   const product = await loadProduct(db, input.schoolId, input.productPublicId);
-  const schoolName = await loadSchoolName(db, input.schoolId);
+  const school = await loadSchool(db, input.schoolId);
   const origin = await schoolSiteUrl(db, input.schoolId);
-  if (!recipient || !product || !schoolName || !origin) return;
+  if (!recipient || !product || !school || !origin) return;
+  const { locale, t } = school.i18n;
 
   const rendered = renderSchoolEmail({
-    schoolName,
+    schoolName: school.name,
+    lang: locale,
     paragraphs: [
-      `Thank you for signing up for ${product.title}.`,
-      "Sign in with this email address to access it any time.",
+      t("emails.leadMagnet.body", { product: product.title }),
+      t("emails.leadMagnet.signInHint"),
     ],
     button: {
-      label: product.kind === "download" ? "Download now" : "Start learning",
+      label:
+        product.kind === "download"
+          ? t("emails.leadMagnet.download")
+          : t("emails.leadMagnet.start"),
       url: `${origin}/dashboard/courses/${encodeURIComponent(product.publicId)}`,
     },
   });
@@ -451,7 +482,7 @@ export async function queueLeadMagnetEmail(
     input.schoolId,
     {
       to: recipient.email,
-      subject: `Thank you for signing up for ${product.title}`,
+      subject: t("emails.leadMagnet.subject", { product: product.title }),
       ...rendered,
       idempotencyKey: `lead:${input.schoolAccountId}:${product.publicId}:${clock.now().getTime()}`,
     },
@@ -471,24 +502,26 @@ export async function queueCommunityInviteEmail(
   clock: Clock,
 ): Promise<void> {
   const recipient = await loadRecipient(db, input.schoolId, input.schoolAccountId);
-  const schoolName = await loadSchoolName(db, input.schoolId);
+  const school = await loadSchool(db, input.schoolId);
   const origin = await schoolSiteUrl(db, input.schoolId);
-  if (!recipient || !schoolName || !origin) return;
+  if (!recipient || !school || !origin) return;
+  const { locale, t } = school.i18n;
 
   const rendered = renderSchoolEmail({
-    schoolName,
+    schoolName: school.name,
+    lang: locale,
     paragraphs: [
-      `You have been invited to join ${input.communityName}.`,
-      "Sign in with this email address to meet the other members.",
+      t("emails.communityInvite.body", { community: input.communityName }),
+      t("emails.communityInvite.signInHint"),
     ],
-    button: { label: "Go to the community", url: `${origin}/dashboard` },
+    button: { label: t("emails.communityInvite.button"), url: `${origin}/dashboard` },
   });
   await queueSchoolEmail(
     db,
     input.schoolId,
     {
       to: recipient.email,
-      subject: `You're invited to ${input.communityName}`,
+      subject: t("emails.communityInvite.subject", { community: input.communityName }),
       ...rendered,
       idempotencyKey: `community-invite:${input.membershipPublicId}:${clock.now().getTime()}`,
     },

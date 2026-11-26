@@ -3,6 +3,7 @@ import { uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
+import { learnerCodeEmail } from "./learner-sign-in.js";
 import { processNextSystemEmailJob } from "./integration-provisioning.js";
 import { createLearnerNotification } from "./notifications.js";
 import { createLearnerSpacePost, followSpace } from "./spaces.js";
@@ -89,6 +90,42 @@ describe("school emails", () => {
     });
     expect(emails[0]!.html).toContain(`/dashboard/courses/${productId}`);
     await runtime.close();
+  });
+
+  it("writes learner emails in the school's language", async () => {
+    const { runtime, adminHeaders, productId, world } = await setUp();
+    await runtime.db
+      .update(schema.schools)
+      .set({ locale: "de" })
+      .where(eq(schema.schools.id, world.schoolA.id));
+    const granted = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/memberships",
+      headers: adminHeaders,
+      body: { productId, email: "buyer@example.com", name: "Buyer" },
+    });
+    expect(granted.status).toBe(201);
+    const [email] = await queuedEmails(runtime);
+    expect(email?.subject).toBe("Du wurdest zu Starter kit eingeladen | School A");
+    expect(email?.html).toContain('<html lang="de">');
+    expect(email?.html).toContain("Du hast jetzt Zugriff auf Starter kit.");
+    expect(email?.html).toContain("Melde dich an, um loszulegen");
+    // The badge is translated too, and still links to CourseLit.
+    expect(email?.html).toMatch(/Bereitgestellt von <a href="[^"]+"[^>]*>CourseLit<\/a>/);
+    expect(email?.text).toContain("Bereitgestellt von CourseLit: ");
+    await runtime.close();
+  });
+
+  it("keeps school names and titles as plain text in translated emails", () => {
+    const email = learnerCodeEmail("Ünï <b>{school}</b>", "123456", "fr");
+    expect(email.subject).toBe("Connectez-vous à Ünï <b>{school}</b>");
+    // Values are text, never ICU or markup: escaped in the HTML part.
+    expect(email.html).toContain("Saisissez ce code pour vous connecter à Ünï &lt;b&gt;{school}&lt;/b&gt; :");
+    expect(email.html).toContain('<html lang="fr">');
+    expect(email.text).toContain("Le code expire dans 10 minutes.");
+    // An unsupported or missing language is English.
+    expect(learnerCodeEmail("School A", "123456", "hi").subject).toBe("Sign in to School A");
+    expect(learnerCodeEmail("School A", "123456").subject).toBe("Sign in to School A");
   });
 
   it("delivers a lead magnet to the email a visitor enters", async () => {
@@ -296,6 +333,11 @@ describe("space post notifications", () => {
     await runtime.db
       .delete(schema.integrationOutboxJobs)
       .where(eq(schema.integrationOutboxJobs.type, "send_system_email"));
+    // Learners get the school's language; staff keep the English admin app's.
+    await runtime.db
+      .update(schema.schools)
+      .set({ locale: "es" })
+      .where(eq(schema.schools.id, world.schoolA.id));
 
     const posted = await createLearnerSpacePost(
       runtime.db,
@@ -309,9 +351,15 @@ describe("space post notifications", () => {
     const recipients = emails.map((email) => email.to).sort();
     expect(recipients).toContain("follower@example.com");
     expect(recipients).not.toContain("author@example.com");
-    expect(emails.every((email) => email.subject === "New space post | School A")).toBe(true);
+    const followerEmail = emails.find((email) => email.to === "follower@example.com");
+    expect(followerEmail?.subject).toBe("Nueva publicación en un espacio | School A");
+    expect(followerEmail?.html).toContain("Alguien publicó en «");
+    expect(followerEmail?.html).toContain('<html lang="es">');
+    expect(followerEmail?.html).toContain("Ver notificación");
     // Staff get a link to the post on the school site.
     const staffEmail = emails.find((email) => email.to !== "follower@example.com");
+    expect(staffEmail?.subject).toBe("New space post | School A");
+    expect(staffEmail?.html).toContain("View notification");
     expect(staffEmail?.html).toContain(`/dashboard/s/${space!.publicId}/`);
     await runtime.close();
   });

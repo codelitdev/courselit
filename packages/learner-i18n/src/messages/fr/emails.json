@@ -1,1 +1,61 @@
-{}
+{
+  "poweredBy": "Propulsé par <link>CourseLit</link>",
+  "poweredByText": "Propulsé par CourseLit : {url}",
+  "signIn": {
+    "subject": "Connectez-vous à {school}",
+    "body": "Saisissez ce code pour vous connecter à {school} :",
+    "footer": "Le code expire dans {minutes, plural, one {# minute} other {# minutes}}. Si vous ne l’avez pas demandé, vous pouvez ignorer cet e-mail."
+  },
+  "notification": {
+    "button": "Voir la notification",
+    "footer": "Vous recevez cet e-mail en raison de vos paramètres de notification.",
+    "manage": "Gérer les e-mails de notification"
+  },
+  "accessGranted": {
+    "subject": "Invitation à {product}",
+    "body": "Vous avez désormais accès à {product}.",
+    "button": "Connectez-vous pour commencer"
+  },
+  "leadMagnet": {
+    "subject": "Merci de votre inscription à {product}",
+    "body": "Merci de votre inscription à {product}.",
+    "signInHint": "Connectez-vous avec cette adresse e-mail pour y accéder à tout moment.",
+    "download": "Télécharger",
+    "start": "Commencer à apprendre"
+  },
+  "communityInvite": {
+    "subject": "Invitation à {community}",
+    "body": "Vous avez reçu une invitation à rejoindre {community}.",
+    "signInHint": "Connectez-vous avec cette adresse e-mail pour rencontrer les autres membres.",
+    "button": "Accéder à la communauté"
+  },
+  "receipt": {
+    "subjectRenewal": "Paiement reçu pour {item}",
+    "subjectFree": "C’est fait : {item}",
+    "subjectPaid": "Votre reçu pour {item}",
+    "renewalBody": "Nous avons bien reçu votre paiement pour {item}. Merci !",
+    "freeBody": "Vous avez désormais accès à {item}.",
+    "paidBody": "Merci pour votre achat auprès de {school}. Vous avez désormais accès à {item}.",
+    "item": "Article : {item} ({plan})",
+    "amount": "Montant : {amount}",
+    "date": "Date : {date}",
+    "orderNumber": "Numéro de commande : {order}",
+    "free": "Gratuit",
+    "viewPurchases": "Voir vos achats",
+    "openItem": "Ouvrir {item}",
+    "goToCommunity": "Accéder à la communauté",
+    "footer": "Vos achats et reçus sont toujours disponibles dans votre compte."
+  },
+  "learnerNotifications": {
+    "newSpacePostTitle": "Nouvelle publication dans un espace",
+    "newSpacePostBody": "Quelqu’un a publié dans « {space} ».",
+    "membershipApprovedTitle": "Adhésion à la communauté approuvée",
+    "membershipApprovedBody": "Votre demande pour rejoindre la communauté a été approuvée.",
+    "newCommentTitle": "Nouveau commentaire",
+    "newCommentBody": "Quelqu’un a commenté « {post} ».",
+    "newReplyTitle": "Nouvelle réponse",
+    "newReplyBody": "Quelqu’un a répondu à « {post} ».",
+    "newReactionTitle": "Nouvelle réaction",
+    "newReactionBody": "{kind, select, post {Quelqu’un a réagi à votre publication dans la communauté.} reply {Quelqu’un a réagi à votre réponse dans la communauté.} other {Quelqu’un a réagi à votre commentaire dans la communauté.}}"
+  }
+}

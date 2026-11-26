@@ -1,1 +1,61 @@
-{}
+{
+  "poweredBy": "Bereitgestellt von <link>CourseLit</link>",
+  "poweredByText": "Bereitgestellt von CourseLit: {url}",
+  "signIn": {
+    "subject": "Bei {school} anmelden",
+    "body": "Gib diesen Code ein, um dich bei {school} anzumelden:",
+    "footer": "Der Code läuft in {minutes, plural, one {# Minute} other {# Minuten}} ab. Wenn du ihn nicht angefordert hast, kannst du diese E-Mail ignorieren."
+  },
+  "notification": {
+    "button": "Benachrichtigung ansehen",
+    "footer": "Du erhältst diese E-Mail aufgrund deiner Benachrichtigungseinstellungen.",
+    "manage": "Benachrichtigungs-E-Mails verwalten"
+  },
+  "accessGranted": {
+    "subject": "Du wurdest zu {product} eingeladen",
+    "body": "Du hast jetzt Zugriff auf {product}.",
+    "button": "Melde dich an, um loszulegen"
+  },
+  "leadMagnet": {
+    "subject": "Danke für deine Anmeldung zu {product}",
+    "body": "Danke für deine Anmeldung zu {product}.",
+    "signInHint": "Melde dich mit dieser E-Mail-Adresse an, um jederzeit darauf zuzugreifen.",
+    "download": "Jetzt herunterladen",
+    "start": "Jetzt lernen"
+  },
+  "communityInvite": {
+    "subject": "Du bist zu {community} eingeladen",
+    "body": "Du wurdest eingeladen, {community} beizutreten.",
+    "signInHint": "Melde dich mit dieser E-Mail-Adresse an, um die anderen Mitglieder kennenzulernen.",
+    "button": "Zur Community"
+  },
+  "receipt": {
+    "subjectRenewal": "Zahlung für {item} erhalten",
+    "subjectFree": "Du bist dabei: {item}",
+    "subjectPaid": "Deine Quittung für {item}",
+    "renewalBody": "Wir haben deine Zahlung für {item} erhalten. Vielen Dank!",
+    "freeBody": "Du hast jetzt Zugriff auf {item}.",
+    "paidBody": "Danke für deinen Kauf bei {school}. Du hast jetzt Zugriff auf {item}.",
+    "item": "Artikel: {item} ({plan})",
+    "amount": "Betrag: {amount}",
+    "date": "Datum: {date}",
+    "orderNumber": "Bestellnummer: {order}",
+    "free": "Kostenlos",
+    "viewPurchases": "Deine Käufe ansehen",
+    "openItem": "{item} öffnen",
+    "goToCommunity": "Zur Community",
+    "footer": "Deine Käufe und Quittungen findest du jederzeit in deinem Konto."
+  },
+  "learnerNotifications": {
+    "newSpacePostTitle": "Neuer Beitrag in einem Bereich",
+    "newSpacePostBody": "Jemand hat in „{space}“ etwas gepostet.",
+    "membershipApprovedTitle": "Community-Mitgliedschaft bestätigt",
+    "membershipApprovedBody": "Deine Anfrage, der Community beizutreten, wurde angenommen.",
+    "newCommentTitle": "Neuer Kommentar",
+    "newCommentBody": "Jemand hat „{post}“ kommentiert.",
+    "newReplyTitle": "Neue Antwort",
+    "newReplyBody": "Jemand hat auf „{post}“ geantwortet.",
+    "newReactionTitle": "Neue Reaktion",
+    "newReactionBody": "{kind, select, post {Jemand hat auf deinen Community-Beitrag reagiert.} reply {Jemand hat auf deine Antwort in der Community reagiert.} other {Jemand hat auf deinen Kommentar in der Community reagiert.}}"
+  }
+}
