@@ -1,0 +1,16 @@
+{
+  "common": {
+    "loading": "Cargando",
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "continue": "Continuar",
+    "back": "Volver",
+    "signIn": "Iniciar sesión",
+    "signOut": "Cerrar sesión",
+    "lessonCount": "{count, plural, one {# lección} other {# lecciones}}"
+  },
+  "errors": {
+    "generic": "Algo salió mal. Inténtalo de nuevo."
+  }
+}

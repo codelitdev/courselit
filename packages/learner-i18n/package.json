@@ -1,0 +1,31 @@
+{
+  "name": "@courselit/learner-i18n",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    },
+    "./locales": {
+      "types": "./src/locales.ts",
+      "import": "./src/locales.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "bun test",
+    "i18n:draft": "bun scripts/draft.ts"
+  },
+  "dependencies": {
+    "use-intl": "4.15.0"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "0.137.0",
+    "@formatjs/icu-messageformat-parser": "3.5.18",
+    "@types/bun": "1.4.4",
+    "typescript": "5.9.3",
+    "zod": "3.25.76"
+  }
+}
