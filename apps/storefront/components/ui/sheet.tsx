@@ -42,10 +42,13 @@ function SheetContent({
   children,
   side = "right",
   showCloseButton = true,
+  closeLabel = "Close",
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left";
   showCloseButton?: boolean;
+  /** The close button's accessible name; pass translated text. */
+  closeLabel?: string;
 }) {
   return (
     <SheetPortal>
@@ -64,7 +67,7 @@ function SheetContent({
           <SheetPrimitive.Close data-slot="sheet-close" asChild>
             <button
               type="button"
-              aria-label="Close"
+              aria-label={closeLabel}
               className="absolute top-3 right-3 flex size-7 items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
             >
               <XIcon className="size-4" />

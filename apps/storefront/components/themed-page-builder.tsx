@@ -74,8 +74,11 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@frontlit/page-builder/primitives";
+import { PageBuilderLabelsProvider } from "@frontlit/page-builder/components";
 import NextLink from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { useTranslations } from "use-intl";
+import { usePageBuilderLabels } from "@/components/frontlit-labels";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 import { cn } from "@/lib/utils";
 
@@ -519,10 +522,21 @@ export function LearnerSeparator(
   return <Separator {...props} theme={useSchoolThemeStyle()} />;
 }
 
-export function LearnerTooltipProvider(
-  props: WithoutTheme<ComponentProps<typeof TooltipProvider>>,
-) {
-  return <TooltipProvider {...props} theme={useSchoolThemeStyle()} />;
+/**
+ * Wraps everything the storefront renders (see the school layout), so it also
+ * gives the page builder's own components their labels in the school's
+ * language.
+ */
+export function LearnerTooltipProvider({
+  children,
+  ...props
+}: WithoutTheme<ComponentProps<typeof TooltipProvider>>) {
+  const labels = usePageBuilderLabels();
+  return (
+    <TooltipProvider {...props} theme={useSchoolThemeStyle()}>
+      <PageBuilderLabelsProvider labels={labels}>{children}</PageBuilderLabelsProvider>
+    </TooltipProvider>
+  );
 }
 
 export function LearnerTooltip(props: WithoutTheme<ComponentProps<typeof Tooltip>>) {
@@ -583,8 +597,9 @@ export function LearnerReactionPicker({
   emojis,
   onReact,
   children,
-  triggerLabel = "Add reaction",
+  triggerLabel,
 }: LearnerReactionPickerProps) {
+  const t = useTranslations("layout");
   return (
     <LearnerPopover>
       <LearnerPopoverTrigger asChild>
@@ -592,7 +607,7 @@ export function LearnerReactionPicker({
           type="button"
           variant="outline"
           size="sm"
-          aria-label={triggerLabel}
+          aria-label={triggerLabel ?? t("addReaction")}
           onClick={(event) => event.stopPropagation()}
         >
           {children}
@@ -611,7 +626,7 @@ export function LearnerReactionPicker({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label={`React ${emoji}`}
+              aria-label={t("reactWith", { emoji })}
               onClick={(event) => {
                 event.stopPropagation();
                 onReact(emoji);

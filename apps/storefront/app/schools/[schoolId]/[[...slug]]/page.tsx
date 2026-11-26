@@ -15,6 +15,7 @@ import {
   getPublicProductPlans,
   getSettings,
 } from "@/lib/courselit-public";
+import { getStorefrontTranslator } from "@/lib/i18n";
 import { metadataForPublicPage } from "@/lib/public-page-metadata";
 import { siteLogoUrl as siteLogoUrlFor, siteTitle as siteTitleFor } from "@/lib/site-branding";
 import { homeJsonLd, productJsonLd } from "@/lib/structured-data";
@@ -31,8 +32,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const siteLogoUrl = siteLogoUrlFor(settings);
 
   const systemRoute = publicSystemRouteForSlug(pageSlug);
+  const { t } = await getStorefrontTranslator(schoolId);
   if (systemRoute) {
-    const routeTitle = systemRoute.charAt(0).toUpperCase() + systemRoute.slice(1);
+    const routeTitle =
+      systemRoute === "blog"
+        ? t("layout.blogTitle")
+        : systemRoute === "products"
+          ? t("layout.productsTitle")
+          : t("layout.communitiesTitle");
     return {
       title: { absolute: `${routeTitle} | ${siteTitle}` },
       description: settings?.subtitle?.trim() || undefined,
@@ -85,7 +92,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { page } = await loadPublicPage(pageSlug, schoolId);
   if (!page) {
     return {
-      title: { absolute: `Page not found | ${siteTitle}` },
+      title: { absolute: `${t("layout.notFoundTitle")} | ${siteTitle}` },
       icons: {
         icon: siteLogoUrl,
         shortcut: siteLogoUrl,

@@ -13,6 +13,7 @@ import {
 } from "@/lib/school-theme-context";
 import { resolveSchoolTheme } from "@/lib/site-theme";
 import { CourseLitBadgeStrip } from "./courselit-badge";
+import { usePageBuilderLabels } from "./frontlit-labels";
 import { useHeaderForVisitor } from "./use-header-account";
 
 registerCourseLitBlocks();
@@ -50,6 +51,8 @@ export function SitePageRenderer({
   const { mode, mounted, setMode } = useSchoolThemeMode();
   const nextTheme = mounted ? mode : "light";
   const visitorLayout = useHeaderForVisitor(layout);
+  // FrontLit's own blocks read their built-in text from `state.labels`.
+  const labels = usePageBuilderLabels();
 
   return (
     <SchoolThemeContextProvider theme={theme}>
@@ -70,6 +73,7 @@ export function SitePageRenderer({
           }
         }}
         linkComponent={SiteLink}
+        labels={labels}
       >
         {children}
       </PageRenderer>

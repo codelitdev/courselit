@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { CourseLitBadge } from "@/components/courselit-badge";
 import { useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 import { CourseLitLoadingIcon } from "@/components/course-lit-loader";
 import { LearnerSchoolLogo } from "@/components/layout/learner-school-logo";
 import { type NavItem, NavMain } from "@/components/layout/nav-main";
@@ -41,11 +42,6 @@ import { requestJson } from "@/lib/request-json";
 import { LEARNER_ACCESS_CHANGED } from "@/lib/learner-access-events";
 import { useSchoolBrand, useSchoolThemeStyle } from "@/lib/school-theme-context";
 import { cn } from "@/lib/utils";
-
-const NAV: NavItem[] = [
-  { href: "/dashboard", label: "Home", icon: Home },
-  { href: "/dashboard/products", label: "Products", icon: Package },
-];
 
 type LearnerSpace = {
   id: string;
@@ -77,7 +73,12 @@ export function LearnerSidebar({
   loading?: boolean;
 }) {
   const { isMobile } = useSidebar();
+  const t = useTranslations("layout");
   const theme = useSchoolThemeStyle();
+  const nav: NavItem[] = [
+    { href: "/dashboard", label: t("navHome"), icon: Home },
+    { href: "/dashboard/products", label: t("navProducts"), icon: Package },
+  ];
   const [spaces, setSpaces] = useState<LearnerSpace[]>([]);
   const { title: schoolTitle, subtitle: schoolSubtitle } = useSchoolBrand();
   const displayName = user ? displayNameFor(user) : "";
@@ -117,7 +118,11 @@ export function LearnerSidebar({
   const courseDiscussionNav = spaces.filter((space) => space.productId).map(toNav);
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar
+      collapsible="icon"
+      mobileTitle={t("sidebarTitle")}
+      mobileDescription={t("sidebarDescription")}
+    >
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -152,10 +157,10 @@ export function LearnerSidebar({
       </SidebarHeader>
 
       <SidebarContent>
-        <NavMain items={NAV} />
-        {spaceNav.length > 0 ? <NavMain label="Spaces" items={spaceNav} /> : null}
+        <NavMain items={nav} />
+        {spaceNav.length > 0 ? <NavMain label={t("spaces")} items={spaceNav} /> : null}
         {courseDiscussionNav.length > 0 ? (
-          <NavMain label="Course discussions" items={courseDiscussionNav} />
+          <NavMain label={t("courseDiscussions")} items={courseDiscussionNav} />
         ) : null}
       </SidebarContent>
 
@@ -180,7 +185,7 @@ export function LearnerSidebar({
                       component="span"
                       className="truncate text-xs text-muted-foreground"
                     >
-                      Learner
+                      {t("learner")}
                     </LearnerText2>
                   </div>
                   <ChevronsUpDown className="ml-auto size-4" />
@@ -205,7 +210,7 @@ export function LearnerSidebar({
                         component="span"
                         className="truncate text-xs text-muted-foreground"
                       >
-                        Learner
+                        {t("learner")}
                       </LearnerText2>
                     </div>
                   </div>
@@ -214,19 +219,19 @@ export function LearnerSidebar({
                 <LearnerDropdownMenuItem asChild>
                   <Link href="/dashboard/account/profile">
                     <UserRound />
-                    <LearnerText2 component="span">Account</LearnerText2>
+                    <LearnerText2 component="span">{t("account")}</LearnerText2>
                   </Link>
                 </LearnerDropdownMenuItem>
                 <LearnerDropdownMenuItem asChild>
                   <Link href="/dashboard/account/notifications">
                     <Bell />
-                    <LearnerText2 component="span">Notifications</LearnerText2>
+                    <LearnerText2 component="span">{t("notifications")}</LearnerText2>
                   </Link>
                 </LearnerDropdownMenuItem>
                 <LearnerDropdownMenuItem asChild>
                   <Link href="/dashboard/account/purchases">
                     <Receipt />
-                    <LearnerText2 component="span">Purchases</LearnerText2>
+                    <LearnerText2 component="span">{t("purchases")}</LearnerText2>
                   </Link>
                 </LearnerDropdownMenuItem>
                 <LearnerDropdownMenuSeparator />
@@ -237,12 +242,12 @@ export function LearnerSidebar({
                   }}
                 >
                   <LogOut />
-                  <LearnerText2 component="span">Log out</LearnerText2>
+                  <LearnerText2 component="span">{t("logOut")}</LearnerText2>
                 </LearnerDropdownMenuItem>
               </LearnerDropdownMenuContent>
               </LearnerDropdownMenu>
             ) : (
-              <SidebarMenuButton size="lg" disabled aria-label="Loading account">
+              <SidebarMenuButton size="lg" disabled aria-label={t("loadingAccount")}>
                 <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-accent text-sidebar-accent-foreground">
                   {loading ? <CourseLitLoadingIcon size={16} /> : null}
                 </div>
@@ -257,7 +262,7 @@ export function LearnerSidebar({
         <CourseLitBadge className="group-data-[collapsible=icon]:hidden" />
       </SidebarFooter>
 
-      <SidebarRail />
+      <SidebarRail label={t("toggleSidebar")} />
     </Sidebar>
   );
 }
