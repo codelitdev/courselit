@@ -1,5 +1,6 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { LEARNER_AVATAR_MAX_BYTES, LEARNER_AVATAR_MIME_TYPES } from "@courselit/api-contract/learner-avatar";
 import { ImageUploadDialog, type SelectedImage } from "@frontlit/media-uploader";
 import { Camera, LogOut, Trash2 } from "lucide-react";
@@ -51,6 +52,7 @@ function initialsFor(profile: LearnerProfile, email: string) {
 
 export default function AccountPage() {
   const t = useTranslations("account");
+  const errorText = useLearnerErrorMessage();
   const mediaUploaderLabels = useMediaUploaderLabels();
   const { learner, checking } = useLearnerSession("/dashboard/account/profile");
   const [signingOut, setSigningOut] = useState(false);
@@ -122,7 +124,7 @@ export default function AccountPage() {
       setAvatarMediaId(previous.avatarMediaId);
       setAvatarSrc(previous.image);
       setPhotoError(
-        error instanceof Error ? error.message : t("profile.photoUpdateError"),
+        errorText(error, t("profile.photoUpdateError")),
       );
     } finally {
       setSavingPhoto(false);
@@ -172,7 +174,7 @@ export default function AccountPage() {
       setProfileSaved(true);
     } catch (error) {
       setNameError(
-        error instanceof Error ? error.message : t("profile.nameUpdateError"),
+        errorText(error, t("profile.nameUpdateError")),
       );
     } finally {
       setSavingName(false);
@@ -203,7 +205,7 @@ export default function AccountPage() {
     } catch (error) {
       setEmailUpdatesEnabled(!next);
       setEmailPreferenceError(
-        error instanceof Error ? error.message : t("profile.emailUpdateError"),
+        errorText(error, t("profile.emailUpdateError")),
       );
     } finally {
       setSavingEmailPreference(false);

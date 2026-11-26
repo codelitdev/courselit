@@ -1,5 +1,7 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
+import { requestErrorFrom } from "@/lib/request-json";
 import { publicApiPath, useLegalPages, useSchoolId } from "@/components/school-context";
 import { safeRedirectPath } from "@courselit/api-contract/safe-redirect";
 import Link from "next/link";
@@ -54,6 +56,7 @@ export function PublicLoginBlock() {
   const t = useTranslations("auth");
   const tCommon = useTranslations("common");
   const authText = useAuthText();
+  const errorText = useLearnerErrorMessage();
   const [otpStep, setOtpStep] = useState<OtpStep>("email");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -121,7 +124,7 @@ export function PublicLoginBlock() {
       setOtpStep("otp");
     } catch (caught) {
       if (isSsoRequired(caught)) setSsoRequired(true);
-      setError(caught instanceof Error ? caught.message : t("sendCodeFailed"));
+      setError(errorText(caught, t("sendCodeFailed")));
     } finally {
       setLoading(false);
     }
@@ -145,7 +148,7 @@ export function PublicLoginBlock() {
           debug?: unknown;
         } | null;
         console.error("GET /api/v1/learner/me failed:", errorBody);
-        throw new Error(errorBody?.message || t("sessionFailed"));
+        throw requestErrorFrom(meRes.status, errorBody);
       }
       clearLearnerIdentityLink();
       if (needsName) {
@@ -155,7 +158,7 @@ export function PublicLoginBlock() {
       }
       leaveAfterSignIn();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("verifyCodeFailed"));
+      setError(errorText(caught, t("verifyCodeFailed")));
     } finally {
       setLoading(false);
     }

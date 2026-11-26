@@ -1,5 +1,6 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { formatPlanPrice, formatPrice, isFreePlan } from "@/lib/price";
 import { publicApiPath, useLegalPages, useSchoolId } from "@/components/school-context";
 import type { MediaRef } from "@courselit/api-contract";
@@ -254,6 +255,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   const theme = useSchoolThemeStyle();
   const schoolId = useSchoolId();
   const t = useTranslations("checkout");
+  const errorText = useLearnerErrorMessage();
   const priceText = usePriceText();
   const [session, setSession] = useState<CheckoutSession | null>(null);
   const [product, setProduct] = useState<Product | null>(null);
@@ -319,7 +321,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
       .catch((caught) => {
         if (active) {
           setError(
-            caught instanceof Error ? caught.message : t("errors.loadFailed"),
+            errorText(caught, t("errors.loadFailed")),
           );
         }
       })
@@ -427,7 +429,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     try {
       await loadSession(sessionId);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("errors.statusFailed"));
+      setError(errorText(caught, t("errors.statusFailed")));
     } finally {
       setRefreshingStatus(false);
     }
@@ -468,7 +470,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
       await createSessionForPlan(plan);
     } catch (caught) {
       setSelectedPlanId(session.planId);
-      setError(caught instanceof Error ? caught.message : t("errors.selectPlanFailed"));
+      setError(errorText(caught, t("errors.selectPlanFailed")));
     } finally {
       setBusy(false);
     }
@@ -552,7 +554,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
       setNotice(t("paymentProcessing"));
       await loadSession(activeSession.id);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("errors.continueFailed"));
+      setError(errorText(caught, t("errors.continueFailed")));
     } finally {
       setBusy(false);
     }

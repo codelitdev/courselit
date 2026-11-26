@@ -1,5 +1,6 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { publicApiPath, useSchoolId } from "@/components/school-context";
 import type { ThemeStyle } from "@frontlit/page-builder/models";
 import type { MediaRef } from "@courselit/api-contract";
@@ -62,6 +63,7 @@ export function PublicProductDetail({ productId }: { productId: string }) {
   const theme = useSchoolThemeStyle();
   const schoolId = useSchoolId();
   const t = useTranslations("catalog");
+  const errorText = useLearnerErrorMessage();
   const [product, setProduct] = useState<PublicProduct | null>(null);
   const [plans, setPlans] = useState<ProductPlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -125,7 +127,7 @@ export function PublicProductDetail({ productId }: { productId: string }) {
       if (!body.id) throw new Error(t("createCheckoutFailed"));
       window.location.assign(`/checkout?session=${encodeURIComponent(body.id)}`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("continueFailed"));
+      setError(errorText(caught, t("continueFailed")));
     } finally {
       setBusyPlanId(null);
     }

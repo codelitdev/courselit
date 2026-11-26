@@ -1,5 +1,6 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { type FormEvent, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useAuthText } from "@/components/auth/use-auth-text";
@@ -23,6 +24,7 @@ export function LearnerNameStep({ onDone }: { onDone: () => void }) {
   const t = useTranslations("auth.nameStep");
   const authText = useAuthText();
   const tCommon = useTranslations("common");
+  const errorText = useLearnerErrorMessage();
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +39,7 @@ export function LearnerNameStep({ onDone }: { onDone: () => void }) {
       await saveLearnerName(trimmed, authText);
       onDone();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("saveFailed"));
+      setError(errorText(caught, t("saveFailed")));
       setSaving(false);
     }
   }

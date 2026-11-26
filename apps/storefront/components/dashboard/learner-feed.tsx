@@ -1,5 +1,6 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import type { SelectedMedia } from "@frontlit/media-uploader";
 import { type TextEditorContent, TextRenderer } from "@frontlit/text-editor";
 import { FileText, Megaphone, MessagesSquare, Pin, Reply, SmilePlus } from "lucide-react";
@@ -483,6 +484,7 @@ export function LearnerFeed({
 }) {
   const router = useRouter();
   const t = useTranslations("dashboard.feed");
+  const errorText = useLearnerErrorMessage();
   const requestedSpaceId = spaceId ?? null;
   const currentPath = requestedSpaceId
     ? `/dashboard/s/${encodeURIComponent(requestedSpaceId)}`
@@ -561,7 +563,7 @@ export function LearnerFeed({
       .catch((caught) => {
         if (active) {
           setError(
-            caught instanceof Error ? caught.message : t("loadFeedError"),
+            errorText(caught, t("loadFeedError")),
           );
         }
       })
@@ -604,7 +606,7 @@ export function LearnerFeed({
       setBanner(parsed.data.banner);
       setNextCursor(parsed.data.nextCursor);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("loadMoreError"));
+      setError(errorText(caught, t("loadMoreError")));
     } finally {
       setLoadingMore(false);
     }
@@ -636,7 +638,7 @@ export function LearnerFeed({
       );
     } catch (caught) {
       toast.error(
-        caught instanceof Error ? caught.message : t("reactError"),
+        errorText(caught, t("reactError")),
       );
     }
   }
@@ -673,7 +675,7 @@ export function LearnerFeed({
       toast.success(t("postPublished"));
     } catch (caught) {
       toast.error(
-        caught instanceof Error ? caught.message : t("publishError"),
+        errorText(caught, t("publishError")),
       );
     } finally {
       setPublishing(false);

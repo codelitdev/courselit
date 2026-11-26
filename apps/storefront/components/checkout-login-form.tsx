@@ -1,5 +1,6 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { type FormEvent, useState } from "react";
 import { useTranslations } from "use-intl";
 import { LearnerNameStep } from "@/components/learner-name-step";
@@ -41,6 +42,7 @@ export function CheckoutLoginForm({
 }) {
   const t = useTranslations("auth");
   const authText = useAuthText();
+  const errorText = useLearnerErrorMessage();
   const [otpStep, setOtpStep] = useState<"email" | "otp" | "name">("email");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -74,7 +76,7 @@ export function CheckoutLoginForm({
       setOtpStep("otp");
     } catch (caught) {
       if (isSsoRequired(caught)) setSsoRequired(true);
-      setError(caught instanceof Error ? caught.message : t("sendCodeFailed"));
+      setError(errorText(caught, t("sendCodeFailed")));
     } finally {
       setLoading(false);
     }
@@ -93,7 +95,7 @@ export function CheckoutLoginForm({
       }
       await completeFromSession();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("verifyCodeFailed"));
+      setError(errorText(caught, t("verifyCodeFailed")));
     } finally {
       setLoading(false);
     }
@@ -117,7 +119,7 @@ export function CheckoutLoginForm({
         <LearnerNameStep
           onDone={() =>
             void completeFromSession().catch((caught) =>
-              setError(caught instanceof Error ? caught.message : t("sessionFailed")),
+              setError(errorText(caught, t("sessionFailed"))),
             )
           }
         />

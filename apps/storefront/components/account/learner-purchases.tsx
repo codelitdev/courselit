@@ -1,5 +1,6 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { formatPrice } from "@/lib/price";
 import type { learnerPurchaseSchema } from "@courselit/api-contract";
 import Link from "next/link";
@@ -102,6 +103,7 @@ function PurchaseCard({ purchase }: { purchase: Purchase }) {
 /** The learner's payments and receipts at this school. */
 export function LearnerPurchases() {
   const t = useTranslations("account");
+  const errorText = useLearnerErrorMessage();
   const { learner, checking } = useLearnerSession("/dashboard/account/purchases");
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [loading, setLoading] = useState(true);
@@ -117,7 +119,7 @@ export function LearnerPurchases() {
       .catch((caught) => {
         if (active) {
           setError(
-            caught instanceof Error ? caught.message : t("purchases.loadError"),
+            errorText(caught, t("purchases.loadError")),
           );
         }
       })

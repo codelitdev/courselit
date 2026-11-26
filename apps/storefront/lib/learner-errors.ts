@@ -1,3 +1,5 @@
+import { useCallback } from "react";
+import { useTranslations } from "use-intl";
 import { RequestError } from "./request-json";
 
 /** Translator over the `errors` namespace: `useTranslations("errors")`. */
@@ -12,18 +14,32 @@ type ErrorsTranslate = {
  * What to tell a learner when something fails, in the school's language.
  *
  * - An API error (`RequestError`) shows the message for its `reason`, else for
- *   its `code`, else the generic one. The API's own English message is never
- *   shown, so internal details can't reach learners.
+ *   its `code`, else `fallback` (what the screen was doing), else the generic
+ *   message. The API's own English message is never shown, so internal
+ *   details can't reach learners.
  * - Any other `Error` is one the storefront threw itself with a translated
  *   message, which is shown as is.
- * - Anything else gets the generic message.
+ * - Anything else gets `fallback`, else the generic message.
  */
-export function learnerErrorMessage(t: ErrorsTranslate, error: unknown): string {
+export function learnerErrorMessage(
+  t: ErrorsTranslate,
+  error: unknown,
+  fallback?: string,
+): string {
   if (error instanceof RequestError) {
     if (error.reason && t.has(`reasons.${error.reason}`)) return t(`reasons.${error.reason}`);
     if (error.code && t.has(`codes.${error.code}`)) return t(`codes.${error.code}`);
-    return t("generic");
+    return fallback ?? t("generic");
   }
   if (error instanceof Error && error.message) return error.message;
-  return t("generic");
+  return fallback ?? t("generic");
+}
+
+/** `learnerErrorMessage` bound to the school's language, for client components. */
+export function useLearnerErrorMessage(): (error: unknown, fallback?: string) => string {
+  const t = useTranslations("errors");
+  return useCallback(
+    (error: unknown, fallback?: string) => learnerErrorMessage(t, error, fallback),
+    [t],
+  );
 }

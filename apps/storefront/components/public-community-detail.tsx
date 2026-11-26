@@ -1,5 +1,7 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
+import { requestErrorFrom } from "@/lib/request-json";
 import { formatPlanPrice } from "@/lib/price";
 import { publicApiPath, useSchoolId } from "@/components/school-context";
 import type {
@@ -50,6 +52,7 @@ export function PublicCommunityDetail({ communityId }: { communityId: string }) 
   const theme = useSchoolThemeStyle();
   const schoolId = useSchoolId();
   const t = useTranslations("catalog");
+  const errorText = useLearnerErrorMessage();
   const priceText = usePriceText();
   const textEditorLabels = useTextEditorLabels();
   const [community, setCommunity] = useState<PublicCommunity | null>(null);
@@ -102,18 +105,6 @@ export function PublicCommunityDetail({ communityId }: { communityId: string }) 
     plans[0];
   const currentCommunity = community;
 
-  async function checkoutResponseError(response: Response, fallback: string) {
-    try {
-      const body = (await response.json()) as { message?: unknown };
-      if (typeof body.message === "string" && body.message.trim()) {
-        return body.message;
-      }
-    } catch {
-      // Keep the stable fallback for non-JSON proxy responses.
-    }
-    return fallback;
-  }
-
   async function startCheckout() {
     if (!selectedPlan || checkoutBusy) return;
     setCheckoutBusy(true);
@@ -129,9 +120,7 @@ export function PublicCommunityDetail({ communityId }: { communityId: string }) 
         }),
       });
       if (!response.ok) {
-        throw new Error(
-          await checkoutResponseError(response, t("startCheckoutFailed")),
-        );
+        throw requestErrorFrom(response.status, await response.json().catch(() => null));
       }
       const session = (await response.json()) as { id?: unknown };
       if (typeof session.id !== "string" || !session.id) {
@@ -140,7 +129,7 @@ export function PublicCommunityDetail({ communityId }: { communityId: string }) 
       window.location.assign(`/checkout?session=${encodeURIComponent(session.id)}`);
     } catch (caught) {
       setCheckoutError(
-        caught instanceof Error ? caught.message : t("startCheckoutFailed"),
+        errorText(caught, t("startCheckoutFailed")),
       );
     } finally {
       setCheckoutBusy(false);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import type { notificationPreferenceSchema } from "@courselit/api-contract";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
@@ -41,6 +42,7 @@ const preferenceTitleKeys = {
 
 export function LearnerNotifications() {
   const t = useTranslations("account");
+  const errorText = useLearnerErrorMessage();
   const { learner, checking } = useLearnerSession("/dashboard/account/notifications");
   const preferenceTitle = (type: NotificationPreference["type"]) =>
     t(`notifications.types.${preferenceTitleKeys[type]}`);
@@ -67,7 +69,7 @@ export function LearnerNotifications() {
       .catch((caught) => {
         if (active) {
           setError(
-            caught instanceof Error ? caught.message : t("notifications.loadError"),
+            errorText(caught, t("notifications.loadError")),
           );
         }
       })
@@ -125,7 +127,7 @@ export function LearnerNotifications() {
         ),
       );
       setError(
-        caught instanceof Error ? caught.message : t("notifications.saveError"),
+        errorText(caught, t("notifications.saveError")),
       );
     } finally {
       setUpdatingPreferenceTypes((current) => current.filter((item) => item !== type));

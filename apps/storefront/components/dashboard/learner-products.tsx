@@ -1,5 +1,6 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import type { certificateSchema, learnerProductSchema } from "@courselit/api-contract";
 import { BadgeCheck, BookOpen, Download } from "lucide-react";
 import Link from "next/link";
@@ -105,6 +106,7 @@ function ProductSubscriptionDetails({
   onChange: (subscription: ProductSubscription) => void;
 }) {
   const t = useTranslations("dashboard.subscription");
+  const errorText = useLearnerErrorMessage();
   const formatDate = useLongDate();
   const subscriptionSummary = useSubscriptionSummary();
   const subscription = product.subscription;
@@ -125,7 +127,7 @@ function ProductSubscriptionDetails({
       );
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : t("cancelError"),
+        errorText(caught, t("cancelError")),
       );
     } finally {
       setCancelling(false);
@@ -290,6 +292,7 @@ function LearnerProductCard({
 export function LearnerProducts() {
   const t = useTranslations("dashboard.products");
   const format = useFormatter();
+  const errorText = useLearnerErrorMessage();
   const [products, setProducts] = useState<LearnerProduct[]>([]);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -309,7 +312,7 @@ export function LearnerProducts() {
       .catch((caught) => {
         if (active) {
           setError(
-            caught instanceof Error ? caught.message : t("loadError"),
+            errorText(caught, t("loadError")),
           );
         }
       })

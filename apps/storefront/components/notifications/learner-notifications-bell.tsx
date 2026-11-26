@@ -1,5 +1,6 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import type { notificationSchema } from "@courselit/api-contract";
 import { Bell, Check, ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -35,6 +36,7 @@ export function LearnerNotificationsBell() {
   const router = useRouter();
   const t = useTranslations("dashboard.notifications");
   const format = useFormatter();
+  const errorText = useLearnerErrorMessage();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(false);
@@ -71,7 +73,7 @@ export function LearnerNotificationsBell() {
       });
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : t("loadError"),
+        errorText(caught, t("loadError")),
       );
     } finally {
       setLoading(false);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { formatPrice } from "@/lib/price";
 import type {
   communityCommentSchema,
@@ -691,6 +692,7 @@ export function LearnerCommunity({
   const mediaUploaderLabels = useMediaUploaderLabels();
   const t = useTranslations("community");
   const tc = useTranslations("common");
+  const errorText = useLearnerErrorMessage();
   const priceText = usePriceText();
   const untitledMedia = t("media.attachedMedia");
   const [community, setCommunity] = useState<Community | null>(null);
@@ -845,7 +847,7 @@ export function LearnerCommunity({
       }
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : t("errors.loadCommunity"),
+        errorText(caught, t("errors.loadCommunity")),
       );
     } finally {
       setLoading(false);
@@ -905,7 +907,7 @@ export function LearnerCommunity({
     setPostPageCursors({});
     void loadPosts(null, category, 1).catch((caught) => {
       setError(
-        caught instanceof Error ? caught.message : t("errors.loadDiscussions"),
+        errorText(caught, t("errors.loadDiscussions")),
       );
     });
     const nextParams = new URLSearchParams(searchParams.toString());
@@ -1090,7 +1092,7 @@ export function LearnerCommunity({
       window.dispatchEvent(new Event(LEARNER_ACCESS_CHANGED));
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : t("errors.join"),
+        errorText(caught, t("errors.join")),
       );
     } finally {
       setJoining(false);
@@ -1134,7 +1136,7 @@ export function LearnerCommunity({
       await load();
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : t("errors.publishPost"),
+        errorText(caught, t("errors.publishPost")),
       );
     } finally {
       setBusy(false);
@@ -1148,7 +1150,7 @@ export function LearnerCommunity({
     try {
       await loadPosts(postsNextCursor, activeCategory, postsPage + 1);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("errors.loadMorePosts"));
+      setError(errorText(caught, t("errors.loadMorePosts")));
     } finally {
       setLoadingMorePosts(false);
     }
@@ -1190,7 +1192,7 @@ export function LearnerCommunity({
       setCommentNextCursors((current) => ({ ...current, [postId]: body.nextCursor }));
       setExpandedPostId(postId);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("errors.loadComments"));
+      setError(errorText(caught, t("errors.loadComments")));
     }
   }, [t]);
 
@@ -1221,9 +1223,7 @@ export function LearnerCommunity({
       .catch((caught) => {
         if (active) {
           setError(
-            caught instanceof Error
-              ? caught.message
-              : t("errors.loadDiscussion"),
+            errorText(caught, t("errors.loadDiscussion")),
           );
         }
       });
@@ -1308,7 +1308,7 @@ export function LearnerCommunity({
       );
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : t("errors.addComment"),
+        errorText(caught, t("errors.addComment")),
       );
     } finally {
       setBusy(false);
@@ -1336,7 +1336,7 @@ export function LearnerCommunity({
       );
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : t("errors.reactPost"),
+        errorText(caught, t("errors.reactPost")),
       );
     }
   }
@@ -1367,7 +1367,7 @@ export function LearnerCommunity({
       }));
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : t("errors.reactComment"),
+        errorText(caught, t("errors.reactComment")),
       );
     }
   }
@@ -1387,7 +1387,7 @@ export function LearnerCommunity({
       });
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : t("errors.updateNotifications"),
+        errorText(caught, t("errors.updateNotifications")),
       );
     }
   }
@@ -1431,7 +1431,7 @@ export function LearnerCommunity({
       toast.success(t("toasts.reported"));
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : t("errors.report"),
+        errorText(caught, t("errors.report")),
       );
     }
   }
@@ -1447,7 +1447,7 @@ export function LearnerCommunity({
       setPosts((current) => current.filter((post) => post.id !== postId));
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : t("errors.deletePost"),
+        errorText(caught, t("errors.deletePost")),
       );
     }
   }
@@ -1470,7 +1470,7 @@ export function LearnerCommunity({
       await loadComments(postId);
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : t("errors.deleteComment"),
+        errorText(caught, t("errors.deleteComment")),
       );
     }
   }
@@ -1498,7 +1498,7 @@ export function LearnerCommunity({
       setEditingCommentId(null);
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : t("errors.updateComment"),
+        errorText(caught, t("errors.updateComment")),
       );
     } finally {
       setSavingCommentEdit(false);
@@ -1567,7 +1567,7 @@ export function LearnerCommunity({
       postEditMediaIdsRef.current = [];
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : t("errors.updatePost"),
+        errorText(caught, t("errors.updatePost")),
       );
     }
   }
@@ -1583,7 +1583,7 @@ export function LearnerCommunity({
       );
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : t("errors.pinPost"),
+        errorText(caught, t("errors.pinPost")),
       );
     }
   }
