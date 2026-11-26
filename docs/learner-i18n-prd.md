@@ -130,7 +130,7 @@ The code is also the `Intl` locale for formatting.
 - **Onboarding** offers the six languages, each shown in its own language,
   prefilled from the browser when supported (`pt-*` → `pt-BR`, `es-*` → `es`),
   else English.
-- **Settings** gets a Language field next to Currency: "The language learners
+- **Website settings** gets a Language tab: "The language learners
   see on your site and in emails. Your own content is not translated."
 - **API:** `createSchoolBodySchema` and `updateSchoolBodySchema` accept only
   the six codes. This extends the existing `updateSchool` operation, so REST and

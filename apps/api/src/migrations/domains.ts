@@ -1,3 +1,4 @@
+import { resolveLearnerLocale } from "@courselit/learner-i18n/locales";
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
@@ -401,7 +402,7 @@ export async function importLegacyDomains(
           name: domain.name,
           subdomain: domain.name,
           status: "active",
-          locale: domain.locale,
+          locale: resolveLearnerLocale(domain.locale),
           currency: domain.currency,
           createdAt: domain.createdAt,
           updatedAt: domain.updatedAt,

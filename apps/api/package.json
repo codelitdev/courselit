@@ -45,6 +45,7 @@
     "@codelitdev/platform": "0.15.0",
     "@codelitdev/platform-conformance": "0.15.0",
     "@courselit/api-contract": "workspace:*",
+    "@courselit/learner-i18n": "workspace:*",
     "@courselit/lesson-content": "workspace:*",
     "@frontlit/page-builder": "0.1.0",
     "@frontlit/text-editor": "0.1.0",

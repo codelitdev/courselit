@@ -13,6 +13,7 @@ import {
   hasNewConnection,
   hasUploadsInFlight,
   isValidSubdomain,
+  LANGUAGES,
   nextStep,
   offerSharePath,
   parseDraft,
@@ -148,7 +149,27 @@ describe("locale defaults", () => {
     expect(detectLocaleDefaults("hi-IN").currency).toBe("INR");
   });
 
+  it("prefills the supported learner language for other regions", () => {
+    expect(detectLocaleDefaults("pt-PT").language).toBe("pt-BR");
+    expect(detectLocaleDefaults("pt-BR").language).toBe("pt-BR");
+    expect(detectLocaleDefaults("es-MX").language).toBe("es");
+    expect(detectLocaleDefaults("it-IT").language).toBe("it");
+  });
+
+  it("offers exactly the learner languages, named in their own language", () => {
+    expect(LANGUAGES.map((item) => item.value)).toEqual([
+      "en",
+      "es",
+      "fr",
+      "de",
+      "pt-BR",
+      "it",
+    ]);
+    expect(LANGUAGES.find((item) => item.value === "de")?.label).toBe("Deutsch");
+  });
+
   it("falls back for unsupported languages and missing regions", () => {
+    expect(detectLocaleDefaults("hi-IN").language).toBe("en");
     expect(detectLocaleDefaults("ja-JP").language).toBe("en");
     expect(detectLocaleDefaults("fr").currency).toBe("USD");
     expect(detectLocaleDefaults(undefined).language).toBe("en");
@@ -168,10 +189,12 @@ describe("validation", () => {
     expect(
       validateSchool({ school: "paypal.com support", subdomain: "abc" }, "ok").school,
     ).toBe(ERROR_COPY.schoolLink);
-    expect(validateSchool({ school: "x".repeat(81), subdomain: "abc" }, "ok").school).toBe(
-      ERROR_COPY.schoolLong,
-    );
-    expect(validateSchool({ school: "St. Mary's Guitar School", subdomain: "abc" }, "ok")).toEqual({});
+    expect(
+      validateSchool({ school: "x".repeat(81), subdomain: "abc" }, "ok").school,
+    ).toBe(ERROR_COPY.schoolLong);
+    expect(
+      validateSchool({ school: "St. Mary's Guitar School", subdomain: "abc" }, "ok"),
+    ).toEqual({});
   });
 
   it("validates each offer form", () => {
@@ -245,6 +268,12 @@ describe("draft serialization", () => {
     expect(restored.refs.productId).toBe("p1");
     expect(restored.refs.fileLessons).toEqual({ f1: "l1" });
     expect(restored.refs.emailSaved).toBe(true);
+  });
+
+  it("restores a saved language as a supported one", () => {
+    expect(parseDraft({ locale: "pt" }).locale).toBe("pt-BR");
+    expect(parseDraft({ locale: "hi" }).locale).toBe("en");
+    expect(parseDraft({ locale: "it" }).locale).toBe("it");
   });
 
   it("tolerates empty and malformed drafts", () => {

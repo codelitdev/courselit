@@ -3,8 +3,14 @@
  * draft (de)serialization and copy helpers. No React, no fetch, so it can be
  * unit tested in isolation.
  */
+
 import type { MediaRef } from "@courselit/api-contract";
 import { schoolNameSchema } from "@courselit/api-contract/school-name";
+import {
+  LEARNER_LOCALE_LABELS,
+  LEARNER_LOCALES,
+  resolveLearnerLocale,
+} from "@courselit/learner-i18n/locales";
 
 export type WizardStep =
   | "about"
@@ -159,14 +165,11 @@ export const CURRENCIES = [
   { value: "CAD", label: "CAD, Canadian dollar", symbol: "C$" },
 ] as const;
 
-export const LANGUAGES = [
-  { value: "en", label: "English" },
-  { value: "es", label: "Español" },
-  { value: "fr", label: "Français" },
-  { value: "de", label: "Deutsch" },
-  { value: "hi", label: "हिन्दी" },
-  { value: "pt", label: "Português" },
-] as const;
+/** The learner-side languages, each named in its own language. */
+export const LANGUAGES = LEARNER_LOCALES.map((value) => ({
+  value,
+  label: LEARNER_LOCALE_LABELS[value],
+}));
 
 export const COUNTRIES = [
   { value: "GB", label: "United Kingdom", currency: "GBP" },
@@ -214,10 +217,9 @@ export function detectLocaleDefaults(tag: string | undefined | null): {
   language: string;
   country: string;
 } {
-  const { language, region } = parseLocaleTag(tag);
-  const supportedLanguage = LANGUAGES.some((item) => item.value === language)
-    ? language
-    : "en";
+  const { region } = parseLocaleTag(tag);
+  // `pt-PT` and `pt` become `pt-BR`; an unsupported language becomes English.
+  const supportedLanguage = resolveLearnerLocale(tag ?? undefined);
   const currency = region
     ? EURO_REGIONS.has(region)
       ? "EUR"
@@ -846,7 +848,7 @@ export function parseDraft(
     subdomain,
     subdomainTouched: Boolean(subdomain),
     currency: str(raw.currency, base.currency),
-    locale: str(raw.locale, base.locale),
+    locale: resolveLearnerLocale(str(raw.locale, base.locale)),
     offer: ["course", "community", "download"].includes(raw.offer as string)
       ? (raw.offer as OfferKind)
       : null,

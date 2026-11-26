@@ -21,6 +21,7 @@
         "@codelitdev/observability": "0.15.0",
         "@courselit/api-contract": "workspace:*",
         "@courselit/components-library": "workspace:*",
+        "@courselit/learner-i18n": "workspace:*",
         "@courselit/lesson-content": "workspace:*",
         "@courselit/page-blocks": "workspace:*",
         "@frontlit/media-uploader": "0.1.0",
@@ -68,6 +69,7 @@
         "@codelitdev/platform": "0.15.0",
         "@codelitdev/platform-conformance": "0.15.0",
         "@courselit/api-contract": "workspace:*",
+        "@courselit/learner-i18n": "workspace:*",
         "@courselit/lesson-content": "workspace:*",
         "@frontlit/page-builder": "0.1.0",
         "@frontlit/text-editor": "0.1.0",
@@ -144,6 +146,7 @@
       "name": "@courselit/api-contract",
       "version": "0.0.0",
       "dependencies": {
+        "@courselit/learner-i18n": "workspace:*",
         "@ts-rest/core": "3.52.1",
         "zod": "3.25.76",
       },

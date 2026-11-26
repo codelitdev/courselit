@@ -573,6 +573,46 @@ describe.serial("school website", () => {
     }
   });
 
+  it("saves the learner language and serves it to the storefront", async () => {
+    const { runtime, world, admin, publicGet } = await setup();
+    const publicLocale = async () =>
+      ((await publicGet("/v1/public/site/settings")).body as { locale: string }).locale;
+    try {
+      expect(await publicLocale()).toBe("en");
+
+      const updated = await admin("PATCH", `/v1/schools/${world.schoolA.publicId}`, {
+        locale: "pt-BR",
+      });
+      expect(updated.status).toBe(200);
+      expect(updated.body).toMatchObject({ locale: "pt-BR" });
+      expect(await publicLocale()).toBe("pt-BR");
+
+      // Only the supported codes are accepted, and nothing changes.
+      for (const locale of ["hi", "pt", "en-US", "", "../en"]) {
+        const rejected = await admin("PATCH", `/v1/schools/${world.schoolA.publicId}`, {
+          locale,
+        });
+        expect(rejected.status).toBe(400);
+      }
+      expect(await publicLocale()).toBe("pt-BR");
+
+      // A value the contract never allowed (an import from the classic app)
+      // is read as the closest supported language, else English.
+      for (const [stored, served] of [
+        ["es-MX", "es"],
+        ["hi", "en"],
+      ] as const) {
+        await runtime.db
+          .update(schema.schools)
+          .set({ locale: stored })
+          .where(eq(schema.schools.id, world.schoolA.id));
+        expect(await publicLocale()).toBe(served);
+      }
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("serves the school's search settings and sitemap to the storefront", async () => {
     const { runtime, world, admin, publicGet } = await setup();
     const sitemap = async () =>

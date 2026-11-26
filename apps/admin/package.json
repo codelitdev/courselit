@@ -14,6 +14,7 @@
     "@codelitdev/observability": "0.15.0",
     "@courselit/api-contract": "workspace:*",
     "@courselit/components-library": "workspace:*",
+    "@courselit/learner-i18n": "workspace:*",
     "@courselit/lesson-content": "workspace:*",
     "@courselit/page-blocks": "workspace:*",
     "@frontlit/media-uploader": "0.1.0",

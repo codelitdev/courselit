@@ -169,7 +169,7 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   updateSchoolCodeInjection:
     "Changes the custom code added to every public page. It runs for all visitors. Confirm with the user first.",
   updateSchool:
-    "Changes school settings: currency, whether to hide the CourseLit badge, the learner upload limit, and search visibility (`hideFromSearch` keeps every crawler out before launch; `blockAiTraining`, on by default, blocks AI training crawlers while AI search stays allowed).",
+    "Changes school settings: the learner-side language (`locale`: en, es, fr, de, pt-BR or it; your own content is not translated), currency, whether to hide the CourseLit badge, the learner upload limit, and search visibility (`hideFromSearch` keeps every crawler out before launch; `blockAiTraining`, on by default, blocks AI training crawlers while AI search stays allowed).",
   listSchoolHosts:
     "Lists the custom domains attached to the school and their verification status.",
   createSchoolHost:

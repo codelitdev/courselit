@@ -28296,6 +28296,17 @@
                     "hasPublishedOffers": {
                       "type": "boolean"
                     },
+                    "locale": {
+                      "type": "string",
+                      "enum": [
+                        "en",
+                        "es",
+                        "fr",
+                        "de",
+                        "pt-BR",
+                        "it"
+                      ]
+                    },
                     "hideFromSearch": {
                       "type": "boolean"
                     },
@@ -28316,6 +28327,7 @@
                     "canonicalHost",
                     "siteOrigin",
                     "hasPublishedOffers",
+                    "locale",
                     "hideFromSearch",
                     "blockAiTraining"
                   ]
@@ -66642,7 +66654,15 @@
                             ]
                           },
                           "locale": {
-                            "type": "string"
+                            "type": "string",
+                            "enum": [
+                              "en",
+                              "es",
+                              "fr",
+                              "de",
+                              "pt-BR",
+                              "it"
+                            ]
                           },
                           "currency": {
                             "type": "string"
@@ -66903,8 +66923,14 @@
                   "locale": {
                     "default": "en",
                     "type": "string",
-                    "minLength": 2,
-                    "maxLength": 35
+                    "enum": [
+                      "en",
+                      "es",
+                      "fr",
+                      "de",
+                      "pt-BR",
+                      "it"
+                    ]
                   },
                   "currency": {
                     "default": "USD",
@@ -66960,7 +66986,15 @@
                       ]
                     },
                     "locale": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "en",
+                        "es",
+                        "fr",
+                        "de",
+                        "pt-BR",
+                        "it"
+                      ]
                     },
                     "currency": {
                       "type": "string"
@@ -80012,6 +80046,17 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "locale": {
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "es",
+                      "fr",
+                      "de",
+                      "pt-BR",
+                      "it"
+                    ]
+                  },
                   "currency": {
                     "type": "string",
                     "minLength": 3,
@@ -80077,7 +80122,15 @@
                       ]
                     },
                     "locale": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "en",
+                        "es",
+                        "fr",
+                        "de",
+                        "pt-BR",
+                        "it"
+                      ]
                     },
                     "currency": {
                       "type": "string"
