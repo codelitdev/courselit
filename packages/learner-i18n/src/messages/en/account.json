@@ -101,6 +101,8 @@
       "refunded": "Refunded",
       "disputed": "Disputed",
       "failed": "Failed"
-    }
+    },
+    "manageMembership": "Manage membership",
+    "manageSubscription": "Manage subscription"
   }
 }

@@ -45,7 +45,10 @@ function PurchaseCard({ purchase }: { purchase: Purchase }) {
   const t = useTranslations("account.purchases");
   const format = useFormatter();
   const text = usePriceText();
-  const manage = manageSubscriptionLink(purchase);
+  const manage = manageSubscriptionLink(purchase, {
+    manageMembership: t("manageMembership"),
+    manageSubscription: t("manageSubscription"),
+  });
   return (
     <LearnerCard>
       <LearnerCardContent className="flex flex-wrap items-start justify-between gap-4">

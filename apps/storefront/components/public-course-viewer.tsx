@@ -1,7 +1,7 @@
 "use client";
 
 import { formatPlanPrice } from "@/lib/price";
-import {
+import { communityAccessTextFor,
   communityAccessNote,
   communityPlansIncludingProduct,
 } from "@/lib/community-plans";
@@ -94,6 +94,8 @@ type CommunityPlanSummary = { name: string; includedProducts?: string[] };
  * unlocks it, with the way in. */
 function CommunityAccessNote({ product }: { product: Product }) {
   const t = useTranslations("course");
+  const tAll = useTranslations();
+  const format = useFormatter();
   const schoolId = useSchoolId();
   const [note, setNote] = useState<string | null>(null);
 
@@ -115,6 +117,7 @@ function CommunityAccessNote({ product }: { product: Product }) {
           community.name,
           product,
           communityPlansIncludingProduct(product, items),
+          communityAccessTextFor(tAll, format),
         ),
       );
     })().catch(() => {

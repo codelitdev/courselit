@@ -74,6 +74,7 @@ export function CourseViewerShell({
   children: ReactNode;
 }) {
   const t = useTranslations("course");
+  const tLayout = useTranslations("layout");
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -136,7 +137,7 @@ export function CourseViewerShell({
       <SidebarInset>
         <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b px-4">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <SidebarTrigger className="-ml-1 shrink-0" />
+            <SidebarTrigger className="-ml-1 shrink-0" label={tLayout("toggleSidebar")} />
             <nav
               aria-label={t("shell.breadcrumb")}
               className="flex min-w-0 items-center gap-2"

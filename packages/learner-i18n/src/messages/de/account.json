@@ -101,6 +101,8 @@
       "refunded": "Erstattet",
       "disputed": "Angefochten",
       "failed": "Fehlgeschlagen"
-    }
+    },
+    "manageMembership": "Mitgliedschaft verwalten",
+    "manageSubscription": "Abo verwalten"
   }
 }

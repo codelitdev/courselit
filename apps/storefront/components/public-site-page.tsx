@@ -1,4 +1,5 @@
 import { communityPlansIncludingProduct } from "@/lib/community-plans";
+import { getStorefrontTranslator } from "@/lib/i18n";
 import { hasOwnCopyright, schoolCopyright } from "@courselit/page-blocks/copyright";
 import { loadDataSlots } from "@frontlit/page-builder/data-slots";
 import type { PageData, WidgetInstance } from "@frontlit/page-builder/models";
@@ -75,6 +76,7 @@ export async function PublicSitePage({
     schoolId,
   );
   const settings = await getSettings(schoolId);
+  const { t } = await getStorefrontTranslator(schoolId);
   const fallbackPage =
     !page && fallbackToHomepage ? await getPageBySlug(schoolId, "") : null;
   const resolvedPage = page ?? fallbackPage;
@@ -238,6 +240,7 @@ export async function PublicSitePage({
           {
             sellsSomething: learnersCanSignIn(settings, hasOffers),
             onLoginPage: systemRoute === "login",
+            logInLabel: t("dashboard.header.logIn"),
           },
         ),
       };

@@ -101,6 +101,8 @@
       "refunded": "Rimborsato",
       "disputed": "Contestato",
       "failed": "Non riuscito"
-    }
+    },
+    "manageMembership": "Gestisci l’iscrizione",
+    "manageSubscription": "Gestisci l’abbonamento"
   }
 }

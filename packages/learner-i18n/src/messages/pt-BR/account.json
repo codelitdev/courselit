@@ -101,6 +101,8 @@
       "refunded": "Reembolsado",
       "disputed": "Contestado",
       "failed": "Falhou"
-    }
+    },
+    "manageMembership": "Gerenciar assinatura da comunidade",
+    "manageSubscription": "Gerenciar assinatura"
   }
 }

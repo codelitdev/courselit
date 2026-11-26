@@ -692,6 +692,7 @@ export function LearnerCommunity({
   const mediaUploaderLabels = useMediaUploaderLabels();
   const t = useTranslations("community");
   const tc = useTranslations("common");
+  const tRazorpay = useTranslations("checkout.razorpay");
   const errorText = useLearnerErrorMessage();
   const priceText = usePriceText();
   const untitledMedia = t("media.attachedMedia");
@@ -1079,6 +1080,11 @@ export function LearnerCommunity({
           },
           name: community.name,
           description: plan.name,
+          text: {
+            loadFailed: tRazorpay("loadFailed"),
+            misconfigured: tRazorpay("misconfigured"),
+            unavailable: tRazorpay("unavailable"),
+          },
         });
       }
       toast.success(
