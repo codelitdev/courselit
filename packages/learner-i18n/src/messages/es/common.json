@@ -7,5 +7,9 @@
   "back": "Volver",
   "signIn": "Iniciar sesión",
   "signOut": "Cerrar sesión",
-  "lessonCount": "{count, plural, one {# lección} other {# lecciones}}"
+  "lessonCount": "{count, plural, one {# lección} other {# lecciones}}",
+  "free": "Gratis",
+  "pricePerMonth": "{price} / mes",
+  "pricePerYear": "{price} / año",
+  "priceInstallments": "{price} × {count}"
 }

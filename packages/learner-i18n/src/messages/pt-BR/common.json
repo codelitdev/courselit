@@ -7,5 +7,9 @@
   "back": "Voltar",
   "signIn": "Entrar",
   "signOut": "Sair",
-  "lessonCount": "{count, plural, one {# aula} other {# aulas}}"
+  "lessonCount": "{count, plural, one {# aula} other {# aulas}}",
+  "free": "Grátis",
+  "pricePerMonth": "{price} / mês",
+  "pricePerYear": "{price} / ano",
+  "priceInstallments": "{price} × {count}"
 }

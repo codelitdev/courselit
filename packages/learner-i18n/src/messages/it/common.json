@@ -7,5 +7,9 @@
   "back": "Indietro",
   "signIn": "Accedi",
   "signOut": "Esci",
-  "lessonCount": "{count, plural, one {# lezione} other {# lezioni}}"
+  "lessonCount": "{count, plural, one {# lezione} other {# lezioni}}",
+  "free": "Gratis",
+  "pricePerMonth": "{price} / mese",
+  "pricePerYear": "{price} / anno",
+  "priceInstallments": "{price} × {count}"
 }

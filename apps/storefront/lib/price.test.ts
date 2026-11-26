@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { formatPlanPrice, formatPrice, isFreePlan } from "./price";
+import { createLearnerTranslator } from "@courselit/learner-i18n";
+import { formatPlanPrice, formatPrice, isFreePlan, priceTextFor } from "./price";
 
 const usd = (amountMinor: number) =>
   new Intl.NumberFormat(undefined, {
@@ -77,5 +78,27 @@ describe("isFreePlan", () => {
     expect(isFreePlan({ type: "onetime", amountMinor: 100, currency: "USD" })).toBe(
       false,
     );
+  });
+});
+
+describe("translated prices", () => {
+  const { locale, t } = createLearnerTranslator("de");
+  const text = priceTextFor(locale, t);
+
+  it("uses the language's words and number format", () => {
+    expect(formatPrice(0, "EUR", { text })).toBe("Kostenlos");
+    expect(formatPrice(123450, "EUR", { text })).toBe("1.234,50 €");
+    expect(
+      formatPlanPrice(
+        { type: "subscription", amountMinor: 2000, currency: "EUR", billingInterval: "month" },
+        { text },
+      ),
+    ).toBe("20,00 € / Monat");
+    expect(
+      formatPlanPrice(
+        { type: "emi", amountMinor: 5000, currency: "EUR", installmentCount: 3 },
+        { text },
+      ),
+    ).toBe("50,00 € × 3");
   });
 });
