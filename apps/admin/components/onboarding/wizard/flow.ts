@@ -618,19 +618,6 @@ export function laterItems(data: WizardData): string[] {
   return items;
 }
 
-export function buyCta(data: WizardData): string {
-  const paid = isPaidOffer(data);
-  if (data.offer === "community") {
-    return data.community.join === "request"
-      ? "Request to join"
-      : paid
-        ? "Join"
-        : "Join for free";
-  }
-  if (data.offer === "download") return paid ? "Buy" : "Get it free";
-  return paid ? "Enrol" : "Enrol for free";
-}
-
 // ------------------------------------------------------------------ AI prompts
 
 export function aiPromptFor(

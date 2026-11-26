@@ -426,7 +426,9 @@ export function SetupWizard({
   }, [data.subdomain, step, creating, school]);
 
   // ----------------------------------------------------------------- derived
-  const schoolName = (school?.name ?? data.school.trim()) || "Your school";
+  // The previews fill in "Your school" in the site's own language.
+  const previewSchoolName = school?.name ?? data.school.trim();
+  const schoolName = previewSchoolName || "Your school";
   const host = school?.host ?? `${data.subdomain || "your-school"}.${siteDomain}`;
   const siteUrl =
     school?.origin ??
@@ -1088,7 +1090,7 @@ export function SetupWizard({
     previewTitle = "Live preview";
     if (isPaidOffer(data))
       previewBadge = <StatusBadge tone="wait">Hidden until it has a price</StatusBadge>;
-    previewBody = <ProductPreview data={data} schoolName={schoolName} fullUrl={host} />;
+    previewBody = <ProductPreview data={data} schoolName={previewSchoolName} fullUrl={host} />;
   } else if (step === "email") {
     previewTitle = "Where your address appears";
     previewBody = <EmailPreview data={data} schoolName={schoolName} />;
@@ -1102,7 +1104,7 @@ export function SetupWizard({
     if (step === "live") previewBadge = <StatusBadge tone="ok">Live</StatusBadge>;
     else if (step === "plan")
       previewBadge = <StatusBadge tone="wait">Not live yet</StatusBadge>;
-    previewBody = <HomePreview data={data} schoolName={schoolName} fullUrl={host} />;
+    previewBody = <HomePreview data={data} schoolName={previewSchoolName} fullUrl={host} />;
   }
 
   // Footer controls.
