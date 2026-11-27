@@ -66,7 +66,7 @@ export function LanguageSettings() {
   }
 
   return (
-    <div className="w-full max-w-md space-y-1.5">
+    <div className="w-full space-y-1.5">
       <Label htmlFor="settings-language">Language</Label>
       <Select
         value={locale}
