@@ -901,3 +901,9 @@ export const LESSON_CONTENT_LABEL = "Content";
 export const EMAIL_EDITOR_EMAIL_EDIT_HEADER = "Editing email";
 export const EMAIL_EDITOR_TEMPLATE_EDIT_HEADER = "Editing template";
 export const LOGIN_FORM_PERSONAL_INFORMATION_LABEL = "Personal Information";
+export const SUPPORT_ERROR_TOAST_TITLE = "Something went wrong";
+export const SUPPORT_ERROR_TOAST_DESCRIPTION =
+    "We've encountered an error while doing that.";
+export const SUPPORT_CONTACT_BUTTON = "Contact support";
+export const SUPPORT_UNAVAILABLE_TITLE = "Couldn't reach support";
+export const SUPPORT_UNAVAILABLE_DESCRIPTION = "Please try again in a moment.";

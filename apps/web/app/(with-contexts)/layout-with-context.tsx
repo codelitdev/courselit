@@ -23,6 +23,7 @@ import { Theme } from "@courselit/page-models";
 import { ThemeProvider as NextThemesProvider } from "@components/next-theme-provider";
 import { defaultState } from "@components/default-state";
 import { getUserProfile } from "./helpers";
+import { SupportChat, useSupportErrorToasts } from "@components/support-chat";
 import { auth } from "@/auth";
 
 type BetterAuthSession = Awaited<ReturnType<typeof auth.api.getSession>> | null;
@@ -47,6 +48,7 @@ function LayoutContent({
     const [profile, setProfile] = useState(defaultState.profile);
     const [theme, setTheme] = useState(initialTheme);
     const { toast } = useToast();
+    const mapToast = useSupportErrorToasts(config.supportChat);
 
     const updateUserProfile = useCallback(async () => {
         try {
@@ -109,7 +111,8 @@ function LayoutContent({
                         </ServerConfigContext.Provider>
                     </ThemeContext.Provider>
                 </SiteInfoContext.Provider>
-                <Toaster />
+                <Toaster mapToast={mapToast} />
+                <SupportChat config={config.supportChat} />
             </FeaturesContext.Provider>
         </AddressContext.Provider>
     );
