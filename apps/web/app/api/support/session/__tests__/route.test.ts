@@ -56,7 +56,7 @@ describe("POST /api/support/session", () => {
         process.env.FRONTLIT_SUPPORT_API_KEY = "support-key";
         process.env.FRONTLIT_API_URL = "https://api.support.test/";
         (Domain.findOne as jest.Mock).mockResolvedValue(domain);
-        (auth.api.getSession as jest.Mock).mockResolvedValue({
+        (auth.api.getSession as unknown as jest.Mock).mockResolvedValue({
             user: { email: "admin@acme.test" },
         });
         (User.findOne as jest.Mock).mockResolvedValue({
@@ -134,7 +134,7 @@ describe("POST /api/support/session", () => {
     });
 
     it("rejects signed-out requests", async () => {
-        (auth.api.getSession as jest.Mock).mockResolvedValue(null);
+        (auth.api.getSession as unknown as jest.Mock).mockResolvedValue(null);
         const { POST } = await import("../route");
         const response = await POST(request({ page: "/dashboard" }));
 
