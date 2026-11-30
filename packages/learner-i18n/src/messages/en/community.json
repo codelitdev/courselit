@@ -80,7 +80,8 @@
     "commentLimit": "{max, plural, one {A comment can contain up to # attachment.} other {A comment can contain up to # attachments.}}",
     "authorizeFailed": "Unable to authorize this upload.",
     "registerFailed": "Unable to register the uploaded media.",
-    "loadFailed": "Unable to load your media."
+    "loadFailed": "Unable to load your media.",
+    "attachments": "Attachments"
   },
   "reactions": {
     "summary": "{count, plural, one {# reaction} other {# reactions}}",

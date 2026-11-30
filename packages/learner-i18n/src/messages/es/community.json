@@ -80,7 +80,8 @@
     "commentLimit": "{max, plural, one {Un comentario puede tener hasta # archivo adjunto.} other {Un comentario puede tener hasta # archivos adjuntos.}}",
     "authorizeFailed": "No se pudo autorizar esta subida.",
     "registerFailed": "No se pudo registrar el archivo subido.",
-    "loadFailed": "No se pudieron cargar tus archivos."
+    "loadFailed": "No se pudieron cargar tus archivos.",
+    "attachments": "Archivos adjuntos"
   },
   "reactions": {
     "summary": "{count, plural, one {# reacción} other {# reacciones}}",

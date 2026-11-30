@@ -80,7 +80,8 @@
     "commentLimit": "{max, plural, one {Ein Kommentar kann bis zu # Anhang enthalten.} other {Ein Kommentar kann bis zu # Anhänge enthalten.}}",
     "authorizeFailed": "Dieser Upload konnte nicht freigegeben werden.",
     "registerFailed": "Die hochgeladene Datei konnte nicht gespeichert werden.",
-    "loadFailed": "Deine Medien konnten nicht geladen werden."
+    "loadFailed": "Deine Medien konnten nicht geladen werden.",
+    "attachments": "Anhänge"
   },
   "reactions": {
     "summary": "{count, plural, one {# Reaktion} other {# Reaktionen}}",

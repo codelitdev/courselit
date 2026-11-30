@@ -15,6 +15,7 @@ import {
   type LearnerCommunityMedia,
   useLearnerCommunityMediaUploader,
 } from "@/lib/community-media-uploader";
+import { communityEditorProfile } from "@/lib/community-text-profile";
 
 const COMMUNITY_TEXT_IMAGE_TYPES = [
   "image/jpeg",
@@ -69,6 +70,8 @@ export function LearnerRichTextEditor({
   const t = useTranslations("community.media");
   const textEditorLabels = useTextEditorLabels();
   const mediaUploaderLabels = useMediaUploaderLabels();
+  // Basic rich text only; see communityTextProfile.
+  const profile = communityEditorProfile(editorProps.initialContent);
 
   const filteredAdapters = {
     ...adapters,
@@ -131,6 +134,7 @@ export function LearnerRichTextEditor({
         <Editor
           labels={textEditorLabels}
           {...editorProps}
+          profile={profile}
           onChange={handleChange}
           onError={handleError}
         />

@@ -31,6 +31,7 @@
   "checkoutSessionFailed": "Unable to create checkout session.",
   "unableToContinue": "Unable to continue.",
   "comesWithCommunity": "Comes with the community",
+  "comesWithCommunityAndEveryProduct": "Comes with the community and every product",
   "joinCommunity": "Join community",
   "freeToJoin": "Free to join",
   "subscriptionTermsSecure": "{interval, select, year {{price} a year until you cancel · Secure checkout} other {{price} a month until you cancel · Secure checkout}}",

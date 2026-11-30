@@ -31,6 +31,7 @@
   "checkoutSessionFailed": "No se pudo crear la sesión de pago.",
   "unableToContinue": "No se puede continuar.",
   "comesWithCommunity": "Incluido con la comunidad",
+  "comesWithCommunityAndEveryProduct": "Incluye la comunidad y todos los productos",
   "joinCommunity": "Unirte a la comunidad",
   "freeToJoin": "Unirte es gratis",
   "subscriptionTermsSecure": "{interval, select, year {{price} al año hasta que canceles · Pago seguro} other {{price} al mes hasta que canceles · Pago seguro}}",

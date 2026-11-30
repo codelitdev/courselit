@@ -80,7 +80,8 @@
     "commentLimit": "{max, plural, one {Un commentaire peut contenir jusqu'à # pièce jointe.} other {Un commentaire peut contenir jusqu'à # pièces jointes.}}",
     "authorizeFailed": "Impossible d'autoriser cet import.",
     "registerFailed": "Impossible d'enregistrer le fichier importé.",
-    "loadFailed": "Impossible de charger vos fichiers."
+    "loadFailed": "Impossible de charger vos fichiers.",
+    "attachments": "Pièces jointes"
   },
   "reactions": {
     "summary": "{count, plural, one {# réaction} other {# réactions}}",

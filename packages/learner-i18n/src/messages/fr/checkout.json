@@ -9,6 +9,7 @@
   "loadingPlans": "Chargement des formules…",
   "notAvailable": "{resourceType, select, community {Cette communauté n’est pas encore disponible à l’achat.} other {Ce produit n’est pas encore disponible à l’achat.}}",
   "includedProducts": "{count, plural, one {# produit inclus} other {# produits inclus}}",
+  "everyProductIncluded": "Tous les produits inclus",
   "joiningReasonDefault": "Pourquoi souhaitez-vous rejoindre cette communauté ?",
   "joiningReasonPlaceholder": "Saisissez votre réponse",
   "pleaseWait": "Veuillez patienter…",

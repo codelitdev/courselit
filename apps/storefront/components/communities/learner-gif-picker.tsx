@@ -4,7 +4,7 @@ import type {
   gifSchema,
   learnerGifSearchResponseSchema,
 } from "@courselit/api-contract";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import type { z } from "zod";
@@ -210,44 +210,6 @@ export function LearnerGifPicker({
         ) : null}
       </LearnerPopoverContent>
     </LearnerPopover>
-  );
-}
-
-/** GIFs attached to a post. With `onRemove`, each GIF gets a remove button. */
-export function LearnerPostGifs({
-  urls,
-  onRemove,
-}: {
-  urls: readonly string[];
-  onRemove?: (url: string) => void;
-}) {
-  const t = useTranslations("community.gifs");
-  if (urls.length === 0) return null;
-  return (
-    <ul className="flex list-none flex-wrap gap-3 p-0" aria-label={t("list")}>
-      {urls.map((url) => (
-        <li key={url} className="relative">
-          <LearnerCardImage
-            src={url}
-            alt={t("alt")}
-            loading="lazy"
-            className="h-48 w-auto max-w-full object-cover"
-          />
-          {onRemove ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="absolute top-2 right-2 size-7"
-              onClick={() => onRemove(url)}
-              aria-label={t("remove")}
-            >
-              <X className="size-4" aria-hidden="true" />
-            </Button>
-          ) : null}
-        </li>
-      ))}
-    </ul>
   );
 }
 

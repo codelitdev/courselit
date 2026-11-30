@@ -9,6 +9,7 @@
   "loadingPlans": "Loading plans…",
   "notAvailable": "{resourceType, select, community {This community is not available for checkout yet.} other {This product is not available for checkout yet.}}",
   "includedProducts": "{count, plural, one {# product included} other {# products included}}",
+  "everyProductIncluded": "Every product included",
   "joiningReasonDefault": "Why do you want to join this community?",
   "joiningReasonPlaceholder": "Enter your answer",
   "pleaseWait": "Please wait…",

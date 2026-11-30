@@ -31,6 +31,7 @@
   "checkoutSessionFailed": "Die Kassensitzung konnte nicht erstellt werden.",
   "unableToContinue": "Fortfahren nicht möglich.",
   "comesWithCommunity": "In der Community enthalten",
+  "comesWithCommunityAndEveryProduct": "Community und alle Produkte inklusive",
   "joinCommunity": "Der Community beitreten",
   "freeToJoin": "Kostenlos beitreten",
   "subscriptionTermsSecure": "{interval, select, year {{price} pro Jahr bis zur Kündigung · Sichere Kasse} other {{price} pro Monat bis zur Kündigung · Sichere Kasse}}",

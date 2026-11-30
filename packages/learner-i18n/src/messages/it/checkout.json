@@ -9,6 +9,7 @@
   "loadingPlans": "Caricamento dei piani…",
   "notAvailable": "{resourceType, select, community {Questa community non è ancora disponibile per l’acquisto.} other {Questo prodotto non è ancora disponibile per l’acquisto.}}",
   "includedProducts": "{count, plural, one {# prodotto incluso} other {# prodotti inclusi}}",
+  "everyProductIncluded": "Tutti i prodotti inclusi",
   "joiningReasonDefault": "Perché vuoi unirti a questa community?",
   "joiningReasonPlaceholder": "Scrivi la tua risposta",
   "pleaseWait": "Attendi…",

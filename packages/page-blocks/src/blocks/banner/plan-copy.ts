@@ -47,7 +47,11 @@ export function buyOptionCopy(
     return {
       price: free ? t("free") : price,
       unit: unitFor(plan, text),
-      detail: plan.description || t("comesWithCommunity"),
+      detail:
+        plan.description ||
+        (plan.includesAllProducts
+          ? t("comesWithCommunityAndEveryProduct")
+          : t("comesWithCommunity")),
       cta: t("joinCommunity"),
       finePrint: free ? t("freeToJoin") : paymentTerms(plan, price, text),
     };
