@@ -91,17 +91,14 @@ export function SupportChat({ config }: { config?: SupportChatConfig }) {
 }
 
 /**
- * On dashboard pages, replaces an error toast's raw message with a friendly
- * one and a button that opens the support chat with the error attached.
- * Returns undefined when support isn't available, leaving toasts unchanged.
+ * Returns a function that starts a support session for the signed-in user and
+ * opens the chat with it, optionally with an error attached.
  */
-export function useSupportErrorToasts(config?: SupportChatConfig) {
-    const pathname = usePathname();
+export function useContactSupport() {
     const { toast } = useToast();
-    const enabled = !!config && isSupportPath(pathname);
 
-    const contactSupport = useCallback(
-        async (error: SupportSessionRequest["error"]) => {
+    return useCallback(
+        async (error?: SupportSessionRequest["error"]) => {
             const body: SupportSessionRequest = {
                 page: `${window.location.pathname}${window.location.search}`,
                 error,
@@ -128,6 +125,17 @@ export function useSupportErrorToasts(config?: SupportChatConfig) {
         },
         [toast],
     );
+}
+
+/**
+ * On dashboard pages, replaces an error toast's raw message with a friendly
+ * one and a button that opens the support chat with the error attached.
+ * Returns undefined when support isn't available, leaving toasts unchanged.
+ */
+export function useSupportErrorToasts(config?: SupportChatConfig) {
+    const pathname = usePathname();
+    const contactSupport = useContactSupport();
+    const enabled = !!config && isSupportPath(pathname);
 
     const mapToast = useCallback(
         (item: ToasterToast): ToasterToast => {

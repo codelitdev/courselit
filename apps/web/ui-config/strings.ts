@@ -907,3 +907,7 @@ export const SUPPORT_ERROR_TOAST_DESCRIPTION =
 export const SUPPORT_CONTACT_BUTTON = "Contact support";
 export const SUPPORT_UNAVAILABLE_TITLE = "Couldn't reach support";
 export const SUPPORT_UNAVAILABLE_DESCRIPTION = "Please try again in a moment.";
+export const SUPPORT_CHAT_CARD_TITLE = "Chat with us";
+export const SUPPORT_CHAT_CARD_DESCRIPTION =
+    "Questions, problems or bugs: talk to the CourseLit team right here.";
+export const SUPPORT_CHAT_CARD_BUTTON = "Start a chat";
