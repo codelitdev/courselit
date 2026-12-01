@@ -13,7 +13,10 @@ _Please note that your school will still be available on the subdomain of course
 
 ## Steps to add a custom domain to a school
 
-1. In your domain registrar's DNS settings, create an A record and point it to `13.229.190.175`.
+1. In your domain registrar's DNS settings, point your domain to CourseLit. What you create depends on the kind of domain you are using:
+
+    - **Subdomain** (e.g. `learn.example.com`): create a `CNAME` record with the name `learn` and point it to `storefront.courselit.app`.
+    - **Root (apex) domain** (e.g. `example.com`): create an `A` record and point it to `52.7.241.143`. Most registrars do not allow a `CNAME` on the root domain, so use an `A` record there.
 
 Here is mine. I am using Cloudflare.
 
