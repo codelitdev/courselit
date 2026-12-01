@@ -17,7 +17,9 @@ jest.mock("@courselit/components-library", () => {
         CardContent: Box,
         CardFooter: Box,
         CardHeader: Box,
-        CardTitle: Box,
+        CardTitle: ({ children }: { children: React.ReactNode }) => (
+            <div data-testid="card-title">{children}</div>
+        ),
         Button2: ({
             children,
             onClick,
@@ -58,11 +60,23 @@ describe("dashboard support page", () => {
         }) as unknown as typeof fetch;
     });
 
-    it("offers the support chat instead of community channels on hosted schools", async () => {
+    it("offers the support chat and the community on hosted schools", async () => {
         renderPage({ supportChat });
 
         expect(screen.getByText("Documentation")).toBeInTheDocument();
         expect(screen.getByText("Chat with us")).toBeInTheDocument();
+        const titles = screen
+            .getAllByTestId("card-title")
+            .map((title) => title.textContent);
+        expect(titles).toEqual([
+            "Documentation",
+            "Chat with us",
+            "Join the community",
+        ]);
+        expect(screen.getByText("Open Discord").closest("a")).toHaveAttribute(
+            "href",
+            "https://discord.com/invite/GR4bQsN",
+        );
         expect(screen.queryByText("Ask in Discord")).not.toBeInTheDocument();
         expect(screen.queryByText("Found a bug?")).not.toBeInTheDocument();
         expect(screen.queryByText("Priority Support")).not.toBeInTheDocument();
@@ -87,5 +101,8 @@ describe("dashboard support page", () => {
         expect(screen.getByText("Found a bug?")).toBeInTheDocument();
         expect(screen.getByText("Priority Support")).toBeInTheDocument();
         expect(screen.queryByText("Chat with us")).not.toBeInTheDocument();
+        expect(
+            screen.queryByText("Join the community"),
+        ).not.toBeInTheDocument();
     });
 });
