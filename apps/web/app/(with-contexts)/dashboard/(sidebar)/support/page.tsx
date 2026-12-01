@@ -17,6 +17,9 @@ import {
     SUPPORT_CHAT_CARD_BUTTON,
     SUPPORT_CHAT_CARD_DESCRIPTION,
     SUPPORT_CHAT_CARD_TITLE,
+    SUPPORT_COMMUNITY_CARD_BUTTON,
+    SUPPORT_COMMUNITY_CARD_DESCRIPTION,
+    SUPPORT_COMMUNITY_CARD_TITLE,
 } from "@ui-config/strings";
 import { useContext } from "react";
 const { permissions } = UIConstants;
@@ -24,8 +27,8 @@ const { permissions } = UIConstants;
 const breadcrumbs = [{ label: HEADER_HELP, href: "#" }];
 
 export default function Page() {
-    // Hosted schools get the support chat; self-hosted ones keep the
-    // community channels and paid support.
+    // Hosted schools get the support chat plus the community; self-hosted
+    // ones keep the community channels and paid support.
     const { supportChat } = useContext(ServerConfigContext);
     const contactSupport = useContactSupport();
 
@@ -48,11 +51,11 @@ export default function Page() {
                 If you need a helping hand, we are out there for you.
             </p>
             <div className="flex flex-col lg:!flex-row gap-4 mb-16">
-                <Card className="lg:!flex-1">
+                <Card className="flex flex-col lg:!flex-1">
                     <CardHeader>
                         <CardTitle>Documentation</CardTitle>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="flex-1">
                         <p className="mb-4">
                             Our documentation contains tutorials on how to do
                             everything in CourseLit.
@@ -67,31 +70,55 @@ export default function Page() {
                     </CardFooter>
                 </Card>
                 {supportChat ? (
-                    <Card className="lg:!flex-1">
-                        <CardHeader>
-                            <CardTitle>{SUPPORT_CHAT_CARD_TITLE}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <p className="mb-4">
-                                {SUPPORT_CHAT_CARD_DESCRIPTION}
-                            </p>
-                        </CardContent>
-                        <CardFooter>
-                            <Button2
-                                variant="secondary"
-                                onClick={() => void contactSupport()}
-                            >
-                                {SUPPORT_CHAT_CARD_BUTTON}
-                            </Button2>
-                        </CardFooter>
-                    </Card>
+                    <>
+                        <Card className="flex flex-col lg:!flex-1">
+                            <CardHeader>
+                                <CardTitle>{SUPPORT_CHAT_CARD_TITLE}</CardTitle>
+                            </CardHeader>
+                            <CardContent className="flex-1">
+                                <p className="mb-4">
+                                    {SUPPORT_CHAT_CARD_DESCRIPTION}
+                                </p>
+                            </CardContent>
+                            <CardFooter>
+                                <Button2
+                                    variant="secondary"
+                                    onClick={() => void contactSupport()}
+                                >
+                                    {SUPPORT_CHAT_CARD_BUTTON}
+                                </Button2>
+                            </CardFooter>
+                        </Card>
+                        <Card className="flex flex-col lg:!flex-1">
+                            <CardHeader>
+                                <CardTitle>
+                                    {SUPPORT_COMMUNITY_CARD_TITLE}
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="flex-1">
+                                <p className="mb-4">
+                                    {SUPPORT_COMMUNITY_CARD_DESCRIPTION}
+                                </p>
+                            </CardContent>
+                            <CardFooter>
+                                <a
+                                    href="https://discord.com/invite/GR4bQsN"
+                                    target="_blank"
+                                >
+                                    <Button2 variant="secondary">
+                                        {SUPPORT_COMMUNITY_CARD_BUTTON}
+                                    </Button2>
+                                </a>
+                            </CardFooter>
+                        </Card>
+                    </>
                 ) : (
                     <>
-                        <Card className="lg:!flex-1">
+                        <Card className="flex flex-col lg:!flex-1">
                             <CardHeader>
                                 <CardTitle>Ask in Discord</CardTitle>
                             </CardHeader>
-                            <CardContent>
+                            <CardContent className="flex-1">
                                 <p className="mb-4">
                                     Come ask your questions directly from the
                                     team. We are quite active there.
@@ -108,11 +135,11 @@ export default function Page() {
                                 </a>
                             </CardFooter>
                         </Card>
-                        <Card className="lg:!flex-1">
+                        <Card className="flex flex-col lg:!flex-1">
                             <CardHeader>
                                 <CardTitle>Found a bug?</CardTitle>
                             </CardHeader>
-                            <CardContent>
+                            <CardContent className="flex-1">
                                 <p className="mb-4">
                                     We encourage you to raise an issue so that
                                     we can make the product better for everyone.

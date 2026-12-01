@@ -911,3 +911,7 @@ export const SUPPORT_CHAT_CARD_TITLE = "Chat with us";
 export const SUPPORT_CHAT_CARD_DESCRIPTION =
     "Questions, problems or bugs: talk to the CourseLit team right here.";
 export const SUPPORT_CHAT_CARD_BUTTON = "Start a chat";
+export const SUPPORT_COMMUNITY_CARD_TITLE = "Join the community";
+export const SUPPORT_COMMUNITY_CARD_DESCRIPTION =
+    "Become a part of the community, learn and share with others building with CourseLit.";
+export const SUPPORT_COMMUNITY_CARD_BUTTON = "Open Discord";
