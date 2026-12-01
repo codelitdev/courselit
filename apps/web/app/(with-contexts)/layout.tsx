@@ -8,6 +8,7 @@ import { defaultState } from "@components/default-state";
 import { decode } from "base-64";
 import { ServerConfig, SiteInfo } from "@courselit/common-models";
 import constants from "@config/constants";
+import { getSupportChatConfig } from "@/lib/support-chat";
 
 export default async function Layout({
     children,
@@ -25,6 +26,7 @@ export default async function Layout({
         queueServer: process.env.QUEUE_SERVER || "",
         cacheEnabled: constants.cacheEnabled,
         recaptchaSiteKey: process.env.RECAPTCHA_SITE_KEY || "",
+        supportChat: getSupportChatConfig(),
     };
 
     return (
