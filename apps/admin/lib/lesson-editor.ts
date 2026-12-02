@@ -164,20 +164,6 @@ export function lessonDraftControls(
   return { show, canPublish: enabled, canDiscard: enabled };
 }
 
-/** The settings panel's Visibility note. */
-export function lessonVisibilityNote(
-  productLive: boolean,
-  lesson: LessonDraftInfo,
-): string {
-  if (!productLive) return "Learners will see this lesson once the course is live.";
-  if (lesson.status !== "published") {
-    return "Drafts are hidden from learners until you make them live.";
-  }
-  return lesson.hasUnpublishedChanges
-    ? "Learners see the published version. Publish changes to show them your edits."
-    : "Learners can see this lesson. Your edits stay a draft until you publish them.";
-}
-
 /** The heading over the problems that kept a page from being published. */
 export function lessonPublishRefusalTitle(action: "publish" | "make-live"): string {
   return action === "publish"
