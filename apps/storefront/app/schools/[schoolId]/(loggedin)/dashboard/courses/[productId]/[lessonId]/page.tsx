@@ -186,7 +186,8 @@ export default function LearnerLessonPage() {
       previewToken={previewToken}
       completedLessonIds={completedLessonIds}
     >
-      <div className="grid gap-7">
+      {/* A readable column, as in the public course viewer. */}
+      <div className="mx-auto grid w-full max-w-3xl gap-7">
         <header className="flex items-start justify-between gap-4">
           <div>
             <Link
