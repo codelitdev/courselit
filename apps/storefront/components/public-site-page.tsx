@@ -10,6 +10,7 @@ import { PublicProductsCatalog } from "@/components/public-products-catalog";
 import { SitePageRenderer, SitePageSection } from "@/components/site-page-renderer";
 import { learnersCanSignIn, withLoginLink } from "@/lib/header-account";
 import { salesPageBlock } from "@/lib/sales-page-blocks";
+import { translateSiteDefaults } from "@/lib/site-default-labels";
 import { siteLogoAlt, siteLogoUrl } from "@/lib/site-branding";
 import {
   getPageBySlug,
@@ -193,7 +194,7 @@ export async function PublicSitePage({
     ? Boolean(siteCommunity ?? (await getPublicCommunity(schoolId, "community")))
     : true;
   const renderLayout = baseLayout.map((rawInstance) => {
-    let instance = rawInstance;
+    let instance = translateSiteDefaults(rawInstance, t);
     if (instance.name === "footer") {
       const columns = (
         (instance.settings?.columns as

@@ -62,5 +62,15 @@
     "getItFree": "Obter grátis",
     "enroll": "Inscrever-se",
     "enrollForFree": "Inscrever-se grátis"
+  },
+  "siteDefaults": {
+    "join": "Participar",
+    "products": "Produtos",
+    "blog": "Blog",
+    "resources": "Recursos",
+    "legal": "Jurídico",
+    "termsOfUse": "Termos de uso",
+    "privacyPolicy": "Política de privacidade",
+    "curriculum": "Conteúdo do curso"
   }
 }

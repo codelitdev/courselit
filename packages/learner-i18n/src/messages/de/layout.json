@@ -62,5 +62,15 @@
     "getItFree": "Kostenlos erhalten",
     "enroll": "Einschreiben",
     "enrollForFree": "Kostenlos einschreiben"
+  },
+  "siteDefaults": {
+    "join": "Beitreten",
+    "products": "Produkte",
+    "blog": "Blog",
+    "resources": "Ressourcen",
+    "legal": "Rechtliches",
+    "termsOfUse": "Nutzungsbedingungen",
+    "privacyPolicy": "Datenschutzerklärung",
+    "curriculum": "Lehrplan"
   }
 }

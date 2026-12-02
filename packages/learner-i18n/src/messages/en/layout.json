@@ -62,5 +62,15 @@
     "getItFree": "Get it free",
     "enroll": "Enroll",
     "enrollForFree": "Enroll for free"
+  },
+  "siteDefaults": {
+    "join": "Join",
+    "products": "Products",
+    "blog": "Blog",
+    "resources": "Resources",
+    "legal": "Legal",
+    "termsOfUse": "Terms of use",
+    "privacyPolicy": "Privacy policy",
+    "curriculum": "Curriculum"
   }
 }
