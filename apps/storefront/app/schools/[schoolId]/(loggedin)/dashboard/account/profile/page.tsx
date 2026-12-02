@@ -2,7 +2,7 @@
 
 import { LEARNER_AVATAR_MAX_BYTES, LEARNER_AVATAR_MIME_TYPES } from "@courselit/api-contract/learner-avatar";
 import { ImageUploadDialog, type SelectedImage } from "@frontlit/media-uploader";
-import { Camera, LogOut, Trash2 } from "lucide-react";
+import { Camera, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import { LearnerAccountTabs } from "@/components/account/learner-account-tabs";
@@ -26,7 +26,6 @@ import {
   LearnerCard as PageCard,
   LearnerCardContent as PageCardContent,
 } from "@/components/themed-page-builder";
-import { signOutLearner } from "@/lib/learner-sign-in";
 import {
   type LearnerAvatarMedia,
   useLearnerProfileMediaUploader,
@@ -49,7 +48,6 @@ function initialsFor(profile: LearnerProfile, email: string) {
 
 export default function AccountPage() {
   const { learner, checking } = useLearnerSession("/dashboard/account/profile");
-  const [signingOut, setSigningOut] = useState(false);
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
   const [avatarMediaId, setAvatarMediaId] = useState<string | null>(null);
@@ -206,12 +204,6 @@ export default function AccountPage() {
     } finally {
       setSavingEmailPreference(false);
     }
-  }
-
-  async function signOut() {
-    setSigningOut(true);
-    await signOutLearner();
-    window.location.replace("/");
   }
 
   if (checking) {
@@ -411,31 +403,6 @@ export default function AccountPage() {
                 {emailPreferenceError}
               </LearnerText2>
             ) : null}
-          </PageCardContent>
-        </PageCard>
-
-        <PageCard aria-labelledby="account-actions-title">
-          <PageCardContent className="grid gap-5">
-            <div>
-              <LearnerText2 className="text-muted-foreground">Session</LearnerText2>
-              <LearnerHeader2 id="account-actions-title">
-                Stay in control
-              </LearnerHeader2>
-              <LearnerText2 className="mt-2 text-muted-foreground">
-                Sign out of this learner session when you are finished.
-              </LearnerText2>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={signingOut}
-                onClick={() => void signOut()}
-              >
-                <LogOut />
-                {signingOut ? "Signing out…" : "Log out"}
-              </Button>
-            </div>
           </PageCardContent>
         </PageCard>
       </main>
