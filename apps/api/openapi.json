@@ -66247,11 +66247,16 @@
                             "storage_bytes": {
                               "type": "integer",
                               "nullable": true
+                            },
+                            "max_upload_bytes": {
+                              "type": "integer",
+                              "nullable": true
                             }
                           },
                           "required": [
                             "marketing_emails_month",
-                            "storage_bytes"
+                            "storage_bytes",
+                            "max_upload_bytes"
                           ]
                         },
                         "business": {
@@ -66264,11 +66269,16 @@
                             "storage_bytes": {
                               "type": "integer",
                               "nullable": true
+                            },
+                            "max_upload_bytes": {
+                              "type": "integer",
+                              "nullable": true
                             }
                           },
                           "required": [
                             "marketing_emails_month",
-                            "storage_bytes"
+                            "storage_bytes",
+                            "max_upload_bytes"
                           ]
                         }
                       },
@@ -70190,7 +70200,7 @@
     },
     "/v1/school/plan-features": {
       "get": {
-        "summary": "The features the school's CourseLit plan includes, such as scorm, audit_log and remove_branding",
+        "summary": "The features the school's CourseLit plan includes, such as scorm, audit_log and remove_branding, and the largest file it lets staff upload",
         "tags": [
           "School & Team"
         ],
@@ -70208,10 +70218,15 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "maxUploadBytes": {
+                      "type": "integer",
+                      "nullable": true
                     }
                   },
                   "required": [
-                    "features"
+                    "features",
+                    "maxUploadBytes"
                   ]
                 }
               }

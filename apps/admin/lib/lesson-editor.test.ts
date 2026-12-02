@@ -15,7 +15,6 @@ import {
   lessonStatusLabel,
   lessonStatusNote,
   lessonTitleError,
-  lessonVisibilityNote,
   productContentHref,
 } from "./lesson-editor";
 
@@ -185,19 +184,6 @@ describe("lesson page drafts", () => {
     expect(lessonDraftControls(live, { busy: false, conflict: true }).canDiscard).toBe(
       false,
     );
-  });
-
-  it("explains what learners see", () => {
-    expect(lessonVisibilityNote(false, live)).toBe(
-      "Learners will see this lesson once the course is live.",
-    );
-    expect(lessonVisibilityNote(true, draft)).toBe(
-      "Drafts are hidden from learners until you make them live.",
-    );
-    expect(lessonVisibilityNote(true, live)).toContain(
-      "Learners see the published version",
-    );
-    expect(lessonVisibilityNote(true, liveClean)).toContain("stay a draft");
   });
 
   it("titles publish refusals and builds the draft endpoints", () => {

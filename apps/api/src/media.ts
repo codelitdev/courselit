@@ -810,11 +810,8 @@ export async function authorizeMediaUpload(
     return invalid("invalid_file_name");
   if (!input.mimeType.trim() || input.mimeType.length > 200)
     return invalid("invalid_mime_type");
-  if (
-    !Number.isSafeInteger(input.byteSize) ||
-    input.byteSize < 1 ||
-    input.byteSize > 1_000_000_000
-  ) {
+  // The largest file is the plan's `max_upload_bytes`, checked by the gate.
+  if (!Number.isSafeInteger(input.byteSize) || input.byteSize < 1) {
     return invalid("invalid_file_size");
   }
   if (input.purpose === "school_branding") {

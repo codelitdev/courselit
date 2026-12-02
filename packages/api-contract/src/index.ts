@@ -2422,6 +2422,7 @@ const planLimitValuesSchema = z.object({
   /** `null` is unlimited. */
   marketing_emails_month: z.number().int().nullable(),
   storage_bytes: z.number().int().nullable(),
+  max_upload_bytes: z.number().int().nullable(),
 });
 
 export const billingCatalogSchema = z.object({
@@ -5059,12 +5060,16 @@ export const contract = c.router({
     method: "GET",
     path: "/v1/school/plan-features",
     responses: {
-      200: z.object({ features: z.array(z.string()) }),
+      200: z.object({
+        features: z.array(z.string()),
+        /** The largest single file staff may upload, in bytes; null for no plan limit. */
+        maxUploadBytes: z.number().int().nullable(),
+      }),
       401: platformErrorSchema,
       403: platformErrorSchema,
     },
     summary:
-      "The features the school's CourseLit plan includes, such as scorm, audit_log and remove_branding",
+      "The features the school's CourseLit plan includes, such as scorm, audit_log and remove_branding, and the largest file it lets staff upload",
   },
   listSchoolAuditEvents: {
     method: "GET",

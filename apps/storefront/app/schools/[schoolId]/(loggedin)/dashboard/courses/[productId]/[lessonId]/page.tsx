@@ -186,7 +186,8 @@ export default function LearnerLessonPage() {
       previewToken={previewToken}
       completedLessonIds={completedLessonIds}
     >
-      <div className="grid gap-7">
+      {/* A readable column, as in the public course viewer. */}
+      <div className="mx-auto grid w-full max-w-3xl gap-7">
         <header className="flex items-start justify-between gap-4">
           <div>
             <Link
@@ -201,7 +202,6 @@ export default function LearnerLessonPage() {
             <LearnerText2 className="mt-4 text-muted-foreground">Lesson</LearnerText2>
             <LearnerHeader1>{lesson.title}</LearnerHeader1>
           </div>
-          {previewToken ? <LearnerText2 className="text-muted-foreground">Preview mode</LearnerText2> : null}
         </header>
 
         <PageCard>

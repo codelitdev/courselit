@@ -38,7 +38,7 @@ On the **Notifications** tab, a table lists activities with an **App** and an **
 
 ## Signing out
 
-The **Log out** button ends the learner's session on that device. It is available at the bottom of the **Profile** tab and in the sidebar menu.
+**Log out** in the sidebar menu ends the learner's session on that device.
 
 ## What learners cannot change
 

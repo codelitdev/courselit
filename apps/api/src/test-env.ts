@@ -15,6 +15,9 @@ Object.assign(process.env, {
   PLAN_BUSINESS_STORAGE: "unlimited",
   PLAN_TRIAL_MARKETING_EMAILS_MONTH: "0",
   PLAN_TRIAL_STORAGE: "500MB",
+  // Above the trial's storage, so the storage tests reach the total; the
+  // largest-upload tests set their own.
+  PLAN_TRIAL_MAX_UPLOAD_SIZE: "1GB",
 });
 
 configurePlanLimits(readPlanLimits(process.env));

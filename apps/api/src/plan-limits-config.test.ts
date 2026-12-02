@@ -13,15 +13,37 @@ const env = {
 describe("readPlanLimits", () => {
   it("reads numbers, sizes and unlimited", () => {
     expect(readPlanLimits(env)).toEqual({
-      pro: { marketing_emails_month: 25_000, storage_bytes: null },
-      business: { marketing_emails_month: 100_000, storage_bytes: null },
-      trial: { marketing_emails_month: 0, storage_bytes: 500 * 1024 * 1024 },
+      pro: { marketing_emails_month: 25_000, storage_bytes: null, max_upload_bytes: 1024 ** 3 },
+      business: {
+        marketing_emails_month: 100_000,
+        storage_bytes: null,
+        max_upload_bytes: 2 * 1024 ** 3,
+      },
+      trial: {
+        marketing_emails_month: 0,
+        storage_bytes: 500 * 1024 * 1024,
+        max_upload_bytes: 100 * 1024 * 1024,
+      },
     });
     expect(readPlanLimits({ ...env, PLAN_PRO_STORAGE: "20 GB" }).pro.storage_bytes).toBe(
       20 * 1024 ** 3,
     );
     expect(readPlanLimits({ ...env, PLAN_PRO_STORAGE: "1048576" }).pro.storage_bytes).toBe(
       1024 * 1024,
+    );
+  });
+
+  it("lets the deployment change the largest upload of each plan", () => {
+    const limits = readPlanLimits({
+      ...env,
+      PLAN_TRIAL_MAX_UPLOAD_SIZE: "20MB",
+      PLAN_BUSINESS_MAX_UPLOAD_SIZE: "unlimited",
+    });
+    expect(limits.trial.max_upload_bytes).toBe(20 * 1024 * 1024);
+    expect(limits.business.max_upload_bytes).toBeNull();
+    expect(limits.pro.max_upload_bytes).toBe(1024 ** 3);
+    expect(() => readPlanLimits({ ...env, PLAN_PRO_MAX_UPLOAD_SIZE: "big" })).toThrow(
+      "PLAN_PRO_MAX_UPLOAD_SIZE_invalid",
     );
   });
 

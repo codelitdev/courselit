@@ -10,7 +10,7 @@ import {
 } from "@/components/layout/course-viewer-sidebar";
 import { LearnerSidebar } from "@/components/layout/learner-sidebar";
 import { LearnerNotificationsBell } from "@/components/notifications/learner-notifications-bell";
-import { LearnerText2 } from "@/components/themed-page-builder";
+import { LearnerBadge, LearnerText2 } from "@/components/themed-page-builder";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { useSchoolThemeMode, useSchoolThemeStyle } from "@/lib/school-theme-context";
 
@@ -89,6 +89,11 @@ export function LearnerShell({
             </>
           ) : null}
           <div className="ml-auto flex items-center gap-2">
+            {previewToken ? (
+              <LearnerBadge variant="secondary" className="w-fit">
+                Preview mode
+              </LearnerBadge>
+            ) : null}
             {user ? <LearnerNotificationsBell /> : null}
             <ThemeModeSwitcher
               resolved={mounted ? mode : "light"}

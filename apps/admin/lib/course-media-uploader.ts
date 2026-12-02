@@ -8,6 +8,7 @@ import type {
 } from "@frontlit/media-uploader";
 import { matchesMime } from "@frontlit/media-uploader";
 import { useCallback, useMemo, useState } from "react";
+import { formatBytes } from "@/components/settings/usage-meters";
 import { brandingImageErrorMessage } from "./branding-image";
 import { type MediaUploadAuthorization, uploadAuthorizedMedia } from "./media-upload";
 
@@ -105,17 +106,26 @@ async function throwResponseError(response: Response, fallback: string): Promise
   if (response.ok) return;
   const body = (await response.json().catch(() => null)) as {
     message?: unknown;
-    details?: { reason?: unknown };
+    details?: { reason?: unknown; limit?: unknown; allowed?: unknown };
   } | null;
   throw new Error(uploadErrorMessage(body, fallback));
 }
 
 /** The message for a refused upload; a full plan points at the plan page. */
 export function uploadErrorMessage(
-  body: { message?: unknown; details?: { reason?: unknown } } | null,
+  body: {
+    message?: unknown;
+    details?: { reason?: unknown; limit?: unknown; allowed?: unknown };
+  } | null,
   fallback: string,
 ): string {
   const reason = body?.details?.reason;
+  if (reason === "plan_limit_reached" && body?.details?.limit === "max_upload_bytes") {
+    const allowed = body.details.allowed;
+    return typeof allowed === "number"
+      ? `This file is larger than your plan allows (${formatBytes(allowed)} per file). Move to a bigger plan to upload larger files.`
+      : "This file is larger than your plan allows. Move to a bigger plan to upload larger files.";
+  }
   if (reason === "plan_limit_reached") {
     return "Your school is out of storage. Delete files you don't need, or move to a bigger plan.";
   }
@@ -124,7 +134,9 @@ export function uploadErrorMessage(
   }
   const brandingMessage = brandingImageErrorMessage(reason);
   if (brandingMessage) return brandingMessage;
-  return typeof body?.message === "string" && body.message.trim() ? body.message : fallback;
+  return typeof body?.message === "string" && body.message.trim()
+    ? body.message
+    : fallback;
 }
 
 function requestHeaders(schoolId: string) {

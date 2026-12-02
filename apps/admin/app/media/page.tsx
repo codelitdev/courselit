@@ -21,6 +21,7 @@ import {
   type MediaUploadPurpose,
   useCourseLitMediaUploader,
 } from "@/lib/course-media-uploader";
+import { usePlanFeatures } from "@/lib/plan-features";
 import { AuthGate } from "../../components/auth-gate";
 
 type School = { id: string; name: string; selected?: boolean };
@@ -35,6 +36,7 @@ export default function MediaPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const { maxUploadBytes } = usePlanFeatures(school?.id);
   const adapters = useCourseLitMediaUploader({
     schoolId: school?.id ?? "",
     purpose,
@@ -199,7 +201,7 @@ export default function MediaPage() {
                 title="Upload media"
                 allowExistingMedia={false}
                 allowUnsplash={false}
-                maxUploadBytes={1_000_000_000}
+                maxUploadBytes={maxUploadBytes}
                 onSelect={addSelectedMedia}
               >
                 <Button type="button" onClick={() => setError(null)}>
