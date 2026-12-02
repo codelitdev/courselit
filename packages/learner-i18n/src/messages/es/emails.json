@@ -3,13 +3,13 @@
   "poweredByText": "Con la tecnología de CourseLit: {url}",
   "signIn": {
     "subject": "Inicia sesión en {school}",
-    "body": "Introduce este código para iniciar sesión en {school}:",
-    "footer": "El código caduca en {minutes, plural, one {# minuto} other {# minutos}}. Si no lo solicitaste, puedes ignorar este correo."
+    "body": "Ingresa este código para iniciar sesión en {school}:",
+    "footer": "El código expira en {minutes, plural, one {# minuto} other {# minutos}}. Si no lo solicitaste, puedes ignorar este correo."
   },
   "notification": {
     "button": "Ver notificación",
     "footer": "Recibes este correo por tu configuración de notificaciones.",
-    "manage": "Gestionar los correos de notificación"
+    "manage": "Administrar los correos de notificación"
   },
   "accessGranted": {
     "subject": "Te han invitado a {product}",
@@ -33,11 +33,11 @@
     "subjectRenewal": "Pago recibido por {item}",
     "subjectFree": "Ya tienes acceso: {item}",
     "subjectPaid": "Tu recibo de {item}",
-    "renewalBody": "Hemos recibido tu pago por {item}. ¡Gracias!",
+    "renewalBody": "Recibimos tu pago por {item}. ¡Gracias!",
     "freeBody": "Ahora tienes acceso a {item}.",
     "paidBody": "Gracias por tu compra en {school}. Ahora tienes acceso a {item}.",
     "item": "Artículo: {item} ({plan})",
-    "amount": "Importe: {amount}",
+    "amount": "Monto: {amount}",
     "date": "Fecha: {date}",
     "orderNumber": "Número de pedido: {order}",
     "free": "Gratis",

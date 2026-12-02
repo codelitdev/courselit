@@ -19,7 +19,7 @@
   "leadMagnet": {
     "subject": "Grazie per l’iscrizione a {product}",
     "body": "Grazie per l’iscrizione a {product}.",
-    "signInHint": "Accedi con questo indirizzo email per accedervi in qualsiasi momento.",
+    "signInHint": "Accedi con questo indirizzo email per ritrovarlo in qualsiasi momento.",
     "download": "Scarica ora",
     "start": "Inizia a imparare"
   },
@@ -31,7 +31,7 @@
   },
   "receipt": {
     "subjectRenewal": "Pagamento ricevuto per {item}",
-    "subjectFree": "Ci sei: {item}",
+    "subjectFree": "Accesso confermato: {item}",
     "subjectPaid": "La tua ricevuta per {item}",
     "renewalBody": "Abbiamo ricevuto il tuo pagamento per {item}. Grazie!",
     "freeBody": "Ora hai accesso a {item}.",

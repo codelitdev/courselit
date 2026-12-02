@@ -9,7 +9,7 @@
     "rate_limited": "Demasiados intentos. Espera un momento e inténtalo de nuevo."
   },
   "reasons": {
-    "expired": "Esto ha caducado. Empieza de nuevo.",
+    "expired": "Esto expiró. Vuelve a empezar.",
     "already_member": "Ya tienes acceso.",
     "sign_in_method_disabled": "Este método de inicio de sesión no está disponible aquí.",
     "sso_required": "Inicia sesión con la cuenta de tu organización.",

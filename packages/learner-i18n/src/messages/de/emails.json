@@ -13,7 +13,7 @@
   },
   "accessGranted": {
     "subject": "Du wurdest zu {product} eingeladen",
-    "body": "Du hast jetzt Zugriff auf {product}.",
+    "body": "Du hast jetzt Zugang zu {product}.",
     "button": "Melde dich an, um loszulegen"
   },
   "leadMagnet": {
@@ -34,8 +34,8 @@
     "subjectFree": "Du bist dabei: {item}",
     "subjectPaid": "Deine Quittung für {item}",
     "renewalBody": "Wir haben deine Zahlung für {item} erhalten. Vielen Dank!",
-    "freeBody": "Du hast jetzt Zugriff auf {item}.",
-    "paidBody": "Danke für deinen Kauf bei {school}. Du hast jetzt Zugriff auf {item}.",
+    "freeBody": "Du hast jetzt Zugang zu {item}.",
+    "paidBody": "Danke für deinen Kauf bei {school}. Du hast jetzt Zugang zu {item}.",
     "item": "Artikel: {item} ({plan})",
     "amount": "Betrag: {amount}",
     "date": "Datum: {date}",

@@ -29,7 +29,7 @@
     "loadDiscussion": "Não foi possível carregar esta discussão.",
     "loadMorePosts": "Não foi possível carregar mais publicações.",
     "loadComments": "Não foi possível carregar os comentários.",
-    "join": "Não foi possível entrar nesta comunidade.",
+    "join": "Não foi possível participar desta comunidade.",
     "publishPost": "Não foi possível fazer sua publicação.",
     "addComment": "Não foi possível adicionar seu comentário.",
     "reactPost": "Não foi possível reagir a esta publicação.",
@@ -53,8 +53,8 @@
     "pendingTitle": "Pedido pendente",
     "pendingBody": "Um administrador precisa aprovar sua participação antes que você possa interagir.",
     "defaultBody": "Participe para publicar, comentar e acompanhar a conversa.",
-    "joining": "Entrando…",
-    "joinCommunity": "Entrar na comunidade",
+    "joining": "Participando…",
+    "joinCommunity": "Participar da comunidade",
     "continueToPayment": "Continuar para o pagamento",
     "noPlans": "Nenhum plano da comunidade está disponível no momento.",
     "reasonDescription": "Conte ao responsável pela comunidade por que você quer participar.",
@@ -145,7 +145,7 @@
     "submit": "Enviar denúncia"
   },
   "membership": {
-    "pending": "Seu pedido para entrar em {community} está aguardando aprovação. Vamos avisar você.",
+    "pending": "Seu pedido para participar de {community} está aguardando aprovação. Vamos avisar você.",
     "left": "Você saiu de {community}.",
     "leftWithBilling": "Você saiu de {community}. Sua cobrança foi cancelada.",
     "leaveFailed": "Não foi possível sair de {community}. Sua participação e sua cobrança não foram alteradas. Tente novamente ou entre em contato com a escola se isso continuar acontecendo.",

@@ -3,7 +3,7 @@
   "codes": {
     "unauthenticated": "Connectez-vous pour continuer.",
     "forbidden": "Vous n’avez pas accès à ce contenu.",
-    "not_found": "Introuvable. Il a peut-être été supprimé.",
+    "not_found": "Ce contenu est introuvable. Il a peut-être été supprimé.",
     "conflict": "Quelque chose a changé entre-temps. Actualisez la page et réessayez.",
     "validation_failed": "Certaines informations ne sont pas valides. Vérifiez-les et réessayez.",
     "rate_limited": "Trop de tentatives. Patientez un instant et réessayez."

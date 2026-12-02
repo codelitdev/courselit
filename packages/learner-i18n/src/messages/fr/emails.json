@@ -31,7 +31,7 @@
   },
   "receipt": {
     "subjectRenewal": "Paiement reçu pour {item}",
-    "subjectFree": "C’est fait : {item}",
+    "subjectFree": "Accès confirmé : {item}",
     "subjectPaid": "Votre reçu pour {item}",
     "renewalBody": "Nous avons bien reçu votre paiement pour {item}. Merci !",
     "freeBody": "Vous avez désormais accès à {item}.",

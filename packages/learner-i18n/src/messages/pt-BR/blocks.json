@@ -32,7 +32,7 @@
   "unableToContinue": "Não foi possível continuar.",
   "comesWithCommunity": "Incluído na comunidade",
   "comesWithCommunityAndEveryProduct": "Inclui a comunidade e todos os produtos",
-  "joinCommunity": "Entrar na comunidade",
+  "joinCommunity": "Participar da comunidade",
   "freeToJoin": "Participação gratuita",
   "subscriptionTermsSecure": "{interval, select, year {{price} por ano até você cancelar · Pagamento seguro} other {{price} por mês até você cancelar · Pagamento seguro}}",
   "installmentTermsSecure": "{count} pagamentos mensais de {price} · Pagamento seguro",
@@ -86,7 +86,7 @@
   "thanksForSubscribing": "Obrigado por assinar.",
   "newsletterFailed": "Não funcionou. Tente novamente.",
   "captchaFailed": "Não conseguimos confirmar que você não é um robô. Tente novamente.",
-  "joinTheCommunity": "Entrar na comunidade",
+  "joinTheCommunity": "Participar da comunidade",
   "getTheDownload": "Baixar agora",
   "startLearning": "Começar a aprender",
   "offers": "Ofertas"

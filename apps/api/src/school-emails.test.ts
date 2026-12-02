@@ -108,7 +108,7 @@ describe("school emails", () => {
     const [email] = await queuedEmails(runtime);
     expect(email?.subject).toBe("Du wurdest zu Starter kit eingeladen | School A");
     expect(email?.html).toContain('<html lang="de">');
-    expect(email?.html).toContain("Du hast jetzt Zugriff auf Starter kit.");
+    expect(email?.html).toContain("Du hast jetzt Zugang zu Starter kit.");
     expect(email?.html).toContain("Melde dich an, um loszulegen");
     // The badge is translated too, and still links to CourseLit.
     expect(email?.html).toMatch(/Bereitgestellt von <a href="[^"]+"[^>]*>CourseLit<\/a>/);
