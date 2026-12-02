@@ -4,6 +4,7 @@ export {
   LEARNER_LOCALE_LABELS,
   LEARNER_LOCALES,
   type LearnerLocale,
+  ogLocaleFor,
   resolveLearnerLocale,
 } from "./locales.ts";
 export {

@@ -1,12 +1,22 @@
 import { describe, expect, test } from "bun:test";
 import { translationProblem } from "./catalogue-checks.ts";
-import { resolveLearnerLocale } from "./locales.ts";
+import { ogLocaleFor, resolveLearnerLocale } from "./locales.ts";
 import {
   getLearnerMessages,
   pickLearnerNamespaces,
   withEnglishFallback,
 } from "./messages.ts";
 import { createLearnerTranslator } from "./translator.ts";
+
+describe("ogLocaleFor", () => {
+  test("gives the Open Graph locale for each language, English for anything else", () => {
+    expect(ogLocaleFor("pt-BR")).toBe("pt_BR");
+    expect(ogLocaleFor("de")).toBe("de_DE");
+    expect(ogLocaleFor("es-MX")).toBe("es_LA");
+    expect(ogLocaleFor(undefined)).toBe("en_US");
+    expect(ogLocaleFor("hi")).toBe("en_US");
+  });
+});
 
 describe("resolveLearnerLocale", () => {
   test.each([

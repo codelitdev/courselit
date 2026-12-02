@@ -1,6 +1,7 @@
 import {
   getLearnerMessages,
   type LearnerNamespace,
+  ogLocaleFor,
   pickLearnerNamespaces,
 } from "@courselit/learner-i18n";
 import localFont from "next/font/local";
@@ -73,6 +74,8 @@ export async function generateMetadata({
       shortcut: logoUrl,
       apple: logoUrl,
     },
+    // Pages that set their own openGraph add the locale too (metadataForPublicPage).
+    openGraph: { locale: ogLocaleFor(settings?.locale) },
   };
 }
 

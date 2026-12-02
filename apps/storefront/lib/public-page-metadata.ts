@@ -1,3 +1,4 @@
+import { ogLocaleFor } from "@courselit/learner-i18n/locales";
 import type { Metadata } from "next";
 import type { PublicPage, PublicSettings } from "./courselit-public";
 import { siteLogoUrl as siteLogoUrlFor, siteTitle as siteTitleFor } from "./site-branding";
@@ -66,6 +67,7 @@ export function metadataForPublicPage(
       title,
       description,
       type: "website",
+      locale: ogLocaleFor(settings?.locale),
       ...(socialImage ? { images: [{ url: socialImage }] } : {}),
     },
     twitter: socialImage

@@ -45,3 +45,18 @@ export function resolveLearnerLocale(value: unknown): LearnerLocale {
     DEFAULT_LEARNER_LOCALE
   );
 }
+
+/** Open Graph `og:locale` for each language (`language_TERRITORY`). */
+const OG_LOCALES: Record<LearnerLocale, string> = {
+  en: "en_US",
+  es: "es_LA",
+  fr: "fr_FR",
+  de: "de_DE",
+  "pt-BR": "pt_BR",
+  it: "it_IT",
+};
+
+/** The `og:locale` for any stored value (see `resolveLearnerLocale`). */
+export function ogLocaleFor(value: unknown): string {
+  return OG_LOCALES[resolveLearnerLocale(value)];
+}
