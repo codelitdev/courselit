@@ -16,7 +16,7 @@ import {
   sweepUnusedLearnerUploads,
   UNUSED_LEARNER_UPLOAD_MS,
 } from "./storage.js";
-import { planLimits } from "./plan-limits-config.js";
+import { configurePlanLimits, planLimits } from "./plan-limits-config.js";
 
 const MB = 1024 * 1024;
 /** A share of the trial's storage, in bytes. */
@@ -54,6 +54,32 @@ describe("storageRefusal", () => {
     expect(check(1 * MB, usage(900 * MB))?.safeDetails).toEqual({
       reason: "upload_not_allowed",
     });
+  });
+});
+
+describe("storageRefusal: the plan's largest upload", () => {
+  const usage = { schoolBytes: 0, learnerBytes: 0, accountBytes: 0 };
+  const base = { limit: null, learnerBudget: 1000 * MB, usage };
+
+  it("refuses staff a file over the plan's largest upload, with the limit", () => {
+    const staff = { kind: "staff" as const };
+    const check = (bytes: number, maxFileBytes: number | null) =>
+      storageRefusal({ ...base, uploader: staff, bytes, maxFileBytes });
+    expect(check(100 * MB, 100 * MB)).toBeNull();
+    expect(check(100 * MB + 1, 100 * MB)?.safeDetails).toEqual({
+      reason: "plan_limit_reached",
+      limit: "max_upload_bytes",
+      allowed: 100 * MB,
+    });
+    expect(check(5000 * MB, null)).toBeNull();
+  });
+
+  it("refuses learners too, without numbers", () => {
+    const learner = { kind: "learner" as const, schoolAccountId: "acc" };
+    expect(
+      storageRefusal({ ...base, uploader: learner, bytes: 101 * MB, maxFileBytes: 100 * MB })
+        ?.safeDetails,
+    ).toEqual({ reason: "upload_not_allowed" });
   });
 });
 
@@ -112,8 +138,81 @@ const finalize = (t: Setup, headers: Record<string, string>, uploadId: string) =
     body: { uploadId, altText: "", caption: "", accessPolicy: "private" },
   });
 
+const gateFor = (t: Setup, clock = t.clock) =>
+  storageGate({
+    db: t.runtime.db,
+    billing: t.runtime.billing.billing,
+    mode: t.runtime.billingMode,
+    clock,
+  });
+
 const reason = (body: unknown) => (body as { details?: { reason?: string } }).details?.reason;
 const uploadIdOf = (body: unknown) => (body as { uploadId: string }).uploadId;
+
+describe("the plan's largest upload on courselit.app", () => {
+  /**
+   * Sets the trial's largest upload to 100 MB for one test. After `setup`,
+   * because creating a runtime configures the limits from the environment.
+   */
+  async function setupWithTrialMaxUpload() {
+    const t = await setup();
+    const original = planLimits();
+    configurePlanLimits({ ...original, trial: { ...original.trial, max_upload_bytes: 100 * MB } });
+    return {
+      ...t,
+      close: async () => {
+        configurePlanLimits(original);
+        await t.runtime.close();
+      },
+    };
+  }
+
+  it("refuses to authorize a file over the plan's largest upload", async () => {
+    const t = await setupWithTrialMaxUpload();
+    try {
+      expect((await authorize(t, t.ownerB, 100 * MB)).status).toBe(201);
+      const refused = await authorize(t, t.ownerB, 100 * MB + 1);
+      expect(refused.status).toBe(403);
+      expect((refused.body as { details?: unknown }).details).toEqual({
+        reason: "plan_limit_reached",
+        limit: "max_upload_bytes",
+        allowed: 100 * MB,
+      });
+    } finally {
+      await t.close();
+    }
+  });
+
+  it("checks the real size at finalize, whatever size was declared", async () => {
+    const t = await setupWithTrialMaxUpload();
+    try {
+      const admitted = await gateFor(t).admit(t.world.schoolB.id, { kind: "staff" }, 101 * MB);
+      expect(admitted.ok).toBe(false);
+      if (!admitted.ok) {
+        expect(admitted.error.safeDetails).toMatchObject({ limit: "max_upload_bytes" });
+      }
+    } finally {
+      await t.close();
+    }
+  });
+
+  it("tells the admin the plan's largest upload", async () => {
+    const t = await setupWithTrialMaxUpload();
+    try {
+      const response = await dispatch(t.runtime, {
+        method: "GET",
+        path: "/v1/school/plan-features",
+        headers: t.ownerB,
+      });
+      expect(response.status).toBe(200);
+      expect((response.body as { maxUploadBytes: number | null }).maxUploadBytes).toBe(
+        100 * MB,
+      );
+    } finally {
+      await t.close();
+    }
+  });
+});
 
 describe("storage on courselit.app (S1)", () => {
   it("reserves the declared size, so two uploads can't share the last space", async () => {
@@ -369,13 +468,6 @@ describe("storage counts the sealed size (MediaLit converts to WebP at seal)", (
 
 describe("resizing a finalize hold", () => {
   const SEAL_OUTLASTS_HOLD_MS = 16 * 60 * 1000;
-  const gateFor = (t: Setup, clock = t.clock) =>
-    storageGate({
-      db: t.runtime.db,
-      billing: t.runtime.billing.billing,
-      mode: t.runtime.billingMode,
-      clock,
-    });
   // The clock when a seal that outlasted the hold returns.
   const afterSlowSeal = (t: Setup) =>
     freezeRuntimeClock(new Date(t.clock.now().getTime() + SEAL_OUTLASTS_HOLD_MS));

@@ -11,6 +11,7 @@ import {
   mediaMatchesAcceptedTypes,
   useCourseLitMediaUploader,
 } from "@/lib/course-media-uploader";
+import { usePlanFeatures } from "@/lib/plan-features";
 import type { LessonType, School } from "./product-types";
 
 function acceptedTypesForLesson(lessonType: LessonType): string[] | undefined {
@@ -49,6 +50,7 @@ export function MediaPicker({
   });
   const acceptedTypes = useMemo(() => acceptedTypesForLesson(lessonType), [lessonType]);
   const filteredAdapters = filterCourseLitMediaAdapters(adapters, acceptedTypes);
+  const { maxUploadBytes } = usePlanFeatures(school.id);
 
   useEffect(() => {
     if (!value) {
@@ -125,6 +127,7 @@ export function MediaPicker({
           title="Select lesson media"
           acceptedTypes={acceptedTypes}
           allowUnsplash={false}
+          maxUploadBytes={maxUploadBytes}
           onSelect={selectMedia}
         >
           <Button type="button" variant="outline" size="sm" className="w-fit">

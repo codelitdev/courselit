@@ -12,14 +12,31 @@ export type PlanFeatures = {
   /** True while loading or when the features can't be read, so nothing is
    * locked by mistake; the API still has the final say. */
   has: (feature: string) => boolean;
+  /** The largest file staff may upload, for the upload dialogs. */
+  maxUploadBytes: number;
 };
+
+/**
+ * What the upload dialogs allow when the plan sets no limit (self-hosted) or
+ * while it is loading: MediaLit's own largest upload. The API still refuses
+ * a file larger than the plan allows.
+ */
+export const NO_PLAN_UPLOAD_LIMIT_BYTES = 2 * 1024 * 1024 * 1024;
 
 export function planFeatureChecker(features: readonly string[] | null) {
   return (feature: string) => features === null || features.includes(feature);
 }
 
+/** The plan's largest upload, or the fallback when it has none or is unknown. */
+export function planUploadLimit(maxUploadBytes: unknown): number {
+  return typeof maxUploadBytes === "number" && maxUploadBytes > 0
+    ? maxUploadBytes
+    : NO_PLAN_UPLOAD_LIMIT_BYTES;
+}
+
 export function usePlanFeatures(schoolId: string | null | undefined): PlanFeatures {
   const [features, setFeatures] = useState<string[] | null>(null);
+  const [maxUploadBytes, setMaxUploadBytes] = useState<number | null>(null);
   const [loading, setLoading] = useState(Boolean(schoolId));
 
   useEffect(() => {
@@ -32,9 +49,12 @@ export function usePlanFeatures(schoolId: string | null | undefined): PlanFeatur
       headers: { "x-school-id": schoolId },
     })
       .then((response) => (response.ok ? response.json() : null))
-      .then((body: { features?: string[] } | null) => {
+      .then((body: { features?: string[]; maxUploadBytes?: number | null } | null) => {
         if (!active) return;
         setFeatures(Array.isArray(body?.features) ? body.features : null);
+        setMaxUploadBytes(
+          typeof body?.maxUploadBytes === "number" ? body.maxUploadBytes : null,
+        );
       })
       .catch(() => {})
       .finally(() => {
@@ -45,7 +65,11 @@ export function usePlanFeatures(schoolId: string | null | undefined): PlanFeatur
     };
   }, [schoolId]);
 
-  return { loading, has: planFeatureChecker(features) };
+  return {
+    loading,
+    has: planFeatureChecker(features),
+    maxUploadBytes: planUploadLimit(maxUploadBytes),
+  };
 }
 
 /** What the admin says when a plan doesn't include something. */

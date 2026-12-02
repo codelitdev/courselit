@@ -13,6 +13,7 @@ export type CourseLitPlanKey = "pro" | "business";
 export type CourseLitPlanLimits = {
   marketing_emails_month: number | null;
   storage_bytes: number | null;
+  max_upload_bytes: number | null;
 };
 
 function emails(count: number | null): string {
@@ -21,11 +22,18 @@ function emails(count: number | null): string {
   return `${count.toLocaleString("en-US")} marketing emails a month`;
 }
 
+function size(bytes: number): string {
+  return bytes >= GB ? `${Math.round(bytes / GB)} GB` : `${Math.round(bytes / MB)} MB`;
+}
+
 function storage(bytes: number | null): string {
-  if (bytes === null) return "Unlimited storage";
-  return bytes >= GB
-    ? `${Math.round(bytes / GB)} GB of storage`
-    : `${Math.round(bytes / MB)} MB of storage`;
+  return bytes === null ? "Unlimited storage" : `${size(bytes)} of storage`;
+}
+
+function upload(bytes: number | null): string {
+  return bytes === null
+    ? "Upload files of any size"
+    : `Upload files up to ${size(bytes)}`;
 }
 
 /** The short list shown on a plan. Without limits, only the features. */
@@ -34,7 +42,11 @@ export function courseLitPlanHighlights(
   limits?: CourseLitPlanLimits | null,
 ): string[] {
   const allowance = limits
-    ? [emails(limits.marketing_emails_month), storage(limits.storage_bytes)]
+    ? [
+        emails(limits.marketing_emails_month),
+        storage(limits.storage_bytes),
+        upload(limits.max_upload_bytes),
+      ]
     : [];
   return plan === "pro"
     ? [

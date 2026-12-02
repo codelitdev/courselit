@@ -13,8 +13,18 @@
  * `GB` or `TB` suffix. All six are required on courselit.app (`cloud` mode),
  * so a missing one fails at startup instead of reading as unlimited. OSS
  * installs have no limits and need none of them.
+ *
+ * The largest single file each plan may upload is optional, because it has a
+ * safe default (`DEFAULT_MAX_UPLOAD`), never unlimited by omission:
+ *
+ *   PLAN_PRO_MAX_UPLOAD_SIZE=1GB
+ *   PLAN_BUSINESS_MAX_UPLOAD_SIZE=2GB
+ *   PLAN_TRIAL_MAX_UPLOAD_SIZE=100MB
  */
-export type PlanLimitKey = "marketing_emails_month" | "storage_bytes";
+export type PlanLimitKey =
+  | "marketing_emails_month"
+  | "storage_bytes"
+  | "max_upload_bytes";
 export type PlanLimitValues = Record<PlanLimitKey, number | null>;
 export type PlanLimitsConfig = Record<"pro" | "business" | "trial", PlanLimitValues>;
 
@@ -28,7 +38,18 @@ const UNITS: Record<string, number> = {
   TB: 1024 ** 4,
 };
 
-function parseLimit(name: string, raw: string | undefined, sized: boolean): number | null {
+/** The largest single upload per plan when the deployment doesn't set one. */
+export const DEFAULT_MAX_UPLOAD: Record<keyof typeof PLANS, string> = {
+  pro: "1GB",
+  business: "2GB",
+  trial: "100MB",
+};
+
+function parseLimit(
+  name: string,
+  raw: string | undefined,
+  sized: boolean,
+): number | null {
   const value = raw?.trim();
   if (!value) throw new Error(`${name}_required`);
   if (value.toLowerCase() === "unlimited") return null;
@@ -39,7 +60,9 @@ function parseLimit(name: string, raw: string | undefined, sized: boolean): numb
   return amount;
 }
 
-export function readPlanLimits(env: Record<string, string | undefined>): PlanLimitsConfig {
+export function readPlanLimits(
+  env: Record<string, string | undefined>,
+): PlanLimitsConfig {
   const read = (plan: keyof typeof PLANS): PlanLimitValues => ({
     marketing_emails_month: parseLimit(
       `PLAN_${PLANS[plan]}_MARKETING_EMAILS_MONTH`,
@@ -49,6 +72,11 @@ export function readPlanLimits(env: Record<string, string | undefined>): PlanLim
     storage_bytes: parseLimit(
       `PLAN_${PLANS[plan]}_STORAGE`,
       env[`PLAN_${PLANS[plan]}_STORAGE`],
+      true,
+    ),
+    max_upload_bytes: parseLimit(
+      `PLAN_${PLANS[plan]}_MAX_UPLOAD_SIZE`,
+      env[`PLAN_${PLANS[plan]}_MAX_UPLOAD_SIZE`]?.trim() || DEFAULT_MAX_UPLOAD[plan],
       true,
     ),
   });
