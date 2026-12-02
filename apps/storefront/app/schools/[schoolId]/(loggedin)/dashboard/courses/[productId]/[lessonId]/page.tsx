@@ -202,7 +202,6 @@ export default function LearnerLessonPage() {
             <LearnerText2 className="mt-4 text-muted-foreground">Lesson</LearnerText2>
             <LearnerHeader1>{lesson.title}</LearnerHeader1>
           </div>
-          {previewToken ? <LearnerText2 className="text-muted-foreground">Preview mode</LearnerText2> : null}
         </header>
 
         <PageCard>
