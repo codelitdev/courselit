@@ -190,16 +190,18 @@ ICU rules.
 ### 7.1 Shared package `@courselit/learner-i18n`
 
 ```
-locales.ts         the six codes, labels, resolveLearnerLocale(value)
-messages/*.json    ICU catalogues, namespaced by surface
-format.ts          date / number / money / size / relative-time helpers
-index.ts           createLearnerTranslator(locale) for non-React code
+locales.ts                    the six codes, labels, resolveLearnerLocale(value), ogLocaleFor(value)
+messages/<locale>/<ns>.json   ICU catalogues, one file per namespace
+catalogues.ts                 generated import map (bun run i18n:catalogues)
+messages.ts                   getLearnerMessages (English fallback), key types
+translator.ts                 createLearnerTranslator(locale): t + format, for server and non-React code
 ```
 
-- Messages are ICU MessageFormat JSON, namespaced (`common`, `auth`,
-  `checkout`, `catalog`, `dashboard`, `course`, `community`, `account`,
-  `notifications`, `certificates`, `blocks`, `emails`, `errors`).
-- Key types come from `en.json`, so a wrong key fails `typecheck`.
+- Messages are ICU MessageFormat JSON, namespaced (`account`, `auth`, `blocks`,
+  `catalog`, `certificates`, `checkout`, `common`, `community`, `course`,
+  `dashboard`, `editor`, `emails`, `errors`, `layout`).
+- Key types come from the English catalogues (use-intl `AppConfig`), so a wrong
+  key fails `typecheck`.
 - The language list is the single source for the contract, onboarding and
   Settings.
 - `resolveLearnerLocale(value)` turns any stored value into a supported code:
@@ -213,14 +215,15 @@ index.ts           createLearnerTranslator(locale) for non-React code
 
 - Add `locale` to `publicSiteSettingsSchema`. The storefront already fetches
   these settings for every page, so the language costs no extra request.
-- Use **next-intl** without locale routing. The locale comes from the school's
-  site settings, never from headers or cookies.
-- Move `lang="en"` from the root layout to the school layout as
-  `lang={locale}`.
-- `getTranslations` in server components, `useTranslations` in client
-  components under one provider in the school layout, passing only the
-  namespaces client components need.
-- All formatting goes through next-intl's formatter instead of bare
+- Use **use-intl** directly, without locale routing. (next-intl's request
+  config didn't fit our per-school layout, so we took the fallback planned in
+  §12.) The locale comes from the school's site settings, never from headers or
+  cookies.
+- The school layout is the root layout and renders `<html lang={locale}>`.
+- `getStorefrontTranslator(schoolId)` in server code; `useTranslations` in
+  client components under one `IntlProvider` in the school layout, passing only
+  the namespaces client components need.
+- All formatting goes through use-intl's formatter instead of bare
   `toLocaleString()`.
 - A missing key falls back to English, never to the key name.
 
@@ -248,7 +251,7 @@ place needs one:
 ### 7.5 Escaping
 
 - Values are passed as ICU arguments, so a title with `{` can't break a message.
-- The storefront uses next-intl's rich-text API for messages with a link or
+- The storefront uses use-intl's rich-text API (`t.rich`, `t.markup`) for messages with a link or
   bold word; never `dangerouslySetInnerHTML` on a translated string.
 - Email HTML escapes every argument with the existing `escapeHtml` before
   translating.
@@ -273,7 +276,7 @@ validates writes and `resolveLearnerLocale` handles reads.
 
 ## 8. Testing
 
-- **Catalogue test:** every language has the keys of `en.json`, every message
+- **Catalogue test:** every language has the keys of the English catalogue, every message
   parses, arguments match English.
 - **Untranslated-string check** on `apps/storefront` and `packages/page-blocks`
   JSX text, with an allowlist.
@@ -301,7 +304,7 @@ Engineer-days for one engineer familiar with the codebase.
 |---|---|---|---|
 | 1 | `@courselit/learner-i18n`: languages, resolver, catalogues, types, formatters, catalogue test, draft script | 2 | |
 | 2 | Language setting: contract, `updateSchool`, public site settings, admin picker, onboarding list | 1 | 1 |
-| 3 | Storefront: next-intl wiring, `<html lang>`, metadata, string extraction | 4–5 | 1, 2 |
+| 3 | Storefront: use-intl wiring, `<html lang>`, metadata, string extraction | 4–5 | 1, 2 |
 | 4 | Page-block strings and admin preview provider | 1 | 3 |
 | 5 | API: learner emails, notifications, receipt formatting | 2 | 1 |
 | 6 | Error-code mapping and missing codes | 1 | 3 |
@@ -335,7 +338,7 @@ up, about three for one engineer.
 | Strings slip through | Catalogue test, untranslated-string check, e2e per language |
 | Bad translation in checkout or emails | Separate AI review pass with back-translation for that scope; fixes from learner and school feedback |
 | Longer German or French text breaks layouts | Checked in e2e; fixed in page-builder primitives, not per string |
-| next-intl doesn't fit Next 16 / Bun | Try it first in step 1; fall back to `use-intl` with a small provider |
+| next-intl doesn't fit Next 16 / Bun | Happened: we use `use-intl` directly with a small provider (§7.2) |
 | Shared-package releases block this repo | Start step 7 early; English defaults keep everything working meanwhile |
 
 ## 13. Decisions
@@ -346,6 +349,7 @@ up, about three for one engineer.
 - Language changes appear within about a minute, the same as every other site
   setting; no extra cache invalidation.
 - Per-school word overrides are future work, with nothing built for them now.
+- `use-intl` directly instead of next-intl (§7.2).
 
 ## 14. Success criteria
 
