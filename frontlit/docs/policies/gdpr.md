@@ -2,6 +2,7 @@
 title: GDPR and privacy
 description: How CourseLit helps your school meet the GDPR, from the data processing agreement and where data is stored to handling learners' requests about their data.
 nav_order: 40
+published: false
 ---
 
 If your school has learners in the European Union, the United Kingdom or Switzerland, data protection laws such as the GDPR apply to the personal data you collect about them. This page explains who is responsible for what, and which CourseLit features help you meet your obligations.
@@ -15,14 +16,14 @@ This page explains how CourseLit works. It isn't legal advice. Your school is re
 ## Who is responsible for what
 
 - **Your school is the controller** of your learners' data. You decide what you collect, why, and what you tell learners in your own privacy policy.
-- **CodeLit is your processor.** CodeLit runs hosted CourseLit and processes your learners' data only to provide the service to you, under our Data Processing Agreement (DPA).
+- **CodeLit is your processor.** CodeLit runs hosted CourseLit and processes your learners' data only to provide the service to you, under our [Data Processing Agreement](/dpa) (DPA).
 - **For your own account**, such as your name, email address and billing details, CodeLit is the controller. Our [privacy policy](/privacy) covers that.
 
 Self-hosted CourseLit is different: you run the servers, so CodeLit never receives your data and there's no DPA.
 
 ## The Data Processing Agreement
 
-The GDPR requires a contract between you and any processor you use. Our DPA covers:
+The GDPR requires a contract between you and any processor you use. Our [Data Processing Agreement](/dpa) covers:
 
 - what data we process and why;
 - the security measures we keep;
@@ -40,7 +41,7 @@ The DPA applies automatically to every school on courselit.app. To get a counter
 - **Email delivery:** Amazon SES, Asia Pacific (Singapore) region.
 - **Error tracking and product analytics for your team:** PostHog, United States. Learner data isn't sent to it.
 
-CodeLit is based in India. We don't offer hosting in the EU at the moment. Transfers from the EU, the UK and Switzerland are covered by the Standard Contractual Clauses in the DPA.
+CodeLit is based in India. We don't offer hosting in the EU at the moment. Transfers from the EU, the UK and Switzerland are covered by the Standard Contractual Clauses in the DPA. The [security page](/security#where-data-is-stored) lists every location.
 
 Your payment provider, such as Stripe, Razorpay or Lemon Squeezy, processes payments under its own agreement with you, so it isn't our subprocessor.
 
@@ -68,7 +69,7 @@ If you add your own scripts to your website, such as an analytics tool or an adv
 
 ## Security
 
-Data is encrypted in transit and at rest, each school's data is kept separate, and access to production is limited to authorised CodeLit administrators with multi-factor authentication. To report a vulnerability, email [support@courselit.app](mailto:support@courselit.app).
+Data is encrypted in transit and at rest, each school's data is kept separate, and access to production is limited to authorised CodeLit administrators with multi-factor authentication. See our [security page](/security) for details. To report a vulnerability, email [support@courselit.app](mailto:support@courselit.app).
 
 ## Related pages
 
