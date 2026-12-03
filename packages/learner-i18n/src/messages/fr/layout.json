@@ -71,6 +71,10 @@
     "legal": "Mentions légales",
     "termsOfUse": "Conditions d’utilisation",
     "privacyPolicy": "Politique de confidentialité",
-    "curriculum": "Programme"
+    "curriculum": "Programme",
+    "freePlan": "Gratuit",
+    "gettingStarted": "Pour commencer",
+    "firstLesson": "Première leçon",
+    "firstSection": "Première section"
   }
 }

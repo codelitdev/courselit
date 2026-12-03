@@ -71,6 +71,10 @@
     "legal": "Legal",
     "termsOfUse": "Términos de uso",
     "privacyPolicy": "Política de privacidad",
-    "curriculum": "Contenido del curso"
+    "curriculum": "Contenido del curso",
+    "freePlan": "Gratis",
+    "gettingStarted": "Primeros pasos",
+    "firstLesson": "Primera lección",
+    "firstSection": "Primera sección"
   }
 }

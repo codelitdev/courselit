@@ -903,6 +903,7 @@ export function SetupWizard({
       const refs = await adoptProduct(
         current.id,
         product,
+        dataRef.current.locale,
         dataRef.current.refs,
         () => undefined,
       );

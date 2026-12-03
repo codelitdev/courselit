@@ -14,3 +14,4 @@ export {
   pickLearnerNamespaces,
 } from "./messages.ts";
 export { createLearnerTranslator, type LearnerTranslator } from "./translator.ts";
+export { type DefaultContentName, defaultContentName } from "./default-content.ts";

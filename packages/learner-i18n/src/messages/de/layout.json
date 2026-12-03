@@ -71,6 +71,10 @@
     "legal": "Rechtliches",
     "termsOfUse": "Nutzungsbedingungen",
     "privacyPolicy": "Datenschutzerklärung",
-    "curriculum": "Lehrplan"
+    "curriculum": "Lehrplan",
+    "freePlan": "Kostenlos",
+    "gettingStarted": "Erste Schritte",
+    "firstLesson": "Erste Lektion",
+    "firstSection": "Erster Abschnitt"
   }
 }

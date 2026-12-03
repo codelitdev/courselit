@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { courseLessonPage } from "./api";
+import { courseLessonPage, freePlanBody } from "./api";
 
 describe("courseLessonPage", () => {
   it("writes the creator's text as a page", () => {
@@ -15,5 +15,13 @@ describe("courseLessonPage", () => {
       content: [{ type: "video", attrs: { media: "med_1" } }],
     });
     expect(courseLessonPage("video", "", null)).toEqual({ type: "doc", content: [] });
+  });
+});
+
+describe("freePlanBody", () => {
+  it("names the free plan in the school's language", () => {
+    expect(freePlanBody("en")).toMatchObject({ name: "Free", type: "free", kind: "free" });
+    expect(freePlanBody("de").name).toBe("Kostenlos");
+    expect(freePlanBody("es").name).toBe("Gratis");
   });
 });

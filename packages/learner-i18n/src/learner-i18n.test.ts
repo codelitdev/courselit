@@ -7,6 +7,7 @@ import {
   withEnglishFallback,
 } from "./messages.ts";
 import { createLearnerTranslator } from "./translator.ts";
+import { defaultContentName } from "./default-content.ts";
 
 describe("ogLocaleFor", () => {
   test("gives the Open Graph locale for each language, English for anything else", () => {
@@ -130,5 +131,15 @@ describe("translationProblem", () => {
     expect(translationProblem("Read <link>terms</link>", "Lee los términos")).toContain(
       "tags",
     );
+  });
+});
+
+describe("defaultContentName", () => {
+  test("names the content CourseLit creates in the school's language", () => {
+    expect(defaultContentName("de", "freePlan")).toBe("Kostenlos");
+    expect(defaultContentName("fr", "gettingStarted")).toBe("Pour commencer");
+    expect(defaultContentName("pt-BR", "firstLesson")).toBe("Primeira aula");
+    expect(defaultContentName("it", "firstSection")).toBe("Prima sezione");
+    expect(defaultContentName(undefined, "freePlan")).toBe("Free");
   });
 });
