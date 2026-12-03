@@ -1214,20 +1214,24 @@ async function processPaymentEvent(
       if (payment && (payment.status === "refunded" || payment.status === "disputed")) {
         return;
       }
-      const membership = await upsertLearnerMembership(
-        tx as unknown as AppDb,
-        {
-          schoolId: current.schoolId,
-          schoolAccountId: current.schoolAccountId,
-          entityType: "product",
-          entityId: eventCheckout.product.publicId,
-          paymentPlanId: eventCheckout.plan.publicId,
-          status: "active",
-          sessionId: current.publicId,
-        },
-        clock,
-      );
-      if (current.membershipId !== membership.id) {
+      // A learner erased since the checkout began is gone: the payment is
+      // still recorded (money moved), but there is nobody to grant access to.
+      const membership = current.schoolAccountId
+        ? await upsertLearnerMembership(
+            tx as unknown as AppDb,
+            {
+              schoolId: current.schoolId,
+              schoolAccountId: current.schoolAccountId,
+              entityType: "product",
+              entityId: eventCheckout.product.publicId,
+              paymentPlanId: eventCheckout.plan.publicId,
+              status: "active",
+              sessionId: current.publicId,
+            },
+            clock,
+          )
+        : null;
+      if (membership && current.membershipId !== membership.id) {
         await tx
           .update(schema.storefrontCheckoutAttempts)
           .set({ membershipId: membership.id, updatedAt: now })
@@ -1238,7 +1242,7 @@ async function processPaymentEvent(
           id: uuidv7(clock),
           publicId: createPublicId("pay", clock),
           checkoutId: current.id,
-          membershipId: membership.id,
+          membershipId: membership?.id ?? null,
           providerPaymentId: paymentId,
           kind:
             eventCheckout.plan.kind === "subscription"
@@ -1284,7 +1288,7 @@ async function processPaymentEvent(
           .update(schema.storefrontInvoices)
           .set({
             paymentId: payment.id,
-            membershipId: membership.id,
+            membershipId: membership?.id ?? null,
             providerInvoiceId:
               stringValue(data.invoice_id) ?? invoice.providerInvoiceId,
             status: "paid",
@@ -1299,7 +1303,7 @@ async function processPaymentEvent(
           publicId: createPublicId("inv", clock),
           paymentId: payment.id,
           checkoutId: current.id,
-          membershipId: membership.id,
+          membershipId: membership?.id ?? null,
           providerInvoiceId: stringValue(data.invoice_id),
           status: "paid",
           currency,
@@ -1319,7 +1323,7 @@ async function processPaymentEvent(
           })
           .where(eq(schema.storefrontCheckoutAttempts.id, current.id));
       }
-      if (isNewPayment) {
+      if (isNewPayment && current.schoolAccountId) {
         await recordActivity(tx as unknown as AppDb, {
           schoolId: current.schoolId,
           actorId: current.schoolAccountId,
@@ -1384,14 +1388,16 @@ async function processPaymentEvent(
             .set({ currentPeriodEnd, updatedAt: now })
             .where(eq(schema.storefrontSubscriptions.id, subscription.id));
         }
-        await tx
-          .update(schema.learnerMemberships)
-          .set({
-            subscriptionId,
-            subscriptionMethod: current.provider,
-            updatedAt: now,
-          })
-          .where(eq(schema.learnerMemberships.id, membership.id));
+        if (membership) {
+          await tx
+            .update(schema.learnerMemberships)
+            .set({
+              subscriptionId,
+              subscriptionMethod: current.provider,
+              updatedAt: now,
+            })
+            .where(eq(schema.learnerMemberships.id, membership.id));
+        }
       }
       if (
         subscriptionId &&

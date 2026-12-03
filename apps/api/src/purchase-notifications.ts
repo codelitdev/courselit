@@ -7,8 +7,8 @@ import { schoolSiteUrl } from "./membership-events.js";
 import { createAdminNotification } from "./notifications.js";
 import { parsePermissions } from "./permissions.js";
 import { queueSchoolEmail, renderSchoolEmail } from "./school-emails.js";
-import type { AppDb } from "./types.js";
 import { reportError } from "./telemetry.js";
+import type { AppDb } from "./types.js";
 
 /** Staff notification type for a new product purchase or paid community join. */
 export const NEW_SALE_NOTIFICATION_TYPE = "new_sale";
@@ -24,7 +24,8 @@ type Purchase = {
   schoolName: string;
   /** The school's learner language, for the receipt. */
   schoolLocale: string;
-  schoolAccountId: string;
+  /** Null once the buyer has been erased; there is no receipt to send then. */
+  schoolAccountId: string | null;
   orderId: string;
   paymentPublicId: string;
   amountMinor: number;
@@ -197,6 +198,7 @@ async function claimCommunityPayment(
 }
 
 async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock) {
+  if (!purchase.schoolAccountId) return;
   const [account] = await tx
     .select({
       email: schema.schoolAccounts.email,
@@ -298,14 +300,16 @@ async function saleAlertRecipients(
 }
 
 async function createSaleAlerts(tx: AppDb, purchase: Purchase, clock: Clock) {
-  const [buyer] = await tx
-    .select({
-      displayName: schema.schoolAccounts.displayName,
-      email: schema.schoolAccounts.email,
-    })
-    .from(schema.schoolAccounts)
-    .where(eq(schema.schoolAccounts.id, purchase.schoolAccountId))
-    .limit(1);
+  const [buyer] = purchase.schoolAccountId
+    ? await tx
+        .select({
+          displayName: schema.schoolAccounts.displayName,
+          email: schema.schoolAccounts.email,
+        })
+        .from(schema.schoolAccounts)
+        .where(eq(schema.schoolAccounts.id, purchase.schoolAccountId))
+        .limit(1)
+    : [];
   const who = buyer?.displayName?.trim() || buyer?.email || "A learner";
   const amount = formatAmount(purchase.amountMinor, purchase.currency);
   const recipients = await saleAlertRecipients(

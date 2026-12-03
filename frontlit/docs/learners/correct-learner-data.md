@@ -62,7 +62,7 @@ If a learner's email address is wrong, or they want to use a different one:
 
 <Callout type="warning" title="History doesn't move across">
 
-Progress, certificates, purchases and community posts belong to the old contact. Deleting it removes them, as described in [Delete a learner](/docs/learners/delete-learner). Tell the learner before you delete the old contact.
+Progress, certificates, access to purchased products and community posts belong to the old contact. Deleting it removes them, as described in [Delete a learner](/docs/learners/delete-learner). Your sales records stay, but no longer name the learner. Tell the learner before you delete the old contact.
 
 </Callout>
 

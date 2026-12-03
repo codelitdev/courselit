@@ -1009,15 +1009,18 @@ async function revokeCommunityAccess(
   if (attempt.membershipId) {
     await revokeLearnerMembership(tx, attempt.membershipId, status, clock, options);
   }
-  await revokeIncludedProductAccess(
-    tx,
-    attempt.schoolId,
-    attempt.schoolAccountId,
-    plan,
-    clock,
-    status,
-    options,
-  );
+  // An erased learner has no included-product access left to revoke.
+  if (attempt.schoolAccountId) {
+    await revokeIncludedProductAccess(
+      tx,
+      attempt.schoolId,
+      attempt.schoolAccountId,
+      plan,
+      clock,
+      status,
+      options,
+    );
+  }
 }
 
 /**
@@ -1271,21 +1274,25 @@ export async function processCommunityPaymentEvent(
         if (payment && (payment.status === "refunded" || payment.status === "disputed")) {
           return;
         }
-        const learnerMembership = await upsertLearnerMembership(
-          tx as unknown as AppDb,
-          {
-            schoolId: current.schoolId,
-            learnerId: current.schoolAccountId,
-            entityType: "community",
-            entityId: eventCheckout.community.publicId,
-            paymentPlanId: eventCheckout.plan.publicId,
-            status: "active",
-            role: "post",
-            sessionId: current.publicId,
-          },
-          clock,
-        );
-        if (current.membershipId !== learnerMembership.id) {
+        // A learner erased since the checkout began is gone: the payment is
+        // still recorded (money moved), but there is nobody to grant access to.
+        const learnerMembership = current.schoolAccountId
+          ? await upsertLearnerMembership(
+              tx as unknown as AppDb,
+              {
+                schoolId: current.schoolId,
+                learnerId: current.schoolAccountId,
+                entityType: "community",
+                entityId: eventCheckout.community.publicId,
+                paymentPlanId: eventCheckout.plan.publicId,
+                status: "active",
+                role: "post",
+                sessionId: current.publicId,
+              },
+              clock,
+            )
+          : null;
+        if (learnerMembership && current.membershipId !== learnerMembership.id) {
           await tx
             .update(schema.communityCheckoutAttempts)
             .set({ membershipId: learnerMembership.id, updatedAt: now })
@@ -1296,7 +1303,7 @@ export async function processCommunityPaymentEvent(
             id: uuidv7(clock),
             publicId: createPublicId("pay", clock),
             checkoutId: current.id,
-            membershipId: learnerMembership.id,
+            membershipId: learnerMembership?.id ?? null,
             providerPaymentId: paymentId,
             kind:
               eventCheckout.plan.kind === "subscription"
@@ -1336,7 +1343,7 @@ export async function processCommunityPaymentEvent(
             .update(schema.communityInvoices)
             .set({
               paymentId: payment.id,
-              membershipId: learnerMembership.id,
+              membershipId: learnerMembership?.id ?? null,
               providerInvoiceId:
                 stringValue(data.invoice_id) ?? invoice.providerInvoiceId,
               status: "paid",
@@ -1351,7 +1358,7 @@ export async function processCommunityPaymentEvent(
             publicId: createPublicId("inv", clock),
             paymentId: payment.id,
             checkoutId: current.id,
-            membershipId: learnerMembership.id,
+            membershipId: learnerMembership?.id ?? null,
             providerInvoiceId: stringValue(data.invoice_id),
             status: "paid",
             currency,
@@ -1360,7 +1367,7 @@ export async function processCommunityPaymentEvent(
             updatedAt: now,
           });
         }
-        if (current.status !== "paid") {
+        if (current.status !== "paid" && current.schoolAccountId) {
           await activateCommunityPlan(
             tx as unknown as AppDb,
             {
@@ -1381,7 +1388,7 @@ export async function processCommunityPaymentEvent(
             .set({ status: "paid", updatedAt: now, completedAt: now })
             .where(eq(schema.communityCheckoutAttempts.id, current.id));
         }
-        if (isNewPayment) {
+        if (isNewPayment && current.schoolAccountId) {
           await recordActivity(tx as unknown as AppDb, {
             schoolId: current.schoolId,
             actorId: current.schoolAccountId,
@@ -1419,16 +1426,18 @@ export async function processCommunityPaymentEvent(
             subscriptionId,
             data,
             clock,
-            learnerMembership.id,
+            learnerMembership?.id ?? null,
           );
-          await tx
-            .update(schema.learnerMemberships)
-            .set({
-              subscriptionId,
-              subscriptionMethod: current.provider,
-              updatedAt: now,
-            })
-            .where(eq(schema.learnerMemberships.id, learnerMembership.id));
+          if (learnerMembership) {
+            await tx
+              .update(schema.learnerMemberships)
+              .set({
+                subscriptionId,
+                subscriptionMethod: current.provider,
+                updatedAt: now,
+              })
+              .where(eq(schema.learnerMemberships.id, learnerMembership.id));
+          }
         }
         if (
           subscriptionId &&
@@ -1679,6 +1688,8 @@ export async function processCommunityPaymentEvent(
         return;
       }
       if (status === "active") {
+        // An erased learner is not given access again by a late renewal.
+        if (!subscription!.attempt.schoolAccountId) return;
         await activateCommunityPlan(
           tx as unknown as AppDb,
           {

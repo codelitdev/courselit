@@ -132,9 +132,13 @@ export const storefrontCheckoutAttempts = pgTable(
     schoolId: uuid("school_id")
       .notNull()
       .references(() => schools.id, { onDelete: "cascade" }),
-    schoolAccountId: uuid("school_account_id")
-      .notNull()
-      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    /**
+     * The buyer. Null once the learner is erased: payments and invoices are
+     * kept for tax law, but are detached from the person.
+     */
+    schoolAccountId: uuid("school_account_id").references(() => schoolAccounts.id, {
+      onDelete: "set null",
+    }),
     productId: uuid("product_id")
       .notNull()
       .references(() => products.id, { onDelete: "cascade" }),
