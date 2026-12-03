@@ -8,3 +8,4 @@ Every school hosted on courselit.app agrees to these policies. They apply on eve
 
 - [Acceptable use policy](/docs/policies/acceptable-use-policy) lists what schools can't do on CourseLit.
 - [Report abuse](/docs/policies/report-abuse) explains how to report a school that breaks it.
+- [GDPR and privacy](/docs/policies/gdpr) explains how CourseLit helps your school meet data protection laws.
