@@ -231,7 +231,8 @@ import {
   createContact,
   updateContactSegment,
 } from "./contacts.js";
-import { exportContactData } from "./learner-data-export.js";
+import { exportContactData, exportOwnLearnerData } from "./learner-data-export.js";
+import { requestLearnerAccountDeletion } from "./learner-deletion-request.js";
 import { publicCaptchaConfig, verifyCaptcha } from "./captcha.js";
 import * as schema from "./db/schema/index.js";
 import { API_VERSION } from "./version.js";
@@ -1471,6 +1472,40 @@ export async function dispatch(
               status: 200,
               body: result.value,
             }
+          : errorResponse(result.error);
+      }
+      if (request.method === "POST" && path === "/v1/learner/me/data-export") {
+        const parsed = exportContactDataBodySchema.safeParse(request.body ?? {});
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await exportOwnLearnerData(
+          deps.db,
+          {
+            schoolId: learnerAuth.value.school.id,
+            account: learnerAuth.value.schoolAccount,
+            requestId,
+          },
+          parsed.data,
+          deps.clock,
+          { config: deps.sendLit },
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "POST" && path === "/v1/learner/me/deletion-request") {
+        const result = await requestLearnerAccountDeletion(
+          deps.db,
+          {
+            schoolId: learnerAuth.value.school.id,
+            account: learnerAuth.value.schoolAccount,
+            requestId,
+          },
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
           : errorResponse(result.error);
       }
       if (request.method === "GET" && path === "/v1/learner/notifications") {

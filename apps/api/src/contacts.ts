@@ -305,6 +305,9 @@ function toContactDto(
     createdAt: account.createdAt.toISOString(),
     updatedAt: account.updatedAt.toISOString(),
     lastActiveAt: account.lastActiveAt ? account.lastActiveAt.toISOString() : null,
+    deletionRequestedAt: account.deletionRequestedAt
+      ? account.deletionRequestedAt.toISOString()
+      : null,
     marketing,
   };
 }

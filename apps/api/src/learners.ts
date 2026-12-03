@@ -66,6 +66,7 @@ export type LearnerDto = {
   image: string | null;
   bio: string;
   emailUpdatesEnabled: boolean;
+  deletionRequestedAt: string | null;
 };
 
 export type LearnerMembershipDto = {
@@ -559,6 +560,9 @@ export function toLearnerDto(
     image: profile?.image ?? avatarObj?.url ?? avatarString ?? null,
     bio: account.bio || profile?.bio || "",
     emailUpdatesEnabled: profile?.emailUpdatesEnabled ?? true,
+    deletionRequestedAt: account.deletionRequestedAt
+      ? serializeDate(account.deletionRequestedAt)
+      : null,
   };
 }
 

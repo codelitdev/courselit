@@ -32,6 +32,7 @@ export const STAFF_NOTIFICATION_TYPES = [
   "community_joined",
   "new_sale",
   "checkout_refused",
+  "account_deletion_requested",
 ] as const;
 export type StaffNotificationType = (typeof STAFF_NOTIFICATION_TYPES)[number];
 

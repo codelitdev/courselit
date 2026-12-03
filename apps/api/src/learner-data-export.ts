@@ -13,6 +13,7 @@ import { strToU8, zipSync } from "fflate";
 import { ActivityType } from "./activity-types.js";
 import { getSendLitTeamApiKey } from "./contacts.js";
 import * as schema from "./db/schema/index.js";
+import { assertRateLimit } from "./rate-limit.js";
 import {
   getSendLitContact,
   listSendLitContactDeliveries,
@@ -25,8 +26,9 @@ import type { AppDb } from "./types.js";
  * One learner's data, for a data access or portability request (GDPR Arts. 15
  * and 20). The collector is school-scoped by construction: every query names
  * the school and the learner's school account, and nothing here reads a row
- * through anyone else's account. Learners' own self-service download can call
- * `collectLearnerData` with their own account.
+ * through anyone else's account. Learners download their own data with
+ * `exportOwnLearnerData`, which runs the same export for their session's
+ * account.
  *
  * What never goes in: session tokens, sign-in code digests, API keys, password
  * hashes, provider credentials and checkout links, and other people's data
@@ -1283,6 +1285,7 @@ export async function collectLearnerData(
     createdAt: iso(account.createdAt),
     updatedAt: iso(account.updatedAt),
     lastActiveAt: iso(account.lastActiveAt),
+    deletionRequestedAt: iso(account.deletionRequestedAt),
     signUpSource: signUpSource(account, created),
     marketing: mailing.marketing,
     consent: {
@@ -1386,10 +1389,66 @@ export function renderLearnerDataArchive(data: ContactDataExport): Uint8Array {
   return zipSync(files, { level: 6 });
 }
 
+type ExportOutcome =
+  | { ok: true; value: ExportContactDataResult }
+  | { ok: false; error: PlatformError };
+
+/**
+ * Collects one account's data, records who exported it and packs it in the
+ * requested format. The audit event carries the opaque contact id and the
+ * actor's id, nothing else about the learner.
+ */
+async function exportAccountData(
+  db: AppDb,
+  input: {
+    schoolId: string;
+    account: Account;
+    actorId: string;
+    requestId: string;
+  },
+  body: { format: "json" | "zip" },
+  clock: Clock,
+  options: { config: SendLitConfig; mail?: LearnerMailSource | null },
+): Promise<ExportContactDataResult> {
+  const { schoolId, account } = input;
+  const mail =
+    options.mail !== undefined
+      ? options.mail
+      : await sendLitMailSource(db, { schoolId, account }, options.config);
+  const data = await collectLearnerData(db, { schoolId, account, mail }, clock);
+
+  await db.insert(schema.auditEvents).values({
+    id: uuidv7(clock),
+    schoolId,
+    actorId: input.actorId,
+    action: "contact.data_exported",
+    resourceType: "contact",
+    resourceId: account.publicId,
+    requestId: input.requestId,
+    createdAt: clock.now(),
+  });
+
+  const stamp = clock.now().toISOString().slice(0, 10);
+  const base = `learner-data-${account.publicId}-${stamp}`;
+  if (body.format === "zip") {
+    return {
+      format: "zip",
+      fileName: `${base}.zip`,
+      contentType: "application/zip",
+      contentBase64: Buffer.from(renderLearnerDataArchive(data)).toString("base64"),
+    };
+  }
+  return {
+    format: "json",
+    fileName: `${base}.json`,
+    contentType: "application/json",
+    data,
+  };
+}
+
 /**
  * The admin export of one contact: finds them in this school only, collects
- * their data and records who exported whose data. The audit event carries the
- * opaque contact id and nothing else about them.
+ * their data and records who exported whose data.
  */
 export async function exportContactData(
   db: AppDb,
@@ -1398,9 +1457,7 @@ export async function exportContactData(
   body: { format: "json" | "zip" },
   clock: Clock,
   options: { config: SendLitConfig; mail?: LearnerMailSource | null },
-): Promise<
-  { ok: true; value: ExportContactDataResult } | { ok: false; error: PlatformError }
-> {
+): Promise<ExportOutcome> {
   const schoolId = ctx.schoolId;
   if (!schoolId) return { ok: false, error: createPlatformError("tenant_forbidden") };
   const [account] = await db
@@ -1415,44 +1472,63 @@ export async function exportContactData(
     )
     .limit(1);
   if (!account) return { ok: false, error: createPlatformError("not_found") };
-
-  const mail =
-    options.mail !== undefined
-      ? options.mail
-      : await sendLitMailSource(db, { schoolId, account }, options.config);
-  const data = await collectLearnerData(db, { schoolId, account, mail }, clock);
-
-  await db.insert(schema.auditEvents).values({
-    id: uuidv7(clock),
-    schoolId,
-    actorId: ctx.principalId,
-    action: "contact.data_exported",
-    resourceType: "contact",
-    resourceId: account.publicId,
-    requestId: ctx.requestId,
-    createdAt: clock.now(),
-  });
-
-  const stamp = clock.now().toISOString().slice(0, 10);
-  const base = `learner-data-${account.publicId}-${stamp}`;
-  if (body.format === "zip") {
-    return {
-      ok: true,
-      value: {
-        format: "zip",
-        fileName: `${base}.zip`,
-        contentType: "application/zip",
-        contentBase64: Buffer.from(renderLearnerDataArchive(data)).toString("base64"),
-      },
-    };
-  }
   return {
     ok: true,
-    value: {
-      format: "json",
-      fileName: `${base}.json`,
-      contentType: "application/json",
-      data,
+    value: await exportAccountData(
+      db,
+      { schoolId, account, actorId: ctx.principalId, requestId: ctx.requestId },
+      body,
+      clock,
+      options,
+    ),
+  };
+}
+
+/** How often a learner may download their own data. */
+export const LEARNER_SELF_EXPORT_RATE_LIMIT = {
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+} as const;
+
+/**
+ * A signed-in learner's download of their own data: the same export the
+ * school's team gets, for the session's own account only. The audit log names
+ * the learner as the actor, and a few downloads an hour are allowed, since
+ * each one reads every list and asks the mailing service.
+ */
+export async function exportOwnLearnerData(
+  db: AppDb,
+  session: { schoolId: string; account: Account; requestId: string },
+  body: { format: "json" | "zip" },
+  clock: Clock,
+  options: { config: SendLitConfig; mail?: LearnerMailSource | null },
+): Promise<ExportOutcome> {
+  const limited = await assertRateLimit(
+    db,
+    {
+      schoolId: session.schoolId,
+      userId: session.account.id,
+      scope: "learner_data",
+      action: "export",
+      subjectId: session.account.id,
+      ...LEARNER_SELF_EXPORT_RATE_LIMIT,
     },
+    clock,
+  );
+  if (!limited.ok) return limited;
+  return {
+    ok: true,
+    value: await exportAccountData(
+      db,
+      {
+        schoolId: session.schoolId,
+        account: session.account,
+        actorId: session.account.publicId,
+        requestId: session.requestId,
+      },
+      body,
+      clock,
+      options,
+    ),
   };
 }

@@ -421,6 +421,8 @@ export const OPERATION_POLICIES = {
   listLearnerCertificates: learnerOp(),
   listLearnerPurchases: learnerOp(),
   updateLearnerProfile: learnerOp(),
+  exportLearnerData: learnerOp(),
+  requestLearnerAccountDeletion: learnerOp(),
   authorizeLearnerAvatarMediaUpload: learnerOp(),
   finalizeLearnerAvatarMediaUpload: learnerOp(),
   listLearnerCommunities: learnerOp(),
