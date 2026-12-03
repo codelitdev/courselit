@@ -2,11 +2,20 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PublicCommunityDetail } from "@/components/public-community-detail";
 import { PublicSitePage } from "@/components/public-site-page";
+import { getStorefrontTranslator } from "@/lib/i18n";
 import { getPublicCommunity } from "@/lib/courselit-public";
 
-export const metadata: Metadata = {
-  title: "Join",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ schoolId: string }>;
+}): Promise<Metadata> {
+  const { schoolId } = await params;
+  const { t } = await getStorefrontTranslator(schoolId);
+  return {
+    title: t("catalog.metadata.join"),
+  };
+}
 
 /**
  * `/join` is the address creators share, so it shows the community's own

@@ -714,6 +714,7 @@ export async function startLearnerCommunityCheckout(
       product: { id: selected.community.publicId, title: selected.community.name },
       customer: { email: context.learnerEmail, name: context.learnerName },
       currency: row.currency,
+      locale: selected.school.locale,
       returnUrl: input.returnUrl,
       metadata: {
         courselit_community_checkout_id: row.publicId,

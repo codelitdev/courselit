@@ -1,6 +1,7 @@
 "use client";
 
 import { extractHeadings } from "@frontlit/text-editor";
+import { useTranslations } from "use-intl";
 import type { PublicArticle } from "@/lib/courselit-public";
 import {
   LearnerHeader2,
@@ -15,8 +16,10 @@ interface TableOfContentsProps {
 
 export function TableOfContents({
   json,
-  contentTableHeader = "Table of Contents",
+  contentTableHeader: header,
 }: TableOfContentsProps) {
+  const t = useTranslations("course");
+  const contentTableHeader = header ?? t("tableOfContents");
   let headings: ReturnType<typeof extractHeadings> = [];
 
   try {

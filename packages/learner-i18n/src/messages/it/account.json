@@ -1,0 +1,103 @@
+{
+  "shellTitle": "Account",
+  "tabs": {
+    "label": "Sezioni dell’account",
+    "profile": "Profilo",
+    "notifications": "Notifiche",
+    "purchases": "Acquisti"
+  },
+  "profile": {
+    "loading": "Caricamento dell’account…",
+    "eyebrow": "Account studente",
+    "title": "Account",
+    "subtitle": "Gestisci le informazioni del profilo visibili agli altri studenti.",
+    "photoEyebrow": "Immagine del profilo",
+    "photoTitle": "La tua foto profilo",
+    "photoBody": "La tua foto pubblica, visibile agli altri studenti.",
+    "photoDialogTitle": "Seleziona la foto profilo",
+    "changePhoto": "Cambia foto",
+    "removePhoto": "Rimuovi foto",
+    "photoHint": "JPG, PNG o WebP. Max {size} MB.",
+    "photoNameRequired": "Inserisci il tuo nome prima di cambiare la foto.",
+    "photoSelectUploaded": "Seleziona un’immagine caricata.",
+    "photoUpdateError": "Impossibile aggiornare la tua foto.",
+    "detailsEyebrow": "Dati",
+    "detailsTitle": "Il tuo profilo studente",
+    "detailsBody": "Aggiorna i dati personali mostrati nel tuo account.",
+    "email": "Email",
+    "name": "Nome",
+    "bio": "Bio",
+    "bioPlaceholder": "Qualche parola su di te…",
+    "saving": "Salvataggio…",
+    "saveChanges": "Salva modifiche",
+    "saved": "Profilo aggiornato.",
+    "nameRequired": "Inserisci il tuo nome.",
+    "nameUpdateError": "Impossibile aggiornare il tuo nome.",
+    "emailEyebrow": "Email",
+    "emailTitle": "Preferenze email",
+    "newsletter": "Newsletter ed email di marketing",
+    "newsletterNote": "I codici di accesso e le ricevute arrivano comunque.",
+    "emailNameRequired": "Inserisci il tuo nome prima di cambiare le preferenze email.",
+    "emailUpdateError": "Impossibile aggiornare le tue preferenze email."
+  },
+  "profilePhotoUpload": {
+    "tooLarge": "Scegli una foto più piccola di {size} MB.",
+    "unsupportedType": "Scegli un’immagine PNG, JPEG o WebP.",
+    "authorizeError": "Impossibile autorizzare il caricamento di questa foto profilo.",
+    "registerError": "Impossibile salvare la foto profilo.",
+    "defaultAlt": "Foto profilo"
+  },
+  "notifications": {
+    "loading": "Caricamento delle impostazioni di notifica…",
+    "title": "Notifiche",
+    "subtitle": "Scegli come ricevere le notifiche per ogni attività.",
+    "general": "Generali",
+    "loadingPreferences": "Caricamento delle preferenze…",
+    "activity": "Attività",
+    "channelApp": "App",
+    "channelEmail": "Email",
+    "switchLabel": "{channel}: {activity}",
+    "loadError": "Impossibile caricare le impostazioni di notifica.",
+    "saveError": "Impossibile salvare l’impostazione di notifica.",
+    "types": {
+      "communityPostCreated": "Nuovo post in uno spazio",
+      "communityPostLiked": "Mi piace a un post",
+      "communityComment": "Nuovo commento in uno spazio",
+      "communityCommentLiked": "Mi piace a un commento",
+      "communityReply": "Nuova risposta in uno spazio",
+      "communityReplyLiked": "Mi piace a una risposta",
+      "communityMembershipGranted": "Accesso alla community concesso"
+    }
+  },
+  "purchases": {
+    "title": "Acquisti",
+    "subtitle": "Tutto ciò che hai acquistato da questa scuola, con i numeri d’ordine per i tuoi archivi.",
+    "loading": "Caricamento degli acquisti…",
+    "loadError": "Impossibile caricare i tuoi acquisti.",
+    "emptyTitle": "Ancora nessun acquisto",
+    "emptyBody": "Qui compariranno i prodotti e le community che acquisti.",
+    "browseProducts": "Esplora i prodotti",
+    "listLabel": "I tuoi acquisti",
+    "planLine": "{plan} · {kind}",
+    "dateAndOrder": "{date} · Ordine {orderId}",
+    "refundedAmount": "{amount} rimborsati",
+    "partlyRefunded": "Rimborsato in parte",
+    "goToCommunity": "Vai alla community",
+    "openDownload": "Apri download",
+    "openCourse": "Apri corso",
+    "planKinds": {
+      "free": "Gratis",
+      "oneTime": "Pagamento unico",
+      "subscription": "Abbonamento",
+      "installment": "Rate"
+    },
+    "statuses": {
+      "paid": "Pagato",
+      "refunded": "Rimborsato",
+      "disputed": "Contestato",
+      "failed": "Non riuscito"
+    },
+    "manageMembership": "Gestisci l’iscrizione",
+    "manageSubscription": "Gestisci l’abbonamento"
+  }
+}

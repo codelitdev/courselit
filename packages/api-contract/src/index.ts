@@ -1,3 +1,4 @@
+import { LEARNER_LOCALES } from "@courselit/learner-i18n/locales";
 import { initContract } from "@ts-rest/core";
 import { z } from "zod";
 import { buildMcpParityManifest } from "./mcp-parity.js";
@@ -10,10 +11,10 @@ export * from "./space-icons.js";
 export * from "./page-blocks.js";
 export * from "./payment-webhooks.js";
 export * from "./safe-redirect.js";
-export * from "./youtube.js";
 export * from "./school-name.js";
 export * from "./school-subdomain.js";
 export * from "./team-permissions.js";
+export * from "./youtube.js";
 
 import {
   containsQuizAnswers,
@@ -556,6 +557,9 @@ export const entitlementSchema = z.object({
   subscriptionStatus: z.string().nullable(),
 });
 
+/** A school's learner-side language: one of the supported codes. */
+export const learnerLocaleSchema = z.enum(LEARNER_LOCALES);
+
 export const schoolSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -572,7 +576,8 @@ export const schoolSchema = z.object({
     "migrating",
     "deleted",
   ]),
-  locale: z.string(),
+  /** The learner-side language (docs/learner-i18n-prd.md). */
+  locale: learnerLocaleSchema,
   currency: z.string(),
   /** The owner asked to remove the "Powered by CourseLit" badge. */
   hideCourseLitBranding: z.boolean(),
@@ -779,6 +784,8 @@ export const publicSiteSettingsSchema = z.object({
   /** The school has a published product (public or hidden) or a live
    * community, so learners have something to sign in to. */
   hasPublishedOffers: z.boolean(),
+  /** The language of the learner-side site and emails. */
+  locale: learnerLocaleSchema,
   /** Pre-launch: robots.txt keeps every crawler out. */
   hideFromSearch: z.boolean(),
   /** robots.txt blocks AI training crawlers. */
@@ -882,6 +889,8 @@ export const createSchoolWebsiteBlogBodySchema = z
   .strict();
 export const updateSchoolBodySchema = z
   .object({
+    /** The language learners see on the site and in emails. */
+    locale: learnerLocaleSchema.optional(),
     currency: z
       .string()
       .trim()
@@ -906,6 +915,7 @@ export const updateSchoolBodySchema = z
   .strict()
   .refine(
     (value) =>
+      value.locale !== undefined ||
       value.currency !== undefined ||
       value.hideCourseLitBranding !== undefined ||
       value.hideFromSearch !== undefined ||
@@ -2321,7 +2331,7 @@ export const createSchoolBodySchema = z.object({
     .max(63)
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
     .refine((value) => !isReservedSubdomain(value), { message: "subdomain_reserved" }),
-  locale: z.string().trim().min(2).max(35).default("en"),
+  locale: learnerLocaleSchema.default("en"),
   currency: z
     .string()
     .trim()

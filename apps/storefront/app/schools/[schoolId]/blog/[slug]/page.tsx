@@ -8,6 +8,7 @@ import {
   getSettings,
   listPublicArticles,
 } from "@/lib/courselit-public";
+import { getStorefrontTranslator } from "@/lib/i18n";
 import { articleJsonLd } from "@/lib/structured-data";
 
 const RSS_ALTERNATE = { types: { "application/rss+xml": "/blog/rss.xml" } };
@@ -26,9 +27,9 @@ async function loadBlogArticle(slug: string, schoolId: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { schoolId, slug } = await params;
   const article = await loadBlogArticle(slug, schoolId);
-  return article
-    ? { title: article.title ?? article.slug, alternates: RSS_ALTERNATE }
-    : { title: "Post not found" };
+  if (article) return { title: article.title ?? article.slug, alternates: RSS_ALTERNATE };
+  const { t } = await getStorefrontTranslator(schoolId);
+  return { title: t("catalog.metadata.postNotFound") };
 }
 
 export default async function PublicBlogArticlePage({ params }: Props) {

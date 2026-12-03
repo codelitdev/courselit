@@ -1,9 +1,30 @@
 import { describe, expect, it } from "bun:test";
+import { createLearnerTranslator } from "@courselit/learner-i18n";
 import {
   communityAccessNote,
+  communityAccessTextFor,
   communityPlansIncludingProduct,
   planIncludesProduct,
 } from "./community-plans";
+
+describe("communityAccessTextFor", () => {
+  it("writes the note in the school's language", () => {
+    const { t, format } = createLearnerTranslator("de");
+    const text = communityAccessTextFor(t, format);
+    const free = { name: "Free" };
+    const monthly = { name: "Monatlich" };
+    const yearly = { name: "Jährlich" };
+    expect(communityAccessNote("Makers", [monthly], [free, monthly], text)).toBe(
+      "Auch in Makers mit dem Plan Monatlich enthalten.",
+    );
+    expect(
+      communityAccessNote("Makers", [monthly, yearly], [free, monthly, yearly], text),
+    ).toBe("Auch in Makers mit den Plänen Monatlich oder Jährlich enthalten.");
+    expect(communityAccessNote("Makers", [free], [free], text)).toBe(
+      "Auch in einer Mitgliedschaft bei Makers enthalten.",
+    );
+  });
+});
 
 const free = { id: "free", name: "Free", includesAllProducts: false, includedProducts: [] as string[] };
 const monthly = {

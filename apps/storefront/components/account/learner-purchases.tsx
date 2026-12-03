@@ -1,9 +1,11 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { formatPrice } from "@/lib/price";
 import type { learnerPurchaseSchema } from "@courselit/api-contract";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useFormatter, useTranslations } from "use-intl";
 import type { z } from "zod";
 import { LearnerAccountTabs } from "@/components/account/learner-account-tabs";
 import {
@@ -11,6 +13,7 @@ import {
   useLearnerSession,
 } from "@/components/communities/learner-community";
 import { CourseLitLoading } from "@/components/course-lit-loader";
+import { usePriceText } from "@/components/use-price-text";
 import { LearnerShell } from "@/components/layout/learner-shell";
 import { manageSubscriptionLink, partlyRefunded } from "@/lib/purchase-actions";
 import {
@@ -25,23 +28,13 @@ import {
 
 type Purchase = z.infer<typeof learnerPurchaseSchema>;
 
-const PLAN_LABELS: Record<Purchase["planKind"], string> = {
-  free: "Free",
-  one_time: "One-time payment",
-  subscription: "Subscription",
-  installment: "Installments",
-};
-
-const STATUS_LABELS: Record<Purchase["status"], string> = {
-  paid: "Paid",
-  refunded: "Refunded",
-  disputed: "Disputed",
-  failed: "Failed",
-};
-
-function formatAmount(purchase: Purchase) {
-  return formatPrice(purchase.amountMinor, purchase.currency);
-}
+/** Message keys (`account.purchases.planKinds.*`) for each plan kind. */
+const PLAN_KIND_KEYS = {
+  free: "free",
+  one_time: "oneTime",
+  subscription: "subscription",
+  installment: "installment",
+} as const satisfies Record<Purchase["planKind"], string>;
 
 function purchaseHref(purchase: Purchase) {
   if (purchase.resourceType === "community") return "/dashboard";
@@ -49,42 +42,53 @@ function purchaseHref(purchase: Purchase) {
 }
 
 function PurchaseCard({ purchase }: { purchase: Purchase }) {
-  const manage = manageSubscriptionLink(purchase);
+  const t = useTranslations("account.purchases");
+  const format = useFormatter();
+  const text = usePriceText();
+  const manage = manageSubscriptionLink(purchase, {
+    manageMembership: t("manageMembership"),
+    manageSubscription: t("manageSubscription"),
+  });
   return (
     <LearnerCard>
       <LearnerCardContent className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid min-w-0 gap-1">
           <LearnerHeader2 className="truncate">{purchase.title}</LearnerHeader2>
           <LearnerText2 className="text-muted-foreground">
-            {purchase.planName} · {PLAN_LABELS[purchase.planKind]}
+            {t("planLine", {
+              plan: purchase.planName,
+              kind: t(`planKinds.${PLAN_KIND_KEYS[purchase.planKind]}`),
+            })}
           </LearnerText2>
           <LearnerText2 className="text-muted-foreground">
-            {new Date(purchase.purchasedAt).toLocaleDateString(undefined, {
-              dateStyle: "long",
-            })}{" "}
-            · Order {purchase.orderId}
+            {t("dateAndOrder", {
+              date: format.dateTime(new Date(purchase.purchasedAt), { dateStyle: "long" }),
+              orderId: purchase.orderId,
+            })}
           </LearnerText2>
         </div>
         <div className="flex flex-col items-end gap-2">
           <LearnerText2 className="font-semibold">
-            {formatAmount(purchase)}
+            {formatPrice(purchase.amountMinor, purchase.currency, { text })}
           </LearnerText2>
           {partlyRefunded(purchase) ? (
             <LearnerText2 className="text-muted-foreground">
-              {formatPrice(purchase.refundedAmountMinor, purchase.currency)} refunded
+              {t("refundedAmount", {
+                amount: formatPrice(purchase.refundedAmountMinor, purchase.currency, { text }),
+              })}
             </LearnerText2>
           ) : null}
           <LearnerBadge variant={purchase.status === "paid" ? "secondary" : "outline"}>
-            {partlyRefunded(purchase) ? "Partly refunded" : STATUS_LABELS[purchase.status]}
+            {partlyRefunded(purchase) ? t("partlyRefunded") : t(`statuses.${purchase.status}`)}
           </LearnerBadge>
           {purchase.status === "paid" ? (
             <LearnerButton asChild size="sm" variant="outline">
               <Link href={purchaseHref(purchase)}>
                 {purchase.resourceType === "community"
-                  ? "Go to the community"
+                  ? t("goToCommunity")
                   : purchase.productKind === "download"
-                    ? "Open download"
-                    : "Open course"}
+                    ? t("openDownload")
+                    : t("openCourse")}
               </Link>
             </LearnerButton>
           ) : null}
@@ -101,6 +105,8 @@ function PurchaseCard({ purchase }: { purchase: Purchase }) {
 
 /** The learner's payments and receipts at this school. */
 export function LearnerPurchases() {
+  const t = useTranslations("account");
+  const errorText = useLearnerErrorMessage();
   const { learner, checking } = useLearnerSession("/dashboard/account/purchases");
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [loading, setLoading] = useState(true);
@@ -116,7 +122,7 @@ export function LearnerPurchases() {
       .catch((caught) => {
         if (active) {
           setError(
-            caught instanceof Error ? caught.message : "Unable to load your purchases.",
+            errorText(caught, t("purchases.loadError")),
           );
         }
       })
@@ -126,13 +132,13 @@ export function LearnerPurchases() {
     return () => {
       active = false;
     };
-  }, [learner]);
+  }, [learner, t]);
 
   if (checking) {
     return (
-      <LearnerShell user={null} loading headerTitle="Account">
+      <LearnerShell user={null} loading headerTitle={t("shellTitle")}>
         <main className="flex min-h-[400px] items-center justify-center p-6">
-          <CourseLitLoading label="Loading purchases…" />
+          <CourseLitLoading label={t("purchases.loading")} />
         </main>
       </LearnerShell>
     );
@@ -140,13 +146,12 @@ export function LearnerPurchases() {
   if (!learner) return null;
 
   return (
-    <LearnerShell user={learner} headerTitle="Account">
+    <LearnerShell user={learner} headerTitle={t("shellTitle")}>
       <main className="grid gap-7">
         <header>
-          <LearnerHeader1>Purchases</LearnerHeader1>
+          <LearnerHeader1>{t("purchases.title")}</LearnerHeader1>
           <LearnerText2 className="mt-2 text-muted-foreground">
-            Everything you have bought from this school, with order numbers for your
-            records.
+            {t("purchases.subtitle")}
           </LearnerText2>
         </header>
         <LearnerAccountTabs />
@@ -156,21 +161,21 @@ export function LearnerPurchases() {
           </LearnerText2>
         ) : null}
         {loading ? (
-          <CourseLitLoading label="Loading purchases…" />
+          <CourseLitLoading label={t("purchases.loading")} />
         ) : purchases.length === 0 ? (
           <LearnerCard>
             <LearnerCardContent className="grid gap-3">
-              <LearnerHeader2>No purchases yet</LearnerHeader2>
+              <LearnerHeader2>{t("purchases.emptyTitle")}</LearnerHeader2>
               <LearnerText2 className="text-muted-foreground">
-                Products and communities you buy will show up here.
+                {t("purchases.emptyBody")}
               </LearnerText2>
               <LearnerButton asChild variant="outline" className="w-fit">
-                <Link href="/products">Browse products</Link>
+                <Link href="/products">{t("purchases.browseProducts")}</Link>
               </LearnerButton>
             </LearnerCardContent>
           </LearnerCard>
         ) : (
-          <section className="grid gap-4" aria-label="Your purchases">
+          <section className="grid gap-4" aria-label={t("purchases.listLabel")}>
             {purchases.map((purchase) => (
               <PurchaseCard key={purchase.id} purchase={purchase} />
             ))}

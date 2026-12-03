@@ -1,9 +1,18 @@
 import type { Metadata } from "next";
 import { PublicSitePage } from "@/components/public-site-page";
+import { getStorefrontTranslator } from "@/lib/i18n";
 
-export const metadata: Metadata = {
-  title: "Community",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ schoolId: string }>;
+}): Promise<Metadata> {
+  const { schoolId } = await params;
+  const { t } = await getStorefrontTranslator(schoolId);
+  return {
+    title: t("catalog.metadata.community"),
+  };
+}
 
 export default async function PublicCommunityDetailPage({
   params,

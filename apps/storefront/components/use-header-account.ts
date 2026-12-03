@@ -2,6 +2,7 @@
 
 import type { WidgetInstance } from "@frontlit/page-builder/models";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useTranslations } from "use-intl";
 import {
   headerHasAccountEntry,
   readSignedInHint,
@@ -59,6 +60,8 @@ export function useHeaderForVisitor(layout: WidgetInstance[]): WidgetInstance[] 
       headerHasAccountEntry(instance.settings as Parameters<typeof headerHasAccountEntry>[0]),
   );
   const signedIn = useSignedInVisitor(hasAccountEntry);
+  const t = useTranslations("dashboard.header");
+  const dashboardLabel = t("dashboard");
 
   return useMemo(
     () =>
@@ -69,11 +72,12 @@ export function useHeaderForVisitor(layout: WidgetInstance[]): WidgetInstance[] 
                   ...instance,
                   settings: signedInHeaderSettings(
                     (instance.settings ?? {}) as Parameters<typeof signedInHeaderSettings>[0],
+                    dashboardLabel,
                   ),
                 }
               : instance,
           )
         : layout,
-    [layout, signedIn],
+    [dashboardLabel, layout, signedIn],
   );
 }

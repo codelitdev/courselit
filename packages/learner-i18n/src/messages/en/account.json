@@ -1,0 +1,103 @@
+{
+  "shellTitle": "Account",
+  "tabs": {
+    "label": "Account sections",
+    "profile": "Profile",
+    "notifications": "Notifications",
+    "purchases": "Purchases"
+  },
+  "profile": {
+    "loading": "Loading account…",
+    "eyebrow": "Learner account",
+    "title": "Account",
+    "subtitle": "Manage the profile information shown to other learners.",
+    "photoEyebrow": "Display picture",
+    "photoTitle": "Your profile photo",
+    "photoBody": "Your public photo visible to other learners.",
+    "photoDialogTitle": "Select profile photo",
+    "changePhoto": "Change photo",
+    "removePhoto": "Remove photo",
+    "photoHint": "JPG, PNG or WebP. Max {size}MB.",
+    "photoNameRequired": "Enter your name before changing your photo.",
+    "photoSelectUploaded": "Select an uploaded image.",
+    "photoUpdateError": "Unable to update your photo.",
+    "detailsEyebrow": "Details",
+    "detailsTitle": "Your learner profile",
+    "detailsBody": "Update the personal information shown in your learner account.",
+    "email": "Email",
+    "name": "Name",
+    "bio": "Bio",
+    "bioPlaceholder": "A brief bio about yourself…",
+    "saving": "Saving…",
+    "saveChanges": "Save changes",
+    "saved": "Profile updated.",
+    "nameRequired": "Enter your name.",
+    "nameUpdateError": "Unable to update your name.",
+    "emailEyebrow": "Email",
+    "emailTitle": "Email preferences",
+    "newsletter": "Newsletter and marketing emails",
+    "newsletterNote": "Sign-in codes and receipts arrive either way.",
+    "emailNameRequired": "Enter your name before changing email preferences.",
+    "emailUpdateError": "Unable to update your email preferences."
+  },
+  "profilePhotoUpload": {
+    "tooLarge": "Choose a photo under {size} MB.",
+    "unsupportedType": "Choose a PNG, JPEG or WebP image.",
+    "authorizeError": "Unable to authorize this profile photo upload.",
+    "registerError": "Unable to register the profile photo.",
+    "defaultAlt": "Profile photo"
+  },
+  "notifications": {
+    "loading": "Loading notification settings…",
+    "title": "Notifications",
+    "subtitle": "Manage how you receive notifications for each activity.",
+    "general": "General",
+    "loadingPreferences": "Loading preferences…",
+    "activity": "Activity",
+    "channelApp": "App",
+    "channelEmail": "Email",
+    "switchLabel": "{channel}: {activity}",
+    "loadError": "Unable to load notification settings.",
+    "saveError": "Unable to save notification setting.",
+    "types": {
+      "communityPostCreated": "Space post created",
+      "communityPostLiked": "Space post liked",
+      "communityComment": "Space comment created",
+      "communityCommentLiked": "Space comment liked",
+      "communityReply": "Space reply created",
+      "communityReplyLiked": "Space reply liked",
+      "communityMembershipGranted": "Community membership granted"
+    }
+  },
+  "purchases": {
+    "title": "Purchases",
+    "subtitle": "Everything you have bought from this school, with order numbers for your records.",
+    "loading": "Loading purchases…",
+    "loadError": "Unable to load your purchases.",
+    "emptyTitle": "No purchases yet",
+    "emptyBody": "Products and communities you buy will show up here.",
+    "browseProducts": "Browse products",
+    "listLabel": "Your purchases",
+    "planLine": "{plan} · {kind}",
+    "dateAndOrder": "{date} · Order {orderId}",
+    "refundedAmount": "{amount} refunded",
+    "partlyRefunded": "Partly refunded",
+    "goToCommunity": "Go to the community",
+    "openDownload": "Open download",
+    "openCourse": "Open course",
+    "planKinds": {
+      "free": "Free",
+      "oneTime": "One-time payment",
+      "subscription": "Subscription",
+      "installment": "Installments"
+    },
+    "statuses": {
+      "paid": "Paid",
+      "refunded": "Refunded",
+      "disputed": "Disputed",
+      "failed": "Failed"
+    },
+    "manageMembership": "Manage membership",
+    "manageSubscription": "Manage subscription"
+  }
+}

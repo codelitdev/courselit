@@ -35,29 +35,23 @@ export function toggleQuizAnswer(
   };
 }
 
-export function quizEvaluationSummary(evaluation: QuizEvaluation): string {
-  // Pass or fail is shown beside it; which answers were right never is (5.5).
-  const result = `Score: ${evaluation.score.toFixed(2)}%`;
-  return evaluation.passingGrade === null
-    ? result
-    : `${result} · Passing grade: ${evaluation.passingGrade}%`;
-}
+/**
+ * Why an attempt failed, as a key under the `course` namespace's
+ * `quiz.errors`: `t(`quiz.errors.${error}`)`.
+ */
+export type QuizAttemptError = "quizChanged" | "tooManyAttempts" | "notAvailable" | "failed";
 
-export function quizEvaluationError(status: number, reason: string | null): string {
-  if (status === 409 && reason === "quiz_changed") {
-    return "This quiz has changed since you opened it. Loading the new quiz…";
-  }
-  if (status === 429) {
-    return "You've made many attempts in a short time. Please wait a few minutes and try again.";
-  }
-  if (status === 403) return "This quiz is not available yet.";
-  return "Unable to evaluate the quiz.";
+export function quizEvaluationError(status: number, reason: string | null): QuizAttemptError {
+  if (status === 409 && reason === "quiz_changed") return "quizChanged";
+  if (status === 429) return "tooManyAttempts";
+  if (status === 403) return "notAvailable";
+  return "failed";
 }
 
 export type QuizAttemptResult =
   | { kind: "evaluated"; evaluation: QuizEvaluation }
   | { kind: "quiz_changed" }
-  | { kind: "failed"; message: string };
+  | { kind: "failed"; error: QuizAttemptError };
 
 /**
  * Sends one attempt: `{ quizId, answers }` by ID (section 5.3). A 409
@@ -92,13 +86,13 @@ export async function submitQuizAttempt(
       if (response.status === 409 && reason === "quiz_changed") {
         return { kind: "quiz_changed" };
       }
-      return { kind: "failed", message: quizEvaluationError(response.status, reason) };
+      return { kind: "failed", error: quizEvaluationError(response.status, reason) };
     }
     const parsed = quizEvaluationSchema.safeParse(await response.json());
     return parsed.success
       ? { kind: "evaluated", evaluation: parsed.data }
-      : { kind: "failed", message: "Unable to evaluate the quiz." };
+      : { kind: "failed", error: "failed" };
   } catch {
-    return { kind: "failed", message: "Unable to evaluate the quiz." };
+    return { kind: "failed", error: "failed" };
   }
 }

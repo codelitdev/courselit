@@ -1,0 +1,27 @@
+{
+  "generic": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+  "network": "Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+  "codes": {
+    "unauthenticated": "Melde dich an, um fortzufahren.",
+    "forbidden": "Du hast keinen Zugriff darauf.",
+    "not_found": "Nicht gefunden. Möglicherweise wurde es entfernt.",
+    "conflict": "In der Zwischenzeit hat sich etwas geändert. Lade die Seite neu und versuche es erneut.",
+    "validation_failed": "Einige Angaben sind ungültig. Prüfe sie und versuche es erneut.",
+    "rate_limited": "Zu viele Versuche. Warte einen Moment und versuche es erneut."
+  },
+  "reasons": {
+    "expired": "Das ist abgelaufen. Beginne von vorn.",
+    "already_member": "Du hast bereits Zugang.",
+    "sign_in_method_disabled": "Diese Anmeldemethode ist hier nicht verfügbar.",
+    "sso_required": "Melde dich mit dem Konto deiner Organisation an.",
+    "captcha_required": "Schließe die Überprüfung ab und versuche es erneut.",
+    "captcha_failed": "Die Überprüfung ist fehlgeschlagen. Versuche es erneut.",
+    "checkout_in_progress": "Ein Bezahlvorgang läuft bereits. Schließe ihn ab oder versuche es in ein paar Minuten erneut.",
+    "checkout_refused": "Dieser Bezahlvorgang konnte nicht gestartet werden.",
+    "plan_archived": "Dieser Tarif ist nicht mehr verfügbar.",
+    "provider_unavailable": "Zahlungen sind gerade nicht möglich. Versuche es später erneut.",
+    "lesson_locked": "Diese Lektion ist noch nicht verfügbar.",
+    "too_large": "Diese Datei ist zu groß.",
+    "upload_not_allowed": "Diese Datei kann nicht hochgeladen werden."
+  }
+}

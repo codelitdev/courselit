@@ -98,7 +98,8 @@ describe.serial("legacy domain migration", () => {
     const school = schools[0]!;
     expect(school).toMatchObject({
       name: "imported-school",
-      locale: "en-IN",
+      // The classic app's locale becomes a supported learner language.
+      locale: "en",
       currency: "INR",
     });
     expect(await resolveSchoolByHost(runtime.db, "learn.imported.example")).toMatchObject({

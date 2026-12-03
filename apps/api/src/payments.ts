@@ -1,4 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { resolveLearnerLocale } from "@courselit/learner-i18n";
 import { paymentWebhookUrl } from "./payment-webhooks.js";
 import { decryptIntegrationSecret } from "./utils/integration-secrets.js";
 import type { AppDb } from "./types.js";
@@ -66,6 +67,8 @@ export type PaymentCheckoutInput = {
   product: { id: string; title: string };
   customer: { email: string; name: string };
   currency: string;
+  /** The school's learner language; hosted checkout pages that can follow it do. */
+  locale: string;
   returnUrl: string;
   metadata: Record<string, string>;
 };
@@ -230,6 +233,9 @@ class StripePayment implements PaymentProvider {
         success_url: input.returnUrl,
         cancel_url: input.returnUrl,
         customer_email: input.customer.email,
+        // Stripe Checkout supports every learner language under the same
+        // code, so the payment page matches the rest of the school.
+        locale: resolveLearnerLocale(input.locale),
         // No `allow_promotion_codes`: a Stripe-side promo code changes the
         // paid amount, and the webhook's strict amount check would then
         // reject a payment the learner already made.

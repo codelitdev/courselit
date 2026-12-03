@@ -2,6 +2,7 @@
 
 import type { ThemeStyle } from "@frontlit/page-builder/models";
 import { Toaster, toast } from "sonner";
+import { useTranslations } from "use-intl";
 import { useSchoolThemeMode, useSchoolThemeStyle } from "@/lib/school-theme-context";
 import { cn } from "@/lib/utils";
 
@@ -27,13 +28,16 @@ export function LearnerToaster() {
   const theme = useSchoolThemeStyle();
   const { mode, mounted } = useSchoolThemeMode();
   const card = theme.interactives.card;
+  const t = useTranslations("layout");
 
   return (
     <Toaster
       position="bottom-right"
       theme={mounted ? mode : "light"}
+      containerAriaLabel={t("notifications")}
       toastOptions={{
         unstyled: true,
+        closeButtonAriaLabel: t("closeToast"),
         classNames: {
           toast: cn(
             "flex w-full items-start gap-3 bg-card p-4 text-card-foreground",

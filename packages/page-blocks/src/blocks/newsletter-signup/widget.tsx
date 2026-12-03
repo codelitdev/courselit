@@ -20,6 +20,16 @@ import {
 import { publicApiPath } from "../shared/utils";
 import type { NewsletterSignupSettings } from "./settings";
 import { CAPTCHA_ERROR_MESSAGE, captchaHeaders } from "../../captcha";
+import { useBlocksText } from "../../i18n";
+
+/**
+ * The school's own wording, or ours in the learner's language. New blocks
+ * store the English defaults in their settings, so a stored value that is
+ * still exactly that default counts as ours.
+ */
+function schoolTextOr(value: string | undefined, englishDefault: string, translated: string) {
+  return value && value !== englishDefault ? value : translated;
+}
 
 function sectionTheme(theme: ThemeStyle, settings: NewsletterSignupSettings) {
   const resolved: ThemeStyle = JSON.parse(JSON.stringify(theme));
@@ -36,6 +46,7 @@ export default function NewsletterSignupWidget({
   pageData,
 }: WidgetProps<NewsletterSignupSettings>) {
   const resolvedTheme = sectionTheme(theme.theme, settings);
+  const { t } = useBlocksText();
   const inputId = useId();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -69,8 +80,12 @@ export default function NewsletterSignupWidget({
     } catch (caught) {
       setMessage(
         caught instanceof Error && caught.message === CAPTCHA_ERROR_MESSAGE
-          ? CAPTCHA_ERROR_MESSAGE
-          : settings.failureMessage || DEFAULT_NEWSLETTER_FAILURE,
+          ? t("captchaFailed")
+          : schoolTextOr(
+              settings.failureMessage,
+              DEFAULT_NEWSLETTER_FAILURE,
+              t("newsletterFailed"),
+            ),
       );
     } finally {
       setSubmitting(false);
@@ -91,10 +106,12 @@ export default function NewsletterSignupWidget({
       >
         <div className="flex flex-col gap-2">
           <Header1 theme={resolvedTheme}>
-            {settings.title ||
-              (pageData.siteTitle?.trim()
-                ? `Get updates from ${pageData.siteTitle.trim()}`
-                : DEFAULT_NEWSLETTER_TITLE)}
+            {settings.title === DEFAULT_NEWSLETTER_TITLE
+              ? t("newsletterTitle")
+              : settings.title ||
+                (pageData.siteTitle?.trim()
+                  ? t("newsletterTitleForSite", { siteTitle: pageData.siteTitle.trim() })
+                  : t("newsletterTitle"))}
           </Header1>
           {settings.subtitle ? (
             <Subheader1 theme={resolvedTheme} component="span">
@@ -104,13 +121,17 @@ export default function NewsletterSignupWidget({
         </div>
         {submitted ? (
           <Text2 theme={resolvedTheme} role="status" aria-live="polite">
-            {settings.successMessage || DEFAULT_NEWSLETTER_SUCCESS}
+            {schoolTextOr(
+              settings.successMessage,
+              DEFAULT_NEWSLETTER_SUCCESS,
+              t("thanksForSubscribing"),
+            )}
           </Text2>
         ) : (
           <div className="newsletter-signup-fields grid w-full max-w-2xl items-end gap-3">
             <div className="flex flex-col items-start gap-1">
               <Label theme={resolvedTheme} htmlFor={`${inputId}-name`}>
-                Name
+                {t("name")}
               </Label>
               <Input
                 theme={resolvedTheme}
@@ -118,13 +139,13 @@ export default function NewsletterSignupWidget({
                 autoComplete="name"
                 value={name}
                 onChange={(event) => setName(event.currentTarget.value)}
-                placeholder="Enter your name"
+                placeholder={t("enterYourName")}
                 required
               />
             </div>
             <div className="flex flex-col items-start gap-1">
               <Label theme={resolvedTheme} htmlFor={`${inputId}-email`}>
-                Email
+                {t("email")}
               </Label>
               <Input
                 theme={resolvedTheme}
@@ -133,7 +154,7 @@ export default function NewsletterSignupWidget({
                 autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.currentTarget.value)}
-                placeholder="Enter your email"
+                placeholder={t("enterYourEmail")}
                 required
               />
             </div>
@@ -144,8 +165,8 @@ export default function NewsletterSignupWidget({
               className="justify-self-start"
             >
               {submitting
-                ? "Subscribing…"
-                : settings.btnText || DEFAULT_NEWSLETTER_BUTTON}
+                ? t("subscribing")
+                : schoolTextOr(settings.btnText, DEFAULT_NEWSLETTER_BUTTON, t("subscribe"))}
             </Button>
           </div>
         )}

@@ -1,0 +1,199 @@
+{
+  "headerCommunity": "Comunidad",
+  "headerSpace": "Espacio",
+  "headerDiscussion": "Conversación",
+  "editedNote": {
+    "label": "Editado",
+    "title": "Editado el {when}"
+  },
+  "accessNote": {
+    "membership": "También incluido con una membresía de {community}.",
+    "plans": "{count, plural, one {También incluido en {community} con el plan {plans}.} other {También incluido en {community} con los planes {plans}.}}"
+  },
+  "loading": {
+    "discussion": "Cargando conversación…",
+    "community": "Cargando comunidad…",
+    "discussions": "Cargando conversaciones…"
+  },
+  "postPage": {
+    "unavailableTitle": "Esta conversación no está disponible",
+    "unavailableBody": "Es posible que se haya eliminado o que esté en un espacio al que no tienes acceso.",
+    "failedTitle": "No pudimos cargar esta conversación",
+    "failedBody": "Revisa tu conexión e inténtalo de nuevo.",
+    "tryAgain": "Intentar de nuevo",
+    "backToDashboard": "Volver al panel"
+  },
+  "errors": {
+    "loadCommunity": "No se pudo cargar esta comunidad.",
+    "loadDiscussions": "No se pudieron cargar las conversaciones.",
+    "loadDiscussion": "No se pudo cargar esta conversación.",
+    "loadMorePosts": "No se pudieron cargar más publicaciones.",
+    "loadComments": "No se pudieron cargar los comentarios.",
+    "join": "No pudimos unirte a esta comunidad.",
+    "publishPost": "No se pudo compartir tu publicación.",
+    "addComment": "No se pudo agregar tu comentario.",
+    "reactPost": "No se pudo reaccionar a esta publicación.",
+    "reactComment": "No se pudo reaccionar a este comentario.",
+    "updateNotifications": "No se pudieron actualizar las notificaciones.",
+    "report": "No se pudo denunciar este contenido.",
+    "deletePost": "No se pudo eliminar esta publicación.",
+    "deleteComment": "No se pudo eliminar este comentario.",
+    "updatePost": "No se pudo actualizar esta publicación.",
+    "updateComment": "No se pudo actualizar este comentario.",
+    "pinPost": "No se pudo fijar esta publicación."
+  },
+  "toasts": {
+    "membershipRequested": "Se envió tu solicitud de membresía a la comunidad.",
+    "membershipProcessing": "Tu membresía a la comunidad se está procesando.",
+    "postPublished": "Publicación publicada.",
+    "reported": "Gracias. El contenido se envió para revisión."
+  },
+  "join": {
+    "title": "Únete a esta comunidad",
+    "pendingTitle": "Solicitud pendiente",
+    "pendingBody": "Un administrador debe aprobar tu membresía antes de que puedas participar.",
+    "defaultBody": "Únete para publicar, comentar y seguir la conversación.",
+    "joining": "Uniéndote…",
+    "joinCommunity": "Unirme a la comunidad",
+    "continueToPayment": "Continuar al pago",
+    "noPlans": "No hay planes de comunidad disponibles en este momento.",
+    "reasonDescription": "Cuéntale al responsable de la comunidad por qué quieres unirte.",
+    "reasonPlaceholder": "Motivo para unirte",
+    "submit": "Enviar"
+  },
+  "media": {
+    "attachedMedia": "Archivos adjuntos",
+    "openVideo": "Abrir video",
+    "remove": "Quitar",
+    "removeFile": "Quitar {fileName}",
+    "attachTitle": "Adjuntar archivo",
+    "attachToComment": "Agrega una imagen, un video o un PDF a tu comentario.",
+    "attachToDiscussion": "Agrega una imagen, un video o un PDF a tu conversación.",
+    "attach": "Adjuntar",
+    "uploadFile": "Subir un archivo",
+    "uploadDescription": "Agrega una imagen, un video o un PDF desde tu dispositivo o tus archivos.",
+    "uploadTooltip": "Sube una imagen, un video o un PDF",
+    "selectImage": "Seleccionar imagen",
+    "imageTypesOnly": "Solo se pueden insertar imágenes JPEG, PNG, GIF o WebP.",
+    "selectFirst": "Selecciona un archivo de la biblioteca o sube el archivo primero.",
+    "discussionLimit": "{max, plural, one {Una conversación puede tener hasta # archivo adjunto.} other {Una conversación puede tener hasta # archivos adjuntos.}}",
+    "commentLimit": "{max, plural, one {Un comentario puede tener hasta # archivo adjunto.} other {Un comentario puede tener hasta # archivos adjuntos.}}",
+    "authorizeFailed": "No se pudo autorizar esta subida.",
+    "registerFailed": "No se pudo registrar el archivo subido.",
+    "loadFailed": "No se pudieron cargar tus archivos.",
+    "attachments": "Archivos adjuntos"
+  },
+  "reactions": {
+    "summary": "{count, plural, one {# reacción} other {# reacciones}}",
+    "replyToPost": "Responder a la publicación"
+  },
+  "actions": {
+    "menu": "Acciones de la publicación",
+    "report": "Denunciar",
+    "pin": "Fijar publicación",
+    "unpin": "Dejar de fijar",
+    "edit": "Editar",
+    "delete": "Eliminar"
+  },
+  "feed": {
+    "writeSomething": "Escribe algo…",
+    "selectCategory": "Selecciona una categoría",
+    "categories": "Categorías de conversación",
+    "allCategories": "Todas",
+    "fewerCategories": "Menos",
+    "moreCategories": "Más…",
+    "welcomeBanner": "Mensaje de bienvenida",
+    "discussionsLabel": "Conversaciones de la comunidad",
+    "discussions": "Conversaciones",
+    "postCount": "{count, plural, one {# publicación} other {# publicaciones}}",
+    "noLongerAvailable": "Esta conversación ya no está disponible.",
+    "empty": "Todavía no hay conversaciones.",
+    "admin": "Administración",
+    "member": "Miembro de la comunidad",
+    "pinned": "Fijada",
+    "editTitle": "Editar el título de la publicación",
+    "editPlaceholder": "Comparte algo con la comunidad…",
+    "addYoutubeVideo": "Agregar video de YouTube",
+    "addGif": "Agregar GIF",
+    "following": "Siguiendo",
+    "follow": "Seguir",
+    "deleted": "Eliminado",
+    "saving": "Guardando…",
+    "loadMoreComments": "Cargar más comentarios",
+    "pages": "Páginas de conversaciones",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "loadMorePosts": "Cargar más publicaciones",
+    "pageTotal": "de {total}"
+  },
+  "comments": {
+    "replyPlaceholder": "Escribe una respuesta…",
+    "commentPlaceholder": "Agrega un comentario…",
+    "reply": "Responder",
+    "comment": "Comentar"
+  },
+  "deleteDialog": {
+    "title": "{kind, select, comment {Eliminar comentario} other {Eliminar publicación}}",
+    "description": "Esta acción no se puede deshacer. El contenido y sus archivos se quitarán del feed.",
+    "confirm": "Eliminar"
+  },
+  "reportDialog": {
+    "title": "Denunciar contenido",
+    "description": "Cuéntales a los moderadores de la comunidad por qué deberían revisar este contenido.",
+    "placeholder": "Motivo de la denuncia",
+    "label": "Motivo de la denuncia",
+    "submit": "Enviar denuncia"
+  },
+  "membership": {
+    "pending": "Tu solicitud para unirte a {community} está pendiente de aprobación. Te avisaremos.",
+    "left": "Saliste de {community}.",
+    "leftWithBilling": "Saliste de {community}. Se canceló tu facturación.",
+    "leaveFailed": "No se pudo salir de {community}. Tu membresía y tu facturación no cambiaron. Inténtalo de nuevo o contacta a la escuela si sigue pasando.",
+    "moderator": "Moderación",
+    "options": "Opciones de {community}",
+    "leave": "Salir de la comunidad",
+    "confirmTitle": "¿Salir de {community}?",
+    "loseAccess": "Perderás el acceso a {community} de inmediato, incluidos sus espacios, conversaciones y los productos incluidos en tu membresía.",
+    "loseAccessSubscription": "Perderás el acceso a {community} de inmediato, incluidos sus espacios, conversaciones y los productos incluidos en tu membresía. Tu suscripción se cancelará y no se te volverá a cobrar. El acceso termina ahora, no al final del período de facturación actual.",
+    "loseAccessInstallments": "Perderás el acceso a {community} de inmediato, incluidos sus espacios, conversaciones y los productos incluidos en tu membresía. Tus cuotas restantes se cancelarán y no se te volverá a cobrar. El acceso termina ahora, no al final del período de facturación actual.",
+    "stay": "Quedarme",
+    "leaveAndCancelBilling": "Salir y cancelar la facturación"
+  },
+  "gifs": {
+    "loadFailed": "No se pudieron cargar los GIF en este momento.",
+    "search": "Buscar GIF",
+    "loading": "Cargando GIF…",
+    "empty": "No se encontraron GIF.",
+    "results": "Resultados de GIF",
+    "addNamed": "Agregar GIF: {title}",
+    "poweredBy": "Con la tecnología de GIPHY",
+    "limit": "{max, plural, one {Una publicación puede tener hasta # GIF.} other {Una publicación puede tener hasta # GIF.}}",
+    "tooltip": "Agregar un GIF",
+    "add": "Agregar GIF",
+    "list": "GIF",
+    "alt": "GIF",
+    "remove": "Quitar GIF"
+  },
+  "youtube": {
+    "invalidLink": "Pega un enlace a un video de YouTube.",
+    "limit": "{max, plural, one {Una publicación puede tener hasta # video de YouTube.} other {Una publicación puede tener hasta # videos de YouTube.}}",
+    "tooltip": "Agregar un video de YouTube",
+    "add": "Agregar video de YouTube",
+    "link": "Enlace de YouTube",
+    "hint": "Se puede ver directamente en la publicación.",
+    "addVideo": "Agregar video",
+    "list": "Videos de YouTube",
+    "frameTitle": "Video de YouTube",
+    "remove": "Quitar video de YouTube"
+  },
+  "composer": {
+    "titlePlaceholder": "Título",
+    "titleLabel": "Título de la publicación",
+    "contentPlaceholder": "¿Qué quieres compartir?",
+    "posting": "Publicando…",
+    "post": "Publicar"
+  },
+  "courseDiscussion": {
+    "previewOnly": "Solo las personas inscritas pueden ver el contenido de este espacio de conversación."
+  }
+}

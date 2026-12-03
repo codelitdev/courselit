@@ -1,5 +1,7 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
+import { requestErrorFrom } from "@/lib/request-json";
 import { formatPlanPrice } from "@/lib/price";
 import { publicApiPath, useSchoolId } from "@/components/school-context";
 import type {
@@ -17,6 +19,9 @@ import { type TextEditorContent, TextRenderer } from "@frontlit/text-editor";
 import { Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
+import { useTextEditorLabels } from "@/components/frontlit-labels";
+import { usePriceText } from "@/components/use-price-text";
 import type { z } from "zod";
 import { LearnerCard, LearnerCardImage } from "@/components/themed-page-builder";
 import { CourseLitLoading } from "@/components/course-lit-loader";
@@ -25,10 +30,6 @@ import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 
 type PublicCommunity = z.infer<typeof communitySchema>;
 type CommunityPlan = z.infer<typeof communityPaymentPlanSchema>;
-
-function planPrice(plan: CommunityPlan): string {
-  return formatPlanPrice(plan);
-}
 
 function richText(value: string): TextEditorContent | null {
   try {
@@ -50,6 +51,10 @@ function richText(value: string): TextEditorContent | null {
 export function PublicCommunityDetail({ communityId }: { communityId: string }) {
   const theme = useSchoolThemeStyle();
   const schoolId = useSchoolId();
+  const t = useTranslations("catalog");
+  const errorText = useLearnerErrorMessage();
+  const priceText = usePriceText();
+  const textEditorLabels = useTextEditorLabels();
   const [community, setCommunity] = useState<PublicCommunity | null>(null);
   const [plans, setPlans] = useState<CommunityPlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,8 +92,10 @@ export function PublicCommunityDetail({ communityId }: { communityId: string }) 
     };
   }, [communityId, schoolId]);
 
-  if (loading) return <CourseLitLoading label="Loading community" />;
-  if (!community) return <Text2 theme={theme}>That community is not available.</Text2>;
+  if (loading) return <CourseLitLoading label={t("communityDetail.loading")} />;
+  if (!community) {
+    return <Text2 theme={theme}>{t("communityDetail.unavailable")}</Text2>;
+  }
 
   const description = richText(community.description);
   const image = community.featuredImage;
@@ -97,18 +104,6 @@ export function PublicCommunityDetail({ communityId }: { communityId: string }) 
     plans.find((plan) => plan.isDefault) ??
     plans[0];
   const currentCommunity = community;
-
-  async function checkoutResponseError(response: Response, fallback: string) {
-    try {
-      const body = (await response.json()) as { message?: unknown };
-      if (typeof body.message === "string" && body.message.trim()) {
-        return body.message;
-      }
-    } catch {
-      // Keep the stable fallback for non-JSON proxy responses.
-    }
-    return fallback;
-  }
 
   async function startCheckout() {
     if (!selectedPlan || checkoutBusy) return;
@@ -125,18 +120,16 @@ export function PublicCommunityDetail({ communityId }: { communityId: string }) 
         }),
       });
       if (!response.ok) {
-        throw new Error(
-          await checkoutResponseError(response, "Unable to start checkout."),
-        );
+        throw requestErrorFrom(response.status, await response.json().catch(() => null));
       }
       const session = (await response.json()) as { id?: unknown };
       if (typeof session.id !== "string" || !session.id) {
-        throw new Error("Unable to create checkout session.");
+        throw new Error(t("createCheckoutFailed"));
       }
       window.location.assign(`/checkout?session=${encodeURIComponent(session.id)}`);
     } catch (caught) {
       setCheckoutError(
-        caught instanceof Error ? caught.message : "Unable to start checkout.",
+        errorText(caught, t("startCheckoutFailed")),
       );
     } finally {
       setCheckoutBusy(false);
@@ -160,15 +153,16 @@ export function PublicCommunityDetail({ communityId }: { communityId: string }) 
             </LearnerCard>
           )}
           <div className="flex flex-col items-start gap-4">
-            <Caption theme={theme}>Community</Caption>
+            <Caption theme={theme}>{t("community")}</Caption>
             <Header1 theme={theme}>{community.name}</Header1>
             {description ? (
-              <TextRenderer json={description} theme={theme} />
+              <TextRenderer json={description} theme={theme} labels={textEditorLabels} />
             ) : community.description ? (
               <Text2 theme={theme}>{community.description}</Text2>
             ) : null}
             <Text2 theme={theme} className="flex items-center gap-1">
-              <Users className="size-4" /> {community.membersCount} members
+              <Users className="size-4" />{" "}
+              {t("membersCount", { count: community.membersCount })}
             </Text2>
             {plans.length > 1 ? (
               <div className="flex flex-wrap gap-2">
@@ -188,7 +182,9 @@ export function PublicCommunityDetail({ communityId }: { communityId: string }) 
             ) : null}
             <div className="flex flex-wrap items-center gap-4">
               {selectedPlan ? (
-                <Header4 theme={theme}>{planPrice(selectedPlan)}</Header4>
+                <Header4 theme={theme}>
+                  {formatPlanPrice(selectedPlan, { text: priceText })}
+                </Header4>
               ) : null}
               <Button
                 theme={theme}
@@ -196,7 +192,7 @@ export function PublicCommunityDetail({ communityId }: { communityId: string }) 
                 disabled={!selectedPlan || checkoutBusy}
                 onClick={() => void startCheckout()}
               >
-                {checkoutBusy ? "Please wait…" : "Join community"}
+                {checkoutBusy ? t("pleaseWait") : t("communityDetail.join")}
               </Button>
             </div>
             {checkoutError ? (
@@ -214,7 +210,7 @@ export function PublicCommunityDetail({ communityId }: { communityId: string }) 
       </section>
       <Link href="/communities" className="w-fit">
         <Text2 theme={theme} className="hover:underline">
-          ← Communities
+          {t("communityDetail.allCommunities")}
         </Text2>
       </Link>
     </div>

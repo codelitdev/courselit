@@ -2,6 +2,7 @@
 
 import { safeRedirectPath } from "@courselit/api-contract/safe-redirect";
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 import { CourseLitLoadingIcon } from "@/components/course-lit-loader";
 import { LearnerButton, LearnerText2 } from "@/components/themed-page-builder";
 import { writeSignedInHint } from "@/lib/header-account";
@@ -15,6 +16,7 @@ function safeNext(value: string | null): string {
  * fragment for a session on this school's site, then continue.
  */
 export function AuthComplete() {
+  const t = useTranslations("auth.complete");
   const [failed, setFailed] = useState(false);
   const startedRef = useRef(false);
 
@@ -47,18 +49,15 @@ export function AuthComplete() {
     <div className="mx-auto flex w-full max-w-md flex-col items-center gap-4 py-12">
       {failed ? (
         <>
-          <LearnerText2>
-            We couldn't finish signing you in. The link may have expired, or it was
-            opened in a different browser.
-          </LearnerText2>
+          <LearnerText2>{t("failed")}</LearnerText2>
           <LearnerButton onClick={() => window.location.assign("/login")}>
-            Try again
+            {t("tryAgain")}
           </LearnerButton>
         </>
       ) : (
         <>
           <CourseLitLoadingIcon size={20} />
-          <LearnerText2>Signing you in…</LearnerText2>
+          <LearnerText2>{t("signingIn")}</LearnerText2>
         </>
       )}
     </div>

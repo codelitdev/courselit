@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import { createLearnerTranslator } from "@courselit/learner-i18n";
 import {
   quizEvaluationError,
-  quizEvaluationSummary,
   readLearnerQuiz,
   submitQuizAttempt,
   toggleQuizAnswer,
@@ -51,19 +51,24 @@ describe("toggleQuizAnswer", () => {
 
 describe("quiz evaluation copy", () => {
   it("shows the pass mark only when there is one", () => {
-    expect(
-      quizEvaluationSummary({ quizId: "qz_1", pass: false, score: 50, passingGrade: 70 }),
-    ).toBe("Score: 50.00% · Passing grade: 70%");
-    expect(
-      quizEvaluationSummary({ quizId: "qz_1", pass: true, score: 0, passingGrade: null }),
-    ).toBe("Score: 0.00%");
+    const { t } = createLearnerTranslator("en");
+    expect(t("course.quiz.scoreWithPassingGrade", { score: 50, grade: 70 })).toBe(
+      "Score: 50.00% · Passing grade: 70%",
+    );
+    expect(t("course.quiz.score", { score: 0 })).toBe("Score: 0.00%");
+    expect(createLearnerTranslator("fr").t("course.quiz.score", { score: 87.5 })).toBe(
+      "Score : 87,50 %",
+    );
   });
 
   it("explains a changed quiz and the attempt limit", () => {
-    expect(quizEvaluationError(409, "quiz_changed")).toContain("Loading the new quiz");
-    expect(quizEvaluationError(429, null)).toContain("wait a few minutes");
-    expect(quizEvaluationError(403, null)).toBe("This quiz is not available yet.");
-    expect(quizEvaluationError(500, null)).toBe("Unable to evaluate the quiz.");
+    expect(quizEvaluationError(409, "quiz_changed")).toBe("quizChanged");
+    expect(quizEvaluationError(429, null)).toBe("tooManyAttempts");
+    expect(quizEvaluationError(403, null)).toBe("notAvailable");
+    expect(quizEvaluationError(500, null)).toBe("failed");
+    const { t } = createLearnerTranslator("en");
+    expect(t("course.quiz.errors.quizChanged")).toContain("Loading the new quiz");
+    expect(t("course.quiz.errors.tooManyAttempts")).toContain("wait a few minutes");
   });
 });
 
@@ -103,12 +108,12 @@ describe("submitQuizAttempt", () => {
       new Response("{}", { status: 429 })) as unknown as typeof fetch;
     expect(await submitQuizAttempt(input, limited)).toEqual({
       kind: "failed",
-      message: quizEvaluationError(429, null),
+      error: "tooManyAttempts",
     });
     const malformed = (async () => Response.json({ ok: true })) as unknown as typeof fetch;
     expect(await submitQuizAttempt(input, malformed)).toEqual({
       kind: "failed",
-      message: "Unable to evaluate the quiz.",
+      error: "failed",
     });
   });
 });

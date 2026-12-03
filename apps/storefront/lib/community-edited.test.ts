@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { createLearnerTranslator } from "@courselit/learner-i18n";
 import { editedNote } from "./community-edited";
 
 describe("editedNote", () => {
@@ -13,8 +14,21 @@ describe("editedNote", () => {
   });
 
   it("labels edited content and gives the time in its title", () => {
-    const note = editedNote("2026-03-06T10:30:00.000Z", "en-US");
+    const note = editedNote("2026-03-06T10:30:00.000Z");
     expect(note?.label).toBe("Edited");
-    expect(note?.title).toStartWith("Edited Mar 6, 2026");
+    expect(note?.title).toStartWith("Edited ");
+  });
+
+  it("uses the given words and date format", () => {
+    const { t, format } = createLearnerTranslator("fr");
+    const note = editedNote("2026-03-06T10:30:00.000Z", {
+      label: t("community.editedNote.label"),
+      title: (when) =>
+        t("community.editedNote.title", {
+          when: format.dateTime(when, { dateStyle: "medium", timeStyle: "short" }),
+        }),
+    });
+    expect(note?.label).toBe("Modifié");
+    expect(note?.title).toStartWith("Modifié le 6 mars 2026");
   });
 });

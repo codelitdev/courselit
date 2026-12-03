@@ -31,7 +31,8 @@ import {
   sectionTheme,
 } from "../shared/utils";
 import type { BannerSettings } from "./settings";
-import { captchaHeaders } from "../../captcha";
+import { CAPTCHA_ERROR_MESSAGE, captchaHeaders } from "../../captcha";
+import { useBlocksText } from "../../i18n";
 import { imageAspectRatioClass } from "../_shared/image-aspect-ratio";
 import { textSide } from "../_shared/text-side";
 import { PRODUCT_IMAGE_ASPECT_RATIO } from "./constants";
@@ -65,6 +66,8 @@ export default function BannerWidget({
   editing,
 }: WidgetProps<BannerSettings>) {
   const data = salesData(pageData);
+  const text = useBlocksText();
+  const { t } = text;
   const [busy, setBusy] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | undefined>();
   const [email, setEmail] = useState("");
@@ -84,7 +87,7 @@ export default function BannerWidget({
           theme={resolvedTheme}
           className="flex min-h-56 w-full items-center justify-center border-dashed px-6 py-6 text-center"
         >
-          <Text2 theme={resolvedTheme}>{data ? "Select a product" : "Sales banner"}</Text2>
+          <Text2 theme={resolvedTheme}>{data ? t("selectProduct") : t("salesBanner")}</Text2>
         </PageCard>
       </Section>
     );
@@ -104,7 +107,7 @@ export default function BannerWidget({
   );
   const selected =
     options.find((option) => optionKey(option) === selectedKey) ?? initial;
-  const selectedCopy = selected ? buyOptionCopy(selected, { leadMagnet }) : null;
+  const selectedCopy = selected ? buyOptionCopy(selected, { leadMagnet }, text) : null;
   const claimsByEmail =
     leadMagnet && selected?.source === "product" && selected.plan.type === "free";
   // Like main, the block's button caption replaces the default checkout label.
@@ -117,7 +120,7 @@ export default function BannerWidget({
     setError(null);
     try {
       const endpoint = publicApiPath(pageData, "/lead-magnets");
-      if (!endpoint) throw new Error("Sign-up is not available here.");
+      if (!endpoint) throw new Error(t("signUpUnavailable"));
       const response = await fetch(endpoint, {
         method: "POST",
         credentials: "include",
@@ -128,11 +131,17 @@ export default function BannerWidget({
         body: JSON.stringify({ productId: resource?.id, email: email.trim() }),
       });
       if (!response.ok) {
-        throw new Error("Unable to sign you up. Check your email and try again.");
+        throw new Error(t("signUpFailed"));
       }
       setSentTo(email.trim());
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to continue.");
+      setError(
+        caught instanceof Error && caught.message === CAPTCHA_ERROR_MESSAGE
+          ? t("captchaFailed")
+          : caught instanceof Error
+            ? caught.message
+            : t("unableToContinue"),
+      );
     } finally {
       setBusy(false);
     }
@@ -143,7 +152,7 @@ export default function BannerWidget({
     setError(null);
     try {
       const endpoint = publicApiPath(pageData, "/checkout-sessions");
-      if (!endpoint) throw new Error("Checkout is not available here.");
+      if (!endpoint) throw new Error(t("checkoutUnavailable"));
       const response = await fetch(endpoint, {
         method: "POST",
         credentials: "include",
@@ -154,12 +163,12 @@ export default function BannerWidget({
             : { communityId: resource?.community?.id, planId: option.plan.id },
         ),
       });
-      if (!response.ok) throw new Error("Unable to start checkout.");
+      if (!response.ok) throw new Error(t("checkoutFailed"));
       const body = (await response.json()) as { id?: string };
-      if (!body.id) throw new Error("Unable to create checkout session.");
+      if (!body.id) throw new Error(t("checkoutSessionFailed"));
       window.location.assign(`/checkout?session=${encodeURIComponent(body.id)}`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to continue.");
+      setError(caught instanceof Error ? caught.message : t("unableToContinue"));
       setBusy(false);
     }
   }
@@ -180,7 +189,7 @@ export default function BannerWidget({
         ) : (
           <BookOpen className="size-3.5" aria-hidden />
         )}
-        {isDownload ? "Digital download" : "Course"}
+        {isDownload ? t("digitalDownload") : t("course")}
       </Badge>
       <Header1 theme={resolvedTheme}>{title}</Header1>
       {description ? <TextRenderer json={description} theme={resolvedTheme} /> : null}
@@ -189,8 +198,11 @@ export default function BannerWidget({
         // little more.
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {(leadMagnet
-            ? ["Free", "Sent to your inbox"]
-            : ["Instant access", isDownload ? "Yours to keep" : "Learn at your own pace"]
+            ? [t("free"), t("sentToYourInbox")]
+            : [
+                t("instantAccess"),
+                isDownload ? t("yoursToKeep") : t("learnAtYourOwnPace"),
+              ]
           ).map((point) => (
             <Text2
               key={point}
@@ -212,7 +224,7 @@ export default function BannerWidget({
     // Buying again would only replace access the learner already has.
     purchase = (
       <div className="flex flex-col gap-3">
-        <Text1 theme={resolvedTheme}>You already have access.</Text1>
+        <Text1 theme={resolvedTheme}>{t("alreadyHaveAccess")}</Text1>
         <Button
           theme={resolvedTheme}
           type="button"
@@ -223,12 +235,12 @@ export default function BannerWidget({
             )
           }
         >
-          {isDownload ? "Open your download" : "Continue learning"}
+          {isDownload ? t("openYourDownload") : t("continueLearning")}
         </Button>
       </div>
     );
   } else if (!selected || !selectedCopy) {
-    purchase = <Text1 theme={resolvedTheme}>Not on sale yet.</Text1>;
+    purchase = <Text1 theme={resolvedTheme}>{t("notOnSaleYet")}</Text1>;
   } else {
     purchase = (
       <form
@@ -238,7 +250,7 @@ export default function BannerWidget({
           if (editing || busy) return;
           if (claimsByEmail) {
             if (!email.trim()) {
-              setError("Enter your email to continue.");
+              setError(t("enterEmailToContinue"));
               return;
             }
             void claimLeadMagnet();
@@ -251,9 +263,11 @@ export default function BannerWidget({
           <div className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between gap-3">
               <Subheader2 theme={resolvedTheme} id="product-plans">
-                {isDownload ? "Choose an option" : "Choose how to join"}
+                {isDownload ? t("chooseAnOption") : t("chooseHowToJoin")}
               </Subheader2>
-              <Caption theme={resolvedTheme}>{options.length} options</Caption>
+              <Caption theme={resolvedTheme}>
+                {t("optionCount", { count: options.length })}
+              </Caption>
             </div>
             <RadioGroup
               theme={resolvedTheme}
@@ -267,7 +281,7 @@ export default function BannerWidget({
             >
               {options.map((option) => {
                 const key = optionKey(option);
-                const copy = buyOptionCopy(option, { leadMagnet });
+                const copy = buyOptionCopy(option, { leadMagnet }, text);
                 const inputId = `product-plan-${option.source}-${option.plan.id}`;
                 const on = key === optionKey(selected);
                 return (
@@ -292,11 +306,11 @@ export default function BannerWidget({
                           <Subheader2 theme={resolvedTheme}>{option.plan.name}</Subheader2>
                           {option.source === "community" ? (
                             <Badge theme={resolvedTheme} variant="secondary">
-                              Community
+                              {t("community")}
                             </Badge>
                           ) : option.plan.isDefault ? (
                             <Badge theme={resolvedTheme} variant="secondary">
-                              Recommended
+                              {t("recommended")}
                             </Badge>
                           ) : null}
                         </div>
@@ -335,14 +349,14 @@ export default function BannerWidget({
         )}
         {claimsByEmail && sentTo ? (
           <Text2 theme={resolvedTheme} role="status">
-            Check your inbox: we sent it to {sentTo}.
+            {t("checkYourInbox", { email: sentTo })}
           </Text2>
         ) : (
           <div className="flex flex-col gap-2.5">
             {claimsByEmail ? (
               <div className="flex flex-col gap-1.5">
                 <Label theme={resolvedTheme} htmlFor="product-lead-email" className="sr-only">
-                  Email
+                  {t("email")}
                 </Label>
                 <div className="relative">
                   <Mail
@@ -355,7 +369,7 @@ export default function BannerWidget({
                     type="email"
                     value={email}
                     onChange={(event) => setEmail(event.currentTarget.value)}
-                    placeholder="Enter your email"
+                    placeholder={t("enterYourEmail")}
                     className="w-full pl-9"
                     required
                   />
@@ -368,7 +382,7 @@ export default function BannerWidget({
               className="w-full"
               disabled={editing || busy}
             >
-              {busy ? "Please wait…" : buttonCaption || selectedCopy.cta}
+              {busy ? t("pleaseWait") : buttonCaption || selectedCopy.cta}
             </Button>
             <Text2
               theme={resolvedTheme}

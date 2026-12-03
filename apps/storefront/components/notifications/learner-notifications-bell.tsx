@@ -1,10 +1,12 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import type { notificationSchema } from "@courselit/api-contract";
 import { Bell, Check, ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useState } from "react";
+import { useFormatter, useTranslations } from "use-intl";
 import type { z } from "zod";
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import {
@@ -30,31 +32,11 @@ function learnerNotificationHref(href: string) {
   return href;
 }
 
-function formatRelativeDate(value: string) {
-  const elapsedSeconds = (new Date(value).getTime() - Date.now()) / 1000;
-  const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [
-    ["year", 60 * 60 * 24 * 365],
-    ["month", 60 * 60 * 24 * 30],
-    ["week", 60 * 60 * 24 * 7],
-    ["day", 60 * 60 * 24],
-    ["hour", 60 * 60],
-    ["minute", 60],
-    ["second", 1],
-  ];
-  const formatter = new Intl.RelativeTimeFormat(undefined, {
-    numeric: "always",
-  });
-  const [, secondsPerUnit] = units.find(
-    ([, seconds]) => Math.abs(elapsedSeconds) >= seconds,
-  ) ?? ["second", 1];
-  return formatter.format(
-    Math.round(elapsedSeconds / secondsPerUnit),
-    units.find(([, seconds]) => seconds === secondsPerUnit)?.[0] ?? "second",
-  );
-}
-
 export function LearnerNotificationsBell() {
   const router = useRouter();
+  const t = useTranslations("dashboard.notifications");
+  const format = useFormatter();
+  const errorText = useLearnerErrorMessage();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(false);
@@ -91,12 +73,12 @@ export function LearnerNotificationsBell() {
       });
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to load notifications.",
+        errorText(caught, t("loadError")),
       );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void load();
@@ -181,7 +163,7 @@ export function LearnerNotificationsBell() {
         type="button"
         variant="ghost"
         size="sm"
-        aria-label="View notifications"
+        aria-label={t("open")}
         aria-expanded={open}
         onClick={() => {
           setOpen((current) => !current);
@@ -201,11 +183,11 @@ export function LearnerNotificationsBell() {
       {open && mounted
         ? createPortal(
             <LearnerCard
-              aria-label="Notifications"
+              aria-label={t("title")}
               className="fixed top-16 right-4 z-50 w-96 max-w-[calc(100vw-2rem)] overflow-hidden p-0"
             >
               <LearnerCardContent className="flex items-center justify-between gap-2 border-b px-4 py-2">
-                <LearnerHeader4>Notifications</LearnerHeader4>
+                <LearnerHeader4>{t("title")}</LearnerHeader4>
                 {hasUnread ? (
                   <LearnerButton
                     type="button"
@@ -214,13 +196,13 @@ export function LearnerNotificationsBell() {
                     onClick={() => void markAllRead()}
                     className="h-7 shrink-0 px-2 text-xs"
                   >
-                    <Check className="size-3" /> Read all
+                    <Check className="size-3" /> {t("readAll")}
                   </LearnerButton>
                 ) : null}
               </LearnerCardContent>
               <LearnerCardContent className="max-h-96 overflow-y-auto p-0">
                 {loading ? (
-                  <CourseLitLoading label="Loading notifications…" className="px-5 py-8" />
+                  <CourseLitLoading label={t("loading")} className="px-5 py-8" />
                 ) : null}
                 {error ? (
                   <LearnerText2 className="px-5 py-8 text-center text-sm text-destructive">
@@ -230,7 +212,7 @@ export function LearnerNotificationsBell() {
                 {!loading && !error && items.length === 0 ? (
                   <LearnerCardContent className="grid justify-items-center gap-2 py-8 text-center">
                     <Inbox className="size-8" />
-                    <LearnerText2>No new notifications</LearnerText2>
+                    <LearnerText2>{t("empty")}</LearnerText2>
                   </LearnerCardContent>
                 ) : null}
                 {!loading && !error
@@ -256,9 +238,12 @@ export function LearnerNotificationsBell() {
                         </LearnerText2>
                         <LearnerCaption
                           className="mt-2 block w-full"
-                          title={item.createdAt}
+                          title={format.dateTime(new Date(item.createdAt), {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })}
                         >
-                          {formatRelativeDate(item.createdAt)}
+                          {format.relativeTime(new Date(item.createdAt), new Date())}
                         </LearnerCaption>
                       </LearnerButton>
                     ))
@@ -274,13 +259,13 @@ export function LearnerNotificationsBell() {
                     onClick={previousPage}
                     className="h-8 px-2 text-xs"
                   >
-                    <ChevronLeft className="size-3" /> Previous
+                    <ChevronLeft className="size-3" /> {t("previous")}
                   </LearnerButton>
                   <LearnerText2
                     component="span"
                     className="whitespace-nowrap text-xs text-muted-foreground"
                   >
-                    Page {pageNumber} of {totalPages}
+                    {t("page", { page: pageNumber, total: totalPages })}
                   </LearnerText2>
                   <LearnerButton
                     type="button"
@@ -290,7 +275,7 @@ export function LearnerNotificationsBell() {
                     onClick={nextPage}
                     className="h-8 px-2 text-xs"
                   >
-                    Next <ChevronRight className="size-3" />
+                    {t("next")} <ChevronRight className="size-3" />
                   </LearnerButton>
                 </LearnerCardContent>
               ) : null}

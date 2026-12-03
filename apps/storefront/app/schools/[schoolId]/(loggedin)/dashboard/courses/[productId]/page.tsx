@@ -1,6 +1,6 @@
 "use client";
 
-import { formatPrice } from "@/lib/price";
+import { formatPlanPrice, formatPrice } from "@/lib/price";
 import { publicApiPath, useSchoolId } from "@/components/school-context";
 import type { MediaRef } from "@courselit/api-contract";
 // Course viewing is protected, except for explicit preview tokens.
@@ -9,6 +9,9 @@ import { TextRenderer } from "@frontlit/text-editor/renderer";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useFormatter, useTranslations } from "use-intl";
+import { useTextEditorLabels } from "@/components/frontlit-labels";
+import { usePriceText } from "@/components/use-price-text";
 import { useLearnerSessionState } from "@/components/auth/learner-session";
 import { CourseSpaceDiscussion } from "@/components/course-space-discussion";
 import { DownloadProductAction } from "@/components/download-product-action";
@@ -60,6 +63,7 @@ type Plan = {
 
 function ProductDescription({ value }: { value: string }) {
   const theme = useSchoolThemeStyle();
+  const labels = useTextEditorLabels();
   if (!value) return null;
   try {
     const parsed = JSON.parse(value) as Record<string, unknown>;
@@ -68,6 +72,7 @@ function ProductDescription({ value }: { value: string }) {
         <TextRenderer
           json={parsed as unknown as TextEditorContent}
           theme={theme}
+          labels={labels}
           className="lesson-rich-text"
         />
       );
@@ -79,6 +84,9 @@ function ProductDescription({ value }: { value: string }) {
 }
 
 export default function CoursePage() {
+  const t = useTranslations("course");
+  const format = useFormatter();
+  const priceText = usePriceText();
   const params = useParams<{ productId: string }>();
   const productId = params.productId;
   const schoolId = useSchoolId();
@@ -116,7 +124,7 @@ export default function CoursePage() {
     }).then(async (response) => {
       if (!active) return;
       if (!response.ok) {
-        setError("That course is not available.");
+        setError(t("courseUnavailable"));
         setProduct(null);
         return;
       }
@@ -162,7 +170,7 @@ export default function CoursePage() {
     return () => {
       active = false;
     };
-  }, [productId, previewChecked, previewToken, schoolId]);
+  }, [productId, previewChecked, previewToken, schoolId, t]);
 
   useEffect(() => {
     if (!product) return;
@@ -191,7 +199,7 @@ export default function CoursePage() {
         window.location.assign("/login");
         return;
       }
-      setError("Unable to enroll.");
+      setError(t("access.enrollFailed"));
       return;
     }
     const refreshed = await fetch(
@@ -223,12 +231,12 @@ export default function CoursePage() {
         );
         return;
       }
-      setError("Unable to start checkout.");
+      setError(t("access.checkoutFailed"));
       return;
     }
     const result = (await response.json()) as { id?: string };
     if (!result.id) {
-      setError("Unable to create checkout session.");
+      setError(t("access.checkoutSessionFailed"));
       return;
     }
     window.location.assign(`/checkout?session=${encodeURIComponent(result.id)}`);
@@ -242,7 +250,7 @@ export default function CoursePage() {
         window.location.assign("/login");
         return;
       }
-      setError(progress.message);
+      setError(t(`completionErrors.${progress.error}`));
       return;
     }
     setCompleted((current) => new Set(current).add(lessonId));
@@ -287,9 +295,9 @@ export default function CoursePage() {
         <header className="flex items-start justify-between gap-4">
           <div>
             <LearnerText2 className="text-muted-foreground">
-              {product?.kind === "download" ? "Digital download" : "Course"}
+              {product?.kind === "download" ? t("overview.digitalDownload") : t("overview.course")}
             </LearnerText2>
-            <LearnerHeader1>{product?.title ?? "Product"}</LearnerHeader1>
+            <LearnerHeader1>{product?.title ?? t("overview.product")}</LearnerHeader1>
             {product?.description ? (
               <ProductDescription value={product.description} />
             ) : null}
@@ -298,14 +306,14 @@ export default function CoursePage() {
             href="/dashboard/products"
             className="text-sm font-medium hover:underline text-primary"
           >
-            Back to dashboard
+            {t("backToDashboard")}
           </Link>
           {(previewToken || me) && product?.discussionSpaceId ? (
             <Link
               href={`/dashboard/s/${encodeURIComponent(product.discussionSpaceId)}`}
               className="text-sm font-medium text-primary hover:underline"
             >
-              Open discussions
+              {t("overview.openDiscussions")}
             </Link>
           ) : null}
         </header>
@@ -324,27 +332,33 @@ export default function CoursePage() {
                 {product?.enrolled ? null : (product?.plans ?? []).length ? (
                   <div className="grid gap-4">
                     <LearnerText2 className="text-muted-foreground">
-                      Choose access
+                      {t("access.chooseAccess")}
                     </LearnerText2>
                     {(product?.plans ?? []).map((plan) => (
                       <div className="flex gap-2 items-center" key={plan.id}>
                         <LearnerText2 component="span">
-                          {plan.name} · {formatPrice(plan.amountMinor, plan.currency)}
-                          {plan.kind === "subscription" && plan.billingInterval
-                            ? ` / ${plan.billingInterval}`
-                            : plan.kind === "installment" && plan.installmentCount
-                              ? ` · ${plan.installmentCount} payments`
-                              : ""}
+                          {plan.kind === "installment" && plan.installmentCount
+                            ? t("access.planInstallments", {
+                                name: plan.name,
+                                price: formatPrice(plan.amountMinor, plan.currency, {
+                                  text: priceText,
+                                }),
+                                count: plan.installmentCount,
+                              })
+                            : t("access.planOption", {
+                                name: plan.name,
+                                price: formatPlanPrice(plan, { text: priceText }),
+                              })}
                         </LearnerText2>
                         <Button type="button" onClick={() => void checkout(plan)}>
-                          {plan.kind === "free" ? "Get access" : "Buy now"}
+                          {plan.kind === "free" ? t("access.getAccess") : t("access.buyNow")}
                         </Button>
                       </div>
                     ))}
                   </div>
                 ) : product?.kind !== "download" ? (
                   <Button type="button" onClick={() => void enroll()}>
-                    Enroll
+                    {t("access.enroll")}
                   </Button>
                 ) : null}
               </>
@@ -366,7 +380,7 @@ export default function CoursePage() {
                     href={`/dashboard/courses/${encodeURIComponent(productId)}/${encodeURIComponent(firstAvailableLesson.id)}${previewToken ? `#preview=${encodeURIComponent(previewToken)}` : ""}`}
                   >
                     <Button type="button">
-                      {product.enrolled ? "Continue learning" : "Start learning"}
+                      {product.enrolled ? t("overview.continueLearning") : t("overview.startLearning")}
                     </Button>
                   </Link>
                 ) : null}
@@ -384,7 +398,7 @@ export default function CoursePage() {
                     className="w-fit text-sm font-medium text-primary hover:underline"
                     href={`/dashboard/courses/${encodeURIComponent(productId)}/${encodeURIComponent(lesson.id)}${previewToken ? `#preview=${encodeURIComponent(previewToken)}` : ""}`}
                   >
-                    Open lesson
+                    {t("overview.openLesson")}
                   </Link>
                   {lesson.mediaId ? (
                     <LessonMediaContent
@@ -402,8 +416,13 @@ export default function CoursePage() {
                   ) : (
                     <LearnerText2 className="text-muted-foreground">
                       {lesson.availableAt
-                        ? `This lesson unlocks on ${new Date(lesson.availableAt).toLocaleString()}.`
-                        : "Enroll to read this lesson."}
+                        ? t("lesson.unlocksOn", {
+                            date: format.dateTime(new Date(lesson.availableAt), {
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                            }),
+                          })
+                        : t("lesson.enrollToRead")}
                     </LearnerText2>
                   )}
                   {!previewToken &&
@@ -411,10 +430,10 @@ export default function CoursePage() {
                     (lesson.content && Object.keys(lesson.content).length > 0)) ? (
                     !completed.has(lesson.id) ? (
                       <Button type="button" onClick={() => void complete(lesson.id)}>
-                        Mark complete
+                        {t("lesson.markComplete")}
                       </Button>
                     ) : (
-                      <LearnerText2>Lesson completed.</LearnerText2>
+                      <LearnerText2>{t("lesson.lessonCompleted")}</LearnerText2>
                     )
                   ) : null}
                 </article>
@@ -425,7 +444,7 @@ export default function CoursePage() {
                   href={`/certificates/${encodeURIComponent(certificate.verificationId)}`}
                   className="font-medium text-primary hover:underline"
                 >
-                  View your course certificate
+                  {t("overview.viewCourseCertificate")}
                 </Link>
               </LearnerText2>
             ) : null}

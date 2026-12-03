@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useFormatter, useTranslations } from "use-intl";
 import { useLearnerSessionState } from "@/components/auth/learner-session";
 import { CourseSpaceDiscussion } from "@/components/course-space-discussion";
 import { CourseLitLoading } from "@/components/course-lit-loader";
@@ -40,6 +41,8 @@ type Product = {
 };
 
 export default function LearnerLessonPage() {
+  const t = useTranslations("course");
+  const format = useFormatter();
   const params = useParams<{ productId: string; lessonId: string }>();
   const productId = params.productId;
   const lessonId = params.lessonId;
@@ -86,7 +89,7 @@ export default function LearnerLessonPage() {
         if (!active) return;
         if (!response.ok) {
           setProduct(null);
-          setError("That lesson is not available.");
+          setError(t("lessonUnavailable"));
           return;
         }
         setProduct((await response.json()) as Product);
@@ -119,7 +122,7 @@ export default function LearnerLessonPage() {
         }
       })
       .catch(() => {
-        if (active) setError("That lesson is not available.");
+        if (active) setError(t("lessonUnavailable"));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -127,7 +130,7 @@ export default function LearnerLessonPage() {
     return () => {
       active = false;
     };
-  }, [lessonId, previewChecked, previewToken, productId, reloads, schoolId]);
+  }, [lessonId, previewChecked, previewToken, productId, reloads, schoolId, t]);
 
   const lesson = useMemo(
     () => product?.lessons.find((item) => item.id === lessonId) ?? null,
@@ -144,7 +147,7 @@ export default function LearnerLessonPage() {
     setActionError(null);
     const result = await requestLessonCompletion({ lessonId, headers: learnerHeaders });
     if (!result.ok) {
-      setActionError(result.message);
+      setActionError(t(`completionErrors.${result.error}`));
       return;
     }
     setCompleted(true);
@@ -154,9 +157,9 @@ export default function LearnerLessonPage() {
 
   if (loading) {
     return (
-      <LearnerShell user={me} loading headerTitle="Course">
+      <LearnerShell user={me} loading headerTitle={t("shell.course")}>
         <main className="p-6">
-          <CourseLitLoading label="Loading lesson…" />
+          <CourseLitLoading label={t("loadingLesson")} />
         </main>
       </LearnerShell>
     );
@@ -164,12 +167,12 @@ export default function LearnerLessonPage() {
   if (error || !product || !lesson) {
     return (
       <main className="grid gap-5">
-        <LearnerText2 role="alert" className="text-destructive">{error ?? "That lesson is not available."}</LearnerText2>
+        <LearnerText2 role="alert" className="text-destructive">{error ?? t("lessonUnavailable")}</LearnerText2>
         <Link
           className="font-medium text-primary hover:underline"
           href={`/dashboard/courses/${productId}`}
         >
-          Back to course
+          {t("backToCourse")}
         </Link>
       </main>
     );
@@ -199,7 +202,7 @@ export default function LearnerLessonPage() {
             >
               ← {product.title}
             </Link>
-            <LearnerText2 className="mt-4 text-muted-foreground">Lesson</LearnerText2>
+            <LearnerText2 className="mt-4 text-muted-foreground">{t("lesson.kicker")}</LearnerText2>
             <LearnerHeader1>{lesson.title}</LearnerHeader1>
           </div>
         </header>
@@ -208,7 +211,12 @@ export default function LearnerLessonPage() {
           <PageCardContent className="grid gap-5">
           {lesson.availableAt && !hasContent ? (
             <LearnerText2 className="text-muted-foreground">
-              This lesson unlocks on {new Date(lesson.availableAt).toLocaleString()}.
+              {t("lesson.unlocksOn", {
+                date: format.dateTime(new Date(lesson.availableAt), {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                }),
+              })}
             </LearnerText2>
           ) : lesson.mediaId ? (
             <LessonMediaContent
@@ -226,24 +234,24 @@ export default function LearnerLessonPage() {
                 onQuizPassed={clearActionError}
               />
           ) : (
-            <LearnerText2 className="text-muted-foreground">Enroll to view this lesson.</LearnerText2>
+            <LearnerText2 className="text-muted-foreground">{t("lesson.enrollToView")}</LearnerText2>
           )}
 
           {!previewToken && me && hasContent ? (
             <div className="flex flex-wrap items-center gap-2 border-t pt-4">
               {!completed ? (
                 <Button type="button" onClick={() => void completeLesson()}>
-                  Mark complete
+                  {t("lesson.markComplete")}
                 </Button>
               ) : (
-                <LearnerText2>Lesson completed.</LearnerText2>
+                <LearnerText2>{t("lesson.lessonCompleted")}</LearnerText2>
               )}
               {certificateId ? (
                 <Link
                   className="font-medium text-primary hover:underline"
                   href={`/certificates/${encodeURIComponent(certificateId)}`}
                 >
-                  View certificate
+                  {t("lesson.viewCertificate")}
                 </Link>
               ) : null}
             </div>
@@ -264,11 +272,13 @@ export default function LearnerLessonPage() {
         {previewToken || (Boolean(me) && hasContent) ? (
           <nav
             className="sticky bottom-4 z-20 flex justify-end gap-2"
-            aria-label="Lesson navigation"
+            aria-label={t("lesson.navigation")}
           >
             <Link
               aria-label={
-                previousLesson ? `Previous: ${previousLesson.title}` : "Course overview"
+                previousLesson
+                  ? t("lesson.previousLesson", { title: previousLesson.title })
+                  : t("lesson.courseOverview")
               }
               href={courseViewerHref(
                 previousLesson
@@ -280,12 +290,16 @@ export default function LearnerLessonPage() {
               <Button variant="secondary" size="sm">
                 <ArrowLeft className="mr-1 size-4" />
                 <span className="hidden sm:inline">
-                  {previousLesson ? "Previous" : "Overview"}
+                  {previousLesson ? t("lesson.previous") : t("lesson.overview")}
                 </span>
               </Button>
             </Link>
             <Link
-              aria-label={nextLesson ? `Next: ${nextLesson.title}` : "Finish course"}
+              aria-label={
+                nextLesson
+                  ? t("lesson.nextLesson", { title: nextLesson.title })
+                  : t("lesson.finishCourse")
+              }
               href={courseViewerHref(
                 nextLesson
                   ? `/dashboard/courses/${encodeURIComponent(productId)}/${encodeURIComponent(nextLesson.id)}`
@@ -295,7 +309,7 @@ export default function LearnerLessonPage() {
             >
               <Button variant="secondary" size="sm">
                 <span className="hidden sm:inline">
-                  {nextLesson ? "Next" : "Finish"}
+                  {nextLesson ? t("lesson.next") : t("lesson.finish")}
                 </span>
                 <ArrowRight className="ml-1 size-4" />
               </Button>

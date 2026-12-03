@@ -1,0 +1,61 @@
+{
+  "poweredBy": "Con la tecnología de <link>CourseLit</link>",
+  "poweredByText": "Con la tecnología de CourseLit: {url}",
+  "signIn": {
+    "subject": "Inicia sesión en {school}",
+    "body": "Ingresa este código para iniciar sesión en {school}:",
+    "footer": "El código expira en {minutes, plural, one {# minuto} other {# minutos}}. Si no lo solicitaste, puedes ignorar este correo."
+  },
+  "notification": {
+    "button": "Ver notificación",
+    "footer": "Recibes este correo por tu configuración de notificaciones.",
+    "manage": "Administrar los correos de notificación"
+  },
+  "accessGranted": {
+    "subject": "Te han invitado a {product}",
+    "body": "Ahora tienes acceso a {product}.",
+    "button": "Inicia sesión para empezar"
+  },
+  "leadMagnet": {
+    "subject": "Gracias por registrarte en {product}",
+    "body": "Gracias por registrarte en {product}.",
+    "signInHint": "Inicia sesión con esta dirección de correo para acceder cuando quieras.",
+    "download": "Descargar ahora",
+    "start": "Empezar a aprender"
+  },
+  "communityInvite": {
+    "subject": "Te han invitado a {community}",
+    "body": "Te han invitado a unirte a {community}.",
+    "signInHint": "Inicia sesión con esta dirección de correo para conocer a los demás miembros.",
+    "button": "Ir a la comunidad"
+  },
+  "receipt": {
+    "subjectRenewal": "Pago recibido por {item}",
+    "subjectFree": "Ya tienes acceso: {item}",
+    "subjectPaid": "Tu recibo de {item}",
+    "renewalBody": "Recibimos tu pago por {item}. ¡Gracias!",
+    "freeBody": "Ahora tienes acceso a {item}.",
+    "paidBody": "Gracias por tu compra en {school}. Ahora tienes acceso a {item}.",
+    "item": "Artículo: {item} ({plan})",
+    "amount": "Monto: {amount}",
+    "date": "Fecha: {date}",
+    "orderNumber": "Número de pedido: {order}",
+    "free": "Gratis",
+    "viewPurchases": "Ver tus compras",
+    "openItem": "Abrir {item}",
+    "goToCommunity": "Ir a la comunidad",
+    "footer": "Tus compras y recibos siempre están en tu cuenta."
+  },
+  "learnerNotifications": {
+    "newSpacePostTitle": "Nueva publicación en un espacio",
+    "newSpacePostBody": "Alguien publicó en «{space}».",
+    "membershipApprovedTitle": "Membresía de la comunidad aprobada",
+    "membershipApprovedBody": "Se aprobó tu solicitud para unirte a la comunidad.",
+    "newCommentTitle": "Nuevo comentario",
+    "newCommentBody": "Alguien comentó en «{post}».",
+    "newReplyTitle": "Nueva respuesta",
+    "newReplyBody": "Alguien respondió a «{post}».",
+    "newReactionTitle": "Nueva reacción",
+    "newReactionBody": "{kind, select, post {Alguien reaccionó a tu publicación en la comunidad.} reply {Alguien reaccionó a tu respuesta en la comunidad.} other {Alguien reaccionó a tu comentario en la comunidad.}}"
+  }
+}

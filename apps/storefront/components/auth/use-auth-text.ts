@@ -1,0 +1,26 @@
+"use client";
+
+import { useMemo } from "react";
+import { useTranslations } from "use-intl";
+import type { AuthText } from "@/lib/login-methods";
+
+/** Sign-in messages in the school's language, for the React-free sign-in helpers. */
+export function useAuthText(): AuthText {
+  const t = useTranslations("auth");
+  return useMemo(
+    () => ({
+      signInWithProvider: (name: string) => t("signInWithProvider", { name }),
+      signInWithSso: t("signInWithSso"),
+      googleFailed: t("googleFailed"),
+      ssoFailed: t("ssoFailed"),
+      ssoRequired: t("ssoRequired"),
+      emailSignInDisabled: t("emailSignInDisabled"),
+      rateLimited: t("rateLimited"),
+      captchaFailed: t("captchaFailed"),
+      sendCodeFailed: t("sendCodeFailed"),
+      invalidCode: t("invalidCode"),
+      saveNameFailed: t("nameStep.saveFailed"),
+    }),
+    [t],
+  );
+}

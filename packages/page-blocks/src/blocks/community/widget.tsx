@@ -29,6 +29,7 @@ import type { CommunitySettings } from "./settings";
 import { imageAspectRatioClass } from "../_shared/image-aspect-ratio";
 import { textSide } from "../_shared/text-side";
 import { COMMUNITY_IMAGE_ASPECT_RATIO } from "./constants";
+import { useBlocksText } from "../../i18n";
 
 export default function CommunityWidget({
   settings,
@@ -37,6 +38,8 @@ export default function CommunityWidget({
   editing,
 }: WidgetProps<CommunitySettings>) {
   const data = salesData(pageData);
+  const text = useBlocksText();
+  const { t } = text;
   const resolvedTheme = sectionTheme(theme.theme, settings);
   const community = data?.resourceType === "community" ? data.community : null;
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
@@ -80,7 +83,7 @@ export default function CommunityWidget({
           theme={resolvedTheme}
           className="flex min-h-56 w-full items-center justify-center border-dashed px-6 py-6 text-center"
         >
-          <Text2 theme={resolvedTheme}>Community</Text2>
+          <Text2 theme={resolvedTheme}>{t("community")}</Text2>
         </PageCard>
       </Section>
     );
@@ -94,7 +97,7 @@ export default function CommunityWidget({
     (a, b) => Number(Boolean(b.isDefault)) - Number(Boolean(a.isDefault)),
   );
   const selected = plans.find((plan) => plan.id === selectedPlanId) ?? plans[0];
-  const selectedCopy = selected ? planCopy(selected, needsApproval) : null;
+  const selectedCopy = selected ? planCopy(selected, needsApproval, text) : null;
   const member = membershipStatus === "active";
   const waiting = membershipStatus === "pending";
   const alignment =
@@ -109,19 +112,19 @@ export default function CommunityWidget({
     setError(null);
     try {
       const endpoint = publicApiPath(pageData, "/checkout-sessions");
-      if (!endpoint) throw new Error("Checkout is not available here.");
+      if (!endpoint) throw new Error(t("checkoutUnavailable"));
       const response = await fetch(endpoint, {
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ communityId: community!.id, planId }),
       });
-      if (!response.ok) throw new Error("Unable to start checkout.");
+      if (!response.ok) throw new Error(t("checkoutFailed"));
       const body = (await response.json()) as { id?: string };
-      if (!body.id) throw new Error("Unable to create checkout session.");
+      if (!body.id) throw new Error(t("checkoutSessionFailed"));
       window.location.assign(`/checkout?session=${encodeURIComponent(body.id)}`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to continue.");
+      setError(caught instanceof Error ? caught.message : t("unableToContinue"));
     } finally {
       setBusyPlan(null);
     }
@@ -130,15 +133,13 @@ export default function CommunityWidget({
   const copy = (
     <div className={`flex w-full flex-col gap-5 ${alignment}`}>
       <Caption theme={resolvedTheme} className="flex items-center gap-1.5">
-        <MessagesSquare className="size-4" /> Community
+        <MessagesSquare className="size-4" /> {t("community")}
       </Caption>
       <Header1 theme={resolvedTheme}>{title}</Header1>
       {community.membersCount > 0 ? (
         <Text2 theme={resolvedTheme} className="flex items-center gap-1.5">
           <Users className="size-4" />
-          {community.membersCount === 1
-            ? "1 member already inside"
-            : `${community.membersCount.toLocaleString()} members already inside`}
+          {t("membersInside", { count: community.membersCount })}
         </Text2>
       ) : null}
       {description ? <TextRenderer json={description} theme={resolvedTheme} /> : null}
@@ -147,11 +148,11 @@ export default function CommunityWidget({
           theme={resolvedTheme}
           value={selected?.id}
           onValueChange={setSelectedPlanId}
-          aria-label="Choose a plan"
+          aria-label={t("chooseAPlan")}
           className="flex w-full flex-col gap-3 text-left"
         >
           {plans.map((plan) => {
-            const details = planCopy(plan, needsApproval);
+            const details = planCopy(plan, needsApproval, text);
             const inputId = `community-plan-${plan.id}`;
             return (
               <Label theme={resolvedTheme} key={plan.id} htmlFor={inputId} className="block w-full cursor-pointer">
@@ -165,7 +166,7 @@ export default function CommunityWidget({
                       <Header4 theme={resolvedTheme}>{plan.name}</Header4>
                       {plan.isDefault ? (
                         <Badge theme={resolvedTheme} variant="secondary">
-                          Recommended
+                          {t("recommended")}
                         </Badge>
                       ) : null}
                     </div>
@@ -199,12 +200,10 @@ export default function CommunityWidget({
           className="w-full"
           onClick={() => window.location.assign("/dashboard")}
         >
-          Go to the community
+          {t("goToCommunity")}
         </Button>
       ) : waiting ? (
-        <Text2 theme={resolvedTheme}>
-          Your request to join is waiting for approval. We&apos;ll let you know.
-        </Text2>
+        <Text2 theme={resolvedTheme}>{t("requestPending")}</Text2>
       ) : selected && selectedCopy ? (
         <div className="flex w-full flex-col items-center gap-3">
           <Button
@@ -218,7 +217,7 @@ export default function CommunityWidget({
             }}
           >
             {busyPlan === selected.id
-              ? "Please wait…"
+              ? t("pleaseWait")
               : settings.buttonCaption?.trim() || selectedCopy.join}
           </Button>
           {selectedCopy.note ? (
@@ -228,7 +227,7 @@ export default function CommunityWidget({
           ) : null}
         </div>
       ) : (
-        <Text2 theme={resolvedTheme}>Joining opens soon.</Text2>
+        <Text2 theme={resolvedTheme}>{t("joiningOpensSoon")}</Text2>
       )}
       {error ? (
         <Text2 theme={resolvedTheme} className="text-destructive">

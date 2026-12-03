@@ -1,5 +1,6 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { formatPrice } from "@/lib/price";
 import type {
   communityCommentSchema,
@@ -29,8 +30,11 @@ import {
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFormatter, useTranslations } from "use-intl";
 import type { z } from "zod";
 import { CourseLitLoading, CourseLitLoadingIcon } from "@/components/course-lit-loader";
+import { useMediaUploaderLabels, useTextEditorLabels } from "@/components/frontlit-labels";
+import { usePriceText } from "@/components/use-price-text";
 import { useLearnerSessionState } from "@/components/auth/learner-session";
 import { LearnerShell } from "@/components/layout/learner-shell";
 import {
@@ -91,7 +95,15 @@ type Learner = z.infer<typeof learnerSchema>;
 
 /** " · Edited", with when in its tooltip, after a post's or comment's date. */
 function EditedNote({ editedAt }: { editedAt: string | null | undefined }) {
-  const note = editedNote(editedAt);
+  const t = useTranslations("community.editedNote");
+  const format = useFormatter();
+  const note = editedNote(editedAt, {
+    label: t("label"),
+    title: (when) =>
+      t("title", {
+        when: format.dateTime(when, { dateStyle: "medium", timeStyle: "short" }),
+      }),
+  });
   if (!note) return null;
   return (
     <>
@@ -100,6 +112,20 @@ function EditedNote({ editedAt }: { editedAt: string | null | undefined }) {
     </>
   );
 }
+/** The day a post or comment was written, in the school's date format. */
+function CreatedDate({ value }: { value: string }) {
+  const format = useFormatter();
+  return (
+    <time dateTime={value}>
+      {format.dateTime(new Date(value), {
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+      })}
+    </time>
+  );
+}
+
 type Community = z.infer<typeof communitySchema>;
 type CommunityPost = z.infer<typeof communityPostSchema>;
 type CommunityComment = z.infer<typeof communityCommentSchema>;
@@ -141,14 +167,17 @@ function selectedMediaType(media: LearnerCommunityMedia): CommunityMediaType {
   return media.mimeType.startsWith("video/") ? "video" : "image";
 }
 
-function selectedMediaToAttachment(media: LearnerCommunityMedia): MediaAttachment {
+function selectedMediaToAttachment(
+  media: LearnerCommunityMedia,
+  untitled: string,
+): MediaAttachment {
   return {
     id: media.id,
     type: selectedMediaType(media),
-    title: media.title || media.fileName || "Attached media",
+    title: media.title || media.fileName || untitled,
     url: media.url,
     thumbnailUrl: media.thumbnailUrl ?? null,
-    fileName: media.fileName || "Attached media",
+    fileName: media.fileName || untitled,
     mimeType: media.mimeType || "application/octet-stream",
     byteSize: media.byteSize ?? 0,
   };
@@ -200,11 +229,13 @@ function CommunityReactionsBar({
   onReply?: () => void;
   repliesCount?: number;
 }) {
+  const t = useTranslations("community.reactions");
+  const summary = t("summary", { count: reactionCount(reactions) });
   return (
     <fieldset
       className="m-0 flex flex-wrap items-center gap-1.5 border-0 p-0"
-      title={`${reactionCount(reactions)} reactions`}
-      aria-label={`${reactionCount(reactions)} reactions`}
+      title={summary}
+      aria-label={summary}
     >
       {reactions
         .filter((reaction) => reaction.count > 0)
@@ -229,7 +260,7 @@ function CommunityReactionsBar({
           size="sm"
           variant="ghost"
           onClick={onReply}
-          aria-label="Reply to post"
+          aria-label={t("replyToPost")}
         >
           <Reply className="size-4" />
           {repliesCount !== undefined ? <span>{repliesCount}</span> : null}
@@ -253,39 +284,40 @@ function PostActionsMenu({
   /** Moderators only: pin the post to the top of the feed, or unpin it. */
   onTogglePin?: () => void;
 }) {
+  const t = useTranslations("community.actions");
   if (!onEdit && !onDelete && !onReport && !onTogglePin) return null;
 
   return (
     <LearnerActionMenu
-      label="Post actions"
+      label={t("menu")}
       menu={
         <>
           {onReport ? (
             <LearnerDropdownMenuItem onSelect={onReport}>
-              <Flag className="size-4" /> Report
+              <Flag className="size-4" /> {t("report")}
             </LearnerDropdownMenuItem>
           ) : null}
           {onTogglePin ? (
             <LearnerDropdownMenuItem onSelect={onTogglePin}>
               {pinned ? (
                 <>
-                  <PinOff className="size-4" /> Unpin post
+                  <PinOff className="size-4" /> {t("unpin")}
                 </>
               ) : (
                 <>
-                  <Pin className="size-4" /> Pin post
+                  <Pin className="size-4" /> {t("pin")}
                 </>
               )}
             </LearnerDropdownMenuItem>
           ) : null}
           {onEdit ? (
             <LearnerDropdownMenuItem onSelect={onEdit}>
-              <Pencil className="size-4" /> Edit
+              <Pencil className="size-4" /> {t("edit")}
             </LearnerDropdownMenuItem>
           ) : null}
           {onDelete ? (
             <LearnerDropdownMenuItem onSelect={onDelete}>
-              <Trash2 className="size-4" /> Delete
+              <Trash2 className="size-4" /> {t("delete")}
             </LearnerDropdownMenuItem>
           ) : null}
         </>
@@ -356,11 +388,11 @@ export function useLearnerSession(_nextPath = "/communities") {
 
 function LoadingState({
   label,
-  headerTitle = "Community",
+  headerTitle,
   embedded = false,
 }: {
   label: string;
-  headerTitle?: string;
+  headerTitle: string;
   embedded?: boolean;
 }) {
   const content = (
@@ -425,9 +457,17 @@ function CommunityDescription({
   className?: string;
 }) {
   const theme = useSchoolThemeStyle();
+  const textEditorLabels = useTextEditorLabels();
   const richText = parseCommunityDescription(value);
   if (richText) {
-    return <TextRenderer json={richText} theme={theme} className={className} />;
+    return (
+      <TextRenderer
+        json={richText}
+        theme={theme}
+        className={className}
+        labels={textEditorLabels}
+      />
+    );
   }
   return <LearnerText2 className={className}>{value}</LearnerText2>;
 }
@@ -450,6 +490,7 @@ export function LearnerSpacePost({
   const [error, setError] = useState<"unavailable" | "failed" | null>(null);
   const [attempt, setAttempt] = useState(0);
   const router = useRouter();
+  const t = useTranslations("community");
 
   useEffect(() => {
     if (!learner) return;
@@ -487,8 +528,8 @@ export function LearnerSpacePost({
   if (checking) {
     return (
       <LoadingState
-        label="Loading discussion…"
-        headerTitle="Space"
+        label={t("loading.discussion")}
+        headerTitle={t("headerSpace")}
         embedded={embedded}
       />
     );
@@ -501,23 +542,25 @@ export function LearnerSpacePost({
           <PageCardContent className="grid gap-3 text-center">
             <LearnerHeader2>
               {error === "unavailable"
-                ? "This discussion isn't available"
-                : "We couldn't load this discussion"}
+                ? t("postPage.unavailableTitle")
+                : t("postPage.failedTitle")}
             </LearnerHeader2>
             <LearnerText2 className="text-muted-foreground" role="alert">
               {error === "unavailable"
-                ? "It may have been removed, or it's in a space you don't have access to."
-                : "Check your connection and try again."}
+                ? t("postPage.unavailableBody")
+                : t("postPage.failedBody")}
             </LearnerText2>
             <div className="mt-2 flex flex-wrap justify-center gap-2">
               {error === "failed" ? (
-                <Button onClick={() => setAttempt((value) => value + 1)}>Try again</Button>
+                <Button onClick={() => setAttempt((value) => value + 1)}>
+                  {t("postPage.tryAgain")}
+                </Button>
               ) : null}
               <Button
                 variant={error === "failed" ? "outline" : "default"}
                 onClick={() => router.push("/dashboard")}
               >
-                Back to dashboard
+                {t("postPage.backToDashboard")}
               </Button>
             </div>
           </PageCardContent>
@@ -526,12 +569,20 @@ export function LearnerSpacePost({
     );
     if (embedded) return content;
     return (
-      <LearnerShell user={learner} headerTitle="Space">
+      <LearnerShell user={learner} headerTitle={t("headerSpace")}>
         {content}
       </LearnerShell>
     );
   }
-  if (!spacePost) return <LoadingState label="Loading discussion…" headerTitle="Space" embedded={embedded} />;
+  if (!spacePost) {
+    return (
+      <LoadingState
+        label={t("loading.discussion")}
+        headerTitle={t("headerSpace")}
+        embedded={embedded}
+      />
+    );
+  }
 
   return (
     <LearnerCommunity
@@ -587,6 +638,13 @@ export function LearnerCommunity({
   const postDetailPath = (targetPostId: string) =>
     spaceId ? `${spaceFeedPath}/${encodeURIComponent(targetPostId)}` : "/dashboard";
   const mediaAdapters = useLearnerCommunityMediaUploader();
+  const mediaUploaderLabels = useMediaUploaderLabels();
+  const t = useTranslations("community");
+  const tc = useTranslations("common");
+  const tRazorpay = useTranslations("checkout.razorpay");
+  const errorText = useLearnerErrorMessage();
+  const priceText = usePriceText();
+  const untitledMedia = t("media.attachedMedia");
   const [community, setCommunity] = useState<Community | null>(null);
   const [plans, setPlans] = useState<CommunityPlan[]>([]);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
@@ -739,12 +797,12 @@ export function LearnerCommunity({
       }
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to load this community.",
+        errorText(caught, t("errors.loadCommunity")),
       );
     } finally {
       setLoading(false);
     }
-  }, [communityId, initialPost, learner, loadPosts, requestedCategory]);
+  }, [communityId, initialPost, learner, loadPosts, requestedCategory, t]);
 
   useEffect(() => {
     if (learner) void load();
@@ -799,7 +857,7 @@ export function LearnerCommunity({
     setPostPageCursors({});
     void loadPosts(null, category, 1).catch((caught) => {
       setError(
-        caught instanceof Error ? caught.message : "Unable to load discussions.",
+        errorText(caught, t("errors.loadDiscussions")),
       );
     });
     const nextParams = new URLSearchParams(searchParams.toString());
@@ -831,7 +889,7 @@ export function LearnerCommunity({
 
   function selectPostEditMedia(selected: SelectedMedia<LearnerCommunityMedia>) {
     if (!selected.media) {
-      setError("Select a media library item or upload the file first.");
+      setError(t("media.selectFirst"));
       return;
     }
     const media = selected.media;
@@ -840,13 +898,13 @@ export function LearnerCommunity({
       media.id,
     ];
     if (nextIds.length > 10) {
-      setError("A discussion can contain up to 10 attachments.");
+      setError(t("media.discussionLimit", { max: 10 }));
       return;
     }
     postEditMediaIdsRef.current = nextIds;
     setPostEditMedia((current) => [
       ...current.filter((item) => item.id !== media.id),
-      selectedMediaToAttachment(media),
+      selectedMediaToAttachment(media, untitledMedia),
     ]);
     setError(null);
   }
@@ -883,7 +941,7 @@ export function LearnerCommunity({
 
   function selectPostMedia(selected: SelectedMedia<LearnerCommunityMedia>) {
     if (!selected.media) {
-      setError("Select a media library item or upload the file first.");
+      setError(t("media.selectFirst"));
       return;
     }
     const next = [
@@ -891,7 +949,7 @@ export function LearnerCommunity({
       selected.media,
     ];
     if (next.length > 10) {
-      setError("A discussion can contain up to 10 attachments.");
+      setError(t("media.discussionLimit", { max: 10 }));
       return;
     }
     updatePostMedia([...next]);
@@ -903,7 +961,7 @@ export function LearnerCommunity({
     selected: SelectedMedia<LearnerCommunityMedia>,
   ) {
     if (!selected.media) {
-      setError("Select a media library item or upload the file first.");
+      setError(t("media.selectFirst"));
       return;
     }
     const current = commentMediaRefs.current[postId] ?? [];
@@ -912,7 +970,7 @@ export function LearnerCommunity({
       selected.media,
     ];
     if (next.length > 10) {
-      setError("A comment can contain up to 10 attachments.");
+      setError(t("media.commentLimit", { max: 10 }));
       return;
     }
     updateCommentMedia(postId, next);
@@ -971,12 +1029,17 @@ export function LearnerCommunity({
           },
           name: community.name,
           description: plan.name,
+          text: {
+            loadFailed: tRazorpay("loadFailed"),
+            misconfigured: tRazorpay("misconfigured"),
+            unavailable: tRazorpay("unavailable"),
+          },
         });
       }
       toast.success(
         plan.kind === "free"
-          ? "Your community membership request was submitted."
-          : "Your community membership is being processed.",
+          ? t("toasts.membershipRequested")
+          : t("toasts.membershipProcessing"),
       );
       await load();
       // The sidebar lists the spaces this membership opens; tell it to reload
@@ -984,7 +1047,7 @@ export function LearnerCommunity({
       window.dispatchEvent(new Event(LEARNER_ACCESS_CHANGED));
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to join this community.",
+        errorText(caught, t("errors.join")),
       );
     } finally {
       setJoining(false);
@@ -1024,11 +1087,11 @@ export function LearnerCommunity({
       setPostGifs([]);
       setPostVideos([]);
       setPostDialogOpen(false);
-      toast.success("Post published.");
+      toast.success(t("toasts.postPublished"));
       await load();
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to publish your post.",
+        errorText(caught, t("errors.publishPost")),
       );
     } finally {
       setBusy(false);
@@ -1042,7 +1105,7 @@ export function LearnerCommunity({
     try {
       await loadPosts(postsNextCursor, activeCategory, postsPage + 1);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to load more posts.");
+      setError(errorText(caught, t("errors.loadMorePosts")));
     } finally {
       setLoadingMorePosts(false);
     }
@@ -1084,9 +1147,9 @@ export function LearnerCommunity({
       setCommentNextCursors((current) => ({ ...current, [postId]: body.nextCursor }));
       setExpandedPostId(postId);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to load comments.");
+      setError(errorText(caught, t("errors.loadComments")));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!requestedPostId || !activeMember || expandedPostId === requestedPostId) return;
@@ -1115,16 +1178,14 @@ export function LearnerCommunity({
       .catch((caught) => {
         if (active) {
           setError(
-            caught instanceof Error
-              ? caught.message
-              : "Unable to load this discussion.",
+            errorText(caught, t("errors.loadDiscussion")),
           );
         }
       });
     return () => {
       active = false;
     };
-  }, [activeMember, expandedPostId, loadComments, posts, requestedPostId]);
+  }, [activeMember, expandedPostId, loadComments, posts, requestedPostId, t]);
 
   useEffect(() => {
     function updateCommentTarget() {
@@ -1202,7 +1263,7 @@ export function LearnerCommunity({
       );
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to add your comment.",
+        errorText(caught, t("errors.addComment")),
       );
     } finally {
       setBusy(false);
@@ -1230,7 +1291,7 @@ export function LearnerCommunity({
       );
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to react to this post.",
+        errorText(caught, t("errors.reactPost")),
       );
     }
   }
@@ -1261,7 +1322,7 @@ export function LearnerCommunity({
       }));
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to react to this comment.",
+        errorText(caught, t("errors.reactComment")),
       );
     }
   }
@@ -1281,7 +1342,7 @@ export function LearnerCommunity({
       });
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to update notifications.",
+        errorText(caught, t("errors.updateNotifications")),
       );
     }
   }
@@ -1322,10 +1383,10 @@ export function LearnerCommunity({
       );
       setReportTarget(null);
       setReportReason("");
-      toast.success("Thanks. The content was sent for review.");
+      toast.success(t("toasts.reported"));
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to report this content.",
+        errorText(caught, t("errors.report")),
       );
     }
   }
@@ -1341,7 +1402,7 @@ export function LearnerCommunity({
       setPosts((current) => current.filter((post) => post.id !== postId));
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to delete this post.",
+        errorText(caught, t("errors.deletePost")),
       );
     }
   }
@@ -1364,7 +1425,7 @@ export function LearnerCommunity({
       await loadComments(postId);
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to delete this comment.",
+        errorText(caught, t("errors.deleteComment")),
       );
     }
   }
@@ -1392,7 +1453,7 @@ export function LearnerCommunity({
       setEditingCommentId(null);
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to update this comment.",
+        errorText(caught, t("errors.updateComment")),
       );
     } finally {
       setSavingCommentEdit(false);
@@ -1461,7 +1522,7 @@ export function LearnerCommunity({
       postEditMediaIdsRef.current = [];
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to update this post.",
+        errorText(caught, t("errors.updatePost")),
       );
     }
   }
@@ -1477,7 +1538,7 @@ export function LearnerCommunity({
       );
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to pin this post.",
+        errorText(caught, t("errors.pinPost")),
       );
     }
   }
@@ -1487,7 +1548,9 @@ export function LearnerCommunity({
     return (
       <div className="grid gap-3">
         <MediaAttachments
-          items={(commentMedia[targetPostId] ?? []).map(selectedMediaToAttachment)}
+          items={(commentMedia[targetPostId] ?? []).map((media) =>
+            selectedMediaToAttachment(media, untitledMedia),
+          )}
           onRemove={(id) =>
             updateCommentMedia(
               targetPostId,
@@ -1507,7 +1570,9 @@ export function LearnerCommunity({
           onChange={(document) =>
             updateCommentDraft(targetPostId, JSON.stringify(document))
           }
-          placeholder={isReply ? "Write a reply…" : "Add a comment…"}
+          placeholder={
+            isReply ? t("comments.replyPlaceholder") : t("comments.commentPlaceholder")
+          }
           autoFocus={isReply || Boolean(postId && shouldFocusReply)}
           showToolbar={false}
           className="rounded-md border bg-background"
@@ -1516,15 +1581,16 @@ export function LearnerCommunity({
         <div className="flex flex-wrap justify-end gap-2">
           <MediaUploadDialog<LearnerCommunityMedia>
             {...mediaAdapters}
-            title="Attach media"
-            description="Add an image, video, or PDF to your comment."
+            title={t("media.attachTitle")}
+            description={t("media.attachToComment")}
+            labels={mediaUploaderLabels}
             acceptedTypes={COMMUNITY_MEDIA_ACCEPTED_TYPES}
             allowUnsplash={false}
             maxUploadBytes={100_000_000}
             onSelect={(selected) => selectCommentMedia(targetPostId, selected)}
           >
             <Button type="button" variant="outline" size="sm">
-              <Paperclip className="size-4" /> Attach
+              <Paperclip className="size-4" /> {t("media.attach")}
             </Button>
           </MediaUploadDialog>
           {isReply ? (
@@ -1537,7 +1603,7 @@ export function LearnerCommunity({
                 setReplyToCommentId(null);
               }}
             >
-              Cancel
+              {tc("cancel")}
             </Button>
           ) : null}
           <Button
@@ -1548,7 +1614,7 @@ export function LearnerCommunity({
             }
             onClick={() => void createComment(targetPostId, parentCommentId)}
           >
-            <Send className="size-4" /> {isReply ? "Reply" : "Comment"}
+            <Send className="size-4" /> {isReply ? t("comments.reply") : t("comments.comment")}
           </Button>
         </div>
       </div>
@@ -1558,8 +1624,12 @@ export function LearnerCommunity({
   if (checking) {
     return (
       <LoadingState
-        label="Loading community…"
-        headerTitle={postId ? (spaceName ?? "Space") : (community?.name ?? "Community")}
+        label={t("loading.community")}
+        headerTitle={
+          postId
+            ? (spaceName ?? t("headerSpace"))
+            : (community?.name ?? t("headerCommunity"))
+        }
         embedded={embedded}
       />
     );
@@ -1582,20 +1652,19 @@ export function LearnerCommunity({
               {error}
             </LearnerText2>
           ) : null}
-          {loading ? <CourseLitLoading label="Loading discussions…" /> : null}
+          {loading ? <CourseLitLoading label={t("loading.discussions")} /> : null}
           {!loading && community && !activeMember ? (
             <PageCard>
               <PageCardContent className="grid gap-4">
                 <LearnerHeader2>
                   {community.membership?.status === "pending"
-                    ? "Request pending"
-                    : "Join this community"}
+                    ? t("join.pendingTitle")
+                    : t("join.title")}
                 </LearnerHeader2>
                 <LearnerText2 className="text-muted-foreground">
                   {community.membership?.status === "pending"
-                    ? "An administrator needs to approve your membership before you can participate."
-                    : community.joiningReasonText ||
-                      "Join to post, comment, and follow the conversation."}
+                    ? t("join.pendingBody")
+                    : community.joiningReasonText || t("join.defaultBody")}
                 </LearnerText2>
                 {!community.membership ||
                 ["rejected", "payment_failed", "expired"].includes(
@@ -1617,7 +1686,7 @@ export function LearnerCommunity({
                                   ) : null}
                                 </div>
                                 <LearnerText2 component="span" className="font-medium">
-                                  {formatPrice(plan.amountMinor, plan.currency)}
+                                  {formatPrice(plan.amountMinor, plan.currency, { text: priceText })}
                                 </LearnerText2>
                               </div>
                               <Button
@@ -1626,19 +1695,17 @@ export function LearnerCommunity({
                                 disabled={joining}
                               >
                                 {joining
-                                  ? "Joining…"
+                                  ? t("join.joining")
                                   : plan.kind === "free"
-                                    ? "Join community"
-                                    : "Continue to payment"}
+                                    ? t("join.joinCommunity")
+                                    : t("join.continueToPayment")}
                               </Button>
                             </PageCardContent>
                           </PageCard>
                         ))}
                       </div>
                     ) : (
-                      <LearnerText2>
-                        No active community plans are available right now.
-                      </LearnerText2>
+                      <LearnerText2>{t("join.noPlans")}</LearnerText2>
                     )}
                   </div>
                 ) : null}
@@ -1655,7 +1722,7 @@ export function LearnerCommunity({
                     <PageCard className="cursor-text transition-colors hover:border-primary/60">
                       <PageCardContent className="py-4">
                         <LearnerText2 className="text-muted-foreground">
-                          Write something…
+                          {t("feed.writeSomething")}
                         </LearnerText2>
                       </PageCardContent>
                     </PageCard>
@@ -1666,7 +1733,7 @@ export function LearnerCommunity({
                     name: category,
                   }))}
                   destinationId={postDraft.category}
-                  destinationLabel="Select a category"
+                  destinationLabel={t("feed.selectCategory")}
                   destinationLocked={false}
                   onDestinationChange={(category) =>
                     updatePostDraft("category", category)
@@ -1713,7 +1780,7 @@ export function LearnerCommunity({
                 <div
                   className="flex flex-wrap items-center gap-2"
                   role="tablist"
-                  aria-label="Discussion categories"
+                  aria-label={t("feed.categories")}
                 >
                   {visibleFeedCategories.map((category) => {
                     const active = category === activeCategory;
@@ -1727,7 +1794,7 @@ export function LearnerCommunity({
                         size="sm"
                         onClick={() => selectCategory(category)}
                       >
-                        {category}
+                        {category === "All" ? t("feed.allCategories") : category}
                       </Button>
                     );
                   })}
@@ -1737,7 +1804,7 @@ export function LearnerCommunity({
                     variant="outline"
                     onClick={() => setShowAllCategories((current) => !current)}
                   >
-                    {showAllCategories ? "Less" : "More…"}
+                    {showAllCategories ? t("feed.fewerCategories") : t("feed.moreCategories")}
                   </Button>
                 </div>
               ) : null}
@@ -1746,7 +1813,7 @@ export function LearnerCommunity({
               communityDescriptionHasContent(community.banner) ? (
                 <PageCard
                   role="note"
-                  aria-label="Welcome banner"
+                  aria-label={t("feed.welcomeBanner")}
                   className="border-primary/30 bg-primary/5"
                 >
                   <PageCardContent className="flex items-start gap-3 py-4">
@@ -1755,22 +1822,19 @@ export function LearnerCommunity({
                   </PageCardContent>
                 </PageCard>
               ) : null}
-              <section className="grid gap-4" aria-label="Community discussions">
+              <section className="grid gap-4" aria-label={t("feed.discussionsLabel")}>
                 {!postId ? (
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <LearnerHeader2>Discussions</LearnerHeader2>
+                    <LearnerHeader2>{t("feed.discussions")}</LearnerHeader2>
                     <LearnerText2 component="span" className="text-muted-foreground">
-                      {(community?.postsCount ?? 0).toLocaleString()}{" "}
-                      {community?.postsCount === 1 ? "post" : "posts"}
+                      {t("feed.postCount", { count: community?.postsCount ?? 0 })}
                     </LearnerText2>
                   </div>
                 ) : null}
                 {displayedPosts.length === 0 ? (
                   <PageCard>
                     <PageCardContent className="text-muted-foreground">
-                      {postId
-                        ? "This discussion is no longer available."
-                        : "No discussions yet."}
+                      {postId ? t("feed.noLongerAvailable") : t("feed.empty")}
                     </PageCardContent>
                   </PageCard>
                 ) : null}
@@ -1810,13 +1874,11 @@ export function LearnerCommunity({
                             <LearnerText2 className="truncate font-medium">
                               {post.author?.name ??
                                 (post.authorKind === "admin"
-                                  ? "Admin"
-                                  : "Community member")}
+                                  ? t("feed.admin")
+                                  : t("feed.member"))}
                             </LearnerText2>
                             <LearnerText2 className="text-sm text-muted-foreground">
-                              <time dateTime={post.createdAt}>
-                                {new Date(post.createdAt).toLocaleDateString()}
-                              </time>
+                              <CreatedDate value={post.createdAt} />
                               <EditedNote editedAt={post.editedAt} /> · {post.category}
                             </LearnerText2>
                           </div>
@@ -1825,7 +1887,7 @@ export function LearnerCommunity({
                           {post.pinned === true ? (
                             <Pin
                               className="size-4 text-muted-foreground"
-                              aria-label="Pinned"
+                              aria-label={t("feed.pinned")}
                             />
                           ) : null}
                           {postId ? (
@@ -1857,7 +1919,7 @@ export function LearnerCommunity({
                               size="sm"
                               onClick={() => void savePostEdit(post.id)}
                             >
-                              Save
+                              {tc("save")}
                             </Button>
                           ) : null}
                         </div>
@@ -1873,7 +1935,7 @@ export function LearnerCommunity({
                               }))
                             }
                             className="h-9"
-                            aria-label="Edit post title"
+                            aria-label={t("feed.editTitle")}
                           />
                           <LearnerRichTextEditor
                             key={`${post.id}-${editingPostId}`}
@@ -1883,7 +1945,7 @@ export function LearnerCommunity({
                             onChange={(document) =>
                               updatePostEditContent(JSON.stringify(document))
                             }
-                            placeholder="Share something with the community…"
+                            placeholder={t("feed.editPlaceholder")}
                             className="rounded-md border bg-background"
                             editorClassName="min-h-[120px]"
                           />
@@ -1905,19 +1967,20 @@ export function LearnerCommunity({
                           />
                           <MediaUploadDialog<LearnerCommunityMedia>
                             {...mediaAdapters}
-                            title="Attach media"
-                            description="Add an image, video, or PDF to your discussion."
+                            title={t("media.attachTitle")}
+                            description={t("media.attachToDiscussion")}
+                            labels={mediaUploaderLabels}
                             acceptedTypes={COMMUNITY_MEDIA_ACCEPTED_TYPES}
                             allowUnsplash={false}
                             maxUploadBytes={100_000_000}
                             onSelect={selectPostEditMedia}
                           >
                             <Button type="button" variant="outline" size="sm">
-                              <Paperclip className="size-4" /> Upload a file
+                              <Paperclip className="size-4" /> {t("media.uploadFile")}
                             </Button>
                           </MediaUploadDialog>
                           <LearnerYoutubePicker
-                            label="Add YouTube video"
+                            label={t("feed.addYoutubeVideo")}
                             disabled={postEditVideos.length >= MAX_POST_VIDEOS}
                             onAdd={(url) =>
                               setPostEditVideos((current) => withVideo(current, url))
@@ -1925,7 +1988,7 @@ export function LearnerCommunity({
                           />
                           <LearnerGifPicker
                             variant="outline"
-                            label="Add GIF"
+                            label={t("feed.addGif")}
                             disabled={postEditGifs.length >= MAX_POST_GIFS}
                             onSelect={(url) =>
                               setPostEditGifs((current) => withGif(current, url))
@@ -1942,7 +2005,7 @@ export function LearnerCommunity({
                           variant="outline"
                           onClick={() => setEditingPostId(null)}
                         >
-                          Cancel
+                          {tc("cancel")}
                         </Button>
                       ) : (
                         <CommunityDescription
@@ -1973,7 +2036,7 @@ export function LearnerCommunity({
                           onClick={() => void toggleSubscription(post.id)}
                         >
                           <Bell className="size-4" />{" "}
-                          {subscribedPostIds.has(post.id) ? "Following" : "Follow"}
+                          {subscribedPostIds.has(post.id) ? t("feed.following") : t("feed.follow")}
                         </Button>
                       </div>
                       {expandedPostId === post.id ? (
@@ -2010,13 +2073,11 @@ export function LearnerCommunity({
                                       >
                                         {comment.author?.name ??
                                           (comment.authorKind === "admin"
-                                            ? "Admin"
-                                            : "Community member")}
+                                            ? t("feed.admin")
+                                            : t("feed.member"))}
                                       </LearnerText2>
                                       <span>
-                                        {new Date(
-                                          comment.createdAt,
-                                        ).toLocaleDateString()}
+                                        <CreatedDate value={comment.createdAt} />
                                         {!comment.deletedAt ? (
                                           <EditedNote editedAt={comment.editedAt} />
                                         ) : null}
@@ -2050,7 +2111,7 @@ export function LearnerCommunity({
                                   </div>
                                   {comment.deletedAt ? (
                                     <p className="italic text-muted-foreground">
-                                      Deleted
+                                      {t("feed.deleted")}
                                     </p>
                                   ) : (
                                     <>
@@ -2065,7 +2126,7 @@ export function LearnerCommunity({
                                               commentEditDraftRef.current =
                                                 JSON.stringify(document);
                                             }}
-                                            placeholder="Add a comment…"
+                                            placeholder={t("comments.commentPlaceholder")}
                                             showToolbar={false}
                                             className="rounded-md border bg-background"
                                             editorClassName="min-h-[80px]"
@@ -2078,7 +2139,7 @@ export function LearnerCommunity({
                                               disabled={savingCommentEdit}
                                               onClick={() => setEditingCommentId(null)}
                                             >
-                                              Cancel
+                                              {tc("cancel")}
                                             </Button>
                                             <Button
                                               type="button"
@@ -2088,7 +2149,7 @@ export function LearnerCommunity({
                                                 void saveCommentEdit(post.id, comment.id)
                                               }
                                             >
-                                              {savingCommentEdit ? "Saving…" : "Save"}
+                                              {savingCommentEdit ? t("feed.saving") : tc("save")}
                                             </Button>
                                           </div>
                                         </div>
@@ -2133,7 +2194,7 @@ export function LearnerCommunity({
                               {loadingMoreCommentsPostId === post.id ? (
                                 <CourseLitLoadingIcon size={14} />
                               ) : (
-                                "Load more comments"
+                                t("feed.loadMoreComments")
                               )}
                             </Button>
                           ) : null}
@@ -2146,7 +2207,7 @@ export function LearnerCommunity({
                 {!postId && (postsPage > 1 || postsNextCursor) ? (
                   <nav
                     className="flex items-center justify-center gap-3 pt-2"
-                    aria-label="Discussion pages"
+                    aria-label={t("feed.pages")}
                   >
                     <Button
                       type="button"
@@ -2155,7 +2216,7 @@ export function LearnerCommunity({
                       disabled={postsPage <= 1 || loadingMorePosts}
                       onClick={loadPreviousPosts}
                     >
-                      <ChevronLeft className="size-4" /> Previous
+                      <ChevronLeft className="size-4" /> {t("feed.previous")}
                     </Button>
                     <LearnerText2 component="span" className="tabular-nums">
                       {postsPage}
@@ -2164,14 +2225,14 @@ export function LearnerCommunity({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      aria-label="Load more posts"
+                      aria-label={t("feed.loadMorePosts")}
                       disabled={!postsNextCursor || loadingMorePosts}
                       onClick={() => void loadMorePosts()}
                     >
-                      Next <ChevronRight className="size-4" />
+                      {t("feed.next")} <ChevronRight className="size-4" />
                     </Button>
                     <LearnerText2 component="span" className="text-muted-foreground">
-                      of {totalPostPages}
+                      {t("feed.pageTotal", { total: totalPostPages })}
                     </LearnerText2>
                   </nav>
                 ) : null}
@@ -2188,19 +2249,20 @@ export function LearnerCommunity({
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>
-                Delete {deleteTarget?.kind === "comment" ? "comment" : "post"}
+                {t("deleteDialog.title", { kind: deleteTarget?.kind ?? "post" })}
               </AlertDialogTitle>
               <AlertDialogDescription>
-                This action cannot be undone. The content and its media references will
-                be removed from the feed.
+                {t("deleteDialog.description")}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <Button asChild variant="outline">
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel>{tc("cancel")}</AlertDialogCancel>
               </Button>
               <Button asChild variant="destructive">
-                <AlertDialogAction onClick={confirmDelete}>Delete</AlertDialogAction>
+                <AlertDialogAction onClick={confirmDelete}>
+                  {t("deleteDialog.confirm")}
+                </AlertDialogAction>
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -2218,10 +2280,9 @@ export function LearnerCommunity({
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Join this community</DialogTitle>
+              <DialogTitle>{t("join.title")}</DialogTitle>
               <DialogDescription>
-                {community?.joiningReasonText ||
-                  "Tell the community owner why you would like to join."}
+                {community?.joiningReasonText || t("join.reasonDescription")}
               </DialogDescription>
             </DialogHeader>
             <LearnerTextarea
@@ -2230,8 +2291,8 @@ export function LearnerCommunity({
                 joiningReasonRef.current = event.target.value;
                 setJoiningReason(event.target.value);
               }}
-              placeholder="Reason to join"
-              aria-label="Reason to join"
+              placeholder={t("join.reasonPlaceholder")}
+              aria-label={t("join.reasonPlaceholder")}
               rows={4}
               maxLength={2000}
               className="w-full resize-y"
@@ -2242,14 +2303,14 @@ export function LearnerCommunity({
                 variant="outline"
                 onClick={() => setJoinDialogOpen(false)}
               >
-                Cancel
+                {tc("cancel")}
               </Button>
               <Button
                 type="button"
                 disabled={!joiningReason.trim() || joining}
                 onClick={submitJoinRequest}
               >
-                {joining ? "Joining…" : "Submit"}
+                {joining ? t("join.joining") : t("join.submit")}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -2265,16 +2326,16 @@ export function LearnerCommunity({
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Report content</DialogTitle>
+              <DialogTitle>{t("reportDialog.title")}</DialogTitle>
               <DialogDescription>
-                Tell the community moderators why this content should be reviewed.
+                {t("reportDialog.description")}
               </DialogDescription>
             </DialogHeader>
             <LearnerTextarea
               value={reportReason}
               onChange={(event) => setReportReason(event.target.value)}
-              placeholder="Reason for reporting"
-              aria-label="Report reason"
+              placeholder={t("reportDialog.placeholder")}
+              aria-label={t("reportDialog.label")}
               rows={4}
               maxLength={2000}
               className="w-full resize-y"
@@ -2288,7 +2349,7 @@ export function LearnerCommunity({
                   setReportReason("");
                 }}
               >
-                Cancel
+                {tc("cancel")}
               </Button>
               <Button
                 type="button"
@@ -2296,7 +2357,7 @@ export function LearnerCommunity({
                 disabled={!reportReason.trim()}
                 onClick={() => void submitReport()}
               >
-                Submit report
+                {t("reportDialog.submit")}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -2309,9 +2370,11 @@ export function LearnerCommunity({
   return (
     <LearnerShell
       user={learner}
-      headerTitle={postId ? (spaceName ?? "Space") : (community?.name ?? "Community")}
+      headerTitle={
+        postId ? (spaceName ?? t("headerSpace")) : (community?.name ?? t("headerCommunity"))
+      }
       headerTitleHref={postId ? spaceFeedPath : undefined}
-      headerContext={postId ? (focusedPost?.title ?? "Discussion") : undefined}
+      headerContext={postId ? (focusedPost?.title ?? t("headerDiscussion")) : undefined}
     >
       {content}
     </LearnerShell>

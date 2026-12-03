@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   DEFAULT_LOGIN_OPTIONS,
+  ENGLISH_AUTH_TEXT,
   SignInRefusedError,
   isSsoRequired,
   loginErrorFromQuery,
@@ -56,5 +57,28 @@ describe("login errors", () => {
     expect(isSsoRequired(new SignInRefusedError("sso_required", "x"))).toBe(true);
     expect(isSsoRequired(new SignInRefusedError("sign_in_method_disabled", "x"))).toBe(false);
     expect(isSsoRequired(new Error("x"))).toBe(false);
+  });
+});
+
+describe("translated sign-in text", () => {
+  const text = {
+    ...ENGLISH_AUTH_TEXT,
+    signInWithProvider: (name: string) => `Iniciar sesión con ${name}`,
+    signInWithSso: "Iniciar sesión con SSO",
+    googleFailed: "Google falló",
+    ssoFailed: "SSO falló",
+  };
+
+  it("labels the SSO button in the given language", () => {
+    expect(ssoButtonLabel("Acme", text)).toBe("Iniciar sesión con Acme");
+    expect(ssoButtonLabel(null, text)).toBe("Iniciar sesión con SSO");
+    expect(resolveLoginOptions({ loginMethods: ["sso"] }, text).ssoLabel).toBe(
+      "Iniciar sesión con SSO",
+    );
+  });
+
+  it("maps the error query value in the given language", () => {
+    expect(loginErrorFromQuery("google", text)).toBe("Google falló");
+    expect(loginErrorFromQuery("sso", text)).toBe("SSO falló");
   });
 });

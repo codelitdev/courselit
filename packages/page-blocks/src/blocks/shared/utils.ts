@@ -4,6 +4,8 @@ import type {
   WidgetDefaultSettings,
 } from "@frontlit/page-builder/models";
 import type { TextEditorContent } from "@frontlit/text-editor";
+import { formatMoney } from "@courselit/api-contract/money";
+import { type BlocksText, englishBlocksText } from "../../i18n";
 import type {
   CourseLitHomeData,
   CourseLitHomeOffer,
@@ -46,23 +48,17 @@ export function descriptionContent(value: string): TextEditorContent | null {
   };
 }
 
-/** A plan's amount as money, without cents when it is a whole number. */
-export function planAmount(plan: CourseLitPlan) {
-  const amount = plan.amountMinor / 100;
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: plan.currency,
-    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
-  }).format(amount);
+/** A plan's amount as money in `locale`'s number format, without cents when
+ * it is a whole number. */
+export function planAmount(plan: CourseLitPlan, locale?: string) {
+  return formatMoney(plan.amountMinor, plan.currency, { compact: true, locale });
 }
 
+/** A plan's price with its terms, in English: for the Markdown agents read. */
 export function planPrice(plan: CourseLitPlan | undefined) {
   if (!plan) return null;
   if (plan.type === "free") return "Free";
-  const amount = new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: plan.currency,
-  }).format(plan.amountMinor / 100);
+  const amount = formatMoney(plan.amountMinor, plan.currency, { locale: "en" });
   if (plan.type === "subscription" && plan.billingInterval) {
     return `${amount} / ${plan.billingInterval}`;
   }
@@ -96,22 +92,25 @@ export function homeData(pageData: PageData): CourseLitHomeData | null {
   return value as CourseLitHomeData;
 }
 
-export function offerPriceLabel(offer: CourseLitHomeOffer): string {
-  if (!offer.priceMinor) return "Free";
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: offer.currency,
-  }).format(offer.priceMinor / 100);
+export function offerPriceLabel(
+  offer: CourseLitHomeOffer,
+  { t, locale }: BlocksText = englishBlocksText(),
+): string {
+  if (!offer.priceMinor) return t("free");
+  return formatMoney(offer.priceMinor, offer.currency, { locale });
 }
 
 export function offerHref(offer: CourseLitHomeOffer): string {
   return `/p/${encodeURIComponent(offer.slug || offer.id)}`;
 }
 
-export function offerKindLabel(offer: CourseLitHomeOffer): string {
+export function offerKindLabel(
+  offer: CourseLitHomeOffer,
+  { t }: BlocksText = englishBlocksText(),
+): string {
   return offer.kind === "course"
-    ? "Course"
+    ? t("course")
     : offer.kind === "community"
-      ? "Community"
-      : "Digital download";
+      ? t("community")
+      : t("digitalDownload");
 }

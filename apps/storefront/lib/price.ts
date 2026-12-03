@@ -1,19 +1,60 @@
 /**
  * Prices as learners see them across the storefront. Anything that costs
  * nothing reads "Free", never "$0.00".
+ *
+ * Pass `text` (from `usePriceText()` in client components, or
+ * `priceTextFor(translator)` on the server) to format in the school's
+ * language; without it the words are English and the number format is the
+ * runtime's.
  */
 
 import { formatMoney } from "@courselit/api-contract/money";
 
+/** The words and number format of prices, in one language. */
+export type PriceText = {
+  /** BCP 47 locale for the number format. */
+  locale?: string;
+  free: string;
+  perMonth: (price: string) => string;
+  perYear: (price: string) => string;
+  installments: (price: string, count: number) => string;
+};
+
+export const ENGLISH_PRICE_TEXT: PriceText = {
+  free: "Free",
+  perMonth: (price) => `${price} / month`,
+  perYear: (price) => `${price} / year`,
+  installments: (price, count) => `${price} × ${count}`,
+};
+
+type CommonTranslate = (
+  key: "common.free" | "common.pricePerMonth" | "common.pricePerYear" | "common.priceInstallments",
+  values?: Record<string, string | number>,
+) => string;
+
+/** Price text from a translator over all messages (server or client). */
+export function priceTextFor(locale: string, t: CommonTranslate): PriceText {
+  return {
+    locale,
+    free: t("common.free"),
+    perMonth: (price) => t("common.pricePerMonth", { price }),
+    perYear: (price) => t("common.pricePerYear", { price }),
+    installments: (price, count) => t("common.priceInstallments", { price, count }),
+  };
+}
+
 export function formatPrice(
   amountMinor: number,
   currency: string,
-  { wholeAmounts = false }: { wholeAmounts?: boolean } = {},
+  {
+    wholeAmounts = false,
+    text = ENGLISH_PRICE_TEXT,
+  }: { wholeAmounts?: boolean; text?: PriceText } = {},
 ): string {
-  if (amountMinor === 0) return "Free";
+  if (amountMinor === 0) return text.free;
   // `wholeAmounts` drops ".00" where a compact price reads better ("$20", not
   // "$20.00"), but keeps the cents of "$20.50".
-  return formatMoney(amountMinor, currency, { compact: wholeAmounts });
+  return formatMoney(amountMinor, currency, { compact: wholeAmounts, locale: text.locale });
 }
 
 export type PricedPlan = {
@@ -34,16 +75,16 @@ export function isFreePlan(plan: PricedPlan): boolean {
 /** A plan's price with its billing terms: "$20 / month", "$50 × 3" or "Free". */
 export function formatPlanPrice(
   plan: PricedPlan,
-  options?: { wholeAmounts?: boolean },
+  options: { wholeAmounts?: boolean; text?: PriceText } = {},
 ): string {
-  if (isFreePlan(plan)) return "Free";
+  const text = options.text ?? ENGLISH_PRICE_TEXT;
+  if (isFreePlan(plan)) return text.free;
   const price = formatPrice(plan.amountMinor, plan.currency, options);
   const kind = plan.type ?? plan.kind;
-  if (kind === "subscription" && plan.billingInterval) {
-    return `${price} / ${plan.billingInterval}`;
-  }
+  if (kind === "subscription" && plan.billingInterval === "month") return text.perMonth(price);
+  if (kind === "subscription" && plan.billingInterval === "year") return text.perYear(price);
   if ((kind === "emi" || kind === "installment") && plan.installmentCount) {
-    return `${price} × ${plan.installmentCount}`;
+    return text.installments(price, plan.installmentCount);
   }
   return price;
 }

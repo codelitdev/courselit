@@ -4,6 +4,7 @@ import { ThemeModeSwitcher } from "@frontlit/page-builder/components";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "use-intl";
 import {
   type CourseViewerProduct,
   CourseViewerSidebar,
@@ -36,6 +37,7 @@ export function LearnerShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const t = useTranslations("layout");
   const isLoginPage = pathname.startsWith("/login");
   const theme = useSchoolThemeStyle();
   const { mode, mounted, toggle } = useSchoolThemeMode();
@@ -58,7 +60,7 @@ export function LearnerShell({
       )}
       <SidebarInset>
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-          <SidebarTrigger className="-ml-1" />
+          <SidebarTrigger className="-ml-1" label={t("toggleSidebar")} />
           {headerTitle ? (
             <>
               <div className="h-5 w-px bg-border" aria-hidden="true" />
@@ -91,7 +93,7 @@ export function LearnerShell({
           <div className="ml-auto flex items-center gap-2">
             {previewToken ? (
               <LearnerBadge variant="secondary" className="w-fit">
-                Preview mode
+                {t("previewMode")}
               </LearnerBadge>
             ) : null}
             {user ? <LearnerNotificationsBell /> : null}
@@ -107,7 +109,7 @@ export function LearnerShell({
                 component="span"
                 className="text-sm font-medium text-muted-foreground hover:text-foreground"
               >
-                <a href="/dashboard">Back to feed</a>
+                <a href="/dashboard">{t("backToFeed")}</a>
               </LearnerText2>
             ) : null}
           </div>

@@ -13,6 +13,7 @@ import Link from "next/link";
 import { CourseLitBadge } from "@/components/courselit-badge";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
+import { useFormatter, useTranslations } from "use-intl";
 import { LearnerSchoolLogo } from "@/components/layout/learner-school-logo";
 import type { LearnerLesson } from "@/components/lesson-viewer";
 import { LearnerText2 } from "@/components/themed-page-builder";
@@ -117,24 +118,33 @@ function sectionAvailability(
   const availableAt = new Date(nextLesson.availableAt);
   if (Number.isNaN(availableAt.getTime()) || availableAt <= new Date()) return null;
   return section.dripType === "relative-date"
-    ? `${Math.max(1, Math.ceil((availableAt.getTime() - Date.now()) / 86_400_000))} days`
-    : availableAt.toLocaleDateString();
+    ? {
+        kind: "days" as const,
+        days: Math.max(1, Math.ceil((availableAt.getTime() - Date.now()) / 86_400_000)),
+      }
+    : { kind: "date" as const, date: availableAt };
 }
 
-function lessonStatusIcon(
-  lesson: LearnerLesson,
-  completedLessonIds: ReadonlySet<string>,
-  previewToken: string | null,
-  enrolled: boolean,
-) {
+function LessonStatusIcon({
+  lesson,
+  completedLessonIds,
+  previewToken,
+  enrolled,
+}: {
+  lesson: LearnerLesson;
+  completedLessonIds: ReadonlySet<string>;
+  previewToken: string | null;
+  enrolled: boolean;
+}) {
+  const t = useTranslations("course");
   if (previewToken) return null;
   if (isLessonLocked(lesson, previewToken, enrolled)) {
-    return <LockKeyhole aria-label="Locked" className="size-3.5" />;
+    return <LockKeyhole aria-label={t("sidebar.locked")} className="size-3.5" />;
   }
   return completedLessonIds.has(lesson.id) ? (
-    <CheckCircle2 aria-label="Completed" className="size-3.5 text-primary" />
+    <CheckCircle2 aria-label={t("sidebar.completed")} className="size-3.5 text-primary" />
   ) : (
-    <Circle aria-label="Not completed" className="size-3.5" />
+    <Circle aria-label={t("sidebar.notCompleted")} className="size-3.5" />
   );
 }
 
@@ -155,6 +165,8 @@ export function CourseViewerSidebar({
   homeHref?: string;
   entryPoint?: CourseViewerEntryPoint;
 }) {
+  const t = useTranslations("course");
+  const format = useFormatter();
   const theme = useSchoolThemeStyle();
   const logoRadius = theme.interactives?.card?.border?.radius ?? "rounded-md";
   const pathname = usePathname();
@@ -189,12 +201,12 @@ export function CourseViewerSidebar({
           <Link href={href}>
             <BookOpen className="size-3.5" />
             <LearnerText2 component="span">{lesson.title}</LearnerText2>
-            {lessonStatusIcon(
-              lesson,
-              completedLessonIds,
-              previewToken,
-              Boolean(product.enrolled),
-            )}
+            <LessonStatusIcon
+              lesson={lesson}
+              completedLessonIds={completedLessonIds}
+              previewToken={previewToken}
+              enrolled={Boolean(product.enrolled)}
+            />
           </Link>
         </SidebarMenuSubButton>
       </SidebarMenuSubItem>
@@ -221,7 +233,9 @@ export function CourseViewerSidebar({
                   className="flex shrink-0 items-center gap-1 text-muted-foreground"
                 >
                   <Clock3 className="size-3" />
-                  {availability}
+                  {availability.kind === "days"
+                    ? t("sidebar.availableInDays", { days: availability.days })
+                    : format.dateTime(availability.date, { dateStyle: "medium" })}
                 </LearnerText2>
               ) : null}
               <ChevronRight className="ml-auto size-4 shrink-0 transition-transform group-data-[state=open]/collapsible:rotate-90" />
@@ -268,7 +282,7 @@ export function CourseViewerSidebar({
           ? sectionItem(
               {
                 id: "unsectioned",
-                title: "Other lessons",
+                title: t("sidebar.otherLessons"),
                 position: Number.MAX_SAFE_INTEGER,
                 dripEnabled: false,
                 dripType: null,

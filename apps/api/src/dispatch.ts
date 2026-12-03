@@ -118,6 +118,7 @@ import {
   upsertProductCertificateTemplateBodySchema,
   verifySchoolHostBodySchema,
 } from "@courselit/api-contract";
+import { resolveLearnerLocale } from "@courselit/learner-i18n/locales";
 import { lessonContentFormat } from "@courselit/lesson-content";
 import { and, eq, isNull } from "drizzle-orm";
 import { getSchoolOverview } from "./activities.js";
@@ -940,6 +941,7 @@ export async function dispatch(
               verifiedCustomHost?.hostname ?? defaultStorefrontHost(school.subdomain),
             ),
             hasPublishedOffers: Boolean(publishedProduct || liveCommunity),
+            locale: resolveLearnerLocale(school.locale),
             hideFromSearch: school.hideFromSearch,
             blockAiTraining: school.blockAiTraining,
           });
@@ -2985,6 +2987,7 @@ export async function dispatch(
         {
           schoolId: context.tenantId!,
           actorId: context.principalId,
+          locale: parsed.data.locale,
           currency: parsed.data.currency,
           hideCourseLitBranding: parsed.data.hideCourseLitBranding,
           hideFromSearch: parsed.data.hideFromSearch,

@@ -1,19 +1,26 @@
 import { describe, expect, test } from "bun:test";
+import { createLearnerTranslator } from "@courselit/learner-i18n";
 import { lessonCompletionError, requestLessonCompletion } from "./lesson-completion";
 
 describe("lessonCompletionError", () => {
   test("explains each refusal", () => {
-    expect(lessonCompletionError(409, "need_to_pass")).toBe(
-      "Pass the quiz to complete this lesson.",
+    expect(lessonCompletionError(409, "need_to_pass")).toBe("needToPass");
+    expect(lessonCompletionError(409, "scorm_content_incomplete")).toBe("scormIncomplete");
+    expect(lessonCompletionError(401, null)).toBe("signIn");
+    expect(lessonCompletionError(403, null)).toBe("notYet");
+    expect(lessonCompletionError(500, null)).toBe("failed");
+  });
+
+  test("every refusal has a message in each language", () => {
+    for (const locale of ["en", "de"] as const) {
+      const { t } = createLearnerTranslator(locale);
+      for (const error of ["needToPass", "scormIncomplete", "signIn", "notYet", "failed"] as const) {
+        expect(t(`course.completionErrors.${error}`)).not.toContain("completionErrors");
+      }
+    }
+    expect(createLearnerTranslator("de").t("course.completionErrors.needToPass")).toBe(
+      "Bestehe das Quiz, um diese Lektion abzuschließen.",
     );
-    expect(lessonCompletionError(409, "scorm_content_incomplete")).toBe(
-      "Finish the SCORM activity to complete this lesson.",
-    );
-    expect(lessonCompletionError(401, null)).toBe("Sign in to complete this lesson.");
-    expect(lessonCompletionError(403, null)).toBe(
-      "This lesson can't be completed yet.",
-    );
-    expect(lessonCompletionError(500, null)).toBe("Unable to complete the lesson.");
   });
 });
 
@@ -49,7 +56,7 @@ describe("requestLessonCompletion", () => {
       {
         ok: false,
         status: 409,
-        message: "Pass the quiz to complete this lesson.",
+        error: "needToPass",
       },
     );
   });
@@ -62,7 +69,7 @@ describe("requestLessonCompletion", () => {
       {
         ok: false,
         status: 0,
-        message: "Unable to complete the lesson.",
+        error: "failed",
       },
     );
   });

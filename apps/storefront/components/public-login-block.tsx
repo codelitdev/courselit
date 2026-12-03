@@ -1,12 +1,16 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
+import { requestErrorFrom } from "@/lib/request-json";
 import { publicApiPath, useLegalPages, useSchoolId } from "@/components/school-context";
 import { safeRedirectPath } from "@courselit/api-contract/safe-redirect";
 import Link from "next/link";
 import { type FormEvent, useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 import { CourseLitLoadingIcon } from "@/components/course-lit-loader";
 import { LearnerNameStep } from "@/components/learner-name-step";
 import { ExternalLoginButton } from "@/components/auth/external-login-button";
+import { useAuthText } from "@/components/auth/use-auth-text";
 import {
   LearnerButton,
   LearnerInput,
@@ -49,6 +53,10 @@ export function PublicLoginBlock() {
   const theme = useSchoolThemeStyle();
   const schoolId = useSchoolId();
   const legalPages = useLegalPages();
+  const t = useTranslations("auth");
+  const tCommon = useTranslations("common");
+  const authText = useAuthText();
+  const errorText = useLearnerErrorMessage();
   const [otpStep, setOtpStep] = useState<OtpStep>("email");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -60,7 +68,10 @@ export function PublicLoginBlock() {
   });
   const [error, setError] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
-    return loginErrorFromQuery(new URLSearchParams(window.location.search).get("error"));
+    return loginErrorFromQuery(
+      new URLSearchParams(window.location.search).get("error"),
+      authText,
+    );
   });
   const [loading, setLoading] = useState(false);
   const [loginMethods, setLoginMethods] = useState(DEFAULT_LOGIN_OPTIONS);
@@ -99,23 +110,21 @@ export function PublicLoginBlock() {
     void fetch(publicApiPath(schoolId, "/login-methods"))
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data) setLoginMethods(resolveLoginOptions(data));
+        if (data) setLoginMethods(resolveLoginOptions(data, authText));
       })
       .catch(() => {});
-  }, [schoolId]);
+  }, [schoolId, authText]);
 
   async function requestOtp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     setLoading(true);
     try {
-      await requestEmailCode(email);
+      await requestEmailCode(email, authText);
       setOtpStep("otp");
     } catch (caught) {
       if (isSsoRequired(caught)) setSsoRequired(true);
-      setError(
-        caught instanceof Error ? caught.message : "Unable to send a sign-in code.",
-      );
+      setError(errorText(caught, t("sendCodeFailed")));
     } finally {
       setLoading(false);
     }
@@ -126,7 +135,7 @@ export function PublicLoginBlock() {
     setError(null);
     setLoading(true);
     try {
-      const { needsName } = await verifyEmailCode(email, otp);
+      const { needsName } = await verifyEmailCode(email, otp, authText);
       const meHeaders = learnerHeaders();
       if (identityLinkToken) meHeaders.set("x-learner-identity-link", identityLinkToken);
       const meRes = await fetch("/api/v1/learner/me", {
@@ -139,9 +148,7 @@ export function PublicLoginBlock() {
           debug?: unknown;
         } | null;
         console.error("GET /api/v1/learner/me failed:", errorBody);
-        throw new Error(
-          errorBody?.message || "Unable to establish your learner session.",
-        );
+        throw requestErrorFrom(meRes.status, errorBody);
       }
       clearLearnerIdentityLink();
       if (needsName) {
@@ -151,9 +158,7 @@ export function PublicLoginBlock() {
       }
       leaveAfterSignIn();
     } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : "Unable to verify the sign-in code.",
-      );
+      setError(errorText(caught, t("verifyCodeFailed")));
     } finally {
       setLoading(false);
     }
@@ -188,17 +193,12 @@ export function PublicLoginBlock() {
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 py-12">
       {otpStep === "name" ? null : (
         <LearnerText2>
-          {otpStep === "email"
-            ? "Enter your email to sign in or create an account"
-            : `Enter the six-digit code sent to ${email}.`}
+          {otpStep === "email" ? t("emailPrompt") : t("codePrompt", { email })}
         </LearnerText2>
       )}
 
       {identityLinkToken ? (
-        <LearnerText2>
-          Continue signing in to connect this learner account to your school admin
-          account.
-        </LearnerText2>
+        <LearnerText2>{t("identityLinkNotice")}</LearnerText2>
       ) : null}
 
       {otpStep === "name" ? (
@@ -207,7 +207,7 @@ export function PublicLoginBlock() {
         otpStep === "email" ? (
           <form onSubmit={requestOtp} className="flex flex-col gap-3">
             <LearnerLabel theme={theme} htmlFor="login-email" className="sr-only">
-              Email
+              {t("emailLabel")}
             </LearnerLabel>
             <LearnerInput
               theme={theme}
@@ -217,22 +217,22 @@ export function PublicLoginBlock() {
               autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="Enter your email"
+              placeholder={t("emailPlaceholder")}
               required
             />
             <LearnerButton
               type="submit"
               disabled={loading}
               className="w-full"
-              aria-label={loading ? "Sending" : "Get code"}
+              aria-label={loading ? t("sending") : t("getCode")}
             >
-              {loading ? <CourseLitLoadingIcon size={14} /> : "Get code"}
+              {loading ? <CourseLitLoadingIcon size={14} /> : t("getCode")}
             </LearnerButton>
           </form>
         ) : (
           <form onSubmit={verifyOtp} className="flex flex-col gap-3">
             <LearnerLabel theme={theme} htmlFor="login-code">
-              Code
+              {t("codeLabel")}
             </LearnerLabel>
             <LearnerInput
               theme={theme}
@@ -243,15 +243,15 @@ export function PublicLoginBlock() {
               maxLength={6}
               value={otp}
               onChange={(event) => setOtp(event.target.value.replace(/\D/g, ""))}
-              placeholder="Verification code"
+              placeholder={t("codePlaceholder")}
               required
             />
             <LearnerButton
               type="submit"
               disabled={loading || otp.length !== 6}
-              aria-label={loading ? "Verifying" : "Continue"}
+              aria-label={loading ? t("verifying") : tCommon("continue")}
             >
-              {loading ? <CourseLitLoadingIcon size={14} /> : "Continue"}
+              {loading ? <CourseLitLoadingIcon size={14} /> : tCommon("continue")}
             </LearnerButton>
             <LearnerButton
               type="button"
@@ -263,7 +263,7 @@ export function PublicLoginBlock() {
                 setError(null);
               }}
             >
-              Use a different email
+              {t("useDifferentEmail")}
             </LearnerButton>
           </form>
         )
@@ -276,7 +276,7 @@ export function PublicLoginBlock() {
             component="span"
             className="relative bg-background px-2 text-xs uppercase text-muted-foreground"
           >
-            or
+            {t("or")}
           </LearnerText2>
         </div>
       ) : null}
@@ -309,11 +309,13 @@ export function PublicLoginBlock() {
 
       {legalPages.terms ? (
         <LearnerText2 className="text-center text-xs text-muted-foreground">
-          By continuing, you agree to the{" "}
-          <Link href="/terms" className="underline">
-            Terms
-          </Link>
-          .
+          {t.rich("termsNotice", {
+            link: (chunks) => (
+              <Link href="/terms" className="underline">
+                {chunks}
+              </Link>
+            ),
+          })}
         </LearnerText2>
       ) : null}
     </div>

@@ -1,3 +1,4 @@
+import { type BlocksText, englishBlocksText } from "../../i18n";
 import type { CourseLitPlan } from "../shared/types";
 import { planAmount } from "../shared/utils";
 
@@ -32,85 +33,91 @@ export function buyOptions(
   return { options, initial };
 }
 
-/** Wording for one way to buy. Button captions match main: "Buy now" and
- * "Get for free". */
+/** Wording for one way to buy, in the language of `text` (English by
+ * default). Button captions match main: "Buy now" and "Get for free". */
 export function buyOptionCopy(
   { plan, source }: BuyOption,
   { leadMagnet }: { leadMagnet: boolean },
+  text: BlocksText = englishBlocksText(),
 ): BuyOptionCopy {
-  const price = planAmount(plan);
+  const { t } = text;
+  const price = planAmount(plan, text.locale);
   if (source === "community") {
     const free = plan.type === "free";
     return {
-      price: free ? "Free" : price,
-      unit: unitFor(plan),
+      price: free ? t("free") : price,
+      unit: unitFor(plan, text),
       detail:
         plan.description ||
         (plan.includesAllProducts
-          ? "Comes with the community and every product"
-          : "Comes with the community"),
-      cta: "Join community",
-      finePrint: free ? "Free to join" : `${paymentTerms(plan, price)} · Secure checkout`,
+          ? t("comesWithCommunityAndEveryProduct")
+          : t("comesWithCommunity")),
+      cta: t("joinCommunity"),
+      finePrint: free ? t("freeToJoin") : paymentTerms(plan, price, text),
     };
   }
   switch (plan.type) {
     case "free":
       return leadMagnet
         ? {
-            price: "Free",
+            price: t("free"),
             unit: "",
-            detail: plan.description || "We email it to you",
-            cta: "Get for free",
-            finePrint: "No card needed. We send it to your inbox.",
+            detail: plan.description || t("weEmailItToYou"),
+            cta: t("getForFree"),
+            finePrint: t("leadMagnetFinePrint"),
           }
         : {
-            price: "Free",
+            price: t("free"),
             unit: "",
-            detail: plan.description || "Full access, no card needed",
-            cta: "Get for free",
-            finePrint: "No card needed",
+            detail: plan.description || t("fullAccessNoCard"),
+            cta: t("getForFree"),
+            finePrint: t("noCardNeeded"),
           };
     case "onetime":
       return {
         price,
         unit: "",
-        detail: plan.description || "Pay once, yours to keep",
-        cta: "Buy now",
-        finePrint: `${paymentTerms(plan, price)} · Secure checkout`,
+        detail: plan.description || t("payOnceYoursToKeep"),
+        cta: t("buyNow"),
+        finePrint: paymentTerms(plan, price, text),
       };
     case "emi":
       return {
         price,
-        unit: unitFor(plan),
-        detail: plan.description || "Spread the cost over monthly payments",
-        cta: "Buy now",
-        finePrint: `${paymentTerms(plan, price)} · Secure checkout`,
+        unit: unitFor(plan, text),
+        detail: plan.description || t("spreadTheCost"),
+        cta: t("buyNow"),
+        finePrint: paymentTerms(plan, price, text),
       };
     default:
       return {
         price,
-        unit: unitFor(plan),
-        detail: plan.description || "Cancel any time",
-        cta: "Buy now",
-        finePrint: `${paymentTerms(plan, price)} · Secure checkout`,
+        unit: unitFor(plan, text),
+        detail: plan.description || t("cancelAnyTime"),
+        cta: t("buyNow"),
+        finePrint: paymentTerms(plan, price, text),
       };
   }
 }
 
-function unitFor(plan: CourseLitPlan) {
+function unitFor(plan: CourseLitPlan, { t }: BlocksText) {
   if (plan.type === "subscription") {
-    return plan.billingInterval === "year" ? "/ year" : "/ month";
+    return plan.billingInterval === "year" ? t("unitPerYear") : t("unitPerMonth");
   }
-  if (plan.type === "emi") return `× ${plan.installmentCount ?? 0}`;
+  if (plan.type === "emi") return t("unitInstallments", { count: plan.installmentCount ?? 0 });
   return "";
 }
 
-function paymentTerms(plan: CourseLitPlan, price: string) {
+/** What the plan charges, with the secure-checkout note, as one sentence. */
+function paymentTerms(plan: CourseLitPlan, price: string, { t }: BlocksText) {
   if (plan.type === "subscription") {
-    return `${price} a ${plan.billingInterval === "year" ? "year" : "month"} until you cancel`;
+    return t("subscriptionTermsSecure", {
+      price,
+      interval: plan.billingInterval === "year" ? "year" : "month",
+    });
   }
   if (plan.type === "emi") {
-    return `${plan.installmentCount ?? 0} monthly payments of ${price}`;
+    return t("installmentTermsSecure", { price, count: plan.installmentCount ?? 0 });
   }
-  return `One payment of ${price}`;
+  return t("oneTimeTermsSecure", { price });
 }

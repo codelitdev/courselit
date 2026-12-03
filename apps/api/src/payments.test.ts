@@ -16,6 +16,7 @@ const checkoutInput: PaymentCheckoutInput = {
   product: { id: "prd_test", title: "Test course" },
   customer: { email: "learner@example.com", name: "Test Learner" },
   currency: "USD",
+  locale: "de",
   returnUrl: "http://localhost:3001/checkout?session=chk_test",
   metadata: {
     courselit_checkout_id: "chk_test",
@@ -53,6 +54,7 @@ describe.serial("school payment providers", () => {
       });
       const body = new URLSearchParams(String(request?.body));
       expect(body.get("mode")).toBe("payment");
+      expect(body.get("locale")).toBe("de");
       expect(body.get("line_items[0][price_data][unit_amount]")).toBe("2500");
       expect(body.get("metadata[courselit_checkout_id]")).toBe("chk_test");
 

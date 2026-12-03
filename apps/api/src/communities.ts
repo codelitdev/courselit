@@ -1,3 +1,4 @@
+import { schoolLearnerTranslator } from "./learner-translator.js";
 import {
   type Clock,
   createPlatformError,
@@ -3099,13 +3100,14 @@ export async function updateMembership(
     existing.schoolAccountId &&
     rows[0]?.communityPublicId
   ) {
+    const { t } = await schoolLearnerTranslator(db, school.schoolId);
     await createLearnerNotification(
       db,
       { schoolId: school.schoolId, schoolAccountId: existing.schoolAccountId },
       {
         type: "community_membership_granted",
-        title: "Community membership approved",
-        body: "Your request to join the community was approved.",
+        title: t("emails.learnerNotifications.membershipApprovedTitle"),
+        body: t("emails.learnerNotifications.membershipApprovedBody"),
         href: "/dashboard",
       },
       clock,
@@ -3595,6 +3597,7 @@ export async function createPost(
       ),
     );
   const learnerPostUrl = await learnerPostHref(db, school.schoolId, row.publicId);
+  const { t } = await schoolLearnerTranslator(db, school.schoolId);
   await Promise.all(
     activeMembers
       .map((member) => member.schoolAccountId)
@@ -3606,8 +3609,10 @@ export async function createPost(
           { schoolId: school.schoolId, schoolAccountId },
           {
             type: "community_post_created",
-            title: "New space post",
-            body: `Someone posted in “${community.name}”.`,
+            title: t("emails.learnerNotifications.newSpacePostTitle"),
+            body: t("emails.learnerNotifications.newSpacePostBody", {
+              space: community.name,
+            }),
             href: learnerPostUrl,
           },
           clock,
@@ -4150,6 +4155,7 @@ export async function createComment(
     post.publicId,
     `#${encodeURIComponent(row.publicId)}`,
   );
+  const { t } = await schoolLearnerTranslator(db, school.schoolId);
   await Promise.all(
     [...recipients].map((schoolAccountId) =>
       createLearnerNotification(
@@ -4157,10 +4163,12 @@ export async function createComment(
         { schoolId: school.schoolId, schoolAccountId },
         {
           type: parentCommentId ? "community_reply" : "community_comment",
-          title: parentCommentId ? "New reply" : "New comment",
+          title: parentCommentId
+            ? t("emails.learnerNotifications.newReplyTitle")
+            : t("emails.learnerNotifications.newCommentTitle"),
           body: parentCommentId
-            ? `Someone replied to “${post.title}”.`
-            : `Someone commented on “${post.title}”.`,
+            ? t("emails.learnerNotifications.newReplyBody", { post: post.title })
+            : t("emails.learnerNotifications.newCommentBody", { post: post.title }),
           href: learnerPostUrl,
         },
         clock,
@@ -4457,12 +4465,7 @@ export async function toggleReaction(
         : input.entityType === "reply"
           ? "community_reply_liked"
           : "community_comment_liked";
-    const contentLabel =
-      input.entityType === "post"
-        ? "post"
-        : input.entityType === "reply"
-          ? "reply"
-          : "comment";
+    const { t } = await schoolLearnerTranslator(db, school.schoolId);
     const learnerPostUrl = entity.postPublicId
       ? await learnerPostHref(
           db,
@@ -4478,8 +4481,8 @@ export async function toggleReaction(
       { schoolId: school.schoolId, schoolAccountId: entity.authorId },
       {
         type: notificationType,
-        title: "New space reaction",
-        body: `Someone reacted to your community ${contentLabel}.`,
+        title: t("emails.learnerNotifications.newReactionTitle"),
+        body: t("emails.learnerNotifications.newReactionBody", { kind: input.entityType }),
         href: learnerPostUrl,
       },
       clock,
