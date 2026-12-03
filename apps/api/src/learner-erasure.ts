@@ -501,6 +501,21 @@ async function scrubSchoolRecords(
         sql`lower(${schema.invitations.normalizedEmail}) = lower(${input.email})`,
       ),
     );
+  // Throttling records hold the learner's email (sign-in codes, keyed by the
+  // requesting IP address) or their account id (uploads). They only matter
+  // for a short window, so they go rather than being rewritten.
+  await tx
+    .delete(schema.rateLimitEvents)
+    .where(
+      and(
+        eq(schema.rateLimitEvents.schoolId, input.schoolId),
+        or(
+          sql`lower(${schema.rateLimitEvents.subjectId}) = lower(${input.email})`,
+          eq(schema.rateLimitEvents.subjectId, input.accountId),
+          eq(schema.rateLimitEvents.userId, input.accountId),
+        ),
+      ),
+    );
   // Sign-in security events keep their action and time; the learner's email
   // and any other detail in them go.
   await tx.execute(sql`

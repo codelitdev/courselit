@@ -69,7 +69,7 @@ Removal happens in two stages.
 - **Their learning records.** Memberships, lesson progress, quiz results, certificates, download links, notifications and notification settings.
 - **Their community activity.** Their reactions are deleted. Their comments are deleted. If other people replied to a comment, it stays as the placeholder "This comment was deleted" so the replies keep their context. A post nobody else commented on is deleted. If others commented on the post, the thread stays, with the title **Deleted post**, the text "This post was deleted" and no attachments.
 - **Their uploads.** The files they uploaded, such as their profile photo and community attachments, are deleted from storage. Files you uploaded yourself are never touched.
-- **Emails and records about them.** Queued and sent emails to them, their sign-in codes and any pending team invitation to their address are deleted. Their name or email address is removed from your notifications, such as a sale alert, from queued staff emails and from the stored payment provider webhooks.
+- **Emails and records about them.** Queued and sent emails to them, their sign-in codes, the records used to limit how often they can request codes or upload files, and any pending team invitation to their address are deleted. Their name or email address is removed from your notifications, such as a sale alert, from queued staff emails and from the stored payment provider webhooks.
 - **Their activity history.** Entries such as sign-ups and enrolments stay as anonymous counts, so your overview figures do not change, but they no longer say who did what.
 
 ## What is kept

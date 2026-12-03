@@ -972,6 +972,35 @@ describe.serial("other traces of an erased learner", () => {
       expiresAt: new Date("2030-01-01T00:00:00.000Z"),
       createdAt: now,
     });
+    await runtime.db.insert(schema.rateLimitEvents).values([
+      {
+        id: uuidv7(clock),
+        schoolId: world.schoolA.id,
+        userId: "203.0.113.7",
+        scope: "triggered_mail",
+        action: "sign_in_code",
+        subjectId: email,
+        createdAt: now,
+      },
+      {
+        id: uuidv7(clock),
+        schoolId: world.schoolA.id,
+        userId: learner.accountId,
+        scope: "learner_upload",
+        action: "authorize",
+        subjectId: learner.accountId,
+        createdAt: now,
+      },
+      {
+        id: uuidv7(clock),
+        schoolId: world.schoolA.id,
+        userId: "203.0.113.8",
+        scope: "triggered_mail",
+        action: "sign_in_code",
+        subjectId: "someone-else@example.com",
+        createdAt: now,
+      },
+    ]);
     await runtime.db.insert(schema.invitations).values({
       id: uuidv7(clock),
       publicId: createPublicId("inv", clock),
@@ -1040,6 +1069,11 @@ describe.serial("other traces of an erased learner", () => {
         .from(schema.invitations)
         .where(eq(schema.invitations.email, email)),
     ).toHaveLength(0);
+
+    const rateLimits = await runtime.db.select().from(schema.rateLimitEvents);
+    expect(textOf(rateLimits)).not.toContain(email);
+    expect(textOf(rateLimits)).not.toContain(learner.accountId);
+    expect(textOf(rateLimits)).toContain("someone-else@example.com");
   }, 60_000);
 
   it("leaves no row with the learner's email or name in the database", async () => {
