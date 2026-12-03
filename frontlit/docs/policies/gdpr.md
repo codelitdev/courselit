@@ -47,9 +47,9 @@ Your payment provider, such as Stripe, Razorpay or Lemon Squeezy, processes paym
 
 ## Handling learners' requests
 
-Learners can ask you to see, correct or delete their data. You answer these requests; we give you the tools.
+Learners can ask you for a copy of their data, or to correct or delete it. You answer these requests; we give you the tools.
 
-- **See and take a copy:** learners can download everything your school holds about them from **Your data** in their account, as a zip with a JSON file and a spreadsheet for each list. You can export the same file from their contact page. See [Export a learner's data](/docs/learners/export-learner-data).
+- **See a copy or take it elsewhere:** learners can download everything CourseLit holds about them from **Your data** in their account, as a zip with a JSON file and a spreadsheet for each list. You can export the same file from their contact page. See [Export a learner's data](/docs/learners/export-learner-data).
 - **Correct:** learners can edit their own profile, and you can correct the rest. See [Correct a learner's data](/docs/learners/correct-learner-data).
 - **Delete:** learners can ask for deletion from **Your data** in their account, and you're notified. Removing a contact erases their personal data from CourseLit and from email, and keeps their payment records without personal data for tax purposes. See [Delete a learner](/docs/learners/delete-learner).
 - **Stop marketing email:** every marketing email has an unsubscribe link, and you can unsubscribe a contact yourself. See [Contacts and learners](/docs/learners/manage-learners).
@@ -74,7 +74,7 @@ Data is encrypted in transit and at rest, each school's data is kept separate, a
 
 ## Related pages
 
-- [Delete a learner](/docs/learners/delete-learner)
 - [Export a learner's data](/docs/learners/export-learner-data)
+- [Delete a learner](/docs/learners/delete-learner)
 - [Correct a learner's data](/docs/learners/correct-learner-data)
 - [Acceptable use policy](/docs/policies/acceptable-use-policy)
