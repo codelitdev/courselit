@@ -51,6 +51,7 @@ type Contact = {
   createdAt: string;
   updatedAt: string;
   lastActiveAt: string | null;
+  deletionRequestedAt: string | null;
   marketing: {
     subscribed: boolean;
     tags: string[];
@@ -532,6 +533,22 @@ export function ContactEditor({
                 </Button>
               </div>
             </form>
+
+            {contact.deletionRequestedAt ? (
+              <Card className="border-destructive/40" role="status">
+                <CardHeader>
+                  <CardTitle>Deletion requested</CardTitle>
+                  <CardDescription>
+                    This contact asked from their account, on{" "}
+                    {new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(
+                      new Date(contact.deletionRequestedAt),
+                    )}
+                    , for their account and personal data to be deleted. Export their
+                    data first if they asked for a copy, then remove the contact below.
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            ) : null}
 
             {canExportContacts ? (
               <Card>
