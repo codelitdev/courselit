@@ -121,6 +121,7 @@ const EXPORTABLE_ACTIVITY_METADATA = [
   "emoji",
   "amountMinor",
   "currency",
+  "certificateId",
 ];
 
 type Collector = {
