@@ -13,8 +13,8 @@ import {
 } from "@courselit/api-contract";
 
 describe("team permissions catalog and algebra", () => {
-  it("contains exactly 33 stable permissions and no school:admin", () => {
-    expect(COURSELIT_PERMISSIONS).toHaveLength(33);
+  it("contains exactly 34 stable permissions and no school:admin", () => {
+    expect(COURSELIT_PERMISSIONS).toHaveLength(34);
     expect((COURSELIT_PERMISSIONS as readonly string[]).includes("school:admin")).toBe(false);
     expect(OWNER_PERMISSIONS).toEqual([...COURSELIT_PERMISSIONS]);
   });
@@ -47,6 +47,10 @@ describe("team permissions catalog and algebra", () => {
     expect(effectiveMail).toContain("mails:send");
     expect(effectiveMail).toContain("mails:write");
     expect(effectiveMail).toContain("mails:read");
+
+    // contacts:export -> contacts:read, and nothing else: it is not a write right
+    const effectiveExport = computeEffectiveCourseLitPermissions(["contacts:export"]);
+    expect(effectiveExport).toEqual(["contacts:read", "contacts:export"]);
 
     // communities:moderate -> communities:write -> communities:read
     const effectiveComm = computeEffectiveCourseLitPermissions(["communities:moderate"]);
@@ -83,6 +87,12 @@ describe("team permissions catalog and algebra", () => {
     expect(marketing).toContain("mails:send");
     expect(marketing).toContain("contacts:write");
     expect(marketing).not.toContain("products:delete");
+
+    // Exporting a learner's data is only for full access, never a preset's default.
+    for (const preset of ["content_manager", "community_manager", "support", "marketing", "read_only"] as const) {
+      expect(expandCourseLitPermissionPreset(preset)).not.toContain("contacts:export");
+    }
+    expect(fullAccess).toContain("contacts:export");
 
     const readOnly = expandCourseLitPermissionPreset("read_only");
     for (const perm of readOnly) {

@@ -8,6 +8,8 @@ import {
   type AddSequenceEmailInput,
   type Contact,
   type CreateContactInput,
+  type ContactDelivery,
+  type ContactEvent,
   type CreatedTeamKey,
   type CreateSegmentInput,
   type CreateSequenceInput,
@@ -101,6 +103,8 @@ export type SendLitUpdateSequenceInput = UpdateSequenceInput;
 export type SendLitUpdateSequenceEmailInput = UpdateSequenceEmailInput;
 export type SendLitProvisionTeamResult = ProvisionTeamResponse;
 export type SendLitContact = Contact;
+export type SendLitContactDelivery = ContactDelivery;
+export type SendLitContactEvent = ContactEvent;
 export type SendLitSegmentFilter = CreateSegmentInput["filter"];
 export type SendLitFilterCondition = SendLitSegmentFilter["filters"][number];
 export type SendLitSegment = Segment;
@@ -339,6 +343,25 @@ export async function updateSendLitContact(
   options: SendLitClientOptions = {},
 ): Promise<SendLitContact> {
   return team(teamApiKey, options, (s) => s.contacts.update(contactId, input));
+}
+
+/** Broadcast and sequence emails sent to one contact, newest first. */
+export async function listSendLitContactDeliveries(
+  teamApiKey: string,
+  contactId: string,
+  options: SendLitClientOptions = {},
+): Promise<SendLitContactDelivery[]> {
+  return team(teamApiKey, options, (s) => s.contacts.deliveries(contactId));
+}
+
+/** Custom events received for one contact, newest first (one page). */
+export async function listSendLitContactEvents(
+  teamApiKey: string,
+  contactId: string,
+  query: { page?: number; limit?: number } = {},
+  options: SendLitClientOptions = {},
+): Promise<{ items: SendLitContactEvent[]; total?: number }> {
+  return team(teamApiKey, options, (s) => s.contacts.events(contactId, query));
 }
 
 export async function deleteSendLitContact(

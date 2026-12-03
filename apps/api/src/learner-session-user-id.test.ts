@@ -26,6 +26,8 @@ const ALLOWED_READS: Record<string, number> = {
   "learner-sso.ts": 1,
   // erasing a learner: finds the login to delete once no school account uses it
   "learner-erasure.ts": 2,
+  // exporting a learner: lists the sign-in methods linked to their login
+  "learner-data-export.ts": 1,
   // creating a Better Auth session, not reading a learner session
   "auth/options.ts": 1,
 };

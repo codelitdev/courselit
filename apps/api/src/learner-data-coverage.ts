@@ -1,0 +1,127 @@
+/**
+ * Which table that is keyed by a learner (their school account, their
+ * membership, their login or their email) is in the data export, and which is
+ * left out and why. `learner-erasure.ts` removes or detaches the same data, so
+ * a table that erasure touches must appear here: a test compares both against
+ * the schema and the erasure code, and fails for a table in neither list.
+ *
+ * `section` names the export lists (or `profile`) that carry the table's data.
+ */
+export type LearnerDataCoverage =
+  | { section: string | readonly string[] }
+  | { excluded: string };
+
+const STAFF_CONTENT =
+  "School content. Its created_by column credits the staff user who wrote it; it is not data about a learner.";
+const SECRET =
+  "Holds secrets or one-time credentials (digests, tokens); never exported.";
+const PLATFORM_LOGIN =
+  "Platform sign-in state of a team member (OAuth grants and the like), not school learner data.";
+
+export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>> = {
+  // Identity and profile
+  school_accounts: { section: "profile" },
+  user: { section: "profile" },
+  account: { section: "loginMethods" },
+  memberships: { section: "teamRole" },
+  school_sessions: { section: "signInSessions" },
+  school_sso_identities: { section: "ssoIdentities" },
+  school_sso_events: { section: "ssoSignInEvents" },
+  invitations: { section: "teamInvitations" },
+
+  // Access
+  learner_memberships: { section: "memberships" },
+
+  // Purchases
+  storefront_checkout_attempts: { section: "orders" },
+  storefront_checkout_sessions: { section: "checkoutSessions" },
+  storefront_payments: { section: ["payments", "refunds"] },
+  storefront_invoices: { section: "invoices" },
+  storefront_subscriptions: { section: "subscriptions" },
+  community_checkout_attempts: { section: "orders" },
+  community_payments: { section: ["payments", "refunds"] },
+  community_invoices: { section: "invoices" },
+  community_subscriptions: { section: "subscriptions" },
+
+  // Learning
+  lesson_progress: { section: "lessonProgress" },
+  scorm_runtime_states: { section: "scorm" },
+  lesson_evaluations: { section: "quizResults" },
+  certificates: { section: "certificates" },
+  download_links: { section: "downloads" },
+  section_drip_email_deliveries: { section: "dripEmails" },
+
+  // Community
+  community_posts: { section: "communityPosts" },
+  community_comments: { section: "communityComments" },
+  community_reactions: { section: "communityReactions" },
+  community_reports: { section: "communityReports" },
+  community_post_subscribers: { section: "communityPostSubscriptions" },
+  space_followers: { section: "spaceFollows" },
+
+  // Notifications, uploads, mail, activity
+  notifications: { section: "notifications" },
+  learner_notification_preferences: { section: "notificationPreferences" },
+  staff_notification_preferences: { section: "teamNotificationPreferences" },
+  media: { section: "uploads" },
+  blog_posts: { section: "blogPosts" },
+  activities: { section: "activity" },
+  integration_outbox_jobs: { section: "emails" },
+
+  // Left out
+  media_references: {
+    excluded:
+      "Links an upload to the post or page that uses it. It holds ids only, and the upload and the post are exported.",
+  },
+  media_upload_reservations: {
+    excluded:
+      "A short-lived hold on upload quota (a byte count and an expiry). No file and no personal data.",
+  },
+  rate_limit_events: {
+    excluded:
+      "Throttling counters for sign-in codes and uploads, kept for minutes. Keyed by email or account id, with no content.",
+  },
+  audit_events: {
+    excluded:
+      "The school's security log. It holds the opaque contact id and the id of the staff user, nothing readable about the learner.",
+  },
+  platform_audit_events: {
+    excluded: "What platform staff did; not tied to a learner.",
+  },
+  api_keys: {
+    excluded:
+      "Credentials owned by the school; the creator column is attribution only. Never exported, because of the key digests.",
+  },
+  school_auth_tickets: { excluded: SECRET },
+  school_login_codes: { excluded: SECRET },
+  session: { excluded: SECRET },
+  verification: { excluded: SECRET },
+  storefront_webhook_events: {
+    excluded:
+      "Raw copies of the payment provider's notifications, kept only to drop duplicate deliveries. They repeat what orders, payments, invoices and subscriptions already export and can hold provider internals.",
+  },
+  payment_notifications: {
+    excluded:
+      "Opaque payment ids that stop a receipt being sent twice. No personal data.",
+  },
+  school_sso_requests: {
+    excluded:
+      "State of an administrator's test sign-in to a single sign-on connection. Short-lived, with no learner data.",
+  },
+  sso_shadow_users: { excluded: PLATFORM_LOGIN },
+  oauth_access_token: { excluded: PLATFORM_LOGIN },
+  oauth_refresh_token: { excluded: PLATFORM_LOGIN },
+  oauth_consent: { excluded: PLATFORM_LOGIN },
+  oauth_client: { excluded: PLATFORM_LOGIN },
+  selected_schools: { excluded: PLATFORM_LOGIN },
+  school_trials: {
+    excluded: "A school owner's trial record on the platform, not learner data.",
+  },
+  products: { excluded: STAFF_CONTENT },
+  product_sections: { excluded: STAFF_CONTENT },
+  communities: { excluded: STAFF_CONTENT },
+  certificate_templates: { excluded: STAFF_CONTENT },
+  storefront_plans: { excluded: STAFF_CONTENT },
+  preview_grants: { excluded: SECRET },
+  section_drip_emails: { excluded: STAFF_CONTENT },
+};

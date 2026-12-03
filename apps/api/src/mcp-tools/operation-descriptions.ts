@@ -88,6 +88,8 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Renames a tag on every contact and in the segments, sequences and signup forms that use it. Renaming to an existing tag merges the two. Confirm with the user first.",
   deleteContactTag:
     "Removes a tag from every contact. Segments, sequences and signup forms that name it are left untouched. Check get_contact_tag_references first and confirm with the user first.",
+  exportContactData:
+    "Exports everything the school holds about one contact (contactId, from list_contacts), to answer a data access request: profile, memberships, purchases, progress, quiz results, certificates, community content, notification settings, uploads and email history. The result carries personal data and is recorded in the audit log. Use format json (the default); zip is for the download button. Confirm with the user first.",
   grantLearnerMembership:
     "Gives a contact access to a product or community without a payment. Confirm with the user first.",
 
