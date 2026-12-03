@@ -458,7 +458,7 @@ import { schoolHasFeature, schoolPlanFeatureList } from "./plan-features.js";
 import { listAuditEvents } from "./audit-log.js";
 import { lessonBlockAvailability } from "./lesson-pages.js";
 import { lessonType, scormPlanError } from "./scorm-plan.js";
-import { learnerMayUploadCommunityMedia, storageGate } from "./storage.js";
+import { learnerMayUploadCommunityMedia, maxUploadBytes, storageGate } from "./storage.js";
 import { schoolUsage } from "./usage.js";
 import { type InviteKind, inviteLimitError, recordInvite } from "./invite-limits.js";
 import {
@@ -3041,17 +3041,17 @@ export async function dispatch(
     }
 
     if (request.method === "GET" && path === "/v1/school/plan-features") {
-      return {
-        status: 200,
-        body: {
-          features: await schoolPlanFeatureList(
-            deps.billing.billing,
-            context.tenantId!,
-            deps.db,
-            deps.clock.now(),
-          ),
-        },
-      };
+      const [features, maxUpload] = await Promise.all([
+        schoolPlanFeatureList(
+          deps.billing.billing,
+          context.tenantId!,
+          deps.db,
+          deps.clock.now(),
+        ),
+        maxUploadBytes(storageDeps(deps), context.tenantId!),
+      ]);
+      // Unreadable billing reads as no limit here; the upload itself is still refused.
+      return { status: 200, body: { features, maxUploadBytes: maxUpload ?? null } };
     }
     if (request.method === "GET" && path === "/v1/school/audit-events") {
       const parsed = auditEventListQuerySchema.safeParse({

@@ -324,11 +324,6 @@ export default function CoursePage() {
         ) : null}
         <PageCard>
           <PageCardContent className="grid gap-5">
-            {previewToken ? (
-              <LearnerText2 className="text-muted-foreground">
-                {t("overview.previewMode")}
-              </LearnerText2>
-            ) : null}
             {!previewToken ? (
               <>
                 {product?.kind === "download" && me && product.enrolled ? (

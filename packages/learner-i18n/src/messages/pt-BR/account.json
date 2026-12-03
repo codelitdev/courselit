@@ -38,12 +38,7 @@
     "newsletter": "Newsletter e e-mails de marketing",
     "newsletterNote": "Códigos de acesso e recibos continuam chegando normalmente.",
     "emailNameRequired": "Informe seu nome antes de alterar suas preferências de e-mail.",
-    "emailUpdateError": "Não foi possível atualizar suas preferências de e-mail.",
-    "sessionEyebrow": "Sessão",
-    "sessionTitle": "Fique no controle",
-    "sessionBody": "Saia desta sessão quando terminar.",
-    "signingOut": "Saindo…",
-    "logOut": "Sair"
+    "emailUpdateError": "Não foi possível atualizar suas preferências de e-mail."
   },
   "profilePhotoUpload": {
     "tooLarge": "Escolha uma foto com menos de {size} MB.",

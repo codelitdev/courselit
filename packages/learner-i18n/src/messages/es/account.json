@@ -38,12 +38,7 @@
     "newsletter": "Boletín y correos de marketing",
     "newsletterNote": "Los códigos de inicio de sesión y los recibos te llegan igualmente.",
     "emailNameRequired": "Escribe tu nombre antes de cambiar tus preferencias de correo.",
-    "emailUpdateError": "No se pudieron actualizar tus preferencias de correo.",
-    "sessionEyebrow": "Sesión",
-    "sessionTitle": "Mantén el control",
-    "sessionBody": "Cierra esta sesión de estudiante cuando termines.",
-    "signingOut": "Cerrando sesión…",
-    "logOut": "Cerrar sesión"
+    "emailUpdateError": "No se pudieron actualizar tus preferencias de correo."
   },
   "profilePhotoUpload": {
     "tooLarge": "Elige una foto de menos de {size} MB.",

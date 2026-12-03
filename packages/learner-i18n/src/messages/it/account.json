@@ -38,12 +38,7 @@
     "newsletter": "Newsletter ed email di marketing",
     "newsletterNote": "I codici di accesso e le ricevute arrivano comunque.",
     "emailNameRequired": "Inserisci il tuo nome prima di cambiare le preferenze email.",
-    "emailUpdateError": "Impossibile aggiornare le tue preferenze email.",
-    "sessionEyebrow": "Sessione",
-    "sessionTitle": "Mantieni il controllo",
-    "sessionBody": "Esci da questa sessione quando hai finito.",
-    "signingOut": "Disconnessione…",
-    "logOut": "Esci"
+    "emailUpdateError": "Impossibile aggiornare le tue preferenze email."
   },
   "profilePhotoUpload": {
     "tooLarge": "Scegli una foto più piccola di {size} MB.",

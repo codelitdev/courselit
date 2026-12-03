@@ -38,12 +38,7 @@
     "newsletter": "Newsletter and marketing emails",
     "newsletterNote": "Sign-in codes and receipts arrive either way.",
     "emailNameRequired": "Enter your name before changing email preferences.",
-    "emailUpdateError": "Unable to update your email preferences.",
-    "sessionEyebrow": "Session",
-    "sessionTitle": "Stay in control",
-    "sessionBody": "Sign out of this learner session when you are finished.",
-    "signingOut": "Signing out…",
-    "logOut": "Log out"
+    "emailUpdateError": "Unable to update your email preferences."
   },
   "profilePhotoUpload": {
     "tooLarge": "Choose a photo under {size} MB.",

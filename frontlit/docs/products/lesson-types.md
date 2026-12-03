@@ -74,7 +74,6 @@ The settings icon at the right of the top bar opens **Lesson settings**:
 
 - **Section**: move the lesson to another section.
 - **Free preview**: let visitors open the lesson from the sales page. See [Free preview lessons](/docs/products/free-preview-lessons).
-- **Visibility**: whether learners can see the lesson.
 - **Delete lesson**: delete it for good.
 
 ## Saving, drafts and publishing

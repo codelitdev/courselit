@@ -108,19 +108,32 @@ const staffRefusal = () =>
     safeDetails: { reason: "plan_limit_reached", limit: "storage_bytes" },
   });
 
+/** Staff see the plan's largest upload: the uploader shows it anyway. */
+const staffFileRefusal = (allowed: number) =>
+  createPlatformError("forbidden", {
+    safeDetails: { reason: "plan_limit_reached", limit: "max_upload_bytes", allowed },
+  });
+
 /**
- * Whether `bytes` more fit. Staff are held to the plan's `storage_bytes`;
- * learners also to their own budget, to 25% of the school's storage for all
- * learners together, and to nothing once the school is past 90%.
+ * Whether `bytes` more fit. A single file is held to the plan's
+ * `max_upload_bytes` (`maxFileBytes`, left out when only the total is being
+ * checked). Staff are held to the plan's `storage_bytes`; learners also to
+ * their own budget, to 25% of the school's storage for all learners
+ * together, and to nothing once the school is past 90%.
  */
 export function storageRefusal(input: {
   uploader: Uploader;
   bytes: number;
   limit: number | null;
+  maxFileBytes?: number | null;
   learnerBudget: number;
   usage: Usage;
 }): PlatformError | null {
   const { uploader, bytes, limit, usage: used } = input;
+  const maxFileBytes = input.maxFileBytes ?? null;
+  if (maxFileBytes !== null && bytes > maxFileBytes) {
+    return uploader.kind === "learner" ? learnerRefusal() : staffFileRefusal(maxFileBytes);
+  }
   if (uploader.kind === "learner") {
     if (used.accountBytes + bytes > input.learnerBudget) return learnerRefusal();
     if (limit !== null) {
@@ -137,10 +150,18 @@ export function storageRefusal(input: {
 async function readLimit(
   deps: StorageDeps,
   schoolId: string,
-): Promise<{ ok: true; limit: number | null } | { ok: false; error: PlatformError }> {
+): Promise<
+  | { ok: true; limit: number | null; maxFileBytes: number | null }
+  | { ok: false; error: PlatformError }
+> {
   try {
-    const limit = await schoolLimit(deps, schoolId, "storage_bytes");
-    if (limit !== undefined) return { ok: true, limit };
+    const [limit, maxFileBytes] = await Promise.all([
+      schoolLimit(deps, schoolId, "storage_bytes"),
+      schoolLimit(deps, schoolId, "max_upload_bytes"),
+    ]);
+    if (limit !== undefined && maxFileBytes !== undefined) {
+      return { ok: true, limit, maxFileBytes };
+    }
   } catch {
     // An undeclared key is a bug; refuse like an unreadable plan.
   }
@@ -198,6 +219,7 @@ export async function reserveUpload(
     uploader,
     bytes,
     limit: limit.limit,
+    maxFileBytes: limit.maxFileBytes,
     learnerBudget: await learnerLimit(deps.db, schoolId),
     usage: await usage(deps.db, schoolId, account, now, null),
   });
@@ -254,6 +276,7 @@ export async function admitUpload(
       uploader,
       bytes,
       limit: limit.limit,
+      maxFileBytes: limit.maxFileBytes,
       learnerBudget,
       usage: await usage(db, schoolId, account, now, reservation?.id ?? null),
     });
@@ -278,7 +301,8 @@ export async function admitUpload(
 
 /**
  * Called after the seal when the sealed asset is larger than the size that
- * was admitted. MediaLit converts images to WebP at seal, and a WebP can be
+ * was admitted. Only the total is checked: the file itself was held to the
+ * plan's largest upload when it was admitted. MediaLit converts images to WebP at seal, and a WebP can be
  * larger than the original. In one transaction that locks the school, checks
  * the sealed size against the limit with this hold left out, and grows the
  * hold to it if it fits.
@@ -321,6 +345,21 @@ export async function resizeHold(
       });
     return { ok: true as const };
   });
+}
+
+/**
+ * The largest single file the school's plan lets staff upload: a number,
+ * `null` for no plan limit, or `undefined` when billing can't be read.
+ */
+export async function maxUploadBytes(
+  deps: StorageDeps,
+  schoolId: string,
+): Promise<number | null | undefined> {
+  try {
+    return await schoolLimit(deps, schoolId, "max_upload_bytes");
+  } catch {
+    return undefined;
+  }
 }
 
 /** Frees a finalize hold once the media row is saved, or when finalizing failed. */

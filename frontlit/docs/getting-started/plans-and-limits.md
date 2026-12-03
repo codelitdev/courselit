@@ -1,6 +1,6 @@
 ---
 title: Plans and limits
-description: What the CourseLit Cloud free trial, Pro and Business plans include, their email and storage limits, and what happens when a trial or plan ends.
+description: What the CourseLit Cloud free trial, Pro and Business plans include, their email, storage and file size limits, and what happens when a trial or plan ends.
 nav_order: 16
 ---
 
@@ -18,6 +18,7 @@ None of the plans charge a fee on your sales. Learners pay through your own paym
 | Community, website, blog and custom domain | Included | Included |
 | Email marketing (broadcasts, sequences, drip emails) | 25,000 emails a month | 100,000 emails a month |
 | Storage | Unlimited | Unlimited |
+| Largest file you can upload | 1 GB | 2 GB |
 | Remove CourseLit branding | Yes | Yes |
 | Code injection | Yes | Yes |
 | REST API, API keys and MCP server | Yes | Yes |
@@ -37,7 +38,7 @@ Every account gets one 14-day free trial, with no card needed.
 - The trial includes every Business feature, except removing CourseLit branding.
 - Code you add with code injection runs only for you, the school owner, not for visitors.
 - Marketing emails don't send during the trial. Learners still get sign-in codes, receipts and access emails.
-- You have 500 MB of storage.
+- You have 500 MB of storage, and each file you upload can be up to 100 MB.
 - A custom domain works, but emails CourseLit sends to learners link to your school's courselit.app address until you choose a plan.
 
 To keep your school, choose a plan from [Billing and plan](/docs/settings/billing-and-plan) before the trial ends.

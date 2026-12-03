@@ -24,7 +24,7 @@ There is no limit on the number of team members.
 
 ## Free trial
 
-The first school on your account gets a free 14-day trial. It needs no card, and each account gets one trial. The trial has every Business feature except removing CourseLit branding and running injected code for everyone. It does not include marketing email, and it has 500 MB of storage.
+The first school on your account gets a free 14-day trial. It needs no card, and each account gets one trial. The trial has every Business feature except removing CourseLit branding and running injected code for everyone. It does not include marketing email, and it has 500 MB of storage with files of up to 100 MB each. Pro lets you upload files of up to 1 GB, and Business up to 2 GB.
 
 Any school you add later must pick a plan during setup, on the **Pick a plan to go live** step. You pay on the CourseLit checkout page and then come back to the setup screen as your school goes live. Until you pay, the site stays offline and visitors see "This site isn't available." See [Create your school](/docs/getting-started/create-a-school).
 

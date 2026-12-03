@@ -38,12 +38,7 @@
     "newsletter": "Newsletter und Marketing-E-Mails",
     "newsletterNote": "Anmeldecodes und Belege bekommst du in jedem Fall.",
     "emailNameRequired": "Gib deinen Namen ein, bevor du deine E-Mail-Einstellungen änderst.",
-    "emailUpdateError": "Deine E-Mail-Einstellungen konnten nicht aktualisiert werden.",
-    "sessionEyebrow": "Sitzung",
-    "sessionTitle": "Behalte die Kontrolle",
-    "sessionBody": "Melde dich ab, wenn du fertig bist.",
-    "signingOut": "Wird abgemeldet…",
-    "logOut": "Abmelden"
+    "emailUpdateError": "Deine E-Mail-Einstellungen konnten nicht aktualisiert werden."
   },
   "profilePhotoUpload": {
     "tooLarge": "Wähle ein Foto unter {size} MB.",

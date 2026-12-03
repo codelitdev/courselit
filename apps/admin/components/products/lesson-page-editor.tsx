@@ -38,6 +38,7 @@ import {
   mediaMatchesAcceptedTypes,
   useCourseLitMediaUploader,
 } from "@/lib/course-media-uploader";
+import { usePlanFeatures } from "@/lib/plan-features";
 import {
   editorUnavailableBlocks,
   type ImagePick,
@@ -324,6 +325,7 @@ export function LessonPageEditor({
   const kind = request?.kind ?? "file";
   const acceptedTypes = useMemo(() => [...(LESSON_MEDIA_ACCEPT[kind] ?? [])], [kind]);
   const filteredAdapters = filterCourseLitMediaAdapters(adapters, acceptedTypes);
+  const { maxUploadBytes } = usePlanFeatures(school.id);
 
   // Previews for media the page already uses.
   useEffect(() => {
@@ -489,6 +491,7 @@ export function LessonPageEditor({
         title={`Choose ${MEDIA_NOUNS[kind] === "image" ? "an image" : `a ${MEDIA_NOUNS[kind]}`}`}
         acceptedTypes={acceptedTypes}
         allowUnsplash={kind === "image"}
+        maxUploadBytes={maxUploadBytes}
         metadataMode={kind === "image" ? "alt" : "auto"}
         onSelect={select}
       />

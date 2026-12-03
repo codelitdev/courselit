@@ -38,12 +38,7 @@
     "newsletter": "Newsletter et e-mails marketing",
     "newsletterNote": "Les codes de connexion et les reçus vous sont envoyés dans tous les cas.",
     "emailNameRequired": "Saisissez votre nom avant de modifier vos préférences e-mail.",
-    "emailUpdateError": "Impossible de mettre à jour vos préférences e-mail.",
-    "sessionEyebrow": "Session",
-    "sessionTitle": "Gardez le contrôle",
-    "sessionBody": "Déconnectez-vous de cette session lorsque vous avez terminé.",
-    "signingOut": "Déconnexion…",
-    "logOut": "Se déconnecter"
+    "emailUpdateError": "Impossible de mettre à jour vos préférences e-mail."
   },
   "profilePhotoUpload": {
     "tooLarge": "Choisissez une photo de moins de {size} Mo.",

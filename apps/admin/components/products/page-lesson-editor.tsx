@@ -45,7 +45,6 @@ import {
   lessonStatusLabel,
   lessonStatusNote,
   lessonTitleError,
-  lessonVisibilityNote,
   productContentHref,
 } from "@/lib/lesson-editor";
 import {
@@ -724,13 +723,6 @@ export function PageLessonEditor({
                   });
                 }}
               />
-            </div>
-
-            <div className="border-t pt-6">
-              <h3 className="text-sm font-semibold">Visibility</h3>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                {lessonVisibilityNote(product.status === "published", lesson)}
-              </p>
             </div>
 
             <div className="border-t pt-6">
