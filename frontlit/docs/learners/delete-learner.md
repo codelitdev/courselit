@@ -11,7 +11,7 @@ To suspend a learner without deleting anything, turn off **Portal access** inste
 ## Before you start
 
 - You need the `contacts:delete` permission.
-- If the learner has asked for a copy of their data, [export it](/docs/learners/export-learner-data) first. Deleting is permanent.
+- If the learner has asked for a copy of their data, export it before you delete them. See [Export a learner's data](/docs/learners/export-learner-data).
 - You cannot delete the owner of the school. Transfer ownership first.
 - If the learner has running subscriptions, CourseLit cancels them with your payment provider first. If the provider cannot be reached, nothing is deleted and you can try again later.
 
