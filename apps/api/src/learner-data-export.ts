@@ -11,15 +11,15 @@ import type {
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { strToU8, zipSync } from "fflate";
 import { ActivityType } from "./activity-types.js";
+import { getSendLitTeamApiKey } from "./contacts.js";
 import * as schema from "./db/schema/index.js";
 import {
+  getSendLitContact,
   listSendLitContactDeliveries,
   listSendLitContactEvents,
-  getSendLitContact,
   type SendLitConfig,
 } from "./sendlit-client.js";
 import type { AppDb } from "./types.js";
-import { getSendLitTeamApiKey } from "./contacts.js";
 
 /**
  * One learner's data, for a data access or portability request (GDPR Arts. 15
@@ -41,6 +41,8 @@ import { getSendLitTeamApiKey } from "./contacts.js";
 
 export const LEARNER_DATA_EXPORT_VERSION = 1 as const;
 export const MAX_ROWS_PER_SECTION = 50_000;
+/** The mailing service rejects a page larger than 50 events with a 400. */
+export const EVENTS_PAGE_SIZE = 50;
 const MAX_EVENT_PAGES = 20;
 
 type Row = Record<string, unknown>;
@@ -96,7 +98,12 @@ export async function sendLitMailSource(
     listDeliveries: () =>
       listSendLitContactDeliveries(teamApiKey, contactId, { config }),
     listEvents: (page) =>
-      listSendLitContactEvents(teamApiKey, contactId, { page, limit: 100 }, { config }),
+      listSendLitContactEvents(
+        teamApiKey,
+        contactId,
+        { page, limit: EVENTS_PAGE_SIZE },
+        { config },
+      ),
   };
 }
 
@@ -1202,6 +1209,12 @@ async function mailingSections(c: Collector, mail: LearnerMailSource | null) {
       }
       if (result.items.length === 0 || marketingEvents.length >= (result.total ?? 0))
         break;
+      if (page === MAX_EVENT_PAGES) {
+        c.notices.push({
+          section: "marketingEvents",
+          message: `Only the newest ${marketingEvents.length} events are included; the mailing service holds more.`,
+        });
+      }
     }
   } catch {
     c.notices.push({

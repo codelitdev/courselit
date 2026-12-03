@@ -7,16 +7,17 @@ import type {
 } from "@courselit/api-contract";
 import { and, eq, is } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
-import { unzipSync, strFromU8 } from "fflate";
+import { strFromU8, unzipSync } from "fflate";
 import * as schema from "./db/schema/index.js";
+import { LEARNER_DATA_COVERAGE } from "./learner-data-coverage.js";
 import {
   csvCell,
+  EVENTS_PAGE_SIZE,
   exportContactData,
   type LearnerMailSource,
   MAX_ROWS_PER_SECTION,
   toCsv,
 } from "./learner-data-export.js";
-import { LEARNER_DATA_COVERAGE } from "./learner-data-coverage.js";
 import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
 import { textDoc } from "./test-content.js";
@@ -858,6 +859,41 @@ describe("the mailing service part of an export", () => {
     ]);
     expect(data.sections.marketingEvents).toHaveLength(1);
     expect(data.notices.map((n) => n.section)).not.toContain("marketing");
+  });
+
+  it("asks for event pages the mailing service accepts (at most 50)", () => {
+    expect(EVENTS_PAGE_SIZE).toBeGreaterThan(0);
+    expect(EVENTS_PAGE_SIZE).toBeLessThanOrEqual(50);
+  });
+
+  it("says so when the mailing service holds more events than are exported", async () => {
+    const endless: LearnerMailSource = {
+      ...mail,
+      listEvents: async (page) => ({
+        items: [
+          {
+            name: `e${page}`,
+            properties: {},
+            occurredAt: "2026-01-03T00:00:00.000Z",
+            source: "api",
+          },
+        ],
+        total: 100_000,
+      }),
+    };
+    const result = await exportContactData(
+      runtime.db,
+      ctx(),
+      learner.publicId,
+      { format: "json" },
+      clock,
+      { config, mail: endless },
+    );
+    if (!result.ok || !result.value.data) throw new Error("export failed");
+    expect(result.value.data.sections.marketingEvents).toHaveLength(20);
+    expect(result.value.data.notices.map((n) => n.section)).toContain(
+      "marketingEvents",
+    );
   });
 
   it("still exports, with a notice, when the mailing service fails", async () => {
