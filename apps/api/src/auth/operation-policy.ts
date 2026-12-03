@@ -253,6 +253,7 @@ export const OPERATION_POLICIES = {
   updateContact: schoolOp(["contacts:write"]),
   updateContactMarketing: schoolOp(["contacts:write"]),
   deleteContact: schoolOp(["contacts:delete"]),
+  exportContactData: schoolOp(["contacts:export"]),
   filterPreviewContacts: schoolOp(["contacts:read"]),
   listContactSegments: schoolOp(["contacts:read"]),
   createContactSegment: schoolOp(["contacts:write"]),

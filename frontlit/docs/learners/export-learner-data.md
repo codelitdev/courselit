@@ -1,0 +1,78 @@
+---
+title: Export a learner's data
+description: Download everything your school holds about one learner, in a machine-readable zip, to answer a data access or portability request, and see what is and is not in it.
+nav_order: 127
+---
+
+Data protection laws such as the GDPR give people the right to ask what a school holds about them, and to receive it in a format they can reuse. When a learner asks, you can download all of it from their contact page as one zip file.
+
+## Before you start
+
+- You need the `contacts:export` permission. It is separate from `contacts:read`, because the export gathers far more than the contact page shows. Only the owner and people with Full access have it by default. See [Permissions](/docs/settings/permissions).
+- Check that the request comes from the learner. Send the file to the email address on the contact, not to one the requester gives you.
+
+## Export the data
+
+<Steps>
+
+<Step>
+
+### Open the contact
+
+Go to **Contacts** and click the learner.
+
+</Step>
+
+<Step>
+
+### Click Export data
+
+In the **Export data** card, click **Export data**. Your browser downloads a file named `learner-data-<contact id>-<date>.zip`.
+
+</Step>
+
+</Steps>
+
+Every export is recorded in the school's audit log as **Contact data exported**, with who did it and the contact's opaque id. The log holds no name or email address.
+
+## What is in the zip
+
+- `data.json` is the complete export: the profile, every list and notes about anything left out.
+- One `.csv` file per list that has rows, for spreadsheets, for example `payments.csv` or `communityPosts.csv`.
+- `README.txt` explains the format.
+
+Dates are in ISO 8601 (UTC). Amounts are in the currency's smallest unit, such as cents. In the CSV files, text that begins with `=`, `+`, `-` or `@` has a leading apostrophe so a spreadsheet does not run it as a formula; `data.json` has the exact text.
+
+| List | What it holds |
+| --- | --- |
+| Profile (in `data.json`) | Name, email address, bio, profile photo, status, sign-up date and source, marketing subscription, tags and custom fields, and the history of subscribing and unsubscribing. |
+| `memberships` | Access to each product and to the community, with plan, status, role and dates. |
+| `orders`, `payments`, `invoices`, `subscriptions`, `refunds`, `checkoutSessions` | Purchases, with amounts, dates and statuses. No card details and no payment links. |
+| `lessonProgress`, `quizResults`, `scorm`, `certificates`, `downloads`, `dripEmails` | Lessons started and completed, the result of each quiz attempt, SCORM data, certificates, download requests and the emails that unlocked course sections. |
+| `communityPosts`, `communityComments`, `communityReactions`, `communityReports`, `communityPostSubscriptions`, `spaceFollows` | What the learner posted, commented, reacted to, reported, follows and subscribed to. |
+| `notifications`, `notificationPreferences` | Which notifications they got and when, and how they chose to receive them. |
+| `uploads` | Name, type, size, date and link of each file they uploaded. |
+| `emails`, `marketingEmails`, `marketingEvents` | Emails sent to them: the subject, kind, status and time of those sent through CourseLit, the broadcasts and sequences your mailing list sent them, and the events recorded for them there. |
+| `loginMethods`, `signInSessions`, `ssoIdentities`, `ssoSignInEvents` | How they sign in and when they signed in. |
+| `activity` | A timeline of their actions, such as joining or completing a lesson. |
+| `teamRole`, `teamNotificationPreferences`, `teamInvitations`, `blogPosts` | Only for people who are also on your team: their role, notification settings, invitations to join, and blog posts they wrote. |
+
+## What is not in it
+
+- **Other people's data.** A reply to the learner's comment is not included, only the id of the comment it answers. Other learners' names and emails never appear. The text of notifications is left out because it can name other people.
+- **Secrets.** No sign-in codes or session tokens, no password data, no API keys, and no payment links or provider credentials. The text of emails is left out too, because some contain one-time sign-in codes.
+- **Files.** The zip lists each upload with a link but does not contain the files. For a private file, send it from your media library.
+- **Quiz answers.** CourseLit keeps the result of each attempt (passed, score, pass mark), not the answers given.
+- **Raw provider records.** The payment provider keeps its own records of the payments, in your provider account. Your school's records of them are in the export.
+- **Anything the mailing service could not provide.** If your mailing service is not connected or does not answer, the profile has no subscription status or tags and the email history is missing. A note in `data.json` (`notices`) says so. Try the export again later.
+- **Very long lists.** A list is cut at 50,000 rows and a note says so.
+
+## Use the API or an assistant
+
+The same export is available as the `exportContactData` operation, `POST /v1/contacts/{contactId}/data-export`, with `{ "format": "json" }` (the default, the whole export as JSON) or `{ "format": "zip" }` (the zip, base64 encoded). The API key needs `contacts:export`. Over MCP it is the `export_contact_data` tool, which asks for confirmation because it returns personal data. See [Permissions and scopes](/docs/developers/permissions-and-scopes).
+
+## Related pages
+
+- [Contacts and learners](/docs/learners/manage-learners)
+- [Correct a learner's data](/docs/learners/correct-learner-data)
+- [Delete a learner](/docs/learners/delete-learner)

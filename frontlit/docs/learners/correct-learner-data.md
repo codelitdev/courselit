@@ -72,4 +72,5 @@ Purchase records, such as orders and invoices, can't be edited. They record what
 
 - [Learner account](/docs/learners/account)
 - [Contacts and learners](/docs/learners/manage-learners)
+- [Export a learner's data](/docs/learners/export-learner-data)
 - [Delete a learner](/docs/learners/delete-learner)

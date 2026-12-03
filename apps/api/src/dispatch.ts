@@ -89,6 +89,7 @@ import {
   updateCommunityReportBodySchema,
   updateContactBodySchema,
   updateContactMarketingBodySchema,
+  exportContactDataBodySchema,
   createContactBodySchema,
   updateContactSegmentBodySchema,
   createMailSequenceBodySchema,
@@ -231,6 +232,7 @@ import {
   createContact,
   updateContactSegment,
 } from "./contacts.js";
+import { exportContactData } from "./learner-data-export.js";
 import { publicCaptchaConfig, verifyCaptcha } from "./captcha.js";
 import * as schema from "./db/schema/index.js";
 import { API_VERSION } from "./version.js";
@@ -4259,6 +4261,32 @@ export async function dispatch(
         contactId,
         parsed.data,
         deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+
+    const contactExportMatch = /^\/v1\/contacts\/([^/]+)\/data-export$/.exec(path);
+    if (request.method === "POST" && contactExportMatch) {
+      if (!context.permissions.has("contacts:export")) {
+        return errorResponse(createPlatformError("forbidden"));
+      }
+      const parsed = exportContactDataBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
+      const result = await exportContactData(
+        deps.db,
+        {
+          schoolId: context.tenantId,
+          principalId: context.principalId,
+          requestId: context.requestId,
+        },
+        decodeURIComponent(contactExportMatch[1]!),
+        parsed.data,
+        deps.clock,
+        { config: deps.sendLit },
       );
       return result.ok
         ? { status: 200, body: result.value }

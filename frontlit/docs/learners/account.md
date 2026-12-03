@@ -42,4 +42,4 @@ On the **Notifications** tab, a table lists activities with an **App** and an **
 
 ## What learners cannot change
 
-Learners cannot change their email address, and cannot delete their own account from the dashboard. If a learner asks you to remove their data, see [Delete a learner](/docs/learners/delete-learner).
+Learners cannot change their email address, and cannot delete their own account from the dashboard. If a learner asks you to remove their data, see [Delete a learner](/docs/learners/delete-learner). To give a learner a copy of their data, see [Export a learner's data](/docs/learners/export-learner-data).

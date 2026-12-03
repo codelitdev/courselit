@@ -24,6 +24,7 @@ A call without the permission it needs fails with `403` and the code `forbidden`
 | `contacts:read` | Read contacts, segments, tags, email sequences, templates and mailing settings |
 | `contacts:write` | Create and change contacts, segments, tags, sequences, templates and mailing settings, and grant learner access to a product |
 | `contacts:delete` | Delete contacts |
+| `contacts:export` | Export everything held about one contact (profile, purchases, progress, community content and more) |
 | `media:read` | Read the media library and where files are used |
 | `media:write` | Request upload authorizations, add files to the library and edit their details |
 | `media:delete` | Delete media |
@@ -50,6 +51,7 @@ A write permission includes the matching read permission, and the stronger permi
 | `storefront:publish` | `storefront:write`, `storefront:read` |
 | `contacts:write` | `contacts:read` |
 | `contacts:delete` | `contacts:write`, `contacts:read` |
+| `contacts:export` | `contacts:read` |
 | `media:write` | `media:read` |
 | `media:delete` | `media:write`, `media:read` |
 | `certificates:write` | `certificates:read` |

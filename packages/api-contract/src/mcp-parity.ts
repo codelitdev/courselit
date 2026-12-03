@@ -1115,6 +1115,8 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   "startMailSequence",
   "renameContactTag",
   "deleteContactTag",
+  // Reads everything held about one person and records an audit event.
+  "exportContactData",
   "updateSchoolCodeInjection",
   "updateSchoolPaymentSettings",
   "updateSchoolLoginMethods",

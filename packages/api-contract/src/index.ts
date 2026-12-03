@@ -2157,6 +2157,46 @@ export const deleteContactTagResultSchema = z.object({
 });
 export type DeleteContactTagResult = z.infer<typeof deleteContactTagResultSchema>;
 
+export const contactDataExportFormatSchema = z.enum(["json", "zip"]);
+export type ContactDataExportFormat = z.infer<typeof contactDataExportFormatSchema>;
+
+export const exportContactDataBodySchema = z.object({
+  /**
+   * `json` returns the whole export as one JSON document. `zip` returns the
+   * same data as a zip archive (`data.json` plus one CSV per list), base64
+   * encoded, for the download button.
+   */
+  format: contactDataExportFormatSchema.default("json"),
+});
+export type ExportContactDataBody = z.infer<typeof exportContactDataBodySchema>;
+
+/**
+ * Everything the school holds about one learner. `profile` is one object;
+ * every entry of `sections` is a list of flat rows, which the zip also
+ * writes as a CSV file named after the section.
+ */
+export const contactDataExportSchema = z.object({
+  schemaVersion: z.literal(1),
+  exportedAt: z.string(),
+  contactId: z.string(),
+  profile: z.record(z.string(), z.unknown()),
+  sections: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))),
+  /** What is left out of a section, or could not be read, and why. */
+  notices: z.array(z.object({ section: z.string(), message: z.string() })),
+});
+export type ContactDataExport = z.infer<typeof contactDataExportSchema>;
+
+export const exportContactDataResultSchema = z.object({
+  format: contactDataExportFormatSchema,
+  fileName: z.string(),
+  contentType: z.string(),
+  /** Set for `json`. */
+  data: contactDataExportSchema.optional(),
+  /** Set for `zip`: the archive's bytes, base64 encoded. */
+  contentBase64: z.string().optional(),
+});
+export type ExportContactDataResult = z.infer<typeof exportContactDataResultSchema>;
+
 export const newsletterSubscribeBodySchema = z.object({
   email: z.string().trim().email(),
   name: z.string().trim().min(1).max(200).optional(),
@@ -3667,6 +3707,20 @@ export const contract = c.router({
     body: z.object({}).default({}),
     responses: {
       200: z.object({ success: z.literal(true) }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      500: platformErrorSchema,
+    },
+  },
+  exportContactData: {
+    method: "POST",
+    path: "/v1/contacts/:contactId/data-export",
+    pathParams: z.object({ contactId: z.string() }),
+    body: exportContactDataBodySchema,
+    responses: {
+      200: exportContactDataResultSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,

@@ -27,6 +27,7 @@ The Contacts and Marketing menus use the contacts permissions:
 | --- | --- |
 | See contacts, broadcasts, sequences and templates | `contacts:read` |
 | Edit contacts, create and edit emails, and send or schedule them | `contacts:write` |
+| Download all data held about a contact | `contacts:export` |
 | Remove a contact | `contacts:delete` |
 
 See [Permissions](/docs/settings/permissions) for how permissions work.

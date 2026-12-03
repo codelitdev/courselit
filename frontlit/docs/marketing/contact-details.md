@@ -33,6 +33,10 @@ The **Tags** card lets you add and remove tags on this contact. Type to pick an 
 
 Click **Save changes**. The button is enabled only after you edit something, and **Contact updated.** confirms the save. You need the `contacts:write` permission.
 
+## Export a contact's data
+
+The **Export data** card downloads everything held about the contact as a zip. It appears only if you have the `contacts:export` permission. See [Export a learner's data](/docs/learners/export-learner-data).
+
 ## Remove a contact
 
 At the bottom of the page, the **Danger zone** card has a **Remove contact** button. It appears only if you have the `contacts:delete` permission.

@@ -32282,6 +32282,428 @@
         ]
       }
     },
+    "/v1/contacts/{contactId}/data-export": {
+      "post": {
+        "tags": [
+          "Contacts & Marketing"
+        ],
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "format": {
+                    "default": "json",
+                    "type": "string",
+                    "enum": [
+                      "json",
+                      "zip"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "format": {
+                      "type": "string",
+                      "enum": [
+                        "json",
+                        "zip"
+                      ]
+                    },
+                    "fileName": {
+                      "type": "string"
+                    },
+                    "contentType": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "schemaVersion": {
+                          "type": "number",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "exportedAt": {
+                          "type": "string"
+                        },
+                        "contactId": {
+                          "type": "string"
+                        },
+                        "profile": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "sections": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "notices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "section": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "section",
+                              "message"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "schemaVersion",
+                        "exportedAt",
+                        "contactId",
+                        "profile",
+                        "sections",
+                        "notices"
+                      ]
+                    },
+                    "contentBase64": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "format",
+                    "fileName",
+                    "contentType"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "exportContactData",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      }
+    },
     "/v1/contacts/filter-preview": {
       "post": {
         "tags": [
@@ -32510,6 +32932,7 @@
                                     "contacts:read",
                                     "contacts:write",
                                     "contacts:delete",
+                                    "contacts:export",
                                     "mails:read",
                                     "mails:write",
                                     "mails:send",
@@ -32782,6 +33205,7 @@
                                       "contacts:read",
                                       "contacts:write",
                                       "contacts:delete",
+                                      "contacts:export",
                                       "mails:read",
                                       "mails:write",
                                       "mails:send",
@@ -33435,6 +33859,7 @@
                                             "contacts:read",
                                             "contacts:write",
                                             "contacts:delete",
+                                            "contacts:export",
                                             "mails:read",
                                             "mails:write",
                                             "mails:send",
@@ -33907,6 +34332,7 @@
                                     "contacts:read",
                                     "contacts:write",
                                     "contacts:delete",
+                                    "contacts:export",
                                     "mails:read",
                                     "mails:write",
                                     "mails:send",
@@ -34175,6 +34601,7 @@
                                       "contacts:read",
                                       "contacts:write",
                                       "contacts:delete",
+                                      "contacts:export",
                                       "mails:read",
                                       "mails:write",
                                       "mails:send",
@@ -34705,6 +35132,7 @@
                                       "contacts:read",
                                       "contacts:write",
                                       "contacts:delete",
+                                      "contacts:export",
                                       "mails:read",
                                       "mails:write",
                                       "mails:send",
@@ -35287,6 +35715,7 @@
                                     "contacts:read",
                                     "contacts:write",
                                     "contacts:delete",
+                                    "contacts:export",
                                     "mails:read",
                                     "mails:write",
                                     "mails:send",
@@ -35551,6 +35980,7 @@
                                       "contacts:read",
                                       "contacts:write",
                                       "contacts:delete",
+                                      "contacts:export",
                                       "mails:read",
                                       "mails:write",
                                       "mails:send",
@@ -37829,6 +38259,7 @@
                                           "contacts:read",
                                           "contacts:write",
                                           "contacts:delete",
+                                          "contacts:export",
                                           "mails:read",
                                           "mails:write",
                                           "mails:send",
@@ -89335,6 +89766,7 @@
                                 "contacts:read",
                                 "contacts:write",
                                 "contacts:delete",
+                                "contacts:export",
                                 "mails:read",
                                 "mails:write",
                                 "mails:send",
@@ -89562,6 +89994,7 @@
                         "contacts:read",
                         "contacts:write",
                         "contacts:delete",
+                        "contacts:export",
                         "mails:read",
                         "mails:write",
                         "mails:send",
@@ -89577,7 +90010,7 @@
                       ]
                     },
                     "minItems": 1,
-                    "maxItems": 33
+                    "maxItems": 34
                   },
                   "expiresAt": {
                     "type": "string",
@@ -89635,6 +90068,7 @@
                           "contacts:read",
                           "contacts:write",
                           "contacts:delete",
+                          "contacts:export",
                           "mails:read",
                           "mails:write",
                           "mails:send",

@@ -36,6 +36,12 @@ Understand what Active, Pending, Payment failed and the other statuses mean.
 
 </Card>
 
+<Card title="Export a learner's data" href="/docs/learners/export-learner-data" icon="Download">
+
+Download everything held about one learner, to answer a data access request.
+
+</Card>
+
 <Card title="Delete a learner" href="/docs/learners/delete-learner" icon="Trash2">
 
 Remove a learner and their data from your school.
