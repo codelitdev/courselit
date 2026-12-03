@@ -1,0 +1,31 @@
+{
+  "$schema": "https://frontlit.app/schema/page.v1.json",
+  "title": "Security",
+  "description": "How CourseLit protects school and learner data: where it's stored, encryption, access control, backups, breach notification and how to report a vulnerability.",
+  "published": false,
+  "layout": [
+    {
+      "name": "hero",
+      "settings": {
+        "verticalPadding": "py-12",
+        "layout": "centered",
+        "preTitle": "Trust",
+        "title": "Security",
+        "description": "",
+        "buttonCaption": "",
+        "buttonAction": "",
+        "secondaryButtonCaption": "",
+        "secondaryButtonAction": "",
+        "smallPrint": "Last updated: [TODO: publication date]"
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-8",
+        "maxWidth": "max-w-3xl",
+        "text": "This page describes how we protect the data of schools on the hosted CourseLit service at courselit.app, and of their learners. It's written for school owners who need to answer a security or data protection questionnaire. The binding commitments are in our [Data Processing Agreement](/dpa), and [GDPR and privacy](/docs/policies/gdpr) explains how CourseLit helps your school meet data protection laws. If you need more detail, email [support@courselit.app](mailto:support@courselit.app).\n\n## Where data is stored\n\n- **Application, database and backups:** Amazon Web Services, US East region.\n- **Uploaded files** (videos, images, documents): Amazon Web Services, US East region.\n- **Email delivery:** Amazon SES, Asia Pacific (Singapore) region.\n- **Application logs:** on our servers in the AWS US East region.\n- **Error tracking and product analytics:** PostHog, United States. Learner data isn't sent to it.\n\nCodeLit, the company that runs CourseLit, is based in India. Transfers of personal data from the EU, the UK and Switzerland are covered by the Standard Contractual Clauses in our [Data Processing Agreement](/dpa).\n\n## Encryption\n\n- **In transit:** all access to CourseLit uses HTTPS, enforced with HSTS. Connections between our services and the database use TLS.\n- **At rest:** the database and its backups, file storage and server disks are encrypted with AES-256, with keys managed by AWS.\n- **Secrets:** payment provider credentials, single sign-on secrets and integration keys are encrypted again by the application, with AES-256-GCM. API keys are stored only as hashes.\n\n## Separation between schools\n\nEvery school's data is kept apart. Each request is checked against the school it belongs to, and our automated tests check that one school can't read another school's data.\n\n## Access control\n\n- **Your team:** team members get only the permissions their role allows, and the owner decides who joins.\n- **Signing in:** school owners and staff sign in with one-time codes sent by email, which expire quickly and are rate limited, or with Google. On the Business plan, learners can sign in through your own SAML identity provider.\n- **Our staff:** access to production systems is limited to authorised CodeLit administrators and protected by multi-factor authentication. We access school data only when needed to run, support or secure the service.\n- **Network:** the database sits on a private network that can't be reached from the internet. Each application uses its own database account with only the access it needs.\n\n## Backups\n\nThe database is backed up automatically every day. Backups are encrypted, kept for a short period and overwritten within 10 days, so data deleted from CourseLit also disappears from backups within 10 days.\n\n## Logging and monitoring\n\nWe monitor the service for errors and outages, and we keep logs of requests and sign-ins. Schools on the Business plan can see their own audit log of team actions in the admin dashboard.\n\n## Data breaches\n\nIf we become aware of a personal data breach affecting your school's data, we notify the school owner without undue delay, and in any case within 48 hours, so you can meet your own 72-hour deadline to notify your supervisory authority. The notice says what we know about:\n\n- the nature of the breach;\n- the categories and approximate number of people and records affected;\n- the likely consequences;\n- what we've done, and are doing, to contain it and reduce the harm.\n\nWe send updates as we learn more, and we keep a record of every breach, even small ones. For breaches of our own customers' account data, where we're the controller, we notify the competent supervisory authority within 72 hours where the law requires it.\n\n## Deleting data\n\nWhen you delete a learner, their personal data is erased from CourseLit and from email, and their payment records are kept without personal data for tax purposes. When a school closes its account, its data is deleted within 30 days. See [Delete a learner](/docs/learners/delete-learner).\n\n## Reporting a vulnerability\n\nIf you find a security problem in the hosted service, email [support@courselit.app](mailto:support@courselit.app) with the details and steps to reproduce it. Please don't access other people's data or disrupt the service while testing. We'll reply, keep you updated and credit you if you'd like.\n\n## Self-hosted CourseLit\n\nSelf-hosted installations are run by their owners, so the measures on this page apply only to the hosted service at courselit.app."
+      }
+    }
+  ]
+}
