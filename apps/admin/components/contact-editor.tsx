@@ -2,7 +2,7 @@
 
 import { Badge } from "@codelitdev/design-system";
 import { TagEditor } from "@sendlit/email-blocks";
-import { Trash2 } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
@@ -28,6 +28,10 @@ import {
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
 import { Switch } from "@/components/ui/codelit/switch";
+import {
+  requestContactDataExport,
+  saveContactDataFile,
+} from "@/lib/contact-data-export";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 
 type School = {
@@ -88,6 +92,8 @@ export function ContactEditor({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exported, setExported] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -300,6 +306,25 @@ export function ContactEditor({
     }
   }
 
+  async function exportData() {
+    if (!school || !contact || exporting) return;
+
+    setExporting(true);
+    setExported(false);
+    setError(null);
+    try {
+      saveContactDataFile(await requestContactDataExport(school.id, contact.id));
+      setExported(true);
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Unable to export this contact's data.",
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const canExportContacts = hasSchoolPermission(school, "contacts:export");
   const canDeleteContacts = hasSchoolPermission(school, "contacts:delete");
   const displayName = contact?.name?.trim() || contact?.email || "Contact";
   const initials = displayName.slice(0, 1).toUpperCase();
@@ -507,6 +532,35 @@ export function ContactEditor({
                 </Button>
               </div>
             </form>
+
+            {canExportContacts ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Export data</CardTitle>
+                  <CardDescription>
+                    Download everything CourseLit holds about this contact, for a data
+                    access or portability request. The download is recorded in the audit
+                    log.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={exporting}
+                    onClick={() => void exportData()}
+                  >
+                    <Download className="size-4" />
+                    {exporting ? "Preparing…" : "Export data"}
+                  </Button>
+                  {exported ? (
+                    <p className="text-sm text-muted-foreground">
+                      Data exported. The zip has data.json and a CSV for each list.
+                    </p>
+                  ) : null}
+                </CardContent>
+              </Card>
+            ) : null}
 
             {canDeleteContacts ? (
               <Card className="border-destructive/40">

@@ -57,6 +57,7 @@ These tools need `confirm: true`.
 - Publishing or discarding a lesson's page draft: `publish_lesson_content` and `discard_lesson_draft`.
 - Emailing contacts, `start_mail_sequence`.
 - Renaming a contact tag, `rename_contact_tag`.
+- Exporting everything held about one contact, `export_contact_data`.
 - Changing custom code or payment settings, `update_school_code_injection` and `update_school_payment_settings`.
 
 ## Credentials and permissions

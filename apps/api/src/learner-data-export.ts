@@ -1,0 +1,1445 @@
+import {
+  type Clock,
+  createPlatformError,
+  type PlatformError,
+  uuidv7,
+} from "@codelitdev/platform";
+import type {
+  ContactDataExport,
+  ExportContactDataResult,
+} from "@courselit/api-contract";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { strToU8, zipSync } from "fflate";
+import { ActivityType } from "./activity-types.js";
+import * as schema from "./db/schema/index.js";
+import {
+  listSendLitContactDeliveries,
+  listSendLitContactEvents,
+  getSendLitContact,
+  type SendLitConfig,
+} from "./sendlit-client.js";
+import type { AppDb } from "./types.js";
+import { getSendLitTeamApiKey } from "./contacts.js";
+
+/**
+ * One learner's data, for a data access or portability request (GDPR Arts. 15
+ * and 20). The collector is school-scoped by construction: every query names
+ * the school and the learner's school account, and nothing here reads a row
+ * through anyone else's account. Learners' own self-service download can call
+ * `collectLearnerData` with their own account.
+ *
+ * What never goes in: session tokens, sign-in code digests, API keys, password
+ * hashes, provider credentials and checkout links, and other people's data
+ * (their replies, names and emails). Each omission is listed in
+ * `LEARNER_DATA_COVERAGE`, which a test keeps in step with the erasure code.
+ *
+ * Memory: every list is read for one learner only and capped at
+ * `MAX_ROWS_PER_SECTION` rows; a list that hits the cap says so in `notices`
+ * instead of being cut silently. The zip is built in memory, which is fine
+ * for the text rows of one person.
+ */
+
+export const LEARNER_DATA_EXPORT_VERSION = 1 as const;
+export const MAX_ROWS_PER_SECTION = 50_000;
+const MAX_EVENT_PAGES = 20;
+
+type Row = Record<string, unknown>;
+type Account = typeof schema.schoolAccounts.$inferSelect;
+
+/** What the mailing service can tell about one contact; absent when it is off. */
+export type LearnerMailSource = {
+  getContact(): Promise<{
+    subscribed: boolean;
+    tags: string[];
+    customFields: Record<string, unknown>;
+    createdAt: string | null;
+  }>;
+  listDeliveries(): Promise<
+    Array<{
+      sequenceTitle: string;
+      sequenceType: string;
+      outcome: string | null;
+      createdAt: string | null;
+    }>
+  >;
+  listEvents(page: number): Promise<{
+    items: Array<{
+      name: string;
+      properties: Record<string, unknown>;
+      occurredAt: string;
+      source: string;
+    }>;
+    total?: number;
+  }>;
+};
+
+/** The mailing service's view of this learner's contact, or null when the school has none. */
+export async function sendLitMailSource(
+  db: AppDb,
+  input: { schoolId: string; account: Pick<Account, "sendlitContactId"> },
+  config: SendLitConfig,
+): Promise<LearnerMailSource | null> {
+  const contactId = input.account.sendlitContactId;
+  if (!contactId || !config.server) return null;
+  const teamApiKey = await getSendLitTeamApiKey(db, input.schoolId);
+  if (!teamApiKey) return null;
+  return {
+    getContact: async () => {
+      const contact = await getSendLitContact(teamApiKey, contactId, { config });
+      return {
+        subscribed: contact.subscribed,
+        tags: contact.tags ?? [],
+        customFields: contact.customFields ?? {},
+        createdAt: contact.createdAt,
+      };
+    },
+    listDeliveries: () =>
+      listSendLitContactDeliveries(teamApiKey, contactId, { config }),
+    listEvents: (page) =>
+      listSendLitContactEvents(teamApiKey, contactId, { page, limit: 100 }, { config }),
+  };
+}
+
+const iso = (date: Date | null | undefined): string | null =>
+  date ? date.toISOString() : null;
+
+/** Activity details that describe the learner's own action, and nothing else. */
+const EXPORTABLE_ACTIVITY_METADATA = [
+  "email",
+  "source",
+  "method",
+  "at",
+  "emoji",
+  "amountMinor",
+  "currency",
+];
+
+type Collector = {
+  db: AppDb;
+  schoolId: string;
+  account: Account;
+  notices: ContactDataExport["notices"];
+};
+
+/** Rows of one list, with a notice instead of a silent cut when it is too long. */
+function capped<T>(collector: Collector, section: string, rows: T[]): T[] {
+  if (rows.length <= MAX_ROWS_PER_SECTION) return rows;
+  collector.notices.push({
+    section,
+    message: `Only the first ${MAX_ROWS_PER_SECTION} rows are included; ask the school to export the rest.`,
+  });
+  return rows.slice(0, MAX_ROWS_PER_SECTION);
+}
+
+const LIMIT = MAX_ROWS_PER_SECTION + 1;
+
+async function membershipsSection(c: Collector) {
+  const rows = await c.db
+    .select()
+    .from(schema.learnerMemberships)
+    .where(
+      and(
+        eq(schema.learnerMemberships.schoolId, c.schoolId),
+        eq(schema.learnerMemberships.schoolAccountId, c.account.id),
+      ),
+    )
+    .orderBy(asc(schema.learnerMemberships.createdAt))
+    .limit(LIMIT);
+  const memberships = capped(c, "memberships", rows);
+  const productIds = memberships
+    .filter((m) => m.entityType === "product")
+    .map((m) => m.entityId);
+  const communityIds = memberships
+    .filter((m) => m.entityType === "community")
+    .map((m) => m.entityId);
+  const planIds = memberships.flatMap((m) =>
+    m.paymentPlanId ? [m.paymentPlanId] : [],
+  );
+  const products = productIds.length
+    ? await c.db
+        .select({ publicId: schema.products.publicId, title: schema.products.title })
+        .from(schema.products)
+        .where(
+          and(
+            eq(schema.products.schoolId, c.schoolId),
+            inArray(schema.products.publicId, productIds),
+          ),
+        )
+    : [];
+  const communities = communityIds.length
+    ? await c.db
+        .select({
+          publicId: schema.communities.publicId,
+          name: schema.communities.name,
+        })
+        .from(schema.communities)
+        .where(
+          and(
+            eq(schema.communities.schoolId, c.schoolId),
+            inArray(schema.communities.publicId, communityIds),
+          ),
+        )
+    : [];
+  const plans = planIds.length
+    ? await c.db
+        .select({
+          publicId: schema.storefrontPlans.publicId,
+          name: schema.storefrontPlans.name,
+        })
+        .from(schema.storefrontPlans)
+        .where(
+          and(
+            eq(schema.storefrontPlans.schoolId, c.schoolId),
+            inArray(schema.storefrontPlans.publicId, planIds),
+          ),
+        )
+    : [];
+  const titles = new Map<string, string>([
+    ...products.map((p) => [p.publicId, p.title] as const),
+    ...communities.map((p) => [p.publicId, p.name] as const),
+  ]);
+  const planNames = new Map(plans.map((p) => [p.publicId, p.name]));
+  const publicIdOf = new Map(memberships.map((m) => [m.id, m.publicId]));
+  const out: Row[] = memberships.map((m) => ({
+    membershipId: m.publicId,
+    type: m.entityType,
+    resourceId: m.entityId,
+    resourceTitle: titles.get(m.entityId) ?? null,
+    plan: m.paymentPlanId ? (planNames.get(m.paymentPlanId) ?? null) : null,
+    status: m.status,
+    communityRole: m.role,
+    joiningReason: m.joiningReason,
+    rejectionReason: m.rejectionReason,
+    includedInPlan: m.isIncludedInPlan,
+    createdAt: iso(m.createdAt),
+    updatedAt: iso(m.updatedAt),
+  }));
+  return { rows: out, ids: memberships.map((m) => m.id), publicIdOf };
+}
+
+async function purchaseSections(c: Collector) {
+  const { db, schoolId, account } = c;
+  const productOrders = await db
+    .select({
+      attempt: schema.storefrontCheckoutAttempts,
+      title: schema.products.title,
+      resourceId: schema.products.publicId,
+      plan: schema.storefrontPlans.name,
+    })
+    .from(schema.storefrontCheckoutAttempts)
+    .innerJoin(
+      schema.products,
+      eq(schema.products.id, schema.storefrontCheckoutAttempts.productId),
+    )
+    .innerJoin(
+      schema.storefrontPlans,
+      eq(schema.storefrontPlans.id, schema.storefrontCheckoutAttempts.planId),
+    )
+    .where(
+      and(
+        eq(schema.storefrontCheckoutAttempts.schoolId, schoolId),
+        eq(schema.storefrontCheckoutAttempts.schoolAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.storefrontCheckoutAttempts.createdAt))
+    .limit(LIMIT);
+  const communityOrders = await db
+    .select({
+      attempt: schema.communityCheckoutAttempts,
+      title: schema.communities.name,
+      resourceId: schema.communities.publicId,
+      plan: schema.storefrontPlans.name,
+    })
+    .from(schema.communityCheckoutAttempts)
+    .innerJoin(
+      schema.communities,
+      eq(schema.communities.id, schema.communityCheckoutAttempts.communityId),
+    )
+    .innerJoin(
+      schema.storefrontPlans,
+      eq(schema.storefrontPlans.id, schema.communityCheckoutAttempts.planId),
+    )
+    .where(
+      and(
+        eq(schema.communityCheckoutAttempts.schoolId, schoolId),
+        eq(schema.communityCheckoutAttempts.schoolAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.communityCheckoutAttempts.createdAt))
+    .limit(LIMIT);
+
+  const orders = capped(c, "orders", [
+    ...productOrders.map((o) => ({ kind: "product" as const, ...o })),
+    ...communityOrders.map((o) => ({ kind: "community" as const, ...o })),
+  ]);
+  const orderPublicId = new Map<string, string>();
+  const orderRows: Row[] = orders.map((o) => {
+    orderPublicId.set(o.attempt.id, o.attempt.publicId);
+    return {
+      orderId: o.attempt.publicId,
+      type: o.kind,
+      resourceId: o.resourceId,
+      resourceTitle: o.title,
+      plan: o.plan,
+      paymentProvider: o.attempt.provider,
+      status: o.attempt.status,
+      currency: o.attempt.currency,
+      amountMinor: o.attempt.amountMinor,
+      providerCheckoutId: o.attempt.providerCheckoutId,
+      createdAt: iso(o.attempt.createdAt),
+      completedAt: iso(o.attempt.completedAt),
+    };
+  });
+
+  const productCheckoutIds = productOrders.map((o) => o.attempt.id);
+  const communityCheckoutIds = communityOrders.map((o) => o.attempt.id);
+  const payments: Row[] = [];
+  const invoices: Row[] = [];
+  const subscriptions: Row[] = [];
+  const refunds: Row[] = [];
+  const paymentRow = (
+    p: {
+      checkoutId: string;
+      publicId: string;
+      providerPaymentId: string;
+      kind: string;
+      status: string;
+      currency: string;
+      amountMinor: number;
+      refundedAmountMinor: number;
+      occurredAt: Date;
+    },
+    type: "product" | "community",
+  ) => {
+    payments.push({
+      paymentId: p.publicId,
+      orderId: orderPublicId.get(p.checkoutId) ?? null,
+      type,
+      kind: p.kind,
+      status: p.status,
+      currency: p.currency,
+      amountMinor: p.amountMinor,
+      refundedAmountMinor: p.refundedAmountMinor,
+      providerPaymentId: p.providerPaymentId,
+      occurredAt: iso(p.occurredAt),
+    });
+    if (p.refundedAmountMinor > 0 || p.status === "refunded") {
+      refunds.push({
+        paymentId: p.publicId,
+        orderId: orderPublicId.get(p.checkoutId) ?? null,
+        currency: p.currency,
+        refundedAmountMinor: p.refundedAmountMinor,
+        fullyRefunded: p.status === "refunded",
+        refundedAt: iso(p.occurredAt),
+      });
+    }
+  };
+  if (productCheckoutIds.length > 0) {
+    const paymentList = await db
+      .select()
+      .from(schema.storefrontPayments)
+      .where(inArray(schema.storefrontPayments.checkoutId, productCheckoutIds));
+    const paymentOrder = new Map(paymentList.map((p) => [p.id, p.publicId]));
+    for (const p of paymentList) paymentRow(p, "product");
+    for (const i of await db
+      .select()
+      .from(schema.storefrontInvoices)
+      .where(inArray(schema.storefrontInvoices.checkoutId, productCheckoutIds))) {
+      invoices.push({
+        invoiceId: i.publicId,
+        orderId: orderPublicId.get(i.checkoutId) ?? null,
+        paymentId: i.paymentId ? (paymentOrder.get(i.paymentId) ?? null) : null,
+        type: "product",
+        status: i.status,
+        currency: i.currency,
+        amountMinor: i.amountMinor,
+        providerInvoiceId: i.providerInvoiceId,
+        pdfUrl: i.pdfUrl,
+        hostedInvoiceUrl: i.hostedInvoiceUrl,
+        issuedAt: iso(i.issuedAt),
+        paidAt: iso(i.paidAt),
+      });
+    }
+    for (const s of await db
+      .select()
+      .from(schema.storefrontSubscriptions)
+      .where(inArray(schema.storefrontSubscriptions.checkoutId, productCheckoutIds))) {
+      subscriptions.push({
+        subscriptionId: s.publicId,
+        orderId: orderPublicId.get(s.checkoutId) ?? null,
+        type: "product",
+        status: s.status,
+        providerSubscriptionId: s.providerSubscriptionId,
+        currentPeriodEnd: iso(s.currentPeriodEnd),
+        cancelAt: iso(s.cancelAt),
+        cancelAtPeriodEnd: s.cancelAtPeriodEnd,
+        createdAt: iso(s.createdAt),
+      });
+    }
+  }
+  if (communityCheckoutIds.length > 0) {
+    const paymentList = await db
+      .select()
+      .from(schema.communityPayments)
+      .where(inArray(schema.communityPayments.checkoutId, communityCheckoutIds));
+    const paymentOrder = new Map(paymentList.map((p) => [p.id, p.publicId]));
+    for (const p of paymentList) paymentRow(p, "community");
+    for (const i of await db
+      .select()
+      .from(schema.communityInvoices)
+      .where(inArray(schema.communityInvoices.checkoutId, communityCheckoutIds))) {
+      invoices.push({
+        invoiceId: i.publicId,
+        orderId: orderPublicId.get(i.checkoutId) ?? null,
+        paymentId: i.paymentId ? (paymentOrder.get(i.paymentId) ?? null) : null,
+        type: "community",
+        status: i.status,
+        currency: i.currency,
+        amountMinor: i.amountMinor,
+        providerInvoiceId: i.providerInvoiceId,
+        pdfUrl: null,
+        hostedInvoiceUrl: null,
+        issuedAt: iso(i.issuedAt),
+        paidAt: null,
+      });
+    }
+    for (const s of await db
+      .select()
+      .from(schema.communitySubscriptions)
+      .where(inArray(schema.communitySubscriptions.checkoutId, communityCheckoutIds))) {
+      subscriptions.push({
+        subscriptionId: s.publicId,
+        orderId: orderPublicId.get(s.checkoutId) ?? null,
+        type: "community",
+        status: s.status,
+        providerSubscriptionId: s.providerSubscriptionId,
+        currentPeriodEnd: iso(s.currentPeriodEnd),
+        cancelAt: iso(s.cancelAt),
+        cancelAtPeriodEnd: null,
+        createdAt: iso(s.createdAt),
+      });
+    }
+  }
+
+  const sessions = await db
+    .select({
+      session: schema.storefrontCheckoutSessions,
+      plan: schema.storefrontPlans.name,
+    })
+    .from(schema.storefrontCheckoutSessions)
+    .innerJoin(
+      schema.storefrontPlans,
+      eq(schema.storefrontPlans.id, schema.storefrontCheckoutSessions.planId),
+    )
+    .where(
+      and(
+        eq(schema.storefrontCheckoutSessions.schoolId, schoolId),
+        eq(schema.storefrontCheckoutSessions.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const checkoutSessions: Row[] = capped(c, "checkoutSessions", sessions).map((s) => ({
+    checkoutSessionId: s.session.publicId,
+    type: s.session.entityType,
+    plan: s.plan,
+    status: s.session.status,
+    createdAt: iso(s.session.createdAt),
+    expiresAt: iso(s.session.expiresAt),
+  }));
+
+  return {
+    orders: orderRows,
+    payments,
+    invoices,
+    subscriptions,
+    refunds,
+    checkoutSessions,
+  };
+}
+
+async function learningSections(
+  c: Collector,
+  membership: { ids: string[]; publicIdOf: Map<string, string> },
+) {
+  const { db, schoolId, account } = c;
+  const lessonProgress: Row[] = [];
+  const scorm: Row[] = [];
+  const dripEmails: Row[] = [];
+  if (membership.ids.length > 0) {
+    const progress = await db
+      .select({
+        row: schema.lessonProgress,
+        lessonId: schema.lessons.publicId,
+        lesson: schema.lessons.title,
+        productId: schema.products.publicId,
+        product: schema.products.title,
+      })
+      .from(schema.lessonProgress)
+      .innerJoin(schema.lessons, eq(schema.lessons.id, schema.lessonProgress.lessonId))
+      .innerJoin(schema.products, eq(schema.products.id, schema.lessons.productId))
+      .where(
+        and(
+          eq(schema.lessonProgress.schoolId, schoolId),
+          inArray(schema.lessonProgress.membershipId, membership.ids),
+        ),
+      )
+      .orderBy(asc(schema.lessonProgress.startedAt))
+      .limit(LIMIT);
+    for (const p of capped(c, "lessonProgress", progress)) {
+      lessonProgress.push({
+        membershipId: membership.publicIdOf.get(p.row.membershipId) ?? null,
+        productId: p.productId,
+        productTitle: p.product,
+        lessonId: p.lessonId,
+        lessonTitle: p.lesson,
+        startedAt: iso(p.row.startedAt),
+        completedAt: iso(p.row.completedAt),
+      });
+    }
+    const scormStates = await db
+      .select({
+        row: schema.scormRuntimeStates,
+        lessonId: schema.lessons.publicId,
+        lesson: schema.lessons.title,
+      })
+      .from(schema.scormRuntimeStates)
+      .innerJoin(
+        schema.lessons,
+        eq(schema.lessons.id, schema.scormRuntimeStates.lessonId),
+      )
+      .where(
+        and(
+          eq(schema.scormRuntimeStates.schoolId, schoolId),
+          inArray(schema.scormRuntimeStates.membershipId, membership.ids),
+        ),
+      )
+      .limit(LIMIT);
+    for (const s of capped(c, "scorm", scormStates)) {
+      scorm.push({
+        membershipId: membership.publicIdOf.get(s.row.membershipId) ?? null,
+        lessonId: s.lessonId,
+        lessonTitle: s.lesson,
+        state: s.row.state,
+        updatedAt: iso(s.row.updatedAt),
+      });
+    }
+    const drips = await db
+      .select({
+        row: schema.sectionDripEmailDeliveries,
+        section: schema.productSections.title,
+      })
+      .from(schema.sectionDripEmailDeliveries)
+      .innerJoin(
+        schema.productSections,
+        eq(schema.productSections.id, schema.sectionDripEmailDeliveries.sectionId),
+      )
+      .where(
+        and(
+          eq(schema.sectionDripEmailDeliveries.schoolId, schoolId),
+          inArray(schema.sectionDripEmailDeliveries.membershipId, membership.ids),
+        ),
+      )
+      .limit(LIMIT);
+    for (const d of capped(c, "dripEmails", drips)) {
+      dripEmails.push({
+        membershipId: membership.publicIdOf.get(d.row.membershipId) ?? null,
+        section: d.section,
+        sentAt: iso(d.row.createdAt),
+      });
+    }
+  }
+  const evaluations = await db
+    .select({
+      row: schema.lessonEvaluations,
+      lessonId: schema.lessons.publicId,
+      lesson: schema.lessons.title,
+      productId: schema.products.publicId,
+      product: schema.products.title,
+    })
+    .from(schema.lessonEvaluations)
+    .innerJoin(schema.lessons, eq(schema.lessons.id, schema.lessonEvaluations.lessonId))
+    .innerJoin(schema.products, eq(schema.products.id, schema.lessons.productId))
+    .where(
+      and(
+        eq(schema.lessonEvaluations.schoolId, schoolId),
+        eq(schema.lessonEvaluations.schoolAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.lessonEvaluations.createdAt))
+    .limit(LIMIT);
+  const quizResults: Row[] = capped(c, "quizResults", evaluations).map((e) => ({
+    productId: e.productId,
+    productTitle: e.product,
+    lessonId: e.lessonId,
+    lessonTitle: e.lesson,
+    quizId: e.row.quizId,
+    passed: e.row.pass,
+    score: e.row.score,
+    passingGrade: e.row.passingGrade,
+    attemptedAt: iso(e.row.createdAt),
+  }));
+  if (quizResults.length > 0) {
+    c.notices.push({
+      section: "quizResults",
+      message:
+        "CourseLit stores the result of each quiz attempt (passed, score, pass mark) but not the answers the learner gave.",
+    });
+  }
+
+  const certificateRows = await db
+    .select({
+      row: schema.certificates,
+      productId: schema.products.publicId,
+      product: schema.products.title,
+    })
+    .from(schema.certificates)
+    .innerJoin(schema.products, eq(schema.products.id, schema.certificates.productId))
+    .where(
+      and(
+        eq(schema.certificates.schoolId, schoolId),
+        eq(schema.certificates.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const certificates: Row[] = capped(c, "certificates", certificateRows).map((r) => ({
+    certificateId: r.row.publicId,
+    verificationId: r.row.verificationId,
+    productId: r.productId,
+    productTitle: r.product,
+    issuedAt: iso(r.row.issuedAt),
+    revokedAt: iso(r.row.revokedAt),
+  }));
+
+  const downloadRows = await db
+    .select({
+      row: schema.downloadLinks,
+      productId: schema.products.publicId,
+      product: schema.products.title,
+    })
+    .from(schema.downloadLinks)
+    .innerJoin(schema.products, eq(schema.products.id, schema.downloadLinks.productId))
+    .where(
+      and(
+        eq(schema.downloadLinks.schoolId, schoolId),
+        eq(schema.downloadLinks.schoolAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.downloadLinks.createdAt))
+    .limit(LIMIT);
+  const downloads: Row[] = capped(c, "downloads", downloadRows).map((d) => ({
+    productId: d.productId,
+    productTitle: d.product,
+    requestedAt: iso(d.row.createdAt),
+    expiresAt: iso(d.row.expiresAt),
+    used: d.row.consumed,
+  }));
+
+  return { lessonProgress, scorm, dripEmails, quizResults, certificates, downloads };
+}
+
+async function communitySections(c: Collector) {
+  const { db, schoolId, account } = c;
+  const communityRows = await db
+    .select({ id: schema.communities.id, publicId: schema.communities.publicId })
+    .from(schema.communities)
+    .where(eq(schema.communities.schoolId, schoolId));
+  const communityPublicId = new Map(communityRows.map((r) => [r.id, r.publicId]));
+
+  const posts = await db
+    .select()
+    .from(schema.communityPosts)
+    .where(
+      and(
+        eq(schema.communityPosts.schoolId, schoolId),
+        eq(schema.communityPosts.schoolAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.communityPosts.createdAt))
+    .limit(LIMIT);
+  const ownPosts = capped(c, "communityPosts", posts);
+  const comments = await db
+    .select({ row: schema.communityComments, postId: schema.communityPosts.publicId })
+    .from(schema.communityComments)
+    .innerJoin(
+      schema.communityPosts,
+      eq(schema.communityPosts.id, schema.communityComments.postId),
+    )
+    .where(
+      and(
+        eq(schema.communityComments.schoolId, schoolId),
+        eq(schema.communityComments.schoolAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.communityComments.createdAt))
+    .limit(LIMIT);
+  const ownComments = capped(c, "communityComments", comments);
+  const parentIds = ownComments.flatMap((r) =>
+    r.row.parentCommentId ? [r.row.parentCommentId] : [],
+  );
+  const parents = parentIds.length
+    ? await db
+        .select({
+          id: schema.communityComments.id,
+          publicId: schema.communityComments.publicId,
+        })
+        .from(schema.communityComments)
+        .where(
+          and(
+            eq(schema.communityComments.schoolId, schoolId),
+            inArray(schema.communityComments.id, parentIds),
+          ),
+        )
+    : [];
+  const parentPublicId = new Map(parents.map((p) => [p.id, p.publicId]));
+
+  const communityPosts: Row[] = ownPosts.map((p) => ({
+    postId: p.publicId,
+    communityId: communityPublicId.get(p.communityId) ?? null,
+    title: p.title,
+    content: p.content,
+    category: p.category,
+    gifUrls: p.gifUrls,
+    videoUrls: p.videoUrls,
+    createdAt: iso(p.createdAt),
+    editedAt: iso(p.editedAt),
+    deletedAt: iso(p.deletedAt),
+  }));
+  const communityComments: Row[] = ownComments.map((r) => ({
+    commentId: r.row.publicId,
+    postId: r.postId,
+    // Only the id of the comment replied to: its words belong to someone else.
+    inReplyToCommentId: r.row.parentCommentId
+      ? (parentPublicId.get(r.row.parentCommentId) ?? null)
+      : null,
+    content: r.row.content,
+    createdAt: iso(r.row.createdAt),
+    editedAt: iso(r.row.editedAt),
+    deletedAt: iso(r.row.deletedAt),
+  }));
+
+  // Reactions and reports name their target by internal id; give its public id.
+  const reactions = await db
+    .select()
+    .from(schema.communityReactions)
+    .where(
+      and(
+        eq(schema.communityReactions.schoolId, schoolId),
+        eq(schema.communityReactions.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const reports = await db
+    .select()
+    .from(schema.communityReports)
+    .where(
+      and(
+        eq(schema.communityReports.schoolId, schoolId),
+        eq(schema.communityReports.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const targetIds = [
+    ...reactions.map((r) => r.entityId),
+    ...reports.map((r) => r.contentId),
+  ];
+  const postTargets = targetIds.length
+    ? await db
+        .select({
+          id: schema.communityPosts.id,
+          publicId: schema.communityPosts.publicId,
+        })
+        .from(schema.communityPosts)
+        .where(
+          and(
+            eq(schema.communityPosts.schoolId, schoolId),
+            inArray(schema.communityPosts.id, targetIds),
+          ),
+        )
+    : [];
+  const commentTargets = targetIds.length
+    ? await db
+        .select({
+          id: schema.communityComments.id,
+          publicId: schema.communityComments.publicId,
+        })
+        .from(schema.communityComments)
+        .where(
+          and(
+            eq(schema.communityComments.schoolId, schoolId),
+            inArray(schema.communityComments.id, targetIds),
+          ),
+        )
+    : [];
+  const targetPublicId = new Map<string, string>([
+    ...postTargets.map((t) => [t.id, t.publicId] as const),
+    ...commentTargets.map((t) => [t.id, t.publicId] as const),
+  ]);
+  const communityReactions: Row[] = capped(c, "communityReactions", reactions).map(
+    (r) => ({
+      communityId: communityPublicId.get(r.communityId) ?? null,
+      targetType: r.entityType,
+      targetId: targetPublicId.get(r.entityId) ?? null,
+      emoji: r.emoji,
+    }),
+  );
+  const communityReports: Row[] = capped(c, "communityReports", reports).map((r) => ({
+    reportId: r.publicId,
+    communityId: communityPublicId.get(r.communityId) ?? null,
+    targetType: r.contentType,
+    targetId: targetPublicId.get(r.contentId) ?? null,
+    reason: r.reason,
+    status: r.status,
+    reportedAt: iso(r.createdAt),
+  }));
+
+  const subscriptions = await db
+    .select({ postId: schema.communityPosts.publicId })
+    .from(schema.communityPostSubscribers)
+    .innerJoin(
+      schema.communityPosts,
+      eq(schema.communityPosts.id, schema.communityPostSubscribers.postId),
+    )
+    .where(
+      and(
+        eq(schema.communityPostSubscribers.schoolId, schoolId),
+        eq(schema.communityPostSubscribers.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const communityPostSubscriptions: Row[] = capped(
+    c,
+    "communityPostSubscriptions",
+    subscriptions,
+  ).map((s) => ({ postId: s.postId }));
+
+  const follows = await db
+    .select({
+      spaceId: schema.spaces.publicId,
+      space: schema.spaces.name,
+      row: schema.spaceFollowers,
+    })
+    .from(schema.spaceFollowers)
+    .innerJoin(schema.spaces, eq(schema.spaces.id, schema.spaceFollowers.spaceId))
+    .where(
+      and(
+        eq(schema.spaceFollowers.schoolId, schoolId),
+        eq(schema.spaceFollowers.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const spaceFollows: Row[] = capped(c, "spaceFollows", follows).map((f) => ({
+    spaceId: f.spaceId,
+    spaceName: f.space,
+    followedAt: iso(f.row.createdAt),
+  }));
+
+  return {
+    communityPosts,
+    communityComments,
+    communityReactions,
+    communityReports,
+    communityPostSubscriptions,
+    spaceFollows,
+  };
+}
+
+async function uploadsAndSettings(c: Collector) {
+  const { db, schoolId, account } = c;
+  const files = await db
+    .select()
+    .from(schema.media)
+    .where(
+      and(
+        eq(schema.media.schoolId, schoolId),
+        eq(schema.media.createdBySchoolAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.media.createdAt))
+    .limit(LIMIT);
+  const uploads: Row[] = capped(c, "uploads", files).map((f) => ({
+    fileId: f.publicId,
+    fileName: f.fileName,
+    mimeType: f.mimeType,
+    byteSize: f.byteSize,
+    kind: f.kind,
+    category: f.category,
+    access: f.accessPolicy,
+    url: f.canonicalUrl,
+    uploadedAt: iso(f.createdAt),
+  }));
+  if (uploads.length > 0) {
+    c.notices.push({
+      section: "uploads",
+      message:
+        "The files themselves are not in this archive. Each row has a link; for a private file, ask the school to send it from its media library.",
+    });
+  }
+
+  const notificationRows = await db
+    .select()
+    .from(schema.notifications)
+    .where(
+      and(
+        eq(schema.notifications.schoolId, schoolId),
+        eq(schema.notifications.schoolAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.notifications.createdAt))
+    .limit(LIMIT);
+  const notifications: Row[] = capped(c, "notifications", notificationRows).map(
+    (n) => ({
+      notificationId: n.publicId,
+      type: n.type,
+      link: n.href,
+      readAt: iso(n.readAt),
+      createdAt: iso(n.createdAt),
+    }),
+  );
+  if (notifications.length > 0) {
+    c.notices.push({
+      section: "notifications",
+      message:
+        "Only the type, link and times of each notification are included. Their text can name other people, for example a sale alert names the buyer.",
+    });
+  }
+
+  const preferenceRows = await db
+    .select()
+    .from(schema.learnerNotificationPreferences)
+    .where(
+      and(
+        eq(schema.learnerNotificationPreferences.schoolId, schoolId),
+        eq(schema.learnerNotificationPreferences.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const notificationPreferences: Row[] = capped(
+    c,
+    "notificationPreferences",
+    preferenceRows,
+  ).map((p) => ({
+    type: p.type,
+    inApp: p.appEnabled,
+    email: p.emailEnabled,
+    updatedAt: iso(p.updatedAt),
+  }));
+  return { uploads, notifications, notificationPreferences };
+}
+
+async function accountSections(c: Collector) {
+  const { db, schoolId, account } = c;
+  const sessions = await db
+    .select()
+    .from(schema.schoolSessions)
+    .where(
+      and(
+        eq(schema.schoolSessions.schoolId, schoolId),
+        eq(schema.schoolSessions.schoolAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.schoolSessions.createdAt))
+    .limit(LIMIT);
+  // Only that a session existed, never its token.
+  const signInSessions: Row[] = capped(c, "signInSessions", sessions).map((s) => ({
+    method: s.authenticationMethod,
+    signedInAt: iso(s.authenticatedAt),
+    expiresAt: iso(s.expiresAt),
+  }));
+
+  const identities = await db
+    .select({
+      row: schema.schoolSsoIdentities,
+      connection: schema.schoolSsoConnections.displayName,
+    })
+    .from(schema.schoolSsoIdentities)
+    .innerJoin(
+      schema.schoolSsoConnections,
+      eq(schema.schoolSsoConnections.id, schema.schoolSsoIdentities.connectionId),
+    )
+    .where(
+      and(
+        eq(schema.schoolSsoConnections.schoolId, schoolId),
+        eq(schema.schoolSsoIdentities.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const ssoIdentities: Row[] = capped(c, "ssoIdentities", identities).map((i) => ({
+    connection: i.connection,
+    issuer: i.row.issuer,
+    subject: i.row.subject,
+    email: i.row.lastEmail,
+    linkedAt: iso(i.row.createdAt),
+    lastSignedInAt: iso(i.row.lastSignedInAt),
+  }));
+
+  const ssoEvents = await db
+    .select()
+    .from(schema.schoolSsoEvents)
+    .where(
+      and(
+        eq(schema.schoolSsoEvents.schoolId, schoolId),
+        eq(schema.schoolSsoEvents.actorSchoolAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.schoolSsoEvents.createdAt))
+    .limit(LIMIT);
+  const ssoSignInEvents: Row[] = capped(c, "ssoSignInEvents", ssoEvents).map((e) => ({
+    action: e.action,
+    reason: e.reason,
+    at: iso(e.createdAt),
+  }));
+
+  const staff = await db
+    .select()
+    .from(schema.memberships)
+    .where(
+      and(
+        eq(schema.memberships.schoolId, schoolId),
+        eq(schema.memberships.schoolAccountId, account.id),
+      ),
+    )
+    .limit(1);
+  const teamRole: Row[] = staff.map((m) => ({
+    owner: m.isOwner,
+    preset: m.presetId,
+    permissions: m.permissions,
+    since: iso(m.createdAt),
+  }));
+  const staffPrefs = staff.length
+    ? await db
+        .select()
+        .from(schema.staffNotificationPreferences)
+        .where(
+          and(
+            eq(schema.staffNotificationPreferences.schoolId, schoolId),
+            eq(schema.staffNotificationPreferences.membershipId, staff[0]!.id),
+          ),
+        )
+    : [];
+  const teamNotificationPreferences: Row[] = staffPrefs.map((p) => ({
+    type: p.type,
+    inApp: p.appEnabled,
+    email: p.emailEnabled,
+  }));
+
+  // Invitations to join the team that were addressed to them. Ones they sent
+  // hold other people's email addresses, so they are never read.
+  const invitationRows = await db
+    .select()
+    .from(schema.invitations)
+    .where(
+      and(
+        eq(schema.invitations.schoolId, schoolId),
+        or(
+          sql`lower(${schema.invitations.normalizedEmail}) = lower(${account.email})`,
+          eq(schema.invitations.acceptedBySchoolAccountId, account.id),
+        ),
+      ),
+    )
+    .limit(LIMIT);
+  const teamInvitations: Row[] = capped(c, "teamInvitations", invitationRows).map(
+    (i) => ({
+      status: i.status,
+      permissions: i.permissions,
+      preset: i.presetId,
+      invitedAt: iso(i.createdAt),
+      expiresAt: iso(i.expiresAt),
+      acceptedAt: iso(i.acceptedAt),
+      rejectedAt: iso(i.rejectedAt),
+      revokedAt: iso(i.revokedAt),
+    }),
+  );
+
+  const posts = await db
+    .select()
+    .from(schema.blogPosts)
+    .where(
+      and(
+        eq(schema.blogPosts.schoolId, schoolId),
+        eq(schema.blogPosts.authorSchoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const blogPosts: Row[] = capped(c, "blogPosts", posts).map((p) => ({
+    postId: p.publicId,
+    slug: p.slug,
+    title: p.title ?? p.draftTitle,
+    publishedAt: iso(p.publishedAt),
+    createdAt: iso(p.createdAt),
+  }));
+
+  const activityRows = await db
+    .select()
+    .from(schema.activities)
+    .where(
+      and(
+        eq(schema.activities.schoolId, schoolId),
+        or(
+          eq(schema.activities.actorId, account.id),
+          eq(schema.activities.actorId, account.publicId),
+          eq(schema.activities.entityId, account.publicId),
+        ),
+      ),
+    )
+    .orderBy(asc(schema.activities.createdAt))
+    .limit(LIMIT);
+  const activity: Row[] = capped(c, "activity", activityRows).map((a) => {
+    const metadata = Object.fromEntries(
+      Object.entries(a.metadata).filter(([key]) =>
+        EXPORTABLE_ACTIVITY_METADATA.includes(key),
+      ),
+    );
+    return {
+      type: a.type,
+      relatedId: a.entityId === account.publicId ? null : a.entityId,
+      details: metadata,
+      at: iso(a.createdAt),
+    };
+  });
+
+  const authAccounts = await db
+    .select({
+      providerId: schema.account.providerId,
+      createdAt: schema.account.createdAt,
+    })
+    .from(schema.account)
+    .where(eq(schema.account.userId, account.userId));
+  const loginMethods: Row[] = authAccounts.map((a) => ({
+    method: a.providerId === "credential" ? "password" : a.providerId,
+    addedAt: iso(a.createdAt),
+  }));
+
+  // Mail the platform sent to this address for the school (sign-in codes,
+  // receipts, notices). Bodies are left out: a sign-in code mail holds a code.
+  const mailJobs = await db
+    .select()
+    .from(schema.integrationOutboxJobs)
+    .where(
+      and(
+        eq(schema.integrationOutboxJobs.schoolId, schoolId),
+        eq(schema.integrationOutboxJobs.type, "send_system_email"),
+        sql`lower(${schema.integrationOutboxJobs.payload}->>'to') = lower(${account.email})`,
+      ),
+    )
+    .orderBy(asc(schema.integrationOutboxJobs.createdAt))
+    .limit(LIMIT);
+  const emails: Row[] = capped(c, "emails", mailJobs).map((j) => ({
+    subject: String((j.payload as { subject?: unknown }).subject ?? ""),
+    kind: String((j.payload as { stream?: unknown }).stream ?? "transactional"),
+    status: j.status,
+    queuedAt: iso(j.createdAt),
+  }));
+  if (emails.length > 0) {
+    c.notices.push({
+      section: "emails",
+      message:
+        "The subject, kind, status and time of each email the school sent through CourseLit. The text of the emails is not included, because some contain one-time sign-in codes.",
+    });
+  }
+  return {
+    signInSessions,
+    ssoIdentities,
+    ssoSignInEvents,
+    teamRole,
+    teamNotificationPreferences,
+    teamInvitations,
+    blogPosts,
+    activity,
+    loginMethods,
+    emails,
+  };
+}
+
+async function mailingSections(c: Collector, mail: LearnerMailSource | null) {
+  const marketing: Record<string, unknown> = {
+    subscribed: null,
+    tags: null,
+    customFields: null,
+    contactCreatedAt: null,
+  };
+  const marketingEmails: Row[] = [];
+  const marketingEvents: Row[] = [];
+  if (!mail) {
+    c.notices.push({
+      section: "marketing",
+      message:
+        "The mailing service holds no contact for this learner, or is not connected, so no subscription status, tags or email history are included.",
+    });
+    return { marketing, marketingEmails, marketingEvents };
+  }
+  try {
+    const contact = await mail.getContact();
+    marketing.subscribed = contact.subscribed;
+    marketing.tags = contact.tags;
+    marketing.customFields = contact.customFields;
+    marketing.contactCreatedAt = contact.createdAt;
+  } catch {
+    c.notices.push({
+      section: "marketing",
+      message:
+        "The mailing service could not be reached, so subscription status and tags are missing. Try again.",
+    });
+    return { marketing, marketingEmails, marketingEvents };
+  }
+  try {
+    for (const d of capped(c, "marketingEmails", await mail.listDeliveries())) {
+      marketingEmails.push({
+        email: d.sequenceTitle,
+        kind: d.sequenceType,
+        outcome: d.outcome,
+        sentAt: d.createdAt,
+      });
+    }
+    for (let page = 1; page <= MAX_EVENT_PAGES; page += 1) {
+      const result = await mail.listEvents(page);
+      for (const e of result.items) {
+        marketingEvents.push({
+          name: e.name,
+          properties: e.properties,
+          source: e.source,
+          occurredAt: e.occurredAt,
+        });
+      }
+      if (result.items.length === 0 || marketingEvents.length >= (result.total ?? 0))
+        break;
+    }
+  } catch {
+    c.notices.push({
+      section: "marketingEmails",
+      message:
+        "The mailing service could not be reached, so email history is missing. Try again.",
+    });
+  }
+  return { marketing, marketingEmails, marketingEvents };
+}
+
+/** Where the contact came from: the school added them, they signed up, or they joined the newsletter. */
+function signUpSource(account: Account, createdActivity: Row | undefined): string {
+  const fromActivity = (createdActivity?.details as Record<string, unknown> | undefined)
+    ?.source;
+  if (typeof fromActivity === "string") return fromActivity;
+  return account.learnerRegisteredAt ? "sign_up" : "newsletter";
+}
+
+/**
+ * Collects everything held about one learner. `mail` is the learner's contact
+ * in the mailing service, or null when there is none.
+ */
+export async function collectLearnerData(
+  db: AppDb,
+  input: { schoolId: string; account: Account; mail: LearnerMailSource | null },
+  clock: Clock,
+): Promise<ContactDataExport> {
+  const { account } = input;
+  if (account.schoolId !== input.schoolId) {
+    throw new Error("learner_account_outside_school");
+  }
+  const c: Collector = { db, schoolId: input.schoolId, account, notices: [] };
+  const membership = await membershipsSection(c);
+  const purchases = await purchaseSections(c);
+  const learning = await learningSections(c, membership);
+  const community = await communitySections(c);
+  const settings = await uploadsAndSettings(c);
+  const accountData = await accountSections(c);
+  const mailing = await mailingSections(c, input.mail);
+
+  const created = accountData.activity.find(
+    (a) => a.type === ActivityType.USER_CREATED,
+  );
+  const consentHistory = accountData.activity
+    .filter(
+      (a) =>
+        a.type === ActivityType.NEWSLETTER_SUBSCRIBED ||
+        a.type === ActivityType.NEWSLETTER_UNSUBSCRIBED,
+    )
+    .map((a) => ({
+      event:
+        a.type === ActivityType.NEWSLETTER_SUBSCRIBED ? "subscribed" : "unsubscribed",
+      at: a.at,
+    }));
+
+  const profile: Record<string, unknown> = {
+    contactId: account.publicId,
+    name: account.displayName,
+    email: account.email,
+    bio: account.bio,
+    avatar: account.avatar ?? null,
+    status: account.status,
+    registered: Boolean(account.learnerRegisteredAt),
+    registeredAt: iso(account.learnerRegisteredAt),
+    createdAt: iso(account.createdAt),
+    updatedAt: iso(account.updatedAt),
+    lastActiveAt: iso(account.lastActiveAt),
+    signUpSource: signUpSource(account, created),
+    marketing: mailing.marketing,
+    consent: {
+      marketingEmailsSubscribed: mailing.marketing.subscribed,
+      history: consentHistory,
+    },
+  };
+
+  const sections: ContactDataExport["sections"] = {
+    memberships: membership.rows,
+    orders: purchases.orders,
+    payments: purchases.payments,
+    invoices: purchases.invoices,
+    subscriptions: purchases.subscriptions,
+    refunds: purchases.refunds,
+    checkoutSessions: purchases.checkoutSessions,
+    lessonProgress: learning.lessonProgress,
+    quizResults: learning.quizResults,
+    scorm: learning.scorm,
+    certificates: learning.certificates,
+    downloads: learning.downloads,
+    dripEmails: learning.dripEmails,
+    communityPosts: community.communityPosts,
+    communityComments: community.communityComments,
+    communityReactions: community.communityReactions,
+    communityReports: community.communityReports,
+    communityPostSubscriptions: community.communityPostSubscriptions,
+    spaceFollows: community.spaceFollows,
+    notifications: settings.notifications,
+    notificationPreferences: settings.notificationPreferences,
+    uploads: settings.uploads,
+    loginMethods: accountData.loginMethods,
+    signInSessions: accountData.signInSessions,
+    ssoIdentities: accountData.ssoIdentities,
+    ssoSignInEvents: accountData.ssoSignInEvents,
+    teamRole: accountData.teamRole,
+    teamNotificationPreferences: accountData.teamNotificationPreferences,
+    teamInvitations: accountData.teamInvitations,
+    blogPosts: accountData.blogPosts,
+    activity: accountData.activity,
+    emails: accountData.emails,
+    marketingEmails: mailing.marketingEmails,
+    marketingEvents: mailing.marketingEvents,
+  };
+  return {
+    schemaVersion: LEARNER_DATA_EXPORT_VERSION,
+    exportedAt: clock.now().toISOString(),
+    contactId: account.publicId,
+    profile,
+    sections,
+    notices: c.notices,
+  };
+}
+
+/** One CSV cell: quoted when needed, and neutralised when a spreadsheet would run it as a formula. */
+export function csvCell(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  let text =
+    typeof value === "string"
+      ? value
+      : typeof value === "object"
+        ? JSON.stringify(value)
+        : String(value);
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** Rows as CSV (RFC 4180, CRLF), with a header from the union of their keys. */
+export function toCsv(rows: ReadonlyArray<Row>): string {
+  if (rows.length === 0) return "";
+  const columns: string[] = [];
+  for (const row of rows) {
+    for (const key of Object.keys(row)) if (!columns.includes(key)) columns.push(key);
+  }
+  const lines = [columns.map(csvCell).join(",")];
+  for (const row of rows) lines.push(columns.map((key) => csvCell(row[key])).join(","));
+  return `${lines.join("\r\n")}\r\n`;
+}
+
+const README = `This archive holds the personal data a school keeps about one learner.
+
+- data.json is the complete export: the profile, every list, and notices about
+  anything left out.
+- Each other .csv file is one list from data.json, one row per item, for
+  spreadsheets. Dates are ISO 8601 (UTC); amounts are in the currency's
+  smallest unit (cents). Text that would start with = + - or @ has a leading
+  apostrophe so a spreadsheet does not run it as a formula; data.json has the
+  exact text.
+- Empty lists have no file.
+`;
+
+/** The export as a zip: `data.json`, one CSV per non-empty list, and a README. */
+export function renderLearnerDataArchive(data: ContactDataExport): Uint8Array {
+  const files: Record<string, Uint8Array> = {
+    "data.json": strToU8(JSON.stringify(data, null, 2)),
+    "README.txt": strToU8(README),
+  };
+  for (const [name, rows] of Object.entries(data.sections)) {
+    if (rows.length > 0) files[`${name}.csv`] = strToU8(toCsv(rows));
+  }
+  return zipSync(files, { level: 6 });
+}
+
+/**
+ * The admin export of one contact: finds them in this school only, collects
+ * their data and records who exported whose data. The audit event carries the
+ * opaque contact id and nothing else about them.
+ */
+export async function exportContactData(
+  db: AppDb,
+  ctx: { schoolId?: string | null; principalId: string; requestId: string },
+  contactId: string,
+  body: { format: "json" | "zip" },
+  clock: Clock,
+  options: { config: SendLitConfig; mail?: LearnerMailSource | null },
+): Promise<
+  { ok: true; value: ExportContactDataResult } | { ok: false; error: PlatformError }
+> {
+  const schoolId = ctx.schoolId;
+  if (!schoolId) return { ok: false, error: createPlatformError("tenant_forbidden") };
+  const [account] = await db
+    .select()
+    .from(schema.schoolAccounts)
+    .where(
+      and(
+        eq(schema.schoolAccounts.schoolId, schoolId),
+        sql`(${schema.schoolAccounts.publicId} = ${contactId} OR ${schema.schoolAccounts.id}::text = ${contactId})`,
+        sql`${schema.schoolAccounts.status} != 'deletion_pending'`,
+      ),
+    )
+    .limit(1);
+  if (!account) return { ok: false, error: createPlatformError("not_found") };
+
+  const mail =
+    options.mail !== undefined
+      ? options.mail
+      : await sendLitMailSource(db, { schoolId, account }, options.config);
+  const data = await collectLearnerData(db, { schoolId, account, mail }, clock);
+
+  await db.insert(schema.auditEvents).values({
+    id: uuidv7(clock),
+    schoolId,
+    actorId: ctx.principalId,
+    action: "contact.data_exported",
+    resourceType: "contact",
+    resourceId: account.publicId,
+    requestId: ctx.requestId,
+    createdAt: clock.now(),
+  });
+
+  const stamp = clock.now().toISOString().slice(0, 10);
+  const base = `learner-data-${account.publicId}-${stamp}`;
+  if (body.format === "zip") {
+    return {
+      ok: true,
+      value: {
+        format: "zip",
+        fileName: `${base}.zip`,
+        contentType: "application/zip",
+        contentBase64: Buffer.from(renderLearnerDataArchive(data)).toString("base64"),
+      },
+    };
+  }
+  return {
+    ok: true,
+    value: {
+      format: "json",
+      fileName: `${base}.json`,
+      contentType: "application/json",
+      data,
+    },
+  };
+}

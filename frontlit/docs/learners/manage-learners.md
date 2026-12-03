@@ -6,7 +6,7 @@ nav_order: 20
 
 Everyone who has signed in to your school, bought something, been invited to a product or subscribed to your mailing list appears on the **Contacts** screen. Learners are the contacts who have signed in to your school's website.
 
-To open it, click **Contacts** in the left-hand navigation. You need the `contacts:read` permission to see the screen, `contacts:write` to change a contact, and `contacts:delete` to remove one.
+To open it, click **Contacts** in the left-hand navigation. You need the `contacts:read` permission to see the screen, `contacts:write` to change a contact, `contacts:export` to download their data, and `contacts:delete` to remove one.
 
 ## Learners and newsletter-only contacts
 
@@ -60,6 +60,10 @@ Click **Save changes** to apply your edits.
 ### Suspend a learner
 
 Turn off **Portal access** and save. The learner is signed out of every device straight away and cannot sign in again until you turn it back on. Their memberships and progress are kept, so nothing is lost when you turn access back on. Suspended learners show a **Suspended** badge in the list.
+
+## Export a contact's data
+
+The **Export data** card on the contact page downloads everything held about the person as a zip, if you have the `contacts:export` permission. See [Export a learner's data](/docs/learners/export-learner-data).
 
 ## Remove a contact
 

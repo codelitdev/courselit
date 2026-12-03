@@ -31,6 +31,7 @@ export const COURSELIT_PERMISSIONS = [
   "contacts:read",
   "contacts:write",
   "contacts:delete",
+  "contacts:export",
   // Mail
   "mails:read",
   "mails:write",
@@ -90,6 +91,7 @@ export const COURSELIT_PERMISSION_IMPLICATIONS: Readonly<
   "commerce:refund": ["commerce:manage", "commerce:read"],
   "contacts:write": ["contacts:read"],
   "contacts:delete": ["contacts:write", "contacts:read"],
+  "contacts:export": ["contacts:read"],
   "mails:write": ["mails:read"],
   "mails:send": ["mails:write", "mails:read"],
   "media:write": ["media:read"],
@@ -172,6 +174,7 @@ export const COURSELIT_HIGH_IMPACT_PERMISSIONS = [
   "members:manage",
   "products:delete",
   "contacts:delete",
+  "contacts:export",
   "media:delete",
   "communities:moderate",
   "commerce:refund",
@@ -270,7 +273,12 @@ export const COURSELIT_PERMISSION_GROUPS: ReadonlyArray<{
   {
     id: "contacts",
     label: "Contacts",
-    permissions: ["contacts:read", "contacts:write", "contacts:delete"],
+    permissions: [
+      "contacts:read",
+      "contacts:write",
+      "contacts:delete",
+      "contacts:export",
+    ],
   },
   {
     id: "mails",

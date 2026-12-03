@@ -45,7 +45,7 @@ Permissions that can do the most damage, such as removing members, deleting prod
 | Community | `communities:read`, `communities:write`, `communities:moderate` | See, edit and moderate communities. |
 | Website | `storefront:read`, `storefront:write`, `storefront:publish` | See and edit pages, blog posts and branding, and publish or delete them. |
 | Commerce | `commerce:read`, `commerce:manage`, `commerce:refund` | `commerce:manage` is required to see and change payment settings. |
-| Contacts | `contacts:read`, `contacts:write`, `contacts:delete` | See, edit and remove contacts, and use the Marketing screens. |
+| Contacts | `contacts:read`, `contacts:write`, `contacts:delete`, `contacts:export` | See, edit and remove contacts, download everything held about one contact, and use the Marketing screens. |
 | Mail | `mails:read`, `mails:write`, `mails:send` | Listed for mail access. See the note below. |
 | Media | `media:read`, `media:write`, `media:delete` | See, upload and delete files in the media library. |
 | Certificates | `certificates:read`, `certificates:write` | See and edit certificate templates. |
