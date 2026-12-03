@@ -6,6 +6,8 @@ nav_order: 127
 
 Data protection laws such as the GDPR give people the right to ask what a school holds about them, and to receive it in a format they can reuse. When a learner asks, you can download all of it from their contact page as one zip file.
 
+Learners can also download the same zip themselves, from **Download data** under **Your data** on the **Profile** tab of their account. See [Learner account](/docs/learners/account). They can do this up to five times an hour.
+
 ## Before you start
 
 - You need the `contacts:export` permission. It is separate from `contacts:read`, because the export gathers far more than the contact page shows. Only the owner and people with Full access have it by default. See [Permissions](/docs/settings/permissions).
@@ -33,7 +35,7 @@ In the **Export data** card, click **Export data**. Your browser downloads a fil
 
 </Steps>
 
-Every export is recorded in the school's audit log as **Contact data exported**, with who did it and the contact's opaque id. The log holds no name or email address.
+Every export is recorded in the school's audit log as **Contact data exported**, with who did it and the contact's opaque id. The log holds no name or email address. When learners download their own data, the event is recorded the same way, with the learner as the actor.
 
 ## What is in the zip
 
@@ -45,7 +47,7 @@ Dates are in ISO 8601 (UTC). Amounts are in the currency's smallest unit, such a
 
 | List | What it holds |
 | --- | --- |
-| Profile (in `data.json`) | Name, email address, bio, profile photo, status, sign-up date and source, marketing subscription, tags and custom fields, and the history of subscribing and unsubscribing. |
+| Profile (in `data.json`) | Name, email address, bio, profile photo, status, sign-up date and source, marketing subscription, tags and custom fields, the history of subscribing and unsubscribing, and when they last asked for their account to be deleted. |
 | `memberships` | Access to each product and to the community, with plan, status, role and dates. |
 | `orders`, `payments`, `invoices`, `subscriptions`, `refunds`, `checkoutSessions` | Purchases, with amounts, dates and statuses. No card details and no payment links. |
 | `lessonProgress`, `quizResults`, `scorm`, `certificates`, `downloads`, `dripEmails` | Lessons started and completed, the result of each quiz attempt, SCORM data, certificates, download requests and the emails that unlocked course sections. |

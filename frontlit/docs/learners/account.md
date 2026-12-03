@@ -1,6 +1,6 @@
 ---
 title: Learner account
-description: Learn what learners can change in their account, including their profile, photo, email preferences and notifications.
+description: Learn what learners can change in their account, including their profile, photo, email preferences and notifications, and how they download their data or ask for their account to be deleted.
 nav_order: 120
 ---
 
@@ -22,6 +22,19 @@ Name and bio are saved with **Save changes**. The photo and the email switch sav
 
 The same two settings, the name and the marketing switch, are visible to you on the learner's contact page as **Name** and **Mailing subscription**. See [Contacts and learners](/docs/learners/manage-learners).
 
+### Your data
+
+At the bottom of the **Profile** tab, the **Your data** card lets learners act on their data themselves.
+
+| Action | What happens |
+| --- | --- |
+| **Download data** | The browser downloads a zip with everything your school holds about the learner: the same file you get from **Export data** on their contact page. See [Export a learner's data](/docs/learners/export-learner-data). A learner can download it up to five times an hour. |
+| **Request deletion** | After confirming, the learner asks you to delete their account and personal data. Nothing is deleted yet, and the learner keeps access. You and every team member with `contacts:delete` get a notification, in the app and by email, that links to the learner's contact page, which then shows a **Deletion requested** card. |
+
+After a request, the card shows the date it was sent. If you have not removed the learner a week later, they can click **Send a reminder** to notify you again. The owner of the school cannot request deletion.
+
+To act on a request, export the learner's data if they asked for a copy, then remove the contact. See [Delete a learner](/docs/learners/delete-learner). You can turn the notification off under **Learners asking to delete their account** in [Notifications](/docs/settings/notifications).
+
 ## Notifications
 
 On the **Notifications** tab, a table lists activities with an **App** and an **Email** switch for each, so the learner can choose where each kind of notification arrives:
@@ -42,4 +55,4 @@ On the **Notifications** tab, a table lists activities with an **App** and an **
 
 ## What learners cannot change
 
-Learners cannot change their email address, and cannot delete their own account from the dashboard. If a learner asks you to remove their data, see [Delete a learner](/docs/learners/delete-learner). To give a learner a copy of their data, see [Export a learner's data](/docs/learners/export-learner-data).
+Learners cannot change their email address, and cannot delete their own account straight away: they ask you to, and you remove them. If a learner asks you to remove their data, see [Delete a learner](/docs/learners/delete-learner).
