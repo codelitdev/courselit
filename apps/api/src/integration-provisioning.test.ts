@@ -234,10 +234,14 @@ describe("CourseLit SendLit provisioning", () => {
         key: "sl_live_rotated_key",
       }),
       updateTeamQuota: async () => {
-        if (quotaFails) throw new Error("SendLit API error 403: organization_scope_required");
+        if (quotaFails)
+          throw new Error("SendLit API error 403: organization_scope_required");
       },
     };
-    const config = { server: "http://127.0.0.1:4101", provisioningApiKey: "sl_org_live_test" };
+    const config = {
+      server: "http://127.0.0.1:4101",
+      provisioningApiKey: "sl_org_live_test",
+    };
     const integration = async () =>
       (
         await runtime.db
@@ -251,7 +255,13 @@ describe("CourseLit SendLit provisioning", () => {
           )
       )[0]!;
 
-    await processNextIntegrationJob(runtime.db, clock, runtime.logger, sendLitOperations, config);
+    await processNextIntegrationJob(
+      runtime.db,
+      clock,
+      runtime.logger,
+      sendLitOperations,
+      config,
+    );
     // The quota step failed, but the team and its one-time key are kept.
     const afterFailure = await integration();
     expect(afterFailure.remoteTeamId).toBe("sl_team_retry");
@@ -263,9 +273,18 @@ describe("CourseLit SendLit provisioning", () => {
       .update(schema.integrationOutboxJobs)
       .set({ nextAttemptAt: clock.now() })
       .where(eq(schema.integrationOutboxJobs.type, "provision_sendlit"));
-    await processNextIntegrationJob(runtime.db, clock, runtime.logger, sendLitOperations, config);
+    await processNextIntegrationJob(
+      runtime.db,
+      clock,
+      runtime.logger,
+      sendLitOperations,
+      config,
+    );
     expect(creates).toBe(1);
-    expect(await integration()).toMatchObject({ status: "ready", remoteTeamId: "sl_team_retry" });
+    expect(await integration()).toMatchObject({
+      status: "ready",
+      remoteTeamId: "sl_team_retry",
+    });
     await runtime.close();
   }, 20000);
 
@@ -356,7 +375,11 @@ describe("CourseLit SendLit provisioning", () => {
 
     // 1. Attempt sync when SendLit is down (503 Service Unavailable)
     let syncAttempts = 0;
-    const syncedContacts: Array<{ email: string; name?: string }> = [];
+    const syncedContacts: Array<{
+      email: string;
+      name?: string;
+      subscribed?: boolean;
+    }> = [];
     const updatedContacts: Array<any> = [];
 
     const sendLitOps: SendLitOperations = {
@@ -448,13 +471,15 @@ describe("CourseLit SendLit provisioning", () => {
       .where(eq(schema.integrationOutboxJobs.id, contactJob.id));
     expect(doneJob.status).toBe("done");
     expect(doneJob.attempts).toBe(1);
+    // The signup opted in, so the contact is created subscribed and the
+    // follow-up update leaves the subscription alone.
     expect(syncedContacts).toEqual([
-      { email: "alice.learner@example.com", name: "Alice Learner" },
+      { email: "alice.learner@example.com", name: "Alice Learner", subscribed: true },
     ]);
+    expect(updatedContacts[0]).not.toHaveProperty("subscribed");
     expect(updatedContacts[0]).toMatchObject({
       contactId: "cnt_alice_1",
       name: "Alice Learner",
-      subscribed: true,
       customFields: expect.objectContaining({
         "courselit.isCommunityMember": "false",
         "courselit.permissions": [],

@@ -19,10 +19,23 @@ You can see each contact's state as a badge on the [Contacts](/docs/marketing/co
 | How | Result |
 | --- | --- |
 | A visitor submits a **Newsletter signup** block on your site | They become a contact and are subscribed. |
+| A visitor claims a free product that asks for their email address | They become a contact and are subscribed. |
 | A learner turns on **Newsletter and marketing emails** in their account profile on your site | They are subscribed. |
 | You turn on **Mailing subscription** on the contact's page | They are subscribed. |
 
-Signing in or registering as a learner doesn't subscribe a contact by itself.
+Signing in, registering, buying a product or being invited doesn't subscribe a contact by itself. These people are added as unsubscribed contacts until they opt in.
+
+## Consent records
+
+Each time a contact is subscribed or unsubscribed, CourseLit records how it happened:
+
+- where it happened, such as the newsletter block or the learner's profile
+- the wording the person saw, such as the block's title and button
+- the time
+- their IP address and browser, when they made the change themselves
+- the admin, when an admin made the change
+
+Unsubscribes from an email link and stops after a bounce or spam complaint are recorded too. You can see the records on the contact's page under [Consent history](/docs/marketing/contact-details#consent-history), and they are included when you [export a learner's data](/docs/learners/export-learner-data).
 
 <Callout type="note" title="Only email people who agreed">
 

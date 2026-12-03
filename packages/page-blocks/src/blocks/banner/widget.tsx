@@ -87,7 +87,9 @@ export default function BannerWidget({
           theme={resolvedTheme}
           className="flex min-h-56 w-full items-center justify-center border-dashed px-6 py-6 text-center"
         >
-          <Text2 theme={resolvedTheme}>{data ? t("selectProduct") : t("salesBanner")}</Text2>
+          <Text2 theme={resolvedTheme}>
+            {data ? t("selectProduct") : t("salesBanner")}
+          </Text2>
         </PageCard>
       </Section>
     );
@@ -128,7 +130,15 @@ export default function BannerWidget({
           "content-type": "application/json",
           ...(await captchaHeaders("lead-magnet")),
         },
-        body: JSON.stringify({ productId: resource?.id, email: email.trim() }),
+        body: JSON.stringify({
+          productId: resource?.id,
+          email: email.trim(),
+          // What the visitor agreed to by claiming it, kept with their consent record.
+          consentWording: [title, buttonCaption || selectedCopy?.cta]
+            .map((part) => part?.trim())
+            .filter(Boolean)
+            .join(" — "),
+        }),
       });
       if (!response.ok) {
         throw new Error(t("signUpFailed"));
@@ -303,7 +313,9 @@ export default function BannerWidget({
                       />
                       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Subheader2 theme={resolvedTheme}>{option.plan.name}</Subheader2>
+                          <Subheader2 theme={resolvedTheme}>
+                            {option.plan.name}
+                          </Subheader2>
                           {option.source === "community" ? (
                             <Badge theme={resolvedTheme} variant="secondary">
                               {t("community")}
@@ -341,7 +353,11 @@ export default function BannerWidget({
               <Header2 theme={resolvedTheme} as="p">
                 {selectedCopy.price}
               </Header2>
-              <Text2 theme={resolvedTheme} component="span" className="text-muted-foreground">
+              <Text2
+                theme={resolvedTheme}
+                component="span"
+                className="text-muted-foreground"
+              >
                 {[selectedCopy.unit, selectedCopy.detail].filter(Boolean).join(" · ")}
               </Text2>
             </div>
@@ -355,7 +371,11 @@ export default function BannerWidget({
           <div className="flex flex-col gap-2.5">
             {claimsByEmail ? (
               <div className="flex flex-col gap-1.5">
-                <Label theme={resolvedTheme} htmlFor="product-lead-email" className="sr-only">
+                <Label
+                  theme={resolvedTheme}
+                  htmlFor="product-lead-email"
+                  className="sr-only"
+                >
                   {t("email")}
                 </Label>
                 <div className="relative">

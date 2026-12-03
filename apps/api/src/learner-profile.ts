@@ -1,13 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import {
-  createSendLitContact,
   listSendLitContacts,
   SendLitApiError,
   type SendLitConfig,
   type SendLitContact,
-  type SendLitCustomFields,
-  updateSendLitContact,
 } from "./sendlit-client.js";
 import type { AppDb } from "./types.js";
 import { decryptIntegrationSecret } from "./utils/integration-secrets.js";
@@ -82,7 +79,8 @@ export function learnerProfileFromContact(
       bio: "",
       avatarMediaId: null,
       image: null,
-      emailUpdatesEnabled: true,
+      // No contact yet means no opt-in yet.
+      emailUpdatesEnabled: false,
     };
   }
   return {
@@ -100,74 +98,4 @@ export async function readLearnerProfile(
 ): Promise<LearnerProfileFields> {
   const context = await contactContext(db, config, input.schoolId, input.email);
   return learnerProfileFromContact(context?.contact ?? null);
-}
-
-function profileCustomFields(
-  existing: SendLitCustomFields,
-  input: { bio: string; avatarMediaId: string | null; avatarUrl: string | null },
-) {
-  const customFields: SendLitCustomFields = { ...existing };
-  if (input.bio.trim()) customFields[LEARNER_BIO_FIELD] = input.bio.trim();
-  else delete customFields[LEARNER_BIO_FIELD];
-  if (input.avatarMediaId) {
-    customFields[LEARNER_AVATAR_MEDIA_ID_FIELD] = input.avatarMediaId;
-  } else {
-    delete customFields[LEARNER_AVATAR_MEDIA_ID_FIELD];
-  }
-  if (input.avatarUrl) {
-    customFields[LEARNER_AVATAR_URL_FIELD] = input.avatarUrl;
-  } else {
-    delete customFields[LEARNER_AVATAR_URL_FIELD];
-  }
-  return customFields;
-}
-
-export async function updateLearnerProfileContact(
-  db: AppDb,
-  config: SendLitConfig,
-  input: {
-    schoolId: string;
-    email: string;
-    name: string;
-    bio: string;
-    emailUpdatesEnabled: boolean;
-    avatarMediaId: string | null;
-    avatarUrl: string | null;
-  },
-): Promise<LearnerProfileFields | null> {
-  const context = await contactContext(db, config, input.schoolId, input.email);
-  if (!context) return null;
-  const customFields = profileCustomFields(context.contact?.customFields ?? {}, input);
-  const contact = context.contact
-    ? await updateSendLitContact(
-        context.teamApiKey,
-        context.contact.contactId,
-        {
-          name: input.name,
-          subscribed: input.emailUpdatesEnabled,
-          customFields,
-        },
-        { config },
-      )
-    : await createSendLitContact(
-        context.teamApiKey,
-        {
-          email: input.email,
-          name: input.name,
-          customFields,
-        },
-        { config },
-      ).then(async (created) => {
-        if (created.subscribed === input.emailUpdatesEnabled) return created;
-        return updateSendLitContact(
-          context.teamApiKey,
-          created.contactId,
-          {
-            subscribed: input.emailUpdatesEnabled,
-            customFields: created.customFields,
-          },
-          { config },
-        );
-      });
-  return learnerProfileFromContact(contact);
 }
