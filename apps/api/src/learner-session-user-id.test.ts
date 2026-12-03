@@ -24,6 +24,8 @@ const ALLOWED_READS: Record<string, number> = {
   "team.ts": 2,
   // reading a school account's own user inside one school (shadow-user check)
   "learner-sso.ts": 1,
+  // erasing a learner: finds the login to delete once no school account uses it
+  "learner-erasure.ts": 2,
   // creating a Better Auth session, not reading a learner session
   "auth/options.ts": 1,
 };

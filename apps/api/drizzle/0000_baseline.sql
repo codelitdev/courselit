@@ -474,7 +474,7 @@ CREATE TABLE "community_checkout_attempts" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"public_id" text NOT NULL,
 	"school_id" uuid NOT NULL,
-	"school_account_id" uuid NOT NULL,
+	"school_account_id" uuid,
 	"community_id" uuid NOT NULL,
 	"plan_id" uuid NOT NULL,
 	"membership_id" uuid,
@@ -1087,7 +1087,7 @@ CREATE TABLE "storefront_checkout_attempts" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"public_id" text NOT NULL,
 	"school_id" uuid NOT NULL,
-	"school_account_id" uuid NOT NULL,
+	"school_account_id" uuid,
 	"product_id" uuid NOT NULL,
 	"plan_id" uuid NOT NULL,
 	"membership_id" uuid,
@@ -1577,7 +1577,7 @@ ALTER TABLE "community_reports" ADD CONSTRAINT "community_reports_school_id_scho
 ALTER TABLE "community_reports" ADD CONSTRAINT "community_reports_community_id_communities_id_fk" FOREIGN KEY ("community_id") REFERENCES "public"."communities"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "community_reports" ADD CONSTRAINT "community_reports_school_account_id_school_accounts_id_fk" FOREIGN KEY ("school_account_id") REFERENCES "public"."school_accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "community_checkout_attempts" ADD CONSTRAINT "community_checkout_attempts_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "community_checkout_attempts" ADD CONSTRAINT "community_checkout_attempts_school_account_id_school_accounts_id_fk" FOREIGN KEY ("school_account_id") REFERENCES "public"."school_accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "community_checkout_attempts" ADD CONSTRAINT "community_checkout_attempts_school_account_id_school_accounts_id_fk" FOREIGN KEY ("school_account_id") REFERENCES "public"."school_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "community_checkout_attempts" ADD CONSTRAINT "community_checkout_attempts_community_id_communities_id_fk" FOREIGN KEY ("community_id") REFERENCES "public"."communities"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "community_checkout_attempts" ADD CONSTRAINT "community_checkout_attempts_plan_id_storefront_plans_id_fk" FOREIGN KEY ("plan_id") REFERENCES "public"."storefront_plans"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "community_invoices" ADD CONSTRAINT "community_invoices_payment_id_community_payments_id_fk" FOREIGN KEY ("payment_id") REFERENCES "public"."community_payments"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -1654,7 +1654,7 @@ ALTER TABLE "space_unlocks" ADD CONSTRAINT "space_unlocks_space_id_spaces_id_fk"
 ALTER TABLE "spaces" ADD CONSTRAINT "spaces_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "payment_notifications" ADD CONSTRAINT "payment_notifications_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "storefront_checkout_attempts" ADD CONSTRAINT "storefront_checkout_attempts_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "storefront_checkout_attempts" ADD CONSTRAINT "storefront_checkout_attempts_school_account_id_school_accounts_id_fk" FOREIGN KEY ("school_account_id") REFERENCES "public"."school_accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "storefront_checkout_attempts" ADD CONSTRAINT "storefront_checkout_attempts_school_account_id_school_accounts_id_fk" FOREIGN KEY ("school_account_id") REFERENCES "public"."school_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "storefront_checkout_attempts" ADD CONSTRAINT "storefront_checkout_attempts_product_id_products_id_fk" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "storefront_checkout_attempts" ADD CONSTRAINT "storefront_checkout_attempts_plan_id_storefront_plans_id_fk" FOREIGN KEY ("plan_id") REFERENCES "public"."storefront_plans"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "storefront_checkout_sessions" ADD CONSTRAINT "storefront_checkout_sessions_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

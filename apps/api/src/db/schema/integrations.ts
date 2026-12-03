@@ -43,6 +43,8 @@ export const integrationJobTypes = [
   "sync_plan_features",
   "evaluate_school_lifecycle",
   "sync_plan_included_products",
+  /** Deletes one file at MediaLit, queued when a learner is erased. */
+  "delete_media_asset",
 ] as const;
 export type IntegrationJobType = (typeof integrationJobTypes)[number];
 
