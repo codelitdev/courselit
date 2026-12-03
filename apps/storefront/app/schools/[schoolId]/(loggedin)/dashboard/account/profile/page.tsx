@@ -6,6 +6,7 @@ import { Camera, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import { LearnerAccountTabs } from "@/components/account/learner-account-tabs";
+import { LearnerDataPrivacy } from "@/components/account/learner-data-privacy";
 import {
   requestJson,
   useLearnerSession,
@@ -405,6 +406,10 @@ export default function AccountPage() {
             ) : null}
           </PageCardContent>
         </PageCard>
+
+        <LearnerDataPrivacy
+          initialDeletionRequestedAt={learner.deletionRequestedAt ?? null}
+        />
       </main>
     </LearnerShell>
   );
