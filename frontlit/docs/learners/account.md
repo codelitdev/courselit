@@ -29,11 +29,11 @@ At the bottom of the **Profile** tab, the **Your data** card lets learners act o
 | Action | What happens |
 | --- | --- |
 | **Download data** | The browser downloads a zip with everything your school holds about the learner: the same file you get from **Export data** on their contact page. See [Export a learner's data](/docs/learners/export-learner-data). A learner can download it up to five times an hour. |
-| **Request deletion** | After confirming, the learner asks you to delete their account and personal data. Nothing is deleted yet, and the learner keeps access. You and every team member with `contacts:delete` get a notification, in the app and by email, that links to the learner's contact page, which then shows a **Deletion requested** card. |
+| **Request deletion** | After confirming, the learner asks you to delete their account and personal data. Nothing is deleted yet, and the learner keeps access. You and every team member with `contacts:delete` get a notification, in the app and by email, that links to the learner's contact page, which then shows a **Deletion requested** badge and a banner at the top. |
 
 After a request, the card shows the date it was sent. If you have not removed the learner a week later, they can click **Send a reminder** to notify you again. The owner of the school cannot request deletion.
 
-A learner who changes their mind clicks **Cancel request**. The request is cleared, the **Deletion requested** card disappears from their contact page, and everyone who was told about the request gets an **Account deletion request withdrawn** notification, so nobody removes them by mistake.
+A learner who changes their mind clicks **Cancel request**. The request is cleared, the **Deletion requested** badge and banner disappear from their contact page, and everyone who was told about the request gets an **Account deletion request withdrawn** notification, so nobody removes them by mistake.
 
 To act on a request, export the learner's data if they asked for a copy, then remove the contact. See [Delete a learner](/docs/learners/delete-learner). You can turn the notification off under **Learners asking to delete their account** in [Notifications](/docs/settings/notifications).
 

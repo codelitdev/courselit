@@ -2,7 +2,7 @@
 
 import { Badge } from "@codelitdev/design-system";
 import { TagEditor } from "@sendlit/email-blocks";
-import { Download, Trash2 } from "lucide-react";
+import { AlertTriangle, Download, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
@@ -353,6 +353,9 @@ export function ContactEditor({
                 <Badge variant={form.subscribed ? "success" : "outline"}>
                   {form.subscribed ? "Subscribed" : "Unsubscribed"}
                 </Badge>
+                {contact.deletionRequestedAt ? (
+                  <Badge variant="warning">Deletion requested</Badge>
+                ) : null}
               </div>
             ) : null
           }
@@ -362,6 +365,55 @@ export function ContactEditor({
           <p className="text-sm text-destructive" role="alert">
             {error}
           </p>
+        ) : null}
+        {contact?.deletionRequestedAt ? (
+          <div
+            className="flex flex-col gap-3 rounded-[var(--radius)] border border-amber-300 bg-amber-50 p-4 text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:bg-amber-950 dark:text-amber-100"
+            role="status"
+          >
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+              <div className="space-y-1 text-sm">
+                <p className="font-medium">
+                  Asked to have their account deleted on{" "}
+                  {new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(
+                    new Date(contact.deletionRequestedAt),
+                  )}
+                </p>
+                <p>
+                  They asked from their account for their account and personal data to
+                  be deleted. Export their data first if they asked for a copy, then
+                  remove the contact.
+                </p>
+              </div>
+            </div>
+            {canExportContacts || canDeleteContacts ? (
+              <div className="flex shrink-0 flex-wrap gap-2">
+                {canExportContacts ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={exporting}
+                    onClick={() => void exportData()}
+                  >
+                    <Download className="size-4" />
+                    {exporting ? "Preparing…" : "Export data"}
+                  </Button>
+                ) : null}
+                {canDeleteContacts ? (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={deleting}
+                    onClick={() => setRemoveDialogOpen(true)}
+                  >
+                    <Trash2 className="size-4" />
+                    Remove contact
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         ) : null}
         {saved ? (
           <p className="rounded-[var(--radius)] bg-[var(--primary-soft)] px-3 py-2 text-sm text-primary">
@@ -533,22 +585,6 @@ export function ContactEditor({
                 </Button>
               </div>
             </form>
-
-            {contact.deletionRequestedAt ? (
-              <Card className="border-destructive/40" role="status">
-                <CardHeader>
-                  <CardTitle>Deletion requested</CardTitle>
-                  <CardDescription>
-                    This contact asked from their account, on{" "}
-                    {new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(
-                      new Date(contact.deletionRequestedAt),
-                    )}
-                    , for their account and personal data to be deleted. Export their
-                    data first if they asked for a copy, then remove the contact below.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            ) : null}
 
             {canExportContacts ? (
               <Card>
