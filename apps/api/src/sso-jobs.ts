@@ -9,6 +9,7 @@ import {
   SYNC_PLAN_INCLUDED_PRODUCTS_JOB,
 } from "./plan-included-products.js";
 import { cleanupSsoRequests } from "./learner-sso-sign-in.js";
+import { DELETE_MEDIA_ASSET_JOB, runDeleteMediaAssetJob } from "./learner-erasure.js";
 import { schoolsWithSendLitTeams, syncMarketingQuota } from "./marketing-quota.js";
 import { evaluateSchoolLifecycle, schoolsForLifecycleSweep } from "./school-lifecycle.js";
 import { schoolsWithSsoConnections, syncPlanFeatures } from "./plan-features.js";
@@ -38,10 +39,15 @@ export async function processPlatformJobs(
   clock: Clock,
   logger: Logger,
   mode: "cloud" | "oss" = "cloud",
+  mediaLit?: MediaLitClient,
 ): Promise<number> {
   let processed = 0;
   while (
     await processNextPlatformJob(db, clock, logger, async (job) => {
+      if (job.type === DELETE_MEDIA_ASSET_JOB) {
+        await runDeleteMediaAssetJob(mediaLit, job.schoolId, job.payload);
+        return;
+      }
       if (job.type === SYNC_PLAN_INCLUDED_PRODUCTS_JOB) {
         await runPlanIncludedProductsJob(db, job.schoolId, job.payload, clock);
         return;
@@ -255,7 +261,7 @@ export function startSsoJobs(options: {
     if (jobsRunning || stopped) return;
     jobsRunning = true;
     try {
-      await processPlatformJobs(db, billing, clock, logger, mode);
+      await processPlatformJobs(db, billing, clock, logger, mode, options.mediaLit);
     } catch (error) {
       fail("platform_jobs", error);
     } finally {

@@ -1,6 +1,6 @@
 ---
 title: Delete a learner
-description: Remove a learner from your school, understand what is deleted, and what happens to their subscriptions and community posts.
+description: Remove a learner from your school, see exactly what is erased and what is kept for tax law, and what happens to their subscriptions and community posts.
 nav_order: 130
 ---
 
@@ -59,9 +59,25 @@ Removal happens in two stages.
 **A little later, in the background**
 
 - The contact is deleted from your mailing list.
-- Their school account is deleted, together with the records that belong to it: memberships, lesson progress, certificates, downloads and notifications.
+- Everything listed under **What is erased** is deleted.
+- If anything fails along the way, CourseLit changes nothing and tries again, so you never end up with a half-removed learner.
 
-Posts and comments the learner wrote in your community are not tied to a person any more once the account is gone.
+## What is erased
+
+- **Their profile.** Name, email address, bio and profile photo.
+- **Their login.** The sign-in record for their email address is deleted too, unless the same person still has an account at another school on the platform or is part of a school team. In that case only your school's account is deleted.
+- **Their learning records.** Memberships, lesson progress, quiz results, certificates, download links, notifications and notification settings.
+- **Their community activity.** Their reactions are deleted. Their comments are deleted. If other people replied to a comment, it stays as the placeholder "This comment was deleted" so the replies keep their context. A post nobody else commented on is deleted. If others commented on the post, the thread stays, with the title **Deleted post**, the text "This post was deleted" and no attachments.
+- **Their uploads.** The files they uploaded, such as their profile photo and community attachments, are deleted from storage. Files you uploaded yourself are never touched.
+- **Emails and records about them.** Queued and sent emails to them, their sign-in codes and any pending team invitation to their address are deleted. Their name or email address is removed from your notifications, such as a sale alert, from queued staff emails and from the stored payment provider webhooks.
+- **Their activity history.** Entries such as sign-ups and enrolments stay as anonymous counts, so your overview figures do not change, but they no longer say who did what.
+
+## What is kept
+
+- **Payments, invoices and subscriptions.** Tax law requires you to keep your sales records, so they stay, with their amounts and dates, and so does your revenue. They are detached from the person: they carry no name, email address or other personal data, and nothing links them to a contact any more. Invoices issued by your payment provider stay in your provider's account, which is yours to manage.
+- **Other people's posts and comments.** Replies to the learner stay as their authors wrote them.
+- **Security logs.** The audit log keeps an opaque identifier for the removed contact. It no longer maps to anyone.
+- **Backups.** Database backups made before the removal still hold the learner's data until they age out, which takes at most 10 days. Backups are used only to restore the platform after a failure, and the removed data is not restored from them.
 
 <Callout type="warning" title="This cannot be undone">
 

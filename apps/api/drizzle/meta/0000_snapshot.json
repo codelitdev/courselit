@@ -4342,7 +4342,7 @@
           "name": "school_account_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "community_id": {
           "name": "community_id",
@@ -4487,7 +4487,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "community_checkout_attempts_community_id_communities_id_fk": {
@@ -10156,7 +10156,7 @@
           "name": "school_account_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "product_id": {
           "name": "product_id",
@@ -10301,7 +10301,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "storefront_checkout_attempts_product_id_products_id_fk": {

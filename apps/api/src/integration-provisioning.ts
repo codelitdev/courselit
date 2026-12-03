@@ -35,7 +35,7 @@ import {
 import type { TrackSendLitEventPayload } from "./membership-events.js";
 import type { SendSchoolEmailPayload } from "./school-emails.js";
 import { sendSystemMail } from "./system-mail.js";
-import { deleteShadowUserIfOrphaned } from "./shadow-users.js";
+import { eraseLearnerAccount } from "./learner-erasure.js";
 import { enqueuePlanFeatureSync } from "./plan-features.js";
 import { loadSchoolSender } from "./sendlit-sender.js";
 import type { AppDb } from "./types.js";
@@ -629,19 +629,18 @@ async function eraseSendLitContactJob(
       }
     }
 
+    // One transaction: a failure leaves the account untouched, so the job's
+    // retry starts clean, and a run after the account is gone changes nothing.
     await db.transaction(async (transaction) => {
-      const tx = transaction as unknown as AppDb;
-      const [removed] = await tx
-        .delete(schema.schoolAccounts)
-        .where(
-          and(
-            eq(schema.schoolAccounts.id, payload.schoolAccountId!),
-            eq(schema.schoolAccounts.schoolId, job.schoolId),
-          ),
-        )
-        .returning({ userId: schema.schoolAccounts.userId });
-      // An SSO-created account's shadow user goes with its last school account.
-      if (removed) await deleteShadowUserIfOrphaned(tx, removed.userId);
+      await eraseLearnerAccount(
+        transaction as unknown as AppDb,
+        {
+          schoolId: job.schoolId,
+          schoolAccountId: payload.schoolAccountId!,
+          currentJobId: job.id,
+        },
+        clock,
+      );
     });
   } finally {
     await db.execute(sql`SELECT pg_advisory_unlock(hashtext(${lockKey}))`);
@@ -707,7 +706,13 @@ export async function requeueStaleJobs(db: AppDb, now: Date): Promise<number> {
 async function finishJob(db: AppDb, job: IntegrationJob, clock: Clock): Promise<void> {
   await db
     .update(schema.integrationOutboxJobs)
-    .set({ status: "done", updatedAt: clock.now(), lastError: null })
+    .set({
+      status: "done",
+      updatedAt: clock.now(),
+      lastError: null,
+      // A finished erasure keeps no trace of who it was about.
+      ...(job.type === "erase_sendlit_contact" ? { payload: { erased: true } } : {}),
+    })
     .where(
       and(
         eq(schema.integrationOutboxJobs.id, job.id),
