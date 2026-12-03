@@ -33,6 +33,8 @@ At the bottom of the **Profile** tab, the **Your data** card lets learners act o
 
 After a request, the card shows the date it was sent. If you have not removed the learner a week later, they can click **Send a reminder** to notify you again. The owner of the school cannot request deletion.
 
+A learner who changes their mind clicks **Cancel request**. The request is cleared, the **Deletion requested** card disappears from their contact page, and everyone who was told about the request gets an **Account deletion request withdrawn** notification, so nobody removes them by mistake.
+
 To act on a request, export the learner's data if they asked for a copy, then remove the contact. See [Delete a learner](/docs/learners/delete-learner). You can turn the notification off under **Learners asking to delete their account** in [Notifications](/docs/settings/notifications).
 
 ## Notifications

@@ -991,6 +991,17 @@ const mcpParityOverrides = [
     },
   },
   {
+    capability: "learner.account.cancelDeletionRequest",
+    rest: { operationId: "cancelLearnerAccountDeletionRequest" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "A learner withdraws their own deletion request under a learner session, which MCP never carries.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
     capability: "learner.completeLesson",
     rest: { operationId: "learnerCompleteLesson" },
     parity: "exempt",

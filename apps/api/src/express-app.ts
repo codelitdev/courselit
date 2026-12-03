@@ -532,6 +532,7 @@ export function createExpressApp(deps: DispatchDeps): Express {
     learnerMe: forward,
     exportLearnerData: forward,
     requestLearnerAccountDeletion: forward,
+    cancelLearnerAccountDeletionRequest: forward,
     createLearnerMembership: forward,
     learnerCreateDownloadLink: forward,
     learnerCheckout: forward,

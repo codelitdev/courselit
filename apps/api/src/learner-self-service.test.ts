@@ -279,6 +279,81 @@ describe.serial("learner account deletion request", () => {
     expect(await deletionNotifications(member.schoolAccountId)).toHaveLength(1);
   });
 
+  it("lets the learner withdraw the request, and tells the team", async () => {
+    const { owner } = await teamAccounts();
+    const learner = await signUp("changed-mind@example.com", "Changed Mind");
+    const withdraw = () =>
+      dispatch(runtime, {
+        method: "DELETE",
+        path: "/v1/learner/me/deletion-request",
+        headers: learner.headers,
+        body: {},
+      });
+    const withdrawals = async () =>
+      (await deletionNotifications(owner.schoolAccountId)).filter(
+        (row) =>
+          row.title === "Account deletion request withdrawn" &&
+          row.body.includes("changed-mind@example.com"),
+      );
+
+    // Nothing pending: nothing happens.
+    const early = await withdraw();
+    expect(early.status).toBe(200);
+    expect(early.body).toEqual({ deletionRequestedAt: null });
+    expect(await withdrawals()).toHaveLength(0);
+
+    const requested = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/learner/me/deletion-request",
+      headers: learner.headers,
+      body: {},
+    });
+    expect(requested.status).toBe(200);
+
+    const withdrawn = await withdraw();
+    expect(withdrawn.status).toBe(200);
+    expect(withdrawn.body).toEqual({ deletionRequestedAt: null });
+    const me = await dispatch(runtime, {
+      method: "GET",
+      path: "/v1/learner/me",
+      headers: learner.headers,
+    });
+    expect(me.body).toMatchObject({ deletionRequestedAt: null });
+    const contact = await dispatch(runtime, {
+      method: "GET",
+      path: `/v1/contacts/${learner.account.publicId}`,
+      headers: admin,
+    });
+    expect(contact.body).toMatchObject({ deletionRequestedAt: null });
+
+    const told = await withdrawals();
+    expect(told).toHaveLength(1);
+    expect(told[0]!.href).toBe(`/contacts/${learner.account.publicId}`);
+    const [audit] = await runtime.db
+      .select()
+      .from(schema.auditEvents)
+      .where(
+        and(
+          eq(schema.auditEvents.action, "contact.deletion_request_withdrawn"),
+          eq(schema.auditEvents.resourceId, learner.account.publicId),
+        ),
+      );
+    expect(audit?.actorId).toBe(learner.account.publicId);
+
+    // Withdrawing twice tells nobody again; asking again is a fresh request.
+    expect((await withdraw()).status).toBe(200);
+    expect(await withdrawals()).toHaveLength(1);
+    const again = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/learner/me/deletion-request",
+      headers: learner.headers,
+      body: {},
+    });
+    expect((again.body as { deletionRequestedAt: string }).deletionRequestedAt).toBe(
+      clock.now().toISOString(),
+    );
+  });
+
   it("refuses the school owner, who cannot be deleted", async () => {
     const { owner } = await teamAccounts();
     const [account] = await runtime.db

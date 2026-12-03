@@ -5,7 +5,7 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { createAdminNotification } from "./notifications.js";
 import { parsePermissions } from "./permissions.js";
@@ -40,6 +40,33 @@ async function deletionRequestRecipients(db: AppDb, schoolId: string) {
         member.isOwner || parsePermissions(member.permissions).has("contacts:delete"),
     )
     .map((member) => member.schoolAccountId);
+}
+
+/** Tells the owner and everyone who can delete contacts about one learner's request. */
+async function notifyDeletionRequestRecipients(
+  db: AppDb,
+  schoolId: string,
+  account: Account,
+  clock: Clock,
+  message: { title: string; body: (who: string) => string },
+) {
+  const name = account.displayName.trim();
+  const who = name && name !== account.email ? `${name} (${account.email})` : account.email;
+  for (const schoolAccountId of await deletionRequestRecipients(db, schoolId)) {
+    // A team member asking to leave is not told about their own request.
+    if (schoolAccountId === account.id) continue;
+    await createAdminNotification(
+      db,
+      { schoolId, schoolAccountId },
+      {
+        type: ACCOUNT_DELETION_REQUESTED_NOTIFICATION_TYPE,
+        title: message.title,
+        body: message.body(who),
+        href: `/contacts/${encodeURIComponent(account.publicId)}`,
+      },
+      clock,
+    );
+  }
 }
 
 /**
@@ -99,26 +126,61 @@ export async function requestLearnerAccountDeletion(
       createdAt: now,
     });
 
-    const name = account.displayName.trim();
-    const who =
-      name && name !== account.email ? `${name} (${account.email})` : account.email;
-    for (const schoolAccountId of await deletionRequestRecipients(tx, schoolId)) {
-      // A team member asking to leave is not told about their own request.
-      if (schoolAccountId === account.id) continue;
-      await createAdminNotification(
-        tx,
-        { schoolId, schoolAccountId },
-        {
-          type: ACCOUNT_DELETION_REQUESTED_NOTIFICATION_TYPE,
-          title: previous
-            ? "Account deletion requested again"
-            : "Account deletion requested",
-          body: `${who} asked you to delete their account and personal data. Export their data first if they asked for a copy, then remove the contact.`,
-          href: `/contacts/${encodeURIComponent(account.publicId)}`,
-        },
-        clock,
-      );
-    }
+    await notifyDeletionRequestRecipients(tx, schoolId, account, clock, {
+      title: previous ? "Account deletion requested again" : "Account deletion requested",
+      body: (who) =>
+        `${who} asked you to delete their account and personal data. Export their data first if they asked for a copy, then remove the contact.`,
+    });
     return { ok: true as const, value: { deletionRequestedAt: serializeDate(now) } };
+  });
+}
+
+/**
+ * The learner withdraws their deletion request. The request is cleared, the
+ * withdrawal goes in the audit log, and everyone who was told about the
+ * request is told it is withdrawn, so nobody removes the contact by mistake.
+ * Without a pending request nothing changes.
+ */
+export async function cancelLearnerAccountDeletionRequest(
+  db: AppDb,
+  session: { schoolId: string; account: Account; requestId: string },
+  clock: Clock,
+): Promise<
+  { ok: true; value: { deletionRequestedAt: null } } | { ok: false; error: PlatformError }
+> {
+  const { schoolId, account } = session;
+  if (!account.deletionRequestedAt) {
+    return { ok: true, value: { deletionRequestedAt: null } };
+  }
+  return db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(schema.schoolAccounts)
+      .set({ deletionRequestedAt: null })
+      .where(
+        and(
+          eq(schema.schoolAccounts.id, account.id),
+          eq(schema.schoolAccounts.schoolId, schoolId),
+          isNotNull(schema.schoolAccounts.deletionRequestedAt),
+        ),
+      )
+      .returning({ id: schema.schoolAccounts.id });
+    // Already withdrawn by a request that won the race.
+    if (!updated) return { ok: true as const, value: { deletionRequestedAt: null } };
+    await tx.insert(schema.auditEvents).values({
+      id: uuidv7(clock),
+      schoolId,
+      actorId: account.publicId,
+      action: "contact.deletion_request_withdrawn",
+      resourceType: "contact",
+      resourceId: account.publicId,
+      requestId: session.requestId,
+      createdAt: clock.now(),
+    });
+    await notifyDeletionRequestRecipients(tx, schoolId, account, clock, {
+      title: "Account deletion request withdrawn",
+      body: (who) =>
+        `${who} withdrew their request to delete their account. Keep the contact.`,
+    });
+    return { ok: true as const, value: { deletionRequestedAt: null } };
   });
 }

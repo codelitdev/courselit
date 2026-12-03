@@ -4,7 +4,7 @@ import type {
   ExportContactDataResult,
   LearnerAccountDeletionRequest,
 } from "@courselit/api-contract";
-import { Download, UserX } from "lucide-react";
+import { Download, Undo2, UserX } from "lucide-react";
 import { useState } from "react";
 import {
   LearnerAlertDialog,
@@ -49,6 +49,7 @@ export function LearnerDataPrivacy({
   const [confirming, setConfirming] = useState(false);
   const [requesting, setRequesting] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   async function download() {
     setDownloading(true);
@@ -97,7 +98,24 @@ export function LearnerDataPrivacy({
     }
   }
 
+  async function cancelRequest() {
+    setCancelling(true);
+    setRequestError(null);
+    try {
+      const result = await requestJson<LearnerAccountDeletionRequest>(
+        "/api/v1/learner/me/deletion-request",
+        { method: "DELETE", body: JSON.stringify({}) },
+      );
+      setDeletionRequestedAt(result.deletionRequestedAt);
+    } catch {
+      setRequestError("Unable to cancel your request. Try again.");
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   const canRequest = canRemindAboutDeletion(deletionRequestedAt);
+  const busy = requesting || cancelling;
 
   return (
     <PageCard aria-labelledby="your-data-title">
@@ -145,7 +163,8 @@ export function LearnerDataPrivacy({
                 You asked for your account to be deleted on{" "}
                 {formatRequestDate(deletionRequestedAt)}. The school has been told and
                 will remove your account and personal data. You can keep using your
-                account until then.
+                account until then. Changed your mind? Cancel the request and the school
+                will be told.
               </LearnerText2>
             ) : (
               <LearnerText2 className="text-muted-foreground">
@@ -155,25 +174,38 @@ export function LearnerDataPrivacy({
               </LearnerText2>
             )}
           </div>
-          {canRequest ? (
-            <Button
-              type="button"
-              variant={deletionRequestedAt ? "outline" : "destructive"}
-              disabled={requesting}
-              onClick={() => {
-                setRequestError(null);
-                if (deletionRequestedAt) void requestDeletion();
-                else setConfirming(true);
-              }}
-            >
-              <UserX />
-              {requesting
-                ? "Sending…"
-                : deletionRequestedAt
-                  ? "Send a reminder"
-                  : "Request deletion"}
-            </Button>
-          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {deletionRequestedAt ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void cancelRequest()}
+              >
+                <Undo2 />
+                {cancelling ? "Cancelling…" : "Cancel request"}
+              </Button>
+            ) : null}
+            {canRequest ? (
+              <Button
+                type="button"
+                variant={deletionRequestedAt ? "outline" : "destructive"}
+                disabled={busy}
+                onClick={() => {
+                  setRequestError(null);
+                  if (deletionRequestedAt) void requestDeletion();
+                  else setConfirming(true);
+                }}
+              >
+                <UserX />
+                {requesting
+                  ? "Sending…"
+                  : deletionRequestedAt
+                    ? "Send a reminder"
+                    : "Request deletion"}
+              </Button>
+            ) : null}
+          </div>
         </div>
         {requestError ? (
           <LearnerText2 className="text-destructive">{requestError}</LearnerText2>

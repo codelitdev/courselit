@@ -2192,8 +2192,8 @@ export const exportContactDataResultSchema = z.object({
 export type ExportContactDataResult = z.infer<typeof exportContactDataResultSchema>;
 
 export const learnerAccountDeletionRequestSchema = z.object({
-  /** When the request reached the school. */
-  deletionRequestedAt: z.string(),
+  /** When the request reached the school; null once it is withdrawn. */
+  deletionRequestedAt: z.string().nullable(),
 });
 export type LearnerAccountDeletionRequest = z.infer<
   typeof learnerAccountDeletionRequestSchema
@@ -4802,6 +4802,17 @@ export const contract = c.router({
       401: platformErrorSchema,
       403: platformErrorSchema,
       409: platformErrorSchema,
+    },
+  },
+  cancelLearnerAccountDeletionRequest: {
+    method: "DELETE",
+    path: "/v1/learner/me/deletion-request",
+    summary: "Withdraw the signed-in learner's request to delete their account",
+    body: z.object({}).default({}),
+    responses: {
+      200: learnerAccountDeletionRequestSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
     },
   },
   createLearnerMembership: {

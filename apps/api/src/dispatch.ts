@@ -232,7 +232,10 @@ import {
   updateContactSegment,
 } from "./contacts.js";
 import { exportContactData, exportOwnLearnerData } from "./learner-data-export.js";
-import { requestLearnerAccountDeletion } from "./learner-deletion-request.js";
+import {
+  cancelLearnerAccountDeletionRequest,
+  requestLearnerAccountDeletion,
+} from "./learner-deletion-request.js";
 import { publicCaptchaConfig, verifyCaptcha } from "./captcha.js";
 import * as schema from "./db/schema/index.js";
 import { API_VERSION } from "./version.js";
@@ -1489,6 +1492,20 @@ export async function dispatch(
           parsed.data,
           deps.clock,
           { config: deps.sendLit },
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "DELETE" && path === "/v1/learner/me/deletion-request") {
+        const result = await cancelLearnerAccountDeletionRequest(
+          deps.db,
+          {
+            schoolId: learnerAuth.value.school.id,
+            account: learnerAuth.value.schoolAccount,
+            requestId,
+          },
+          deps.clock,
         );
         return result.ok
           ? { status: 200, body: result.value }
