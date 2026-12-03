@@ -68,6 +68,7 @@ import {
   listProductsQuerySchema,
   mediaCategorySchema,
   leadMagnetSignUpBodySchema,
+  newsletterConfirmBodySchema,
   newsletterSubscribeBodySchema,
   notificationListQuerySchema,
   notificationPreferenceTypeSchema,
@@ -97,6 +98,7 @@ import {
   mailSequenceSubscribersQuerySchema,
   mailTemplateBodySchema,
   updateMailingSettingsBodySchema,
+  updateNewsletterSignupSettingsBodySchema,
   updateMailSequenceBodySchema,
   updateMailSequenceEmailBodySchema,
   updateLearnerProfileBodySchema,
@@ -423,6 +425,11 @@ import {
   updateSequenceEmail,
   updateTemplate,
 } from "./sendlit-service.js";
+import {
+  confirmNewsletterSubscription,
+  getNewsletterSignupSettings,
+  updateNewsletterSignupSettings,
+} from "./newsletter-signup.js";
 import {
   createLearnerSpacePost,
   createLearnerSpaceReport,
@@ -1158,9 +1165,21 @@ export async function dispatch(
             clock: deps.clock,
           });
           return respond(result, (value) => ({
-            status: "subscribed" as const,
+            status: value.status,
             email: value.email,
           }));
+        }
+        if (route === "/newsletter/confirm") {
+          const parsed = newsletterConfirmBodySchema.safeParse(request.body ?? {});
+          if (!parsed.success) {
+            return errorResponse(createPlatformError("validation_failed"));
+          }
+          const result = await confirmNewsletterSubscription(
+            deps.db,
+            school.id,
+            parsed.data.token,
+          );
+          return respond(result, (value) => value);
         }
         if (route === "/checkout-sessions") {
           const parsed = createCheckoutSessionBodySchema.safeParse(request.body ?? {});
@@ -3206,6 +3225,31 @@ export async function dispatch(
         status: 200,
         body: await schoolEmailSender(deps.db, context.tenantId!),
       };
+    }
+    if (path === "/v1/school/mails/newsletter-signup") {
+      if (request.method === "GET") {
+        return {
+          status: 200,
+          body: await getNewsletterSignupSettings(deps.db, context.tenantId!),
+        };
+      }
+      if (request.method === "PATCH") {
+        const parsed = updateNewsletterSignupSettingsBodySchema.safeParse(
+          request.body ?? {},
+        );
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await updateNewsletterSignupSettings(
+          deps.db,
+          context.tenantId!,
+          deps.clock,
+          parsed.data,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
     }
     if (path === "/v1/school/mails/settings") {
       if (request.method === "GET") {

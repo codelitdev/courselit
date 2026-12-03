@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   index,
   integer,
   jsonb,
@@ -87,6 +88,12 @@ export const schoolIntegrations = pgTable(
      * quota; set from SendLit's `retryAfter`. Only used on the `sendlit` row.
      */
     marketingPausedUntil: timestamp("marketing_paused_until", { withTimezone: true }),
+    /** The SendLit signup form newsletter signups go through when double
+     * opt-in is on. Only used on the `sendlit` row. */
+    newsletterFormId: text("newsletter_form_id"),
+    /** Newsletter signups get a confirmation email and are subscribed only
+     * once they click it. Only used on the `sendlit` row. */
+    newsletterDoubleOptIn: boolean("newsletter_double_opt_in").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },

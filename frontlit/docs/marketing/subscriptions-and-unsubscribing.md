@@ -18,7 +18,7 @@ You can see each contact's state as a badge on the [Contacts](/docs/marketing/co
 
 | How | Result |
 | --- | --- |
-| A visitor submits a **Newsletter signup** block on your site | They become a contact and are subscribed. |
+| A visitor submits a **Newsletter signup** block on your site | They become a contact and are subscribed. With [double opt-in](/docs/marketing/marketing-settings#double-opt-in-for-newsletter-signups) on, they are subscribed only after they click the link in the confirmation email. |
 | A visitor claims a free product that asks for their email address | They become a contact and are subscribed. |
 | A learner turns on **Newsletter and marketing emails** in their account profile on your site | They are subscribed. |
 | You turn on **Mailing subscription** on the contact's page | They are subscribed. |

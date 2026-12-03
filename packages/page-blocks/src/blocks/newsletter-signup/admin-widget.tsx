@@ -37,6 +37,11 @@ export default function NewsletterSignupAdminWidget({
           onChange={(successMessage) => update({ successMessage })}
         />
         <TextField
+          label="Confirmation message"
+          value={settings.confirmationMessage}
+          onChange={(confirmationMessage) => update({ confirmationMessage })}
+        />
+        <TextField
           label="Failure message"
           value={settings.failureMessage}
           onChange={(failureMessage) => update({ failureMessage })}

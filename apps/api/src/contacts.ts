@@ -31,6 +31,10 @@ import {
   type MarketingConsent,
   MarketingConsentSource,
 } from "./marketing-consent.js";
+import {
+  newsletterConfirmationForm,
+  sendNewsletterConfirmation,
+} from "./newsletter-signup.js";
 import { getConfiguredPaymentProvider, type PaymentProvider } from "./payments.js";
 import type { CourseLitPermission } from "./permissions.js";
 import { CONTACT_PUBLIC_ID_PREFIX } from "./public-id-prefixes.js";
@@ -327,8 +331,11 @@ function toContactDto(
 
 /**
  * Public newsletter signup. Finds or creates canonical user identity and
- * school account (with learnerRegisteredAt = null), activates contact,
- * enqueues sync with ensureSubscribed = true, and records activity.
+ * school account (with learnerRegisteredAt = null) and activates the contact.
+ * Without double opt-in it enqueues sync with ensureSubscribed = true and
+ * records the subscription. With double opt-in the school's SendLit signup
+ * form emails a confirmation link and subscribes the contact once it is
+ * clicked; nothing is synced until then, since syncing would subscribe them.
  */
 export async function subscribeNewsletter(
   db: AppDb,
@@ -339,13 +346,60 @@ export async function subscribeNewsletter(
     /** What the person saw and where; defaults to a bare newsletter signup. */
     consent?: MarketingConsent;
     clock: Clock;
+    sendlitConfig?: SendLitConfig;
   },
 ): Promise<
-  | { ok: true; value: { id: string; email: string } }
+  | {
+      ok: true;
+      value: { id: string; email: string; status: "subscribed" | "confirmation_sent" };
+    }
   | { ok: false; error: PlatformError }
 > {
   const email = normalizeEmail(input.email);
   const now = input.clock.now();
+
+  let confirmationForm: Awaited<ReturnType<typeof newsletterConfirmationForm>>;
+  try {
+    confirmationForm = await newsletterConfirmationForm(db, input.schoolId);
+  } catch (error) {
+    return {
+      ok: false,
+      error: createPlatformError("conflict", {
+        safeDetails: {
+          reason: "Newsletter signups are unavailable right now. Please try again later.",
+        },
+        cause: error,
+      }),
+    };
+  }
+  if (confirmationForm) {
+    const [pending] = await db
+      .select({ status: schema.schoolAccounts.status })
+      .from(schema.schoolAccounts)
+      .where(
+        and(
+          eq(schema.schoolAccounts.schoolId, input.schoolId),
+          eq(schema.schoolAccounts.email, email),
+        ),
+      )
+      .limit(1);
+    if (pending?.status === "deletion_pending") {
+      return { ok: false, error: createPlatformError("validation_failed") };
+    }
+    const sent = await sendNewsletterConfirmation(
+      confirmationForm,
+      {
+        email,
+        name: input.name?.trim() || undefined,
+        consent: input.consent ?? {
+          source: MarketingConsentSource.NEWSLETTER_SIGNUP,
+          actor: "contact",
+        },
+      },
+      input.sendlitConfig,
+    );
+    if (!sent.ok) return sent;
+  }
 
   // Find or create global user
   let user = (
@@ -421,18 +475,20 @@ export async function subscribeNewsletter(
     account = created[0];
   }
 
-  // Enqueue idempotent contact sync with ensureSubscribed: true
-  await queueSendLitContactSync(db, {
-    schoolId: input.schoolId,
-    schoolAccountId: account.id,
-    ensureSubscribed: true,
-    consent: input.consent ?? {
-      source: MarketingConsentSource.NEWSLETTER_SIGNUP,
-      actor: "contact",
-    },
-    reason: "newsletter_signup",
-    clock: input.clock,
-  });
+  if (!confirmationForm) {
+    // Enqueue idempotent contact sync with ensureSubscribed: true
+    await queueSendLitContactSync(db, {
+      schoolId: input.schoolId,
+      schoolAccountId: account.id,
+      ensureSubscribed: true,
+      consent: input.consent ?? {
+        source: MarketingConsentSource.NEWSLETTER_SIGNUP,
+        actor: "contact",
+      },
+      reason: "newsletter_signup",
+      clock: input.clock,
+    });
+  }
 
   if (newlyCreated) {
     await recordActivity(
@@ -448,6 +504,17 @@ export async function subscribeNewsletter(
     );
   }
 
+  if (confirmationForm) {
+    return {
+      ok: true,
+      value: {
+        id: account.publicId,
+        email: account.email,
+        status: "confirmation_sent",
+      },
+    };
+  }
+
   await recordActivity(
     db,
     {
@@ -460,7 +527,10 @@ export async function subscribeNewsletter(
     input.clock,
   );
 
-  return { ok: true, value: { id: account.publicId, email: account.email } };
+  return {
+    ok: true,
+    value: { id: account.publicId, email: account.email, status: "subscribed" },
+  };
 }
 
 /**
@@ -530,6 +600,13 @@ export async function listContacts(
         );
 
       const accountBySendLitId = new Map(accounts.map((a) => [a.sendlitContactId, a]));
+      await linkUnmappedSendLitContacts(
+        db,
+        schoolId,
+        sendlitResult.items.filter((item) => !accountBySendLitId.has(item.contactId)),
+        accountBySendLitId,
+        clock,
+      );
 
       const items: Contact[] = [];
       for (const item of sendlitResult.items) {
@@ -583,6 +660,48 @@ export async function listContacts(
 
   const items = accounts.map((acc) => toContactDto(acc, ctx.publicSchoolId));
   return { items, total };
+}
+
+/**
+ * Links mailing-service contacts that CourseLit hasn't mapped yet to the
+ * school account with the same email. A double opt-in newsletter signup gets
+ * its account straight away, but the mailing service only creates the
+ * contact once the confirmation link is clicked.
+ */
+async function linkUnmappedSendLitContacts(
+  db: AppDb,
+  schoolId: string,
+  unmapped: { contactId: string; email: string }[],
+  accountBySendLitId: Map<string | null, typeof schema.schoolAccounts.$inferSelect>,
+  clock: Clock,
+): Promise<void> {
+  if (unmapped.length === 0) return;
+  const byEmail = new Map(unmapped.map((item) => [normalizeEmail(item.email), item]));
+  const candidates = await db
+    .select()
+    .from(schema.schoolAccounts)
+    .where(
+      and(
+        eq(schema.schoolAccounts.schoolId, schoolId),
+        isNull(schema.schoolAccounts.sendlitContactId),
+        inArray(schema.schoolAccounts.email, [...byEmail.keys()]),
+      ),
+    );
+  for (const account of candidates) {
+    const item = byEmail.get(account.email);
+    if (!item) continue;
+    const [linked] = await db
+      .update(schema.schoolAccounts)
+      .set({ sendlitContactId: item.contactId, updatedAt: clock.now() })
+      .where(
+        and(
+          eq(schema.schoolAccounts.id, account.id),
+          isNull(schema.schoolAccounts.sendlitContactId),
+        ),
+      )
+      .returning();
+    if (linked) accountBySendLitId.set(item.contactId, linked);
+  }
 }
 
 /**

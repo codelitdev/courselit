@@ -228,6 +228,17 @@ const mcpParityOverrides = [
     },
   },
   {
+    capability: "public.newsletter.confirm",
+    rest: { operationId: "confirmNewsletterSubscription" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "Confirming a double opt-in signup is the subscriber's own click on the page their emailed link opens; an agent must not confirm on their behalf.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
     capability: "learner.download.createLink",
     rest: { operationId: "learnerCreateDownloadLink" },
     parity: "exempt",
