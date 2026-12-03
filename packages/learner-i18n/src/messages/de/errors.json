@@ -1,5 +1,6 @@
 {
   "generic": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+  "network": "Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
   "codes": {
     "unauthenticated": "Melde dich an, um fortzufahren.",
     "forbidden": "Du hast keinen Zugriff darauf.",

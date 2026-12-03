@@ -1,5 +1,6 @@
 {
   "generic": "Algo deu errado. Tente novamente.",
+  "network": "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
   "codes": {
     "unauthenticated": "Entre para continuar.",
     "forbidden": "Você não tem acesso a isto.",

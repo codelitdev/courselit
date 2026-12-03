@@ -1,5 +1,6 @@
 {
   "generic": "Something went wrong. Please try again.",
+  "network": "We couldn't reach the server. Check your connection and try again.",
   "codes": {
     "unauthenticated": "Sign in to continue.",
     "forbidden": "You don't have access to this.",

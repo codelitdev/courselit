@@ -4,7 +4,7 @@ import { RequestError } from "./request-json";
 
 /** Translator over the `errors` namespace: `useTranslations("errors")`. */
 type ErrorsTranslate = {
-  (key: "generic"): string;
+  (key: "generic" | "network"): string;
   has(key: string): boolean;
   // biome-ignore lint/suspicious/noExplicitAny: keys are checked with `has` first.
   (key: any): string;
@@ -17,6 +17,9 @@ type ErrorsTranslate = {
  *   its `code`, else `fallback` (what the screen was doing), else the generic
  *   message. The API's own English message is never shown, so internal
  *   details can't reach learners.
+ * - A `TypeError` is the browser failing to reach the server ("Failed to
+ *   fetch", "Load failed"); its text is the browser's, in English, so the
+ *   learner gets the translated network message instead.
  * - Any other `Error` is one the storefront threw itself with a translated
  *   message, which is shown as is.
  * - Anything else gets `fallback`, else the generic message.
@@ -31,6 +34,7 @@ export function learnerErrorMessage(
     if (error.code && t.has(`codes.${error.code}`)) return t(`codes.${error.code}`);
     return fallback ?? t("generic");
   }
+  if (error instanceof TypeError) return t("network");
   if (error instanceof Error && error.message) return error.message;
   return fallback ?? t("generic");
 }

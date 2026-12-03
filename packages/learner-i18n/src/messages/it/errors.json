@@ -1,5 +1,6 @@
 {
   "generic": "Qualcosa è andato storto. Riprova.",
+  "network": "Impossibile raggiungere il server. Controlla la connessione e riprova.",
   "codes": {
     "unauthenticated": "Accedi per continuare.",
     "forbidden": "Non hai accesso a questo contenuto.",

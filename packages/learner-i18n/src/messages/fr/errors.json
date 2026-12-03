@@ -1,5 +1,6 @@
 {
   "generic": "Une erreur s’est produite. Veuillez réessayer.",
+  "network": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
   "codes": {
     "unauthenticated": "Connectez-vous pour continuer.",
     "forbidden": "Vous n’avez pas accès à ce contenu.",
