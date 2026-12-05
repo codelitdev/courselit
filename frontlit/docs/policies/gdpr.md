@@ -65,6 +65,8 @@ If you add your own scripts to your website, such as an analytics tool or an adv
 ## Marketing email consent
 
 - Sign-up forms never pre-check the box for marketing email. Learners opt in themselves.
+- Signing in, buying or being invited doesn't subscribe anyone to marketing email.
+- Each opt-in and opt-out is recorded with where and when it happened, the wording shown and, for changes the person made, their IP address and browser. Admins see this on the contact's page and it is in the learner's data export. See [Subscriptions and unsubscribing](/docs/marketing/subscriptions-and-unsubscribing#consent-records).
 - Every marketing email includes an unsubscribe link, and unsubscribed and bounced addresses aren't emailed again.
 - Sign-in codes, receipts and other transactional emails are sent regardless of marketing consent, because the learner needs them to use your school.
 

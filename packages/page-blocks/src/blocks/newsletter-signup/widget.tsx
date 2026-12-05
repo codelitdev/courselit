@@ -27,7 +27,11 @@ import { useBlocksText } from "../../i18n";
  * store the English defaults in their settings, so a stored value that is
  * still exactly that default counts as ours.
  */
-function schoolTextOr(value: string | undefined, englishDefault: string, translated: string) {
+function schoolTextOr(
+  value: string | undefined,
+  englishDefault: string,
+  translated: string,
+) {
   return value && value !== englishDefault ? value : translated;
 }
 
@@ -54,6 +58,18 @@ export default function NewsletterSignupWidget({
   const [message, setMessage] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const alignment = settings.alignment ?? "left";
+  const title =
+    settings.title === DEFAULT_NEWSLETTER_TITLE
+      ? t("newsletterTitle")
+      : settings.title ||
+        (pageData.siteTitle?.trim()
+          ? t("newsletterTitleForSite", { siteTitle: pageData.siteTitle.trim() })
+          : t("newsletterTitle"));
+  const buttonText = schoolTextOr(
+    settings.btnText,
+    DEFAULT_NEWSLETTER_BUTTON,
+    t("subscribe"),
+  );
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,7 +87,15 @@ export default function NewsletterSignupWidget({
           "content-type": "application/json",
           ...(await captchaHeaders("newsletter")),
         },
-        body: JSON.stringify({ name, email }),
+        // What the visitor agreed to, kept with their consent record.
+        body: JSON.stringify({
+          name,
+          email,
+          consentWording: [title, settings.subtitle, buttonText]
+            .map((part) => part?.trim())
+            .filter(Boolean)
+            .join(" — "),
+        }),
       });
       if (!response.ok) throw new Error("newsletter_signup_failed");
       setSubmitted(true);
@@ -105,14 +129,7 @@ export default function NewsletterSignupWidget({
         }`}
       >
         <div className="flex flex-col gap-2">
-          <Header1 theme={resolvedTheme}>
-            {settings.title === DEFAULT_NEWSLETTER_TITLE
-              ? t("newsletterTitle")
-              : settings.title ||
-                (pageData.siteTitle?.trim()
-                  ? t("newsletterTitleForSite", { siteTitle: pageData.siteTitle.trim() })
-                  : t("newsletterTitle"))}
-          </Header1>
+          <Header1 theme={resolvedTheme}>{title}</Header1>
           {settings.subtitle ? (
             <Subheader1 theme={resolvedTheme} component="span">
               {settings.subtitle}
@@ -164,9 +181,7 @@ export default function NewsletterSignupWidget({
               disabled={!editing && (submitting || !name.trim() || !email.trim())}
               className="justify-self-start"
             >
-              {submitting
-                ? t("subscribing")
-                : schoolTextOr(settings.btnText, DEFAULT_NEWSLETTER_BUTTON, t("subscribe"))}
+              {submitting ? t("subscribing") : buttonText}
             </Button>
           </div>
         )}

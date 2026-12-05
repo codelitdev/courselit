@@ -18,16 +18,17 @@ import {
 import { CLIENT_IP_HEADER } from "./auth/api-key-throttle.js";
 import { captchaSettings } from "./captcha.js";
 import swaggerUi from "swagger-ui-express";
-import {
-  AUTH_BASE_PATH,
-  MCP_SCOPES_SUPPORTED,
-} from "./auth/options.js";
+import { AUTH_BASE_PATH, MCP_SCOPES_SUPPORTED } from "./auth/options.js";
 import type { DispatchDeps } from "./deps.js";
 import { dispatch } from "./dispatch.js";
 import { serveLearnerDownload } from "./downloads.js";
 import { registerLearnerGoogleRoutes } from "./learner-google-routes.js";
 import { registerLearnerSsoRoutes } from "./learner-sso-routes.js";
-import { assertLearnerSchool, authenticateLearner, isSecureCookieUrl } from "./learners.js";
+import {
+  assertLearnerSchool,
+  authenticateLearner,
+  isSecureCookieUrl,
+} from "./learners.js";
 import { createOpenApiDocument } from "./openapi.js";
 import { authenticateHttpRequest } from "./auth/authenticate.js";
 import {
@@ -216,7 +217,8 @@ export function createExpressApp(deps: DispatchDeps): Express {
         const response = await handleBillingWebhook({
           billing: deps.billing.billing,
           provider,
-          rawBody: Buffer.isBuffer(req.body) && req.body.length > 0 ? req.body : undefined,
+          rawBody:
+            Buffer.isBuffer(req.body) && req.body.length > 0 ? req.body : undefined,
           headers: req.headers,
           workerId: `courselit-billing-webhook-${process.pid}`,
           onError: (error) => {
@@ -246,7 +248,10 @@ export function createExpressApp(deps: DispatchDeps): Express {
             { error: failure instanceof Error ? failure.message : String(failure) },
             "billing webhook could not be stored",
           );
-          deps.observability?.captureException({ error: failure, source: "billing.webhook" });
+          deps.observability?.captureException({
+            error: failure,
+            source: "billing.webhook",
+          });
         }
         res.status(response.status).json(response.body);
       } catch (error) {
@@ -540,6 +545,7 @@ export function createExpressApp(deps: DispatchDeps): Express {
     listLearnerPurchases: forward,
     listContacts: forward,
     getContact: forward,
+    listContactConsent: forward,
     createContact: forward,
     updateContact: forward,
     updateContactMarketing: forward,

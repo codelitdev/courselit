@@ -1,7 +1,10 @@
 "use client";
 
 import { useLearnerErrorMessage } from "@/lib/learner-errors";
-import { LEARNER_AVATAR_MAX_BYTES, LEARNER_AVATAR_MIME_TYPES } from "@courselit/api-contract/learner-avatar";
+import {
+  LEARNER_AVATAR_MAX_BYTES,
+  LEARNER_AVATAR_MIME_TYPES,
+} from "@courselit/api-contract/learner-avatar";
 import { ImageUploadDialog, type SelectedImage } from "@frontlit/media-uploader";
 import { Camera, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
@@ -121,9 +124,7 @@ export default function AccountPage() {
     } catch (error) {
       setAvatarMediaId(previous.avatarMediaId);
       setAvatarSrc(previous.image);
-      setPhotoError(
-        errorText(error, t("profile.photoUpdateError")),
-      );
+      setPhotoError(errorText(error, t("profile.photoUpdateError")));
     } finally {
       setSavingPhoto(false);
     }
@@ -171,9 +172,7 @@ export default function AccountPage() {
       setProfile(updated);
       setProfileSaved(true);
     } catch (error) {
-      setNameError(
-        errorText(error, t("profile.nameUpdateError")),
-      );
+      setNameError(errorText(error, t("profile.nameUpdateError")));
     } finally {
       setSavingName(false);
     }
@@ -192,7 +191,12 @@ export default function AccountPage() {
     try {
       const updated = await requestJson<LearnerProfile>("/api/v1/learner/me", {
         method: "PATCH",
-        body: JSON.stringify({ name: nextName, emailUpdatesEnabled: next }),
+        body: JSON.stringify({
+          name: nextName,
+          emailUpdatesEnabled: next,
+          // The switch's label as the learner saw it, kept with the consent record.
+          emailUpdatesWording: `${t("profile.newsletter")}. ${t("profile.newsletterNote")}`,
+        }),
       });
       setEmailUpdatesEnabled(updated.emailUpdatesEnabled);
       setProfile((current) =>
@@ -202,9 +206,7 @@ export default function AccountPage() {
       );
     } catch (error) {
       setEmailUpdatesEnabled(!next);
-      setEmailPreferenceError(
-        errorText(error, t("profile.emailUpdateError")),
-      );
+      setEmailPreferenceError(errorText(error, t("profile.emailUpdateError")));
     } finally {
       setSavingEmailPreference(false);
     }
@@ -236,10 +238,15 @@ export default function AccountPage() {
     currentProfile.bio !== bio;
 
   return (
-    <LearnerShell user={{ ...learner, ...currentProfile }} headerTitle={t("shellTitle")}>
+    <LearnerShell
+      user={{ ...learner, ...currentProfile }}
+      headerTitle={t("shellTitle")}
+    >
       <main className="grid gap-7">
         <header>
-          <LearnerText2 className="text-muted-foreground">{t("profile.eyebrow")}</LearnerText2>
+          <LearnerText2 className="text-muted-foreground">
+            {t("profile.eyebrow")}
+          </LearnerText2>
           <LearnerHeader1>{t("profile.title")}</LearnerHeader1>
           <LearnerText2 className="mt-2 text-muted-foreground">
             {t("profile.subtitle")}
@@ -291,7 +298,9 @@ export default function AccountPage() {
                 </Button>
               </ImageUploadDialog>
               <LearnerText2 className="text-xs text-muted-foreground">
-                {t("profile.photoHint", { size: LEARNER_AVATAR_MAX_BYTES / (1024 * 1024) })}
+                {t("profile.photoHint", {
+                  size: LEARNER_AVATAR_MAX_BYTES / (1024 * 1024),
+                })}
               </LearnerText2>
               {avatarSrc ? (
                 <Button
@@ -321,7 +330,9 @@ export default function AccountPage() {
                 <LearnerText2 className="text-muted-foreground">
                   {t("profile.detailsEyebrow")}
                 </LearnerText2>
-                <LearnerHeader2 id="profile-title">{t("profile.detailsTitle")}</LearnerHeader2>
+                <LearnerHeader2 id="profile-title">
+                  {t("profile.detailsTitle")}
+                </LearnerHeader2>
                 <LearnerText2 className="mt-2 text-muted-foreground">
                   {t("profile.detailsBody")}
                 </LearnerText2>

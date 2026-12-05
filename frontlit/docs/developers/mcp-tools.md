@@ -75,7 +75,7 @@ This is a summary, not a full list. The assistant sees every tool with its descr
 | Payment plans | `list_plans`, `create_plan`, `update_plan`, `set_default_plan`, `archive_plan` |
 | Customers and progress | `list_product_customers`, `get_product_customer_progress`, `get_product_analytics`, `remove_product_customer_access` |
 | Learner access | `grant_learner_membership` |
-| Contacts and segments | `list_contacts`, `get_contact`, `create_contact`, `update_contact`, `update_contact_marketing`, `list_contact_segments`, `create_contact_segment`, `list_contact_tags` |
+| Contacts and segments | `list_contacts`, `get_contact`, `create_contact`, `update_contact`, `update_contact_marketing`, `list_contact_consent`, `list_contact_segments`, `create_contact_segment`, `list_contact_tags` |
 | Email | `list_mail_sequences`, `create_mail_sequence`, `create_mail_sequence_email`, `list_mail_templates`, `start_mail_sequence` |
 | Communities | `list_communities`, `create_community`, `list_community_members`, `list_community_posts`, `create_community_plan`, `list_spaces`, `create_space` |
 | School website | `list_school_website_pages`, `update_school_website_page`, `publish_school_website_page`, `list_school_website_blogs`, `update_school_website_branding` |

@@ -75,6 +75,8 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Counts and previews the contacts that match a set of filters without saving a segment. Use it to check a filter before create_contact_segment.",
   createContactSegment:
     "Saves a named segment: a set of filters that always matches the contacts who fit them.",
+  listContactConsent:
+    "Lists a contact's marketing email consent history, newest first: each opt-in, opt-out and suppression with where it happened (source), the wording the person saw, who made it, and when.",
   getContactSegment: "Reads one contact segment and its filters by segmentId.",
   updateContactSegment: "Renames a segment or changes its filters.",
   deleteContactSegment:

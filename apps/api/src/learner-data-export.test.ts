@@ -819,6 +819,20 @@ describe("the mailing service part of an export", () => {
         createdAt: "2026-01-02T00:00:00.000Z",
       },
     ],
+    listConsent: async () => [
+      {
+        action: "opt_in",
+        channel: "api",
+        source: "newsletter_signup",
+        wording: "Get our newsletter",
+        actorType: "contact",
+        ipAddress: "203.0.113.7",
+        userAgent: "Mozilla/5.0",
+        doubleOptIn: null,
+        recordedAt: "2026-01-01T00:00:00.000Z",
+        consentedAt: null,
+      },
+    ],
     listEvents: async (page) =>
       page === 1
         ? {
@@ -849,6 +863,23 @@ describe("the mailing service part of an export", () => {
     const data = result.value.data;
     expect(data.profile.marketing).toMatchObject({ subscribed: true, tags: ["vip"] });
     expect(data.profile.consent).toMatchObject({ marketingEmailsSubscribed: true });
+    // The mailing service's consent records: how, when and the wording shown.
+    const consentRow = {
+      action: "opt_in",
+      channel: "api",
+      source: "newsletter_signup",
+      wording: "Get our newsletter",
+      madeBy: "learner",
+      ipAddress: "203.0.113.7",
+      userAgent: "Mozilla/5.0",
+      doubleOptIn: null,
+      recordedAt: "2026-01-01T00:00:00.000Z",
+      consentedAt: null,
+    };
+    expect(data.sections.marketingConsent).toEqual([consentRow]);
+    expect((data.profile.consent as { history: unknown }).history).toEqual([
+      consentRow,
+    ]);
     expect(data.sections.marketingEmails).toEqual([
       {
         email: "Welcome",
@@ -916,6 +947,33 @@ describe("the mailing service part of an export", () => {
       "marketingEmails",
     );
     expect(result.value.data.sections.memberships).toHaveLength(2);
+  });
+
+  it("falls back to the activity log, with a notice, when consent records can't be read", async () => {
+    const failing: LearnerMailSource = {
+      ...mail,
+      listConsent: async () => {
+        throw new Error("sendlit_down");
+      },
+    };
+    const result = await exportContactData(
+      runtime.db,
+      ctx(),
+      learner.publicId,
+      { format: "json" },
+      clock,
+      { config, mail: failing },
+    );
+    if (!result.ok || !result.value.data) throw new Error("export failed");
+    expect(result.value.data.notices.map((n) => n.section)).toContain(
+      "marketingConsent",
+    );
+    expect(result.value.data.sections.marketingConsent).toEqual([]);
+    expect(
+      Array.isArray(
+        (result.value.data.profile.consent as { history: unknown }).history,
+      ),
+    ).toBe(true);
   });
 });
 

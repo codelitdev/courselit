@@ -32,12 +32,12 @@ describe("learner SendLit profile mapping", () => {
     });
   });
 
-  it("returns empty profile values when a contact is not available", () => {
+  it("returns empty profile values, and no opt-in, when a contact is not available", () => {
     expect(learnerProfileFromContact(null)).toEqual({
       bio: "",
       avatarMediaId: null,
       image: null,
-      emailUpdatesEnabled: true,
+      emailUpdatesEnabled: false,
     });
   });
 });
