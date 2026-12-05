@@ -35,7 +35,7 @@ Each time a contact is subscribed or unsubscribed, CourseLit records how it happ
 - their IP address and browser, when they made the change themselves
 - the admin, when an admin made the change
 
-Unsubscribes from an email link and stops after a bounce or spam complaint are recorded too. You can see the records on the contact's page under [Consent history](/docs/marketing/contact-details#consent-history), and they are included when you [export a learner's data](/docs/learners/export-learner-data).
+Unsubscribes from an email link and stops after a bounce or spam complaint are recorded too. You can see the records on the contact's page under [Consent history](/docs/marketing/contact-details#consent-history), and they are included in a learner's [data export](/docs/learners/export-learner-data).
 
 <Callout type="note" title="Only email people who agreed">
 
