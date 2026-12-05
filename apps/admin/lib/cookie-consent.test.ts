@@ -1,10 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import type { CookieConsentSettings } from "@courselit/api-contract";
+import type { CookieCategory, CookieConsentSettings } from "@courselit/api-contract";
 import {
   acceptedCategoriesLabel,
   bannerCategories,
-  categoriesForOption,
-  codeCategoryOption,
+  bannerServices,
   cookieBannerPatch,
   draftFromSettings,
   isValidPolicyUrl,
@@ -25,41 +24,42 @@ const settings: CookieConsentSettings = {
   categoriesInUse: ["analytics"],
 };
 
-describe("code category options", () => {
-  it("maps the select to category lists and back, whatever the order", () => {
-    expect(categoriesForOption("analytics_and_marketing")).toEqual([
-      "analytics",
-      "marketing",
-    ]);
-    expect(categoriesForOption("necessary")).toEqual(["necessary"]);
-    expect(categoriesForOption("nope")).toBeNull();
-    expect(codeCategoryOption(["marketing", "analytics"])).toBe(
-      "analytics_and_marketing",
-    );
-    expect(codeCategoryOption(["preferences"])).toBe("preferences");
-    // A combination saved through the API that the select doesn't offer.
-    expect(codeCategoryOption(["preferences", "analytics"])).toBeNull();
+describe("banner categories and services", () => {
+  const snippet = (name: string, code: string, category: CookieCategory) => ({
+    name,
+    code,
+    category,
   });
-});
 
-describe("banner categories", () => {
-  it("lists what the typed code needs, tagged markup included", () => {
+  it("lists what the snippets need, tagged markup included", () => {
     expect(
       bannerCategories([
-        { code: "<script></script>", categories: ["marketing"] },
-        { code: " ", categories: ["preferences"] },
-        {
-          code: '<script type="text/plain" data-category="statistics"></script>',
-          categories: ["necessary"],
-        },
+        snippet("Pixel", "<script></script>", "marketing"),
+        snippet("Blank", " ", "preferences"),
+        snippet(
+          "Tagged",
+          '<script type="text/plain" data-category="statistics"></script>',
+          "necessary",
+        ),
       ]),
     ).toEqual(["analytics", "marketing"]);
     expect(
-      bannerCategories([{ code: "<script></script>", categories: ["necessary"] }]),
+      bannerCategories([snippet("Stripe", "<script></script>", "necessary")]),
     ).toEqual([]);
     expect(
-      bannerCategories([{ code: "<style>a{}</style>", categories: ["analytics"] }]),
+      bannerCategories([snippet("Style", "<style>a{}</style>", "analytics")]),
     ).toEqual([]);
+  });
+
+  it("names each category's services after the snippets", () => {
+    expect(
+      bannerServices([
+        snippet("Google Analytics", "<script></script>", "analytics"),
+        snippet("PostHog", "<script></script>", "analytics"),
+        snippet("Meta Pixel", "<script></script>", "marketing"),
+        snippet("Stripe", "<script></script>", "necessary"),
+      ]),
+    ).toEqual({ analytics: "Google Analytics, PostHog", marketing: "Meta Pixel" });
   });
 });
 
@@ -73,7 +73,7 @@ describe("the banner form", () => {
       title: "  ",
       categories: {
         ...saved.categories,
-        analytics: { description: "Traffic", services: "Google Analytics" },
+        analytics: { description: "Traffic" },
       },
     };
     expect(cookieBannerPatch(saved, draft)).toEqual({

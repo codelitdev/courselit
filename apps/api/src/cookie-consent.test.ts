@@ -1,13 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { type Clock, uuidv7 } from "@codelitdev/platform";
 import {
+  type CodeSnippet,
   type ContactCookieConsent,
   type CookieConsentSettings,
   type CookieConsentSnapshot,
   MCP_HIGH_IMPACT_OPERATIONS,
   mcpOperationRisk,
   type PublicCookieConsent,
-  updateSchoolCodeInjectionBodySchema,
+  updateCookieConsentSettingsBodySchema,
 } from "@courselit/api-contract";
 import { and, eq } from "drizzle-orm";
 import { CLIENT_IP_HEADER } from "./auth/api-key-throttle.js";
@@ -19,7 +20,9 @@ import {
   consentDecisionIsConsistent,
   cookieCategoriesInUse,
   cookieConsentRetentionCutoff,
+  cookieConsentSettingsDto,
   cookieConsentSnapshot,
+  cookieServicesByCategory,
   nextCookieConsentRevision,
   normalizeConsentCategories,
   pruneCookieConsentRecords,
@@ -36,13 +39,23 @@ import { signInLearner } from "./test-learner-auth.js";
 const GA = `<script async src="https://www.googletagmanager.com/gtag/js?id=G-1"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());</script>`;
 
+const PIXEL = `<script>!function(f){f.fbq=function(){}}(window);fbq('init','1');</script>`;
+
+let snippetCount = 0;
+function snippet(
+  name: string,
+  code: string,
+  category: CodeSnippet["category"],
+  location: CodeSnippet["location"] = "head",
+): CodeSnippet {
+  snippetCount += 1;
+  return { id: `snp_test${snippetCount}`, name, code, location, category };
+}
+
 function state(overrides: Partial<CookieConsentState> = {}): CookieConsentState {
   return {
     locale: "en",
-    codeInjectionHead: "",
-    codeInjectionBody: "",
-    codeInjectionHeadCategories: ["analytics", "marketing"],
-    codeInjectionBodyCategories: ["analytics", "marketing"],
+    codeSnippets: [],
     cookieConsentEnabled: true,
     cookieBanner: {},
     cookieConsentRevision: 0,
@@ -52,10 +65,10 @@ function state(overrides: Partial<CookieConsentState> = {}): CookieConsentState 
 
 describe("cookie categories in use", () => {
   it("reads tagged markup with aliases and gates only untagged loading elements", () => {
-    const fields = (html: string) => [{ html, categories: ["analytics"] as const }];
+    const snippets = (code: string) => [snippet("Tag", code, "analytics")];
     expect(
       cookieCategoriesInUse(
-        fields(`<script type="text/plain" data-category="statistics" data-src="https://x.test/a.js"></script>
+        snippets(`<script type="text/plain" data-category="statistics" data-src="https://x.test/a.js"></script>
          <iframe data-category='ads' data-src="https://y.test"></iframe>
          <div data-category=functional></div>`),
       ),
@@ -63,64 +76,79 @@ describe("cookie categories in use", () => {
     // Inline styles, meta tags and same-site links are never gated.
     expect(
       cookieCategoriesInUse(
-        fields(
+        snippets(
           `<style>body{}</style><meta name="x" content="y"><link rel="icon" href="/favicon.ico">`,
         ),
       ),
     ).toEqual([]);
     expect(
       cookieCategoriesInUse(
-        fields(`<link rel="stylesheet" href="https://fonts.googleapis.com/css">`),
+        snippets(`<link rel="stylesheet" href="https://fonts.googleapis.com/css">`),
       ),
     ).toEqual(["analytics"]);
     // Comments and text inside scripts are not markup.
     expect(
       cookieCategoriesInUse([
-        {
-          html: `<!-- <script data-category="marketing"></script> --><script type="text/plain" data-category="statistics">var s='<img src=x data-category="marketing">';</script>`,
-          categories: ["preferences"],
-        },
+        snippet(
+          "Mixed",
+          `<!-- <script data-category="marketing"></script> --><script type="text/plain" data-category="statistics">var s='<img src=x data-category="marketing">';</script>`,
+          "preferences",
+        ),
       ]),
     ).toEqual(["analytics"]);
   });
 
-  it("unions the fields' categories, plus tagged categories, without necessary", () => {
+  it("unions the snippets' categories, plus tagged categories, without necessary", () => {
     expect(
       cookieCategoriesInUse([
-        { html: GA, categories: ["analytics"] },
-        { html: "", categories: ["marketing"] },
+        snippet("Google Analytics", GA, "analytics"),
+        snippet("Meta Pixel", PIXEL, "marketing", "body"),
       ]),
-    ).toEqual(["analytics"]);
+    ).toEqual(["analytics", "marketing"]);
     expect(
       cookieCategoriesInUse([
-        { html: GA, categories: ["necessary"] },
-        {
-          html: `<script type="text/plain" data-category="!marketing">x()</script>`,
-          categories: ["preferences"],
-        },
+        snippet("Stripe", GA, "necessary"),
+        snippet(
+          "Tagged",
+          `<script type="text/plain" data-category="!marketing">x()</script>`,
+          "preferences",
+        ),
       ]),
     ).toEqual(["marketing"]);
+    expect(cookieCategoriesInUse([snippet("Empty", "  ", "analytics")])).toEqual([]);
+  });
+
+  it("lists each category's services from the snippet names, in order, once each", () => {
     expect(
-      cookieCategoriesInUse([{ html: GA, categories: ["analytics", "marketing"] }]),
-    ).toEqual(["analytics", "marketing"]);
-    expect(cookieCategoriesInUse([{ html: "  ", categories: ["analytics"] }])).toEqual(
-      [],
-    );
+      cookieServicesByCategory([
+        snippet("Google Analytics", GA, "analytics"),
+        snippet("PostHog", "<script>posthog()</script>", "analytics", "body"),
+        snippet("Google Analytics", "<script>again()</script>", "analytics"),
+        snippet("Meta Pixel", PIXEL, "marketing"),
+        // Necessary code isn't listed, nor tagged markup's unknown vendor.
+        snippet("Stripe", "<script>stripe()</script>", "necessary"),
+        snippet(
+          "Tagged only",
+          `<script type="text/plain" data-category="preferences">x()</script>`,
+          "preferences",
+        ),
+      ]),
+    ).toEqual({ analytics: "Google Analytics, PostHog", marketing: "Meta Pixel" });
   });
 });
 
 describe("cookie banner revisions", () => {
-  const withGa = state({ codeInjectionHead: GA });
+  const ga = snippet("Google Analytics", GA, "analytics");
+  const withGa = state({ codeSnippets: [ga] });
 
-  it("snapshots the banner with defaults as nulls and the privacy page as the default link", () => {
+  it("snapshots the banner with defaults as nulls, derived services and the privacy page as the default link", () => {
     expect(cookieConsentSnapshot(withGa)).toEqual({
       locale: "en",
       title: null,
       description: null,
       policyUrl: "/privacy",
       categories: [
-        { id: "analytics", description: null, services: null },
-        { id: "marketing", description: null, services: null },
+        { id: "analytics", description: null, services: "Google Analytics" },
       ],
     });
   });
@@ -130,26 +158,39 @@ describe("cookie banner revisions", () => {
     expect(
       nextCookieConsentRevision({ current: 0, currentSnapshot: null, snapshot: first }),
     ).toBe(1);
-    // Different code, same categories.
-    const otherCode = cookieConsentSnapshot(
-      state({ codeInjectionHead: "<script>other()</script>" }),
-    );
-    expect(
-      nextCookieConsentRevision({
-        current: 1,
-        currentSnapshot: first,
-        snapshot: otherCode,
-      }),
-    ).toBe(1);
+    // Different code, same name and category; or moved to the body.
+    for (const same of [
+      state({ codeSnippets: [{ ...ga, code: "<script>other()</script>" }] }),
+      state({ codeSnippets: [{ ...ga, location: "body" }] }),
+      // Necessary code adds nothing to the banner.
+      state({ codeSnippets: [ga, snippet("Stripe", GA, "necessary")] }),
+    ]) {
+      expect(
+        nextCookieConsentRevision({
+          current: 1,
+          currentSnapshot: first,
+          snapshot: cookieConsentSnapshot(same),
+        }),
+      ).toBe(1);
+    }
     for (const changed of [
-      state({ codeInjectionHead: GA, codeInjectionHeadCategories: ["analytics"] }),
-      state({ codeInjectionHead: GA, cookieBanner: { title: "Cookies" } }),
-      state({ codeInjectionHead: GA, cookieBanner: { policyUrl: "/cookies" } }),
+      // A category comes into use.
+      state({ codeSnippets: [ga, snippet("Meta Pixel", PIXEL, "marketing")] }),
+      // A category goes out of use while another stays.
+      state({ codeSnippets: [{ ...ga, category: "marketing" }] }),
+      // A rename changes the services listed.
+      state({ codeSnippets: [{ ...ga, name: "GA4" }] }),
+      // Another snippet joins the same category's services.
       state({
-        codeInjectionHead: GA,
-        cookieBanner: { categories: { analytics: { services: "Google Analytics" } } },
+        codeSnippets: [ga, snippet("PostHog", "<script>p()</script>", "analytics")],
       }),
-      state({ codeInjectionHead: GA, locale: "de" }),
+      state({ codeSnippets: [ga], cookieBanner: { title: "Cookies" } }),
+      state({ codeSnippets: [ga], cookieBanner: { policyUrl: "/cookies" } }),
+      state({
+        codeSnippets: [ga],
+        cookieBanner: { categories: { analytics: { description: "Stats" } } },
+      }),
+      state({ codeSnippets: [ga], locale: "de" }),
     ]) {
       expect(
         nextCookieConsentRevision({
@@ -166,7 +207,7 @@ describe("cookie banner revisions", () => {
         currentSnapshot: first,
         snapshot: cookieConsentSnapshot(
           state({
-            codeInjectionHead: GA,
+            codeSnippets: [ga],
             cookieBanner: { categories: { preferences: { description: "x" } } },
           }),
         ),
@@ -183,25 +224,53 @@ describe("cookie banner revisions", () => {
   });
 
   it("applies a settings patch, with null and blank text restoring the default", () => {
-    const stored = { title: "Old", categories: { analytics: { services: "GA" } } };
+    const stored = { title: "Old", categories: { analytics: { description: "Old" } } };
     expect(
       applyCookieBannerPatch(stored, {
         title: null,
         description: "  Hi  ",
-        categories: { analytics: { services: " " }, marketing: { description: "Ads" } },
+        categories: {
+          analytics: { description: " " },
+          marketing: { description: "Ads" },
+        },
       }),
     ).toEqual({ description: "Hi", categories: { marketing: { description: "Ads" } } });
     expect(applyCookieBannerPatch({}, { enabled: false })).toEqual({});
   });
 
+  it("no longer accepts services in the banner settings", () => {
+    expect(
+      updateCookieConsentSettingsBodySchema.safeParse({
+        categories: { analytics: { services: "Google Analytics" } },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("shows the derived services in the settings, read-only", () => {
+    const dto = cookieConsentSettingsDto(
+      state({ codeSnippets: [ga, snippet("Meta Pixel", PIXEL, "marketing")] }),
+      true,
+    );
+    expect(dto.categoriesInUse).toEqual(["analytics", "marketing"]);
+    expect(dto.categories.analytics.services).toBe("Google Analytics");
+    expect(dto.categories.marketing.services).toBe("Meta Pixel");
+    expect(dto.categories.preferences.services).toBeNull();
+  });
+
   it("gives the public no categories while the code is the owner's alone", () => {
-    const visible = publicCookieConsentFor(withGa, {
+    const both = state({
+      codeSnippets: [ga, snippet("Meta Pixel", PIXEL, "marketing", "body")],
+    });
+    const visible = publicCookieConsentFor(both, {
       codeVisible: true,
       privacyPublished: true,
     });
-    expect(visible.categories.map((c) => c.id)).toEqual(["analytics", "marketing"]);
+    expect(visible.categories).toEqual([
+      { id: "analytics", description: null, services: "Google Analytics" },
+      { id: "marketing", description: null, services: "Meta Pixel" },
+    ]);
     expect(visible.policyUrl).toBe("/privacy");
-    const hidden = publicCookieConsentFor(withGa, {
+    const hidden = publicCookieConsentFor(both, {
       codeVisible: false,
       privacyPublished: false,
     });
@@ -211,7 +280,7 @@ describe("cookie banner revisions", () => {
     expect(
       publicCookieConsentFor(
         state({
-          codeInjectionHead: GA,
+          codeSnippets: [ga],
           cookieBanner: { policyUrl: "https://x.test/p" },
         }),
         { codeVisible: true, privacyPublished: false },
@@ -269,19 +338,6 @@ describe("consent log helpers", () => {
       cookieConsentRetentionCutoff(new Date("2026-03-15T10:00:00Z")).toISOString(),
     ).toBe("2025-03-15T10:00:00.000Z");
   });
-
-  it("validates field categories: known ids, no repeats, necessary alone", () => {
-    const ok = (categories: unknown) =>
-      updateSchoolCodeInjectionBodySchema.safeParse({
-        codeInjectionHeadCategories: categories,
-      }).success;
-    expect(ok(["analytics", "marketing"])).toBe(true);
-    expect(ok(["necessary"])).toBe(true);
-    expect(ok([])).toBe(false);
-    expect(ok(["necessary", "analytics"])).toBe(false);
-    expect(ok(["analytics", "analytics"])).toBe(false);
-    expect(ok(["essential"])).toBe(false);
-  });
 });
 
 describe("the MCP tools for cookie consent", () => {
@@ -332,17 +388,17 @@ const owner = (publicId = world.schoolA.publicId) => ({
 });
 
 async function saveCode(
-  body: Record<string, unknown>,
+  codeSnippets: Array<Omit<CodeSnippet, "id"> & { id?: string }>,
   publicId = world.schoolA.publicId,
 ) {
   const response = await dispatch(runtime, {
     method: "PATCH",
     path: "/v1/school/code-injection",
     headers: owner(publicId),
-    body,
+    body: { codeSnippets },
   });
   expect(response.status).toBe(200);
-  return response.body as Record<string, unknown>;
+  return (response.body as { codeSnippets: CodeSnippet[] }).codeSnippets;
 }
 
 async function settings(publicId = world.schoolA.publicId) {
@@ -363,8 +419,7 @@ async function publicSettings(publicId = world.schoolA.publicId) {
       headers: {},
     })
   ).body as {
-    codeInjectionHeadCategories: string[];
-    codeInjectionBodyCategories: string[];
+    codeSnippets: CodeSnippet[];
     cookieConsent: PublicCookieConsent;
   };
 }
@@ -427,7 +482,7 @@ describe.serial("cookie consent through the API", () => {
     await runtime.db.delete(schema.rateLimitEvents);
   });
 
-  it("starts with gated defaults, no categories and no revision", async () => {
+  it("starts with no snippets, no categories and no revision", async () => {
     const code = (
       await dispatch(runtime, {
         method: "GET",
@@ -435,8 +490,7 @@ describe.serial("cookie consent through the API", () => {
         headers: owner(),
       })
     ).body as Record<string, unknown>;
-    expect(code.codeInjectionHeadCategories).toEqual(["analytics", "marketing"]);
-    expect(code.codeInjectionBodyCategories).toEqual(["analytics", "marketing"]);
+    expect(code).toEqual({ codeSnippets: [] });
     const initial = await settings();
     expect(initial).toMatchObject({
       enabled: true,
@@ -448,25 +502,81 @@ describe.serial("cookie consent through the API", () => {
     expect((await publicSettings()).cookieConsent.categories).toEqual([]);
   });
 
-  it("bumps the revision as categories and text change, keeping a snapshot of each", async () => {
-    await saveCode({ codeInjectionHead: GA });
-    expect((await settings()).revision).toBe(1);
-    // Same categories, different code: no new revision.
-    await saveCode({ codeInjectionHead: `${GA}<script>more()</script>` });
-    expect((await settings()).revision).toBe(1);
-    await saveCode({ codeInjectionHeadCategories: ["analytics"] });
-    const afterCategory = await settings();
-    expect(afterCategory.revision).toBe(2);
-    expect(afterCategory.categoriesInUse).toEqual(["analytics"]);
+  it("validates snippets and assigns ids, replacing the whole list in order", async () => {
+    const patch = (body: unknown) =>
+      dispatch(runtime, {
+        method: "PATCH",
+        path: "/v1/school/code-injection",
+        headers: owner(),
+        body,
+      });
+    const valid = {
+      name: "Chat",
+      code: "<div>hi</div>",
+      location: "body",
+      category: "necessary",
+    };
+    for (const body of [
+      {},
+      { codeSnippets: [{ ...valid, name: "  " }] },
+      { codeSnippets: [{ ...valid, code: "   " }] },
+      { codeSnippets: [{ ...valid, location: "footer" }] },
+      { codeSnippets: [{ ...valid, category: "essential" }] },
+      {
+        codeSnippets: [
+          { ...valid, id: "a" },
+          { ...valid, id: "a" },
+        ],
+      },
+      { codeSnippets: Array.from({ length: 31 }, () => valid) },
+      { codeSnippets: [valid], codeInjectionHead: "<script></script>" },
+    ]) {
+      expect((await patch(body)).status).toBe(400);
+    }
+    const saved = await saveCode([
+      { ...valid, name: "  Chat  " } as Omit<CodeSnippet, "id">,
+      { ...valid, id: "my-own-id", name: "Second" } as CodeSnippet,
+    ]);
+    expect(saved.map((s) => s.name)).toEqual(["Chat", "Second"]);
+    expect(saved[0]!.id).toMatch(/^snp_[0-9a-f]{32}$/);
+    expect(saved[1]!.id).toBe("my-own-id");
+    // Necessary code needs no consent: still no banner.
+    expect((await settings()).revision).toBe(0);
+    // An update replaces the list; the order given is kept.
+    const reordered = await saveCode([saved[1]!, saved[0]!]);
+    expect(reordered.map((s) => s.id)).toEqual(["my-own-id", saved[0]!.id]);
+    expect(await saveCode([])).toEqual([]);
+  });
 
+  it("bumps the revision as categories, services and text change, keeping a snapshot of each", async () => {
+    const [first] = await saveCode([
+      { name: "GA", code: GA, location: "head", category: "analytics" },
+    ]);
+    expect((await settings()).revision).toBe(1);
+    // Same name and category, different code or location: no new revision.
+    await saveCode([{ ...first!, code: `${GA}<script>more()</script>` }]);
+    await saveCode([{ ...first!, location: "body" }]);
+    expect((await settings()).revision).toBe(1);
+    // A rename changes the services the banner lists.
+    await saveCode([{ ...first!, name: "Google Analytics" }]);
+    const afterRename = await settings();
+    expect(afterRename.revision).toBe(2);
+    expect(afterRename.categoriesInUse).toEqual(["analytics"]);
+    expect(afterRename.categories.analytics.services).toBe("Google Analytics");
+
+    // Services are no longer something the owner types.
+    const services = await dispatch(runtime, {
+      method: "PATCH",
+      path: "/v1/school/cookie-consent",
+      headers: owner(),
+      body: { categories: { analytics: { services: "Typed" } } },
+    });
+    expect(services.status).toBe(400);
     const updated = await dispatch(runtime, {
       method: "PATCH",
       path: "/v1/school/cookie-consent",
       headers: owner(),
-      body: {
-        title: "We use cookies",
-        categories: { analytics: { services: "Google Analytics" } },
-      },
+      body: { title: "We use cookies" },
     });
     expect(updated.status).toBe(200);
     expect((updated.body as CookieConsentSettings).revision).toBe(3);
@@ -487,6 +597,9 @@ describe.serial("cookie consent through the API", () => {
       .from(schema.cookieConsentRevisions)
       .where(eq(schema.cookieConsentRevisions.schoolId, world.schoolA.id));
     expect(revisions.map((r) => r.revision).sort()).toEqual([1, 2, 3]);
+    expect(revisions.find((r) => r.revision === 1)!.snapshot.categories).toEqual([
+      { id: "analytics", description: null, services: "GA" },
+    ]);
     const latest = revisions.find((r) => r.revision === 3)!.snapshot;
     expect(latest).toEqual({
       locale: "en",
@@ -499,7 +612,15 @@ describe.serial("cookie consent through the API", () => {
     });
 
     const pub = await publicSettings();
-    expect(pub.codeInjectionHeadCategories).toEqual(["analytics"]);
+    expect(pub.codeSnippets).toEqual([
+      {
+        id: first!.id,
+        name: "Google Analytics",
+        code: GA,
+        location: "head",
+        category: "analytics",
+      },
+    ]);
     expect(pub.cookieConsent).toMatchObject({
       enabled: true,
       revision: 3,
@@ -677,7 +798,13 @@ describe.serial("cookie consent through the API", () => {
     );
     expect(carolRows.length).toBe(3);
 
-    await saveCode({ codeInjectionHead: GA }, world.schoolB.publicId);
+    await saveCode(
+      [
+        { name: "Google Analytics", code: GA, location: "head", category: "analytics" },
+        { name: "Meta Pixel", code: PIXEL, location: "body", category: "marketing" },
+      ],
+      world.schoolB.publicId,
+    );
     const schoolBRevision = (await settings(world.schoolB.publicId)).revision;
     expect(schoolBRevision).toBe(1);
     await record(
@@ -765,6 +892,11 @@ describe.serial("cookie consent through the API", () => {
     const items = (response.body as { items: ContactCookieConsent[] }).items;
     expect(items.map((item) => item.action)).toEqual(["accept_all", "reject_all"]);
     expect(items[0]!.shown?.title).toBe("We use cookies");
+    // The wording kept with the decision includes the services derived from
+    // the snippet names at that revision.
+    expect(items[0]!.shown?.categories).toEqual([
+      { id: "analytics", description: null, services: "Google Analytics" },
+    ]);
     expect(items[0]!.anonymizedIp).toBe("203.0.0.0");
 
     const missing = await dispatch(runtime, {
@@ -811,14 +943,17 @@ describe.serial("cookie consent through the API", () => {
     });
     expect(own.status).toBe(200);
     const body = own.body as {
-      codeInjectionHeadCategories: string[];
+      codeSnippets: CodeSnippet[];
       cookieConsent: PublicCookieConsent;
     };
-    expect(body.codeInjectionHeadCategories).toEqual(["analytics", "marketing"]);
+    expect(body.codeSnippets.map((s) => [s.name, s.location, s.category])).toEqual([
+      ["Google Analytics", "head", "analytics"],
+      ["Meta Pixel", "body", "marketing"],
+    ]);
     expect(body.cookieConsent.revision).toBe(1);
-    expect(body.cookieConsent.categories.map((c) => c.id)).toEqual([
-      "analytics",
-      "marketing",
+    expect(body.cookieConsent.categories).toEqual([
+      { id: "analytics", description: null, services: "Google Analytics" },
+      { id: "marketing", description: null, services: "Meta Pixel" },
     ]);
   });
 

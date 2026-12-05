@@ -111,7 +111,6 @@ import {
   updateCookieConsentSettingsBodySchema,
   recordCookieConsentBodySchema,
   linkCookieConsentBodySchema,
-  DEFAULT_CODE_CATEGORIES,
   updateSchoolPaymentSettingsBodySchema,
   updateSchoolWebsiteBlogBodySchema,
   updateSchoolWebsiteBrandingBodySchema,
@@ -169,6 +168,7 @@ import {
   upsertProductCertificateTemplate,
   verifyCertificate,
 } from "./certificates.js";
+import { hasCodeSnippets } from "./code-snippets.js";
 import {
   createCheckoutSession,
   getCheckoutSession,
@@ -959,24 +959,16 @@ export async function dispatch(
             { db: deps.db, billing: deps.billing.billing, now: deps.clock.now() },
             school.id,
           );
-          const head = injection.ok ? injection.value.codeInjectionHead : "";
-          const body = injection.ok ? injection.value.codeInjectionBody : "";
+          const codeSnippets = injection.ok ? injection.value.codeSnippets : [];
           const consentState = await loadCookieConsentState(deps.db, school.id);
           const privacyPublished = await hasPublishedPrivacyPage(deps.db, school.id);
           // During a trial the code is the owner's alone (S25): it never goes
           // out on this public, cacheable response.
           return ok({
             ...settings,
-            codeInjectionHead: flags.publicCodeInjection ? head : "",
-            codeInjectionBody: flags.publicCodeInjection ? body : "",
-            codeInjectionHeadCategories: injection.ok
-              ? injection.value.codeInjectionHeadCategories
-              : DEFAULT_CODE_CATEGORIES,
-            codeInjectionBodyCategories: injection.ok
-              ? injection.value.codeInjectionBodyCategories
-              : DEFAULT_CODE_CATEGORIES,
+            codeSnippets: flags.publicCodeInjection ? codeSnippets : [],
             ownerOnlyCodeInjection:
-              !flags.publicCodeInjection && Boolean(head.trim() || body.trim()),
+              !flags.publicCodeInjection && hasCodeSnippets(codeSnippets),
             cookieConsent: consentState
               ? publicCookieConsentFor(consentState, {
                   codeVisible: flags.publicCodeInjection,
@@ -3354,10 +3346,7 @@ export async function dispatch(
           {
             schoolId: context.tenantId!,
             actorId: context.principalId,
-            codeInjectionHead: parsed.data.codeInjectionHead,
-            codeInjectionBody: parsed.data.codeInjectionBody,
-            codeInjectionHeadCategories: parsed.data.codeInjectionHeadCategories,
-            codeInjectionBodyCategories: parsed.data.codeInjectionBodyCategories,
+            codeSnippets: parsed.data.codeSnippets,
             requestId: context.requestId,
           },
           deps.clock,

@@ -82,7 +82,7 @@ Serve your site from your own domain.
 
 <Card title="Code injection" href="/docs/website/code-injection">
 
-Add tracking or other scripts to every page.
+Add code snippets, such as analytics tags or chat widgets, to every page.
 
 </Card>
 

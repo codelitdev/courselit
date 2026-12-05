@@ -9662,33 +9662,12 @@
           "primaryKey": false,
           "notNull": false
         },
-        "code_injection_head": {
-          "name": "code_injection_head",
-          "type": "text",
+        "code_snippets": {
+          "name": "code_snippets",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": "''"
-        },
-        "code_injection_body": {
-          "name": "code_injection_body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "code_injection_head_categories": {
-          "name": "code_injection_head_categories",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{analytics,marketing}'::text[]"
-        },
-        "code_injection_body_categories": {
-          "name": "code_injection_body_categories",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{analytics,marketing}'::text[]"
+          "default": "'[]'::jsonb"
         },
         "cookie_consent_enabled": {
           "name": "cookie_consent_enabled",

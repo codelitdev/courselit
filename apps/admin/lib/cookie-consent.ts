@@ -1,4 +1,5 @@
 import type {
+  CodeSnippet,
   ContactCookieConsent,
   CookieCategory,
   CookieConsentSettings,
@@ -6,73 +7,10 @@ import type {
   UpdateCookieConsentSettingsBody,
 } from "@courselit/api-contract";
 import { defaultPageBuilderLabels } from "@frontlit/page-builder/components";
-import { categoriesInUse } from "@frontlit/page-builder/consent/core";
-
-/** The category choices for a code injection field, as Wix offers them. */
-export const CODE_CATEGORY_OPTIONS: ReadonlyArray<{
-  value: string;
-  label: string;
-  description: string;
-  categories: CookieCategory[];
-}> = [
-  {
-    value: "analytics_and_marketing",
-    label: "Analytics and marketing",
-    description: "Runs only after a visitor accepts both analytics and marketing.",
-    categories: ["analytics", "marketing"],
-  },
-  {
-    value: "analytics",
-    label: "Analytics",
-    description: "Runs after a visitor accepts analytics cookies.",
-    categories: ["analytics"],
-  },
-  {
-    value: "marketing",
-    label: "Marketing",
-    description: "Runs after a visitor accepts marketing cookies.",
-    categories: ["marketing"],
-  },
-  {
-    value: "preferences",
-    label: "Preferences",
-    description: "Runs after a visitor accepts preference cookies.",
-    categories: ["preferences"],
-  },
-  {
-    value: "necessary",
-    label: "Necessary",
-    description:
-      "Runs at once, without asking. Only for code your site can't work without.",
-    categories: ["necessary"],
-  },
-];
-
-const sameSet = (a: readonly string[], b: readonly string[]) =>
-  a.length === b.length && a.every((item) => b.includes(item));
-
-/** The select value for a field's categories; null for a combination the
- * select doesn't offer (one saved through the API). */
-export function codeCategoryOption(
-  categories: readonly CookieCategory[],
-): string | null {
-  return (
-    CODE_CATEGORY_OPTIONS.find((option) => sameSet(option.categories, categories))
-      ?.value ?? null
-  );
-}
-
-export function categoriesForOption(value: string): CookieCategory[] | null {
-  const option = CODE_CATEGORY_OPTIONS.find((item) => item.value === value);
-  return option ? [...option.categories] : null;
-}
-
-export function sameCategories(
-  a: readonly CookieCategory[],
-  b: readonly CookieCategory[],
-): boolean {
-  return sameSet(a, b);
-}
+import {
+  categoriesInUse,
+  servicesByCategory,
+} from "@frontlit/page-builder/consent/core";
 
 export const CATEGORY_LABELS: Record<CookieCategory, string> = {
   necessary: "Necessary",
@@ -97,15 +35,20 @@ export const DEFAULT_BANNER_TEXT = {
 };
 
 /**
- * The categories the banner will list once the page is saved, from the code
- * as it is now typed: the same rules the API and the storefront use.
+ * The categories the banner lists for these snippets: the same rules the API
+ * and the storefront use, from the shared consent package.
  */
 export function bannerCategories(
-  fields: ReadonlyArray<{ code: string; categories: readonly CookieCategory[] }>,
+  snippets: ReadonlyArray<Pick<CodeSnippet, "code" | "category">>,
 ): OptionalCookieCategory[] {
-  return categoriesInUse(
-    fields.map((field) => ({ html: field.code, category: field.categories })),
-  );
+  return categoriesInUse(snippets);
+}
+
+/** The services the banner lists under each category, from the snippet names. */
+export function bannerServices(
+  snippets: ReadonlyArray<Pick<CodeSnippet, "name" | "code" | "category">>,
+): Partial<Record<OptionalCookieCategory, string>> {
+  return servicesByCategory(snippets);
 }
 
 /** The banner form's editable values. Empty text means the default. */
@@ -114,13 +57,12 @@ export type CookieBannerDraft = {
   title: string;
   description: string;
   policyUrl: string;
-  categories: Record<OptionalCookieCategory, { description: string; services: string }>;
+  categories: Record<OptionalCookieCategory, { description: string }>;
 };
 
 export function draftFromSettings(settings: CookieConsentSettings): CookieBannerDraft {
   const text = (id: OptionalCookieCategory) => ({
     description: settings.categories[id].description ?? "",
-    services: settings.categories[id].services ?? "",
   });
   return {
     enabled: settings.enabled,
@@ -148,15 +90,10 @@ export function cookieBannerPatch(
     if (orNull(saved[key]) !== orNull(draft[key])) patch[key] = orNull(draft[key]);
   }
   for (const id of OPTIONAL) {
-    for (const key of ["description", "services"] as const) {
-      if (orNull(saved.categories[id][key]) === orNull(draft.categories[id][key]))
-        continue;
-      patch.categories ??= {};
-      patch.categories[id] = {
-        ...patch.categories[id],
-        [key]: orNull(draft.categories[id][key]),
-      };
-    }
+    const description = orNull(draft.categories[id].description);
+    if (orNull(saved.categories[id].description) === description) continue;
+    patch.categories ??= {};
+    patch.categories[id] = { description };
   }
   return Object.keys(patch).length > 0 ? patch : null;
 }

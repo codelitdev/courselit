@@ -7,6 +7,7 @@ import {
 } from "@codelitdev/platform";
 import {
   COOKIE_CATEGORIES,
+  type CodeSnippet,
   type ContactCookieConsent,
   type CookieCategory,
   type CookieConsentSettings,
@@ -17,7 +18,10 @@ import {
   type RecordCookieConsentBody,
   type UpdateCookieConsentSettingsBody,
 } from "@courselit/api-contract";
-import { categoriesInUse } from "@frontlit/page-builder/consent/core";
+import {
+  categoriesInUse,
+  servicesByCategory,
+} from "@frontlit/page-builder/consent/core";
 import { and, asc, desc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import type { StoredCookieBanner } from "./db/schema/schools.js";
@@ -28,8 +32,9 @@ import type { AppDb } from "./types.js";
  * Storefront cookie consent: what the banner shows, its revisions, and the
  * consent log (docs/cookie-consent.md in FrontLit, sections 3, 4 and 8).
  *
- * The banner lists the categories the school's code uses. Its `revision` goes
- * up whenever what it shows changes (categories in use, text, services, the
+ * The banner lists the categories the school's code snippets use, with the
+ * snippets' names as each category's services. Its `revision` goes up
+ * whenever what it shows changes (categories in use, services, text, the
  * policy link or the language of the default text), and each revision's exact
  * wording is kept as a snapshot that log entries point at.
  */
@@ -52,17 +57,25 @@ const MAX_LISTED_DECISIONS = 500;
 
 /**
  * The optional categories the banner must list, in display order: each
- * field's categories when it has untagged gated code, plus every category its
+ * snippet's category when it has untagged gated code, plus every category its
  * tagged markup names (`data-category`, other tools' aliases accepted).
  * `necessary` is never listed; it needs no consent. Uses the same rules as
  * the storefront's `InjectedCode`, from the shared consent package.
  */
 export function cookieCategoriesInUse(
-  fields: ReadonlyArray<{ html: string; categories: readonly CookieCategory[] }>,
+  snippets: readonly CodeSnippet[],
 ): OptionalCookieCategory[] {
-  return categoriesInUse(
-    fields.map((field) => ({ html: field.html, category: field.categories })),
-  );
+  return categoriesInUse(snippets);
+}
+
+/**
+ * The services the banner lists under each category: the names of the
+ * snippets whose untagged code waits for it, e.g. "Google Analytics, PostHog".
+ */
+export function cookieServicesByCategory(
+  snippets: readonly CodeSnippet[],
+): Partial<Record<OptionalCookieCategory, string>> {
+  return servicesByCategory(snippets);
 }
 
 // ---------------------------------------------------------------------------
@@ -71,10 +84,7 @@ export function cookieCategoriesInUse(
 
 export type CookieConsentState = {
   locale: string;
-  codeInjectionHead: string;
-  codeInjectionBody: string;
-  codeInjectionHeadCategories: CookieCategory[];
-  codeInjectionBodyCategories: CookieCategory[];
+  codeSnippets: CodeSnippet[];
   cookieConsentEnabled: boolean;
   cookieBanner: StoredCookieBanner;
   cookieConsentRevision: number;
@@ -82,10 +92,7 @@ export type CookieConsentState = {
 
 const stateColumns = {
   locale: schema.schools.locale,
-  codeInjectionHead: schema.schools.codeInjectionHead,
-  codeInjectionBody: schema.schools.codeInjectionBody,
-  codeInjectionHeadCategories: schema.schools.codeInjectionHeadCategories,
-  codeInjectionBodyCategories: schema.schools.codeInjectionBodyCategories,
+  codeSnippets: schema.schools.codeSnippets,
   cookieConsentEnabled: schema.schools.cookieConsentEnabled,
   cookieBanner: schema.schools.cookieBanner,
   cookieConsentRevision: schema.schools.cookieConsentRevision,
@@ -106,10 +113,7 @@ export async function loadCookieConsentState(
 export function stateCategoriesInUse(
   state: CookieConsentState,
 ): OptionalCookieCategory[] {
-  return cookieCategoriesInUse([
-    { html: state.codeInjectionHead, categories: state.codeInjectionHeadCategories },
-    { html: state.codeInjectionBody, categories: state.codeInjectionBodyCategories },
-  ]);
+  return cookieCategoriesInUse(state.codeSnippets ?? []);
 }
 
 /** Exactly what the banner shows for this state. Key order is fixed, so two
@@ -118,6 +122,7 @@ export function cookieConsentSnapshot(
   state: CookieConsentState,
 ): CookieConsentSnapshot {
   const banner = state.cookieBanner ?? {};
+  const services = cookieServicesByCategory(state.codeSnippets ?? []);
   return {
     locale: state.locale,
     title: banner.title ?? null,
@@ -126,7 +131,7 @@ export function cookieConsentSnapshot(
     categories: stateCategoriesInUse(state).map((id) => ({
       id,
       description: banner.categories?.[id]?.description ?? null,
-      services: banner.categories?.[id]?.services ?? null,
+      services: services[id] ?? null,
     })),
   };
 }
@@ -150,8 +155,8 @@ export function sameCookieConsentSnapshot(
 /**
  * The revision the banner should be at: a new one when there is something to
  * gate and the snapshot differs from the current revision's. Editing code
- * within the same categories changes nothing the banner shows, so it keeps
- * the revision. Pure, for tests; `refreshCookieConsentRevision` applies it.
+ * within the same categories, under the same snippet names, changes nothing
+ * the banner shows, so it keeps the revision. Pure, for tests; `refreshCookieConsentRevision` applies it.
  */
 export function nextCookieConsentRevision(input: {
   current: number;
@@ -168,7 +173,7 @@ export function nextCookieConsentRevision(input: {
 /**
  * Bumps the school's banner revision when what the banner shows changed, and
  * keeps the new revision's snapshot. Call it inside the transaction that
- * changed the school's code, categories, banner settings or language.
+ * changed the school's code snippets, banner settings or language.
  */
 export async function refreshCookieConsentRevision(
   tx: AppDb,
@@ -246,9 +251,10 @@ export function cookieConsentSettingsDto(
   privacyPublished: boolean,
 ): CookieConsentSettings {
   const banner = state.cookieBanner ?? {};
+  const services = cookieServicesByCategory(state.codeSnippets ?? []);
   const text = (id: OptionalCookieCategory) => ({
     description: banner.categories?.[id]?.description ?? null,
-    services: banner.categories?.[id]?.services ?? null,
+    services: services[id] ?? null,
   });
   return {
     enabled: state.cookieConsentEnabled,
@@ -309,12 +315,10 @@ export function applyCookieBannerPatch(
     const categoryPatch = patch.categories?.[id];
     if (!categoryPatch) continue;
     const current = { ...(next.categories?.[id] ?? {}) };
-    for (const key of ["description", "services"] as const) {
-      const value = blankToNull(categoryPatch[key]);
-      if (value === undefined) continue;
-      if (value === null) delete current[key];
-      else current[key] = value;
-    }
+    const value = blankToNull(categoryPatch.description);
+    if (value === undefined) continue;
+    if (value === null) delete current.description;
+    else current.description = value;
     if (Object.keys(current).length > 0) next.categories![id] = current;
     else delete next.categories![id];
   }

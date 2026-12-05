@@ -1,5 +1,5 @@
 import type {
-  CookieCategory,
+  CodeSnippet,
   MediaRef,
   OptionalCookieCategory,
 } from "@courselit/api-contract";
@@ -44,9 +44,7 @@ export type StoredCookieBanner = {
   title?: string | null;
   description?: string | null;
   policyUrl?: string | null;
-  categories?: Partial<
-    Record<OptionalCookieCategory, { description?: string | null; services?: string | null }>
-  >;
+  categories?: Partial<Record<OptionalCookieCategory, { description?: string | null }>>;
 };
 
 export const schools = pgTable("schools", {
@@ -78,22 +76,14 @@ export const schools = pgTable("schools", {
   currency: text("currency").notNull().default("USD"),
   /** Encrypted provider credentials and the school's selected checkout gateway. */
   paymentSettingsEncrypted: text("payment_settings_encrypted"),
-  codeInjectionHead: text("code_injection_head").notNull().default(""),
-  codeInjectionBody: text("code_injection_body").notNull().default(""),
   /**
-   * The consent categories each field's untagged code waits for, all of which
-   * a visitor must accept. Gated by default; `{necessary}` runs it at once.
+   * The school's custom code, in injection order. Each snippet's untagged
+   * code waits for its cookie consent category (`necessary` runs at once).
    */
-  codeInjectionHeadCategories: text("code_injection_head_categories")
-    .array()
-    .$type<CookieCategory[]>()
+  codeSnippets: jsonb("code_snippets")
+    .$type<CodeSnippet[]>()
     .notNull()
-    .default(sql`'{analytics,marketing}'::text[]`),
-  codeInjectionBodyCategories: text("code_injection_body_categories")
-    .array()
-    .$type<CookieCategory[]>()
-    .notNull()
-    .default(sql`'{analytics,marketing}'::text[]`),
+    .default(sql`'[]'::jsonb`),
   /** Ask storefront visitors for cookie consent before gated code runs. */
   cookieConsentEnabled: boolean("cookie_consent_enabled").notNull().default(true),
   /** What the cookie banner shows; unset fields use the defaults. */

@@ -1,6 +1,6 @@
 import type { CourseLitHomeOffer } from "@courselit/page-blocks";
 import type {
-  CookieCategory,
+  CodeSnippet,
   MediaRef,
   PublicCookieConsent,
 } from "@courselit/api-contract";
@@ -15,16 +15,14 @@ export interface PublicSettings {
   logo: MediaRef | null;
   themeId: string | null;
   theme: Record<string, unknown> | null;
-  codeInjectionHead: string;
-  codeInjectionBody: string;
+  /** The school's code snippets, in injection order; empty while the plan
+   * keeps them to the owner. */
+  codeSnippets: CodeSnippet[];
   canonicalHost?: string | null;
   /** The storefront origin (custom domain, else subdomain), for absolute URLs. */
   siteOrigin?: string | null;
   /** A published product (public or hidden) or a live community exists. */
   hasPublishedOffers?: boolean;
-  /** What each field's untagged code waits for, all of which must be accepted. */
-  codeInjectionHeadCategories?: CookieCategory[];
-  codeInjectionBodyCategories?: CookieCategory[];
   /** The code is the owner's alone for now (a trial); fetched separately. */
   ownerOnlyCodeInjection?: boolean;
   /** The cookie consent banner; no categories means nothing to gate. */

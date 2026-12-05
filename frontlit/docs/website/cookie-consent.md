@@ -1,11 +1,11 @@
 ---
 title: Cookie consent banner
-description: Ask visitors for consent before your analytics, ad pixels and other added code run, choose a category for each code box, and see the consent log CourseLit keeps for you.
+description: Ask visitors for consent before your analytics, ad pixels and other code snippets run, choose a category for each snippet, and see the consent log CourseLit keeps for you.
 nav_order: 82
 published: false
 ---
 
-If you add analytics, advertising pixels or chat widgets to your website through [code injection](/docs/website/code-injection), the law in the EU and the UK usually requires you to ask visitors before those scripts set cookies. CourseLit's cookie banner does this for you: your code waits until a visitor agrees to its category, and every choice is logged so you can prove it.
+If you add analytics, advertising pixels or chat widgets to your website as [code snippets](/docs/website/code-injection), the law in the EU and the UK usually requires you to ask visitors before those scripts set cookies. CourseLit's cookie banner does this for you: your code waits until a visitor agrees to its category, and every choice is logged so you can prove it.
 
 <Callout type="info" title="Not legal advice">
 
@@ -15,7 +15,7 @@ This page explains how the banner works. It isn't legal advice. Your school deci
 
 ## When the banner shows
 
-The banner appears only when your code needs consent. A site with no added code, or with code you marked **Necessary**, shows no banner and sets no consent cookie.
+The banner appears only when your snippets need consent. A site with no snippets, or only snippets you marked **Necessary**, shows no banner and sets no consent cookie.
 
 When it shows, visitors see a box at the bottom right of the page (a bar along the bottom on phones) in your site's theme, with:
 
@@ -25,7 +25,7 @@ When it shows, visitors see a box at the bottom right of the page (a bar along t
 
 The site stays usable while the banner is open. Until a visitor chooses, nothing that waits for consent runs, and the banner shows on every page.
 
-**Manage preferences** opens a list of the categories your code uses, each with its description, the services it covers and an on/off switch. Switches start off. **Necessary** is listed first, marked **Always active**.
+**Manage preferences** opens a list of the categories your snippets use, each with its description, the services it covers (your snippets' names) and an on/off switch. Switches start off. **Necessary** is listed first, marked **Always active**.
 
 ## Categories
 
@@ -36,21 +36,24 @@ The site stays usable while the banner is open. Until a visitor chooses, nothing
 | **Analytics** | Code that measures visits, such as Google Analytics or Plausible. |
 | **Marketing** | Advertising and tracking pixels, such as the Meta Pixel or Google Ads. |
 
-The banner lists only the categories your code uses. CourseLit's own sign-in and theme cookies are necessary and never need consent.
+The banner lists only the categories your snippets use. CourseLit's own sign-in and theme cookies are necessary and never need consent.
 
-## Choose a category for each code box
+## Choose a category for each snippet
 
-Go to **Website** then **Settings** and open the **Code Injection** tab. Under each code box, the **Cookie category** setting decides what that box's code waits for:
+Go to **Website** then **Settings** and open the **Code Injection** tab. When you add or edit a [code snippet](/docs/website/code-injection), its **Cookie category** decides what its code waits for:
 
-- **Analytics and marketing** (the default): runs only after a visitor accepts both analytics and marketing.
-- **Analytics**, **Marketing** or **Preferences**: runs after a visitor accepts that category.
-- **Necessary**: runs at once, without asking. Choose it only for code your site needs to work.
+- **Preferences**, **Analytics** or **Marketing**: runs after a visitor accepts that category.
+- **Necessary**: runs at once, without asking. Choose it only for code your site needs to work. Code that tracks visitors or sets non-essential cookies must not be **Necessary**.
+
+There is no default: you pick a category for every snippet.
 
 Scripts, iframes, images, `noscript` blocks, embedded objects and stylesheets or fonts loaded from another site all wait. Inline styles and `meta` tags, such as a site verification tag, always load.
 
-### Mixed code: tag each snippet
+The snippet's name, for example "Google Analytics", is listed to visitors as a service under its category. Name each snippet after the service it adds.
 
-When one box holds snippets of different kinds, tag each snippet with the category it needs. This is the same markup common consent tools use, so snippets written for them work unchanged:
+### Advanced: mixed code in one snippet
+
+When one snippet holds code of different kinds, tag each part with the category it needs. This is the same markup common consent tools use, so snippets written for them work unchanged:
 
 ```html
 <script type="text/plain" data-category="analytics" data-src="https://www.googletagmanager.com/gtag/js?id=G-XXXX"></script>
@@ -64,7 +67,7 @@ When one box holds snippets of different kinds, tag each snippet with the catego
 - Use `data-src` instead of `src` for an external script, iframe or image, and `data-type="module"` for a module script.
 - `data-category="!analytics"` runs the snippet only when the visitor has **not** accepted analytics, for example a fallback.
 
-Tagged snippets wait for their own category instead of the box's, and the categories they name are added to the banner.
+Tagged code waits for its own category instead of the snippet's, and the categories it names are added to the banner. Tagged code isn't listed as a service, since CourseLit can't tell which service it belongs to.
 
 ## Google Consent Mode
 
@@ -82,16 +85,16 @@ Google tags still load only after the visitor accepts their category.
 
 The **Cookie banner** section of the **Code Injection** tab holds:
 
-- **Ask visitors for consent**: on by default. Turn it off and all of your code runs as soon as a page loads, as it did before. A warning reminds you that you're then responsible for getting consent another way.
+- **Ask visitors for consent**: on by default. Turn it off and all of your snippets run as soon as a page loads. A warning reminds you that you're then responsible for getting consent another way.
 - **Title** and **Description** of the banner. Leave them empty to use the default text, which follows your [site language](/docs/website/site-language).
 - **Privacy policy link**: a path on your site, such as `/privacy`, or a full link. Empty links your **Privacy policy** page once it is published.
-- For each category your code uses: its **Description** and **Services used**, for example "Google Analytics, Meta Pixel".
+- For each category your snippets use: its **Description**. Below it, **Services used** shows the names of the snippets in that category, for example "Google Analytics, PostHog". To change the services, rename or recategorise your snippets.
 
-Click **Save**. You need the `school:write` permission.
+Click **Save banner**. You need the `school:write` permission.
 
 ## When visitors are asked again
 
-A visitor's choice lasts 182 days. CourseLit also asks every visitor again whenever what the banner shows changes: the categories your code uses, the title, the description, a category's description or services, the privacy policy link or the site language. Editing your code without changing its categories doesn't ask anyone again.
+A visitor's choice lasts 182 days. CourseLit also asks every visitor again whenever what the banner shows changes: the categories your snippets use, the services listed (for example when you rename a snippet or add one to a category), the title, the description, a category's description, the privacy policy link or the site language. Editing a snippet's code or location without changing its name or category doesn't ask anyone again.
 
 ## Changing a choice later
 

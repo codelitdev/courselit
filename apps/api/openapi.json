@@ -28264,33 +28264,43 @@
                       },
                       "nullable": true
                     },
-                    "codeInjectionHead": {
-                      "type": "string"
-                    },
-                    "codeInjectionBody": {
-                      "type": "string"
-                    },
-                    "codeInjectionHeadCategories": {
+                    "codeSnippets": {
                       "type": "array",
                       "items": {
-                        "type": "string",
-                        "enum": [
-                          "necessary",
-                          "preferences",
-                          "analytics",
-                          "marketing"
-                        ]
-                      }
-                    },
-                    "codeInjectionBodyCategories": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "necessary",
-                          "preferences",
-                          "analytics",
-                          "marketing"
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "location": {
+                            "type": "string",
+                            "enum": [
+                              "head",
+                              "body"
+                            ]
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "necessary",
+                              "preferences",
+                              "analytics",
+                              "marketing"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "code",
+                          "location",
+                          "category"
                         ]
                       }
                     },
@@ -28396,10 +28406,7 @@
                     "logo",
                     "themeId",
                     "theme",
-                    "codeInjectionHead",
-                    "codeInjectionBody",
-                    "codeInjectionHeadCategories",
-                    "codeInjectionBodyCategories",
+                    "codeSnippets",
                     "ownerOnlyCodeInjection",
                     "cookieConsent",
                     "courseLitBadgeUrl",
@@ -62825,33 +62832,43 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "codeInjectionHead": {
-                      "type": "string"
-                    },
-                    "codeInjectionBody": {
-                      "type": "string"
-                    },
-                    "codeInjectionHeadCategories": {
+                    "codeSnippets": {
                       "type": "array",
                       "items": {
-                        "type": "string",
-                        "enum": [
-                          "necessary",
-                          "preferences",
-                          "analytics",
-                          "marketing"
-                        ]
-                      }
-                    },
-                    "codeInjectionBodyCategories": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "necessary",
-                          "preferences",
-                          "analytics",
-                          "marketing"
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "location": {
+                            "type": "string",
+                            "enum": [
+                              "head",
+                              "body"
+                            ]
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "necessary",
+                              "preferences",
+                              "analytics",
+                              "marketing"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "code",
+                          "location",
+                          "category"
                         ]
                       }
                     },
@@ -62917,10 +62934,7 @@
                     }
                   },
                   "required": [
-                    "codeInjectionHead",
-                    "codeInjectionBody",
-                    "codeInjectionHeadCategories",
-                    "codeInjectionBodyCategories",
+                    "codeSnippets",
                     "cookieConsent"
                   ]
                 }
@@ -73608,42 +73622,49 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "codeInjectionHead": {
-                      "type": "string"
-                    },
-                    "codeInjectionBody": {
-                      "type": "string"
-                    },
-                    "codeInjectionHeadCategories": {
+                    "codeSnippets": {
                       "type": "array",
                       "items": {
-                        "type": "string",
-                        "enum": [
-                          "necessary",
-                          "preferences",
-                          "analytics",
-                          "marketing"
-                        ]
-                      }
-                    },
-                    "codeInjectionBodyCategories": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "necessary",
-                          "preferences",
-                          "analytics",
-                          "marketing"
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "location": {
+                            "type": "string",
+                            "enum": [
+                              "head",
+                              "body"
+                            ]
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "necessary",
+                              "preferences",
+                              "analytics",
+                              "marketing"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "code",
+                          "location",
+                          "category"
                         ]
                       }
                     }
                   },
                   "required": [
-                    "codeInjectionHead",
-                    "codeInjectionBody",
-                    "codeInjectionHeadCategories",
-                    "codeInjectionBodyCategories"
+                    "codeSnippets"
                   ]
                 }
               }
@@ -73840,43 +73861,55 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "codeInjectionHead": {
-                    "type": "string",
-                    "maxLength": 100000
-                  },
-                  "codeInjectionBody": {
-                    "type": "string",
-                    "maxLength": 100000
-                  },
-                  "codeInjectionHeadCategories": {
+                  "codeSnippets": {
                     "type": "array",
                     "items": {
-                      "type": "string",
-                      "enum": [
-                        "necessary",
-                        "preferences",
-                        "analytics",
-                        "marketing"
-                      ]
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "code": {
+                          "type": "string",
+                          "maxLength": 16384
+                        },
+                        "location": {
+                          "type": "string",
+                          "enum": [
+                            "head",
+                            "body"
+                          ]
+                        },
+                        "category": {
+                          "type": "string",
+                          "enum": [
+                            "necessary",
+                            "preferences",
+                            "analytics",
+                            "marketing"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "code",
+                        "location",
+                        "category"
+                      ],
+                      "additionalProperties": false
                     },
-                    "minItems": 1,
-                    "maxItems": 4
-                  },
-                  "codeInjectionBodyCategories": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "necessary",
-                        "preferences",
-                        "analytics",
-                        "marketing"
-                      ]
-                    },
-                    "minItems": 1,
-                    "maxItems": 4
+                    "maxItems": 30
                   }
                 },
+                "required": [
+                  "codeSnippets"
+                ],
                 "additionalProperties": false
               }
             }
@@ -73890,42 +73923,49 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "codeInjectionHead": {
-                      "type": "string"
-                    },
-                    "codeInjectionBody": {
-                      "type": "string"
-                    },
-                    "codeInjectionHeadCategories": {
+                    "codeSnippets": {
                       "type": "array",
                       "items": {
-                        "type": "string",
-                        "enum": [
-                          "necessary",
-                          "preferences",
-                          "analytics",
-                          "marketing"
-                        ]
-                      }
-                    },
-                    "codeInjectionBodyCategories": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "necessary",
-                          "preferences",
-                          "analytics",
-                          "marketing"
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "location": {
+                            "type": "string",
+                            "enum": [
+                              "head",
+                              "body"
+                            ]
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "necessary",
+                              "preferences",
+                              "analytics",
+                              "marketing"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "code",
+                          "location",
+                          "category"
                         ]
                       }
                     }
                   },
                   "required": [
-                    "codeInjectionHead",
-                    "codeInjectionBody",
-                    "codeInjectionHeadCategories",
-                    "codeInjectionBodyCategories"
+                    "codeSnippets"
                   ]
                 }
               }
@@ -74506,11 +74546,6 @@
                             "type": "string",
                             "maxLength": 1000,
                             "nullable": true
-                          },
-                          "services": {
-                            "type": "string",
-                            "maxLength": 500,
-                            "nullable": true
                           }
                         },
                         "additionalProperties": false
@@ -74522,11 +74557,6 @@
                             "type": "string",
                             "maxLength": 1000,
                             "nullable": true
-                          },
-                          "services": {
-                            "type": "string",
-                            "maxLength": 500,
-                            "nullable": true
                           }
                         },
                         "additionalProperties": false
@@ -74537,11 +74567,6 @@
                           "description": {
                             "type": "string",
                             "maxLength": 1000,
-                            "nullable": true
-                          },
-                          "services": {
-                            "type": "string",
-                            "maxLength": 500,
                             "nullable": true
                           }
                         },

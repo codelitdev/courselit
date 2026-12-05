@@ -1,6 +1,6 @@
 "use client";
 
-import type { CookieCategory, PublicCookieConsent } from "@courselit/api-contract";
+import type { CodeSnippet, PublicCookieConsent } from "@courselit/api-contract";
 import {
   type ConsentConfig,
   type ConsentCookie,
@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import {
   CONSENT_COOKIE,
+  consentConfigCategories,
   consentCookieName,
   cookieConsentActive,
   decisionAction,
@@ -24,14 +25,10 @@ import { learnerHeaders } from "@/lib/school";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 import { usePageBuilderLabels } from "./frontlit-labels";
 
-const DEFAULT_CATEGORIES: CookieCategory[] = ["analytics", "marketing"];
 const LINKED_KEY = "courselit-consent-linked";
 
 type SchoolCode = {
-  head: string;
-  body: string;
-  headCategories: CookieCategory[];
-  bodyCategories: CookieCategory[];
+  snippets: CodeSnippet[];
   cookieConsent: PublicCookieConsent | null;
 };
 
@@ -48,10 +45,12 @@ function linkOnce(consentId: string) {
 }
 
 /**
- * Injects the school's code, behind its cookie banner. Each field waits for
- * the consent categories the school chose for it (tagged markup follows its
- * own `data-category`); with the banner off, or nothing to gate, the code
- * runs at once as before. Decisions go to the school's consent log.
+ * Injects the school's code snippets, in order, behind its cookie banner.
+ * Each snippet waits for the consent category the school chose for it
+ * (tagged markup follows its own `data-category`); with the banner off, or
+ * nothing to gate, the code runs at once. The banner lists the categories
+ * and services the API derived from the same snippets, the wording its
+ * revision recorded. Decisions go to the school's consent log.
  *
  * While the plan keeps the code private (a trial), the public settings carry
  * none and `ownerOnly` is set: the code is then fetched through the visitor's
@@ -59,17 +58,11 @@ function linkOnce(consentId: string) {
  * (docs/wip/plan-limits.md, S25). Anonymous visitors never make that call.
  */
 export function CodeInjector({
-  head,
-  body,
-  headCategories,
-  bodyCategories,
+  snippets,
   cookieConsent,
   ownerOnly = false,
 }: {
-  head?: string | null;
-  body?: string | null;
-  headCategories?: CookieCategory[] | null;
-  bodyCategories?: CookieCategory[] | null;
+  snippets?: CodeSnippet[] | null;
   cookieConsent?: PublicCookieConsent | null;
   ownerOnly?: boolean;
 }) {
@@ -86,17 +79,11 @@ export function CodeInjector({
       .then(async (response) => {
         if (!active || !response.ok) return;
         const code = (await response.json()) as {
-          codeInjectionHead?: string;
-          codeInjectionBody?: string;
-          codeInjectionHeadCategories?: CookieCategory[];
-          codeInjectionBodyCategories?: CookieCategory[];
+          codeSnippets?: CodeSnippet[];
           cookieConsent?: PublicCookieConsent;
         };
         setOwnerCode({
-          head: code.codeInjectionHead ?? "",
-          body: code.codeInjectionBody ?? "",
-          headCategories: code.codeInjectionHeadCategories ?? DEFAULT_CATEGORIES,
-          bodyCategories: code.codeInjectionBodyCategories ?? DEFAULT_CATEGORIES,
+          snippets: code.codeSnippets ?? [],
           cookieConsent: code.cookieConsent ?? null,
         });
       })
@@ -107,10 +94,7 @@ export function CodeInjector({
   }, [ownerOnly]);
 
   const code: SchoolCode = ownerCode ?? {
-    head: head ?? "",
-    body: body ?? "",
-    headCategories: headCategories ?? DEFAULT_CATEGORIES,
-    bodyCategories: bodyCategories ?? DEFAULT_CATEGORIES,
+    snippets: snippets ?? [],
     cookieConsent: cookieConsent ?? null,
   };
   const consent = cookieConsentActive(code.cookieConsent) ? code.cookieConsent : null;
@@ -125,12 +109,7 @@ export function CodeInjector({
     sidebar: t("sidebarCookie"),
   });
 
-  const injected = (
-    <>
-      <InjectedCode head={code.head} category={code.headCategories} />
-      <InjectedCode body={code.body} category={code.bodyCategories} />
-    </>
-  );
+  const injected = <InjectedCode snippets={code.snippets} />;
   if (!config) return injected;
   return (
     <ConsentProvider config={config} theme={theme} labels={labels}>
@@ -160,11 +139,7 @@ function useConsentConfig(
       });
     return {
       revision: consent.revision,
-      categories: consent.categories.map((category) => ({
-        id: category.id,
-        description: category.description ?? undefined,
-        services: category.services ?? undefined,
-      })),
+      categories: consentConfigCategories(consent),
       necessaryCookies: [
         { name: "courselit.learner.session", description: descriptions.session },
         {

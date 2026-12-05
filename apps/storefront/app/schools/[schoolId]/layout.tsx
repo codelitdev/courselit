@@ -146,10 +146,7 @@ async function ConfiguredStorefront({
         </CookieSettingsLinkProvider>
         {/* Inside the theme, so the cookie banner wears the school's theme. */}
         <CodeInjector
-          head={settings?.codeInjectionHead}
-          body={settings?.codeInjectionBody}
-          headCategories={settings?.codeInjectionHeadCategories}
-          bodyCategories={settings?.codeInjectionBodyCategories}
+          snippets={settings?.codeSnippets}
           cookieConsent={settings?.cookieConsent}
           ownerOnly={settings?.ownerOnlyCodeInjection === true}
         />

@@ -5,13 +5,14 @@ import {
   type PlatformError,
   uuidv7,
 } from "@codelitdev/platform";
-import {
-  type CookieCategory,
-  DEFAULT_CODE_CATEGORIES,
-  type MediaRef,
+import type {
+  CodeSnippetInput,
+  MediaRef,
+  SchoolCodeInjection,
 } from "@courselit/api-contract";
 import { type LearnerLocale, resolveLearnerLocale } from "@courselit/learner-i18n/locales";
 import { and, eq, inArray, ne } from "drizzle-orm";
+import { newCodeSnippetId, normalizeCodeSnippets } from "./code-snippets.js";
 import { refreshCookieConsentRevision } from "./cookie-consent.js";
 import * as schema from "./db/schema/index.js";
 import type { SchoolStatus } from "./db/schema/schools.js";
@@ -178,10 +179,7 @@ export async function createSchool(
     currency: input.currency,
     loginMethods: ["email" as const],
     paymentSettingsEncrypted: null,
-    codeInjectionHead: "",
-    codeInjectionBody: "",
-    codeInjectionHeadCategories: [...DEFAULT_CODE_CATEGORIES],
-    codeInjectionBodyCategories: [...DEFAULT_CODE_CATEGORIES],
+    codeSnippets: [],
     cookieConsentEnabled: true,
     cookieBanner: {},
     cookieConsentRevision: 0,
@@ -560,18 +558,10 @@ export async function getSchoolPaymentSettings(db: AppDb, schoolId: string) {
   };
 }
 
-export type SchoolCodeInjectionDto = {
-  codeInjectionHead: string;
-  codeInjectionBody: string;
-  codeInjectionHeadCategories: CookieCategory[];
-  codeInjectionBodyCategories: CookieCategory[];
-};
+export type SchoolCodeInjectionDto = SchoolCodeInjection;
 
 const codeInjectionColumns = {
-  codeInjectionHead: schema.schools.codeInjectionHead,
-  codeInjectionBody: schema.schools.codeInjectionBody,
-  codeInjectionHeadCategories: schema.schools.codeInjectionHeadCategories,
-  codeInjectionBodyCategories: schema.schools.codeInjectionBodyCategories,
+  codeSnippets: schema.schools.codeSnippets,
 };
 
 export async function getSchoolCodeInjection(
@@ -590,20 +580,18 @@ export async function getSchoolCodeInjection(
 }
 
 /**
- * Saves the school's custom code and the consent categories each field waits
- * for. A change to the categories in use bumps the cookie banner's revision,
- * so visitors are asked again; editing code within the same categories does
- * not.
+ * Replaces the school's code snippets with `codeSnippets`, in that order,
+ * giving a new id to each snippet without one. When what the cookie banner
+ * shows changes (a category coming into or out of use, or a snippet name it
+ * lists as a service), its revision goes up, so visitors are asked again;
+ * editing only code within the same categories does not.
  */
 export async function updateSchoolCodeInjection(
   db: AppDb,
   input: {
     schoolId: string;
     actorId: string;
-    codeInjectionHead?: string;
-    codeInjectionBody?: string;
-    codeInjectionHeadCategories?: CookieCategory[];
-    codeInjectionBodyCategories?: CookieCategory[];
+    codeSnippets: CodeSnippetInput[];
     requestId?: string;
   },
   clock: Clock,
@@ -611,27 +599,22 @@ export async function updateSchoolCodeInjection(
   { ok: true; value: SchoolCodeInjectionDto } | { ok: false; error: PlatformError }
 > {
   const [school] = await db
-    .select()
+    .select({ id: schema.schools.id, publicId: schema.schools.publicId })
     .from(schema.schools)
     .where(eq(schema.schools.id, input.schoolId))
     .limit(1);
   if (!school) return { ok: false, error: createPlatformError("not_found") };
 
   const now = clock.now();
-  const patch: Partial<SchoolCodeInjectionDto> & { updatedAt: Date } = {
-    updatedAt: now,
-  };
-  for (const key of Object.keys(codeInjectionColumns) as Array<
-    keyof SchoolCodeInjectionDto
-  >) {
-    if (input[key] !== undefined) Object.assign(patch, { [key]: input[key] });
-  }
+  const codeSnippets = normalizeCodeSnippets(input.codeSnippets, () =>
+    newCodeSnippetId(clock),
+  );
 
   let updated: SchoolCodeInjectionDto | undefined;
   await db.transaction(async (tx) => {
     const [row] = await tx
       .update(schema.schools)
-      .set(patch)
+      .set({ codeSnippets, updatedAt: now })
       .where(eq(schema.schools.id, input.schoolId))
       .returning(codeInjectionColumns);
     updated = row;

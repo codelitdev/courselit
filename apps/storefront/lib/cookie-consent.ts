@@ -25,6 +25,22 @@ export function cookieConsentActive(
   return Boolean(consent?.enabled && consent.categories.length > 0);
 }
 
+/**
+ * The categories the banner lists, for the consent package: the ones the
+ * school's code snippets use, each with the school's description and the
+ * services derived from the snippet names (both left to the package's
+ * defaults when unset).
+ */
+export function consentConfigCategories(
+  consent: PublicCookieConsent,
+): Array<{ id: OptionalCookieCategory; description?: string; services?: string }> {
+  return consent.categories.map((category) => ({
+    id: category.id,
+    description: category.description ?? undefined,
+    services: category.services ?? undefined,
+  }));
+}
+
 /** How the consent log names a decision, given the categories it accepted. */
 export function decisionAction(
   accepted: readonly string[],

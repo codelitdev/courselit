@@ -783,22 +783,51 @@ export const OPTIONAL_COOKIE_CATEGORIES = [
 export const optionalCookieCategorySchema = z.enum(OPTIONAL_COOKIE_CATEGORIES);
 export type OptionalCookieCategory = z.infer<typeof optionalCookieCategorySchema>;
 
+/** Where a code snippet is added: the end of `<head>` or of `<body>`. */
+export const CODE_SNIPPET_LOCATIONS = ["head", "body"] as const;
+export const codeSnippetLocationSchema = z.enum(CODE_SNIPPET_LOCATIONS);
+/** The same limits as the shared consent package's `CODE_SNIPPET_LIMITS`. */
+export const CODE_SNIPPET_LIMITS = {
+  maxSnippets: 30,
+  maxNameLength: 100,
+  maxCodeLength: 16_384,
+} as const;
+const CODE_SNIPPET_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
 /**
- * The categories a code injection field's untagged code waits for, all of
- * which the visitor must accept (`["analytics", "marketing"]` is Wix's
- * "Analytics and marketing"). `["necessary"]` runs the code at once.
+ * One piece of custom code a school added to every public page, such as an
+ * analytics tag or a chat widget. Its untagged code waits until a visitor
+ * accepts `category` (`necessary` runs at once); its `name` is listed to
+ * visitors as a service of that category.
  */
-export const codeCategoriesSchema = z
-  .array(cookieCategorySchema)
-  .min(1)
-  .max(COOKIE_CATEGORIES.length)
-  .refine((value) => new Set(value).size === value.length, {
-    message: "Each category may appear once.",
+export const codeSnippetSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  code: z.string(),
+  location: codeSnippetLocationSchema,
+  category: cookieCategorySchema,
+});
+export type CodeSnippet = z.infer<typeof codeSnippetSchema>;
+
+/** A snippet in an update. Without an `id` the server assigns one. */
+export const codeSnippetInputSchema = z
+  .object({
+    id: z
+      .string()
+      .regex(CODE_SNIPPET_ID_PATTERN, {
+        message: "Use letters, digits, - or _ (up to 64).",
+      })
+      .optional(),
+    name: z.string().trim().min(1).max(CODE_SNIPPET_LIMITS.maxNameLength),
+    code: z
+      .string()
+      .max(CODE_SNIPPET_LIMITS.maxCodeLength)
+      .refine((value) => value.trim().length > 0, { message: "Code is required." }),
+    location: codeSnippetLocationSchema,
+    category: cookieCategorySchema,
   })
-  .refine((value) => !value.includes("necessary") || value.length === 1, {
-    message: "Necessary can't be combined with other categories.",
-  });
-export const DEFAULT_CODE_CATEGORIES: CookieCategory[] = ["analytics", "marketing"];
+  .strict();
+export type CodeSnippetInput = z.infer<typeof codeSnippetInputSchema>;
 
 const cookieBannerTextSchema = (max: number) => z.string().trim().max(max);
 /** A site path (`/privacy`) or an http(s) URL. */
@@ -810,17 +839,18 @@ const cookiePolicyUrlSchema = z
     message: "Use a path on your site (like /privacy) or an http(s) link.",
   });
 
-/** What a school writes about one category in the banner's preferences. */
+/** One category's banner text: the school's description and the services
+ * derived from its code snippets. */
 export const cookieCategoryTextSchema = z.object({
   /** Null uses the banner's default description for the category. */
   description: z.string().nullable(),
-  /** Who sets these cookies, e.g. "Google Analytics, Meta Pixel". */
+  /** Read-only: the names of the code snippets that wait for this category,
+   * e.g. "Google Analytics, PostHog"; null when none do. */
   services: z.string().nullable(),
 });
 const cookieCategoryTextInputSchema = z
   .object({
     description: cookieBannerTextSchema(1_000).nullable().optional(),
-    services: cookieBannerTextSchema(500).nullable().optional(),
   })
   .strict();
 
@@ -843,7 +873,7 @@ export const cookieConsentSettingsSchema = z.object({
     analytics: cookieCategoryTextSchema,
     marketing: cookieCategoryTextSchema,
   }),
-  /** The optional categories the school's code uses, so the banner lists them. */
+  /** The optional categories the school's code snippets use, so the banner lists them. */
   categoriesInUse: z.array(optionalCookieCategorySchema),
 });
 export type CookieConsentSettings = z.infer<typeof cookieConsentSettingsSchema>;
@@ -951,11 +981,9 @@ export const publicSiteSettingsSchema = z.object({
   logo: mediaRefSchema.nullable(),
   themeId: z.string().nullable(),
   theme: z.record(z.string(), z.unknown()).nullable(),
-  codeInjectionHead: z.string(),
-  codeInjectionBody: z.string(),
-  /** What each field's untagged code waits for (see `codeCategoriesSchema`). */
-  codeInjectionHeadCategories: z.array(cookieCategorySchema),
-  codeInjectionBodyCategories: z.array(cookieCategorySchema),
+  /** The school's code snippets, in injection order. Empty while the plan
+   * keeps them to the owner (see `ownerOnlyCodeInjection`). */
+  codeSnippets: z.array(codeSnippetSchema),
   /** The school has code to inject that only its owner sees for now (a
    * trial): the storefront fetches it through the owner's session. */
   ownerOnlyCodeInjection: z.boolean(),
@@ -997,26 +1025,35 @@ export const auditEventListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 export const schoolCodeInjectionSchema = z.object({
-  codeInjectionHead: z.string(),
-  codeInjectionBody: z.string(),
-  /** The consent categories each field's untagged code waits for. */
-  codeInjectionHeadCategories: z.array(cookieCategorySchema),
-  codeInjectionBodyCategories: z.array(cookieCategorySchema),
+  /** In injection order. */
+  codeSnippets: z.array(codeSnippetSchema),
 });
+export type SchoolCodeInjection = z.infer<typeof schoolCodeInjectionSchema>;
 /** The owner's own code during a trial, with the banner it runs behind. */
 export const learnerSiteCodeInjectionSchema = schoolCodeInjectionSchema.extend({
   cookieConsent: publicCookieConsentSchema,
 });
-const codeInjectionSnippetSchema = z.string().max(100_000);
+/**
+ * Replaces the school's whole snippet list; its order is the injection order.
+ * Ids must be unique; a snippet without one gets a new id.
+ */
 export const updateSchoolCodeInjectionBodySchema = z
   .object({
-    codeInjectionHead: codeInjectionSnippetSchema.optional(),
-    codeInjectionBody: codeInjectionSnippetSchema.optional(),
-    codeInjectionHeadCategories: codeCategoriesSchema.optional(),
-    codeInjectionBodyCategories: codeCategoriesSchema.optional(),
+    codeSnippets: z
+      .array(codeSnippetInputSchema)
+      .max(CODE_SNIPPET_LIMITS.maxSnippets)
+      .refine(
+        (snippets) => {
+          const ids = snippets.flatMap((snippet) => (snippet.id ? [snippet.id] : []));
+          return new Set(ids).size === ids.length;
+        },
+        { message: "Each snippet id may appear once." },
+      ),
   })
-  .strict()
-  .refine((value) => Object.values(value).some((field) => field !== undefined));
+  .strict();
+export type UpdateSchoolCodeInjectionBody = z.infer<
+  typeof updateSchoolCodeInjectionBodySchema
+>;
 const publicSitemapEntrySchema = z.object({
   slug: z.string(),
   title: z.string(),

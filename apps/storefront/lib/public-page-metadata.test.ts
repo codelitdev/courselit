@@ -21,8 +21,7 @@ describe("metadataForPublicPage", () => {
       logo: { url: "https://example.com/logo.png" },
       themeId: null,
       theme: null,
-      codeInjectionHead: "",
-      codeInjectionBody: "",
+      codeSnippets: [],
     };
 
     const metadata = metadataForPublicPage(page, "Anita School", settings, true);
@@ -60,8 +59,7 @@ describe("metadataForPublicPage", () => {
       logo: null,
       themeId: null,
       theme: null,
-      codeInjectionHead: "",
-      codeInjectionBody: "",
+      codeSnippets: [],
     };
 
     const metadata = metadataForPublicPage(page, "Anita School", settings, true);
@@ -93,8 +91,7 @@ describe("metadataForPublicPage", () => {
       logo: { url: "https://example.com/logo.png" },
       themeId: null,
       theme: null,
-      codeInjectionHead: "",
-      codeInjectionBody: "",
+      codeSnippets: [],
     };
 
     const metadata = metadataForPublicPage(page, "Terms of Service", settings, false);
@@ -121,8 +118,7 @@ describe("metadataForPublicPage", () => {
       logo: { url: "https://example.com/logo.png" },
       themeId: null,
       theme: null,
-      codeInjectionHead: "",
-      codeInjectionBody: "",
+      codeSnippets: [],
     };
 
     const metadata = metadataForPublicPage(page, "About Us", settings, false);
@@ -153,8 +149,7 @@ describe("metadataForPublicPage", () => {
       logo: null,
       themeId: null,
       theme: null,
-      codeInjectionHead: "",
-      codeInjectionBody: "",
+      codeSnippets: [],
       canonicalHost: "learn.example.com",
     });
 
@@ -180,8 +175,7 @@ describe("metadataForPublicPage", () => {
       logo: null,
       themeId: null,
       theme: null,
-      codeInjectionHead: "",
-      codeInjectionBody: "",
+      codeSnippets: [],
     });
 
     expect(metadata.title).toEqual({ absolute: "Product 1 | CourseLit" });
@@ -195,8 +189,7 @@ describe("metadataForPublicPage", () => {
       logo: null,
       themeId: null,
       theme: null,
-      codeInjectionHead: "",
-      codeInjectionBody: "",
+      codeSnippets: [],
     };
     expect(metadataForPublicPage(null, "Home", { ...base, locale: "pt-BR" }, true).openGraph)
       .toMatchObject({ locale: "pt_BR" });

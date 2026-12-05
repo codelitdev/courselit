@@ -3,6 +3,7 @@ import type { PublicCookieConsent } from "@courselit/api-contract";
 import type { WidgetInstance } from "@frontlit/page-builder/models";
 import {
   COOKIE_SETTINGS_HREF,
+  consentConfigCategories,
   consentCookieName,
   cookieConsentActive,
   decisionAction,
@@ -36,6 +37,30 @@ const columnsOf = (layout: WidgetInstance[]) =>
   ).columns;
 
 describe("cookie consent glue", () => {
+  test("passes each category's description and derived services to the banner", () => {
+    expect(
+      consentConfigCategories(
+        consent({
+          categories: [
+            {
+              id: "analytics",
+              description: null,
+              services: "Google Analytics, PostHog",
+            },
+            { id: "marketing", description: "Ads we run", services: null },
+          ],
+        }),
+      ),
+    ).toEqual([
+      {
+        id: "analytics",
+        description: undefined,
+        services: "Google Analytics, PostHog",
+      },
+      { id: "marketing", description: "Ads we run", services: undefined },
+    ]);
+  });
+
   test("uses a host-only cookie over HTTPS", () => {
     expect(consentCookieName(true)).toBe("__Host-courselit.consent");
     expect(consentCookieName(false)).toBe("courselit.consent");
