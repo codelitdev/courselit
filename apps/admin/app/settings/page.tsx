@@ -14,6 +14,7 @@ import {
   Languages,
   LogIn,
   Mail,
+  MailCheck,
   Palette,
   RotateCcw,
   Save,
@@ -33,6 +34,7 @@ import { AuditLogSettings } from "@/components/settings/audit-log-settings";
 import { StorageSettings } from "@/components/settings/storage-settings";
 import { BrandingSettings } from "@/components/settings/branding-settings";
 import { EmailDeliveryNotice } from "@/components/mails/email-delivery-notice";
+import { NewsletterSignupSettings } from "@/components/mails/newsletter-signup-settings";
 import {
   MailDeliverySettings,
   MailingAddressGate,
@@ -72,7 +74,7 @@ import {
 import currencies from "@/data/currencies.json";
 
 const GENERAL_SETTINGS_TABS = ["payment", "team", "notifications", "login-providers", "api-keys", "ai-assistants", "storage", "audit-log"] as const;
-const MAIL_SETTINGS_TABS = ["delivery"] as const;
+const MAIL_SETTINGS_TABS = ["delivery", "signups"] as const;
 const WEBSITE_SETTINGS_TABS = [
   "branding",
   "code-injection",
@@ -174,8 +176,8 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
         }
         : mode === "mails"
           ? {
-              title: "Mail delivery",
-              description: "Set the mailing address used to meet email compliance requirements.",
+              title: "Mail settings",
+              description: "Set the mailing address used to meet email compliance requirements, and how newsletter signups are subscribed.",
             }
           : {
               title: "Settings",
@@ -189,6 +191,15 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
     else params.set("tab", tab);
     const query = params.toString();
     router.replace(`/website/settings${query ? `?${query}` : ""}`, { scroll: false });
+  }
+
+  function selectMailsTab(tab: string) {
+    if (mode !== "mails") return;
+    const params = new URLSearchParams(searchParams.toString());
+    if (tab === "delivery") params.delete("tab");
+    else params.set("tab", tab);
+    const query = params.toString();
+    router.replace(`/marketing/settings${query ? `?${query}` : ""}`, { scroll: false });
   }
 
   function selectGeneralTab(tab: string) {
@@ -402,11 +413,20 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
         {mode !== "website" ? (
           <PlatformTabs
             value={selectedTab}
-            onValueChange={mode === "general" ? selectGeneralTab : undefined}
+            onValueChange={
+              mode === "general" ? selectGeneralTab : mode === "mails" ? selectMailsTab : undefined
+            }
             ariaLabel={mode === "mails" ? "Mail settings" : "School settings"}
             items={
               mode === "mails"
-                ? [{ value: "delivery", label: "Mail delivery", icon: <Mail className="size-4" /> }]
+                ? [
+                    { value: "delivery", label: "Mail delivery", icon: <Mail className="size-4" /> },
+                    {
+                      value: "signups",
+                      label: "Newsletter signups",
+                      icon: <MailCheck className="size-4" />,
+                    },
+                  ]
                 : [
                     { value: "payment", label: "Payments", icon: <CreditCard className="size-4" /> },
                     { value: "team", label: "Team", icon: <Users className="size-4" /> },
@@ -707,6 +727,12 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
               <EmailDeliveryNotice schoolId={schoolId} />
               <MailDeliverySettings schoolId={schoolId} />
             </div>
+          ) : null}
+          </PlatformTabsContent>
+
+          <PlatformTabsContent value="signups" className="w-full">
+          {mode === "mails" && selectedTab === "signups" ? (
+            <NewsletterSignupSettings schoolId={schoolId} />
           ) : null}
           </PlatformTabsContent>
 

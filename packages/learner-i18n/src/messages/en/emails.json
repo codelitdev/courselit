@@ -23,6 +23,12 @@
     "download": "Download now",
     "start": "Start learning"
   },
+  "newsletterConfirmation": {
+    "subject": "Confirm your subscription to {school}",
+    "body": "Please confirm that you want to receive emails from {school}.",
+    "button": "Yes, subscribe me",
+    "footer": "If you didn't sign up, ignore this email and you won't hear from us. The link works for three days."
+  },
   "communityInvite": {
     "subject": "You're invited to {community}",
     "body": "You have been invited to join {community}.",

@@ -566,6 +566,8 @@ CREATE TABLE "school_integrations" (
 	"last_successful_sync_at" timestamp with time zone,
 	"last_error" text,
 	"marketing_paused_until" timestamp with time zone,
+	"newsletter_form_id" text,
+	"newsletter_double_opt_in" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp with time zone NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL
 );

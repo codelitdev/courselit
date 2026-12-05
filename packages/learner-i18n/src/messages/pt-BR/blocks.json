@@ -85,6 +85,17 @@
   "subscribing": "Assinando…",
   "thanksForSubscribing": "Obrigado por assinar.",
   "newsletterFailed": "Não funcionou. Tente novamente.",
+  "confirmationSent": "Quase lá. Confira sua caixa de entrada e clique no link para confirmar sua assinatura.",
+  "newsletterConfirm": {
+    "title": "Confirme sua assinatura",
+    "prompt": "Mais um clique e você estará na lista.",
+    "button": "Confirmar assinatura",
+    "confirming": "Confirmando…",
+    "doneTitle": "Assinatura confirmada",
+    "done": "Obrigado por confirmar.",
+    "invalid": "Este link de confirmação é inválido ou expirou. Assine novamente para receber um novo.",
+    "failed": "Não foi possível confirmar sua assinatura agora. Tente novamente mais tarde."
+  },
   "captchaFailed": "Não conseguimos confirmar que você não é um robô. Tente novamente.",
   "joinTheCommunity": "Participar da comunidade",
   "getTheDownload": "Baixar agora",

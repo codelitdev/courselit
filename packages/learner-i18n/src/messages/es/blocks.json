@@ -85,6 +85,17 @@
   "subscribing": "Suscribiendo…",
   "thanksForSubscribing": "Gracias por suscribirte.",
   "newsletterFailed": "No funcionó. Inténtalo de nuevo.",
+  "confirmationSent": "Ya casi está. Revisa tu bandeja de entrada y haz clic en el enlace para confirmar tu suscripción.",
+  "newsletterConfirm": {
+    "title": "Confirma tu suscripción",
+    "prompt": "Un clic más y estarás en la lista.",
+    "button": "Confirmar suscripción",
+    "confirming": "Confirmando…",
+    "doneTitle": "Suscripción confirmada",
+    "done": "Gracias por confirmar.",
+    "invalid": "Este enlace de confirmación no es válido o ha caducado. Vuelve a suscribirte para recibir uno nuevo.",
+    "failed": "No pudimos confirmar tu suscripción en este momento. Inténtalo de nuevo más tarde."
+  },
   "captchaFailed": "No pudimos confirmar que no eres un robot. Inténtalo de nuevo.",
   "joinTheCommunity": "Unirte a la comunidad",
   "getTheDownload": "Obtener la descarga",

@@ -13,6 +13,7 @@ import {
 import { type FormEvent, useId, useState } from "react";
 import {
   DEFAULT_NEWSLETTER_BUTTON,
+  DEFAULT_NEWSLETTER_CONFIRMATION,
   DEFAULT_NEWSLETTER_FAILURE,
   DEFAULT_NEWSLETTER_SUCCESS,
   DEFAULT_NEWSLETTER_TITLE,
@@ -56,7 +57,9 @@ export default function NewsletterSignupWidget({
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState<"subscribed" | "confirmation_sent" | null>(
+    null,
+  );
   const alignment = settings.alignment ?? "left";
   const title =
     settings.title === DEFAULT_NEWSLETTER_TITLE
@@ -98,7 +101,12 @@ export default function NewsletterSignupWidget({
         }),
       });
       if (!response.ok) throw new Error("newsletter_signup_failed");
-      setSubmitted(true);
+      const body = (await response.json().catch(() => null)) as {
+        status?: string;
+      } | null;
+      setSubmitted(
+        body?.status === "confirmation_sent" ? "confirmation_sent" : "subscribed",
+      );
       setName("");
       setEmail("");
     } catch (caught) {
@@ -138,11 +146,17 @@ export default function NewsletterSignupWidget({
         </div>
         {submitted ? (
           <Text2 theme={resolvedTheme} role="status" aria-live="polite">
-            {schoolTextOr(
-              settings.successMessage,
-              DEFAULT_NEWSLETTER_SUCCESS,
-              t("thanksForSubscribing"),
-            )}
+            {submitted === "confirmation_sent"
+              ? schoolTextOr(
+                  settings.confirmationMessage,
+                  DEFAULT_NEWSLETTER_CONFIRMATION,
+                  t("confirmationSent"),
+                )
+              : schoolTextOr(
+                  settings.successMessage,
+                  DEFAULT_NEWSLETTER_SUCCESS,
+                  t("thanksForSubscribing"),
+                )}
           </Text2>
         ) : (
           <div className="newsletter-signup-fields grid w-full max-w-2xl items-end gap-3">

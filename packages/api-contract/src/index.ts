@@ -2251,6 +2251,11 @@ export const newsletterSubscribeBodySchema = z.object({
   consentWording: consentWordingSchema.optional(),
 });
 export type NewsletterSubscribeBody = z.infer<typeof newsletterSubscribeBodySchema>;
+/** The token from a double opt-in confirmation link. */
+export const newsletterConfirmBodySchema = z.object({
+  token: z.string().trim().min(1).max(200),
+});
+export type NewsletterConfirmBody = z.infer<typeof newsletterConfirmBodySchema>;
 export const leadMagnetSignUpBodySchema = z.object({
   productId: z.string().min(1),
   email: z.string().trim().email(),
@@ -2575,6 +2580,15 @@ export const mailingSettingsSchema = z
   .passthrough();
 export const updateMailingSettingsBodySchema = z
   .object({ postalAddress: postalAddressSchema })
+  .strict();
+/** How the storefront's newsletter signup forms subscribe people. */
+export const newsletterSignupSettingsSchema = z.object({
+  /** Email a confirmation link and subscribe only once it is clicked. */
+  doubleOptIn: z.boolean(),
+});
+export type NewsletterSignupSettings = z.infer<typeof newsletterSignupSettingsSchema>;
+export const updateNewsletterSignupSettingsBodySchema = z
+  .object({ doubleOptIn: z.boolean() })
   .strict();
 export const mailSequenceListQuerySchema = z.object({
   /** Broadcasts and sequences are listed separately. */
@@ -3951,10 +3965,27 @@ export const contract = c.router({
     body: newsletterSubscribeBodySchema,
     responses: {
       200: z.object({
-        status: z.literal("subscribed"),
+        /** `confirmation_sent` when the school uses double opt-in: the
+         * person is subscribed once they click the emailed link. */
+        status: z.enum(["subscribed", "confirmation_sent"]),
         email: z.string(),
       }),
       400: platformErrorSchema,
+      409: platformErrorSchema,
+      429: platformErrorSchema,
+      500: platformErrorSchema,
+    },
+  },
+  /** The button on the page a double opt-in confirmation link opens. */
+  confirmNewsletterSubscription: {
+    method: "POST",
+    path: "/v1/public/:schoolId/newsletter/confirm",
+    pathParams: publicSchoolPathParams,
+    body: newsletterConfirmBodySchema,
+    responses: {
+      200: z.object({ status: z.literal("confirmed") }),
+      400: platformErrorSchema,
+      409: platformErrorSchema,
       500: platformErrorSchema,
     },
   },
@@ -6114,6 +6145,29 @@ export const contract = c.router({
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
+    },
+  },
+  getNewsletterSignupSettings: {
+    method: "GET",
+    path: "/v1/school/mails/newsletter-signup",
+    summary: "Get how newsletter signups are subscribed",
+    responses: {
+      200: newsletterSignupSettingsSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+    },
+  },
+  updateNewsletterSignupSettings: {
+    method: "PATCH",
+    path: "/v1/school/mails/newsletter-signup",
+    summary: "Turn double opt-in for newsletter signups on or off",
+    body: updateNewsletterSignupSettingsBodySchema,
+    responses: {
+      200: newsletterSignupSettingsSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      409: platformErrorSchema,
     },
   },
   listMailSequences: {

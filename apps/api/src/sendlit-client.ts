@@ -15,6 +15,7 @@ import {
   type CreatedTeamKey,
   type CreateSegmentInput,
   type CreateSequenceInput,
+  type CreateSignupFormInput,
   type CreateTeamKeyInput,
   type CreateTemplateInput,
   type EmailTemplate,
@@ -37,6 +38,9 @@ import {
   type Sequence,
   type SequenceEmailTestResult,
   type SequenceStats,
+  type SignupForm,
+  type SignupFormSubmission,
+  type SubmitSignupFormInput,
   type SystemTemplate,
   type Tag,
   type TagReferences,
@@ -46,6 +50,7 @@ import {
   type UpdateSegmentInput,
   type UpdateSequenceEmailInput,
   type UpdateSequenceInput,
+  type UpdateSignupFormInput,
   type UpdateTemplateInput,
 } from "sendlit";
 
@@ -130,6 +135,11 @@ export type SendLitTrackEventResult = TrackEventResponse;
 /** A team's marketing email this month, as SendLit counts it. */
 export type SendLitMonthUsage = ProvisionedTeamUsage["month"];
 export type SendLitTagSummary = Tag;
+export type SendLitSignupForm = SignupForm;
+export type SendLitSignupFormSubmission = SignupFormSubmission;
+export type SendLitSignupConfirmationOptions = NonNullable<
+  SubmitSignupFormInput["confirmation"]
+>;
 export type SendLitTagReferences = TagReferences;
 export type SendLitRenameTagResult = RenameTagResult;
 export type SendLitDeleteTagResult = RemoveTagResult;
@@ -740,4 +750,46 @@ export async function sendSendLitTransactionalEmail(
   options: SendLitClientOptions = {},
 ): Promise<SendEmailResponse> {
   return team(teamApiKey, options, (s) => s.emails.send(input));
+}
+
+// ---------------------------------------------------------------------------
+// Signup forms (Team API key scoped)
+// ---------------------------------------------------------------------------
+
+export async function createSendLitSignupForm(
+  teamApiKey: string,
+  input: CreateSignupFormInput,
+  options: SendLitClientOptions = {},
+): Promise<SendLitSignupForm> {
+  return team(teamApiKey, options, (s) => s.forms.create(input));
+}
+
+export async function updateSendLitSignupForm(
+  teamApiKey: string,
+  formId: string,
+  input: UpdateSignupFormInput,
+  options: SendLitClientOptions = {},
+): Promise<SendLitSignupForm> {
+  return team(teamApiKey, options, (s) => s.forms.update(formId, input));
+}
+
+/** Signs someone up through the form; a double opt-in form emails them a
+ * confirmation link and subscribes them once they click it. */
+export async function submitSendLitSignupForm(
+  teamApiKey: string,
+  formId: string,
+  input: SubmitSignupFormInput,
+  options: SendLitClientOptions = {},
+): Promise<SendLitSignupFormSubmission> {
+  return team(teamApiKey, options, (s) => s.forms.submit(formId, input));
+}
+
+/** Confirms a double opt-in signup from the token in its emailed link. */
+export async function confirmSendLitSignup(
+  teamApiKey: string,
+  formId: string,
+  token: string,
+  options: SendLitClientOptions = {},
+): Promise<{ status: "confirmed" }> {
+  return team(teamApiKey, options, (s) => s.forms.confirm(formId, token));
 }

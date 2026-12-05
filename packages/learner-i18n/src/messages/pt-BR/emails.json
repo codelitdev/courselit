@@ -23,6 +23,12 @@
     "download": "Baixar agora",
     "start": "Começar a aprender"
   },
+  "newsletterConfirmation": {
+    "subject": "Confirme sua assinatura de {school}",
+    "body": "Confirme que você quer receber e-mails de {school}.",
+    "button": "Sim, quero assinar",
+    "footer": "Se você não fez essa assinatura, ignore este e-mail e não receberá mais nada de nós. O link vale por três dias."
+  },
   "communityInvite": {
     "subject": "Convite para {community}",
     "body": "Você recebeu um convite para participar de {community}.",

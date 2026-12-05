@@ -187,6 +187,8 @@ export const OPERATION_POLICIES = {
   // a leaked key must not be able to send email to the school's contacts.
   getMailingSettings: schoolOp(["contacts:read"]),
   updateMailingSettings: schoolOp(["contacts:write"]),
+  getNewsletterSignupSettings: schoolOp(["contacts:read"]),
+  updateNewsletterSignupSettings: schoolOp(["contacts:write"]),
   getSchoolEmailDelivery: schoolOp(["contacts:read"]),
   listMailSequences: schoolOp(["contacts:read"]),
   createMailSequence: schoolOp(["contacts:write"]),
@@ -397,6 +399,7 @@ export const OPERATION_POLICIES = {
   getPublicSiteBlog: publicOp(),
   verifyCertificate: publicOp(),
   subscribeNewsletter: publicOp(),
+  confirmNewsletterSubscription: publicOp(),
 
   // Storefront application endpoints
   createLearnerMembership: learnerOp(),

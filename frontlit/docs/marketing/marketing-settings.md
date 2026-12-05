@@ -1,6 +1,6 @@
 ---
 title: Marketing settings
-description: Add the mailing address that every marketing email needs, change it later, and learn what the delivery notice means.
+description: Add the mailing address that every marketing email needs, turn on double opt-in for newsletter signups, and learn what the delivery notice means.
 nav_order: 100
 ---
 
@@ -34,7 +34,7 @@ Click **Save and continue**. The screen you opened appears. **Street address** a
 
 ## Change your mailing address
 
-Open **Marketing** then **Settings** in the sidebar. The screen is titled **Mail delivery** and shows the same fields and preview, filled in with your saved address. Change what you need and click **Save**. **Mailing address saved.** confirms it. You need the `contacts:write` permission.
+Open **Marketing** then **Settings** in the sidebar. The screen is titled **Mail settings**; its **Mail delivery** tab shows the same fields and preview, filled in with your saved address. Change what you need and click **Save**. **Mailing address saved.** confirms it. You need the `contacts:write` permission.
 
 CourseLit puts this address in the footer of every marketing email through the `{{ address }}` merge tag.
 
@@ -43,6 +43,23 @@ CourseLit puts this address in the footer of every marketing email through the `
 Until a mailing address is saved, broadcasts can't be sent and sequences can't be activated. The broadcast and sequence editors show an **Add mailing address** banner, and sending or activating opens a dialog with an **Open mail settings** button that brings you here.
 
 </Callout>
+
+## Double opt-in for newsletter signups
+
+By default, anyone who submits a **Newsletter signup** block on your website is subscribed straight away. With double opt-in, they get an email with a confirmation link first and are subscribed only after they click it and press **Confirm subscription**. This keeps mistyped addresses, fake signups and spam traps off your list, which protects your sender reputation. Some countries' laws, such as Germany's, expect it.
+
+To turn it on, open **Marketing** then **Settings**, go to the **Newsletter signups** tab and check **Double opt-in**. You need the `contacts:write` permission.
+
+- The confirmation email is sent from your school, with your school's name, and its link opens a confirmation page on your own website. Nothing happens until the visitor presses **Confirm subscription** there, so email security scanners that open links can't subscribe anyone.
+- The email and the confirmation page are in your [site language](/docs/website/site-language). A **Confirmation message** you wrote yourself in the block stays as you wrote it.
+- The person's consent is recorded, marked as double opt-in, when they confirm: where they signed up, the text they saw, and the IP address and browser they signed up from. It appears in the contact's [Consent history](/docs/marketing/contact-details#consent-history).
+- You can't turn double opt-in on until your school can send email. The tab tells you if it can't.
+- After signing up, visitors see the block's **Confirmation message** instead of its **Success message**. Change both in the block's settings in the page editor.
+- The link is valid for three days. Someone who doesn't confirm is never subscribed and gets no marketing email.
+- Someone who is already subscribed doesn't get another confirmation email, and no address gets more than two a day.
+- A person who signs up appears in [Contacts](/docs/marketing/contacts) as **Newsletter only**, and shows as **Subscribed** once they confirm.
+
+Double opt-in applies only to newsletter signup blocks. It doesn't change how learners subscribe from their account profile or how you subscribe a contact by hand.
 
 ## The delivery notice
 

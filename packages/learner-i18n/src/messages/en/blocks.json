@@ -85,6 +85,17 @@
   "subscribing": "Subscribing…",
   "thanksForSubscribing": "Thanks for subscribing.",
   "newsletterFailed": "That didn't work. Please try again.",
+  "confirmationSent": "Almost there. Check your inbox and click the link to confirm your subscription.",
+  "newsletterConfirm": {
+    "title": "Confirm your subscription",
+    "prompt": "One more click and you're on the list.",
+    "button": "Confirm subscription",
+    "confirming": "Confirming…",
+    "doneTitle": "You're subscribed",
+    "done": "Thanks for confirming.",
+    "invalid": "This confirmation link is invalid or has expired. Sign up again to get a new one.",
+    "failed": "We couldn't confirm your subscription right now. Please try again later."
+  },
   "captchaFailed": "We couldn't confirm you're not a robot. Please try again.",
   "joinTheCommunity": "Join the community",
   "getTheDownload": "Get the download",

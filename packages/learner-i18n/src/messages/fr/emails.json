@@ -23,6 +23,12 @@
     "download": "Télécharger",
     "start": "Commencer à apprendre"
   },
+  "newsletterConfirmation": {
+    "subject": "Confirmez votre inscription à {school}",
+    "body": "Veuillez confirmer que vous souhaitez recevoir des e-mails de {school}.",
+    "button": "Oui, je m’inscris",
+    "footer": "Si vous n’êtes pas à l’origine de cette inscription, ignorez cet e-mail : vous ne recevrez rien de plus. Le lien est valable trois jours."
+  },
   "communityInvite": {
     "subject": "Invitation à {community}",
     "body": "Vous avez reçu une invitation à rejoindre {community}.",
