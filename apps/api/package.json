@@ -47,7 +47,7 @@
     "@courselit/api-contract": "workspace:*",
     "@courselit/learner-i18n": "workspace:*",
     "@courselit/lesson-content": "workspace:*",
-    "@frontlit/page-builder": "0.4.1",
+    "@frontlit/page-builder": "0.5.0",
     "@frontlit/text-editor": "0.3.0",
     "@node-saml/node-saml": "5.2.0",
     "@ts-rest/express": "3.52.1",
