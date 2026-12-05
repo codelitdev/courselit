@@ -2,7 +2,6 @@
 title: Cookie consent banner
 description: Ask visitors for consent before your analytics, ad pixels and other code snippets run, choose a category for each snippet, and see the consent log CourseLit keeps for you.
 nav_order: 82
-published: false
 ---
 
 If you add analytics, advertising pixels or chat widgets to your website as [code snippets](/docs/website/code-injection), the law in the EU and the UK usually requires you to ask visitors before those scripts set cookies. CourseLit's cookie banner does this for you: your code waits until a visitor agrees to its category, and every choice is logged so you can prove it.
