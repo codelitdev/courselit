@@ -23,6 +23,12 @@
     "download": "Jetzt herunterladen",
     "start": "Jetzt lernen"
   },
+  "newsletterConfirmation": {
+    "subject": "Bestätige dein Abo bei {school}",
+    "body": "Bitte bestätige, dass du E-Mails von {school} erhalten möchtest.",
+    "button": "Ja, abonnieren",
+    "footer": "Wenn du dich nicht angemeldet hast, ignoriere diese E-Mail. Du hörst dann nichts mehr von uns. Der Link ist drei Tage gültig."
+  },
   "communityInvite": {
     "subject": "Du bist zu {community} eingeladen",
     "body": "Du wurdest eingeladen, {community} beizutreten.",

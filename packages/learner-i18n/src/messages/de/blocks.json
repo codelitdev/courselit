@@ -85,6 +85,17 @@
   "subscribing": "Wird abonniert…",
   "thanksForSubscribing": "Danke für dein Abo.",
   "newsletterFailed": "Das hat nicht geklappt. Bitte versuche es erneut.",
+  "confirmationSent": "Fast geschafft. Schau in dein Postfach und klicke auf den Link, um dein Abo zu bestätigen.",
+  "newsletterConfirm": {
+    "title": "Bestätige dein Abo",
+    "prompt": "Noch ein Klick, dann bist du dabei.",
+    "button": "Abo bestätigen",
+    "confirming": "Wird bestätigt…",
+    "doneTitle": "Abo bestätigt",
+    "done": "Danke für deine Bestätigung.",
+    "invalid": "Dieser Bestätigungslink ist ungültig oder abgelaufen. Melde dich erneut an, um einen neuen zu erhalten.",
+    "failed": "Wir konnten dein Abo gerade nicht bestätigen. Bitte versuche es später erneut."
+  },
   "captchaFailed": "Wir konnten nicht bestätigen, dass du kein Roboter bist. Bitte versuche es erneut.",
   "joinTheCommunity": "Der Community beitreten",
   "getTheDownload": "Download holen",

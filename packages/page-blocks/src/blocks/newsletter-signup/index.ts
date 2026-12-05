@@ -2,6 +2,7 @@ import type { Widget } from "@frontlit/page-builder/models";
 import NewsletterSignupAdminWidget from "./admin-widget";
 import {
   DEFAULT_NEWSLETTER_BUTTON,
+  DEFAULT_NEWSLETTER_CONFIRMATION,
   DEFAULT_NEWSLETTER_FAILURE,
   DEFAULT_NEWSLETTER_SUCCESS,
 } from "./constants";
@@ -16,6 +17,7 @@ export const NewsletterSignup: Widget<NewsletterSignupSettings> = {
   getDefaultSettings: () => ({
     btnText: DEFAULT_NEWSLETTER_BUTTON,
     successMessage: DEFAULT_NEWSLETTER_SUCCESS,
+    confirmationMessage: DEFAULT_NEWSLETTER_CONFIRMATION,
     failureMessage: DEFAULT_NEWSLETTER_FAILURE,
     alignment: "left",
   }),

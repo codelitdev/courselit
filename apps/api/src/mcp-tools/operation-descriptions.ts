@@ -236,6 +236,10 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Reads the school's mailing address (postalAddress), the postal address printed in every marketing email's footer. It is null until it is set.",
   updateMailingSettings:
     "Sets the school's mailing address, printed in every marketing email's footer and required before any marketing email goes out. Send postalAddress: line1, optional line2, city, region and postalCode, and an ISO 3166-1 alpha-2 country code.",
+  getNewsletterSignupSettings:
+    "Reads whether newsletter signups on the school's website use double opt-in (doubleOptIn): a confirmation email first, subscribed only once the link in it is clicked.",
+  updateNewsletterSignupSettings:
+    "Turns double opt-in for the school's newsletter signup forms on or off (doubleOptIn). With it on, each signup gets a confirmation email and is subscribed only after clicking its link. Turning it on fails while the school can't send email.",
   getSchoolEmailDelivery:
     "Reads whether the school's email is set up to send, and what is still missing.",
   listMailSequences: "Lists the school's email sequences with their status.",

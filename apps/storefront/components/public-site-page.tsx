@@ -31,7 +31,8 @@ export type PublicSystemRoute =
   | "product"
   | "lesson"
   | "checkout"
-  | "login";
+  | "login"
+  | "newsletter";
 
 export function publicSystemRouteForSlug(
   pageSlug: string,

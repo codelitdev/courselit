@@ -6,5 +6,8 @@ export type NewsletterSignupSettings = WidgetDefaultSettings & {
   btnText?: string;
   alignment?: "left" | "center" | "right";
   successMessage?: string;
+  /** Shown instead of the success message when the school uses double
+   * opt-in and the person still has to confirm by email. */
+  confirmationMessage?: string;
   failureMessage?: string;
 };
