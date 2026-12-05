@@ -99,5 +99,30 @@
     },
     "manageMembership": "Gérer l’adhésion",
     "manageSubscription": "Gérer l’abonnement"
+  },
+  "dataPrivacy": {
+    "eyebrow": "Confidentialité",
+    "title": "Vos données",
+    "downloadTitle": "Télécharger vos données",
+    "downloadBody": "Obtenez une copie de tout ce que cette école conserve sur vous : profil, achats, progression, publications dans la communauté et e-mails. Le téléchargement est un fichier zip contenant un fichier JSON et une feuille de calcul pour chaque liste.",
+    "download": "Télécharger les données",
+    "preparing": "Préparation…",
+    "downloaded": "Vos données ont été téléchargées.",
+    "downloadError": "Impossible de préparer vos données. Réessayez.",
+    "downloadRateLimited": "Vous avez téléchargé vos données plusieurs fois au cours de la dernière heure. Réessayez plus tard.",
+    "deleteTitle": "Supprimer votre compte",
+    "deleteBody": "Demandez à l'école de supprimer votre compte et vos données personnelles. Vous gardez l'accès jusqu'à ce qu'elle le fasse. Les justificatifs de vos paiements que la loi l'oblige à conserver sont gardés, sans votre nom.",
+    "requestedBody": "Vous avez demandé la suppression de votre compte le {date}. L'école a été prévenue et supprimera votre compte et vos données personnelles. D'ici là, vous pouvez continuer à utiliser votre compte. Vous avez changé d'avis ? Annulez la demande et l'école sera prévenue.",
+    "requestDeletion": "Demander la suppression",
+    "sendReminder": "Envoyer un rappel",
+    "sending": "Envoi…",
+    "cancelRequest": "Annuler la demande",
+    "cancelling": "Annulation…",
+    "requestError": "Impossible d'envoyer votre demande. Réessayez.",
+    "requestOwnerError": "Vous êtes propriétaire de cette école, votre compte ne peut donc pas être supprimé. Transférez d'abord la propriété.",
+    "cancelError": "Impossible d'annuler votre demande. Réessayez.",
+    "confirmTitle": "Demander la suppression de votre compte ?",
+    "confirmBody": "L'école sera prévenue. Une fois votre compte supprimé, vous perdrez vos cours, communautés, progression et certificats, et cette action est irréversible. Téléchargez d'abord vos données si vous souhaitez en garder une copie.",
+    "confirmCancel": "Annuler"
   }
 }

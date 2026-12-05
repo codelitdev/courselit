@@ -499,7 +499,11 @@ export async function issueCertificateIfComplete(
 ): Promise<CompletionCertificate> {
   const schoolAccountId = input.schoolAccountId ?? input.learnerId!;
   const product = await db
-    .select({ kind: schema.products.kind, certificate: schema.products.certificate })
+    .select({
+      publicId: schema.products.publicId,
+      kind: schema.products.kind,
+      certificate: schema.products.certificate,
+    })
     .from(schema.products)
     .where(
       and(
@@ -626,7 +630,8 @@ export async function issueCertificateIfComplete(
         schoolId: input.schoolId,
         actorId: schoolAccountId,
         type: ActivityType.CERTIFICATE_ISSUED,
-        entityId: input.productId,
+        // The public id, like every other activity about a product.
+        entityId: product[0].publicId,
         metadata: { certificateId: certificate.publicId },
       },
       clock,

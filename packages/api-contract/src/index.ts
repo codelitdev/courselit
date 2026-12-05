@@ -1966,6 +1966,8 @@ export const learnerSchema = z.object({
   image: z.string().url().nullable(),
   bio: z.string(),
   emailUpdatesEnabled: z.boolean(),
+  /** When the learner last asked the school to delete their account, if ever. */
+  deletionRequestedAt: z.string().nullable(),
 });
 /** A learner just signed in with an emailed code. */
 export const learnerSignInSchema = learnerSchema.extend({
@@ -2007,6 +2009,8 @@ export const contactSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   lastActiveAt: z.string().nullable(),
+  /** When the contact last asked, from their account, to be deleted. */
+  deletionRequestedAt: z.string().nullable(),
   marketing: contactMarketingSchema,
 });
 export type Contact = z.infer<typeof contactSchema>;
@@ -2196,6 +2200,14 @@ export const exportContactDataResultSchema = z.object({
   contentBase64: z.string().optional(),
 });
 export type ExportContactDataResult = z.infer<typeof exportContactDataResultSchema>;
+
+export const learnerAccountDeletionRequestSchema = z.object({
+  /** When the request reached the school; null once it is withdrawn. */
+  deletionRequestedAt: z.string().nullable(),
+});
+export type LearnerAccountDeletionRequest = z.infer<
+  typeof learnerAccountDeletionRequestSchema
+>;
 
 /** The text a person saw when they opted in to marketing email, kept in
  * their consent history. */
@@ -4856,6 +4868,42 @@ export const contract = c.router({
     responses: {
       200: learnerSchema,
       400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+    },
+  },
+  exportLearnerData: {
+    method: "POST",
+    path: "/v1/learner/me/data-export",
+    summary: "Download everything the school holds about the signed-in learner",
+    body: exportContactDataBodySchema,
+    responses: {
+      200: exportContactDataResultSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      429: platformErrorSchema,
+    },
+  },
+  requestLearnerAccountDeletion: {
+    method: "POST",
+    path: "/v1/learner/me/deletion-request",
+    summary: "Ask the school to delete the signed-in learner's account",
+    body: z.object({}).default({}),
+    responses: {
+      200: learnerAccountDeletionRequestSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  cancelLearnerAccountDeletionRequest: {
+    method: "DELETE",
+    path: "/v1/learner/me/deletion-request",
+    summary: "Withdraw the signed-in learner's request to delete their account",
+    body: z.object({}).default({}),
+    responses: {
+      200: learnerAccountDeletionRequestSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
     },
