@@ -784,12 +784,15 @@ export async function submitSendLitSignupForm(
   return team(teamApiKey, options, (s) => s.forms.submit(formId, input));
 }
 
-/** Confirms a double opt-in signup from the token in its emailed link. */
+/** Confirms a double opt-in signup from the token in its emailed link.
+ * `clicker` is the IP address and browser of the person who pressed the
+ * button, kept in their consent history. */
 export async function confirmSendLitSignup(
   teamApiKey: string,
   formId: string,
   token: string,
+  clicker: { clientIp?: string; userAgent?: string } = {},
   options: SendLitClientOptions = {},
 ): Promise<{ status: "confirmed" }> {
-  return team(teamApiKey, options, (s) => s.forms.confirm(formId, token));
+  return team(teamApiKey, options, (s) => s.forms.confirm(formId, token, clicker));
 }
