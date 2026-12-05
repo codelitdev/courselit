@@ -911,6 +911,7 @@ CREATE TABLE "school_accounts" (
 	"last_active_at" timestamp with time zone,
 	"contact_activated_at" timestamp with time zone,
 	"sendlit_contact_id" text,
+	"deletion_requested_at" timestamp with time zone,
 	"created_at" timestamp with time zone NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "school_accounts_public_id_unique" UNIQUE("public_id"),

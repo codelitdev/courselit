@@ -114,6 +114,10 @@
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
+  /* The school theme sets --destructive but no foreground for it, so text on
+   * destructive buttons and badges inherited the page's text color. Theme
+   * destructive colors are saturated reds, so white reads on all of them. */
+  --destructive-foreground: hsl(0 0% 100%);
 }
 
 @layer base {

@@ -99,5 +99,30 @@
     },
     "manageMembership": "Mitgliedschaft verwalten",
     "manageSubscription": "Abo verwalten"
+  },
+  "dataPrivacy": {
+    "eyebrow": "Datenschutz",
+    "title": "Deine Daten",
+    "downloadTitle": "Deine Daten herunterladen",
+    "downloadBody": "Erhalte eine Kopie von allem, was diese Schule über dich speichert, etwa dein Profil, Käufe, Fortschritt, Community-Beiträge und E-Mails. Der Download ist eine ZIP-Datei mit einer JSON-Datei und einer Tabelle für jede Liste.",
+    "download": "Daten herunterladen",
+    "preparing": "Wird vorbereitet…",
+    "downloaded": "Deine Daten wurden heruntergeladen.",
+    "downloadError": "Deine Daten konnten nicht vorbereitet werden. Versuche es erneut.",
+    "downloadRateLimited": "Du hast deine Daten in der letzten Stunde mehrmals heruntergeladen. Versuche es später erneut.",
+    "deleteTitle": "Dein Konto löschen",
+    "deleteBody": "Bitte die Schule, dein Konto und deine personenbezogenen Daten zu löschen. Bis dahin behältst du deinen Zugang. Zahlungsbelege, die die Schule gesetzlich aufbewahren muss, bleiben ohne deinen Namen erhalten.",
+    "requestedBody": "Du hast am {date} die Löschung deines Kontos beantragt. Die Schule wurde informiert und wird dein Konto und deine personenbezogenen Daten entfernen. Bis dahin kannst du dein Konto weiter nutzen. Du hast es dir anders überlegt? Zieh den Antrag zurück, dann wird die Schule informiert.",
+    "requestDeletion": "Löschung beantragen",
+    "sendReminder": "Erinnerung senden",
+    "sending": "Wird gesendet…",
+    "cancelRequest": "Antrag zurückziehen",
+    "cancelling": "Wird zurückgezogen…",
+    "requestError": "Dein Antrag konnte nicht gesendet werden. Versuche es erneut.",
+    "requestOwnerError": "Dir gehört diese Schule, daher kann dein Konto nicht gelöscht werden. Übertrage zuerst die Inhaberschaft.",
+    "cancelError": "Dein Antrag konnte nicht zurückgezogen werden. Versuche es erneut.",
+    "confirmTitle": "Löschung deines Kontos beantragen?",
+    "confirmBody": "Die Schule wird informiert. Sobald sie dein Konto löscht, verlierst du deine Kurse, Communitys, deinen Fortschritt und deine Zertifikate. Das kann nicht rückgängig gemacht werden. Lade vorher deine Daten herunter, wenn du eine Kopie möchtest.",
+    "confirmCancel": "Abbrechen"
   }
 }

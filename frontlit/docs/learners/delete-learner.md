@@ -6,6 +6,8 @@ nav_order: 130
 
 You can delete a learner, for example when they ask you to remove their personal data. Deleting a learner is permanent.
 
+Learners can ask for this from their account, with **Request deletion** under **Your data**. You and every team member with `contacts:delete` are then notified, and the learner's contact page shows a **Deletion requested** badge and, at the top, a banner with the date of the request and **Export data** and **Remove contact** buttons. Nothing is deleted until you remove the contact. If the learner cancels the request, you are notified and the badge and banner disappear. See [Learner account](/docs/learners/account#your-data).
+
 To suspend a learner without deleting anything, turn off **Portal access** instead. See [Contacts and learners](/docs/learners/manage-learners).
 
 ## Before you start

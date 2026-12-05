@@ -969,6 +969,39 @@ const mcpParityOverrides = [
     },
   },
   {
+    capability: "learner.data.export",
+    rest: { operationId: "exportLearnerData" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "A learner downloads their own data under a learner session, which MCP never carries. Staff export a contact over MCP with export_contact_data.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
+    capability: "learner.account.requestDeletion",
+    rest: { operationId: "requestLearnerAccountDeletion" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "A learner asks for their own account's deletion under a learner session, which MCP never carries.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
+    capability: "learner.account.cancelDeletionRequest",
+    rest: { operationId: "cancelLearnerAccountDeletionRequest" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "A learner withdraws their own deletion request under a learner session, which MCP never carries.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
     capability: "learner.completeLesson",
     rest: { operationId: "learnerCompleteLesson" },
     parity: "exempt",

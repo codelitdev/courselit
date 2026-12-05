@@ -222,6 +222,18 @@ describe.serial("certificates", () => {
       .from(schema.certificates)
       .where(eq(schema.certificates.publicId, certificateId));
     expect(issuedRows[0]?.templateId).not.toBeNull();
+    // The activity names the course by its public id, like enrolment does.
+    const [issuedActivity] = await runtime.db
+      .select({
+        entityId: schema.activities.entityId,
+        metadata: schema.activities.metadata,
+      })
+      .from(schema.activities)
+      .where(eq(schema.activities.type, "certificate_issued"));
+    expect(issuedActivity).toMatchObject({
+      entityId: productId,
+      metadata: { certificateId },
+    });
 
     const repeatedCompletion = await dispatch(runtime, {
       method: "POST",

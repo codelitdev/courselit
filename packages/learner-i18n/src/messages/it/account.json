@@ -99,5 +99,30 @@
     },
     "manageMembership": "Gestisci l’iscrizione",
     "manageSubscription": "Gestisci l’abbonamento"
+  },
+  "dataPrivacy": {
+    "eyebrow": "Privacy",
+    "title": "I tuoi dati",
+    "downloadTitle": "Scarica i tuoi dati",
+    "downloadBody": "Ottieni una copia di tutto ciò che questa scuola conserva su di te, come profilo, acquisti, progressi, post nella community ed email. Si scarica come file zip con un file JSON e un foglio di calcolo per ogni elenco.",
+    "download": "Scarica i dati",
+    "preparing": "Preparazione…",
+    "downloaded": "I tuoi dati sono stati scaricati.",
+    "downloadError": "Impossibile preparare i tuoi dati. Riprova.",
+    "downloadRateLimited": "Hai scaricato i tuoi dati più volte nell'ultima ora. Riprova più tardi.",
+    "deleteTitle": "Elimina il tuo account",
+    "deleteBody": "Chiedi alla scuola di eliminare il tuo account e i tuoi dati personali. Mantieni l'accesso finché non lo fa. Le registrazioni dei tuoi pagamenti che la legge le impone di conservare restano, senza il tuo nome.",
+    "requestedBody": "Hai chiesto di eliminare il tuo account il {date}. La scuola è stata avvisata e rimuoverà il tuo account e i tuoi dati personali. Fino ad allora puoi continuare a usare il tuo account. Hai cambiato idea? Annulla la richiesta e la scuola verrà avvisata.",
+    "requestDeletion": "Richiedi l'eliminazione",
+    "sendReminder": "Invia un promemoria",
+    "sending": "Invio…",
+    "cancelRequest": "Annulla richiesta",
+    "cancelling": "Annullamento…",
+    "requestError": "Impossibile inviare la tua richiesta. Riprova.",
+    "requestOwnerError": "Sei il proprietario di questa scuola, quindi il tuo account non può essere eliminato. Trasferisci prima la proprietà.",
+    "cancelError": "Impossibile annullare la tua richiesta. Riprova.",
+    "confirmTitle": "Chiedere di eliminare il tuo account?",
+    "confirmBody": "La scuola verrà avvisata. Una volta eliminato il tuo account, perderai corsi, community, progressi e certificati, e l'operazione non può essere annullata. Scarica prima i tuoi dati se ne vuoi una copia.",
+    "confirmCancel": "Annulla"
   }
 }

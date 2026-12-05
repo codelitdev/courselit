@@ -99,5 +99,30 @@
     },
     "manageMembership": "Gerenciar assinatura da comunidade",
     "manageSubscription": "Gerenciar assinatura"
+  },
+  "dataPrivacy": {
+    "eyebrow": "Privacidade",
+    "title": "Seus dados",
+    "downloadTitle": "Baixe seus dados",
+    "downloadBody": "Receba uma cópia de tudo o que esta escola guarda sobre você, como perfil, compras, progresso, publicações na comunidade e e-mails. O download é um zip com um arquivo JSON e uma planilha para cada lista.",
+    "download": "Baixar dados",
+    "preparing": "Preparando…",
+    "downloaded": "Seus dados foram baixados.",
+    "downloadError": "Não foi possível preparar seus dados. Tente novamente.",
+    "downloadRateLimited": "Você baixou seus dados várias vezes na última hora. Tente novamente mais tarde.",
+    "deleteTitle": "Excluir sua conta",
+    "deleteBody": "Peça à escola para excluir sua conta e seus dados pessoais. Você mantém o acesso até que ela faça isso. Os registros dos seus pagamentos que a lei exige que ela guarde continuam, sem o seu nome.",
+    "requestedBody": "Você pediu a exclusão da sua conta em {date}. A escola foi avisada e vai remover sua conta e seus dados pessoais. Você pode continuar usando sua conta até lá. Mudou de ideia? Cancele o pedido e a escola será avisada.",
+    "requestDeletion": "Pedir exclusão",
+    "sendReminder": "Enviar um lembrete",
+    "sending": "Enviando…",
+    "cancelRequest": "Cancelar pedido",
+    "cancelling": "Cancelando…",
+    "requestError": "Não foi possível enviar seu pedido. Tente novamente.",
+    "requestOwnerError": "Você é dono desta escola, então sua conta não pode ser excluída. Transfira a propriedade primeiro.",
+    "cancelError": "Não foi possível cancelar seu pedido. Tente novamente.",
+    "confirmTitle": "Pedir a exclusão da sua conta?",
+    "confirmBody": "A escola será avisada. Depois que ela excluir sua conta, você perde seus cursos, comunidades, progresso e certificados, e isso não pode ser desfeito. Baixe seus dados antes se quiser uma cópia.",
+    "confirmCancel": "Cancelar"
   }
 }

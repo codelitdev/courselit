@@ -26,6 +26,7 @@ const TYPE_LABELS: Record<string, string> = {
   community_joined: "New community members",
   new_sale: "New sales",
   checkout_refused: "Checkouts your payment provider refused",
+  account_deletion_requested: "Learners asking to delete their account",
 };
 
 /** Lets a team member choose which activity notifies them in the app and

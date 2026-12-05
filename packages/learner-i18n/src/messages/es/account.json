@@ -99,5 +99,30 @@
     },
     "manageMembership": "Gestionar membresía",
     "manageSubscription": "Gestionar suscripción"
+  },
+  "dataPrivacy": {
+    "eyebrow": "Privacidad",
+    "title": "Tus datos",
+    "downloadTitle": "Descarga tus datos",
+    "downloadBody": "Obtén una copia de todo lo que esta escuela guarda sobre ti, como tu perfil, compras, progreso, publicaciones en la comunidad y correos. Se descarga como un zip con un archivo JSON y una hoja de cálculo por cada lista.",
+    "download": "Descargar datos",
+    "preparing": "Preparando…",
+    "downloaded": "Tus datos se descargaron.",
+    "downloadError": "No se pudieron preparar tus datos. Inténtalo de nuevo.",
+    "downloadRateLimited": "Descargaste tus datos varias veces en la última hora. Inténtalo más tarde.",
+    "deleteTitle": "Eliminar tu cuenta",
+    "deleteBody": "Pide a la escuela que elimine tu cuenta y tus datos personales. Conservas el acceso hasta que lo haga. Los registros de tus pagos que la ley la obliga a conservar se mantienen, sin tu nombre.",
+    "requestedBody": "Pediste que se eliminara tu cuenta el {date}. La escuela ya lo sabe y eliminará tu cuenta y tus datos personales. Puedes seguir usando tu cuenta hasta entonces. ¿Cambiaste de opinión? Cancela la solicitud y se avisará a la escuela.",
+    "requestDeletion": "Solicitar eliminación",
+    "sendReminder": "Enviar un recordatorio",
+    "sending": "Enviando…",
+    "cancelRequest": "Cancelar solicitud",
+    "cancelling": "Cancelando…",
+    "requestError": "No se pudo enviar tu solicitud. Inténtalo de nuevo.",
+    "requestOwnerError": "Eres dueño de esta escuela, así que tu cuenta no se puede eliminar. Primero transfiere la propiedad.",
+    "cancelError": "No se pudo cancelar tu solicitud. Inténtalo de nuevo.",
+    "confirmTitle": "¿Pedir que se elimine tu cuenta?",
+    "confirmBody": "Se avisará a la escuela. Cuando elimine tu cuenta, perderás tus cursos, comunidades, progreso y certificados, y no se podrá deshacer. Descarga tus datos antes si quieres una copia.",
+    "confirmCancel": "Cancelar"
   }
 }

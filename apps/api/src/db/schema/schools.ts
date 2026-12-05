@@ -166,6 +166,8 @@ export const schoolAccounts = pgTable(
     lastActiveAt: timestamp("last_active_at", { withTimezone: true }),
     contactActivatedAt: timestamp("contact_activated_at", { withTimezone: true }),
     sendlitContactId: text("sendlit_contact_id"),
+    /** When the learner last asked the school to delete their account. */
+    deletionRequestedAt: timestamp("deletion_requested_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
