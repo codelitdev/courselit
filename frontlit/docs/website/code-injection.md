@@ -33,6 +33,14 @@ Paste your snippet into the right box.
 
 <Step>
 
+### Choose a cookie category
+
+Under each box, **Cookie category** decides what its code waits for before it runs. The default, **Analytics and marketing**, keeps the code from running until a visitor accepts both in the cookie banner. Choose **Necessary** only for code your site needs to work. See [Cookie consent banner](/docs/website/cookie-consent).
+
+</Step>
+
+<Step>
+
 ### Save
 
 Click **Save**. The button is enabled only after you change something. **Code injection saved.** confirms it.
@@ -40,6 +48,10 @@ Click **Save**. The button is enabled only after you change something. **Code in
 </Step>
 
 </Steps>
+
+## Cookie consent
+
+Your code waits for visitors' consent by default. The cookie banner asks them, and the **Cookie banner** section on the same tab lets you change its text or turn it off. See [Cookie consent banner](/docs/website/cookie-consent).
 
 ## During a free trial
 

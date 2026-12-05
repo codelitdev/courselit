@@ -12,6 +12,7 @@ import {
   useSchoolThemeStyle,
 } from "@/lib/school-theme-context";
 import { resolveSchoolTheme } from "@/lib/site-theme";
+import { useLayoutWithCookieSettings } from "./cookie-settings-link";
 import { CourseLitBadgeStrip } from "./courselit-badge";
 import { usePageBuilderLabels } from "./frontlit-labels";
 import { useHeaderForVisitor } from "./use-header-account";
@@ -50,7 +51,7 @@ export function SitePageRenderer({
   const theme = resolveSchoolTheme(themeId ?? null, themeStyle ?? null);
   const { mode, mounted, setMode } = useSchoolThemeMode();
   const nextTheme = mounted ? mode : "light";
-  const visitorLayout = useHeaderForVisitor(layout);
+  const visitorLayout = useLayoutWithCookieSettings(useHeaderForVisitor(layout));
   // FrontLit's own blocks read their built-in text from `state.labels`.
   const labels = usePageBuilderLabels();
 

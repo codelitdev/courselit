@@ -41,6 +41,7 @@ function editorTranslator(locale: LearnerLocale) {
 /** Sample arguments for every function label, by key. */
 const SAMPLE_ARGUMENTS: Record<string, unknown[][]> = {
   heading: [[1], [3]],
+  servicesUsed: [["Google Analytics, Meta Pixel"]],
   wordCount: [[0], [1], [2], [1234]],
   readTime: [[1], [7]],
   headingDescription: [[1], [2], [3], [4], [5], [6], [7]],

@@ -1,5 +1,9 @@
 import type { CourseLitHomeOffer } from "@courselit/page-blocks";
-import type { MediaRef } from "@courselit/api-contract";
+import type {
+  CookieCategory,
+  MediaRef,
+  PublicCookieConsent,
+} from "@courselit/api-contract";
 import type { WidgetInstance } from "@frontlit/page-builder/models";
 import type { TextEditorContent } from "@frontlit/text-editor";
 
@@ -18,8 +22,13 @@ export interface PublicSettings {
   siteOrigin?: string | null;
   /** A published product (public or hidden) or a live community exists. */
   hasPublishedOffers?: boolean;
+  /** What each field's untagged code waits for, all of which must be accepted. */
+  codeInjectionHeadCategories?: CookieCategory[];
+  codeInjectionBodyCategories?: CookieCategory[];
   /** The code is the owner's alone for now (a trial); fetched separately. */
   ownerOnlyCodeInjection?: boolean;
+  /** The cookie consent banner; no categories means nothing to gate. */
+  cookieConsent?: PublicCookieConsent;
   /** Where the "Powered by CourseLit" badge links; null hides it. */
   courseLitBadgeUrl?: string | null;
   /** Pre-launch: robots.txt keeps every crawler out. */

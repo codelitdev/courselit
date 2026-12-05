@@ -1,4 +1,8 @@
-import type { MediaRef } from "@courselit/api-contract";
+import type {
+  CookieCategory,
+  MediaRef,
+  OptionalCookieCategory,
+} from "@courselit/api-contract";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -35,6 +39,16 @@ export const SCHOOL_STATUSES = [
 ] as const;
 export type SchoolStatus = (typeof SCHOOL_STATUSES)[number];
 
+/** The cookie banner text a school changed; anything left out is the default. */
+export type StoredCookieBanner = {
+  title?: string | null;
+  description?: string | null;
+  policyUrl?: string | null;
+  categories?: Partial<
+    Record<OptionalCookieCategory, { description?: string | null; services?: string | null }>
+  >;
+};
+
 export const schools = pgTable("schools", {
   id: uuid("id").primaryKey(),
   publicId: text("public_id").notNull().unique(),
@@ -66,6 +80,32 @@ export const schools = pgTable("schools", {
   paymentSettingsEncrypted: text("payment_settings_encrypted"),
   codeInjectionHead: text("code_injection_head").notNull().default(""),
   codeInjectionBody: text("code_injection_body").notNull().default(""),
+  /**
+   * The consent categories each field's untagged code waits for, all of which
+   * a visitor must accept. Gated by default; `{necessary}` runs it at once.
+   */
+  codeInjectionHeadCategories: text("code_injection_head_categories")
+    .array()
+    .$type<CookieCategory[]>()
+    .notNull()
+    .default(sql`'{analytics,marketing}'::text[]`),
+  codeInjectionBodyCategories: text("code_injection_body_categories")
+    .array()
+    .$type<CookieCategory[]>()
+    .notNull()
+    .default(sql`'{analytics,marketing}'::text[]`),
+  /** Ask storefront visitors for cookie consent before gated code runs. */
+  cookieConsentEnabled: boolean("cookie_consent_enabled").notNull().default(true),
+  /** What the cookie banner shows; unset fields use the defaults. */
+  cookieBanner: jsonb("cookie_banner")
+    .$type<StoredCookieBanner>()
+    .notNull()
+    .default(sql`'{}'::jsonb`),
+  /**
+   * The banner's current revision (`cookie_consent_revisions`), bumped by the
+   * API whenever what it shows changes. 0 until there is anything to gate.
+   */
+  cookieConsentRevision: integer("cookie_consent_revision").notNull().default(0),
   /** "Remove CourseLit branding". Honoured only with `remove_branding`. */
   hideCourseLitBranding: boolean("hide_courselit_branding").notNull().default(false),
   /** Pre-launch: robots.txt keeps every crawler out. */

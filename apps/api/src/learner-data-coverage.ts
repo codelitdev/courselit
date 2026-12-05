@@ -28,6 +28,7 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   school_sso_identities: { section: "ssoIdentities" },
   school_sso_events: { section: "ssoSignInEvents" },
   invitations: { section: "teamInvitations" },
+  cookie_consent_log: { section: "cookieConsents" },
 
   // Access
   learner_memberships: { section: "memberships" },

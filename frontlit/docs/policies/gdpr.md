@@ -60,7 +60,7 @@ If a learner contacts us directly about your school's data, we pass the request 
 
 CourseLit's storefront uses only the cookies and browser storage it needs to sign learners in and to remember their choices, such as light or dark mode. It doesn't use advertising or analytics cookies, so CourseLit itself adds nothing that needs a cookie consent banner.
 
-If you add your own scripts to your website, such as an analytics tool or an advertising pixel, you're responsible for getting any consent they need.
+If you add your own scripts to your website, such as an analytics tool or an advertising pixel, the [cookie consent banner](/docs/website/cookie-consent) asks visitors before they run, and keeps a log of each choice for 12 months. You decide which category each script belongs to, and you're responsible for any consent your scripts need if you turn the banner off.
 
 ## Marketing email consent
 
@@ -79,4 +79,5 @@ Data is encrypted in transit and at rest, each school's data is kept separate, a
 - [Export a learner's data](/docs/learners/export-learner-data)
 - [Delete a learner](/docs/learners/delete-learner)
 - [Correct a learner's data](/docs/learners/correct-learner-data)
+- [Cookie consent banner](/docs/website/cookie-consent)
 - [Acceptable use policy](/docs/policies/acceptable-use-policy)

@@ -86,6 +86,12 @@ Add tracking or other scripts to every page.
 
 </Card>
 
+<Card title="Cookie consent banner" href="/docs/website/cookie-consent">
+
+Ask visitors before your added code runs, and keep a log of their choices.
+
+</Card>
+
 <Card title="Search engines and AI crawlers" href="/docs/website/search-engines">
 
 Hide your site before launch and block AI training crawlers.
