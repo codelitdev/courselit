@@ -28,6 +28,7 @@ export function LessonContent({
   content,
   productId,
   lessonId,
+  lessonTitle = null,
   previewToken,
   onQuizChanged,
   onQuizPassed,
@@ -35,6 +36,7 @@ export function LessonContent({
   content: Record<string, unknown>;
   productId: string;
   lessonId: string;
+  lessonTitle?: string | null;
   previewToken: string | null;
   /** The author replaced the quiz since the lesson loaded: load it again. */
   onQuizChanged?: () => void;
@@ -54,6 +56,7 @@ export function LessonContent({
       document={document}
       productId={productId}
       lessonId={lessonId}
+      lessonTitle={lessonTitle}
       previewToken={previewToken}
       onQuizChanged={onQuizChanged ?? reloadWindow}
       onQuizPassed={onQuizPassed}

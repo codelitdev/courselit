@@ -162,7 +162,7 @@ profile for the API, admin and storefront.
 |---|---|
 | Text | paragraph, headings 2–4, lists, quote, code block, table, link, divider |
 | Media | Image (media ID or Unsplash URL), Video (media ID or a YouTube or Vimeo URL), Audio, PDF, File (download) |
-| Other | Embed, Callout, Quiz |
+| Other | Embed, Callout, Quiz, Live session (start time, minutes and an https meeting link; the API drops the link for readers who aren't enrolled) |
 
 Each media block accepts only its MIME family (reuse
 `lessonMediaValidation`). A Video with a YouTube or Vimeo URL renders the

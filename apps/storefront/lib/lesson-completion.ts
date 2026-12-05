@@ -5,6 +5,7 @@
 export type LessonCompletionError =
   | "needToPass"
   | "scormIncomplete"
+  | "liveSessionNotStarted"
   | "signIn"
   | "notYet"
   | "failed";
@@ -15,6 +16,7 @@ export function lessonCompletionError(
 ): LessonCompletionError {
   if (reason === "need_to_pass") return "needToPass";
   if (reason === "scorm_content_incomplete") return "scormIncomplete";
+  if (reason === "live_session_not_started") return "liveSessionNotStarted";
   if (status === 401) return "signIn";
   if (status === 403) return "notYet";
   return "failed";

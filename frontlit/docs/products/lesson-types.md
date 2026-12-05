@@ -1,6 +1,6 @@
 ---
 title: Lesson types
-description: Write lessons as pages built from blocks (text, video, audio, PDF, files, embeds, callouts and a quiz), or upload a SCORM package.
+description: Write lessons as pages built from blocks (text, video, audio, PDF, files, embeds, callouts, a quiz and live sessions), or upload a SCORM package.
 nav_order: 50
 ---
 
@@ -43,7 +43,7 @@ Type `/` on an empty line to open the insert menu, or select **Insert** in the t
 | Text | Text, Heading 2, Heading 3, Heading 4, Bullet list, Numbered list, Quote, Code block, Divider, Table |
 | Media | Image, Video, Audio, PDF, File, Embed |
 | Layout | Callout, plus Warning, Tip, Success and Danger callouts |
-| Interactive | Quiz |
+| Interactive | Quiz, Live session |
 
 Drag the handle beside a block to move it. Each block has a settings icon and a trash icon in its header.
 
@@ -67,6 +67,40 @@ The Embed block is not available during the free trial on hosted CourseLit. It s
 ### Quiz
 
 A page can hold one Quiz block. Learners must pass it before they can mark the lesson complete. See [Quizzes](/docs/products/quizzes).
+
+### Live session
+
+A **Live session** block schedules a video call you hold on Zoom, Google Meet, Microsoft Teams or any other service. CourseLit doesn't host the call: the block tells learners when it is and where to join.
+
+Choose **Live session** under **Interactive** in the insert menu and fill in:
+
+- **Starts at**: the date and time, in your own time zone. Learners see it in theirs. You can pick a past time, but once a session is over the block warns "This time has passed. Learners will see the session as ended."
+- **Minutes**: how long the session runs, from 5 to 1,440. The default is 60.
+- **Meeting link**: the https link learners use to join.
+
+![A Live session block in the lesson editor](https://raw.githubusercontent.com/codelitdev/courselit/platform-based-rewrite/assets/docs/lessons/live-session-block.png)
+
+A lesson can't be published or made live until each Live session block has a start time and a link. A page can hold several sessions, so a day with two calls can be one lesson.
+
+What learners see depends on the time:
+
+| When | Learners see |
+| --- | --- |
+| Before the session | The date and time in their time zone, how long until it starts, and **Add to Google Calendar** and **Download calendar file** buttons. The calendar file works with Apple Calendar, Outlook and most other calendar apps. |
+| From 15 minutes before the start until the end | A **Join** button that opens the meeting link, labelled with the service, such as "Join on Zoom". |
+| After the end | "This session has ended." To share a recording, add a Video block to the lesson. |
+
+![An upcoming live session with buttons to add it to a calendar](https://raw.githubusercontent.com/codelitdev/courselit/platform-based-rewrite/assets/docs/lessons/live-session-upcoming.png)
+
+![A live session that has opened, with a Join on Zoom button](https://raw.githubusercontent.com/codelitdev/courselit/platform-based-rewrite/assets/docs/lessons/live-session-join.png)
+
+Only enrolled learners get the meeting link. On a [free preview lesson](/docs/products/free-preview-lessons), visitors see when the session is and are asked to enroll to join.
+
+![A live session on a free preview lesson, asking the visitor to enroll to get the link](https://raw.githubusercontent.com/codelitdev/courselit/platform-based-rewrite/assets/docs/lessons/live-session-preview.png)
+
+Learners can't mark the lesson complete until its session has started. When a page holds several sessions, they can mark it complete once the last one has started. Until then, **Mark complete** shows "You can mark this lesson complete once the live session starts."
+
+CourseLit doesn't send reminder emails for sessions. Learners who add a session to their calendar get their calendar app's reminders, and you can send a reminder yourself with a broadcast.
 
 ### Lesson settings
 
@@ -102,6 +136,7 @@ Learners open lessons in the course viewer. A page shows its blocks in order, st
 ![A page lesson in the course viewer](https://raw.githubusercontent.com/codelitdev/courselit/platform-based-rewrite/assets/docs/lessons/learner-lesson.png)
 
 - A page with a quiz can be marked complete only after the learner passes the quiz. Otherwise they see "Pass the quiz to complete this lesson."
+- A page with a [live session](#live-session) can be marked complete only after the session has started.
 - A SCORM lesson can be marked complete only after the package has reported progress.
 
 Completing every live lesson finishes the course and, when [certificates](/docs/products/certificates) are on, issues the certificate.

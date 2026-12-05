@@ -8,6 +8,7 @@ import {
   pdf,
   video,
 } from "@frontlit/text-editor/blocks";
+import { liveSessionBlock } from "./live-session-block.ts";
 import { quizBlock } from "./quiz-block.ts";
 
 /** Unsplash is the only external image host (L6); its images never enter the media library. */
@@ -34,6 +35,7 @@ export const lessonProfile = defineProfile({
     embed(),
     callout(),
     quizBlock,
+    liveSessionBlock,
   ],
   limits: { bytes: 1024 * 1024, nodes: 20_000, depth: 64 },
   options: { tables: "simple" },
@@ -48,4 +50,5 @@ export type LessonBlockName =
   | "file"
   | "embed"
   | "callout"
-  | "quiz";
+  | "quiz"
+  | "liveSession";

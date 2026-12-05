@@ -496,6 +496,7 @@ function LessonPage({
             <LessonContent
               content={lesson.content}
               lessonId={lesson.id}
+              lessonTitle={lesson.title}
               productId={product.id}
               previewToken={previewToken}
               onQuizChanged={onQuizChanged}

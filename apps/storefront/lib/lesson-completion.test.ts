@@ -5,6 +5,9 @@ import { lessonCompletionError, requestLessonCompletion } from "./lesson-complet
 describe("lessonCompletionError", () => {
   test("explains each refusal", () => {
     expect(lessonCompletionError(409, "need_to_pass")).toBe("needToPass");
+    expect(lessonCompletionError(400, "live_session_not_started")).toBe(
+      "liveSessionNotStarted",
+    );
     expect(lessonCompletionError(409, "scorm_content_incomplete")).toBe("scormIncomplete");
     expect(lessonCompletionError(401, null)).toBe("signIn");
     expect(lessonCompletionError(403, null)).toBe("notYet");
