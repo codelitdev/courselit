@@ -8,6 +8,7 @@ import {
 } from "@codelitdev/platform";
 import {
   type Contact,
+  type ContactConsentRecord,
   type ContactFilterSet,
   type ContactSegment,
   type CreateContactBody,
@@ -25,6 +26,11 @@ import {
 import { fromSendLitFilter, toSendLitFilter } from "./contact-filters.js";
 import * as schema from "./db/schema/index.js";
 import { normalizeEmail } from "./invitations.js";
+import {
+  adminConsent,
+  type MarketingConsent,
+  MarketingConsentSource,
+} from "./marketing-consent.js";
 import { getConfiguredPaymentProvider, type PaymentProvider } from "./payments.js";
 import type { CourseLitPermission } from "./permissions.js";
 import { CONTACT_PUBLIC_ID_PREFIX } from "./public-id-prefixes.js";
@@ -36,12 +42,14 @@ import {
   getSendLitContact,
   getSendLitSegment,
   getSendLitTagReferences,
+  listSendLitContactConsent,
   listSendLitContacts,
   listSendLitSegments,
   listSendLitTags,
   renameSendLitTag,
   SendLitApiError,
   type SendLitConfig,
+  type SendLitConsentEvent,
   type SendLitContact,
   type SendLitDeleteTagResult,
   type SendLitRenameTagResult,
@@ -72,6 +80,9 @@ export type SyncSendLitContactPayload = {
   ensureSubscribed?: boolean;
   /** Explicit marketing subscription the contact must end up with. */
   subscribed?: boolean;
+  /** How the subscription choice above was made; the mailing service keeps
+   * it in the contact's consent history. */
+  consent?: MarketingConsent;
   reason?: string;
 };
 
@@ -81,6 +92,7 @@ function mergeContactSyncPayload(
     schoolAccountId: string;
     ensureSubscribed?: boolean;
     subscribed?: boolean;
+    consent?: MarketingConsent;
     reason?: string;
   },
 ): Record<string, unknown> {
@@ -89,6 +101,8 @@ function mergeContactSyncPayload(
     schoolAccountId: input.schoolAccountId,
     reason: input.reason ?? existing.reason,
   };
+  // The consent travels with the choice it describes: the latest choice's.
+  if (input.consent) next.consent = input.consent;
   if (typeof input.subscribed === "boolean") {
     // The latest explicit choice wins over earlier queued intents.
     next.subscribed = input.subscribed;
@@ -122,6 +136,7 @@ export async function queueSendLitContactSync(
     schoolAccountId: string;
     ensureSubscribed?: boolean;
     subscribed?: boolean;
+    consent?: MarketingConsent;
     reason?: string;
     clock: Clock;
   },
@@ -169,6 +184,7 @@ export async function queueSendLitContactSync(
           ...(typeof input.subscribed === "boolean"
             ? { subscribed: input.subscribed }
             : {}),
+          ...(input.consent ? { consent: input.consent } : {}),
           reason: input.reason,
         },
         status: "pending",
@@ -323,6 +339,8 @@ export async function subscribeNewsletter(
     schoolId: string;
     email: string;
     name?: string;
+    /** What the person saw and where; defaults to a bare newsletter signup. */
+    consent?: MarketingConsent;
     clock: Clock;
   },
 ): Promise<
@@ -411,6 +429,10 @@ export async function subscribeNewsletter(
     schoolId: input.schoolId,
     schoolAccountId: account.id,
     ensureSubscribed: true,
+    consent: input.consent ?? {
+      source: MarketingConsentSource.NEWSLETTER_SIGNUP,
+      actor: "contact",
+    },
     reason: "newsletter_signup",
     clock: input.clock,
   });
@@ -620,6 +642,123 @@ export async function getContact(
   return { ok: true, value: toContactDto(account, ctx.publicSchoolId, marketing) };
 }
 
+/** One mailing-service consent event as admins and exports see it. The
+ * mailing service's own ids for API keys and its users stay out. */
+export function toContactConsentRecord(
+  event: SendLitConsentEvent,
+  adminNames: ReadonlyMap<string, string> = new Map(),
+): ContactConsentRecord {
+  const adminId = event.actorType === "contact" ? null : event.externalActorId;
+  return {
+    id: event.consentEventId,
+    action: event.action,
+    channel: event.channel,
+    source: event.source,
+    wording: event.wording,
+    actor:
+      event.actorType === "contact"
+        ? "contact"
+        : event.actorType === "system"
+          ? "system"
+          : "app",
+    adminId,
+    adminName: adminId ? (adminNames.get(adminId) ?? null) : null,
+    ipAddress: event.ipAddress,
+    userAgent: event.userAgent,
+    doubleOptIn: event.doubleOptIn,
+    recordedAt: event.recordedAt,
+    consentedAt: event.consentedAt,
+  };
+}
+
+/** The school's current names for the admins who made consent changes. */
+export async function consentAdminNames(
+  db: AppDb,
+  schoolId: string,
+  events: SendLitConsentEvent[],
+): Promise<Map<string, string>> {
+  const ids = [
+    ...new Set(
+      events
+        .filter((event) => event.actorType !== "contact" && event.externalActorId)
+        .map((event) => event.externalActorId!),
+    ),
+  ];
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({
+      userId: schema.schoolAccounts.userId,
+      name: schema.schoolAccounts.displayName,
+    })
+    .from(schema.schoolAccounts)
+    .where(
+      and(
+        eq(schema.schoolAccounts.schoolId, schoolId),
+        inArray(schema.schoolAccounts.userId, ids),
+      ),
+    );
+  return new Map(rows.map((row) => [row.userId, row.name]));
+}
+
+/**
+ * A contact's marketing email consent history, newest first: every opt-in,
+ * opt-out and suppression the mailing service recorded, with where it came
+ * from and the wording shown. Empty for a contact that never reached the
+ * mailing service.
+ */
+export async function listContactConsent(
+  db: AppDb,
+  ctx: AdminContactContext,
+  contactId: string,
+  options: { config?: SendLitConfig } = {},
+): Promise<
+  | { ok: true; value: { items: ContactConsentRecord[] } }
+  | { ok: false; error: PlatformError }
+> {
+  const schoolId = getSchoolId(ctx);
+  if (!schoolId) {
+    return { ok: false, error: createPlatformError("tenant_forbidden") };
+  }
+  const [account] = await db
+    .select({ sendlitContactId: schema.schoolAccounts.sendlitContactId })
+    .from(schema.schoolAccounts)
+    .where(
+      and(
+        eq(schema.schoolAccounts.schoolId, schoolId),
+        sql`(${schema.schoolAccounts.publicId} = ${contactId} OR ${schema.schoolAccounts.id}::text = ${contactId})`,
+        sql`${schema.schoolAccounts.status} != 'deletion_pending'`,
+      ),
+    )
+    .limit(1);
+  if (!account) {
+    return { ok: false, error: createPlatformError("not_found") };
+  }
+  if (!account.sendlitContactId) return { ok: true, value: { items: [] } };
+
+  const teamApiKey = await getSendLitTeamApiKey(db, schoolId);
+  const cfg = options.config ?? sendLitConfig();
+  if (!teamApiKey || !cfg.server) return { ok: true, value: { items: [] } };
+  try {
+    const events = await listSendLitContactConsent(
+      teamApiKey,
+      account.sendlitContactId,
+      { config: cfg },
+    );
+    const adminNames = await consentAdminNames(db, schoolId, events);
+    return {
+      ok: true,
+      value: {
+        items: events.map((event) => toContactConsentRecord(event, adminNames)),
+      },
+    };
+  } catch (err) {
+    if (err instanceof SendLitApiError && err.status === 404) {
+      return { ok: true, value: { items: [] } };
+    }
+    return { ok: false, error: createPlatformError("internal_error") };
+  }
+}
+
 /**
  * Admin contact creation. Mirrors the legacy `POST /api/user` upsert: a new
  * email creates the canonical user identity (when missing) and a
@@ -710,6 +849,9 @@ export async function createContact(
     schoolId,
     schoolAccountId: account!.id,
     ensureSubscribed: body.subscribedToUpdates,
+    ...(body.subscribedToUpdates
+      ? { consent: adminConsent(MarketingConsentSource.ADMIN_CREATED, ctx.principalId) }
+      : {}),
     reason: "admin_created",
     clock,
   });
@@ -864,6 +1006,10 @@ export async function updateContactMarketing(
     account,
     subscribed: body.subscribed,
     tags: body.tags,
+    ...(typeof body.subscribed === "boolean"
+      ? { consent: adminConsent(MarketingConsentSource.ADMIN_EDIT, ctx.principalId) }
+      : {}),
+    reason: "admin_marketing_updated",
     clock,
     config: options.config,
   });
@@ -882,6 +1028,8 @@ export async function setContactMarketingSubscription(
     account: Pick<typeof schema.schoolAccounts.$inferSelect, "id" | "sendlitContactId">;
     subscribed?: boolean;
     tags?: string[];
+    /** How the `subscribed` choice was made, for the consent history. */
+    consent?: MarketingConsent;
     reason?: string;
     clock: Clock;
     config?: SendLitConfig;
@@ -901,6 +1049,9 @@ export async function setContactMarketingSubscription(
         {
           subscribed: input.subscribed,
           tags: input.tags,
+          ...(typeof input.subscribed === "boolean" && input.consent
+            ? { consent: input.consent }
+            : {}),
         },
         { config: cfg },
       );
@@ -924,6 +1075,7 @@ export async function setContactMarketingSubscription(
     schoolId: input.schoolId,
     schoolAccountId: input.account.id,
     subscribed: input.subscribed,
+    consent: input.consent,
     reason: input.reason,
     clock: input.clock,
   });

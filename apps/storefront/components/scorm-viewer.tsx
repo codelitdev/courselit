@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 import {
   LearnerButton as Button,
   LearnerText2,
@@ -44,6 +45,7 @@ export function ScormViewer({
   lessonId: string;
   launchUrl: string;
 }) {
+  const t = useTranslations("course");
   const [isDataLoaded, setIsDataLoaded] = useState(false);
   const scormState = useRef<ScormState>({ cmi: {} });
   const pendingUpdates = useRef<Map<string, string>>(new Map());
@@ -227,10 +229,10 @@ export function ScormViewer({
 
   return (
     <div className="grid gap-4">
-      <LearnerText2 className="text-muted-foreground">Launch the SCORM learning activity in a separate window.</LearnerText2>
+      <LearnerText2 className="text-muted-foreground">{t("scorm.launchHint")}</LearnerText2>
       <div>
         <Button type="button" onClick={openInPopup} disabled={!isDataLoaded}>
-          Enter SCORM content
+          {t("scorm.enter")}
         </Button>
       </div>
     </div>

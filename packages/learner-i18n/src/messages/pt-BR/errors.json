@@ -1,0 +1,27 @@
+{
+  "generic": "Algo deu errado. Tente novamente.",
+  "network": "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
+  "codes": {
+    "unauthenticated": "Entre para continuar.",
+    "forbidden": "Você não tem acesso a isto.",
+    "not_found": "Não encontrado. Pode ter sido removido.",
+    "conflict": "Algo mudou nesse meio-tempo. Atualize a página e tente novamente.",
+    "validation_failed": "Alguns dados não são válidos. Confira e tente novamente.",
+    "rate_limited": "Muitas tentativas. Aguarde um momento e tente novamente."
+  },
+  "reasons": {
+    "expired": "Isto expirou. Comece de novo.",
+    "already_member": "Você já tem acesso.",
+    "sign_in_method_disabled": "Este método de acesso não está disponível aqui.",
+    "sso_required": "Entre com a conta da sua organização.",
+    "captcha_required": "Conclua a verificação e tente novamente.",
+    "captcha_failed": "A verificação falhou. Tente novamente.",
+    "checkout_in_progress": "Já há um pagamento em andamento. Conclua-o ou tente novamente em alguns minutos.",
+    "checkout_refused": "Não foi possível iniciar este pagamento.",
+    "plan_archived": "Este plano não está mais disponível.",
+    "provider_unavailable": "Os pagamentos estão indisponíveis no momento. Tente mais tarde.",
+    "lesson_locked": "Esta aula ainda não está disponível.",
+    "too_large": "Este arquivo é grande demais.",
+    "upload_not_allowed": "Não é possível enviar este arquivo."
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, type ReactNode, useContext } from "react";
+import { useTranslations } from "use-intl";
 import { LearnerCaption, LearnerLink } from "./themed-page-builder";
 
 const BadgeUrlContext = createContext<string | null>(null);
@@ -24,12 +25,13 @@ export function useCourseLitBadgeUrl(): string | null {
 /** The badge itself: a small themed link, `nofollow`, opening in a new tab. */
 export function CourseLitBadge({ className }: { className?: string }) {
   const url = useCourseLitBadgeUrl();
+  const t = useTranslations("layout");
   if (!url) return null;
   return (
     <div className={`flex justify-center ${className ?? ""}`} data-courselit-badge="">
       <LearnerLink href={url} target="_blank" rel="nofollow noopener noreferrer">
         <LearnerCaption>
-          Powered by <strong>CourseLit</strong>
+          {t.rich("poweredBy", { b: (chunks) => <strong>{chunks}</strong> })}
         </LearnerCaption>
       </LearnerLink>
     </div>
@@ -41,9 +43,10 @@ export const REPORT_ABUSE_URL = "https://courselit.app/docs/policies/report-abus
 
 /** "Report this site", shown on every plan; a school can't turn it off (S12). */
 export function ReportSiteLink() {
+  const t = useTranslations("layout");
   return (
     <LearnerLink href={REPORT_ABUSE_URL} target="_blank" rel="nofollow noopener noreferrer">
-      <LearnerCaption>Report this site</LearnerCaption>
+      <LearnerCaption>{t("reportSite")}</LearnerCaption>
     </LearnerLink>
   );
 }

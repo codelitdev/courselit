@@ -249,6 +249,7 @@ export const OPERATION_POLICIES = {
   // Contacts admin
   listContacts: schoolOp(["contacts:read"]),
   getContact: schoolOp(["contacts:read"]),
+  listContactConsent: schoolOp(["contacts:read"]),
   createContact: schoolOp(["contacts:write"]),
   updateContact: schoolOp(["contacts:write"]),
   updateContactMarketing: schoolOp(["contacts:write"]),

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 import { CourseSpaceDiscussion } from "@/components/course-space-discussion";
 import {
   type CourseViewerProduct,
@@ -72,6 +73,8 @@ export function CourseViewerShell({
   currentLessonId?: string;
   children: ReactNode;
 }) {
+  const t = useTranslations("course");
+  const tLayout = useTranslations("layout");
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -134,9 +137,9 @@ export function CourseViewerShell({
       <SidebarInset>
         <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b px-4">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <SidebarTrigger className="-ml-1 shrink-0" />
+            <SidebarTrigger className="-ml-1 shrink-0" label={tLayout("toggleSidebar")} />
             <nav
-              aria-label="Course breadcrumb"
+              aria-label={t("shell.breadcrumb")}
               className="flex min-w-0 items-center gap-2"
             >
               <LearnerLink
@@ -144,7 +147,7 @@ export function CourseViewerShell({
                 className="min-w-0 max-w-[min(14rem,30vw)] truncate font-medium text-muted-foreground hover:text-foreground"
                 title={product.title}
               >
-                {truncate(product.title, 20) || "Course"}
+                {truncate(product.title, 20) || t("shell.course")}
               </LearnerLink>
               {currentLesson ? (
                 <>
@@ -157,7 +160,7 @@ export function CourseViewerShell({
                     className="min-w-0 max-w-[min(20rem,40vw)] truncate font-medium"
                     title={currentLesson.title}
                   >
-                    {truncate(currentLesson.title, 30) || "Lesson"}
+                    {truncate(currentLesson.title, 30) || t("shell.lesson")}
                   </LearnerText2>
                 </>
               ) : null}
@@ -165,7 +168,7 @@ export function CourseViewerShell({
           </div>
           <div className="flex items-center gap-2">
             {previewToken ? (
-              <LearnerBadge variant="secondary">Preview</LearnerBadge>
+              <LearnerBadge variant="secondary">{t("shell.preview")}</LearnerBadge>
             ) : null}
             <ThemeModeSwitcher
               resolved={mounted ? mode : "light"}
@@ -176,22 +179,22 @@ export function CourseViewerShell({
             />
             {canUseDiscussions ? (
               <Button
-                aria-label="Open discussions"
+                aria-label={t("shell.openDiscussions")}
                 variant={discussionOpen ? "secondary" : "ghost"}
                 size="sm"
                 onClick={() => setDiscussionOpen(!discussionOpen)}
               >
                 <MessageSquare className="size-4" />
                 <LearnerText2 component="span" className="hidden sm:inline">
-                  Discussions
+                  {t("shell.discussions")}
                 </LearnerText2>
               </Button>
             ) : null}
-            <Button asChild aria-label="Exit course" variant="ghost" size="sm">
+            <Button asChild aria-label={t("shell.exitCourse")} variant="ghost" size="sm">
               <Link href={exitHref}>
                 <LogOut className="size-4" />
                 <LearnerText2 component="span" className="hidden sm:inline">
-                  Exit
+                  {t("shell.exit")}
                 </LearnerText2>
               </Link>
             </Button>
@@ -226,14 +229,14 @@ export function CourseViewerShell({
                     variant="ghost"
                     size="sm"
                     className="-ml-2"
-                    aria-label="Back to discussion space"
+                    aria-label={t("shell.backToDiscussionSpace")}
                     onClick={() => setDiscussionPostId(null)}
                   >
                     <ArrowLeft className="size-4" />
-                    Back to discussion space
+                    {t("shell.backToDiscussionSpace")}
                   </Button>
                 ) : (
-                  <LearnerText2 className="font-semibold">Discussion space</LearnerText2>
+                  <LearnerText2 className="font-semibold">{t("shell.discussionSpace")}</LearnerText2>
                 )}
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">

@@ -118,6 +118,7 @@ import {
   upsertProductCertificateTemplateBodySchema,
   verifySchoolHostBodySchema,
 } from "@courselit/api-contract";
+import { resolveLearnerLocale } from "@courselit/learner-i18n/locales";
 import { lessonContentFormat } from "@courselit/lesson-content";
 import { and, eq, isNull } from "drizzle-orm";
 import { getSchoolOverview } from "./activities.js";
@@ -221,6 +222,7 @@ import {
   renameContactTag,
   filterPreviewContacts,
   getContact,
+  listContactConsent,
   getContactSegment,
   getContactSegmentMembers,
   listContacts,
@@ -391,6 +393,7 @@ import {
   updateSchoolPaymentSettings,
 } from "./schools.js";
 import { CLIENT_IP_HEADER } from "./auth/api-key-throttle.js";
+import { MarketingConsentSource, personConsent } from "./marketing-consent.js";
 import { legacySubdomainsAmong } from "./legacy-schools.js";
 import { startLearnerSsoSignIn } from "./learner-sso-sign-in.js";
 import { usableLearnerMethods } from "./login-methods.js";
@@ -463,7 +466,11 @@ import { schoolHasFeature, schoolPlanFeatureList } from "./plan-features.js";
 import { listAuditEvents } from "./audit-log.js";
 import { lessonBlockAvailability } from "./lesson-pages.js";
 import { lessonType, scormPlanError } from "./scorm-plan.js";
-import { learnerMayUploadCommunityMedia, maxUploadBytes, storageGate } from "./storage.js";
+import {
+  learnerMayUploadCommunityMedia,
+  maxUploadBytes,
+  storageGate,
+} from "./storage.js";
 import { schoolUsage } from "./usage.js";
 import { type InviteKind, inviteLimitError, recordInvite } from "./invite-limits.js";
 import {
@@ -840,7 +847,10 @@ export async function dispatch(
       return {
         status: 200,
         headers: {
-          "Set-Cookie": learnerSessionCookieHeader(consumed.value.sessionToken, secureLearnerCookies),
+          "Set-Cookie": learnerSessionCookieHeader(
+            consumed.value.sessionToken,
+            secureLearnerCookies,
+          ),
         },
         body: consumed.value.dto,
       };
@@ -870,7 +880,9 @@ export async function dispatch(
           : null;
       const ok = (body: unknown, status = 200): DispatchResponse => ({ status, body });
       const respond = <T>(
-        result: { ok: true; value: T } | { ok: false; error: ReturnType<typeof createPlatformError> },
+        result:
+          | { ok: true; value: T }
+          | { ok: false; error: ReturnType<typeof createPlatformError> },
         map: (value: T) => unknown = (value) => value,
         status = 200,
       ): DispatchResponse =>
@@ -944,6 +956,7 @@ export async function dispatch(
               verifiedCustomHost?.hostname ?? defaultStorefrontHost(school.subdomain),
             ),
             hasPublishedOffers: Boolean(publishedProduct || liveCommunity),
+            locale: resolveLearnerLocale(school.locale),
             hideFromSearch: school.hideFromSearch,
             blockAiTraining: school.blockAiTraining,
           });
@@ -956,7 +969,12 @@ export async function dispatch(
           if (slug.length > 200) {
             return errorResponse(createPlatformError("validation_failed"));
           }
-          const page = await getPublishedWebsitePage(deps.db, school.id, slug, deps.clock);
+          const page = await getPublishedWebsitePage(
+            deps.db,
+            school.id,
+            slug,
+            deps.clock,
+          );
           return page ? ok(page) : errorResponse(createPlatformError("not_found"));
         }
         if (route === "/site/blogs") {
@@ -1006,9 +1024,8 @@ export async function dispatch(
           );
         }
         if (
-          (routeMatch = /^\/products\/([^/]+)\/lessons\/([^/]+)\/media(?:\/([^/]+))?$/.exec(
-            route,
-          ))
+          (routeMatch =
+            /^\/products\/([^/]+)\/lessons\/([^/]+)\/media(?:\/([^/]+))?$/.exec(route))
         ) {
           const result = await getLearnerLessonMedia(
             deps.db,
@@ -1057,7 +1074,11 @@ export async function dispatch(
         if (route === "/login-methods") {
           // What the school's sign-in policy allows right now, including SSO
           // when the school has an active connection and the plan for it.
-          const usable = await usableLearnerMethods(deps.db, deps.billing.billing, school);
+          const usable = await usableLearnerMethods(
+            deps.db,
+            deps.billing.billing,
+            school,
+          );
           return ok({
             schoolId: school.publicId,
             loginMethods: usable.methods,
@@ -1109,6 +1130,11 @@ export async function dispatch(
               productPublicId: parsed.data.productId,
               email: parsed.data.email,
               requestId: requestIdFrom(request, deps),
+              consent: personConsent(
+                MarketingConsentSource.LEAD_MAGNET,
+                request.headers,
+                parsed.data.consentWording,
+              ),
             },
             deps.clock,
           );
@@ -1128,6 +1154,11 @@ export async function dispatch(
             schoolId: school.id,
             email: parsed.data.email,
             name: parsed.data.name,
+            consent: personConsent(
+              MarketingConsentSource.NEWSLETTER_SIGNUP,
+              request.headers,
+              parsed.data.consentWording,
+            ),
             clock: deps.clock,
           });
           return respond(result, (value) => ({
@@ -1206,7 +1237,12 @@ export async function dispatch(
       return {
         status: 200,
         body: { ...result.value.dto, needsName: result.value.needsName },
-        headers: { "Set-Cookie": learnerSessionCookieHeader(result.value.token, secureLearnerCookies) },
+        headers: {
+          "Set-Cookie": learnerSessionCookieHeader(
+            result.value.token,
+            secureLearnerCookies,
+          ),
+        },
       };
     }
     if (request.method === "POST" && path === "/v1/learner/auth/google") {
@@ -1227,7 +1263,9 @@ export async function dispatch(
         },
         deps.clock,
       );
-      return result.ok ? { status: 200, body: result.value } : errorResponse(result.error);
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
     }
     if (request.method === "POST" && path === "/v1/learner/auth/sso") {
       const parsed = learnerStartSsoBodySchema.safeParse(request.body ?? {});
@@ -1250,7 +1288,9 @@ export async function dispatch(
         },
         deps.clock,
       );
-      return result.ok ? { status: 200, body: result.value } : errorResponse(result.error);
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
     }
     if (request.method === "POST" && path === "/v1/learner/auth/sign-out") {
       if (learnerAuth.kind === "authenticated") {
@@ -1259,7 +1299,9 @@ export async function dispatch(
       return {
         status: 204,
         body: undefined,
-        headers: { "Set-Cookie": clearLearnerSessionCookieHeader(secureLearnerCookies) },
+        headers: {
+          "Set-Cookie": clearLearnerSessionCookieHeader(secureLearnerCookies),
+        },
       };
     }
     if (path.startsWith("/v1/learner/")) {
@@ -1462,10 +1504,22 @@ export async function dispatch(
         if (!parsed.success) {
           return errorResponse(createPlatformError("validation_failed"));
         }
+        const { emailUpdatesWording, ...changes } = parsed.data;
         const result = await updateLearnerProfile(
           deps.db,
           learnerAuth.value,
-          parsed.data,
+          {
+            ...changes,
+            ...(changes.emailUpdatesEnabled !== undefined
+              ? {
+                  emailUpdatesConsent: personConsent(
+                    MarketingConsentSource.LEARNER_PROFILE,
+                    request.headers,
+                    emailUpdatesWording,
+                  ),
+                }
+              : {}),
+          },
           deps.clock,
           requestId,
           deps.sendLit,
@@ -2644,7 +2698,9 @@ export async function dispatch(
     const staffNotificationPreferenceMatch =
       /^\/v1\/notification-preferences\/([^/]+)$/.exec(path);
     if (request.method === "PATCH" && staffNotificationPreferenceMatch) {
-      const parsed = updateNotificationPreferenceBodySchema.safeParse(request.body ?? {});
+      const parsed = updateNotificationPreferenceBodySchema.safeParse(
+        request.body ?? {},
+      );
       if (!parsed.success) {
         return errorResponse(createPlatformError("validation_failed"));
       }
@@ -2825,8 +2881,9 @@ export async function dispatch(
       };
     }
 
-    const websiteThemeMatch =
-      /^\/v1\/school\/website\/branding\/themes\/([^/]+)$/.exec(path);
+    const websiteThemeMatch = /^\/v1\/school\/website\/branding\/themes\/([^/]+)$/.exec(
+      path,
+    );
     if (request.method === "PATCH" && websiteThemeMatch) {
       if (!context.permissions.has("storefront:write")) {
         return errorResponse(createPlatformError("forbidden"));
@@ -2842,7 +2899,9 @@ export async function dispatch(
         parsed.data,
         deps.clock,
       );
-      return result.ok ? { status: 200, body: result.value } : errorResponse(result.error);
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
     }
 
     const websitePageMatch = /^\/v1\/school\/website\/pages\/([^/]+)$/.exec(path);
@@ -2883,8 +2942,15 @@ export async function dispatch(
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
       }
-      const result = await getWebsitePage(deps.db, context.tenantId!, pageId, deps.clock);
-      return result.ok ? { status: 200, body: result.value } : errorResponse(result.error);
+      const result = await getWebsitePage(
+        deps.db,
+        context.tenantId!,
+        pageId,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
     }
     const discardWebsitePageMatch =
       /^\/v1\/school\/website\/pages\/([^/]+)\/discard-draft$/.exec(path);
@@ -2898,7 +2964,9 @@ export async function dispatch(
         decodeURIComponent(discardWebsitePageMatch[1]!),
         deps.clock,
       );
-      return result.ok ? { status: 200, body: result.value } : errorResponse(result.error);
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
     }
     const websiteBlogMatch = /^\/v1\/school\/website\/blogs\/([^/]+)$/.exec(path);
     if (request.method === "DELETE" && websiteBlogMatch) {
@@ -2939,7 +3007,9 @@ export async function dispatch(
           : errorResponse(result.error);
       }
       const result = await getBlogPost(deps.db, context.tenantId!, blogId);
-      return result.ok ? { status: 200, body: result.value } : errorResponse(result.error);
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
     }
     const unpublishWebsiteBlogMatch =
       /^\/v1\/school\/website\/blogs\/([^/]+)\/unpublish$/.exec(path);
@@ -2953,7 +3023,9 @@ export async function dispatch(
         decodeURIComponent(unpublishWebsiteBlogMatch[1]!),
         deps.clock,
       );
-      return result.ok ? { status: 200, body: result.value } : errorResponse(result.error);
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
     }
     const discardWebsiteBlogMatch =
       /^\/v1\/school\/website\/blogs\/([^/]+)\/discard-draft$/.exec(path);
@@ -2967,7 +3039,9 @@ export async function dispatch(
         decodeURIComponent(discardWebsiteBlogMatch[1]!),
         deps.clock,
       );
-      return result.ok ? { status: 200, body: result.value } : errorResponse(result.error);
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
     }
     const publishWebsitePageMatch =
       /^\/v1\/school\/website\/pages\/([^/]+)\/publish$/.exec(path);
@@ -2988,7 +3062,9 @@ export async function dispatch(
           schoolId: school.value.publicId,
         });
       }
-      return result.ok ? { status: 200, body: result.value } : errorResponse(result.error);
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
     }
     const publishWebsiteBlogMatch =
       /^\/v1\/school\/website\/blogs\/([^/]+)\/publish$/.exec(path);
@@ -3002,7 +3078,9 @@ export async function dispatch(
         decodeURIComponent(publishWebsiteBlogMatch[1]!),
         deps.clock,
       );
-      return result.ok ? { status: 200, body: result.value } : errorResponse(result.error);
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
     }
     if (request.method === "PATCH" && updateSchoolMatch) {
       if (!context.permissions.has("school:write")) {
@@ -3037,6 +3115,7 @@ export async function dispatch(
         {
           schoolId: context.tenantId!,
           actorId: context.principalId,
+          locale: parsed.data.locale,
           currency: parsed.data.currency,
           hideCourseLitBranding: parsed.data.hideCourseLitBranding,
           hideFromSearch: parsed.data.hideFromSearch,
@@ -4060,7 +4139,9 @@ export async function dispatch(
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
     }
-    const productReportsMatch = /^\/v1\/products\/([^/]+)\/discussion-reports$/.exec(path);
+    const productReportsMatch = /^\/v1\/products\/([^/]+)\/discussion-reports$/.exec(
+      path,
+    );
     if (productReportsMatch && request.method === "GET") {
       const parsed = communityStatusQuerySchema.safeParse({
         cursor: query.get("cursor") ?? undefined,
@@ -4316,6 +4397,28 @@ export async function dispatch(
         : errorResponse(result.error);
     }
 
+    const contactConsentMatch = /^\/v1\/contacts\/([^/]+)\/consent$/.exec(path);
+    if (request.method === "GET" && contactConsentMatch) {
+      if (!context.permissions.has("contacts:read")) {
+        return errorResponse(createPlatformError("forbidden"));
+      }
+      const result = await listContactConsent(
+        deps.db,
+        {
+          schoolId: context.tenantId,
+          publicSchoolId: school.value.publicId,
+          principalId: context.principalId,
+          requestId: context.requestId,
+          permissions: context.permissions,
+        },
+        decodeURIComponent(contactConsentMatch[1]!),
+        { config: deps.sendLit },
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+
     const contactExportMatch = /^\/v1\/contacts\/([^/]+)\/data-export$/.exec(path);
     if (request.method === "POST" && contactExportMatch) {
       if (!context.permissions.has("contacts:export")) {
@@ -4552,19 +4655,20 @@ export async function dispatch(
         return errorResponse(createPlatformError("forbidden"));
       }
       const result = await listContactTags(deps.db, {
-            schoolId: context.tenantId,
-            publicSchoolId: school.value.publicId,
-            principalId: context.principalId,
-            requestId: context.requestId,
-            permissions: context.permissions,
-          });
+        schoolId: context.tenantId,
+        publicSchoolId: school.value.publicId,
+        principalId: context.principalId,
+        requestId: context.requestId,
+        permissions: context.permissions,
+      });
       return result.ok
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
     }
 
-    const contactTagReferencesMatch =
-      /^\/v1\/contact-tags\/([^/]+)\/references$/.exec(path);
+    const contactTagReferencesMatch = /^\/v1\/contact-tags\/([^/]+)\/references$/.exec(
+      path,
+    );
     if (request.method === "GET" && contactTagReferencesMatch) {
       if (!context.permissions.has("contacts:read")) {
         return errorResponse(createPlatformError("forbidden"));
@@ -4572,12 +4676,12 @@ export async function dispatch(
       const result = await getContactTagReferences(
         deps.db,
         {
-            schoolId: context.tenantId,
-            publicSchoolId: school.value.publicId,
-            principalId: context.principalId,
-            requestId: context.requestId,
-            permissions: context.permissions,
-          },
+          schoolId: context.tenantId,
+          publicSchoolId: school.value.publicId,
+          principalId: context.principalId,
+          requestId: context.requestId,
+          permissions: context.permissions,
+        },
         decodeURIComponent(contactTagReferencesMatch[1]!),
       );
       return result.ok
@@ -5566,8 +5670,12 @@ export async function dispatch(
         deps.db,
         context,
         {
-          productPublicId: decodeURIComponent(productCustomerSubscriptionCancelMatch[1]!),
-          customerPublicId: decodeURIComponent(productCustomerSubscriptionCancelMatch[2]!),
+          productPublicId: decodeURIComponent(
+            productCustomerSubscriptionCancelMatch[1]!,
+          ),
+          customerPublicId: decodeURIComponent(
+            productCustomerSubscriptionCancelMatch[2]!,
+          ),
         },
         deps.clock,
         deps.paymentProvider,
@@ -5709,7 +5817,11 @@ export async function dispatch(
     }
     const lessonMatch = /^\/v1\/lessons\/([^/]+)$/.exec(path);
     if (request.method === "GET" && lessonMatch) {
-      const result = await getLesson(deps.db, context, decodeURIComponent(lessonMatch[1]!));
+      const result = await getLesson(
+        deps.db,
+        context,
+        decodeURIComponent(lessonMatch[1]!),
+      );
       return result.ok
         ? { status: 200, body: result.value }
         : errorResponse(result.error);

@@ -6,6 +6,8 @@
 
 import {
   type AddSequenceEmailInput,
+  type ConsentEvent,
+  type ConsentInput,
   type Contact,
   type CreateContactInput,
   type ContactDelivery,
@@ -105,6 +107,10 @@ export type SendLitProvisionTeamResult = ProvisionTeamResponse;
 export type SendLitContact = Contact;
 export type SendLitContactDelivery = ContactDelivery;
 export type SendLitContactEvent = ContactEvent;
+/** How a person opted in or out, sent with a subscription change. */
+export type SendLitConsentInput = ConsentInput;
+/** One entry of a contact's consent history in the mailing service. */
+export type SendLitConsentEvent = ConsentEvent;
 export type SendLitSegmentFilter = CreateSegmentInput["filter"];
 export type SendLitFilterCondition = SendLitSegmentFilter["filters"][number];
 export type SendLitSegment = Segment;
@@ -362,6 +368,15 @@ export async function listSendLitContactEvents(
   options: SendLitClientOptions = {},
 ): Promise<{ items: SendLitContactEvent[]; total?: number }> {
   return team(teamApiKey, options, (s) => s.contacts.events(contactId, query));
+}
+
+/** A contact's consent history (opt-ins, opt-outs, suppressions), newest first. */
+export async function listSendLitContactConsent(
+  teamApiKey: string,
+  contactId: string,
+  options: SendLitClientOptions = {},
+): Promise<SendLitConsentEvent[]> {
+  return team(teamApiKey, options, (s) => s.contacts.consent(contactId));
 }
 
 export async function deleteSendLitContact(

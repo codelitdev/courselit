@@ -1,9 +1,13 @@
+import { type BlocksText, englishBlocksText } from "../../i18n";
 import type { CourseLitHomeOffer } from "../shared/types";
 
-export function homeCtaLabel(offer: CourseLitHomeOffer): string {
+export function homeCtaLabel(
+  offer: CourseLitHomeOffer,
+  { t }: BlocksText = englishBlocksText(),
+): string {
   return offer.kind === "community"
-    ? "Join the community"
+    ? t("joinTheCommunity")
     : offer.kind === "download"
-      ? "Get the download"
-      : "Start learning";
+      ? t("getTheDownload")
+      : t("startLearning");
 }

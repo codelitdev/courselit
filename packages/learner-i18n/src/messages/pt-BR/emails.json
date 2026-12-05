@@ -1,0 +1,61 @@
+{
+  "poweredBy": "Desenvolvido com <link>CourseLit</link>",
+  "poweredByText": "Desenvolvido com CourseLit: {url}",
+  "signIn": {
+    "subject": "Entre em {school}",
+    "body": "Digite este código para entrar em {school}:",
+    "footer": "O código expira em {minutes, plural, one {# minuto} other {# minutos}}. Se você não o solicitou, pode ignorar este e-mail."
+  },
+  "notification": {
+    "button": "Ver notificação",
+    "footer": "Você está recebendo este e-mail por causa das suas configurações de notificação.",
+    "manage": "Gerenciar e-mails de notificação"
+  },
+  "accessGranted": {
+    "subject": "Convite para {product}",
+    "body": "Agora você tem acesso a {product}.",
+    "button": "Entre para começar"
+  },
+  "leadMagnet": {
+    "subject": "Obrigado por se inscrever em {product}",
+    "body": "Obrigado por se inscrever em {product}.",
+    "signInHint": "Entre com este endereço de e-mail para acessar quando quiser.",
+    "download": "Baixar agora",
+    "start": "Começar a aprender"
+  },
+  "communityInvite": {
+    "subject": "Convite para {community}",
+    "body": "Você recebeu um convite para participar de {community}.",
+    "signInHint": "Entre com este endereço de e-mail para conhecer os outros membros.",
+    "button": "Ir para a comunidade"
+  },
+  "receipt": {
+    "subjectRenewal": "Pagamento recebido por {item}",
+    "subjectFree": "Tudo certo: {item}",
+    "subjectPaid": "Seu recibo de {item}",
+    "renewalBody": "Recebemos seu pagamento por {item}. Obrigado!",
+    "freeBody": "Agora você tem acesso a {item}.",
+    "paidBody": "Obrigado pela sua compra em {school}. Agora você tem acesso a {item}.",
+    "item": "Item: {item} ({plan})",
+    "amount": "Valor: {amount}",
+    "date": "Data: {date}",
+    "orderNumber": "Número do pedido: {order}",
+    "free": "Grátis",
+    "viewPurchases": "Ver suas compras",
+    "openItem": "Abrir {item}",
+    "goToCommunity": "Ir para a comunidade",
+    "footer": "Suas compras e recibos ficam sempre na sua conta."
+  },
+  "learnerNotifications": {
+    "newSpacePostTitle": "Nova publicação em um espaço",
+    "newSpacePostBody": "Alguém publicou em “{space}”.",
+    "membershipApprovedTitle": "Participação na comunidade aprovada",
+    "membershipApprovedBody": "Seu pedido para participar da comunidade foi aprovado.",
+    "newCommentTitle": "Novo comentário",
+    "newCommentBody": "Alguém comentou em “{post}”.",
+    "newReplyTitle": "Nova resposta",
+    "newReplyBody": "Alguém respondeu a “{post}”.",
+    "newReactionTitle": "Nova reação",
+    "newReactionBody": "{kind, select, post {Alguém reagiu à sua publicação na comunidade.} reply {Alguém reagiu à sua resposta na comunidade.} other {Alguém reagiu ao seu comentário na comunidade.}}"
+  }
+}

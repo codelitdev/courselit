@@ -10,6 +10,7 @@ import {
   Text2,
 } from "@frontlit/page-builder/primitives";
 import Link from "next/link";
+import { useFormatter, useTranslations } from "use-intl";
 import { ImagePlaceholder } from "@/components/image-placeholder";
 import {
   LearnerAvatar,
@@ -35,10 +36,12 @@ export function PublicBlogFeed({
 }) {
   const theme = useSchoolThemeStyle();
   const { title: schoolTitle } = useSchoolBrand();
+  const t = useTranslations("catalog.blog");
+  const format = useFormatter();
   return (
     <div className="flex flex-col gap-10">
       <header className="flex flex-col gap-4">
-        <Header1 theme={theme}>{siteTitle ? `${siteTitle} Blog` : "Blog"}</Header1>
+        <Header1 theme={theme}>{siteTitle ? t("titleWithSite", { siteTitle }) : t("title")}</Header1>
         {siteSubtitle ? (
           <Subheader1 theme={theme} component="span">
             {siteSubtitle}
@@ -46,7 +49,7 @@ export function PublicBlogFeed({
         ) : null}
       </header>
       {items.length === 0 ? (
-        <Text2 theme={theme}>No articles published yet.</Text2>
+        <Text2 theme={theme}>{t("empty")}</Text2>
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {items.map((post) => (
@@ -75,7 +78,7 @@ export function PublicBlogFeed({
                       {post.author?.imageUrl ? (
                         <LearnerAvatarImage
                           src={post.author.imageUrl}
-                          alt={post.author.name || "Author"}
+                          alt={post.author.name || t("authorFallback")}
                         />
                       ) : (
                         <LearnerAvatarFallback>
@@ -90,7 +93,7 @@ export function PublicBlogFeed({
                   {post.publishedAt ? (
                     <Caption theme={theme}>
                       <time dateTime={post.publishedAt}>
-                        {new Date(post.publishedAt).toLocaleDateString(undefined, {
+                        {format.dateTime(new Date(post.publishedAt), {
                           year: "numeric",
                           month: "long",
                           day: "numeric",

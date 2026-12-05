@@ -1,0 +1,199 @@
+{
+  "headerCommunity": "Community",
+  "headerSpace": "Bereich",
+  "headerDiscussion": "Diskussion",
+  "editedNote": {
+    "label": "Bearbeitet",
+    "title": "Bearbeitet am {when}"
+  },
+  "accessNote": {
+    "membership": "Auch in einer Mitgliedschaft bei {community} enthalten.",
+    "plans": "{count, plural, one {Auch in {community} mit dem Plan {plans} enthalten.} other {Auch in {community} mit den Plänen {plans} enthalten.}}"
+  },
+  "loading": {
+    "discussion": "Diskussion wird geladen…",
+    "community": "Community wird geladen…",
+    "discussions": "Diskussionen werden geladen…"
+  },
+  "postPage": {
+    "unavailableTitle": "Diese Diskussion ist nicht verfügbar",
+    "unavailableBody": "Sie wurde vielleicht entfernt oder befindet sich in einem Bereich, auf den du keinen Zugriff hast.",
+    "failedTitle": "Wir konnten diese Diskussion nicht laden",
+    "failedBody": "Prüfe deine Verbindung und versuche es erneut.",
+    "tryAgain": "Erneut versuchen",
+    "backToDashboard": "Zurück zum Dashboard"
+  },
+  "errors": {
+    "loadCommunity": "Die Community konnte nicht geladen werden.",
+    "loadDiscussions": "Die Diskussionen konnten nicht geladen werden.",
+    "loadDiscussion": "Die Diskussion konnte nicht geladen werden.",
+    "loadMorePosts": "Weitere Beiträge konnten nicht geladen werden.",
+    "loadComments": "Die Kommentare konnten nicht geladen werden.",
+    "join": "Du konntest der Community nicht beitreten.",
+    "publishPost": "Dein Beitrag konnte nicht veröffentlicht werden.",
+    "addComment": "Dein Kommentar konnte nicht hinzugefügt werden.",
+    "reactPost": "Die Reaktion auf diesen Beitrag hat nicht geklappt.",
+    "reactComment": "Die Reaktion auf diesen Kommentar hat nicht geklappt.",
+    "updateNotifications": "Die Benachrichtigungen konnten nicht aktualisiert werden.",
+    "report": "Der Inhalt konnte nicht gemeldet werden.",
+    "deletePost": "Der Beitrag konnte nicht gelöscht werden.",
+    "deleteComment": "Der Kommentar konnte nicht gelöscht werden.",
+    "updatePost": "Der Beitrag konnte nicht aktualisiert werden.",
+    "updateComment": "Der Kommentar konnte nicht aktualisiert werden.",
+    "pinPost": "Der Beitrag konnte nicht angeheftet werden."
+  },
+  "toasts": {
+    "membershipRequested": "Deine Anfrage zur Mitgliedschaft in der Community wurde gesendet.",
+    "membershipProcessing": "Deine Mitgliedschaft in der Community wird bearbeitet.",
+    "postPublished": "Beitrag veröffentlicht.",
+    "reported": "Danke. Der Inhalt wurde zur Prüfung gesendet."
+  },
+  "join": {
+    "title": "Dieser Community beitreten",
+    "pendingTitle": "Anfrage ausstehend",
+    "pendingBody": "Ein Administrator muss deine Mitgliedschaft bestätigen, bevor du mitmachen kannst.",
+    "defaultBody": "Tritt bei, um Beiträge zu schreiben, zu kommentieren und der Unterhaltung zu folgen.",
+    "joining": "Beitritt läuft…",
+    "joinCommunity": "Community beitreten",
+    "continueToPayment": "Weiter zur Zahlung",
+    "noPlans": "Derzeit sind keine Community-Pläne verfügbar.",
+    "reasonDescription": "Erzähl der Community-Leitung, warum du beitreten möchtest.",
+    "reasonPlaceholder": "Grund für den Beitritt",
+    "submit": "Senden"
+  },
+  "media": {
+    "attachedMedia": "Angehängte Medien",
+    "openVideo": "Video öffnen",
+    "remove": "Entfernen",
+    "removeFile": "{fileName} entfernen",
+    "attachTitle": "Medien anhängen",
+    "attachToComment": "Füge deinem Kommentar ein Bild, ein Video oder ein PDF hinzu.",
+    "attachToDiscussion": "Füge deiner Diskussion ein Bild, ein Video oder ein PDF hinzu.",
+    "attach": "Anhängen",
+    "uploadFile": "Datei hochladen",
+    "uploadDescription": "Füge ein Bild, ein Video oder ein PDF von deinem Gerät oder aus deinen Medien hinzu.",
+    "uploadTooltip": "Bild, Video oder PDF hochladen",
+    "selectImage": "Bild auswählen",
+    "imageTypesOnly": "Es können nur JPEG-, PNG-, GIF- oder WebP-Bilder eingefügt werden.",
+    "selectFirst": "Wähle ein Element aus der Mediathek aus oder lade die Datei zuerst hoch.",
+    "discussionLimit": "{max, plural, one {Eine Diskussion kann bis zu # Anhang enthalten.} other {Eine Diskussion kann bis zu # Anhänge enthalten.}}",
+    "commentLimit": "{max, plural, one {Ein Kommentar kann bis zu # Anhang enthalten.} other {Ein Kommentar kann bis zu # Anhänge enthalten.}}",
+    "authorizeFailed": "Dieser Upload konnte nicht freigegeben werden.",
+    "registerFailed": "Die hochgeladene Datei konnte nicht gespeichert werden.",
+    "loadFailed": "Deine Medien konnten nicht geladen werden.",
+    "attachments": "Anhänge"
+  },
+  "reactions": {
+    "summary": "{count, plural, one {# Reaktion} other {# Reaktionen}}",
+    "replyToPost": "Auf Beitrag antworten"
+  },
+  "actions": {
+    "menu": "Beitragsaktionen",
+    "report": "Melden",
+    "pin": "Beitrag anheften",
+    "unpin": "Beitrag lösen",
+    "edit": "Bearbeiten",
+    "delete": "Löschen"
+  },
+  "feed": {
+    "writeSomething": "Schreib etwas…",
+    "selectCategory": "Kategorie auswählen",
+    "categories": "Diskussionskategorien",
+    "allCategories": "Alle",
+    "fewerCategories": "Weniger",
+    "moreCategories": "Mehr…",
+    "welcomeBanner": "Willkommensbanner",
+    "discussionsLabel": "Community-Diskussionen",
+    "discussions": "Diskussionen",
+    "postCount": "{count, plural, one {# Beitrag} other {# Beiträge}}",
+    "noLongerAvailable": "Diese Diskussion ist nicht mehr verfügbar.",
+    "empty": "Noch keine Diskussionen.",
+    "admin": "Admin",
+    "member": "Community-Mitglied",
+    "pinned": "Angeheftet",
+    "editTitle": "Beitragstitel bearbeiten",
+    "editPlaceholder": "Teile etwas mit der Community…",
+    "addYoutubeVideo": "YouTube-Video hinzufügen",
+    "addGif": "GIF hinzufügen",
+    "following": "Abonniert",
+    "follow": "Abonnieren",
+    "deleted": "Gelöscht",
+    "saving": "Wird gespeichert…",
+    "loadMoreComments": "Weitere Kommentare laden",
+    "pages": "Diskussionsseiten",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "loadMorePosts": "Weitere Beiträge laden",
+    "pageTotal": "von {total}"
+  },
+  "comments": {
+    "replyPlaceholder": "Schreib eine Antwort…",
+    "commentPlaceholder": "Schreib einen Kommentar…",
+    "reply": "Antworten",
+    "comment": "Kommentieren"
+  },
+  "deleteDialog": {
+    "title": "{kind, select, comment {Kommentar löschen} other {Beitrag löschen}}",
+    "description": "Das kann nicht rückgängig gemacht werden. Der Inhalt und seine Medien werden aus dem Feed entfernt.",
+    "confirm": "Löschen"
+  },
+  "reportDialog": {
+    "title": "Inhalt melden",
+    "description": "Erkläre der Community-Moderation, warum dieser Inhalt geprüft werden sollte.",
+    "placeholder": "Grund für die Meldung",
+    "label": "Grund für die Meldung",
+    "submit": "Meldung senden"
+  },
+  "membership": {
+    "pending": "Deine Anfrage, {community} beizutreten, wartet auf Bestätigung. Wir geben dir Bescheid.",
+    "left": "Du hast {community} verlassen.",
+    "leftWithBilling": "Du hast {community} verlassen. Deine Abrechnung wurde gekündigt.",
+    "leaveFailed": "{community} konnte nicht verlassen werden. Deine Mitgliedschaft und Abrechnung bleiben unverändert. Versuche es erneut oder wende dich an die Schule, wenn das weiter passiert.",
+    "moderator": "Moderation",
+    "options": "Optionen für {community}",
+    "leave": "Community verlassen",
+    "confirmTitle": "{community} verlassen?",
+    "loseAccess": "Du verlierst sofort den Zugriff auf {community}, einschließlich der Bereiche, Diskussionen und aller Produkte, die in deiner Mitgliedschaft enthalten sind.",
+    "loseAccessSubscription": "Du verlierst sofort den Zugriff auf {community}, einschließlich der Bereiche, Diskussionen und aller Produkte, die in deiner Mitgliedschaft enthalten sind. Dein Abo wird gekündigt und dir wird nichts mehr berechnet. Der Zugriff endet jetzt, nicht erst am Ende deines aktuellen Abrechnungszeitraums.",
+    "loseAccessInstallments": "Du verlierst sofort den Zugriff auf {community}, einschließlich der Bereiche, Diskussionen und aller Produkte, die in deiner Mitgliedschaft enthalten sind. Deine restlichen Raten werden storniert und dir wird nichts mehr berechnet. Der Zugriff endet jetzt, nicht erst am Ende deines aktuellen Abrechnungszeitraums.",
+    "stay": "Bleiben",
+    "leaveAndCancelBilling": "Verlassen und Abrechnung kündigen"
+  },
+  "gifs": {
+    "loadFailed": "GIFs können gerade nicht geladen werden.",
+    "search": "GIFs suchen",
+    "loading": "GIFs werden geladen…",
+    "empty": "Keine GIFs gefunden.",
+    "results": "GIF-Ergebnisse",
+    "addNamed": "GIF hinzufügen: {title}",
+    "poweredBy": "Bereitgestellt von GIPHY",
+    "limit": "{max, plural, one {Ein Beitrag kann bis zu # GIF enthalten.} other {Ein Beitrag kann bis zu # GIFs enthalten.}}",
+    "tooltip": "GIF hinzufügen",
+    "add": "GIF hinzufügen",
+    "list": "GIFs",
+    "alt": "GIF",
+    "remove": "GIF entfernen"
+  },
+  "youtube": {
+    "invalidLink": "Füge einen Link zu einem YouTube-Video ein.",
+    "limit": "{max, plural, one {Ein Beitrag kann bis zu # YouTube-Video enthalten.} other {Ein Beitrag kann bis zu # YouTube-Videos enthalten.}}",
+    "tooltip": "YouTube-Video hinzufügen",
+    "add": "YouTube-Video hinzufügen",
+    "link": "YouTube-Link",
+    "hint": "Das Video lässt sich direkt im Beitrag ansehen.",
+    "addVideo": "Video hinzufügen",
+    "list": "YouTube-Videos",
+    "frameTitle": "YouTube-Video",
+    "remove": "YouTube-Video entfernen"
+  },
+  "composer": {
+    "titlePlaceholder": "Titel",
+    "titleLabel": "Beitragstitel",
+    "contentPlaceholder": "Was möchtest du teilen?",
+    "posting": "Wird veröffentlicht…",
+    "post": "Veröffentlichen"
+  },
+  "courseDiscussion": {
+    "previewOnly": "Die Inhalte dieses Diskussionsbereichs sind nur für eingeschriebene Teilnehmende sichtbar."
+  }
+}

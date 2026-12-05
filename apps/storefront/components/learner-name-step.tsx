@@ -1,6 +1,9 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { type FormEvent, useState } from "react";
+import { useTranslations } from "use-intl";
+import { useAuthText } from "@/components/auth/use-auth-text";
 import { CourseLitLoadingIcon } from "@/components/course-lit-loader";
 import {
   LearnerButton,
@@ -18,6 +21,10 @@ import { useSchoolThemeStyle } from "@/lib/school-theme-context";
  */
 export function LearnerNameStep({ onDone }: { onDone: () => void }) {
   const theme = useSchoolThemeStyle();
+  const t = useTranslations("auth.nameStep");
+  const authText = useAuthText();
+  const tCommon = useTranslations("common");
+  const errorText = useLearnerErrorMessage();
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,19 +36,19 @@ export function LearnerNameStep({ onDone }: { onDone: () => void }) {
     setSaving(true);
     setError(null);
     try {
-      await saveLearnerName(trimmed);
+      await saveLearnerName(trimmed, authText);
       onDone();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to save your name.");
+      setError(errorText(caught, t("saveFailed")));
       setSaving(false);
     }
   }
 
   return (
     <form onSubmit={save} className="flex flex-col gap-3">
-      <LearnerText2>What should we call you?</LearnerText2>
+      <LearnerText2>{t("prompt")}</LearnerText2>
       <LearnerLabel theme={theme} htmlFor="learner-name" className="sr-only">
-        Your name
+        {t("label")}
       </LearnerLabel>
       <LearnerInput
         theme={theme}
@@ -51,7 +58,7 @@ export function LearnerNameStep({ onDone }: { onDone: () => void }) {
         maxLength={200}
         value={name}
         onChange={(event) => setName(event.target.value)}
-        placeholder="Your name"
+        placeholder={t("placeholder")}
         autoFocus
         required
       />
@@ -61,7 +68,7 @@ export function LearnerNameStep({ onDone }: { onDone: () => void }) {
         </LearnerText2>
       ) : null}
       <LearnerButton type="submit" disabled={saving || !name.trim()}>
-        {saving ? <CourseLitLoadingIcon size={14} /> : "Continue"}
+        {saving ? <CourseLitLoadingIcon size={14} /> : tCommon("continue")}
       </LearnerButton>
       <LearnerButton
         type="button"
@@ -70,7 +77,7 @@ export function LearnerNameStep({ onDone }: { onDone: () => void }) {
         disabled={saving}
         onClick={onDone}
       >
-        Skip for now
+        {t("skip")}
       </LearnerButton>
     </form>
   );

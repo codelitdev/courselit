@@ -6,6 +6,7 @@ import { AlertTriangle, Download, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
+import { ContactConsentHistory } from "@/components/contact-consent-history";
 import { CourseLitLoading } from "@/components/loading";
 import { PageHeader } from "@/components/layout/page-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -72,11 +73,7 @@ function sameTags(left: string[], right: string[]) {
   return left.every((tag) => rightTags.has(tag));
 }
 
-export function ContactEditor({
-  contactId,
-}: {
-  contactId: string;
-}) {
+export function ContactEditor({ contactId }: { contactId: string }) {
   const router = useRouter();
   const [school, setSchool] = useState<School | null>(null);
   const [contact, setContact] = useState<Contact | null>(null);
@@ -318,7 +315,9 @@ export function ContactEditor({
       setExported(true);
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to export this contact's data.",
+        caught instanceof Error
+          ? caught.message
+          : "Unable to export this contact's data.",
       );
     } finally {
       setExporting(false);
@@ -341,9 +340,7 @@ export function ContactEditor({
               <div className="flex items-center gap-2">
                 <Badge
                   variant={
-                    contact.registrationStatus === "registered"
-                      ? "default"
-                      : "neutral"
+                    contact.registrationStatus === "registered" ? "default" : "neutral"
                   }
                 >
                   {contact.registrationStatus === "registered"
@@ -528,9 +525,7 @@ export function ContactEditor({
                       <div className="space-y-1">
                         <Label htmlFor="contact-status">Portal access</Label>
                         <p className="text-xs text-muted-foreground">
-                          {form.status === "active"
-                            ? "Can sign in."
-                            : "Can't sign in."}
+                          {form.status === "active" ? "Can sign in." : "Can't sign in."}
                         </p>
                       </div>
                       <Switch
@@ -585,6 +580,14 @@ export function ContactEditor({
                 </Button>
               </div>
             </form>
+
+            {school ? (
+              <ContactConsentHistory
+                schoolId={school.id}
+                contactId={contact.id}
+                refreshKey={contact.marketing?.subscribed}
+              />
+            ) : null}
 
             {canExportContacts ? (
               <Card>
@@ -645,8 +648,8 @@ export function ContactEditor({
                   <DialogTitle>Remove this contact?</DialogTitle>
                   <DialogDescription>
                     This initiates coordinated removal of the contact from the school,
-                    including their profile, learning records, tags, and subscription settings.
-                    This action cannot be undone.
+                    including their profile, learning records, tags, and subscription
+                    settings. This action cannot be undone.
                   </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>

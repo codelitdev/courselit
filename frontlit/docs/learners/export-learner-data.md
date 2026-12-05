@@ -54,6 +54,7 @@ Dates are in ISO 8601 (UTC). Amounts are in the currency's smallest unit, such a
 | `communityPosts`, `communityComments`, `communityReactions`, `communityReports`, `communityPostSubscriptions`, `spaceFollows` | What the learner posted, commented, reacted to, reported, follows and subscribed to. |
 | `notifications`, `notificationPreferences` | Which notifications they got and when, and how they chose to receive them. |
 | `uploads` | Name, type, size, date and link of each file they uploaded. |
+| `marketingConsent` | Each time they opted in to or out of marketing email: where and when it happened, who made the change, the wording they agreed to, their IP address and browser, and whether they confirmed by email. The same records appear as the consent history in the profile. |
 | `emails`, `marketingEmails`, `marketingEvents` | Emails sent to them: the subject, kind, status and time of those sent through CourseLit, the broadcasts and sequences your mailing list sent them, and the events recorded for them there. |
 | `loginMethods`, `signInSessions`, `ssoIdentities`, `ssoSignInEvents` | How they sign in and when they signed in. |
 | `activity` | A timeline of their actions, such as joining or completing a lesson. |
@@ -66,7 +67,7 @@ Dates are in ISO 8601 (UTC). Amounts are in the currency's smallest unit, such a
 - **Files.** The zip lists each upload with a link but does not contain the files. For a private file, send it from your media library.
 - **Quiz answers.** CourseLit keeps the result of each attempt (passed, score, pass mark), not the answers given.
 - **Raw provider records.** The payment provider keeps its own records of the payments, in your provider account. Your school's records of them are in the export.
-- **Anything the mailing service could not provide.** If your mailing service is not connected or does not answer, the profile has no subscription status or tags and the email history is missing. A note in `data.json` (`notices`) says so. Try the export again later.
+- **Anything the mailing service could not provide.** If your mailing service is not connected or does not answer, the profile has no subscription status or tags, and the email history and consent records are missing. A note in `data.json` (`notices`) says so. Try the export again later.
 - **Very long lists.** A list is cut at 50,000 rows and a note says so.
 
 ## Use the API or an assistant

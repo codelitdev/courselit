@@ -187,4 +187,21 @@ describe("metadataForPublicPage", () => {
     expect(metadata.title).toEqual({ absolute: "Product 1 | CourseLit" });
     expect(metadata.icons).toMatchObject({ icon: "/icon.svg" });
   });
+
+  it("tells link previews the school's language", () => {
+    const base = {
+      title: null,
+      subtitle: null,
+      logo: null,
+      themeId: null,
+      theme: null,
+      codeInjectionHead: "",
+      codeInjectionBody: "",
+    };
+    expect(metadataForPublicPage(null, "Home", { ...base, locale: "pt-BR" }, true).openGraph)
+      .toMatchObject({ locale: "pt_BR" });
+    expect(metadataForPublicPage(null, "Home", base, true).openGraph).toMatchObject({
+      locale: "en_US",
+    });
+  });
 });

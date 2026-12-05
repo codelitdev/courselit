@@ -1,3 +1,4 @@
+import { schoolLearnerTranslator } from "./learner-translator.js";
 import {
   type Clock,
   createPlatformError,
@@ -896,6 +897,7 @@ async function notifySpacePost(
     .select({ schoolAccountId: schema.spaceFollowers.schoolAccountId })
     .from(schema.spaceFollowers)
     .where(eq(schema.spaceFollowers.spaceId, space.id));
+  const { t } = await schoolLearnerTranslator(db, viewer.schoolId);
   for (const { schoolAccountId } of followers) {
     if (schoolAccountId === viewer.learnerId) continue;
     // Following outlives access; only notify people who can still read it.
@@ -906,8 +908,8 @@ async function notifySpacePost(
       { schoolId: viewer.schoolId, schoolAccountId },
       {
         type: "community_post_created",
-        title: "New space post",
-        body: `Someone posted in “${space.name}”.`,
+        title: t("emails.learnerNotifications.newSpacePostTitle"),
+        body: t("emails.learnerNotifications.newSpacePostBody", { space: space.name }),
         href,
       },
       clock,

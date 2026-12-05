@@ -38,9 +38,3 @@ export function canRemindAboutDeletion(
   if (Number.isNaN(at)) return true;
   return now.getTime() - at >= DELETION_REMINDER_AFTER_MS;
 }
-
-export function formatRequestDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(
-    new Date(value),
-  );
-}

@@ -30,6 +30,8 @@ import {
   useMemo,
   useState,
 } from "react";
+import { useTranslations } from "use-intl";
+import { useTextEditorLabels } from "@/components/frontlit-labels";
 import { LessonQuiz } from "@/components/lesson-quiz";
 import { useSchoolId } from "@/components/school-context";
 import {
@@ -151,6 +153,7 @@ function ImageBlock(props: BlockRendererProps) {
 }
 
 function VideoBlock(props: BlockRendererProps) {
+  const t = useTranslations("course");
   const { provider, videoId, caption } = props.attrs;
   if (provider && isVideoId(provider, videoId)) {
     const src = videoEmbedUrl(provider, videoId);
@@ -160,7 +163,7 @@ function VideoBlock(props: BlockRendererProps) {
         <iframe
           className="aspect-video w-full border-0"
           src={src}
-          title={typeof caption === "string" && caption ? caption : "Video"}
+          title={typeof caption === "string" && caption ? caption : t("blocks.video")}
           allow="encrypted-media; picture-in-picture; fullscreen"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
@@ -212,6 +215,7 @@ function DownloadButton({
 }
 
 function PdfBlock(props: BlockRendererProps) {
+  const t = useTranslations("course");
   const file = resolved(props);
   if (!file) return null;
   const title = typeof props.attrs.title === "string" ? props.attrs.title : "";
@@ -221,12 +225,12 @@ function PdfBlock(props: BlockRendererProps) {
         className="h-[70vh] w-full"
         data={file.url}
         type="application/pdf"
-        aria-label={title || "PDF"}
+        aria-label={title || t("blocks.pdf")}
       />
       <DownloadButton
         url={file.url}
         name={file.name}
-        label={title ? `Open ${title}` : "Open PDF"}
+        label={title ? t("blocks.openNamedPdf", { title }) : t("blocks.openPdf")}
         icon={FileText}
       />
     </div>
@@ -234,12 +238,13 @@ function PdfBlock(props: BlockRendererProps) {
 }
 
 function FileBlock(props: BlockRendererProps) {
+  const t = useTranslations("course");
   const file = resolved(props);
   if (!file) return null;
   const label =
     (typeof props.attrs.label === "string" && props.attrs.label) ||
     file.name ||
-    "Download file";
+    t("blocks.downloadFile");
   return (
     <DownloadButton url={file.url} name={file.name} label={label} icon={Download} />
   );
@@ -319,6 +324,7 @@ export function LessonPageRenderer({
   onQuizPassed?: () => void;
 }) {
   const theme = useSchoolThemeStyle();
+  const labels = useTextEditorLabels();
   const resolveMedia = useLessonMedia(document, productId, lessonId, previewToken);
   const context = useMemo<LessonPageContextValue>(
     () => ({
@@ -338,6 +344,7 @@ export function LessonPageRenderer({
         theme={theme}
         blocks={LESSON_BLOCK_RENDERERS}
         resolveMedia={resolveMedia}
+        labels={labels}
         className="lesson-rich-text"
       />
     </LessonPageContext.Provider>

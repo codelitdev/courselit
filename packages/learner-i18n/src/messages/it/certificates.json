@@ -1,0 +1,12 @@
+{
+  "verification": "Verifica del certificato",
+  "learnerSignIn": "Accedi",
+  "print": "Stampa il certificato",
+  "checking": "Verifica del certificato in corso…",
+  "notVerified": "Impossibile verificare questo certificato.",
+  "schoolLogo": "Logo della scuola",
+  "verified": "Certificato verificato",
+  "signature": "Firma",
+  "completionDate": "Data di completamento",
+  "id": "ID: {id}"
+}

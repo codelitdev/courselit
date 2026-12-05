@@ -4,6 +4,7 @@ import { publicApiPath, useSchoolId } from "@/components/school-context";
 import type { MediaRef } from "@courselit/api-contract";
 import { Header1, Subheader1, Text2 } from "@frontlit/page-builder/primitives";
 import { useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 import { PublicCatalogCard } from "@/components/public-catalog-card";
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
@@ -22,6 +23,7 @@ type PublicProduct = {
 export function PublicProductsCatalog() {
   const theme = useSchoolThemeStyle();
   const schoolId = useSchoolId();
+  const t = useTranslations("catalog");
   const [products, setProducts] = useState<PublicProduct[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -48,16 +50,16 @@ export function PublicProductsCatalog() {
   return (
     <div className="flex flex-col gap-10">
       <header className="flex flex-col gap-4">
-        <Header1 theme={theme}>Products</Header1>
+        <Header1 theme={theme}>{t("products.title")}</Header1>
         <Subheader1 theme={theme} component="span">
-          Explore the products available from this school.
+          {t("products.subtitle")}
         </Subheader1>
       </header>
 
       {loading ? (
-        <CourseLitLoading label="Loading products" className="min-h-32" />
+        <CourseLitLoading label={t("products.loading")} className="min-h-32" />
       ) : products.length === 0 ? (
-        <Text2 theme={theme}>No products are available yet.</Text2>
+        <Text2 theme={theme}>{t("products.empty")}</Text2>
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {products.map((product) => {
@@ -69,7 +71,7 @@ export function PublicProductsCatalog() {
                 image={product.featuredImage}
                 priceMinor={product.priceMinor}
                 currency={product.currency}
-                meta={product.kind === "course" ? "Course" : "Digital download"}
+                meta={product.kind === "course" ? t("course") : t("digitalDownload")}
               />
             );
           })}

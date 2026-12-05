@@ -22,6 +22,11 @@ const isOwnButton = (settings: HeaderSettings) =>
   settings.ctaHref !== "/join" &&
   settings.ctaHref !== "/login";
 
+/** The header's own words, in the school's language (`dashboard.header`). */
+export type HeaderAccountLabels = { logIn: string; dashboard: string };
+
+const ENGLISH_HEADER_LABELS: HeaderAccountLabels = { logIn: "Log in", dashboard: "Dashboard" };
+
 /**
  * The signed-out header when the school sells something: "Log in" sits with
  * the buttons on the right. It is the header's button when there is none (no
@@ -30,7 +35,11 @@ const isOwnButton = (settings: HeaderSettings) =>
  */
 export function withLoginLink<T extends HeaderSettings>(
   settings: T,
-  { sellsSomething, onLoginPage }: { sellsSomething: boolean; onLoginPage: boolean },
+  {
+    sellsSomething,
+    onLoginPage,
+    logInLabel = ENGLISH_HEADER_LABELS.logIn,
+  }: { sellsSomething: boolean; onLoginPage: boolean; logInLabel?: string },
 ): T {
   if (!sellsSomething || onLoginPage) return settings;
   const links = settings.links ?? [];
@@ -39,13 +48,13 @@ export function withLoginLink<T extends HeaderSettings>(
     return flagged;
   }
   if (!settings.ctaLabel || !settings.ctaHref) {
-    return { ...flagged, ctaLabel: "Log in", ctaHref: "/login" };
+    return { ...flagged, ctaLabel: logInLabel, ctaHref: "/login" };
   }
   return {
     ...flagged,
     links: [
       ...links,
-      { id: HEADER_LOGIN_LINK_ID, label: "Log in", href: "/login", isButton: true },
+      { id: HEADER_LOGIN_LINK_ID, label: logInLabel, href: "/login", isButton: true },
     ],
   };
 }
@@ -72,19 +81,27 @@ export function headerHasAccountEntry(settings: HeaderSettings | undefined): boo
  * "Dashboard". A school's own button stays, with Dashboard as a button beside
  * it.
  */
-export function signedInHeaderSettings<T extends HeaderSettings>(settings: T): T {
+export function signedInHeaderSettings<T extends HeaderSettings>(
+  settings: T,
+  dashboardLabel = ENGLISH_HEADER_LABELS.dashboard,
+): T {
   if (!headerHasAccountEntry(settings)) return settings;
   const links = (settings.links ?? []).filter(
     (link) => link.id !== HEADER_LOGIN_LINK_ID && link.href !== "/login",
   );
   if (!isOwnButton(settings)) {
-    return { ...settings, links, ctaLabel: "Dashboard", ctaHref: "/dashboard" };
+    return { ...settings, links, ctaLabel: dashboardLabel, ctaHref: "/dashboard" };
   }
   return {
     ...settings,
     links: [
       ...links,
-      { id: HEADER_DASHBOARD_LINK_ID, label: "Dashboard", href: "/dashboard", isButton: true },
+      {
+        id: HEADER_DASHBOARD_LINK_ID,
+        label: dashboardLabel,
+        href: "/dashboard",
+        isButton: true,
+      },
     ],
   };
 }

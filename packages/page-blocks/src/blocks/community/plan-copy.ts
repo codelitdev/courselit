@@ -1,42 +1,51 @@
+import { type BlocksText, englishBlocksText } from "../../i18n";
 import type { CourseLitPlan } from "../shared/types";
 import { planAmount } from "../shared/utils";
 
-/** Price, its unit, a one-line summary and the join caption for a plan. */
-export function planCopy(plan: CourseLitPlan, needsApproval: boolean) {
-  const price = planAmount(plan);
+/** Price, its unit, a one-line summary and the join caption for a plan, in
+ * the language of `text` (English by default). */
+export function planCopy(
+  plan: CourseLitPlan,
+  needsApproval: boolean,
+  text: BlocksText = englishBlocksText(),
+) {
+  const { t } = text;
+  const price = planAmount(plan, text.locale);
   switch (plan.type) {
     case "free":
       return {
-        price: "Free",
+        price: t("free"),
         unit: "",
-        detail: plan.description || "No payment needed",
-        join: needsApproval ? "Request to join" : "Join for free",
+        detail: plan.description || t("noPaymentNeeded"),
+        join: needsApproval ? t("requestToJoin") : t("joinForFree"),
         note: null,
       };
     case "onetime":
       return {
         price,
-        unit: "one time",
-        detail: plan.description || "Pay once, keep access",
-        join: `Join for ${price}`,
-        note: "One payment. No subscription.",
+        unit: t("unitOneTime"),
+        detail: plan.description || t("payOnceKeepAccess"),
+        join: t("joinForPrice", { price }),
+        note: t("onePaymentNoSubscription"),
       };
-    case "emi":
+    case "emi": {
+      const count = plan.installmentCount ?? 0;
       return {
         price,
-        unit: `× ${plan.installmentCount ?? 0} payments`,
-        detail: plan.description || "Spread the cost over monthly payments",
-        join: `Join for ${price} a month`,
-        note: `${plan.installmentCount ?? 0} monthly payments, then it's yours.`,
+        unit: t("unitPayments", { count }),
+        detail: plan.description || t("spreadTheCost"),
+        join: t("joinForPriceMonthly", { price }),
+        note: t("installmentsNote", { count }),
       };
+    }
     default: {
-      const yearly = plan.billingInterval === "year";
+      const interval = plan.billingInterval === "year" ? "year" : "month";
       return {
         price,
-        unit: yearly ? "per year" : "per month",
-        detail: plan.description || "Cancel any time",
-        join: `Join for ${price} a ${yearly ? "year" : "month"}`,
-        note: `Billed ${yearly ? "yearly" : "monthly"}. Cancel any time.`,
+        unit: interval === "year" ? t("unitPerYearLong") : t("unitPerMonthLong"),
+        detail: plan.description || t("cancelAnyTime"),
+        join: t("joinForPricePerInterval", { price, interval }),
+        note: t("billedNote", { interval }),
       };
     }
   }

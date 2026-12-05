@@ -1,6 +1,7 @@
 "use client";
 
 import { Upload as TusUpload, type UploadOptions } from "tus-js-client";
+import type { UploadMessagesTranslator } from "./upload-errors";
 
 export type MediaUploadAuthorization = {
   uploadId: string;
@@ -11,17 +12,20 @@ export type MediaUploadAuthorization = {
   uploadFields?: Record<string, string>;
 };
 
-function mediaIdFromTusResponse(payload: {
-  lastResponse: { getHeader(name: string): string | null | undefined };
-}): string {
+function mediaIdFromTusResponse(
+  payload: {
+    lastResponse: { getHeader(name: string): string | null | undefined };
+  },
+  t: UploadMessagesTranslator,
+): string {
   const rawMedia = payload.lastResponse.getHeader("Media");
-  if (!rawMedia) throw new Error("The media service returned no metadata.");
+  if (!rawMedia) throw new Error(t("uploads.noMetadata"));
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawMedia);
   } catch {
-    throw new Error("The media service returned invalid metadata.");
+    throw new Error(t("uploads.invalidMetadata"));
   }
   if (
     !parsed ||
@@ -29,7 +33,7 @@ function mediaIdFromTusResponse(payload: {
     typeof (parsed as { mediaId?: unknown }).mediaId !== "string" ||
     !(parsed as { mediaId: string }).mediaId
   ) {
-    throw new Error("The media service returned no media ID.");
+    throw new Error(t("uploads.noMediaId"));
   }
   return (parsed as { mediaId: string }).mediaId;
 }
@@ -37,6 +41,7 @@ function mediaIdFromTusResponse(payload: {
 async function uploadDirect(
   file: File,
   authorization: MediaUploadAuthorization,
+  t: UploadMessagesTranslator,
 ): Promise<string> {
   let body: BodyInit = file;
   const headers = { ...(authorization.uploadHeaders ?? {}) };
@@ -56,11 +61,11 @@ async function uploadDirect(
     headers,
     body,
   });
-  if (!response.ok) throw new Error("The media service rejected the upload.");
+  if (!response.ok) throw new Error(t("uploads.rejected"));
 
   const payload = (await response.json()) as { mediaId?: unknown };
   if (typeof payload.mediaId !== "string" || !payload.mediaId) {
-    throw new Error("The media service returned no media ID.");
+    throw new Error(t("uploads.noMediaId"));
   }
   return payload.mediaId;
 }
@@ -71,6 +76,8 @@ export function uploadAuthorizedMedia(
   input: {
     accessPolicy: "public" | "private";
     onProgress?: (progress: number) => void;
+    /** `useTranslations("editor")`, for the errors learners see. */
+    t: UploadMessagesTranslator;
   },
 ): Promise<string> {
   if (authorization.uploadProtocol === "direct") {
@@ -79,7 +86,7 @@ export function uploadAuthorizedMedia(
       return Promise.resolve(authorization.uploadId);
     }
     input.onProgress?.(0);
-    return uploadDirect(file, authorization).then((mediaId) => {
+    return uploadDirect(file, authorization, input.t).then((mediaId) => {
       input.onProgress?.(100);
       return mediaId;
     });
@@ -99,11 +106,13 @@ export function uploadAuthorizedMedia(
       onProgress: (bytesUploaded, bytesTotal) => {
         input.onProgress?.((bytesUploaded / bytesTotal) * 100);
       },
-      onError: reject,
+      // tus errors are technical English; learners get a plain message.
+      onError: (error) =>
+        reject(new Error(input.t("uploads.failed"), { cause: error })),
       onSuccess: (payload) => {
         try {
           input.onProgress?.(100);
-          resolve(mediaIdFromTusResponse(payload));
+          resolve(mediaIdFromTusResponse(payload, input.t));
         } catch (error) {
           reject(error);
         }

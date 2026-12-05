@@ -6,6 +6,7 @@ import {
   uuidv7,
 } from "@codelitdev/platform";
 import type { MediaRef } from "@courselit/api-contract";
+import { type LearnerLocale, resolveLearnerLocale } from "@courselit/learner-i18n/locales";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import type { SchoolStatus } from "./db/schema/schools.js";
@@ -56,7 +57,7 @@ export type SchoolDto = {
   /** Where the storefront is reached, e.g. `https://school.example.com`. */
   storefrontOrigin: string | null;
   status: SchoolStatus;
-  locale: string;
+  locale: LearnerLocale;
   currency: string;
   hideCourseLitBranding: boolean;
   hideFromSearch: boolean;
@@ -106,7 +107,8 @@ export function toSchoolDto(
     storefrontHost,
     storefrontOrigin: storefrontOriginForHost(storefrontHost),
     status: row.status,
-    locale: row.locale,
+    // Free text in the table (imports can hold any value): always a supported code out.
+    locale: resolveLearnerLocale(row.locale),
     currency: row.currency,
     hideCourseLitBranding: row.hideCourseLitBranding,
     hideFromSearch: row.hideFromSearch,
@@ -167,7 +169,7 @@ export async function createSchool(
     name: input.name,
     subdomain: input.subdomain,
     status: "active" as SchoolStatus,
-    locale: input.locale,
+    locale: resolveLearnerLocale(input.locale),
     currency: input.currency,
     loginMethods: ["email" as const],
     paymentSettingsEncrypted: null,
@@ -449,6 +451,7 @@ export async function updateSchool(
   input: {
     schoolId: string;
     actorId: string;
+    locale?: LearnerLocale;
     currency?: string;
     hideCourseLitBranding?: boolean;
     hideFromSearch?: boolean;
@@ -492,6 +495,7 @@ export async function updateSchool(
     const [row] = await tx
       .update(schema.schools)
       .set({
+        ...(input.locale === undefined ? {} : { locale: input.locale }),
         ...(normalizedCurrency === undefined ? {} : { currency: normalizedCurrency }),
         ...(input.hideCourseLitBranding === undefined
           ? {}

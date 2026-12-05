@@ -1,32 +1,29 @@
 import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { formatMoney } from "@courselit/api-contract/money";
+import { createLearnerTranslator } from "@courselit/learner-i18n";
 import { and, count, eq, gt } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import { createAdminNotification } from "./notifications.js";
 import { parsePermissions } from "./permissions.js";
 import { queueSchoolEmail, renderSchoolEmail } from "./school-emails.js";
-import type { AppDb } from "./types.js";
 import { reportError } from "./telemetry.js";
+import type { AppDb } from "./types.js";
 
 /** Staff notification type for a new product purchase or paid community join. */
 export const NEW_SALE_NOTIFICATION_TYPE = "new_sale";
 
-/** Emails use one fixed locale so they read the same for every recipient. */
+/** Staff sale alerts use one fixed locale, like the English admin app. Receipts
+ * use the school's learner language. */
 function formatAmount(amountMinor: number, currency: string): string {
   return formatMoney(amountMinor, currency, { locale: "en-US" });
-}
-
-function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "long",
-    timeZone: "UTC",
-  }).format(date);
 }
 
 type Purchase = {
   schoolId: string;
   schoolName: string;
+  /** The school's learner language, for the receipt. */
+  schoolLocale: string;
   /** Null once the buyer has been erased; there is no receipt to send then. */
   schoolAccountId: string | null;
   orderId: string;
@@ -116,6 +113,7 @@ async function claimProductPayment(
   return {
     schoolId: row.school.id,
     schoolName: row.school.name,
+    schoolLocale: row.school.locale,
     schoolAccountId: row.attempt.schoolAccountId,
     orderId: row.attempt.publicId,
     paymentPublicId: payment.publicId,
@@ -183,6 +181,7 @@ async function claimCommunityPayment(
   return {
     schoolId: row.school.id,
     schoolName: row.school.name,
+    schoolLocale: row.school.locale,
     schoolAccountId: row.attempt.schoolAccountId,
     orderId: row.attempt.publicId,
     paymentPublicId: payment.publicId,
@@ -212,13 +211,19 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
   const origin = await schoolSiteUrl(tx, purchase.schoolId);
   if (!origin) return;
 
+  const { locale, t, format } = createLearnerTranslator(purchase.schoolLocale);
   const free = purchase.amountMinor === 0;
-  const amount = free ? "Free" : formatAmount(purchase.amountMinor, purchase.currency);
+  const amount = free
+    ? t("emails.receipt.free")
+    : formatMoney(purchase.amountMinor, purchase.currency, { locale });
+  const item = purchase.title;
   const details = [
-    `Item: ${purchase.title} (${purchase.planName})`,
-    `Amount: ${amount}`,
-    `Date: ${formatDate(purchase.occurredAt)}`,
-    `Order number: ${purchase.orderId}`,
+    t("emails.receipt.item", { item, plan: purchase.planName }),
+    t("emails.receipt.amount", { amount }),
+    t("emails.receipt.date", {
+      date: format.dateTime(purchase.occurredAt, { dateStyle: "long", timeZone: "UTC" }),
+    }),
+    t("emails.receipt.orderNumber", { order: purchase.orderId }),
   ];
   const purchasesUrl = `${origin}/dashboard/account/purchases`;
   const resourceUrl =
@@ -228,30 +233,29 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
   const rendered = purchase.renewal
     ? renderSchoolEmail({
         schoolName: purchase.schoolName,
-        paragraphs: [
-          `We received your payment for ${purchase.title}. Thank you!`,
-          ...details,
-        ],
-        button: { label: "View your purchases", url: purchasesUrl },
+        lang: locale,
+        paragraphs: [t("emails.receipt.renewalBody", { item }), ...details],
+        button: { label: t("emails.receipt.viewPurchases"), url: purchasesUrl },
       })
     : renderSchoolEmail({
         schoolName: purchase.schoolName,
+        lang: locale,
         paragraphs: [
           free
-            ? `You now have access to ${purchase.title}.`
-            : `Thank you for your purchase from ${purchase.schoolName}. You now have access to ${purchase.title}.`,
+            ? t("emails.receipt.freeBody", { item })
+            : t("emails.receipt.paidBody", { item, school: purchase.schoolName }),
           ...details,
         ],
         button: {
           label:
             purchase.resourceType === "product"
-              ? `Open ${purchase.title}`
-              : "Go to the community",
+              ? t("emails.receipt.openItem", { item })
+              : t("emails.receipt.goToCommunity"),
           url: resourceUrl,
         },
         footer: {
-          text: "Your purchases and receipts are always in your account.",
-          link: { label: "View your purchases", url: purchasesUrl },
+          text: t("emails.receipt.footer"),
+          link: { label: t("emails.receipt.viewPurchases"), url: purchasesUrl },
         },
       });
   await queueSchoolEmail(
@@ -260,10 +264,10 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
     {
       to: account.email,
       subject: purchase.renewal
-        ? `Payment received for ${purchase.title}`
+        ? t("emails.receipt.subjectRenewal", { item })
         : free
-          ? `You're in: ${purchase.title}`
-          : `Your receipt for ${purchase.title}`,
+          ? t("emails.receipt.subjectFree", { item })
+          : t("emails.receipt.subjectPaid", { item }),
       ...rendered,
       idempotencyKey: `receipt:${purchase.paymentPublicId}`,
     },

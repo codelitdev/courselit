@@ -2,6 +2,7 @@
 
 import { youtubeEmbedUrl } from "@courselit/api-contract/youtube";
 import { type FormEvent, type ReactNode, useState } from "react";
+import { useTranslations } from "use-intl";
 import {
   LearnerButton as Button,
   LearnerCaption,
@@ -76,6 +77,7 @@ export function LearnerYoutubePicker({
   disabled?: boolean;
   label?: string;
 }) {
+  const t = useTranslations("community.youtube");
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +88,7 @@ export function LearnerYoutubePicker({
     event.stopPropagation();
     const embed = youtubeEmbedUrl(link);
     if (!embed) {
-      setError("Paste a link to a YouTube video.");
+      setError(t("invalidLink"));
       return;
     }
     onAdd(embed);
@@ -95,9 +97,7 @@ export function LearnerYoutubePicker({
     setOpen(false);
   }
 
-  const tooltip = disabled
-    ? `A post can contain up to ${MAX_POST_VIDEOS} YouTube videos.`
-    : "Add a YouTube video";
+  const tooltip = disabled ? t("limit", { max: MAX_POST_VIDEOS }) : t("tooltip");
 
   return (
     <LearnerPopover
@@ -114,7 +114,7 @@ export function LearnerYoutubePicker({
           variant={label ? "outline" : "ghost"}
           size={label ? "sm" : "icon"}
           disabled={disabled}
-          aria-label="Add YouTube video"
+          aria-label={t("add")}
         >
           <YoutubeIcon className="size-5" />
           {label ? <span>{label}</span> : null}
@@ -122,7 +122,7 @@ export function LearnerYoutubePicker({
       </ComposerTooltip>
       <LearnerPopoverContent className="w-80" align="start">
         <form className="grid gap-3" onSubmit={add}>
-          <LearnerLabel htmlFor="youtube-link">YouTube link</LearnerLabel>
+          <LearnerLabel htmlFor="youtube-link">{t("link")}</LearnerLabel>
           <LearnerInput
             id="youtube-link"
             value={link}
@@ -140,11 +140,11 @@ export function LearnerYoutubePicker({
             </LearnerCaption>
           ) : (
             <LearnerCaption className="text-muted-foreground">
-              Learners watch it right in the post.
+              {t("hint")}
             </LearnerCaption>
           )}
           <Button type="submit" size="sm" disabled={!link.trim()}>
-            Add video
+            {t("addVideo")}
           </Button>
         </form>
       </LearnerPopoverContent>

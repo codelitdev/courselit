@@ -1,0 +1,61 @@
+{
+  "register": {
+    "es": "Address the learner informally as tú. Neutral Latin-American Spanish.",
+    "fr": "Address the learner formally as vous.",
+    "de": "Address the learner informally as du.",
+    "pt-BR": "Brazilian Portuguese. Address the learner as você.",
+    "it": "Address the learner informally as tu."
+  },
+  "terms": {
+    "course": {
+      "es": "curso",
+      "fr": "cours",
+      "de": "Kurs",
+      "pt-BR": "curso",
+      "it": "corso"
+    },
+    "lesson": {
+      "es": "lección",
+      "fr": "leçon",
+      "de": "Lektion",
+      "pt-BR": "aula",
+      "it": "lezione"
+    },
+    "community": {
+      "es": "comunidad",
+      "fr": "communauté",
+      "de": "Community",
+      "pt-BR": "comunidade",
+      "it": "community"
+    },
+    "sign-in code": {
+      "es": "código de inicio de sesión",
+      "fr": "code de connexion",
+      "de": "Anmeldecode",
+      "pt-BR": "código de acesso",
+      "it": "codice di accesso"
+    },
+    "sign in": {
+      "es": "iniciar sesión",
+      "fr": "se connecter",
+      "de": "anmelden",
+      "pt-BR": "entrar",
+      "it": "accedi"
+    },
+    "checkout": {
+      "es": "pago",
+      "fr": "paiement",
+      "de": "Kasse",
+      "pt-BR": "pagamento",
+      "it": "pagamento"
+    },
+    "certificate": {
+      "es": "certificado",
+      "fr": "certificat",
+      "de": "Zertifikat",
+      "pt-BR": "certificado",
+      "it": "certificato"
+    }
+  },
+  "keepInEnglish": ["CourseLit", "SCORM"]
+}

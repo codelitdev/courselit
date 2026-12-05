@@ -7,6 +7,7 @@ import {
 } from "@frontlit/media-uploader";
 import { Paperclip } from "lucide-react";
 import type { FormEvent, ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import {
   LearnerButton as Button,
   LearnerDialog as Dialog,
@@ -27,6 +28,7 @@ import {
   LearnerTooltipContent,
   LearnerTooltipTrigger,
 } from "@/components/themed-page-builder";
+import { useMediaUploaderLabels } from "@/components/frontlit-labels";
 import type { LearnerCommunityMedia } from "@/lib/community-media-uploader";
 import { LearnerGifPicker, MAX_POST_GIFS } from "./learner-gif-picker";
 import { LearnerPostAttachments } from "./learner-post-attachments";
@@ -108,6 +110,9 @@ export function LearnerPostComposerDialog({
   submitting,
   onSubmit,
 }: LearnerPostComposerDialogProps) {
+  const t = useTranslations("community");
+  const tc = useTranslations("common");
+  const mediaUploaderLabels = useMediaUploaderLabels();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {trigger ? <DialogTrigger asChild>{trigger}</DialogTrigger> : null}
@@ -129,15 +134,15 @@ export function LearnerPostComposerDialog({
           <LearnerInput
             value={title}
             onChange={(event) => onTitleChange(event.target.value)}
-            placeholder="Title"
-            aria-label="Post title"
+            placeholder={t("composer.titlePlaceholder")}
+            aria-label={t("composer.titleLabel")}
             className="h-12"
           />
           <LearnerRichTextEditor
             key={open ? "composer-open" : "composer-closed"}
             initialContent={parseEditorContent(content)}
             onChange={(document) => onContentChange(JSON.stringify(document))}
-            placeholder="What's on your mind?"
+            placeholder={t("composer.contentPlaceholder")}
             showToolbar={false}
             className="rounded-none border border-input bg-background shadow-none"
             contentClassName="max-w-none"
@@ -164,20 +169,21 @@ export function LearnerPostComposerDialog({
             <LearnerTooltip>
               <MediaUploadDialog<LearnerCommunityMedia>
                 {...mediaAdapters}
-                title="Upload a file"
-                description="Add an image, video, or PDF from your device or your media."
+                title={t("media.uploadFile")}
+                description={t("media.uploadDescription")}
+                labels={mediaUploaderLabels}
                 acceptedTypes={["image/*", "video/*", "application/pdf"]}
                 allowUnsplash={false}
                 maxUploadBytes={100_000_000}
                 onSelect={onMediaSelected}
               >
                 <LearnerTooltipTrigger asChild>
-                  <Button type="button" variant="ghost" size="icon" aria-label="Upload a file">
+                  <Button type="button" variant="ghost" size="icon" aria-label={t("media.uploadFile")}>
                     <Paperclip className="size-5" aria-hidden="true" />
                   </Button>
                 </LearnerTooltipTrigger>
               </MediaUploadDialog>
-              <LearnerTooltipContent>Upload an image, video or PDF</LearnerTooltipContent>
+              <LearnerTooltipContent>{t("media.uploadTooltip")}</LearnerTooltipContent>
             </LearnerTooltip>
             {onVideoAdd ? (
               <LearnerYoutubePicker
@@ -212,10 +218,10 @@ export function LearnerPostComposerDialog({
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {tc("cancel")}
             </Button>
             <Button type="submit" disabled={!canSubmit || submitting}>
-              {submitting ? "Posting…" : "Post"}
+              {submitting ? t("composer.posting") : t("composer.post")}
             </Button>
           </DialogFooter>
         </form>

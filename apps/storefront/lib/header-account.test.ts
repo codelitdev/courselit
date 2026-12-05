@@ -97,3 +97,17 @@ describe("whether learners can sign in", () => {
     expect(learnersCanSignIn(null, false)).toBe(false);
   });
 });
+
+describe("header labels in the school's language", () => {
+  it("uses the translated Log in and Dashboard labels", () => {
+    const signedOut = withLoginLink(
+      { links: [products], ...join },
+      { ...sells, logInLabel: "Anmelden" },
+    );
+    expect(signedOut.links?.at(-1)).toMatchObject({ label: "Anmelden", href: "/login" });
+    expect(signedInHeaderSettings(signedOut, "Panel")).toMatchObject({
+      ctaLabel: "Panel",
+      ctaHref: "/dashboard",
+    });
+  });
+});

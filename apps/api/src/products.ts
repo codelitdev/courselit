@@ -39,6 +39,7 @@ import { enableProductDiscussionSpace } from "./spaces.js";
 import { queuePlanIncludedProductsSync } from "./plan-included-products.js";
 import type { AppDb } from "./types.js";
 import { ensureSalesPage } from "./website.js";
+import { schoolLearnerTranslator } from "./learner-translator.js";
 
 export type ProductDto = {
   id: string;
@@ -456,6 +457,8 @@ export async function createProduct(
     createdAt: now,
     updatedAt: now,
   };
+  // Names CourseLit writes for the school are stored in its language.
+  const { t } = await schoolLearnerTranslator(db, row.schoolId);
   await db.transaction(async (tx) => {
     await tx.insert(schema.products).values(row);
     await ensureSalesPage(
@@ -481,7 +484,7 @@ export async function createProduct(
             publicId: createPublicId("sec", clock),
             schoolId: ctx.tenantId!,
             productId: row.id,
-            title: "First section",
+            title: t("layout.siteDefaults.firstSection"),
             position: 1,
             createdBy: ctx.principalId,
             createdAt: now,
@@ -522,7 +525,7 @@ export async function createProduct(
         schoolId: row.schoolId,
         entityType: "product" as const,
         entityId: row.publicId,
-        name: "Free",
+        name: t("layout.siteDefaults.freePlan"),
         description: "",
         includedProducts: [],
         kind: free.value.kind,

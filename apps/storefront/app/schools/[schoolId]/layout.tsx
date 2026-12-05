@@ -1,11 +1,52 @@
+import {
+  getLearnerMessages,
+  type LearnerNamespace,
+  ogLocaleFor,
+  pickLearnerNamespaces,
+} from "@courselit/learner-i18n";
+import localFont from "next/font/local";
 import { type ReactNode, Suspense } from "react";
+import "../../globals.css";
 import { CodeInjector } from "../../../components/code-injector";
 import { CourseLitBadgeProvider } from "../../../components/courselit-badge";
+import { LearnerIntlProvider } from "../../../components/learner-intl-provider";
 import { LegalPagesProvider, SchoolProvider } from "../../../components/school-context";
 import { SchoolThemeProvider } from "../../../components/school-theme-provider";
 import { LearnerTooltipProvider } from "../../../components/themed-page-builder";
 import { getPageBySlug, getSettings } from "../../../lib/courselit-public";
+import { getSchoolLocale } from "../../../lib/i18n";
 import { siteLogoAlt, siteLogoUrl, siteTitle } from "../../../lib/site-branding";
+
+// This is the storefront's root layout, so `<html lang>` is the school's
+// language. Bundled (Google Fonts, Latin subset) so builds never fetch fonts
+// over the network.
+const hankenGrotesk = localFont({
+  src: "../../fonts/hanken-grotesk-latin.woff2",
+  weight: "100 900",
+  variable: "--font-sans",
+});
+const splineSansMono = localFont({
+  src: "../../fonts/spline-sans-mono-latin.woff2",
+  weight: "300 700",
+  variable: "--font-mono",
+});
+
+/** Namespaces client components use; `emails` stays on the server. */
+const CLIENT_NAMESPACES = [
+  "common",
+  "errors",
+  "layout",
+  "auth",
+  "checkout",
+  "catalog",
+  "dashboard",
+  "account",
+  "course",
+  "community",
+  "certificates",
+  "blocks",
+  "editor",
+] as const satisfies readonly LearnerNamespace[];
 
 export async function generateMetadata({
   params,
@@ -33,6 +74,8 @@ export async function generateMetadata({
       shortcut: logoUrl,
       apple: logoUrl,
     },
+    // Pages that set their own openGraph add the locale too (metadataForPublicPage).
+    openGraph: { locale: ogLocaleFor(settings?.locale) },
   };
 }
 
@@ -113,12 +156,24 @@ export default async function SchoolLayout({
   params: Promise<{ schoolId: string }>;
 }) {
   const { schoolId } = await params;
+  const locale = await getSchoolLocale(schoolId);
+  const messages = pickLearnerNamespaces(getLearnerMessages(locale), CLIENT_NAMESPACES);
 
   return (
-    <SchoolProvider schoolId={schoolId}>
-      <Suspense fallback={<StorefrontProviders>{children}</StorefrontProviders>}>
-        <ConfiguredStorefront schoolId={schoolId}>{children}</ConfiguredStorefront>
-      </Suspense>
-    </SchoolProvider>
+    <html
+      lang={locale}
+      data-product="courselit"
+      className={`${hankenGrotesk.variable} ${splineSansMono.variable} font-sans`}
+    >
+      <body className="antialiased">
+        <SchoolProvider schoolId={schoolId}>
+          <LearnerIntlProvider locale={locale} messages={messages}>
+            <Suspense fallback={<StorefrontProviders>{children}</StorefrontProviders>}>
+              <ConfiguredStorefront schoolId={schoolId}>{children}</ConfiguredStorefront>
+            </Suspense>
+          </LearnerIntlProvider>
+        </SchoolProvider>
+      </body>
+    </html>
   );
 }

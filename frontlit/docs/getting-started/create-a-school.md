@@ -34,7 +34,7 @@ Fill in:
 - **School name**, for example "Inkwell Studio".
 - **Site address**, which is suggested from your name and checked for availability. It must be 3 to 63 characters, using lowercase letters, numbers and single hyphens. If it is taken, the wizard suggests alternatives. Reserved addresses such as `www`, `app`, `api`, `admin`, `login`, `billing`, `support` and `docs` can't be used and show as taken.
 - **Currency**, which sets the prices learners see. The choices are USD, EUR, GBP, INR, AUD and CAD.
-- **Language**, for your site and learner emails. The choices are English, Español, Français, Deutsch, हिन्दी and Português.
+- **Language**, for your site and learner emails. The choices are English, Español, Français, Deutsch, Português (Brasil) and Italiano. It starts as your browser's language when it's one of these. You can change it later; see [Site language](/docs/website/site-language).
 
 When you continue, CourseLit creates your school. It sets up your website, with a homepage and drafts of your Terms and Privacy pages, and your community (ready for when you switch it on). If a part fails, you can retry it.
 

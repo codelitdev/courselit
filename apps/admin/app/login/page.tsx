@@ -5,13 +5,23 @@ import { CAPTCHA_ERROR_MESSAGE, captchaHeaders } from "@courselit/page-blocks/ca
 import { safeRedirectPath } from "@courselit/api-contract/safe-redirect";
 import { type FormEvent, useEffect, useState } from "react";
 import { CourseLitLogo } from "@/components/layout/courselit-logo";
+import { LearnerIntlPreview } from "@/components/learner-intl-preview";
 
 function destinationAfterSignIn() {
   const next = new URLSearchParams(window.location.search).get("next");
   return safeRedirectPath(next, "/");
 }
 
+/** English learner messages, for the page-blocks code this page uses. */
 export default function SignInPage() {
+  return (
+    <LearnerIntlPreview locale="en">
+      <SignInForm />
+    </LearnerIntlPreview>
+  );
+}
+
+function SignInForm() {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [sent, setSent] = useState(false);

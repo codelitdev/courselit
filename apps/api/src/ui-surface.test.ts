@@ -1,10 +1,21 @@
 import { describe, expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 function read(relative: string) {
   return readFileSync(path.join(import.meta.dir, "../../", relative), "utf8");
 }
+
+/** The storefront's English copy lives in the learner message catalogue, not in
+ * its components, so checks for learner-facing wording read it from there. */
+const learnerCopy = readdirSync(path.join(import.meta.dir, "../../../packages/learner-i18n/src/messages/en"))
+  .map((file) =>
+    readFileSync(
+      path.join(import.meta.dir, "../../../packages/learner-i18n/src/messages/en", file),
+      "utf8",
+    ),
+  )
+  .join("\n");
 
 describe("admin and learner surfaces", () => {
   it("posts school, invitation, and course/lesson fields the API accepts", () => {
@@ -401,11 +412,12 @@ describe("admin and learner surfaces", () => {
     expect(sidebar).not.toContain(legacyDashboardLabel);
     expect(learnerSidebar).not.toContain(`label: "${legacyDashboardLabel}"`);
     expect(learnerSidebar).toContain('href: "/dashboard"');
-    expect(learnerSidebar).toContain('label: "Home", icon: Home');
+    expect(learnerSidebar).toContain('label: t("navHome"), icon: Home');
+    expect(learnerCopy).toContain('"navHome": "Home"');
     expect(learnerSidebar).toContain("/dashboard/s/");
     expect(learnerSidebar).toContain('href: "/dashboard/products"');
     expect(learnerDashboardLayout).toContain(
-      'headerTitle={isProducts ? "Products" : "Feed"}',
+      'headerTitle={isProducts ? t("layout.products") : t("layout.feed")}',
     );
     expect(learnerDashboardLayout).not.toContain("PlatformTabNav");
     expect(learnerDashboardLayout).not.toContain('ariaLabel="Learner content"');
@@ -425,7 +437,7 @@ describe("admin and learner surfaces", () => {
     expect(learnerFeed).toContain("<LearnerCommunityMembershipBar />");
     expect(learnerCommunityMembership).toContain("/api/v1/learner/communities?limit=1");
     expect(learnerCommunityMembership).toContain("/leave");
-    expect(learnerCommunityMembership).toContain("Leave community");
+    expect(learnerCopy).toContain("Leave community");
     expect(learnerCommunityMembership).toContain("LearnerAlertDialog");
     expect(publicCommunitiesCatalog).toContain("@frontlit/page-builder/primitives");
     expect(publicCommunitiesCatalog).toContain('publicApiPath(schoolId, "/communities');
@@ -435,15 +447,16 @@ describe("admin and learner surfaces", () => {
     expect(learnerCommunityComponent).toContain("/api/v1/learner/communities");
     expect(learnerCommunityComponent).toContain("/api/v1/learner/community-posts/");
     expect(learnerCommunityComponent).toContain("<LearnerPostComposerDialog");
-    expect(learnerPostComposer).toContain('submitting ? "Posting…" : "Post"');
-    expect(learnerCommunityComponent).toContain("Add a comment");
+    expect(learnerCopy).toContain("Posting…");
+    expect(learnerCopy).toContain("Post");
+    expect(learnerCopy).toContain("Add a comment");
     expect(learnerCommunityComponent).toContain("@frontlit/media-uploader");
     expect(learnerCommunityComponent).toContain(
       "acceptedTypes={COMMUNITY_MEDIA_ACCEPTED_TYPES}",
     );
     expect(learnerCommunityComponent).toContain("reportComment");
     expect(learnerCommunityComponent).toContain("deleteComment");
-    expect(learnerCommunityComponent).toContain("Deleted");
+    expect(learnerCopy).toContain("Deleted");
     expect(learnerCommunityComponent).toContain("comment.deletedAt");
     expect(learnerCommunityComponent).toContain("commentTargetId");
     expect(learnerCommunityComponent).toContain("scrollIntoView");
@@ -451,9 +464,9 @@ describe("admin and learner surfaces", () => {
     expect(learnerCommunityComponent).toContain("toggleCommentReaction");
     expect(learnerCommunityComponent).toContain("reactionCount");
     expect(learnerCommunityComponent).toContain("commentsCount");
-    expect(learnerCommunityComponent).toContain("Load more posts");
-    expect(learnerCommunityComponent).toContain("Load more comments");
-    expect(learnerCommunityComponent).toContain("Discussion categories");
+    expect(learnerCopy).toContain("Load more posts");
+    expect(learnerCopy).toContain("Load more comments");
+    expect(learnerCopy).toContain("Discussion categories");
     expect(learnerCommunityComponent).toContain("activeCategory");
     expect(learnerCommunityComponent).toContain("requestedPostId");
     expect(learnerCommunityComponent).toContain("displayedPosts");
@@ -463,14 +476,12 @@ describe("admin and learner surfaces", () => {
     expect(learnerCommunityComponent).toContain("/api/v1/learner/spaces/");
     expect(learnerCommunityComponent).toContain("community.banner");
     expect(learnerCommunityComponent).toContain("communityDescriptionHasContent");
-    expect(learnerCommunityComponent).toContain("Welcome banner");
+    expect(learnerCopy).toContain("Welcome banner");
     expect(learnerCommunityComponent).toContain("TextRenderer");
     expect(learnerCommunityComponent).toContain("LearnerRichTextEditor");
-    expect(learnerCommunityComponent).toContain(
-      'placeholder="Share something with the community…"',
-    );
-    expect(learnerCommunityComponent).toContain('"Add a comment…"');
-    expect(learnerCommunityComponent).toContain('"Write a reply…"');
+    expect(learnerCopy).toContain("Share something with the community…");
+    expect(learnerCopy).toContain("Add a comment…");
+    expect(learnerCopy).toContain("Write a reply…");
     expect(learnerCommunityComponent).toContain("showToolbar={false}");
     expect(learnerCommunityEditor).toContain("@frontlit/text-editor");
     expect(learnerCommunityEditor).toContain("@frontlit/media-uploader");
@@ -481,7 +492,8 @@ describe("admin and learner surfaces", () => {
       "/api/v1/learner/notification-preferences",
     );
     expect(learnerNotificationsComponent).toContain("Notifications");
-    expect(learnerNotificationsComponent).toContain("aria-label={`${channel.label}:");
+    expect(learnerNotificationsComponent).toContain('aria-label={t("notifications.switchLabel", {');
+    expect(learnerCopy).toContain('"switchLabel": "{channel}: {activity}"');
     expect(contentPages).toContain("contentStatusLabel");
     expect(contentPages).toContain("encodeURIComponent(page.id)}/edit?redirectTo=");
     expect(contentPages).toContain("encodeURIComponent(page.id)}/edit?redirectTo=");
@@ -623,11 +635,11 @@ describe("admin and learner surfaces", () => {
     );
     expect(publicProductDetail).not.toContain("/api/v1/storefront/");
     expect(publicCheckout).toContain("/api/v1/learner/checkout-sessions/");
-    expect(publicCheckout).toContain("Check status again");
-    expect(publicCheckout).toContain("Payment verified successfully");
+    expect(learnerCopy).toContain("Check status again");
+    expect(learnerCopy).toContain("Payment verified successfully");
     expect(publicCheckout).toContain("session.checkoutId");
     expect(publicProductBlocks).toContain("ProductCurriculumBlock");
-    expect(publicProductBlocks).toContain("Continue learning");
+    expect(learnerCopy).toContain("Continue learning");
     expect(publicBlogArticlePage).toContain("getPublicArticleBySlug");
     expect(publicBlogArticlePage).toContain("encodeURIComponent(article.slug)");
     expect(publicBlogArticlePage).toContain("redirect(");
@@ -674,7 +686,7 @@ describe("admin and learner surfaces", () => {
     expect(learnerMobileHook).toContain("setIsMobile(mql.matches)");
     expect(dashboardProductsComponent).toContain("BadgeCheck");
     expect(dashboardProductsComponent).toContain("BookOpen");
-    expect(dashboardProductsComponent).toContain("Digital download");
+    expect(learnerCopy).toContain("Digital download");
     expect(dashboardProductsComponent).toContain("CourseLitLoading");
     expect(dashboard).not.toContain('name="schoolId"');
     expect(login).not.toContain('name="schoolId"');

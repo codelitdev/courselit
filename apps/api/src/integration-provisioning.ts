@@ -32,6 +32,7 @@ import {
   trackSendLitEvent,
   updateSendLitContact,
 } from "./sendlit-client.js";
+import type { MarketingConsent } from "./marketing-consent.js";
 import type { TrackSendLitEventPayload } from "./membership-events.js";
 import type { SendSchoolEmailPayload } from "./school-emails.js";
 import { sendSystemMail } from "./system-mail.js";
@@ -261,8 +262,16 @@ async function syncSendLitContactJob(
     email?: string;
     ensureSubscribed?: boolean;
     subscribed?: boolean;
+    consent?: MarketingConsent;
     reason?: string;
   };
+  // The subscription this job must leave the contact with, if it asks for one.
+  const wanted =
+    typeof payload.subscribed === "boolean"
+      ? payload.subscribed
+      : payload.ensureSubscribed === true
+        ? true
+        : undefined;
 
   let schoolAccountId = payload.schoolAccountId;
   if (!schoolAccountId && payload.email) {
@@ -335,6 +344,8 @@ async function syncSendLitContactJob(
 
     let sendlitContactId = schoolAccount.sendlitContactId;
     let currentContact: SendLitContact | null = null;
+    // A contact this job creates already has the wanted subscription.
+    let createdHere = false;
 
     if (sendlitContactId) {
       try {
@@ -361,16 +372,24 @@ async function syncSendLitContactJob(
         sendlitContactId = existing.contactId;
         currentContact = existing;
       } else {
+        // Nobody is subscribed without opting in: a learner who signs in, or
+        // a team member, becomes an unsubscribed contact with no consent
+        // record until they opt in.
         const created = await doCreateContact(
           teamApiKey,
           {
             email: schoolAccount.email,
             name: schoolAccount.displayName || undefined,
+            subscribed: wanted === true,
+            ...(wanted === true && payload.consent ? { consent: payload.consent } : {}),
           },
           { config },
         );
         sendlitContactId = created.contactId;
         currentContact = created;
+        // SendLit finds an existing contact rather than duplicating it; only
+        // a contact already in the wanted state needs no update.
+        createdHere = wanted === undefined || created.subscribed === wanted;
       }
 
       await db
@@ -449,10 +468,9 @@ async function syncSendLitContactJob(
       customFields: mergedCustomFields,
     };
 
-    if (typeof payload.subscribed === "boolean") {
-      updateBody.subscribed = payload.subscribed;
-    } else if (payload.ensureSubscribed === true) {
-      updateBody.subscribed = true;
+    if (wanted !== undefined && !createdHere) {
+      updateBody.subscribed = wanted;
+      if (payload.consent) updateBody.consent = payload.consent;
     }
 
     await doUpdateContact(teamApiKey, sendlitContactId, updateBody, { config });
@@ -739,7 +757,10 @@ async function failJob(
     message = "sendlit_quota_exceeded";
     actionRequired = true;
   }
-  if (job.type === "provision_sendlit" && (job.provider === "sendlit" || job.provider === "medialit")) {
+  if (
+    job.type === "provision_sendlit" &&
+    (job.provider === "sendlit" || job.provider === "medialit")
+  ) {
     await updateIntegration(db, job.schoolId, job.provider, {
       status: actionRequired ? "action_required" : "pending",
       lastError: message,
@@ -794,7 +815,10 @@ export async function processNextIntegrationJob(
       const actionRequired = isActionRequired(error);
       await failJob(db, job, clock, error, actionRequired);
       if (actionRequired) {
-        reportError(error, "worker.integration_job", { job_id: job.id, kind: job.type });
+        reportError(error, "worker.integration_job", {
+          job_id: job.id,
+          kind: job.type,
+        });
       }
       logger.warn(
         {
@@ -825,7 +849,11 @@ export async function processNextPlatformJob(
   db: AppDb,
   clock: Clock,
   logger: Logger,
-  run: (job: { type: string; schoolId: string; payload: Record<string, unknown> }) => Promise<void>,
+  run: (job: {
+    type: string;
+    schoolId: string;
+    payload: Record<string, unknown>;
+  }) => Promise<void>,
 ): Promise<boolean> {
   const now = clock.now();
   await db
@@ -913,7 +941,11 @@ export async function processNextSystemEmailJob(
     // Every platform send is traceable to its school, so a complaint about
     // one school's mail can be found and acted on (S14).
     logger.info(
-      { jobId: job.id, schoolId: job.schoolId, stream: payload.stream ?? "transactional" },
+      {
+        jobId: job.id,
+        schoolId: job.schoolId,
+        stream: payload.stream ?? "transactional",
+      },
       "platform email sent",
     );
   } catch (error) {

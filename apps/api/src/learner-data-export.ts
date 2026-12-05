@@ -16,6 +16,7 @@ import * as schema from "./db/schema/index.js";
 import { assertRateLimit } from "./rate-limit.js";
 import {
   getSendLitContact,
+  listSendLitContactConsent,
   listSendLitContactDeliveries,
   listSendLitContactEvents,
   type SendLitConfig,
@@ -66,6 +67,21 @@ export type LearnerMailSource = {
       createdAt: string | null;
     }>
   >;
+  /** The contact's marketing consent history, newest first. */
+  listConsent(): Promise<
+    Array<{
+      action: string;
+      channel: string;
+      source: string | null;
+      wording: string | null;
+      actorType: string;
+      ipAddress: string | null;
+      userAgent: string | null;
+      doubleOptIn: boolean | null;
+      recordedAt: string;
+      consentedAt: string | null;
+    }>
+  >;
   listEvents(page: number): Promise<{
     items: Array<{
       name: string;
@@ -99,6 +115,7 @@ export async function sendLitMailSource(
     },
     listDeliveries: () =>
       listSendLitContactDeliveries(teamApiKey, contactId, { config }),
+    listConsent: () => listSendLitContactConsent(teamApiKey, contactId, { config }),
     listEvents: (page) =>
       listSendLitContactEvents(
         teamApiKey,
@@ -1169,13 +1186,15 @@ async function mailingSections(c: Collector, mail: LearnerMailSource | null) {
   };
   const marketingEmails: Row[] = [];
   const marketingEvents: Row[] = [];
+  // Null when the mailing service couldn't be asked; the activity log stands in.
+  let marketingConsent: Row[] | null = null;
   if (!mail) {
     c.notices.push({
       section: "marketing",
       message:
         "The mailing service holds no contact for this learner, or is not connected, so no subscription status, tags or email history are included.",
     });
-    return { marketing, marketingEmails, marketingEvents };
+    return { marketing, marketingEmails, marketingEvents, marketingConsent };
   }
   try {
     const contact = await mail.getContact();
@@ -1189,7 +1208,34 @@ async function mailingSections(c: Collector, mail: LearnerMailSource | null) {
       message:
         "The mailing service could not be reached, so subscription status and tags are missing. Try again.",
     });
-    return { marketing, marketingEmails, marketingEvents };
+    return { marketing, marketingEmails, marketingEvents, marketingConsent };
+  }
+  try {
+    // Each opt-in and opt-out as the mailing service recorded it: when, how,
+    // where, and the wording the learner agreed to.
+    marketingConsent = (await mail.listConsent()).map((event) => ({
+      action: event.action,
+      channel: event.channel,
+      source: event.source,
+      wording: event.wording,
+      madeBy:
+        event.actorType === "contact"
+          ? "learner"
+          : event.actorType === "system"
+            ? "mailing_service"
+            : "school",
+      ipAddress: event.ipAddress,
+      userAgent: event.userAgent,
+      doubleOptIn: event.doubleOptIn,
+      recordedAt: event.recordedAt,
+      consentedAt: event.consentedAt,
+    }));
+  } catch {
+    c.notices.push({
+      section: "marketingConsent",
+      message:
+        "The mailing service could not be reached, so the marketing consent records are missing; the profile lists subscribe and unsubscribe activity instead. Try again.",
+    });
   }
   try {
     for (const d of capped(c, "marketingEmails", await mail.listDeliveries())) {
@@ -1226,7 +1272,7 @@ async function mailingSections(c: Collector, mail: LearnerMailSource | null) {
         "The mailing service could not be reached, so email history is missing. Try again.",
     });
   }
-  return { marketing, marketingEmails, marketingEvents };
+  return { marketing, marketingEmails, marketingEvents, marketingConsent };
 }
 
 /** Where the contact came from: the school added them, they signed up, or they joined the newsletter. */
@@ -1262,7 +1308,7 @@ export async function collectLearnerData(
   const created = accountData.activity.find(
     (a) => a.type === ActivityType.USER_CREATED,
   );
-  const consentHistory = accountData.activity
+  const activityConsentHistory = accountData.activity
     .filter(
       (a) =>
         a.type === ActivityType.NEWSLETTER_SUBSCRIBED ||
@@ -1291,7 +1337,7 @@ export async function collectLearnerData(
     marketing: mailing.marketing,
     consent: {
       marketingEmailsSubscribed: mailing.marketing.subscribed,
-      history: consentHistory,
+      history: mailing.marketingConsent ?? activityConsentHistory,
     },
   };
 
@@ -1330,6 +1376,7 @@ export async function collectLearnerData(
     emails: accountData.emails,
     marketingEmails: mailing.marketingEmails,
     marketingEvents: mailing.marketingEvents,
+    marketingConsent: mailing.marketingConsent ?? [],
   };
   return {
     schemaVersion: LEARNER_DATA_EXPORT_VERSION,

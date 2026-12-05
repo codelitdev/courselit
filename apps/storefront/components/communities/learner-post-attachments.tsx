@@ -2,6 +2,7 @@
 
 import { FileText, Film, X } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import {
   LearnerButton as Button,
   LearnerCardImage,
@@ -39,16 +40,17 @@ export function LearnerPostAttachments({
   onRemoveGif?: (url: string) => void;
   onRemoveVideo?: (url: string) => void;
 }) {
+  const t = useTranslations("community");
   if (files.length + gifUrls.length + videoUrls.length === 0) return null;
   return (
     <ul
       className="flex list-none gap-3 overflow-x-auto p-0 pb-2"
-      aria-label="Attachments"
+      aria-label={t("media.attachments")}
     >
       {files.map((file) => (
         <Tile
           key={file.id}
-          removeLabel={`Remove ${file.name}`}
+          removeLabel={t("media.removeFile", { fileName: file.name })}
           onRemove={onRemoveFile ? () => onRemoveFile(file.id) : undefined}
         >
           <FileTile file={file} />
@@ -57,12 +59,12 @@ export function LearnerPostAttachments({
       {gifUrls.map((url) => (
         <Tile
           key={url}
-          removeLabel="Remove GIF"
+          removeLabel={t("gifs.remove")}
           onRemove={onRemoveGif ? () => onRemoveGif(url) : undefined}
         >
           <LearnerCardImage
             src={url}
-            alt="GIF"
+            alt={t("gifs.alt")}
             loading="lazy"
             flush
             className="h-48 w-auto max-w-[20rem] object-cover"
@@ -72,12 +74,12 @@ export function LearnerPostAttachments({
       {videoUrls.map((url) => (
         <Tile
           key={url}
-          removeLabel="Remove YouTube video"
+          removeLabel={t("youtube.remove")}
           onRemove={onRemoveVideo ? () => onRemoveVideo(url) : undefined}
         >
           <iframe
             src={url}
-            title="YouTube video"
+            title={t("youtube.frameTitle")}
             className="block aspect-video h-48 border-0"
             allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
             referrerPolicy="strict-origin-when-cross-origin"

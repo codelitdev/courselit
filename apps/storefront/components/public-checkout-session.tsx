@@ -1,5 +1,6 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { formatPlanPrice, formatPrice, isFreePlan } from "@/lib/price";
 import { publicApiPath, useLegalPages, useSchoolId } from "@/components/school-context";
 import type { MediaRef } from "@courselit/api-contract";
@@ -15,8 +16,10 @@ import {
 import { Package } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslations } from "use-intl";
 import { CheckoutLoginForm } from "@/components/checkout-login-form";
 import { CourseLitLoading } from "@/components/course-lit-loader";
+import { usePriceText } from "@/components/use-price-text";
 import {
   LearnerBadge,
   LearnerCardImage,
@@ -166,29 +169,33 @@ function CheckoutStatusView({
 }) {
   const theme = useSchoolThemeStyle();
   const schoolId = useSchoolId();
+  const t = useTranslations("checkout.status");
+  const tCommon = useTranslations("common");
   const status = session.checkoutStatus ?? "pending";
   const isPaid = status === "paid";
   const isPending = status === "pending";
-  const title = isPaid ? "Thank you for your purchase!" : "Thank you for your order!";
+  const title = isPaid ? t("thankYouPurchase") : t("thankYouOrder");
   const message =
     status === "paid"
-      ? "Payment verified successfully. Your access is ready."
+      ? t("paid")
       : status === "pending"
-        ? "Payment not received yet. We’re waiting for confirmation from the payment provider."
+        ? t("pending")
         : status === "failed"
-          ? "Payment verification failed. Please try again or contact the school."
+          ? t("failed")
           : status === "cancelled"
-            ? "This payment was cancelled."
+            ? t("cancelled")
             : status === "refunded"
-              ? "This payment was refunded, so access is no longer active."
-              : "This payment is under review. Please contact the school for help.";
+              ? t("refunded")
+              : t("underReview");
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-6 text-center">
       <Header1 theme={theme}>{title}</Header1>
       <Text2 theme={theme}>
-        Your order number is:{" "}
-        <span className="font-semibold">{session.checkoutId ?? session.id}</span>
+        {t.rich("orderNumber", {
+          orderNumber: session.checkoutId ?? session.id,
+          b: (chunks) => <span className="font-semibold">{chunks}</span>,
+        })}
       </Text2>
       <Text2
         theme={theme}
@@ -210,12 +217,12 @@ function CheckoutStatusView({
           onClick={() => void onRefresh()}
           disabled={refreshing}
         >
-          {refreshing ? "Checking…" : "Check status again"}
+          {refreshing ? t("checking") : t("checkAgain")}
         </Button>
       ) : null}
       {isPaid ? (
         <Button theme={theme} type="button" onClick={() => void openResource(session, schoolId)}>
-          Continue
+          {tCommon("continue")}
         </Button>
       ) : null}
     </div>
@@ -230,12 +237,13 @@ function IncludedProducts({
   all?: boolean;
 }) {
   const theme = useSchoolThemeStyle();
+  const t = useTranslations("checkout");
   if (all) {
     return (
       <span className="mt-2 flex items-center gap-2">
         <Package aria-hidden className="size-4 text-muted-foreground" />
         <Text2 theme={theme} component="span">
-          Every product included
+          {t("everyProductIncluded")}
         </Text2>
       </span>
     );
@@ -246,7 +254,7 @@ function IncludedProducts({
       <span className="flex items-center gap-2">
         <Package aria-hidden className="size-4 text-muted-foreground" />
         <Text2 theme={theme} component="span">
-          {products.length} {products.length === 1 ? "product" : "products"} included
+          {t("includedProducts", { count: products.length })}
         </Text2>
       </span>
       <span className="flex flex-wrap gap-2">
@@ -264,6 +272,9 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   const legalPages = useLegalPages();
   const theme = useSchoolThemeStyle();
   const schoolId = useSchoolId();
+  const t = useTranslations("checkout");
+  const errorText = useLearnerErrorMessage();
+  const priceText = usePriceText();
   const [session, setSession] = useState<CheckoutSession | null>(null);
   const [product, setProduct] = useState<Product | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -291,12 +302,12 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
       ),
       { credentials: "include", cache: "no-store", headers: learnerHeaders() },
     );
-    if (!response.ok) throw new Error("This checkout session has expired.");
+    if (!response.ok) throw new Error(t("errors.sessionExpired"));
     const nextSession = (await response.json()) as CheckoutSession;
     setSession(nextSession);
     setSelectedPlanId((current) => current ?? nextSession.planId);
     return nextSession;
-  }, [schoolId]);
+  }, [schoolId, t]);
 
   useEffect(() => {
     let active = true;
@@ -328,7 +339,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
       .catch((caught) => {
         if (active) {
           setError(
-            caught instanceof Error ? caught.message : "Unable to load checkout.",
+            errorText(caught, t("errors.loadFailed")),
           );
         }
       })
@@ -338,7 +349,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     return () => {
       active = false;
     };
-  }, [loadSession, schoolId, sessionId]);
+  }, [loadSession, schoolId, sessionId, t]);
 
   useEffect(() => {
     if (!session) return;
@@ -436,16 +447,14 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     try {
       await loadSession(sessionId);
     } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : "Unable to check payment status.",
-      );
+      setError(errorText(caught, t("errors.statusFailed")));
     } finally {
       setRefreshingStatus(false);
     }
-  }, [loadSession, sessionId]);
+  }, [loadSession, sessionId, t]);
 
   async function createSessionForPlan(plan: Plan) {
-    if (!session) throw new Error("Checkout is unavailable.");
+    if (!session) throw new Error(t("errors.unavailable"));
     const response = await fetch(publicApiPath(schoolId, "/checkout-sessions"), {
       method: "POST",
       credentials: "include",
@@ -457,7 +466,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         planId: plan.id,
       }),
     });
-    if (!response.ok) throw new Error("Unable to select this plan.");
+    if (!response.ok) throw new Error(t("errors.selectPlanFailed"));
     const nextSession = (await response.json()) as CheckoutSession;
     setSession(nextSession);
     setSelectedPlanId(nextSession.planId);
@@ -479,9 +488,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
       await createSessionForPlan(plan);
     } catch (caught) {
       setSelectedPlanId(session.planId);
-      setError(
-        caught instanceof Error ? caught.message : "Unable to select this plan.",
-      );
+      setError(errorText(caught, t("errors.selectPlanFailed")));
     } finally {
       setBusy(false);
     }
@@ -527,14 +534,12 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
           return;
         }
         if (body?.details?.reason === "checkout_refused") {
-          throw new Error(
-            "This school can't take payments right now. We've let the school know. Please try again later.",
-          );
+          throw new Error(t("errors.paymentsRefused"));
         }
         if (body?.details?.reason === "provider_unavailable") {
-          throw new Error("This school isn't set up to take payments yet.");
+          throw new Error(t("errors.providerUnavailable"));
         }
-        throw new Error("Unable to start checkout.");
+        throw new Error(t("errors.startFailed"));
       }
       const checkout = (await response.json()) as StartedCheckout;
       if (checkout.checkoutUrl) {
@@ -548,29 +553,34 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
             product?.title ??
             activeSession.productTitle ??
             activeSession.communityName ??
-            "Checkout",
+            t("title"),
           description: activeSession.planName,
+          text: {
+            loadFailed: t("razorpay.loadFailed"),
+            misconfigured: t("razorpay.misconfigured"),
+            unavailable: t("razorpay.unavailable"),
+          },
         });
         await loadSession(activeSession.id);
-        setNotice("Payment submitted. We’ll update access after confirmation.");
+        setNotice(t("paymentSubmitted"));
         return;
       }
       if (checkout.status === "paid") {
         await openResource(activeSession, schoolId);
         return;
       }
-      setNotice("Your payment is processing. This page will update automatically.");
+      setNotice(t("paymentProcessing"));
       await loadSession(activeSession.id);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to continue.");
+      setError(errorText(caught, t("errors.continueFailed")));
     } finally {
       setBusy(false);
     }
   }
 
-  if (loading) return <CourseLitLoading label="Loading checkout" />;
+  if (loading) return <CourseLitLoading label={t("loading")} />;
   if (!session) {
-    return <Text2 theme={theme}>{error ?? "Checkout is unavailable."}</Text2>;
+    return <Text2 theme={theme}>{error ?? t("errors.unavailable")}</Text2>;
   }
   const freePlan = selectedPlan ? isFreePlan(selectedPlan) : false;
   const needsJoiningReason =
@@ -581,6 +591,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   // A checkout this session already started shows its own result, even once
   // the purchase has made the learner a member.
   const sessionStarted = Boolean(session.checkoutId) || session.status === "completed";
+  const accessTitle = product?.title || session.productTitle || session.communityName;
   if (
     !sessionStarted &&
     (membershipStatus === "active" || membershipStatus === "rejected")
@@ -588,17 +599,14 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     return (
       <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-6 text-center">
         <Header1 theme={theme}>
-          {membershipStatus === "active" ? "You already have access" : "Access denied"}
+          {membershipStatus === "active" ? t("access.alreadyTitle") : t("access.deniedTitle")}
         </Header1>
         <Text2 theme={theme}>
           {membershipStatus === "active"
-            ? `You already have access to ${
-                product?.title ||
-                session.productTitle ||
-                session.communityName ||
-                `this ${session.resourceType}`
-              }, so there is nothing to buy.`
-            : "You have been rejected and cannot proceed with checkout."}
+            ? accessTitle
+              ? t("access.alreadyBody", { title: accessTitle })
+              : t("access.alreadyBodyUntitled", { resourceType: session.resourceType })
+            : t("access.deniedBody")}
         </Text2>
         {membershipStatus === "active" ? (
           <Button
@@ -607,10 +615,10 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
             onClick={() => void openResource(session, schoolId)}
           >
             {session.resourceType === "community"
-              ? "Go to the community"
+              ? t("access.goToCommunity")
               : session.productKind === "download"
-                ? "Open your download"
-                : "Open the course"}
+                ? t("access.openDownload")
+                : t("access.openCourse")}
           </Button>
         ) : null}
       </div>
@@ -632,17 +640,23 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   return (
     <div className="mx-auto grid w-full max-w-5xl items-start gap-x-8 gap-y-10 md:grid-cols-[minmax(0,1fr)_22.5rem]">
       <main className="flex min-w-0 flex-col gap-9">
-        <Header1 theme={theme}>Checkout</Header1>
+        <Header1 theme={theme}>{t("title")}</Header1>
 
         <section className="flex flex-col gap-4">
-          <Header4 theme={theme}>Personal Information</Header4>
+          <Header4 theme={theme}>{t("personalInformation")}</Header4>
           {learner ? (
             <div className="flex flex-col gap-2 text-sm">
               <Text2 theme={theme} component="span">
-                <strong>Email:</strong> {learner.email}
+                {t.rich("learnerEmail", {
+                  email: learner.email,
+                  b: (chunks) => <strong>{chunks}</strong>,
+                })}
               </Text2>
               <Text2 theme={theme} component="span">
-                <strong>Name:</strong> {learner.name}
+                {t.rich("learnerName", {
+                  name: learner.name,
+                  b: (chunks) => <strong>{chunks}</strong>,
+                })}
               </Text2>
             </div>
           ) : (
@@ -656,17 +670,19 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
           )}
           {legalPages.terms ? (
             <Text2 theme={theme} className="text-muted-foreground">
-              By submitting, you accept the{" "}
-              <Link href="/terms" className="underline">
-                Terms
-              </Link>
-              .
+              {t.rich("termsNotice", {
+                link: (chunks) => (
+                  <Link href="/terms" className="underline">
+                    {chunks}
+                  </Link>
+                ),
+              })}
             </Text2>
           ) : null}
         </section>
 
         <section className="flex flex-col gap-4">
-          <Header4 theme={theme}>Select Your Plan</Header4>
+          <Header4 theme={theme}>{t("selectPlan")}</Header4>
           {plans.length > 0 ? (
             <LearnerRadioGroup
               value={selectedPlanId ?? undefined}
@@ -708,7 +724,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
                         </Text2>
                       ) : null}
                       <Text2 theme={theme} component="span" className="font-semibold">
-                        {formatPlanPrice(plan)}
+                        {formatPlanPrice(plan, { text: priceText })}
                       </Text2>
                       <IncludedProducts
                         products={plan.includedProductSummaries}
@@ -721,24 +737,24 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
             </LearnerRadioGroup>
           ) : plansLoaded ? (
             <Text2 theme={theme}>
-              This {session.resourceType} is not available for checkout yet.
+              {t("notAvailable", { resourceType: session.resourceType })}
             </Text2>
           ) : (
             <Text2 theme={theme} className="text-muted-foreground">
-              Loading plans…
+              {t("loadingPlans")}
             </Text2>
           )}
 
           {needsJoiningReason ? (
             <LearnerLabel htmlFor="joining-reason" className="flex flex-col gap-3">
-              {product?.joiningReasonText || "Why do you want to join this community?"}
+              {product?.joiningReasonText || t("joiningReasonDefault")}
               <LearnerTextarea
                 id="joining-reason"
                 value={joiningReason}
                 onChange={(event) => setJoiningReason(event.target.value)}
                 maxLength={2000}
                 rows={5}
-                placeholder="Enter your answer"
+                placeholder={t("joiningReasonPlaceholder")}
               />
             </LearnerLabel>
           ) : null}
@@ -763,14 +779,14 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
             className="w-fit"
           >
             {busy
-              ? "Please wait…"
+              ? t("pleaseWait")
               : needsJoiningReason
-                ? "Request to join"
+                ? t("requestToJoin")
                 : freePlan
                   ? session.resourceType === "community"
-                    ? "Join for free"
-                    : "Get for free"
-                  : "Complete Purchase"}
+                    ? t("joinForFree")
+                    : t("getForFree")
+                  : t("completePurchase")}
           </Button>
         </section>
       </main>
@@ -778,7 +794,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
       <aside className="md:pt-16">
         <PageCard theme={theme}>
           <PageCardContent theme={theme} className="flex flex-col gap-5">
-            <Header4 theme={theme}>Order summary</Header4>
+            <Header4 theme={theme}>{t("orderSummary")}</Header4>
             <div className="flex items-center gap-3">
               {product?.featuredImage ? (
                 <LearnerCardImage
@@ -807,16 +823,18 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
             <div className="flex items-end justify-between gap-4 border-t border-border pt-4">
               <div className="flex flex-col gap-1">
                 <Text2 theme={theme} component="span" className="font-semibold">
-                  Total
+                  {t("total")}
                 </Text2>
                 <Caption theme={theme}>
-                  {selectedPlan?.type === "free" ? "Free plan" : selectedPlan?.name}
+                  {selectedPlan?.type === "free" ? t("freePlan") : selectedPlan?.name}
                 </Caption>
               </div>
               <Text2 theme={theme} component="span" className="text-lg font-semibold">
                 {selectedPlan
-                  ? formatPrice(selectedPlan.amountMinor, selectedPlan.currency)
-                  : formatPrice(session.amountMinor, session.currency)}
+                  ? formatPrice(selectedPlan.amountMinor, selectedPlan.currency, {
+                      text: priceText,
+                    })
+                  : formatPrice(session.amountMinor, session.currency, { text: priceText })}
               </Text2>
             </div>
           </PageCardContent>

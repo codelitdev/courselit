@@ -20,16 +20,49 @@ import {
 import { generateThemeStyles } from "@frontlit/page-builder/renderer";
 import { Users } from "lucide-react";
 import { createContext, type ReactNode, useContext, useId, useMemo } from "react";
+import { useTranslations } from "use-intl";
+import { LearnerIntlPreview } from "@/components/learner-intl-preview";
 import { PreviewBrowser } from "@/components/ui/codelit/onboarding-shell";
 import {
-  buyCta,
   isPaidOffer,
   offerDescription,
   offerSharePath,
   offerTitle,
-  offerTitleOr,
   type WizardData,
 } from "./flow";
+
+/** Text the learner site would show, in the school's language. */
+function useSiteText() {
+  return useTranslations("layout.sitePreview");
+}
+
+type SiteText = ReturnType<typeof useSiteText>;
+
+function siteOfferTitle(data: WizardData, t: SiteText): string {
+  return (
+    offerTitle(data) ||
+    (data.offer === "course"
+      ? t("yourCourse")
+      : data.offer === "community"
+        ? t("yourCommunity")
+        : data.offer === "download"
+          ? t("yourDownload")
+          : "")
+  );
+}
+
+function siteBuyCta(data: WizardData, t: SiteText): string {
+  const paid = isPaidOffer(data);
+  if (data.offer === "community") {
+    return data.community.join === "request"
+      ? t("requestToJoin")
+      : paid
+        ? t("join")
+        : t("joinForFree");
+  }
+  if (data.offer === "download") return paid ? t("buy") : t("getItFree");
+  return paid ? t("enroll") : t("enrollForFree");
+}
 
 /**
  * The preview is drawn with the real page-builder primitives and the selected
@@ -81,6 +114,7 @@ function SiteHeader({
   right?: string;
 }) {
   const theme = useTheme();
+  const t = useSiteText();
   return (
     <div className="flex items-center gap-4 border-b border-border px-6 py-3.5">
       <span className="flex items-center gap-2">
@@ -100,7 +134,7 @@ function SiteHeader({
         </Text2>
       ) : null}
       <Text2 theme={theme} className="ml-auto font-semibold">
-        {right ?? "Join"}
+        {right ?? t("join")}
       </Text2>
     </div>
   );
@@ -118,34 +152,42 @@ export function HomePreview({
 }) {
   return (
     <PreviewBrowser url={fullUrl}>
-      <ThemedSite themeId={data.brand.themeId}>
-        <HomeBody data={data} schoolName={schoolName} />
-      </ThemedSite>
+      <LearnerIntlPreview locale={data.locale}>
+        <ThemedSite themeId={data.brand.themeId}>
+          <HomeBody data={data} schoolName={schoolName} />
+        </ThemedSite>
+      </LearnerIntlPreview>
     </PreviewBrowser>
   );
 }
 
-function HomeBody({ data, schoolName }: { data: WizardData; schoolName: string }) {
+function HomeBody({ data, schoolName: name }: { data: WizardData; schoolName: string }) {
   const theme = useTheme();
+  const t = useSiteText();
+  const schoolName = name.trim() || t("yourSchool");
   const title = offerTitle(data);
   const desc = offerDescription(data);
   const cover = data.offer === "course" ? data.course.cover : null;
   const tagline = data.brand.tagline.trim();
   const cta =
     data.offer === "course"
-      ? "Start learning"
+      ? t("startLearning")
       : data.offer === "community"
-        ? "Join the community"
+        ? t("joinCommunity")
         : data.offer === "download"
-          ? "Get the download"
+          ? t("getDownload")
           : "";
-  const nav = !data.offer ? "" : data.offer === "community" ? "Community" : "Products";
+  const nav = !data.offer
+    ? ""
+    : data.offer === "community"
+      ? t("navCommunity")
+      : t("navProducts");
   const section =
     data.offer === "course"
-      ? "Courses"
+      ? t("sectionCourses")
       : data.offer === "community"
-        ? "Community"
-        : "Downloads";
+        ? t("sectionCommunity")
+        : t("sectionDownloads");
   return (
     <>
       <SiteHeader data={data} schoolName={schoolName} nav={nav} />
@@ -178,7 +220,7 @@ function HomeBody({ data, schoolName }: { data: WizardData; schoolName: string }
               <div className="flex items-start justify-between gap-2">
                 <Header4 theme={theme}>{title}</Header4>
                 <Badge variant="secondary" theme={theme}>
-                  {isPaidOffer(data) ? "Price set after you go live" : "Free"}
+                  {isPaidOffer(data) ? t("priceLater") : t("free")}
                 </Badge>
               </div>
             </PageCardContent>
@@ -186,15 +228,15 @@ function HomeBody({ data, schoolName }: { data: WizardData; schoolName: string }
         </div>
       ) : null}
       <div className="flex flex-col gap-3 bg-muted px-6 py-6">
-        <Header4 theme={theme}>Get updates from {schoolName}</Header4>
+        <Header4 theme={theme}>{t("updatesTitle", { school: schoolName })}</Header4>
         <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-[120px] flex-1">
-            <Input theme={theme} readOnly tabIndex={-1} placeholder="Your name" />
+            <Input theme={theme} readOnly tabIndex={-1} placeholder={t("yourName")} />
           </div>
           <div className="min-w-[120px] flex-1">
-            <Input theme={theme} readOnly tabIndex={-1} placeholder="Your email" />
+            <Input theme={theme} readOnly tabIndex={-1} placeholder={t("yourEmail")} />
           </div>
-          <Button theme={theme}>Subscribe</Button>
+          <Button theme={theme}>{t("subscribe")}</Button>
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-5">
@@ -226,21 +268,25 @@ export function ProductPreview({
 }) {
   return (
     <PreviewBrowser url={fullUrl} path={offerSharePath(data)}>
-      <ThemedSite themeId={data.brand.themeId}>
-        <ProductBody data={data} schoolName={schoolName} />
-      </ThemedSite>
+      <LearnerIntlPreview locale={data.locale}>
+        <ThemedSite themeId={data.brand.themeId}>
+          <ProductBody data={data} schoolName={schoolName} />
+        </ThemedSite>
+      </LearnerIntlPreview>
     </PreviewBrowser>
   );
 }
 
-function ProductBody({ data, schoolName }: { data: WizardData; schoolName: string }) {
+function ProductBody({ data, schoolName: name }: { data: WizardData; schoolName: string }) {
   const theme = useTheme();
+  const t = useSiteText();
+  const schoolName = name.trim() || t("yourSchool");
   const paid = isPaidOffer(data);
   const files = data.download.files.filter((file) => file.status === "done");
   const cover = data.offer === "course" ? data.course.cover : null;
   return (
     <>
-      <SiteHeader data={data} schoolName={schoolName} right="Sign in" />
+      <SiteHeader data={data} schoolName={schoolName} right={t("signIn")} />
       <div className="grid gap-6 px-6 py-8 md:grid-cols-[1fr_200px]">
         <div className="flex flex-col gap-3">
           {cover?.url ? (
@@ -251,7 +297,7 @@ function ProductBody({ data, schoolName }: { data: WizardData; schoolName: strin
               className="h-40 w-full object-cover"
             />
           ) : null}
-          <Header2 theme={theme}>{offerTitleOr(data)}</Header2>
+          <Header2 theme={theme}>{siteOfferTitle(data, t)}</Header2>
           {offerDescription(data) ? (
             <Text1 theme={theme} className="text-muted-foreground">
               {offerDescription(data)}
@@ -265,10 +311,10 @@ function ProductBody({ data, schoolName }: { data: WizardData; schoolName: strin
                 className="flex items-center justify-between gap-2"
               >
                 <Text2 theme={theme}>
-                  {data.course.lessonTitle.trim() || "First lesson"}
+                  {data.course.lessonTitle.trim() || t("firstLesson")}
                 </Text2>
                 <Caption theme={theme} className="text-muted-foreground">
-                  {data.course.lessonKind === "video" ? "Video" : "Text"}
+                  {data.course.lessonKind === "video" ? t("video") : t("text")}
                 </Caption>
               </PageCardContent>
             </PageCard>
@@ -285,20 +331,20 @@ function ProductBody({ data, schoolName }: { data: WizardData; schoolName: strin
           {data.offer === "community" ? (
             <Text2 theme={theme} className="text-muted-foreground">
               {data.community.join === "request"
-                ? "Membership is by request. You approve each person."
-                : "Join instantly and start posting."}
+                ? t("joinByRequest")
+                : t("joinInstantly")}
             </Text2>
           ) : null}
         </div>
         <PageCard theme={theme} className="h-fit">
           <PageCardContent theme={theme} className="flex flex-col gap-3">
             <Header3 theme={theme}>
-              {paid ? "Price set after you go live" : "Free"}
+              {paid ? t("priceLater") : t("free")}
             </Header3>
-            <Button theme={theme}>{buyCta(data)}</Button>
+            <Button theme={theme}>{siteBuyCta(data, t)}</Button>
             {data.offer === "community" && data.community.join === "request" ? (
               <Caption theme={theme} className="text-muted-foreground">
-                You&apos;ll be asked: {data.community.question}
+                {t("askedQuestion", { question: data.community.question })}
               </Caption>
             ) : null}
           </PageCardContent>

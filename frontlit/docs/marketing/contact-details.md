@@ -25,6 +25,18 @@ The **Account status** card has two switches.
 | **Mailing subscription** | On means the contact gets your broadcasts and sequences. Off means they don't, although sign-in codes and receipts still arrive. |
 | **Portal access** | On means the contact can sign in to your school. Off means they can't, and they show as **Suspended** in the list. |
 
+## Consent history
+
+The **Consent history** card lists every time the contact opted in to or out of your marketing emails, newest first. Each record shows:
+
+- what happened: **Opted in**, **Opted out**, or **Stopped** after a bounce or spam complaint
+- where it happened, such as **Newsletter signup**, **Learner's profile** or **Changed by an admin**
+- when it happened
+
+Click a record to see who made the change (the contact, a named admin or the mailing service), the wording the contact agreed to, their IP address and browser, and whether they confirmed by email.
+
+These records are your proof of consent if a contact or a regulator asks how someone came to be on your list. Records are kept even after the contact unsubscribes. Contacts who were already subscribed before consent records started show one record marked as recorded before consent tracking. You need the `contacts:read` permission to see the card.
+
 ## Tags
 
 The **Tags** card lets you add and remove tags on this contact. Type to pick an existing tag or create a new one. Tags help you filter contacts and trigger sequences. See [Tags](/docs/marketing/tags).

@@ -10,6 +10,9 @@ export type SiteChromeInput = {
   offers: CourseLitHomeOffer[];
   hasPosts: boolean;
   legal: { terms: boolean; privacy: boolean };
+  /** The header link that replaces "Products" for a community-only school,
+   * in the school's language (`layout.communityLink`). English by default. */
+  communityLabel?: string;
 };
 
 /**
@@ -19,7 +22,7 @@ export type SiteChromeInput = {
  */
 export function chromeForSchool(
   layout: WidgetInstance[],
-  { siteTitle, offers, hasPosts, legal }: SiteChromeInput,
+  { siteTitle, offers, hasPosts, legal, communityLabel = "Community" }: SiteChromeInput,
 ): WidgetInstance[] {
   const hasProducts = offers.some((offer) => offer.kind !== "community");
   const hasCommunity = offers.some((offer) => offer.kind === "community");
@@ -31,7 +34,7 @@ export function chromeForSchool(
       const links = ((settings.links as Link[] | undefined) ?? [])
         .map((link) =>
           link.href === "/products" && !hasProducts && hasCommunity
-            ? { ...link, label: "Community", href: "/communities" }
+            ? { ...link, label: communityLabel, href: "/communities" }
             : link,
         )
         .filter(

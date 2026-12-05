@@ -1,0 +1,15 @@
+{
+  "loading": "Wird geladen",
+  "close": "Schließen",
+  "cancel": "Abbrechen",
+  "save": "Speichern",
+  "continue": "Weiter",
+  "back": "Zurück",
+  "signIn": "Anmelden",
+  "signOut": "Abmelden",
+  "lessonCount": "{count, plural, one {# Lektion} other {# Lektionen}}",
+  "free": "Kostenlos",
+  "pricePerMonth": "{price} / Monat",
+  "pricePerYear": "{price} / Jahr",
+  "priceInstallments": "{price} × {count}"
+}

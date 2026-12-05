@@ -3,6 +3,7 @@
 import type { MediaRef } from "@courselit/api-contract";
 import type { CourseLitPlanLimits } from "@courselit/api-contract/courselit-plans";
 import { COURSELIT_PERMISSIONS } from "@courselit/api-contract/team-permissions";
+import { defaultContentName } from "@courselit/learner-i18n";
 import {
   type MediaUploadPurpose,
   uploadCourseLitMedia,
@@ -332,16 +333,20 @@ function textDoc(body: string): Record<string, unknown> {
   };
 }
 
-const FREE_PLAN = {
-  name: "Free",
-  description: "",
-  type: "free",
-  kind: "free",
-} as const;
+/** The free plan, named in the school's language. */
+export function freePlanBody(locale: string) {
+  return {
+    name: defaultContentName(locale, "freePlan"),
+    description: "",
+    type: "free",
+    kind: "free",
+  } as const;
+}
 
 async function ensureFreePlan(
   schoolId: string,
   scope: { kind: "product" | "community"; id: string },
+  locale: string,
   refs: OfferRefs,
   emit: (refs: OfferRefs) => void,
 ) {
@@ -350,7 +355,7 @@ async function ensureFreePlan(
     scope.kind === "product"
       ? `/api/v1/products/${encodeURIComponent(scope.id)}/plans`
       : `/api/v1/communities/${encodeURIComponent(scope.id)}/plans`;
-  const plan = await request<Plan>(base, { method: "POST", schoolId, body: FREE_PLAN });
+  const plan = await request<Plan>(base, { method: "POST", schoolId, body: freePlanBody(locale) });
   if (!plan.isDefault) {
     await request(
       scope.kind === "product"
@@ -427,7 +432,7 @@ async function saveCourseLesson(
   const { lessonKind, lessonTitle, lessonBody, video } = data.course;
   const wantsLesson =
     lessonKind === "video" ? Boolean(video?.mediaId) : Boolean(lessonBody.trim());
-  const title = lessonTitle.trim() || "First lesson";
+  const title = lessonTitle.trim() || defaultContentName(data.locale, "firstLesson");
 
   if (refs.lessonId && (!wantsLesson || refs.lessonType !== lessonKind)) {
     await request(`/api/v1/lessons/${encodeURIComponent(refs.lessonId)}`, {
@@ -444,7 +449,7 @@ async function saveCourseLesson(
   const sectionId = await ensureSection(
     schoolId,
     productId,
-    "Getting started",
+    defaultContentName(data.locale, "gettingStarted"),
     refs,
     emit,
   );
@@ -560,6 +565,7 @@ export async function saveOffer(
       await ensureFreePlan(
         schoolId,
         { kind: "community", id: community.id },
+        data.locale,
         refs,
         emit,
       );
@@ -610,7 +616,14 @@ export async function saveOffer(
     else await saveDownloadFiles(schoolId, productId, data, refs, emit);
 
     if (paid) await dropFreePlan(schoolId, "product", refs, emit);
-    else await ensureFreePlan(schoolId, { kind: "product", id: productId }, refs, emit);
+    else
+      await ensureFreePlan(
+        schoolId,
+        { kind: "product", id: productId },
+        data.locale,
+        refs,
+        emit,
+      );
     return refs;
   }
   return refs;
@@ -636,6 +649,7 @@ export async function publishOffer(schoolId: string, data: WizardData): Promise<
       await ensureFreePlan(
         schoolId,
         { kind: "product", id: productId },
+        data.locale,
         {},
         () => undefined,
       );
@@ -665,6 +679,7 @@ export async function applyBranding(
 export async function adoptProduct(
   schoolId: string,
   product: { id: string; slug: string },
+  locale: string,
   refs: OfferRefs,
   emit: (refs: OfferRefs) => void,
 ): Promise<OfferRefs> {
@@ -679,6 +694,6 @@ export async function adoptProduct(
     planId: undefined,
   };
   emit({ ...next });
-  await ensureFreePlan(schoolId, { kind: "product", id: product.id }, next, emit);
+  await ensureFreePlan(schoolId, { kind: "product", id: product.id }, locale, next, emit);
   return next;
 }

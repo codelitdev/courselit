@@ -1,3 +1,4 @@
+import { LEARNER_LOCALES } from "@courselit/learner-i18n/locales";
 import { initContract } from "@ts-rest/core";
 import { z } from "zod";
 import { buildMcpParityManifest } from "./mcp-parity.js";
@@ -10,10 +11,10 @@ export * from "./space-icons.js";
 export * from "./page-blocks.js";
 export * from "./payment-webhooks.js";
 export * from "./safe-redirect.js";
-export * from "./youtube.js";
 export * from "./school-name.js";
 export * from "./school-subdomain.js";
 export * from "./team-permissions.js";
+export * from "./youtube.js";
 
 import {
   containsQuizAnswers,
@@ -556,6 +557,9 @@ export const entitlementSchema = z.object({
   subscriptionStatus: z.string().nullable(),
 });
 
+/** A school's learner-side language: one of the supported codes. */
+export const learnerLocaleSchema = z.enum(LEARNER_LOCALES);
+
 export const schoolSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -572,7 +576,8 @@ export const schoolSchema = z.object({
     "migrating",
     "deleted",
   ]),
-  locale: z.string(),
+  /** The learner-side language (docs/learner-i18n-prd.md). */
+  locale: learnerLocaleSchema,
   currency: z.string(),
   /** The owner asked to remove the "Powered by CourseLit" badge. */
   hideCourseLitBranding: z.boolean(),
@@ -779,6 +784,8 @@ export const publicSiteSettingsSchema = z.object({
   /** The school has a published product (public or hidden) or a live
    * community, so learners have something to sign in to. */
   hasPublishedOffers: z.boolean(),
+  /** The language of the learner-side site and emails. */
+  locale: learnerLocaleSchema,
   /** Pre-launch: robots.txt keeps every crawler out. */
   hideFromSearch: z.boolean(),
   /** robots.txt blocks AI training crawlers. */
@@ -882,6 +889,8 @@ export const createSchoolWebsiteBlogBodySchema = z
   .strict();
 export const updateSchoolBodySchema = z
   .object({
+    /** The language learners see on the site and in emails. */
+    locale: learnerLocaleSchema.optional(),
     currency: z
       .string()
       .trim()
@@ -906,6 +915,7 @@ export const updateSchoolBodySchema = z
   .strict()
   .refine(
     (value) =>
+      value.locale !== undefined ||
       value.currency !== undefined ||
       value.hideCourseLitBranding !== undefined ||
       value.hideFromSearch !== undefined ||
@@ -2199,15 +2209,53 @@ export type LearnerAccountDeletionRequest = z.infer<
   typeof learnerAccountDeletionRequestSchema
 >;
 
+/** The text a person saw when they opted in to marketing email, kept in
+ * their consent history. */
+const consentWordingSchema = z.string().max(2_000);
+
+/** One entry of a contact's marketing email consent history, as the mailing
+ * service keeps it. */
+export const contactConsentRecordSchema = z.object({
+  id: z.string(),
+  action: z.enum(["opt_in", "opt_out", "suppressed"]),
+  /** How the change reached the mailing service: `api` for CourseLit's own
+   * changes, `unsubscribe_link`, `list_unsubscribe`, `suppression` (bounces
+   * and complaints), `pre_tracking` (before records were kept), and so on. */
+  channel: z.string(),
+  /** Where in CourseLit it happened, e.g. `newsletter_signup`. */
+  source: z.string().nullable(),
+  wording: z.string().nullable(),
+  /** Who made it: the person (`contact`), the school (`app`, an admin or
+   * CourseLit itself) or the mailing service (`system`). */
+  actor: z.enum(["contact", "app", "system"]),
+  /** The admin who made it, when one did: their user id and current name. */
+  adminId: z.string().nullable(),
+  adminName: z.string().nullable(),
+  ipAddress: z.string().nullable(),
+  userAgent: z.string().nullable(),
+  doubleOptIn: z.boolean().nullable(),
+  recordedAt: z.string(),
+  /** When the person agreed, if earlier than `recordedAt`. */
+  consentedAt: z.string().nullable(),
+});
+export type ContactConsentRecord = z.infer<typeof contactConsentRecordSchema>;
+export const contactConsentHistorySchema = z.object({
+  items: z.array(contactConsentRecordSchema),
+});
+
 export const newsletterSubscribeBodySchema = z.object({
   email: z.string().trim().email(),
   name: z.string().trim().min(1).max(200).optional(),
   tags: z.array(z.string()).optional(),
+  /** The signup block's heading and text as the visitor saw them. */
+  consentWording: consentWordingSchema.optional(),
 });
 export type NewsletterSubscribeBody = z.infer<typeof newsletterSubscribeBodySchema>;
 export const leadMagnetSignUpBodySchema = z.object({
   productId: z.string().min(1),
   email: z.string().trim().email(),
+  /** What the visitor saw next to the email field. */
+  consentWording: consentWordingSchema.optional(),
 });
 export type LeadMagnetSignUpBody = z.infer<typeof leadMagnetSignUpBodySchema>;
 export const updateLearnerProfileBodySchema = z.object({
@@ -2216,6 +2264,8 @@ export const updateLearnerProfileBodySchema = z.object({
   image: z.string().url().nullable().optional(),
   bio: z.string().max(2_000).optional(),
   emailUpdatesEnabled: z.boolean().optional(),
+  /** The email updates switch's label as the learner saw it. */
+  emailUpdatesWording: consentWordingSchema.optional(),
 });
 
 export const learnerMembershipSchema = z.object({
@@ -2333,7 +2383,7 @@ export const createSchoolBodySchema = z.object({
     .max(63)
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
     .refine((value) => !isReservedSubdomain(value), { message: "subdomain_reserved" }),
-  locale: z.string().trim().min(2).max(35).default("en"),
+  locale: learnerLocaleSchema.default("en"),
   currency: z
     .string()
     .trim()
@@ -3710,6 +3760,18 @@ export const contract = c.router({
     responses: {
       200: z.object({ success: z.literal(true) }),
       400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      500: platformErrorSchema,
+    },
+  },
+  listContactConsent: {
+    method: "GET",
+    path: "/v1/contacts/:contactId/consent",
+    pathParams: z.object({ contactId: z.string() }),
+    responses: {
+      200: contactConsentHistorySchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,

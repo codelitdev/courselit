@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useFormatter, useTranslations } from "use-intl";
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import { CourseLitBadgeStrip } from "@/components/courselit-badge";
 import { useSignedInVisitor } from "@/components/use-header-account";
@@ -33,6 +34,8 @@ type Certificate = {
 };
 
 export default function CertificateVerificationPage() {
+  const t = useTranslations("certificates");
+  const format = useFormatter();
   const params = useParams<{ verificationId: string }>();
   const [certificate, setCertificate] = useState<Certificate | null>(null);
   const [state, setState] = useState<"loading" | "found" | "missing">("loading");
@@ -61,7 +64,7 @@ export default function CertificateVerificationPage() {
             </LearnerText2>
           ) : null}
           <LearnerText2 className="text-muted-foreground">
-            Certificate verification
+            {t("verification")}
           </LearnerText2>
         </div>
         <div className="flex items-center gap-4">
@@ -70,23 +73,23 @@ export default function CertificateVerificationPage() {
               href="/login"
               className="text-sm font-medium text-primary hover:underline"
             >
-              Learner sign in
+              {t("learnerSignIn")}
             </Link>
           )}
           {state === "found" ? (
             <Button type="button" onClick={() => window.print()}>
-              Print certificate
+              {t("print")}
             </Button>
           ) : null}
         </div>
       </header>
       <section className="certificate-sheet">
         {state === "loading" ? (
-          <CourseLitLoading label="Checking certificate…" />
+          <CourseLitLoading label={t("checking")} />
         ) : null}
         {state === "missing" ? (
           <LearnerText2 role="alert">
-            That certificate could not be verified.
+            {t("notVerified")}
           </LearnerText2>
         ) : null}
         {state === "found" && certificate ? (
@@ -95,11 +98,11 @@ export default function CertificateVerificationPage() {
               <LearnerCardImage
                 className="certificate-logo w-auto"
                 src={certificate.logoUrl}
-                alt="School logo"
+                alt={t("schoolLogo")}
               />
             ) : null}
             <LearnerText2 className="certificate-kicker">
-              Verified certificate
+              {t("verified")}
             </LearnerText2>
             <LearnerHeader1 className="certificate-title">
               {certificate.title}
@@ -123,7 +126,7 @@ export default function CertificateVerificationPage() {
                   <LearnerCardImage
                     className="certificate-signature-image w-auto"
                     src={certificate.signatureImageUrl}
-                    alt="Signature"
+                    alt={t("signature")}
                   />
                 ) : null}
                 <div className="certificate-line" />
@@ -136,15 +139,15 @@ export default function CertificateVerificationPage() {
               </div>
               <div>
                 <div className="certificate-line" />
-                <LearnerText2>Date of Completion</LearnerText2>
+                <LearnerText2>{t("completionDate")}</LearnerText2>
                 <LearnerText2 className="certificate-meta">
-                  {new Date(certificate.issuedAt).toLocaleDateString(undefined, {
-                    dateStyle: "long",
-                  })}
+                  {format.dateTime(new Date(certificate.issuedAt), { dateStyle: "long" })}
                 </LearnerText2>
               </div>
             </div>
-            <LearnerText2 className="certificate-id">ID: {certificate.id}</LearnerText2>
+            <LearnerText2 className="certificate-id">
+              {t("id", { id: certificate.id })}
+            </LearnerText2>
           </>
         ) : null}
       </section>

@@ -1,3 +1,4 @@
+import { createLearnerTranslator } from "@courselit/learner-i18n";
 import { assertTriggeredMailAllowed } from "./mail-abuse-limits.js";
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import {
@@ -78,15 +79,18 @@ export function safeNextPath(next: string | null | undefined): string {
 export function learnerCodeEmail(
   schoolName: string,
   code: string,
+  locale?: string,
 ): { subject: string; html: string; text: string } {
+  const { locale: lang, t } = createLearnerTranslator(locale);
   return {
-    subject: `Sign in to ${schoolName}`,
+    subject: t("emails.signIn.subject", { school: schoolName }),
     ...renderSchoolEmail({
       schoolName,
-      paragraphs: [`Enter this code to sign in to ${schoolName}:`],
+      lang,
+      paragraphs: [t("emails.signIn.body", { school: schoolName })],
       code,
       footer: {
-        text: `The code expires in ${EMAIL_CODE_TTL_MS / 60_000} minutes. If you didn't ask for it, you can ignore this email.`,
+        text: t("emails.signIn.footer", { minutes: EMAIL_CODE_TTL_MS / 60_000 }),
       },
     }),
   };
@@ -158,7 +162,7 @@ export async function requestLearnerEmailCode(
       {
         to: email,
         idempotencyKey: `learner-sign-in-code:${id}`,
-        ...learnerCodeEmail(school.name, code),
+        ...learnerCodeEmail(school.name, code, school.locale),
       },
       clock,
       "sign_in",

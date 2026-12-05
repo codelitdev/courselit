@@ -1,9 +1,11 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import type { certificateSchema, learnerProductSchema } from "@courselit/api-contract";
 import { BadgeCheck, BookOpen, Download } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useFormatter, useTranslations } from "use-intl";
 import type { z } from "zod";
 import { productCardAnchor } from "@/lib/purchase-actions";
 import { requestJson } from "@/components/communities/learner-community";
@@ -58,34 +60,42 @@ function descriptionText(value: string | null | undefined): string {
 
 type ProductSubscription = NonNullable<LearnerProduct["subscription"]>;
 
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+/** A long date ("4 March 2027") in the school's language. */
+function useLongDate() {
+  const format = useFormatter();
+  return (value: string) =>
+    format.dateTime(new Date(value), { day: "numeric", month: "long", year: "numeric" });
 }
 
-function subscriptionSummary(subscription: ProductSubscription): string {
-  if (subscription.planKind === "installment") {
-    if (subscription.status === "completed") return "Installments paid in full — lifetime access";
-    const paid = `${subscription.installmentsPaid ?? 0} of ${subscription.installmentCount ?? 0} installments paid`;
-    return subscription.status === "past_due" ? `${paid} — payment overdue` : paid;
-  }
-  switch (subscription.status) {
-    case "active":
-      return subscription.currentPeriodEnd
-        ? `Subscription active — renews on ${formatDate(subscription.currentPeriodEnd)}`
-        : "Subscription active";
-    case "cancelling":
-      return subscription.accessUntil
-        ? `Cancelled — access until ${formatDate(subscription.accessUntil)}`
-        : "Cancelled — access until the end of the billing period";
-    case "past_due":
-      return "Subscription payment overdue";
-    default:
-      return "Subscription ended";
-  }
+function useSubscriptionSummary() {
+  const t = useTranslations("dashboard.subscription");
+  const formatDate = useLongDate();
+  return (subscription: ProductSubscription): string => {
+    if (subscription.planKind === "installment") {
+      if (subscription.status === "completed") return t("installmentsPaidInFull");
+      const values = {
+        paid: subscription.installmentsPaid ?? 0,
+        count: subscription.installmentCount ?? 0,
+      };
+      return subscription.status === "past_due"
+        ? t("installmentsPaidOverdue", values)
+        : t("installmentsPaid", values);
+    }
+    switch (subscription.status) {
+      case "active":
+        return subscription.currentPeriodEnd
+          ? t("activeRenews", { date: formatDate(subscription.currentPeriodEnd) })
+          : t("active");
+      case "cancelling":
+        return subscription.accessUntil
+          ? t("cancellingUntil", { date: formatDate(subscription.accessUntil) })
+          : t("cancelling");
+      case "past_due":
+        return t("pastDue");
+      default:
+        return t("ended");
+    }
+  };
 }
 
 function ProductSubscriptionDetails({
@@ -95,6 +105,10 @@ function ProductSubscriptionDetails({
   product: LearnerProduct;
   onChange: (subscription: ProductSubscription) => void;
 }) {
+  const t = useTranslations("dashboard.subscription");
+  const errorText = useLearnerErrorMessage();
+  const formatDate = useLongDate();
+  const subscriptionSummary = useSubscriptionSummary();
   const subscription = product.subscription;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -113,7 +127,7 @@ function ProductSubscriptionDetails({
       );
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to cancel the subscription.",
+        errorText(caught, t("cancelError")),
       );
     } finally {
       setCancelling(false);
@@ -127,8 +141,7 @@ function ProductSubscriptionDetails({
         </LearnerText2>
         {subscription.planKind === "installment" && subscription.status !== "completed" ? (
           <LearnerText2 className="text-muted-foreground">
-            Installment plans can’t be cancelled — remaining installments are
-            charged automatically until the plan is paid in full.
+            {t("installmentNote")}
           </LearnerText2>
         ) : null}
         {subscription.learnerCanCancel ? (
@@ -139,7 +152,7 @@ function ProductSubscriptionDetails({
               disabled={cancelling}
               onClick={() => setConfirmOpen(true)}
             >
-              {cancelling ? "Cancelling…" : "Cancel subscription"}
+              {cancelling ? t("cancellingButton") : t("cancel")}
             </LearnerButton>
           </div>
         ) : null}
@@ -151,18 +164,19 @@ function ProductSubscriptionDetails({
       <LearnerAlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <LearnerAlertDialogContent>
           <LearnerAlertDialogHeader>
-            <LearnerAlertDialogTitle>Cancel subscription</LearnerAlertDialogTitle>
+            <LearnerAlertDialogTitle>{t("confirmTitle")}</LearnerAlertDialogTitle>
             <LearnerAlertDialogDescription>
-              {`You won’t be charged again for ${product.title}. You keep access until ${
-                subscription.currentPeriodEnd
-                  ? formatDate(subscription.currentPeriodEnd)
-                  : "the end of the current billing period"
-              }, after which access ends.`}
+              {subscription.currentPeriodEnd
+                ? t("confirmBodyUntil", {
+                    product: product.title,
+                    date: formatDate(subscription.currentPeriodEnd),
+                  })
+                : t("confirmBody", { product: product.title })}
             </LearnerAlertDialogDescription>
           </LearnerAlertDialogHeader>
           <LearnerAlertDialogFooter>
             <LearnerButton asChild variant="outline">
-              <LearnerAlertDialogCancel>Keep subscription</LearnerAlertDialogCancel>
+              <LearnerAlertDialogCancel>{t("keep")}</LearnerAlertDialogCancel>
             </LearnerButton>
             <LearnerButton asChild variant="destructive" disabled={cancelling}>
               <LearnerAlertDialogAction
@@ -171,7 +185,7 @@ function ProductSubscriptionDetails({
                   void cancel();
                 }}
               >
-                Cancel subscription
+                {t("cancel")}
               </LearnerAlertDialogAction>
             </LearnerButton>
           </LearnerAlertDialogFooter>
@@ -188,6 +202,8 @@ function LearnerProductCard({
   product: LearnerProduct;
   onSubscriptionChange: (subscription: ProductSubscription) => void;
 }) {
+  const t = useTranslations("dashboard.products");
+  const format = useFormatter();
   const TypeIcon = product.kind === "course" ? BookOpen : Download;
   const description = descriptionText(product.description);
   const progressPercent =
@@ -226,12 +242,12 @@ function LearnerProductCard({
         <div className="flex items-center justify-between gap-3">
           <LearnerBadge className="inline-flex items-center gap-1">
             <TypeIcon className="mr-1 size-3.5" />
-            {product.kind === "course" ? "Course" : "Digital download"}
+            {product.kind === "course" ? t("kindCourse") : t("kindDownload")}
           </LearnerBadge>
           {product.certificateId ? (
             <LearnerText2 component="span" className="inline-flex items-center text-muted-foreground">
               <BadgeCheck className="mr-1 size-4" />
-              Certificate
+              {t("certificate")}
             </LearnerText2>
           ) : null}
         </div>
@@ -244,7 +260,7 @@ function LearnerProductCard({
           <div className="space-y-2 pt-1">
             <div
               className="h-1.5 overflow-hidden rounded-full bg-muted"
-              aria-label={`${progressPercent}% complete`}
+              aria-label={t("progressLabel", { progress: progressPercent / 100 })}
               role="progressbar"
               aria-valuemin={0}
               aria-valuemax={100}
@@ -257,10 +273,12 @@ function LearnerProductCard({
             </div>
             <LearnerText2 className="flex justify-between gap-3 text-muted-foreground">
               <span>
-                {product.completedLessonsCount} of {product.totalLessons} lessons
-                completed
+                {t("lessonsCompleted", {
+                  completed: product.completedLessonsCount,
+                  total: product.totalLessons,
+                })}
               </span>
-              <span>{progressPercent}%</span>
+              <span>{format.number(progressPercent / 100, { style: "percent" })}</span>
             </LearnerText2>
           </div>
         ) : null}
@@ -272,6 +290,9 @@ function LearnerProductCard({
 }
 
 export function LearnerProducts() {
+  const t = useTranslations("dashboard.products");
+  const format = useFormatter();
+  const errorText = useLearnerErrorMessage();
   const [products, setProducts] = useState<LearnerProduct[]>([]);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -291,7 +312,7 @@ export function LearnerProducts() {
       .catch((caught) => {
         if (active) {
           setError(
-            caught instanceof Error ? caught.message : "Unable to load your products.",
+            errorText(caught, t("loadError")),
           );
         }
       })
@@ -301,15 +322,15 @@ export function LearnerProducts() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [t]);
 
   return (
     <div className="grid gap-7">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <LearnerText2 className="text-muted-foreground">Products</LearnerText2>
-          <LearnerHeader1>Your products</LearnerHeader1>
-          <LearnerText2 className="mt-2 text-muted-foreground">Continue learning where you left off.</LearnerText2>
+          <LearnerText2 className="text-muted-foreground">{t("eyebrow")}</LearnerText2>
+          <LearnerHeader1>{t("title")}</LearnerHeader1>
+          <LearnerText2 className="mt-2 text-muted-foreground">{t("subtitle")}</LearnerText2>
         </div>
       </header>
       {error ? (
@@ -318,21 +339,21 @@ export function LearnerProducts() {
         </LearnerText2>
       ) : null}
       {loading ? (
-        <CourseLitLoading label="Loading products…" className="min-h-64" />
+        <CourseLitLoading label={t("loading")} className="min-h-64" />
       ) : products.length === 0 ? (
         <LearnerCard>
           <LearnerCardContent className="grid gap-3">
-          <LearnerHeader2>No enrolled products yet</LearnerHeader2>
-          <LearnerText2 className="text-muted-foreground">Browse the school catalog to find something to learn.</LearnerText2>
+          <LearnerHeader2>{t("emptyTitle")}</LearnerHeader2>
+          <LearnerText2 className="text-muted-foreground">{t("emptyBody")}</LearnerText2>
           <Link href="/products" className="font-medium text-primary hover:underline">
-            Browse products
+            {t("browseProducts")}
           </Link>
           </LearnerCardContent>
         </LearnerCard>
       ) : (
         <section
           className="grid gap-6 md:grid-cols-2 lg:grid-cols-3"
-          aria-label="Your products"
+          aria-label={t("listLabel")}
         >
           {products.map((product) => (
             <LearnerProductCard
@@ -352,11 +373,11 @@ export function LearnerProducts() {
       <LearnerCard>
         <LearnerCardContent className="grid gap-4">
         <div>
-          <LearnerText2 className="text-muted-foreground">Achievements</LearnerText2>
-          <LearnerHeader2>Certificates</LearnerHeader2>
+          <LearnerText2 className="text-muted-foreground">{t("achievements")}</LearnerText2>
+          <LearnerHeader2>{t("certificates")}</LearnerHeader2>
         </div>
         {certificates.length === 0 ? (
-          <LearnerText2 className="text-muted-foreground">Complete a course to earn a certificate.</LearnerText2>
+          <LearnerText2 className="text-muted-foreground">{t("noCertificates")}</LearnerText2>
         ) : (
           <ul className="grid gap-4">
             {certificates.map((certificate) => (
@@ -368,7 +389,13 @@ export function LearnerProducts() {
                   {certificate.productTitle}
                 </Link>
                 <LearnerText2 className="text-muted-foreground">
-                  Issued {new Date(certificate.issuedAt).toLocaleDateString()}
+                  {t("certificateIssued", {
+                    date: format.dateTime(new Date(certificate.issuedAt), {
+                      year: "numeric",
+                      month: "numeric",
+                      day: "numeric",
+                    }),
+                  })}
                 </LearnerText2>
               </li>
             ))}

@@ -1,9 +1,18 @@
 import type { Metadata } from "next";
 import { PublicSitePage } from "@/components/public-site-page";
+import { getStorefrontTranslator } from "@/lib/i18n";
 
-export const metadata: Metadata = {
-  title: "Products",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ schoolId: string }>;
+}): Promise<Metadata> {
+  const { schoolId } = await params;
+  const { t } = await getStorefrontTranslator(schoolId);
+  return {
+    title: t("catalog.metadata.products"),
+  };
+}
 
 /**
  * The catalog is a system-owned public surface. It is composed inside the

@@ -13,16 +13,24 @@ import { lessonUnlockAt, sectionUnlockAt } from "./catalog.js";
 import { issueCertificateIfComplete } from "./certificates.js";
 import * as schema from "./db/schema/index.js";
 import { normalizeEmail } from "./invitations.js";
-import { activeProductMembership, upsertLearnerMembership } from "./learner-memberships.js";
+import {
+  activeProductMembership,
+  upsertLearnerMembership,
+} from "./learner-memberships.js";
 import { queueAccessGrantedEmail, queueLeadMagnetEmail } from "./school-emails.js";
 import { type LearnerProfileFields, readLearnerProfile } from "./learner-profile.js";
 import { type SendLitConfig, sendLitConfig } from "./sendlit-client.js";
+import { type MarketingConsent, MarketingConsentSource } from "./marketing-consent.js";
 import type { MediaLitClient } from "./media.js";
 import { type ProductDto, productFeaturedImageFor } from "./products.js";
 import { productSubscriptionsForMemberships } from "./product-subscriptions.js";
 import { loadSchoolByPublicId } from "./schools.js";
 import { type MediaRef, type ProductSubscription } from "@courselit/api-contract";
-import { hasLessonQuiz, lessonMediaUses, readLessonQuiz } from "@courselit/lesson-content";
+import {
+  hasLessonQuiz,
+  lessonMediaUses,
+  readLessonQuiz,
+} from "@courselit/lesson-content";
 import {
   queueSendLitContactSync,
   setContactMarketingSubscription,
@@ -75,13 +83,7 @@ export type LearnerMembershipDto = {
   entityType: "product" | "community";
   entityId: string;
   paymentPlanId: string | null;
-  status:
-    | "active"
-    | "payment_failed"
-    | "expired"
-    | "pending"
-    | "rejected"
-    | "paused";
+  status: "active" | "payment_failed" | "expired" | "pending" | "rejected" | "paused";
   role: "comment" | "post" | "moderate" | null;
   subscriptionId: string | null;
   subscriptionMethod: string | null;
@@ -385,7 +387,7 @@ export async function listLearnerProducts(
     )
     .orderBy(asc(schema.products.title));
   const distinctRows = [...new Map(rows.map((row) => [row.product.id, row])).values()];
-  const membershipsByProduct = new Map<string, typeof rows[number]["membership"][]>();
+  const membershipsByProduct = new Map<string, (typeof rows)[number]["membership"][]>();
   for (const row of rows) {
     const memberships = membershipsByProduct.get(row.product.id) ?? [];
     memberships.push(row.membership);
@@ -400,59 +402,64 @@ export async function listLearnerProducts(
     distinctRows.map(async ({ product }) => {
       const memberships = membershipsByProduct.get(product.id) ?? [];
       const membershipIds = memberships.map((membership) => membership.id);
-      const [publishedLessons, completedLessons, certificateRows, featuredImage, downloadRows] =
-        await Promise.all([
-          db
-            .select({ id: schema.lessons.id })
-            .from(schema.lessons)
-            .where(
-              and(
-                eq(schema.lessons.schoolId, input.schoolId),
-                eq(schema.lessons.productId, product.id),
-                eq(schema.lessons.status, "published"),
-              ),
+      const [
+        publishedLessons,
+        completedLessons,
+        certificateRows,
+        featuredImage,
+        downloadRows,
+      ] = await Promise.all([
+        db
+          .select({ id: schema.lessons.id })
+          .from(schema.lessons)
+          .where(
+            and(
+              eq(schema.lessons.schoolId, input.schoolId),
+              eq(schema.lessons.productId, product.id),
+              eq(schema.lessons.status, "published"),
             ),
-          db
-            .select({ lessonId: schema.lessonProgress.lessonId })
-            .from(schema.lessonProgress)
-            .innerJoin(
-              schema.lessons,
-              eq(schema.lessons.id, schema.lessonProgress.lessonId),
-            )
-            .where(
-              and(
-                eq(schema.lessonProgress.schoolId, input.schoolId),
-                inArray(schema.lessonProgress.membershipId, membershipIds),
-                eq(schema.lessons.productId, product.id),
-                eq(schema.lessons.status, "published"),
-                isNotNull(schema.lessonProgress.completedAt),
-              ),
+          ),
+        db
+          .select({ lessonId: schema.lessonProgress.lessonId })
+          .from(schema.lessonProgress)
+          .innerJoin(
+            schema.lessons,
+            eq(schema.lessons.id, schema.lessonProgress.lessonId),
+          )
+          .where(
+            and(
+              eq(schema.lessonProgress.schoolId, input.schoolId),
+              inArray(schema.lessonProgress.membershipId, membershipIds),
+              eq(schema.lessons.productId, product.id),
+              eq(schema.lessons.status, "published"),
+              isNotNull(schema.lessonProgress.completedAt),
             ),
-          db
-            .select({ publicId: schema.certificates.publicId })
-            .from(schema.certificates)
-            .where(
-              and(
-                eq(schema.certificates.schoolId, input.schoolId),
-                eq(schema.certificates.schoolAccountId, accountId),
-                eq(schema.certificates.productId, product.id),
-                isNull(schema.certificates.revokedAt),
-              ),
-            )
-            .limit(1),
-          productFeaturedImageFor(db, product),
-          db
-            .select({ id: schema.downloadLinks.id })
-            .from(schema.downloadLinks)
-            .where(
-              and(
-                eq(schema.downloadLinks.schoolId, input.schoolId),
-                inArray(schema.downloadLinks.membershipId, membershipIds),
-                eq(schema.downloadLinks.consumed, true),
-              ),
-            )
-            .limit(1),
-        ]);
+          ),
+        db
+          .select({ publicId: schema.certificates.publicId })
+          .from(schema.certificates)
+          .where(
+            and(
+              eq(schema.certificates.schoolId, input.schoolId),
+              eq(schema.certificates.schoolAccountId, accountId),
+              eq(schema.certificates.productId, product.id),
+              isNull(schema.certificates.revokedAt),
+            ),
+          )
+          .limit(1),
+        productFeaturedImageFor(db, product),
+        db
+          .select({ id: schema.downloadLinks.id })
+          .from(schema.downloadLinks)
+          .where(
+            and(
+              eq(schema.downloadLinks.schoolId, input.schoolId),
+              inArray(schema.downloadLinks.membershipId, membershipIds),
+              eq(schema.downloadLinks.consumed, true),
+            ),
+          )
+          .limit(1),
+      ]);
       const discussionSpaceRows = product.discussionSpaceId
         ? await db
             .select({ publicId: schema.spaces.publicId })
@@ -559,7 +566,7 @@ export function toLearnerDto(
     avatarMediaId: profile?.avatarMediaId ?? avatarObj?.mediaId ?? null,
     image: profile?.image ?? avatarObj?.url ?? avatarString ?? null,
     bio: account.bio || profile?.bio || "",
-    emailUpdatesEnabled: profile?.emailUpdatesEnabled ?? true,
+    emailUpdatesEnabled: profile?.emailUpdatesEnabled ?? false,
     deletionRequestedAt: account.deletionRequestedAt
       ? serializeDate(account.deletionRequestedAt)
       : null,
@@ -806,7 +813,9 @@ export async function issueSchoolSession(
   const now = input.clock.now();
   const defaultExpiry = now.getTime() + SESSION_TTL_MS;
   const expiresAt = new Date(
-    input.expiresAt ? Math.min(defaultExpiry, input.expiresAt.getTime()) : defaultExpiry,
+    input.expiresAt
+      ? Math.min(defaultExpiry, input.expiresAt.getTime())
+      : defaultExpiry,
   );
   if (expiresAt.getTime() <= now.getTime()) {
     return { ok: false, error: createPlatformError("unauthenticated") };
@@ -825,7 +834,9 @@ export async function issueSchoolSession(
   });
   const session: LearnerSession = {
     schoolAccount: input.schoolAccount,
-    learner: Object.assign({}, input.schoolAccount, { name: input.schoolAccount.displayName }),
+    learner: Object.assign({}, input.schoolAccount, {
+      name: input.schoolAccount.displayName,
+    }),
     school: input.school,
     sessionId,
     userId: input.userId,
@@ -973,7 +984,11 @@ export async function admitLearner(
   await enqueueLearnerContactSync(
     db,
     school.id,
-    { email: schoolAccount.email, name: schoolAccount.displayName, id: schoolAccount.id },
+    {
+      email: schoolAccount.email,
+      name: schoolAccount.displayName,
+      id: schoolAccount.id,
+    },
     clock,
     { reason: "learner_login" },
   );
@@ -1048,7 +1063,11 @@ export async function findOrCreateVerifiedUser(
   // address; refuse it anyway.
   if (isShadowUserEmail(normalized)) throw new Error("shadow_user_email");
   const existing = (
-    await db.select().from(schema.user).where(eq(schema.user.email, normalized)).limit(1)
+    await db
+      .select()
+      .from(schema.user)
+      .where(eq(schema.user.email, normalized))
+      .limit(1)
   )[0];
   if (existing && (await isShadowUser(db, existing.id))) {
     throw new Error("shadow_user_email");
@@ -1092,7 +1111,11 @@ export async function findOrCreateVerifiedUser(
     .returning();
   if (created[0]) return created[0];
   return (
-    await db.select().from(schema.user).where(eq(schema.user.email, normalized)).limit(1)
+    await db
+      .select()
+      .from(schema.user)
+      .where(eq(schema.user.email, normalized))
+      .limit(1)
   )[0]!;
 }
 
@@ -1226,7 +1249,9 @@ export async function ensureLearnerProductMembershipForPublicSignup(
     requestId: string;
   },
   clock: Clock,
-): Promise<{ ok: true; value: LearnerMembershipDto } | { ok: false; error: PlatformError }> {
+): Promise<
+  { ok: true; value: LearnerMembershipDto } | { ok: false; error: PlatformError }
+> {
   const product = await loadPublishedProductInSchool(
     db,
     input.schoolId,
@@ -1264,9 +1289,13 @@ export async function signUpForLeadMagnet(
     productPublicId: string;
     email: string;
     requestId: string;
+    /** What the visitor agreed to by claiming it. */
+    consent?: MarketingConsent;
   },
   clock: Clock,
-): Promise<{ ok: true; value: { email: string } } | { ok: false; error: PlatformError }> {
+): Promise<
+  { ok: true; value: { email: string } } | { ok: false; error: PlatformError }
+> {
   const product = await loadPublishedProductInSchool(
     db,
     input.schoolId,
@@ -1293,6 +1322,10 @@ export async function signUpForLeadMagnet(
   const subscribed = await subscribeNewsletter(db, {
     schoolId: input.schoolId,
     email: input.email,
+    consent: input.consent ?? {
+      source: MarketingConsentSource.LEAD_MAGNET,
+      actor: "contact",
+    },
     clock,
   });
   if (!subscribed.ok) return subscribed;
@@ -1323,7 +1356,11 @@ export async function signUpForLeadMagnet(
   if (!granted.ok) return granted;
   await queueLeadMagnetEmail(
     db,
-    { schoolId: input.schoolId, schoolAccountId: account.id, productPublicId: product.publicId },
+    {
+      schoolId: input.schoolId,
+      schoolAccountId: account.id,
+      productPublicId: product.publicId,
+    },
     clock,
   );
   return { ok: true, value: { email: subscribed.value.email } };
@@ -1375,7 +1412,9 @@ export async function grantLearnerMembership(
     requestId: string;
   },
   clock: Clock,
-): Promise<{ ok: true; value: LearnerMembershipDto } | { ok: false; error: PlatformError }> {
+): Promise<
+  { ok: true; value: LearnerMembershipDto } | { ok: false; error: PlatformError }
+> {
   const schoolAccount = await ensureLearnerAccountByEmail(
     db,
     { schoolId: input.schoolId, email: input.email, name: input.name },
@@ -1795,6 +1834,8 @@ export async function updateLearnerProfile(
     avatarMediaId?: string | null;
     bio?: string;
     emailUpdatesEnabled?: boolean;
+    /** How the learner changed `emailUpdatesEnabled`, for the consent history. */
+    emailUpdatesConsent?: MarketingConsent;
   },
   clock: Clock,
   requestId: string,
@@ -1816,6 +1857,10 @@ export async function updateLearnerProfile(
       schoolId: session.school.id,
       account: session.schoolAccount,
       subscribed: input.emailUpdatesEnabled,
+      consent: input.emailUpdatesConsent ?? {
+        source: MarketingConsentSource.LEARNER_PROFILE,
+        actor: "contact",
+      },
       reason: "learner.profile_updated",
       clock,
       config: sendLit,
@@ -1890,7 +1935,8 @@ export async function updateLearnerProfile(
         })
       ).emailUpdatesEnabled;
     } catch {
-      emailUpdatesEnabled = true;
+      // Unknown means not known to have opted in.
+      emailUpdatesEnabled = false;
     }
   }
 

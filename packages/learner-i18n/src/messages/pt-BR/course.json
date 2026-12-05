@@ -1,0 +1,127 @@
+{
+  "loadingCourse": "Carregando curso…",
+  "loadingLesson": "Carregando aula…",
+  "courseUnavailable": "Este curso não está disponível.",
+  "courseLoadFailed": "Não foi possível carregar este curso.",
+  "lessonUnavailable": "Esta aula não está disponível.",
+  "backToProduct": "Voltar ao produto",
+  "backToCourse": "Voltar ao curso",
+  "backToDashboard": "Voltar ao painel",
+  "joinCommunity": "Participe da comunidade",
+  "tableOfContents": "Sumário",
+  "access": {
+    "notAvailable": "Este curso ainda não está disponível para compra.",
+    "choosePlan": "Escolha um plano de acesso",
+    "chooseAccess": "Escolha seu acesso",
+    "planOption": "{name} · {price}",
+    "planInstallments": "{name} · {price} · {count, plural, one {# pagamento} other {# pagamentos}}",
+    "pleaseWait": "Aguarde…",
+    "buyNow": "Comprar agora",
+    "getAccess": "Obter acesso",
+    "enroll": "Inscrever-se",
+    "checkoutFailed": "Não foi possível iniciar o pagamento.",
+    "checkoutSessionFailed": "Não foi possível criar a sessão de pagamento.",
+    "enrollFailed": "Não foi possível concluir a inscrição."
+  },
+  "overview": {
+    "course": "Curso",
+    "digitalDownload": "Download digital",
+    "product": "Produto",
+    "downloadOwned": "Você já tem acesso a este download.",
+    "continueLearning": "Continuar aprendendo",
+    "startLearning": "Começar a aprender",
+    "viewCourse": "Ver curso",
+    "previewMode": "Modo de pré-visualização",
+    "openDiscussions": "Abrir discussões",
+    "openLesson": "Abrir aula",
+    "viewCourseCertificate": "Ver seu certificado do curso"
+  },
+  "lesson": {
+    "kicker": "Aula",
+    "nothingHereYet": "Ainda não há nada aqui",
+    "contentLocked": "Conteúdo bloqueado",
+    "unlocksOn": "Esta aula será liberada em {date}.",
+    "noContentYet": "Esta aula ainda não tem conteúdo. Volte mais tarde.",
+    "notEnrolled": "Você não tem inscrição neste curso.",
+    "enrollToView": "Inscreva-se para ver esta aula.",
+    "enrollToRead": "Inscreva-se para ler esta aula.",
+    "cannotShow": "Não é possível exibir esta aula.",
+    "loadingMedia": "Carregando a mídia da aula…",
+    "mediaUnavailable": "Esta mídia não está disponível.",
+    "scormAfterEnrollment": "O conteúdo SCORM fica disponível após a inscrição.",
+    "openFile": "Abrir {fileName}",
+    "completed": "Concluída",
+    "markComplete": "Marcar como concluída",
+    "lessonCompleted": "Aula concluída.",
+    "viewCertificate": "Ver certificado",
+    "navigation": "Navegação entre aulas",
+    "previous": "Anterior",
+    "overview": "Visão geral",
+    "next": "Próxima",
+    "finish": "Concluir",
+    "previousLesson": "Anterior: {title}",
+    "courseOverview": "Visão geral do curso",
+    "nextLesson": "Próxima: {title}",
+    "finishCourse": "Concluir o curso"
+  },
+  "completionErrors": {
+    "needToPass": "Passe no quiz para concluir esta aula.",
+    "scormIncomplete": "Termine a atividade SCORM para concluir esta aula.",
+    "signIn": "Entre para concluir esta aula.",
+    "notYet": "Esta aula ainda não pode ser concluída.",
+    "failed": "Não foi possível concluir a aula."
+  },
+  "quiz": {
+    "title": "Quiz",
+    "passingGrade": "Faça {grade}% ou mais para passar.",
+    "chooseAll": "Marque todas as opções que se aplicam.",
+    "passed": "Aprovado",
+    "notPassed": "Não aprovado",
+    "score": "Pontuação: {score, number, ::.00}%",
+    "scoreWithPassingGrade": "Pontuação: {score, number, ::.00}% · Nota para passar: {grade}%",
+    "checking": "Verificando…",
+    "submit": "Enviar respostas",
+    "previewNotice": "Pessoas inscritas respondem a este quiz para concluir a aula.",
+    "errors": {
+      "quizChanged": "Este quiz mudou desde que você o abriu. Carregando o novo quiz…",
+      "tooManyAttempts": "Você fez muitas tentativas em pouco tempo. Aguarde alguns minutos e tente novamente.",
+      "notAvailable": "Este quiz ainda não está disponível.",
+      "failed": "Não foi possível avaliar o quiz."
+    }
+  },
+  "blocks": {
+    "video": "Vídeo",
+    "pdf": "PDF",
+    "openPdf": "Abrir PDF",
+    "openNamedPdf": "Abrir {title}",
+    "downloadFile": "Baixar arquivo"
+  },
+  "scorm": {
+    "launchHint": "Abra a atividade de aprendizagem SCORM em uma janela separada.",
+    "enter": "Abrir conteúdo SCORM"
+  },
+  "download": {
+    "files": "Baixar arquivos",
+    "preparing": "Preparando o download…",
+    "failed": "Não foi possível preparar o download."
+  },
+  "shell": {
+    "breadcrumb": "Trilha do curso",
+    "course": "Curso",
+    "lesson": "Aula",
+    "preview": "Pré-visualização",
+    "openDiscussions": "Abrir discussões",
+    "discussions": "Discussões",
+    "exitCourse": "Sair do curso",
+    "exit": "Sair",
+    "backToDiscussionSpace": "Voltar ao espaço de discussão",
+    "discussionSpace": "Espaço de discussão"
+  },
+  "sidebar": {
+    "locked": "Bloqueada",
+    "completed": "Concluída",
+    "notCompleted": "Não concluída",
+    "otherLessons": "Outras aulas",
+    "availableInDays": "{days, plural, one {# dia} other {# dias}}"
+  }
+}

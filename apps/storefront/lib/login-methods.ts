@@ -11,20 +11,59 @@ export type LoginOptions = {
   ssoLabel: string;
 };
 
+/**
+ * What the sign-in forms say, in one language. Client components get it from
+ * `useAuthText()`; the English default keeps this module free of React.
+ */
+export type AuthText = {
+  signInWithProvider: (name: string) => string;
+  signInWithSso: string;
+  googleFailed: string;
+  ssoFailed: string;
+  ssoRequired: string;
+  emailSignInDisabled: string;
+  rateLimited: string;
+  captchaFailed: string;
+  sendCodeFailed: string;
+  invalidCode: string;
+  saveNameFailed: string;
+};
+
+export const SSO_REQUIRED_MESSAGE =
+  "Your school requires single sign-on for this email address. Use the button below to continue.";
+
+export const ENGLISH_AUTH_TEXT: AuthText = {
+  signInWithProvider: (name) => `Sign in with ${name}`,
+  signInWithSso: "Sign in with SSO",
+  googleFailed: "Google sign-in didn't finish. Please try again.",
+  ssoFailed: "Single sign-on didn't finish. Please try again.",
+  ssoRequired: SSO_REQUIRED_MESSAGE,
+  emailSignInDisabled: "Email sign-in isn't available for this school.",
+  rateLimited: "Please wait a moment before asking for another code.",
+  captchaFailed: "We couldn't confirm you're not a robot. Please try again.",
+  sendCodeFailed: "Unable to send a sign-in code.",
+  invalidCode: "Invalid or expired code.",
+  saveNameFailed: "Unable to save your name.",
+};
+
 export const DEFAULT_LOGIN_OPTIONS: LoginOptions = resolveLoginOptions(null);
 
 const KNOWN: LoginMethod[] = ["email", "google", "sso"];
 
 /** Label of the SSO button: "Sign in with <name>", or "Sign in with SSO". */
-export function ssoButtonLabel(displayName?: string | null): string {
+export function ssoButtonLabel(
+  displayName?: string | null,
+  text: AuthText = ENGLISH_AUTH_TEXT,
+): string {
   const name = displayName?.trim();
-  return `Sign in with ${name ? name : "SSO"}`;
+  return name ? text.signInWithProvider(name) : text.signInWithSso;
 }
 
 /** Turn the login-methods response into what the sign-in forms show. A
  * missing or malformed response falls back to email only. */
 export function resolveLoginOptions(
   data: { loginMethods?: unknown; ssoDisplayName?: unknown } | null | undefined,
+  text: AuthText = ENGLISH_AUTH_TEXT,
 ): LoginOptions {
   const listed = Array.isArray(data?.loginMethods) ? data.loginMethods : null;
   const loginMethods = listed
@@ -37,19 +76,20 @@ export function resolveLoginOptions(
     showSso: loginMethods.includes("sso"),
     ssoLabel: ssoButtonLabel(
       typeof data?.ssoDisplayName === "string" ? data.ssoDisplayName : null,
+      text,
     ),
   };
 }
 
 /** The message for the `?error=` value a failed provider start redirects with. */
-export function loginErrorFromQuery(value: string | null): string | null {
-  if (value === "google") return "Google sign-in didn't finish. Please try again.";
-  if (value === "sso") return "Single sign-on didn't finish. Please try again.";
+export function loginErrorFromQuery(
+  value: string | null,
+  text: AuthText = ENGLISH_AUTH_TEXT,
+): string | null {
+  if (value === "google") return text.googleFailed;
+  if (value === "sso") return text.ssoFailed;
   return null;
 }
-
-export const SSO_REQUIRED_MESSAGE =
-  "Your school requires single sign-on for this email address. Use the button below to continue.";
 
 /** Raised when the email-code endpoint refuses because of the school's sign-in rules. */
 export class SignInRefusedError extends Error {

@@ -11,6 +11,7 @@ import {
   getPublicProductPlans,
   getSettings,
 } from "@/lib/courselit-public";
+import { getStorefrontTranslator } from "@/lib/i18n";
 import { metadataForPublicPage } from "@/lib/public-page-metadata";
 import { productJsonLd } from "@/lib/structured-data";
 
@@ -24,7 +25,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await getPublicProduct(schoolId, slug);
   const community = product ? null : await getPublicCommunity(schoolId, slug);
   const resource = product ?? community;
-  if (!resource) return { title: "Page not found" };
+  if (!resource) {
+    const { t } = await getStorefrontTranslator(schoolId);
+    return { title: t("layout.notFoundTitle") };
+  }
 
   const { page } = await loadPublicPage(resource.slug, schoolId);
   return {

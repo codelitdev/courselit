@@ -1,9 +1,12 @@
 "use client";
 
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { type FormEvent, useState } from "react";
+import { useTranslations } from "use-intl";
 import { LearnerNameStep } from "@/components/learner-name-step";
 import { CourseLitLoadingIcon } from "@/components/course-lit-loader";
 import { ExternalLoginButton } from "@/components/auth/external-login-button";
+import { useAuthText } from "@/components/auth/use-auth-text";
 import {
   LearnerButton,
   LearnerInput,
@@ -37,6 +40,9 @@ export function CheckoutLoginForm({
   googleProviderId?: string | null;
   onComplete: (learner: Learner) => void;
 }) {
+  const t = useTranslations("auth");
+  const authText = useAuthText();
+  const errorText = useLearnerErrorMessage();
   const [otpStep, setOtpStep] = useState<"email" | "otp" | "name">("email");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -44,7 +50,7 @@ export function CheckoutLoginForm({
   const [loading, setLoading] = useState(false);
 
   const [ssoRequired, setSsoRequired] = useState(false);
-  const options = resolveLoginOptions({ loginMethods, ssoDisplayName });
+  const options = resolveLoginOptions({ loginMethods, ssoDisplayName }, authText);
   // When the email's domain requires SSO, the email form gives way to the SSO button.
   const showEmail = options.showEmail && !ssoRequired;
   const showGoogle = options.showGoogle && !ssoRequired;
@@ -57,7 +63,7 @@ export function CheckoutLoginForm({
       credentials: "include",
       cache: "no-store",
     });
-    if (!response.ok) throw new Error("Unable to establish your learner session.");
+    if (!response.ok) throw new Error(t("sessionFailed"));
     onComplete((await response.json()) as Learner);
   }
 
@@ -66,13 +72,11 @@ export function CheckoutLoginForm({
     setError(null);
     setLoading(true);
     try {
-      await requestEmailCode(email);
+      await requestEmailCode(email, authText);
       setOtpStep("otp");
     } catch (caught) {
       if (isSsoRequired(caught)) setSsoRequired(true);
-      setError(
-        caught instanceof Error ? caught.message : "Unable to send a sign-in code.",
-      );
+      setError(errorText(caught, t("sendCodeFailed")));
     } finally {
       setLoading(false);
     }
@@ -83,7 +87,7 @@ export function CheckoutLoginForm({
     setError(null);
     setLoading(true);
     try {
-      const { needsName } = await verifyEmailCode(email, otp);
+      const { needsName } = await verifyEmailCode(email, otp, authText);
       if (needsName) {
         // A first sign-in: ask what to call them before going on to pay.
         setOtpStep("name");
@@ -91,9 +95,7 @@ export function CheckoutLoginForm({
       }
       await completeFromSession();
     } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : "Unable to verify the sign-in code.",
-      );
+      setError(errorText(caught, t("verifyCodeFailed")));
     } finally {
       setLoading(false);
     }
@@ -117,11 +119,7 @@ export function CheckoutLoginForm({
         <LearnerNameStep
           onDone={() =>
             void completeFromSession().catch((caught) =>
-              setError(
-                caught instanceof Error
-                  ? caught.message
-                  : "Unable to establish your learner session.",
-              ),
+              setError(errorText(caught, t("sessionFailed"))),
             )
           }
         />
@@ -134,21 +132,21 @@ export function CheckoutLoginForm({
               autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="Enter your email"
+              placeholder={t("emailPlaceholder")}
               required
             />
             <LearnerButton
               type="submit"
               disabled={loading}
               className="w-full"
-              aria-label={loading ? "Sending" : "Continue with email"}
+              aria-label={loading ? t("sending") : t("continueWithEmail")}
             >
-              {loading ? <CourseLitLoadingIcon size={14} /> : "Continue with email"}
+              {loading ? <CourseLitLoadingIcon size={14} /> : t("continueWithEmail")}
             </LearnerButton>
           </form>
         ) : (
           <form onSubmit={verifyOtp} className="flex flex-col gap-3">
-            <LearnerLabel htmlFor="checkout-code">Code</LearnerLabel>
+            <LearnerLabel htmlFor="checkout-code">{t("codeLabel")}</LearnerLabel>
             <LearnerInput
               id="checkout-code"
               inputMode="numeric"
@@ -157,15 +155,15 @@ export function CheckoutLoginForm({
               maxLength={6}
               value={otp}
               onChange={(event) => setOtp(event.target.value.replace(/\D/g, ""))}
-              placeholder="Verification code"
+              placeholder={t("codePlaceholder")}
               required
             />
             <LearnerButton
               type="submit"
               disabled={loading || otp.length !== 6}
-              aria-label={loading ? "Verifying" : "Sign in and continue"}
+              aria-label={loading ? t("verifying") : t("signInAndContinue")}
             >
-              {loading ? <CourseLitLoadingIcon size={14} /> : "Sign in and continue"}
+              {loading ? <CourseLitLoadingIcon size={14} /> : t("signInAndContinue")}
             </LearnerButton>
             <LearnerButton
               type="button"
@@ -177,7 +175,7 @@ export function CheckoutLoginForm({
                 setError(null);
               }}
             >
-              Use a different email
+              {t("useDifferentEmail")}
             </LearnerButton>
           </form>
         )
@@ -190,7 +188,7 @@ export function CheckoutLoginForm({
             component="span"
             className="relative bg-background px-2 text-xs uppercase text-muted-foreground"
           >
-            or
+            {t("or")}
           </LearnerText2>
         </div>
       ) : null}

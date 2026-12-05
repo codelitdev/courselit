@@ -62,6 +62,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@courselit/learner-i18n": "workspace:*",
     "@ts-rest/core": "3.52.1",
     "zod": "3.25.76"
   },

@@ -72,6 +72,43 @@ describe.serial("product listing", () => {
     await runtime.close();
   });
 
+  it("names a new download's section and free plan in the school's language", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });
+    const world = await seedWorld(runtime, clock);
+    await runtime.db
+      .update(schema.schools)
+      .set({ locale: "de" })
+      .where(eq(schema.schools.id, world.schoolA.id));
+    const headers = {
+      cookie: world.owner.sessionCookie,
+      "x-school-id": world.schoolA.publicId,
+    };
+    const created = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/products",
+      headers,
+      body: { kind: "download", title: "Farbpalette", leadMagnet: true },
+    });
+    expect(created.status).toBe(201);
+    const productId = (created.body as { id: string }).id;
+    const detail = await dispatch(runtime, {
+      method: "GET",
+      path: `/v1/products/${productId}`,
+      headers,
+    });
+    expect(detail.body).toMatchObject({ sections: [{ title: "Erster Abschnitt" }] });
+    const plans = await dispatch(runtime, {
+      method: "GET",
+      path: `/v1/products/${productId}/plans`,
+      headers,
+    });
+    expect((plans.body as { items: Array<{ name: string }> }).items).toMatchObject([
+      { name: "Kostenlos" },
+    ]);
+    await runtime.close();
+  });
+
   it("creates a download as a lead magnet with its one free plan", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });

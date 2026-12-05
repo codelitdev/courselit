@@ -15,9 +15,11 @@
   },
   "dependencies": {
     "@courselit/api-contract": "workspace:*",
-    "@frontlit/page-builder": "0.2.0",
-    "@frontlit/text-editor": "0.1.0",
-    "lucide-react": "^1.41.0"
+    "@courselit/learner-i18n": "workspace:*",
+    "@frontlit/page-builder": "0.3.0",
+    "@frontlit/text-editor": "0.2.0",
+    "lucide-react": "^1.41.0",
+    "use-intl": "4.15.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.18",

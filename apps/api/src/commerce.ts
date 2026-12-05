@@ -893,6 +893,7 @@ export async function startLearnerCheckout(
       product: { id: selected.product.publicId, title: selected.product.title },
       customer: { email: context.learnerEmail, name: context.learnerName },
       currency: selected.school.currency.toUpperCase(),
+      locale: selected.school.locale,
       returnUrl: input.returnUrl,
       metadata: {
         courselit_checkout_id: row.publicId,

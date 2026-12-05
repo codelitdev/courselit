@@ -1,0 +1,15 @@
+{
+  "loading": "Loading",
+  "close": "Close",
+  "cancel": "Cancel",
+  "save": "Save",
+  "continue": "Continue",
+  "back": "Back",
+  "signIn": "Sign in",
+  "signOut": "Sign out",
+  "lessonCount": "{count, plural, one {# lesson} other {# lessons}}",
+  "free": "Free",
+  "pricePerMonth": "{price} / month",
+  "pricePerYear": "{price} / year",
+  "priceInstallments": "{price} × {count}"
+}

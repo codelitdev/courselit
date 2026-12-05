@@ -6,7 +6,9 @@ import type {
 } from "@courselit/api-contract";
 import { Download, Undo2, UserX } from "lucide-react";
 import { useState } from "react";
+import { useFormatter, useTranslations } from "use-intl";
 import {
+  LearnerButton as Button,
   LearnerAlertDialog,
   LearnerAlertDialogAction,
   LearnerAlertDialogCancel,
@@ -15,20 +17,14 @@ import {
   LearnerAlertDialogFooter,
   LearnerAlertDialogHeader,
   LearnerAlertDialogTitle,
-  LearnerButton as Button,
   LearnerHeader2,
   LearnerLabel,
-  LearnerCard as PageCard,
-  LearnerCardContent as PageCardContent,
   LearnerSeparator,
   LearnerText2,
+  LearnerCard as PageCard,
+  LearnerCardContent as PageCardContent,
 } from "@/components/themed-page-builder";
-import {
-  base64ToBytes,
-  canRemindAboutDeletion,
-  formatRequestDate,
-  saveFile,
-} from "@/lib/learner-data";
+import { base64ToBytes, canRemindAboutDeletion, saveFile } from "@/lib/learner-data";
 import { RequestError, requestJson } from "@/lib/request-json";
 
 /**
@@ -40,6 +36,8 @@ export function LearnerDataPrivacy({
 }: {
   initialDeletionRequestedAt: string | null;
 }) {
+  const t = useTranslations("account.dataPrivacy");
+  const format = useFormatter();
   const [downloading, setDownloading] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -70,8 +68,8 @@ export function LearnerDataPrivacy({
     } catch (error) {
       setDownloadError(
         error instanceof RequestError && error.status === 429
-          ? "You've downloaded your data several times in the last hour. Try again later."
-          : "Unable to prepare your data. Try again.",
+          ? t("downloadRateLimited")
+          : t("downloadError"),
       );
     } finally {
       setDownloading(false);
@@ -90,8 +88,8 @@ export function LearnerDataPrivacy({
     } catch (error) {
       setRequestError(
         error instanceof RequestError && error.status === 409
-          ? "You own this school, so your account can't be deleted. Transfer ownership first."
-          : "Unable to send your request. Try again.",
+          ? t("requestOwnerError")
+          : t("requestError"),
       );
     } finally {
       setRequesting(false);
@@ -108,7 +106,7 @@ export function LearnerDataPrivacy({
       );
       setDeletionRequestedAt(result.deletionRequestedAt);
     } catch {
-      setRequestError("Unable to cancel your request. Try again.");
+      setRequestError(t("cancelError"));
     } finally {
       setCancelling(false);
     }
@@ -121,17 +119,15 @@ export function LearnerDataPrivacy({
     <PageCard aria-labelledby="your-data-title">
       <PageCardContent className="grid gap-5">
         <div>
-          <LearnerText2 className="text-muted-foreground">Privacy</LearnerText2>
-          <LearnerHeader2 id="your-data-title">Your data</LearnerHeader2>
+          <LearnerText2 className="text-muted-foreground">{t("eyebrow")}</LearnerText2>
+          <LearnerHeader2 id="your-data-title">{t("title")}</LearnerHeader2>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="grid max-w-prose gap-1">
-            <LearnerLabel>Download your data</LearnerLabel>
+            <LearnerLabel>{t("downloadTitle")}</LearnerLabel>
             <LearnerText2 className="text-muted-foreground">
-              Get a copy of everything this school holds about you, such as your
-              profile, purchases, progress, community posts and emails. It downloads as
-              a zip with a JSON file and a spreadsheet for each list.
+              {t("downloadBody")}
             </LearnerText2>
           </div>
           <Button
@@ -141,12 +137,12 @@ export function LearnerDataPrivacy({
             onClick={() => void download()}
           >
             <Download />
-            {downloading ? "Preparing…" : "Download data"}
+            {downloading ? t("preparing") : t("download")}
           </Button>
         </div>
         {downloaded ? (
           <LearnerText2 className="text-muted-foreground">
-            Your data has been downloaded.
+            {t("downloaded")}
           </LearnerText2>
         ) : null}
         {downloadError ? (
@@ -157,20 +153,18 @@ export function LearnerDataPrivacy({
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="grid max-w-prose gap-1">
-            <LearnerLabel>Delete your account</LearnerLabel>
+            <LearnerLabel>{t("deleteTitle")}</LearnerLabel>
             {deletionRequestedAt ? (
               <LearnerText2 className="text-muted-foreground">
-                You asked for your account to be deleted on{" "}
-                {formatRequestDate(deletionRequestedAt)}. The school has been told and
-                will remove your account and personal data. You can keep using your
-                account until then. Changed your mind? Cancel the request and the school
-                will be told.
+                {t("requestedBody", {
+                  date: format.dateTime(new Date(deletionRequestedAt), {
+                    dateStyle: "long",
+                  }),
+                })}
               </LearnerText2>
             ) : (
               <LearnerText2 className="text-muted-foreground">
-                Ask the school to delete your account and personal data. You keep access
-                until they do. Records of your payments that the law requires them to
-                keep stay, without your name.
+                {t("deleteBody")}
               </LearnerText2>
             )}
           </div>
@@ -183,7 +177,7 @@ export function LearnerDataPrivacy({
                 onClick={() => void cancelRequest()}
               >
                 <Undo2 />
-                {cancelling ? "Cancelling…" : "Cancel request"}
+                {cancelling ? t("cancelling") : t("cancelRequest")}
               </Button>
             ) : null}
             {canRequest ? (
@@ -199,10 +193,10 @@ export function LearnerDataPrivacy({
               >
                 <UserX />
                 {requesting
-                  ? "Sending…"
+                  ? t("sending")
                   : deletionRequestedAt
-                    ? "Send a reminder"
-                    : "Request deletion"}
+                    ? t("sendReminder")
+                    : t("requestDeletion")}
               </Button>
             ) : null}
           </div>
@@ -214,22 +208,20 @@ export function LearnerDataPrivacy({
         <LearnerAlertDialog open={confirming} onOpenChange={setConfirming}>
           <LearnerAlertDialogContent>
             <LearnerAlertDialogHeader>
-              <LearnerAlertDialogTitle>
-                Ask to delete your account?
-              </LearnerAlertDialogTitle>
+              <LearnerAlertDialogTitle>{t("confirmTitle")}</LearnerAlertDialogTitle>
               <LearnerAlertDialogDescription>
-                The school will be told. Once they delete your account, you lose your
-                courses, communities, progress and certificates, and this can't be
-                undone. Download your data first if you want a copy.
+                {t("confirmBody")}
               </LearnerAlertDialogDescription>
             </LearnerAlertDialogHeader>
             <LearnerAlertDialogFooter>
               <Button asChild variant="outline">
-                <LearnerAlertDialogCancel>Cancel</LearnerAlertDialogCancel>
+                <LearnerAlertDialogCancel>
+                  {t("confirmCancel")}
+                </LearnerAlertDialogCancel>
               </Button>
               <Button asChild variant="destructive">
                 <LearnerAlertDialogAction onClick={() => void requestDeletion()}>
-                  Request deletion
+                  {t("requestDeletion")}
                 </LearnerAlertDialogAction>
               </Button>
             </LearnerAlertDialogFooter>

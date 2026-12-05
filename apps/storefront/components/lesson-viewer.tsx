@@ -2,6 +2,7 @@
 
 import { Download } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import { LessonPageRenderer } from "@/components/lesson-page-renderer";
 import { publicApiPath, useSchoolId } from "@/components/school-context";
@@ -39,11 +40,12 @@ export function LessonContent({
   onQuizChanged?: () => void;
   onQuizPassed?: () => void;
 }) {
+  const t = useTranslations("course");
   const document = readLessonPage(content);
   if (!document) {
     return (
       <LearnerText2 className="text-muted-foreground">
-        This lesson can't be shown.
+        {t("lesson.cannotShow")}
       </LearnerText2>
     );
   }
@@ -72,6 +74,7 @@ export function LessonMediaContent({
   lesson: LearnerLesson;
   previewToken: string | null;
 }) {
+  const t = useTranslations("course");
   const schoolId = useSchoolId();
   const [media, setMedia] = useState<{
     url: string;
@@ -131,18 +134,18 @@ export function LessonMediaContent({
     };
   }, [lesson.id, lesson.mediaId, previewToken, productId, schoolId]);
 
-  if (loading) return <CourseLitLoading label="Loading lesson media…" />;
+  if (loading) return <CourseLitLoading label={t("lesson.loadingMedia")} />;
   if (failed || !media)
     return (
       <LearnerText2 className="text-muted-foreground">
-        This media is unavailable.
+        {t("lesson.mediaUnavailable")}
       </LearnerText2>
     );
   if (lesson.type === "scorm") {
     if (previewToken) {
       return (
         <LearnerText2 className="text-muted-foreground">
-          SCORM content is available after enrollment.
+          {t("lesson.scormAfterEnrollment")}
         </LearnerText2>
       );
     }
@@ -158,7 +161,7 @@ export function LessonMediaContent({
     <LearnerButton asChild variant="outline" className="w-fit">
       <a href={media.url} download={media.fileName} target="_blank" rel="noreferrer">
         <Download aria-hidden className="size-4" />
-        Open {media.fileName}
+        {t("lesson.openFile", { fileName: media.fileName })}
       </a>
     </LearnerButton>
   );

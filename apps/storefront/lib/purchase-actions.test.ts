@@ -28,6 +28,17 @@ describe("manageSubscriptionLink", () => {
     expect(manageSubscriptionLink({ ...purchase, planKind: "installment" })).toBeNull();
     expect(manageSubscriptionLink({ ...purchase, status: "refunded" })).toBeNull();
   });
+
+  it("uses the labels it is given", () => {
+    const labels = {
+      manageMembership: "Gestionar membresía",
+      manageSubscription: "Gestionar suscripción",
+    };
+    expect(manageSubscriptionLink(purchase, labels)?.label).toBe("Gestionar suscripción");
+    expect(
+      manageSubscriptionLink({ ...purchase, resourceType: "community" }, labels)?.label,
+    ).toBe("Gestionar membresía");
+  });
 });
 
 describe("partlyRefunded", () => {
