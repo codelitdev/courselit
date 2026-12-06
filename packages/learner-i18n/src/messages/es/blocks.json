@@ -73,6 +73,8 @@
   "additionalContent": "Contenido adicional",
   "loadingCurriculum": "Cargando el temario",
   "lessonCount": "{count, plural, one {# lección} other {# lecciones}}",
+  "unlocksAfterDays": "{count, plural, one {Se desbloquea # día después de inscribirte} other {Se desbloquea # días después de inscribirte}}",
+  "unlocksOn": "Se desbloquea el {date}",
   "preview": "Vista previa",
   "noLessonsInSection": "Todavía no hay lecciones en esta sección.",
   "curriculumSoon": "El temario aparecerá aquí pronto.",

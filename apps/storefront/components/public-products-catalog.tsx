@@ -9,7 +9,7 @@ import { PublicCatalogCard } from "@/components/public-catalog-card";
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 
-type PublicProduct = {
+export type PublicCatalogProduct = {
   id: string;
   slug?: string;
   kind: "course" | "download";
@@ -20,12 +20,23 @@ type PublicProduct = {
   priceMinor: number | null;
 };
 
-export function PublicProductsCatalog() {
+/**
+ * The school's catalog. The server renders it with the products it listed, so
+ * they are in the page's HTML; the browser then refreshes the list in the
+ * background, since the server's copy can be up to a minute old.
+ */
+export function PublicProductsCatalog({
+  initialProducts,
+}: {
+  initialProducts?: PublicCatalogProduct[];
+}) {
   const theme = useSchoolThemeStyle();
   const schoolId = useSchoolId();
   const t = useTranslations("catalog");
-  const [products, setProducts] = useState<PublicProduct[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState<PublicCatalogProduct[]>(
+    initialProducts ?? [],
+  );
+  const [loading, setLoading] = useState(initialProducts === undefined);
 
   useEffect(() => {
     let active = true;
@@ -35,7 +46,7 @@ export function PublicProductsCatalog() {
     })
       .then(async (response) => {
         if (!response.ok || !active) return;
-        const body = (await response.json()) as { items?: PublicProduct[] };
+        const body = (await response.json()) as { items?: PublicCatalogProduct[] };
         setProducts(body.items ?? []);
       })
       .catch(() => {})

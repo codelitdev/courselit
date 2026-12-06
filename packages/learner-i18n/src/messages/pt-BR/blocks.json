@@ -73,6 +73,8 @@
   "additionalContent": "Conteúdo adicional",
   "loadingCurriculum": "Carregando o conteúdo programático",
   "lessonCount": "{count, plural, one {# aula} other {# aulas}}",
+  "unlocksAfterDays": "{count, plural, one {Liberado # dia após a sua inscrição} other {Liberado # dias após a sua inscrição}}",
+  "unlocksOn": "Liberado em {date}",
   "preview": "Prévia",
   "noLessonsInSection": "Ainda não há aulas nesta seção.",
   "curriculumSoon": "O conteúdo programático aparecerá aqui em breve.",

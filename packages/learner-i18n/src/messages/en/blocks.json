@@ -73,6 +73,8 @@
   "additionalContent": "Additional content",
   "loadingCurriculum": "Loading curriculum",
   "lessonCount": "{count, plural, one {# lesson} other {# lessons}}",
+  "unlocksAfterDays": "{count, plural, one {Unlocks # day after you enroll} other {Unlocks # days after you enroll}}",
+  "unlocksOn": "Unlocks on {date}",
   "preview": "Preview",
   "noLessonsInSection": "No lessons in this section yet.",
   "curriculumSoon": "The curriculum will appear here soon.",

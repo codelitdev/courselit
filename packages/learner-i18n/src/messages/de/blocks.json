@@ -73,6 +73,8 @@
   "additionalContent": "Weitere Inhalte",
   "loadingCurriculum": "Lehrplan wird geladen",
   "lessonCount": "{count, plural, one {# Lektion} other {# Lektionen}}",
+  "unlocksAfterDays": "{count, plural, one {Wird # Tag nach deiner Anmeldung freigeschaltet} other {Wird # Tage nach deiner Anmeldung freigeschaltet}}",
+  "unlocksOn": "Wird am {date} freigeschaltet",
   "preview": "Vorschau",
   "noLessonsInSection": "In diesem Abschnitt gibt es noch keine Lektionen.",
   "curriculumSoon": "Der Lehrplan erscheint bald hier.",
