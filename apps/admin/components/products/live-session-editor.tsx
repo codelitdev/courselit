@@ -55,6 +55,9 @@ export function LiveSessionEditor({
   const id = useId();
   const [url, setUrl] = useState(attrs.url ?? "");
   const [duration, setDuration] = useState(String(attrs.duration));
+  // The typed time, kept apart from the block: while one part (a day of "0")
+  // is half typed the input reports "", and saving that would clear the input.
+  const [at, setAt] = useState(toDatetimeLocal(attrs.startsAt));
   const [timeZone, setTimeZone] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
@@ -62,6 +65,7 @@ export function LiveSessionEditor({
     setMounted(true);
   }, []);
   // Changes from elsewhere (undo, a reload) replace what is typed here.
+  useEffect(() => setAt(toDatetimeLocal(attrs.startsAt)), [attrs.startsAt]);
   useEffect(() => setUrl(attrs.url ?? ""), [attrs.url]);
   useEffect(() => setDuration(String(attrs.duration)), [attrs.duration]);
 
@@ -84,15 +88,19 @@ export function LiveSessionEditor({
         <Input
           id={`${id}-at`}
           type="datetime-local"
-          value={toDatetimeLocal(attrs.startsAt)}
+          value={at}
           disabled={disabled}
           onChange={(event) => {
             const value = event.target.value;
+            setAt(value);
             const date = value ? new Date(value) : null;
-            update({
-              startsAt:
-                date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
-            });
+            if (date && !Number.isNaN(date.getTime())) {
+              update({ startsAt: date.toISOString() });
+            }
+          }}
+          // Leaving the input cleared, or half typed, removes the time.
+          onBlur={(event) => {
+            if (!event.target.value && attrs.startsAt) update({ startsAt: null });
           }}
         />
         {/* m-0! on every hint: the editor spaces every paragraph, even inside a block. */}
