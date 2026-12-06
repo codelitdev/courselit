@@ -9,7 +9,7 @@ import {
 import { and, count, desc, eq, isNull, lt, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { publishNotification } from "./notification-stream.js";
-import { queueNotificationEmail } from "./school-emails.js";
+import { type NotificationEmailContent, queueNotificationEmail } from "./school-emails.js";
 import type { AppDb } from "./types.js";
 
 export const LEARNER_NOTIFICATION_TYPES = [
@@ -31,6 +31,7 @@ export const STAFF_NOTIFICATION_TYPES = [
   "community_membership_requested",
   "community_joined",
   "new_sale",
+  "new_enrolment",
   "community_member_left",
   "checkout_refused",
   "account_deletion_requested",
@@ -144,6 +145,8 @@ export async function createAdminNotification(
     title: string;
     body: string;
     href?: string | null;
+    /** Richer content for the email than the in-app title and body. */
+    email?: NotificationEmailContent;
   },
   clock: Clock,
 ) {
@@ -191,6 +194,7 @@ export async function createAdminNotification(
         title: row.title,
         body: row.body,
         href: row.href,
+        email: input.email,
       },
       clock,
     );

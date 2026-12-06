@@ -97,10 +97,15 @@ describe("lead magnets during the CourseLit trial", () => {
       });
       expect(signedUp.status).toBe(200);
 
-      const jobs = await runtime.db
-        .select()
-        .from(schema.integrationOutboxJobs)
-        .where(eq(schema.integrationOutboxJobs.type, "send_system_email"));
+      // The team's new-learner alert is queued too; this is about the download.
+      const jobs = (
+        await runtime.db
+          .select()
+          .from(schema.integrationOutboxJobs)
+          .where(eq(schema.integrationOutboxJobs.type, "send_system_email"))
+      ).filter(
+        (job) => (job.payload as SendSchoolEmailPayload).to === "visitor@example.com",
+      );
       expect(jobs).toHaveLength(1);
       const payload = jobs[0]!.payload as SendSchoolEmailPayload;
       expect(payload.stream).toBe("transactional");
@@ -109,11 +114,13 @@ describe("lead magnets during the CourseLit trial", () => {
       expect(jobs[0]!.nextAttemptAt.getTime()).toBe(clock.now().getTime());
 
       const sent: Array<Record<string, unknown>> = [];
-      await processNextSystemEmailJob(runtime.db, clock, runtime.logger, async (message) => {
-        sent.push(message as Record<string, unknown>);
-        return "console";
-      });
-      expect(sent).toEqual([
+      for (let job = 0; job < 5; job += 1) {
+        await processNextSystemEmailJob(runtime.db, clock, runtime.logger, async (message) => {
+          sent.push(message as Record<string, unknown>);
+          return "console";
+        });
+      }
+      expect(sent.filter((message) => message.to === "visitor@example.com")).toEqual([
         expect.objectContaining({ to: "visitor@example.com", stream: "transactional" }),
       ]);
     } finally {

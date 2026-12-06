@@ -15,8 +15,10 @@ import * as schema from "./db/schema/index.js";
 import { normalizeEmail } from "./invitations.js";
 import {
   activeProductMembership,
+  findLearnerMembership,
   upsertLearnerMembership,
 } from "./learner-memberships.js";
+import { notifyFreeEnrolment } from "./purchase-notifications.js";
 import { queueAccessGrantedEmail, queueLeadMagnetEmail } from "./school-emails.js";
 import { type LearnerProfileFields, readLearnerProfile } from "./learner-profile.js";
 import { type SendLitConfig, sendLitConfig } from "./sendlit-client.js";
@@ -1342,6 +1344,12 @@ export async function signUpForLeadMagnet(
     .limit(1);
   if (!account) return { ok: false, error: createPlatformError("internal_error") };
 
+  const existing = await findLearnerMembership(db, {
+    schoolId: input.schoolId,
+    schoolAccountId: account.id,
+    entityType: "product",
+    entityId: product.publicId,
+  });
   const granted = await ensureLearnerProductMembershipForPublicSignup(
     db,
     {
@@ -1355,6 +1363,14 @@ export async function signUpForLeadMagnet(
     clock,
   );
   if (!granted.ok) return granted;
+  // Only a new enrolment alerts the team; signing up again doesn't.
+  if (!existing) {
+    await notifyFreeEnrolment(
+      db,
+      { schoolId: input.schoolId, membershipPublicId: granted.value.id },
+      clock,
+    );
+  }
   await queueLeadMagnetEmail(
     db,
     {
