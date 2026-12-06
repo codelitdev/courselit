@@ -9,7 +9,7 @@ import {
   Subheader1,
   Text2,
 } from "@frontlit/page-builder/primitives";
-import Link from "next/link";
+import { IntentPrefetchLink } from "@/components/intent-prefetch-link";
 import { useFormatter, useTranslations } from "use-intl";
 import { ImagePlaceholder } from "@/components/image-placeholder";
 import {
@@ -53,7 +53,7 @@ export function PublicBlogFeed({
       ) : (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {items.map((post) => (
-            <Link key={post.blogId} href={`/blog/${post.slug}`}>
+            <IntentPrefetchLink key={post.blogId} href={`/blog/${post.slug}`}>
               <PageCard
                 theme={theme}
                 isLink
@@ -103,7 +103,7 @@ export function PublicBlogFeed({
                   ) : null}
                 </PageCardContent>
               </PageCard>
-            </Link>
+            </IntentPrefetchLink>
           ))}
         </div>
       )}

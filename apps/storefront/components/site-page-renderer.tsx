@@ -5,7 +5,7 @@ import type { PageData, WidgetInstance } from "@frontlit/page-builder/models";
 import { Section } from "@frontlit/page-builder/primitives";
 import type { PageBuilderLinkProps } from "@frontlit/page-builder/renderer";
 import { PageRenderer } from "@frontlit/page-builder/renderer";
-import NextLink from "next/link";
+import { IntentPrefetchLink } from "@/components/intent-prefetch-link";
 import {
   SchoolThemeContextProvider,
   useSchoolThemeMode,
@@ -27,8 +27,9 @@ registerCourseLitBlocks();
 
 export const LEARNER_THEME_MODE_KEY = "courselit-learner-theme-mode";
 
+/** Header, footer and block links prefetch on intent, not on sight. */
 function SiteLink(props: PageBuilderLinkProps) {
-  return <NextLink {...props} />;
+  return <IntentPrefetchLink {...props} />;
 }
 
 /** Wraps CourseLit-owned route content in the same themed page primitive used

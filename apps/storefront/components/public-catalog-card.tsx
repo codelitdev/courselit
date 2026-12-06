@@ -1,7 +1,7 @@
 "use client";
 
 import { ENGLISH_PRICE_TEXT, formatPrice, type PriceText } from "@/lib/price";
-import Link from "next/link";
+import { IntentPrefetchLink } from "@/components/intent-prefetch-link";
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { usePriceText } from "@/components/use-price-text";
@@ -49,7 +49,7 @@ export function PublicCatalogCard({
   const t = useTranslations("catalog");
   const priceText = usePriceText();
   return (
-    <Link href={href} className="group block h-full">
+    <IntentPrefetchLink href={href} className="group block h-full">
       <LearnerCard
         isLink
         className="h-full overflow-hidden transition-transform group-hover:-translate-y-1"
@@ -76,6 +76,6 @@ export function PublicCatalogCard({
           <LearnerCaption>{meta}</LearnerCaption>
         </LearnerCardContent>
       </LearnerCard>
-    </Link>
+    </IntentPrefetchLink>
   );
 }
