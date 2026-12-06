@@ -5,6 +5,7 @@ import {
   type QuizIdKind,
   readStoredQuiz,
 } from "@courselit/api-contract/quiz";
+import { liveSessionStart } from "./live-session-block.ts";
 
 type Json = Record<string, unknown>;
 
@@ -195,6 +196,33 @@ export function stripLessonAnswers(document: unknown): LearnerLessonDocument {
   return isRecord(stripped) && stripped.type === "doc"
     ? (stripped as LearnerLessonDocument)
     : { type: "doc", content: [] };
+}
+
+/**
+ * Removes the meeting link from every Live session block, for readers who
+ * can open the lesson without being enrolled (a free preview): they see when
+ * the session is, but never where to join it.
+ */
+export function stripLiveSessionLinks<T>(document: T): T {
+  return mapNodes(document, (node) =>
+    node.type === "liveSession" && isRecord(node.attrs)
+      ? { ...node, attrs: { ...node.attrs, url: null } }
+      : node,
+  ) as T;
+}
+
+/**
+ * When the page's last Live session starts, or null when it has none with a
+ * valid start. Learners can't complete the lesson before then.
+ */
+export function lastLiveSessionStart(document: unknown): Date | null {
+  let last: Date | null = null;
+  visitNodes(document, (node) => {
+    if (node.type !== "liveSession" || !isRecord(node.attrs)) return;
+    const start = liveSessionStart(node.attrs.startsAt);
+    if (start && (!last || start > last)) last = start;
+  });
+  return last;
 }
 
 /** Block name → accepted media types (section 4.1: each block takes only its MIME family). */

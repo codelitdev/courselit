@@ -410,6 +410,7 @@ export default function CoursePage() {
                     <LessonContent
                         content={lesson.content}
                         lessonId={lesson.id}
+                        lessonTitle={lesson.title}
                         productId={productId}
                         previewToken={previewToken}
                       />

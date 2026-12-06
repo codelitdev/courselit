@@ -28,6 +28,7 @@ import { loadSchoolByPublicId } from "./schools.js";
 import { type MediaRef, type ProductSubscription } from "@courselit/api-contract";
 import {
   hasLessonQuiz,
+  lastLiveSessionStart,
   lessonMediaUses,
   readLessonQuiz,
 } from "@courselit/lesson-content";
@@ -1576,6 +1577,21 @@ export async function completeLesson(
         ok: false,
         error: createPlatformError("validation_failed", {
           safeDetails: { reason: "need_to_pass" },
+        }),
+      };
+    }
+  }
+  // A page with live sessions can't be completed before its last one starts.
+  if (row.lesson.type === "page") {
+    const sessionStart = lastLiveSessionStart(row.lesson.content);
+    if (sessionStart && sessionStart > now) {
+      return {
+        ok: false,
+        error: createPlatformError("validation_failed", {
+          safeDetails: {
+            reason: "live_session_not_started",
+            startsAt: serializeDate(sessionStart),
+          },
         }),
       };
     }

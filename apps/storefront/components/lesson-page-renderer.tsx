@@ -32,6 +32,7 @@ import {
 } from "react";
 import { useTranslations } from "use-intl";
 import { useTextEditorLabels } from "@/components/frontlit-labels";
+import { LessonLiveSession } from "@/components/lesson-live-session";
 import { LessonQuiz } from "@/components/lesson-quiz";
 import { useSchoolId } from "@/components/school-context";
 import {
@@ -47,6 +48,7 @@ import {
   lessonMediaIds,
   lessonMediaResolver,
 } from "@/lib/lesson-page";
+import { readLiveSession } from "@/lib/live-session";
 import { readLearnerQuiz } from "@/lib/quiz-attempt";
 import { learnerHeaders } from "@/lib/school";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
@@ -55,6 +57,7 @@ import { cn } from "@/lib/utils";
 type LessonPageContextValue = {
   productId: string;
   lessonId: string;
+  lessonTitle: string | null;
   gradable: boolean;
   onQuizChanged: () => void;
   onQuizPassed?: () => void;
@@ -95,6 +98,19 @@ function QuizBlock({ attrs }: BlockRendererProps) {
       gradable={context.gradable}
       onQuizChanged={context.onQuizChanged}
       onPassed={context.onQuizPassed}
+    />
+  );
+}
+
+function LiveSessionBlock({ attrs }: BlockRendererProps) {
+  const context = useContext(LessonPageContext);
+  const session = readLiveSession(attrs);
+  if (!session) return null;
+  return (
+    <LessonLiveSession
+      session={session}
+      title={context?.lessonTitle ?? null}
+      uid={`${context?.lessonId ?? "lesson"}-${session.start.getTime()}@courselit`}
     />
   );
 }
@@ -258,6 +274,7 @@ function FileBlock(props: BlockRendererProps) {
  */
 export const LESSON_BLOCK_RENDERERS: Record<string, BlockRenderer> = {
   quiz: QuizBlock,
+  liveSession: LiveSessionBlock,
   callout: CalloutBlock,
   image: ImageBlock,
   video: VideoBlock,
@@ -312,6 +329,7 @@ export function LessonPageRenderer({
   document,
   productId,
   lessonId,
+  lessonTitle = null,
   previewToken,
   onQuizChanged,
   onQuizPassed,
@@ -319,6 +337,8 @@ export function LessonPageRenderer({
   document: LessonPageDocument;
   productId: string;
   lessonId: string;
+  /** Names the calendar event of a Live session block. */
+  lessonTitle?: string | null;
   previewToken: string | null;
   onQuizChanged: () => void;
   onQuizPassed?: () => void;
@@ -330,11 +350,12 @@ export function LessonPageRenderer({
     () => ({
       productId,
       lessonId,
+      lessonTitle,
       gradable: !previewToken,
       onQuizChanged,
       onQuizPassed,
     }),
-    [lessonId, onQuizChanged, onQuizPassed, previewToken, productId],
+    [lessonId, lessonTitle, onQuizChanged, onQuizPassed, previewToken, productId],
   );
   return (
     <LessonPageContext.Provider value={context}>

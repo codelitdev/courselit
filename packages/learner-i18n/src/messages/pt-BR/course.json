@@ -67,6 +67,7 @@
   "completionErrors": {
     "needToPass": "Passe no quiz para concluir esta aula.",
     "scormIncomplete": "Termine a atividade SCORM para concluir esta aula.",
+    "liveSessionNotStarted": "Você poderá concluir esta aula quando a sessão ao vivo começar.",
     "signIn": "Entre para concluir esta aula.",
     "notYet": "Esta aula ainda não pode ser concluída.",
     "failed": "Não foi possível concluir a aula."
@@ -95,6 +96,20 @@
     "openPdf": "Abrir PDF",
     "openNamedPdf": "Abrir {title}",
     "downloadFile": "Baixar arquivo"
+  },
+  "liveSession": {
+    "title": "Sessão ao vivo",
+    "startsIn": "Começa {relative}",
+    "happeningNow": "Acontecendo agora",
+    "ended": "Esta sessão terminou.",
+    "join": "Entrar na sessão",
+    "joinOn": "Entrar pelo {provider}",
+    "joinOpens": "O botão para entrar aparece aqui 15 minutos antes do início.",
+    "enrollToJoin": "Inscreva-se para receber o link de acesso.",
+    "addToGoogle": "Adicionar ao Google Agenda",
+    "downloadIcs": "Baixar arquivo de agenda",
+    "calendarJoin": "Entrar: {url}",
+    "calendarLesson": "Aula: {url}"
   },
   "scorm": {
     "launchHint": "Abra a atividade de aprendizagem SCORM em uma janela separada.",

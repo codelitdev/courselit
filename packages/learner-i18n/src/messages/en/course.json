@@ -67,6 +67,7 @@
   "completionErrors": {
     "needToPass": "Pass the quiz to complete this lesson.",
     "scormIncomplete": "Finish the SCORM activity to complete this lesson.",
+    "liveSessionNotStarted": "You can mark this lesson complete once the live session starts.",
     "signIn": "Sign in to complete this lesson.",
     "notYet": "This lesson can't be completed yet.",
     "failed": "Unable to complete the lesson."
@@ -95,6 +96,20 @@
     "openPdf": "Open PDF",
     "openNamedPdf": "Open {title}",
     "downloadFile": "Download file"
+  },
+  "liveSession": {
+    "title": "Live session",
+    "startsIn": "Starts {relative}",
+    "happeningNow": "Happening now",
+    "ended": "This session has ended.",
+    "join": "Join session",
+    "joinOn": "Join on {provider}",
+    "joinOpens": "The join button appears here 15 minutes before the start.",
+    "enrollToJoin": "Enroll to get the link to join.",
+    "addToGoogle": "Add to Google Calendar",
+    "downloadIcs": "Download calendar file",
+    "calendarJoin": "Join: {url}",
+    "calendarLesson": "Lesson: {url}"
   },
   "scorm": {
     "launchHint": "Launch the SCORM learning activity in a separate window.",

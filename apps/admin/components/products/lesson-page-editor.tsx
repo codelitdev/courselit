@@ -2,7 +2,9 @@
 
 import {
   LESSON_MEDIA_ACCEPT,
+  LIVE_SESSION_DURATION,
   lessonProfile,
+  liveSessionBlock,
   quizBlock,
 } from "@courselit/lesson-content";
 import { MediaUploadDialog, type SelectedMedia } from "@frontlit/media-uploader";
@@ -19,7 +21,7 @@ import {
   SettingsField,
   useEditorBlocks,
 } from "@frontlit/text-editor";
-import { CircleHelp, Image as ImageIcon } from "lucide-react";
+import { CalendarClock, CircleHelp, Image as ImageIcon } from "lucide-react";
 import {
   type ComponentProps,
   createContext,
@@ -56,6 +58,7 @@ import {
   sameQuizContent,
 } from "@/lib/lesson-quiz";
 import { cn } from "@/lib/utils";
+import { LiveSessionEditor, liveSessionAttrs } from "./live-session-editor";
 import { QuizEditor } from "./quiz-editor";
 
 type ReactNodeViewProps = ComponentProps<NodeViewComponent>;
@@ -160,6 +163,49 @@ export const quizBlockUi: BlockUi = {
   view: QuizBlockView,
 };
 
+function LiveSessionBlockView(props: ReactNodeViewProps) {
+  const host = useHost();
+  const editable = host ? host.editable : props.editor.isEditable;
+  const attrs = liveSessionAttrs(props.node.attrs as Json);
+  const missing = [
+    attrs.startsAt ? null : "a start time",
+    attrs.url ? null : "a meeting link",
+  ].filter(Boolean);
+  return (
+    <BlockFrame label="Live session" props={props}>
+      <div className="te-block__content space-y-3" contentEditable={false}>
+        <LiveSessionEditor
+          attrs={attrs}
+          disabled={!editable}
+          update={(change) => props.updateAttributes(change)}
+        />
+        {missing.length ? (
+          <p className="text-xs text-muted-foreground">
+            Needs {missing.join(" and ")} before the lesson can be made live.
+          </p>
+        ) : null}
+      </div>
+    </BlockFrame>
+  );
+}
+
+/** The Live session block's editing UI; its schema lives in `@courselit/lesson-content`. */
+export const liveSessionBlockUi: BlockUi = {
+  schema: liveSessionBlock,
+  insert: {
+    label: "Live session",
+    description: "A scheduled Zoom, Meet or Teams call",
+    group: "Interactive",
+    icon: CalendarClock,
+    keywords: ["zoom", "meet", "teams", "webinar", "call", "meeting", "live", "event"],
+    create: () => ({
+      type: "liveSession",
+      attrs: { startsAt: null, duration: LIVE_SESSION_DURATION.default, url: null },
+    }),
+  },
+  view: LiveSessionBlockView,
+};
+
 function ImageBlockView(props: ReactNodeViewProps) {
   const host = useHost();
   const { previews, resolveMedia } = useEditorBlocks();
@@ -257,7 +303,11 @@ export const imageBlockUi: BlockUi | null = imageSchema
     }
   : null;
 
-const LESSON_BLOCK_UI = [quizBlockUi, ...(imageBlockUi ? [imageBlockUi] : [])];
+const LESSON_BLOCK_UI = [
+  quizBlockUi,
+  liveSessionBlockUi,
+  ...(imageBlockUi ? [imageBlockUi] : []),
+];
 
 type PickRequest = {
   kind: MediaKind;

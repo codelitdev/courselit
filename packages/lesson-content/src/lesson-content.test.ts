@@ -494,6 +494,7 @@ describe("format reference", () => {
       "embed",
       "callout",
       "quiz",
+      "liveSession",
     ]);
     expect(format.blocks.find((block) => block.name === "embed")?.unavailable).toBe(
       "trial",
@@ -502,5 +503,7 @@ describe("format reference", () => {
     expect(format.limits).toEqual({ bytes: 1024 * 1024, nodes: 20_000, depth: 64 });
     const quiz = format.blocks.find((block) => block.name === "quiz");
     expect(prepared({ markdown: quiz?.example ?? "" }).ok).toBe(true);
+    const liveSession = format.blocks.find((block) => block.name === "liveSession");
+    expect(prepared({ markdown: liveSession?.example ?? "" }).ok).toBe(true);
   });
 });

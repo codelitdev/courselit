@@ -67,6 +67,7 @@
   "completionErrors": {
     "needToPass": "Réussissez le quiz pour terminer cette leçon.",
     "scormIncomplete": "Terminez l'activité SCORM pour terminer cette leçon.",
+    "liveSessionNotStarted": "Vous pourrez terminer cette leçon dès le début de la session en direct.",
     "signIn": "Connectez-vous pour terminer cette leçon.",
     "notYet": "Cette leçon ne peut pas encore être terminée.",
     "failed": "Impossible de terminer la leçon."
@@ -95,6 +96,20 @@
     "openPdf": "Ouvrir le PDF",
     "openNamedPdf": "Ouvrir {title}",
     "downloadFile": "Télécharger le fichier"
+  },
+  "liveSession": {
+    "title": "Session en direct",
+    "startsIn": "Commence {relative}",
+    "happeningNow": "En cours",
+    "ended": "Cette session est terminée.",
+    "join": "Rejoindre la session",
+    "joinOn": "Rejoindre sur {provider}",
+    "joinOpens": "Le bouton pour rejoindre apparaîtra ici 15 minutes avant le début.",
+    "enrollToJoin": "Inscrivez-vous pour obtenir le lien pour rejoindre.",
+    "addToGoogle": "Ajouter à Google Agenda",
+    "downloadIcs": "Télécharger le fichier d'agenda",
+    "calendarJoin": "Rejoindre : {url}",
+    "calendarLesson": "Leçon : {url}"
   },
   "scorm": {
     "launchHint": "Lancez l'activité d'apprentissage SCORM dans une fenêtre séparée.",

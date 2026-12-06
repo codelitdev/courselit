@@ -16,6 +16,7 @@ import {
   mediaMatchesAcceptedTypes,
   prepareLessonContent,
   stripLessonAnswers,
+  stripLiveSessionLinks,
 } from "@courselit/lesson-content";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
@@ -211,14 +212,18 @@ export function lessonDetailToDto(
  */
 export function learnerLessonContent(
   row: Pick<typeof schema.lessons.$inferSelect, "type" | "content">,
+  options: { meetingLinks: boolean } = { meetingLinks: true },
 ): LearnerLessonDto["content"] {
-  if (row.type === "page") return stripLessonAnswers(row.content);
-  return row.content;
+  if (row.type !== "page") return row.content;
+  const content = stripLessonAnswers(row.content);
+  // Free-preview readers see when a live session is, never where to join it.
+  return options.meetingLinks ? content : stripLiveSessionLinks(content);
 }
 
 function learnerLessonToDto(
   row: typeof schema.lessons.$inferSelect,
   includeContent: boolean,
+  meetingLinks: boolean,
   sectionPublicId: string | null,
   availableAt: Date | null,
   mediaId: string | null,
@@ -229,7 +234,10 @@ function learnerLessonToDto(
     contentPublishedAt: _publishedAt,
     ...lesson
   } = lessonToDto(row, sectionPublicId, availableAt, mediaId);
-  return { ...lesson, content: includeContent ? learnerLessonContent(row) : null };
+  return {
+    ...lesson,
+    content: includeContent ? learnerLessonContent(row, { meetingLinks }) : null,
+  };
 }
 
 export function lessonUnlockAt(
@@ -767,6 +775,8 @@ export async function getProduct(
             ? { ...lesson.row, content: lessonWorkingContent(lesson.row) }
             : lesson.row,
           lesson.contentAvailable,
+          // Enrolled learners and previews get meeting links; a free preview doesn't.
+          enrolled || viewer.kind === "preview" || hasAuthoringAccess,
           lesson.sectionPublicId,
           lesson.availableAt,
           lesson.mediaId,

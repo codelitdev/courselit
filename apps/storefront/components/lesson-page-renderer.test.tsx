@@ -220,4 +220,22 @@ describe("lesson media and embed blocks", () => {
     expect(html).toContain('data-type="tip"');
     expect(html).toContain("Three tiers");
   });
+
+  test("live sessions render their frame on the server and the time only on the learner's device", () => {
+    const attrs = {
+      startsAt: "2027-01-12T15:00:00.000Z",
+      duration: 60,
+      url: "https://zoom.us/j/1",
+    };
+    const html = renderPage([{ type: "liveSession", attrs }], null, "fr");
+    expect(html).toContain("data-live-session");
+    expect(html).toContain("Session en direct");
+    // The time and the link depend on the learner's clock and time zone.
+    expect(html).not.toContain("2027");
+    expect(html).not.toContain("zoom.us");
+    // An incomplete block draws nothing.
+    expect(
+      renderPage([{ type: "liveSession", attrs: { ...attrs, startsAt: null } }]),
+    ).not.toContain("data-live-session");
+  });
 });
