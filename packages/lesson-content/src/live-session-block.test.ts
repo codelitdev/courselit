@@ -4,6 +4,7 @@ import {
   lessonMarkdown,
   liveSessionPhase,
   liveSessionProvider,
+  liveSessionStart,
   prepareLessonContent,
   stripLiveSessionLinks,
 } from "./index.ts";
@@ -51,6 +52,8 @@ describe("Live session block", () => {
       '<LiveSession startsAt="2027-01-12T15:00:00Z" url="javascript:alert(1)" />',
       '<LiveSession startsAt="2027-01-12 15:00" url="https://zoom.us/j/1" />',
       '<LiveSession startsAt="2027-01-12T15:00:00+05:30" url="https://zoom.us/j/1" />',
+      '<LiveSession startsAt="2027-02-30T15:00:00Z" url="https://zoom.us/j/1" />',
+      '<LiveSession startsAt="2027-01-12T24:00:00Z" url="https://zoom.us/j/1" />',
       '<LiveSession startsAt="2027-01-12T15:00:00Z" duration={2} url="https://zoom.us/j/1" />',
       '<LiveSession startsAt="2027-01-12T15:00:00Z" duration={90.5} url="https://zoom.us/j/1" />',
     ]) {
@@ -102,6 +105,25 @@ describe("Live session block", () => {
       ],
     });
     expect(document.content[1]?.attrs?.url).toBe("https://zoom.us/j/1");
+  });
+
+  test("liveSessionStart refuses a day or time that doesn't exist", () => {
+    expect(liveSessionStart("2028-02-29T10:00:00Z")?.toISOString()).toBe(
+      "2028-02-29T10:00:00.000Z",
+    );
+    expect(liveSessionStart("2027-01-12T15:00Z")?.toISOString()).toBe(
+      "2027-01-12T15:00:00.000Z",
+    );
+    for (const value of [
+      "2027-02-29T10:00:00Z",
+      "2027-02-30T10:00:00Z",
+      "2027-04-31T10:00:00Z",
+      "2027-13-01T10:00:00Z",
+      "2027-01-12T24:00:00Z",
+      "2027-01-12T15:60:00Z",
+    ]) {
+      expect(liveSessionStart(value)).toBeNull();
+    }
   });
 
   test("lastLiveSessionStart picks the latest valid start", () => {

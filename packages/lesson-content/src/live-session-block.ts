@@ -20,13 +20,28 @@ export const LIVE_SESSION_URL_MAX = 2048;
 /** Learners can join this long before the start. */
 export const LIVE_SESSION_JOIN_EARLY_MS = 15 * 60 * 1000;
 
-const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?Z$/;
+const ISO_UTC = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?Z$/;
 
 /** The start as a Date, or null when it isn't a valid ISO 8601 UTC time. */
 export function liveSessionStart(value: unknown): Date | null {
-  if (typeof value !== "string" || !ISO_UTC.test(value)) return null;
+  if (typeof value !== "string") return null;
+  const parts = ISO_UTC.exec(value);
+  if (!parts) return null;
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
+  if (Number.isNaN(date.getTime())) return null;
+  // Date rolls an impossible day or time (February 30, 24:00) over into the
+  // next one; refuse it rather than keep the session at a time nobody chose.
+  const [year, month, day, hour, minute, second = 0] = parts
+    .slice(1)
+    .map((part) => (part === undefined ? undefined : Number(part)));
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() + 1 === month &&
+    date.getUTCDate() === day &&
+    date.getUTCHours() === hour &&
+    date.getUTCMinutes() === minute &&
+    date.getUTCSeconds() === second
+    ? date
+    : null;
 }
 
 /** An https meeting link, or null. */
