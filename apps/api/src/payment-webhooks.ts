@@ -8,11 +8,10 @@ import type { PaymentProviderName, StoredPaymentSettings } from "./payments.js";
  * around.
  */
 
-export const PAYMENT_WEBHOOK_PROVIDERS = ["stripe", "lemonsqueezy", "razorpay"] as const satisfies readonly PaymentProviderName[];
+export const PAYMENT_WEBHOOK_PROVIDERS = ["stripe", "razorpay"] as const satisfies readonly PaymentProviderName[];
 
 const PROVIDER_LABELS: Record<PaymentProviderName, string> = {
   stripe: "Stripe",
-  lemonsqueezy: "Lemon Squeezy",
   razorpay: "Razorpay",
 };
 
@@ -60,10 +59,9 @@ async function errorDetail(response: Response): Promise<string | undefined> {
   const body = (await response.json().catch(() => null)) as
     | {
         error?: { message?: unknown; description?: unknown };
-        errors?: Array<{ detail?: unknown }>;
       }
     | null;
-  const message = body?.error?.message ?? body?.error?.description ?? body?.errors?.[0]?.detail;
+  const message = body?.error?.message ?? body?.error?.description;
   return typeof message === "string" ? message : undefined;
 }
 
@@ -116,55 +114,6 @@ async function registerStripeWebhook(
     }).catch(() => undefined);
   }
   return { endpointId: endpoint.id, secret: endpoint.secret, url };
-}
-
-async function registerLemonSqueezyWebhook(
-  settings: NonNullable<StoredPaymentSettings["lemonsqueezy"]>,
-): Promise<RegisteredWebhook> {
-  const { apiKey, storeId } = settings;
-  if (!apiKey || !storeId) {
-    throw new WebhookRegistrationError("Add the Lemon Squeezy API key and store ID first.");
-  }
-  const headers = {
-    authorization: `Bearer ${apiKey}`,
-    accept: "application/vnd.api+json",
-    "content-type": "application/vnd.api+json",
-  };
-  const url = paymentWebhookUrl("lemonsqueezy");
-
-  // A webhook only receives events of its own mode, which must match the
-  // key's: a test-mode key sells in test mode.
-  const me = await fetch("https://api.lemonsqueezy.com/v1/users/me", { headers });
-  if (!me.ok) throw failure("Lemon Squeezy", me.status, await errorDetail(me));
-  const testMode = ((await me.json()) as { meta?: { test_mode?: unknown } }).meta?.test_mode === true;
-
-  // Lemon Squeezy limits secrets to 40 characters.
-  const secret = randomBytes(20).toString("hex");
-  const created = await fetch("https://api.lemonsqueezy.com/v1/webhooks", {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      data: {
-        type: "webhooks",
-        attributes: { url, events: PAYMENT_WEBHOOK_EVENTS.lemonsqueezy, secret, test_mode: testMode },
-        relationships: { store: { data: { type: "stores", id: storeId } } },
-      },
-    }),
-  });
-  if (!created.ok) {
-    throw failure("Lemon Squeezy", created.status, await errorDetail(created));
-  }
-  const webhook = (await created.json()) as { data?: { id?: unknown } };
-  const endpointId = webhook.data?.id;
-  if (endpointId === undefined || endpointId === null) throw failure("Lemon Squeezy", created.status);
-
-  if (settings.webhookEndpointId && settings.webhookEndpointId !== String(endpointId)) {
-    await fetch(`https://api.lemonsqueezy.com/v1/webhooks/${encodeURIComponent(settings.webhookEndpointId)}`, {
-      method: "DELETE",
-      headers,
-    }).catch(() => undefined);
-  }
-  return { endpointId: String(endpointId), secret, url };
 }
 
 async function registerRazorpayWebhook(
@@ -234,18 +183,6 @@ export async function paymentWebhookIsLive(
         const endpoint = (await response.json()) as { status?: string; url?: string };
         return endpoint.status !== "disabled" && endpoint.url === webhookUrl;
       }
-      case "lemonsqueezy": {
-        const { apiKey, webhookEndpointId, webhookUrl } = settings.lemonsqueezy ?? {};
-        if (!apiKey || !webhookEndpointId) return false;
-        const response = await fetch(
-          `https://api.lemonsqueezy.com/v1/webhooks/${encodeURIComponent(webhookEndpointId)}`,
-          { headers: { authorization: `Bearer ${apiKey}`, accept: "application/vnd.api+json" } },
-        );
-        if (response.status === 404) return false;
-        if (!response.ok) return true;
-        const webhook = (await response.json()) as { data?: { attributes?: { url?: string } } };
-        return webhook.data?.attributes?.url === webhookUrl;
-      }
       case "razorpay": {
         const { keyId, keySecret, webhookEndpointId, webhookUrl } = settings.razorpay ?? {};
         if (!keyId || !keySecret || !webhookEndpointId) return false;
@@ -277,8 +214,6 @@ export async function registerPaymentWebhook(
     switch (provider) {
       case "stripe":
         return await registerStripeWebhook(settings.stripe ?? {}, schoolId);
-      case "lemonsqueezy":
-        return await registerLemonSqueezyWebhook(settings.lemonsqueezy ?? {});
       case "razorpay":
         return await registerRazorpayWebhook(settings.razorpay ?? {});
     }

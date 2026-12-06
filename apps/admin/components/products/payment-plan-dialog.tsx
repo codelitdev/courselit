@@ -59,7 +59,7 @@ type PaymentPlanDialogProps = {
 };
 
 type PlanKind = StorefrontPlan["kind"];
-type PaymentProvider = "stripe" | "lemonsqueezy" | "razorpay";
+type PaymentProvider = "stripe" | "razorpay";
 
 export type PaymentSettings = {
   provider?: PaymentProvider | null;
@@ -71,13 +71,6 @@ export type PaymentSettings = {
     keyId?: string;
     secretConfigured?: boolean;
   };
-  lemonsqueezy?: {
-    storeId?: string;
-    oneTimeVariantId?: string;
-    monthlyVariantId?: string;
-    yearlyVariantId?: string;
-    apiKeyConfigured?: boolean;
-  };
 };
 
 export function hasConfiguredPaymentProvider(settings: PaymentSettings): boolean {
@@ -88,15 +81,6 @@ export function hasConfiguredPaymentProvider(settings: PaymentSettings): boolean
   }
   if (settings.provider === "razorpay") {
     return Boolean(settings.razorpay?.keyId && settings.razorpay?.secretConfigured);
-  }
-  if (settings.provider === "lemonsqueezy") {
-    return Boolean(
-      settings.lemonsqueezy?.apiKeyConfigured &&
-        settings.lemonsqueezy.storeId &&
-        settings.lemonsqueezy.oneTimeVariantId &&
-        settings.lemonsqueezy.monthlyVariantId &&
-        settings.lemonsqueezy.yearlyVariantId,
-    );
   }
   return false;
 }

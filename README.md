@@ -40,7 +40,7 @@ Selling what you know online usually means stitching together a course host, a w
 - **Courses and downloads.** Video, audio, text, PDF, embed, quiz and SCORM lessons, drip schedules, free previews, certificates and lead magnets.
 - **Communities.** Paid or free communities with spaces, discussions and moderation, which can include access to your products.
 - **Your own website.** A drag-and-drop page editor, themes, a blog and a custom domain. Every product gets a sales page.
-- **Get paid directly.** Learners pay through your own Stripe, Lemon Squeezy or Razorpay account, with one-time, subscription and installment plans. CourseLit takes no cut.
+- **Get paid directly.** Learners pay through your own Stripe or Razorpay account, with one-time, subscription and installment plans. CourseLit takes no cut.
 - **Email marketing built in.** Contacts, tags, segments, templates, broadcasts and automated sequences.
 - **Built for agents.** Claude, ChatGPT, Cursor and any MCP client can build courses, set prices and manage learners for you, over OAuth. Scripts can use the REST API with an API key.
 - **Many schools, one account.** One deployment hosts many schools, each with its own team, permissions, branding and domain.

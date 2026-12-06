@@ -190,42 +190,6 @@ describe.serial("automatic payment webhooks", () => {
     });
   });
 
-  it("registers a Lemon Squeezy webhook in the key's mode", async () => {
-    respond = (call) => {
-      if (call.url.endsWith("/users/me")) return json({ meta: { test_mode: true }, data: {} });
-      if (call.method === "POST") return json({ data: { id: 150 } });
-      return new Response(null, { status: 204 });
-    };
-
-    await save({
-      provider: "lemonsqueezy",
-      lemonsqueezy: { apiKey: "ls_key_1", storeId: "61817" },
-    });
-    const created = JSON.parse(calls.find((call) => call.method === "POST")!.body);
-    const settings = await stored();
-    expect(created.data.attributes).toMatchObject({
-      url: `${WEBHOOK_URL_BASE}/v1/storefront/webhooks/lemonsqueezy`,
-      test_mode: true,
-      secret: settings.lemonsqueezy?.webhookSecret,
-    });
-    expect(created.data.attributes.secret.length).toBeLessThanOrEqual(40);
-    expect(created.data.attributes.events).toContain("order_refunded");
-    expect(created.data.relationships.store.data.id).toBe("61817");
-    expect(settings.lemonsqueezy?.webhookEndpointId).toBe("150");
-
-    // A new key registers a fresh webhook and removes the old one.
-    respond = (call) => {
-      if (call.url.endsWith("/users/me")) return json({ meta: { test_mode: false }, data: {} });
-      if (call.method === "POST") return json({ data: { id: 151 } });
-      return new Response(null, { status: 204 });
-    };
-    calls = [];
-    await save({ lemonsqueezy: { apiKey: "ls_key_2" } });
-    expect(calls.filter((call) => call.method === "DELETE").map((call) => call.url)).toEqual([
-      "https://api.lemonsqueezy.com/v1/webhooks/150",
-    ]);
-  });
-
   it("registers a Razorpay webhook and updates it in place", async () => {
     respond = (call) => {
       if (call.method === "GET") {

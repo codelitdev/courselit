@@ -43,7 +43,7 @@ The DPA applies automatically to every school on courselit.app. To get a counter
 
 CodeLit is based in India. We don't offer hosting in the EU at the moment. Transfers from the EU, the UK and Switzerland are covered by the Standard Contractual Clauses in the DPA. The [security page](/security#where-data-is-stored) lists every location.
 
-Your payment provider, such as Stripe, Razorpay or Lemon Squeezy, processes payments under its own agreement with you, so it isn't our subprocessor.
+Your payment provider, such as Stripe or Razorpay, processes payments under its own agreement with you, so it isn't our subprocessor.
 
 ## Handling learners' requests
 

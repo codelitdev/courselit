@@ -6,7 +6,7 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { ActivityType, recordActivity } from "./activities.js";
 import { communityPlanToDto } from "./community-plans.js";
 import * as schema from "./db/schema/index.js";
@@ -44,7 +44,7 @@ export type CommunityCheckoutDto = {
   schoolId: string;
   communityId: string;
   planId: string;
-  provider: "free" | "stripe" | "lemonsqueezy" | "razorpay";
+  provider: "free" | "stripe" | "razorpay";
   status: CommunityCheckoutStatus;
   currency: string;
   amountMinor: number;
@@ -114,7 +114,7 @@ function completedMembershipCheckoutDto(
     communityId: community.publicId,
     planId: plan.publicId,
     provider:
-      provider === "stripe" || provider === "lemonsqueezy" || provider === "razorpay"
+      provider === "stripe" || provider === "razorpay"
         ? provider
         : "free",
     status: "paid",
@@ -1180,28 +1180,6 @@ async function findRefundedCommunityPayment(
     )[0];
     if (byInvoice) return byInvoice.payment;
   }
-  const subscriptionId = stringValue(data.subscription_id);
-  if (data.initial_charge === true && subscriptionId) {
-    const first = (
-      await db
-        .select({ payment: schema.communityPayments })
-        .from(schema.communitySubscriptions)
-        .innerJoin(
-          schema.communityPayments,
-          eq(schema.communityPayments.checkoutId, schema.communitySubscriptions.checkoutId),
-        )
-        .innerJoin(schema.communityCheckoutAttempts, eq(schema.communityCheckoutAttempts.id, schema.communitySubscriptions.checkoutId))
-        .where(
-          and(
-            eq(schema.communitySubscriptions.providerSubscriptionId, subscriptionId),
-            communityAttemptInScope(scope),
-          ),
-        )
-        .orderBy(asc(schema.communityPayments.occurredAt), asc(schema.communityPayments.createdAt))
-        .limit(1)
-    )[0];
-    if (first) return first.payment;
-  }
   return null;
 }
 
@@ -1405,8 +1383,8 @@ export async function processCommunityPaymentEvent(
         const recurringPlan =
           eventCheckout.plan.kind === "subscription" ||
           eventCheckout.plan.kind === "installment";
-        // Lemon Squeezy orders carry no subscription id; it may already be
-        // known from `subscription_created`.
+        // A payment event may omit the subscription id; it may already be
+        // known from an earlier subscription event.
         const subscriptionId =
           stringValue(data.subscription_id) ??
           (recurringPlan
@@ -1652,7 +1630,7 @@ export async function processCommunityPaymentEvent(
       const membershipId = subscription!.attempt.membershipId;
       if (membershipId) {
         // Link the membership when the subscription is learnt from a
-        // subscription event rather than a payment (Lemon Squeezy orders),
+        // subscription event rather than a payment,
         // so leaving the community cancels it.
         await tx
           .update(schema.learnerMemberships)

@@ -244,7 +244,6 @@ describe("routes outside the contract", () => {
       "/api/school/select",
       "/v1/public/x(/.+)",
       "/v1/storefront/webhooks/stripe",
-      "/v1/storefront/webhooks/lemonsqueezy",
       "/v1/storefront/webhooks/razorpay",
     ]);
     const unknown = [...paths]

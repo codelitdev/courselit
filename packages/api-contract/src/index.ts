@@ -446,14 +446,14 @@ export const communityCheckoutSchema = z.object({
   schoolId: z.string(),
   communityId: z.string(),
   planId: z.string(),
-  provider: z.enum(["free", "stripe", "lemonsqueezy", "razorpay"]),
+  provider: z.enum(["free", "stripe", "razorpay"]),
   status: z.enum(["pending", "paid", "failed", "cancelled", "refunded", "disputed"]),
   currency: z.string(),
   amountMinor: z.number().int().nonnegative(),
   checkoutUrl: z.string().nullable(),
   checkoutData: z
     .object({
-      provider: z.enum(["stripe", "lemonsqueezy", "razorpay"]),
+      provider: z.enum(["stripe", "razorpay"]),
       publicKey: z.string().optional(),
       orderId: z.string().optional(),
       subscriptionId: z.string().optional(),
@@ -475,14 +475,14 @@ export const storefrontCheckoutSchema = z.object({
   schoolId: z.string(),
   productId: z.string(),
   planId: z.string(),
-  provider: z.enum(["free", "stripe", "lemonsqueezy", "razorpay"]),
+  provider: z.enum(["free", "stripe", "razorpay"]),
   status: z.enum(["pending", "paid", "failed", "cancelled", "refunded", "disputed"]),
   currency: z.string(),
   amountMinor: z.number().int().nonnegative(),
   checkoutUrl: z.string().nullable(),
   checkoutData: z
     .object({
-      provider: z.enum(["stripe", "lemonsqueezy", "razorpay"]),
+      provider: z.enum(["stripe", "razorpay"]),
       publicKey: z.string().optional(),
       orderId: z.string().optional(),
       subscriptionId: z.string().optional(),
@@ -609,7 +609,7 @@ export const paymentWebhookStatusSchema = z.object({
   error: z.string().nullable(),
 });
 export const schoolPaymentSettingsSchema = z.object({
-  provider: z.enum(["stripe", "lemonsqueezy", "razorpay"]).nullable(),
+  provider: z.enum(["stripe", "razorpay"]).nullable(),
   /** The school has taken payments, so its currency can no longer change. */
   currencyLocked: z.boolean(),
   stripe: z.object({
@@ -622,19 +622,11 @@ export const schoolPaymentSettingsSchema = z.object({
     secretConfigured: z.boolean(),
     webhook: paymentWebhookStatusSchema,
   }),
-  lemonsqueezy: z.object({
-    storeId: z.string(),
-    oneTimeVariantId: z.string(),
-    monthlyVariantId: z.string(),
-    yearlyVariantId: z.string(),
-    apiKeyConfigured: z.boolean(),
-    webhook: paymentWebhookStatusSchema,
-  }),
 });
 export type SchoolPaymentSettings = z.infer<typeof schoolPaymentSettingsSchema>;
 export const updateSchoolPaymentSettingsBodySchema = z
   .object({
-    provider: z.enum(["stripe", "lemonsqueezy", "razorpay"]).nullable().optional(),
+    provider: z.enum(["stripe", "razorpay"]).nullable().optional(),
     stripe: z
       .object({
         publishableKey: z.string().optional(),
@@ -645,15 +637,6 @@ export const updateSchoolPaymentSettingsBodySchema = z
       .object({
         keyId: z.string().optional(),
         keySecret: z.string().optional(),
-      })
-      .optional(),
-    lemonsqueezy: z
-      .object({
-        apiKey: z.string().optional(),
-        storeId: z.string().optional(),
-        oneTimeVariantId: z.string().optional(),
-        monthlyVariantId: z.string().optional(),
-        yearlyVariantId: z.string().optional(),
       })
       .optional(),
   })
@@ -5258,17 +5241,6 @@ export const contract = c.router({
   stripeWebhook: {
     method: "POST",
     path: "/v1/storefront/webhooks/stripe",
-    body: z.unknown(),
-    responses: {
-      200: paymentWebhookResponseSchema,
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      409: platformErrorSchema,
-    },
-  },
-  lemonSqueezyWebhook: {
-    method: "POST",
-    path: "/v1/storefront/webhooks/lemonsqueezy",
     body: z.unknown(),
     responses: {
       200: paymentWebhookResponseSchema,

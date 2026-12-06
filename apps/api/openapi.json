@@ -24428,7 +24428,6 @@
                       "enum": [
                         "free",
                         "stripe",
-                        "lemonsqueezy",
                         "razorpay"
                       ]
                     },
@@ -24461,7 +24460,6 @@
                           "type": "string",
                           "enum": [
                             "stripe",
-                            "lemonsqueezy",
                             "razorpay"
                           ]
                         },
@@ -24836,7 +24834,6 @@
                       "enum": [
                         "free",
                         "stripe",
-                        "lemonsqueezy",
                         "razorpay"
                       ]
                     },
@@ -24869,7 +24866,6 @@
                           "type": "string",
                           "enum": [
                             "stripe",
-                            "lemonsqueezy",
                             "razorpay"
                           ]
                         },
@@ -64906,7 +64902,6 @@
                       "enum": [
                         "free",
                         "stripe",
-                        "lemonsqueezy",
                         "razorpay"
                       ]
                     },
@@ -64939,7 +64934,6 @@
                           "type": "string",
                           "enum": [
                             "stripe",
-                            "lemonsqueezy",
                             "razorpay"
                           ]
                         },
@@ -65013,7 +65007,6 @@
                       "enum": [
                         "free",
                         "stripe",
-                        "lemonsqueezy",
                         "razorpay"
                       ]
                     },
@@ -65046,7 +65039,6 @@
                           "type": "string",
                           "enum": [
                             "stripe",
-                            "lemonsqueezy",
                             "razorpay"
                           ]
                         },
@@ -65443,7 +65435,6 @@
                           "enum": [
                             "free",
                             "stripe",
-                            "lemonsqueezy",
                             "razorpay"
                           ]
                         },
@@ -65476,7 +65467,6 @@
                               "type": "string",
                               "enum": [
                                 "stripe",
-                                "lemonsqueezy",
                                 "razorpay"
                               ]
                             },
@@ -65543,7 +65533,6 @@
                           "enum": [
                             "free",
                             "stripe",
-                            "lemonsqueezy",
                             "razorpay"
                           ]
                         },
@@ -65576,7 +65565,6 @@
                               "type": "string",
                               "enum": [
                                 "stripe",
-                                "lemonsqueezy",
                                 "razorpay"
                               ]
                             },
@@ -65654,7 +65642,6 @@
                           "enum": [
                             "free",
                             "stripe",
-                            "lemonsqueezy",
                             "razorpay"
                           ]
                         },
@@ -65687,7 +65674,6 @@
                               "type": "string",
                               "enum": [
                                 "stripe",
-                                "lemonsqueezy",
                                 "razorpay"
                               ]
                             },
@@ -65754,7 +65740,6 @@
                           "enum": [
                             "free",
                             "stripe",
-                            "lemonsqueezy",
                             "razorpay"
                           ]
                         },
@@ -65787,7 +65772,6 @@
                               "type": "string",
                               "enum": [
                                 "stripe",
-                                "lemonsqueezy",
                                 "razorpay"
                               ]
                             },
@@ -66164,7 +66148,6 @@
                       "enum": [
                         "free",
                         "stripe",
-                        "lemonsqueezy",
                         "razorpay"
                       ]
                     },
@@ -66197,7 +66180,6 @@
                           "type": "string",
                           "enum": [
                             "stripe",
-                            "lemonsqueezy",
                             "razorpay"
                           ]
                         },
@@ -66933,226 +66915,6 @@
           }
         },
         "operationId": "stripeWebhook",
-        "security": []
-      }
-    },
-    "/v1/storefront/webhooks/lemonsqueezy": {
-      "post": {
-        "tags": [
-          "Storefront & Payments"
-        ],
-        "parameters": [],
-        "requestBody": {
-          "description": "Body",
-          "content": {
-            "application/json": {
-              "schema": {
-                "nullable": true
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "received": {
-                      "type": "boolean"
-                    },
-                    "duplicate": {
-                      "type": "boolean"
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "processed",
-                        "ignored"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "received",
-                    "duplicate",
-                    "status"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "unauthenticated",
-                        "credential_ambiguous",
-                        "tenant_required",
-                        "tenant_forbidden",
-                        "forbidden",
-                        "not_found",
-                        "conflict",
-                        "validation_failed",
-                        "rate_limited",
-                        "internal_error"
-                      ]
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "details": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "oneOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "string",
-                            "format": "null",
-                            "nullable": true
-                          }
-                        ],
-                        "nullable": true
-                      }
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "unauthenticated",
-                        "credential_ambiguous",
-                        "tenant_required",
-                        "tenant_forbidden",
-                        "forbidden",
-                        "not_found",
-                        "conflict",
-                        "validation_failed",
-                        "rate_limited",
-                        "internal_error"
-                      ]
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "details": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "oneOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "string",
-                            "format": "null",
-                            "nullable": true
-                          }
-                        ],
-                        "nullable": true
-                      }
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "409",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "unauthenticated",
-                        "credential_ambiguous",
-                        "tenant_required",
-                        "tenant_forbidden",
-                        "forbidden",
-                        "not_found",
-                        "conflict",
-                        "validation_failed",
-                        "rate_limited",
-                        "internal_error"
-                      ]
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "details": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "oneOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "string",
-                            "format": "null",
-                            "nullable": true
-                          }
-                        ],
-                        "nullable": true
-                      }
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "operationId": "lemonSqueezyWebhook",
         "security": []
       }
     },
@@ -72396,7 +72158,6 @@
                       "type": "string",
                       "enum": [
                         "stripe",
-                        "lemonsqueezy",
                         "razorpay"
                       ],
                       "nullable": true
@@ -72475,62 +72236,13 @@
                         "secretConfigured",
                         "webhook"
                       ]
-                    },
-                    "lemonsqueezy": {
-                      "type": "object",
-                      "properties": {
-                        "storeId": {
-                          "type": "string"
-                        },
-                        "oneTimeVariantId": {
-                          "type": "string"
-                        },
-                        "monthlyVariantId": {
-                          "type": "string"
-                        },
-                        "yearlyVariantId": {
-                          "type": "string"
-                        },
-                        "apiKeyConfigured": {
-                          "type": "boolean"
-                        },
-                        "webhook": {
-                          "type": "object",
-                          "properties": {
-                            "url": {
-                              "type": "string"
-                            },
-                            "connected": {
-                              "type": "boolean"
-                            },
-                            "error": {
-                              "type": "string",
-                              "nullable": true
-                            }
-                          },
-                          "required": [
-                            "url",
-                            "connected",
-                            "error"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "storeId",
-                        "oneTimeVariantId",
-                        "monthlyVariantId",
-                        "yearlyVariantId",
-                        "apiKeyConfigured",
-                        "webhook"
-                      ]
                     }
                   },
                   "required": [
                     "provider",
                     "currencyLocked",
                     "stripe",
-                    "razorpay",
-                    "lemonsqueezy"
+                    "razorpay"
                   ]
                 }
               }
@@ -72728,7 +72440,6 @@
                     "type": "string",
                     "enum": [
                       "stripe",
-                      "lemonsqueezy",
                       "razorpay"
                     ],
                     "nullable": true
@@ -72754,26 +72465,6 @@
                         "type": "string"
                       }
                     }
-                  },
-                  "lemonsqueezy": {
-                    "type": "object",
-                    "properties": {
-                      "apiKey": {
-                        "type": "string"
-                      },
-                      "storeId": {
-                        "type": "string"
-                      },
-                      "oneTimeVariantId": {
-                        "type": "string"
-                      },
-                      "monthlyVariantId": {
-                        "type": "string"
-                      },
-                      "yearlyVariantId": {
-                        "type": "string"
-                      }
-                    }
                   }
                 },
                 "additionalProperties": false
@@ -72793,7 +72484,6 @@
                       "type": "string",
                       "enum": [
                         "stripe",
-                        "lemonsqueezy",
                         "razorpay"
                       ],
                       "nullable": true
@@ -72872,62 +72562,13 @@
                         "secretConfigured",
                         "webhook"
                       ]
-                    },
-                    "lemonsqueezy": {
-                      "type": "object",
-                      "properties": {
-                        "storeId": {
-                          "type": "string"
-                        },
-                        "oneTimeVariantId": {
-                          "type": "string"
-                        },
-                        "monthlyVariantId": {
-                          "type": "string"
-                        },
-                        "yearlyVariantId": {
-                          "type": "string"
-                        },
-                        "apiKeyConfigured": {
-                          "type": "boolean"
-                        },
-                        "webhook": {
-                          "type": "object",
-                          "properties": {
-                            "url": {
-                              "type": "string"
-                            },
-                            "connected": {
-                              "type": "boolean"
-                            },
-                            "error": {
-                              "type": "string",
-                              "nullable": true
-                            }
-                          },
-                          "required": [
-                            "url",
-                            "connected",
-                            "error"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "storeId",
-                        "oneTimeVariantId",
-                        "monthlyVariantId",
-                        "yearlyVariantId",
-                        "apiKeyConfigured",
-                        "webhook"
-                      ]
                     }
                   },
                   "required": [
                     "provider",
                     "currencyLocked",
                     "stripe",
-                    "razorpay",
-                    "lemonsqueezy"
+                    "razorpay"
                   ]
                 }
               }

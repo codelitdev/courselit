@@ -94,78 +94,6 @@ describe.serial("school payment providers", () => {
     }
   });
 
-  it("uses production-shaped Lemon Squeezy checkout metadata and signatures", async () => {
-    const originalFetch = globalThis.fetch;
-    let request: RequestInit | undefined;
-    try {
-      globalThis.fetch = (async (_input, init) => {
-        request = init;
-        return new Response(
-          JSON.stringify({
-            data: {
-              id: "lem_checkout",
-              attributes: { url: "https://lemonsqueezy.test/checkout" },
-            },
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        );
-      }) as typeof fetch;
-
-      const provider = paymentProviderFromSettings({
-        provider: "lemonsqueezy",
-        lemonsqueezy: {
-          apiKey: "lem_key",
-          storeId: "store_1",
-          oneTimeVariantId: "variant_one_time",
-          monthlyVariantId: "variant_monthly",
-          yearlyVariantId: "variant_yearly",
-          webhookSecret: "lem_webhook",
-        },
-      });
-      expect(provider).not.toBeNull();
-      const checkout = await provider!.createCheckout({
-        ...checkoutInput,
-        paymentPlan: {
-          ...checkoutInput.paymentPlan,
-          kind: "subscription",
-          billingInterval: "year",
-        },
-      });
-      expect(checkout.checkoutUrl).toBe("https://lemonsqueezy.test/checkout");
-      expect((request?.headers as Record<string, string>)["X-Version"]).toBe("2023-06-30");
-      const body = JSON.parse(String(request?.body)) as {
-        data: { attributes: { checkout_data: { custom: Record<string, string> }; product_options: { enabled_variants: string[] } } };
-      };
-      expect(body.data.attributes.checkout_data.custom).toEqual(checkoutInput.metadata);
-      expect(body.data.attributes.product_options.enabled_variants).toEqual(["variant_yearly"]);
-
-      const rawBody = JSON.stringify({
-        meta: {
-          event_name: "subscription_payment_success",
-          custom_data: checkoutInput.metadata,
-          event_id: "lem_evt",
-        },
-        data: {
-          id: "lem_order",
-          attributes: { subscription_id: "lem_sub", total: 2500, currency: "usd" },
-        },
-      });
-      provider!.verifyWebhook(rawBody, { "x-signature": signature("lem_webhook", rawBody) }, new Date());
-      expect(provider!.parseWebhook(rawBody, {})).toMatchObject({
-        eventId: "lemonsqueezy:lem_evt",
-        eventType: "payment.succeeded",
-        data: {
-          payment_id: "lem_order",
-          subscription_id: "lem_sub",
-          checkout_id: "chk_test",
-          amount: 2500,
-        },
-      });
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
-  });
-
   it("creates Razorpay orders/subscriptions and verifies webhook signatures", async () => {
     const originalFetch = globalThis.fetch;
     const calls: Array<{ url: string; body: Record<string, unknown>; authorization: string }> = [];
@@ -273,11 +201,30 @@ describe("the provider a purchase was made with", () => {
       expect((await getConfiguredPaymentProvider(runtime.db, world.schoolA.id, "stripe"))?.name).toBe(
         "stripe",
       );
-      expect(
-        await getConfiguredPaymentProvider(runtime.db, world.schoolA.id, "lemonsqueezy"),
-      ).toBeNull();
     } finally {
       await runtime.close();
     }
+  });
+
+  it("ignores settings saved for a provider that is no longer supported", async () => {
+    process.env.INTEGRATIONS_ENCRYPTION_KEY = "test-secret-that-is-at-least-thirty-two-characters";
+    const { encryptIntegrationSecret } = await import("./utils/integration-secrets.js");
+    const { parseStoredPaymentSettings, paymentProviderFromSettings, providerSettingsDto } =
+      await import("./payments.js");
+    // Schools that chose Lemon Squeezy before it was removed.
+    const settings = parseStoredPaymentSettings(
+      encryptIntegrationSecret(
+        JSON.stringify({
+          provider: "lemonsqueezy",
+          lemonsqueezy: { apiKey: "ls_key", storeId: "61817", webhookSecret: "ls_hook" },
+          stripe: { publishableKey: "pk_test", secretKey: "sk_test" },
+        }),
+      ),
+    );
+    expect(settings).toEqual({ stripe: { publishableKey: "pk_test", secretKey: "sk_test" } });
+    expect(paymentProviderFromSettings(settings)).toBeNull();
+    const dto = providerSettingsDto(settings);
+    expect(dto.provider).toBeNull();
+    expect(Object.keys(dto)).toEqual(["provider", "stripe", "razorpay"]);
   });
 });

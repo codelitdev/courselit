@@ -86,7 +86,7 @@ In the email service, give the organization a default email provider and turn on
 | `OTLP_LOGS_ENDPOINT`, `OTLP_LOGS_AUTHORIZATION` | PostHog's logs endpoint when `POSTHOG_API_KEY` is set | Send logs to another OpenTelemetry endpoint instead |
 | `DEPLOY_ENV` | `NODE_ENV` | A label for the environment, passed to analytics, error reports and logs |
 
-Payment provider keys for learner purchases are not environment variables. Each school enters its own Stripe, Lemon Squeezy or Razorpay credentials in the admin, and CourseLit stores them encrypted in the database.
+Payment provider keys for learner purchases are not environment variables. Each school enters its own Stripe or Razorpay credentials in the admin, and CourseLit stores them encrypted in the database.
 
 ## Admin
 

@@ -146,7 +146,7 @@ export const storefrontCheckoutAttempts = pgTable(
       .notNull()
       .references(() => storefrontPlans.id, { onDelete: "restrict" }),
     membershipId: uuid("membership_id"),
-    provider: text("provider").$type<"free" | "stripe" | "lemonsqueezy" | "razorpay">().notNull(),
+    provider: text("provider").$type<"free" | "stripe" | "razorpay">().notNull(),
     idempotencyKey: text("idempotency_key").notNull(),
     providerCheckoutId: text("provider_checkout_id"),
     providerCheckoutUrl: text("provider_checkout_url"),
@@ -311,7 +311,7 @@ export const storefrontSubscriptions = pgTable(
 
 export const storefrontWebhookEvents = pgTable("storefront_webhook_events", {
   id: uuid("id").primaryKey(),
-  provider: text("provider").$type<"stripe" | "lemonsqueezy" | "razorpay">().notNull(),
+  provider: text("provider").$type<"stripe" | "razorpay">().notNull(),
   providerEventId: text("provider_event_id").notNull().unique(),
   eventType: text("event_type").notNull(),
   payload: text("payload").notNull(),

@@ -14,9 +14,9 @@ CourseLit does not send webhooks to your own endpoints. There is no way to subsc
 
 ## Payment provider webhooks
 
-CourseLit itself receives webhooks from the payment providers a school connects, which are Stripe, Lemon Squeezy and Razorpay. When a school saves its provider settings in the admin, CourseLit registers the webhook with the provider where the provider allows it. You do not need to configure anything for these.
+CourseLit itself receives webhooks from the payment providers a school connects, which are Stripe and Razorpay. When a school saves its provider settings in the admin, CourseLit registers the webhook with the provider where the provider allows it. You do not need to configure anything for these.
 
-The receiving endpoints are `/v1/storefront/webhooks/stripe`, `/v1/storefront/webhooks/lemonsqueezy` and `/v1/storefront/webhooks/razorpay` on the API host. CourseLit verifies each delivery against the school's provider secret before it acts on it, and ignores events that are not about a CourseLit purchase.
+The receiving endpoints are `/v1/storefront/webhooks/stripe` and `/v1/storefront/webhooks/razorpay` on the API host. CourseLit verifies each delivery against the school's provider secret before it acts on it, and ignores events that are not about a CourseLit purchase.
 
 These endpoints exist for the providers. They are not a way to send events into a school from your own systems, and a delivery that fails signature verification is rejected with `401`.
 

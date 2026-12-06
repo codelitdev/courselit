@@ -6,8 +6,12 @@ import type { AppDb } from "./types.js";
 import * as schema from "./db/schema/index.js";
 import { eq } from "drizzle-orm";
 
-export const paymentProviderNames = ["stripe", "lemonsqueezy", "razorpay"] as const;
+export const paymentProviderNames = ["stripe", "razorpay"] as const;
 export type PaymentProviderName = (typeof paymentProviderNames)[number];
+
+export function isPaymentProviderName(value: unknown): value is PaymentProviderName {
+  return paymentProviderNames.includes(value as PaymentProviderName);
+}
 
 /**
  * The school and provider whose webhook secret verified an event. Any school
@@ -41,19 +45,7 @@ export type StoredPaymentSettings = {
     /** Why the last automatic registration failed. */
     webhookError?: string;
   };
-  lemonsqueezy?: {
-    apiKey?: string;
-    storeId?: string;
-    oneTimeVariantId?: string;
-    monthlyVariantId?: string;
-    yearlyVariantId?: string;
-    webhookSecret?: string;
-    /** Set by automatic webhook registration (see payment-webhooks.ts). */
-    webhookEndpointId?: string;
-    webhookUrl?: string;
-    /** Why the last automatic registration failed. */
-    webhookError?: string;
-  };
+
 };
 
 export type PaymentCheckoutInput = {
@@ -136,12 +128,6 @@ function objectValue(value: unknown): Record<string, unknown> {
 
 function stringValue(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-/** Provider ids may be JSON numbers (Lemon Squeezy attribute references). */
-function idString(value: unknown): string | null {
-  if (typeof value === "number" && Number.isSafeInteger(value)) return String(value);
-  return stringValue(value);
 }
 
 function integerValue(value: unknown): number | null {
@@ -490,232 +476,9 @@ function stripeEventType(eventName: string, object: Record<string, unknown>): st
   }
 }
 
-class LemonSqueezyPayment implements PaymentProvider {
-  readonly name = "lemonsqueezy" as const;
-  constructor(private readonly settings: NonNullable<StoredPaymentSettings["lemonsqueezy"]>) {}
-
-  async createCheckout(input: PaymentCheckoutInput): Promise<PaymentCheckoutResult> {
-    const apiKey = required(this.settings.apiKey, "lemonsqueezy_api_key");
-    const storeId = required(this.settings.storeId, "lemonsqueezy_store_id");
-    const variant = input.paymentPlan.kind === "one_time"
-      ? required(this.settings.oneTimeVariantId, "lemonsqueezy_one_time_variant_id")
-      : input.paymentPlan.billingInterval === "year"
-        ? required(this.settings.yearlyVariantId, "lemonsqueezy_yearly_variant_id")
-        : required(this.settings.monthlyVariantId, "lemonsqueezy_monthly_variant_id");
-    const response = await fetch("https://api.lemonsqueezy.com/v1/checkouts", {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${apiKey}`,
-        accept: "application/vnd.api+json",
-        "content-type": "application/vnd.api+json",
-        "X-Version": "2023-06-30",
-      },
-      body: JSON.stringify({
-        data: {
-          type: "checkouts",
-          attributes: {
-            checkout_data: {
-              email: input.customer.email,
-              name: input.customer.name,
-              custom: input.metadata,
-            },
-            product_options: {
-              name: input.product.title,
-              enabled_variants: [variant],
-              redirect_url: input.returnUrl,
-              receipt_button_text: "Continue",
-              receipt_thank_you_note: "Thank you for your purchase!",
-            },
-            custom_price: input.paymentPlan.amountMinor,
-            expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-          },
-          relationships: {
-            store: { data: { type: "stores", id: storeId } },
-            variant: { data: { type: "variants", id: variant } },
-          },
-        },
-      }),
-    });
-    if (!response.ok) throw new Error(`lemonsqueezy_checkout_failed_${response.status}`);
-    const body = objectValue(objectValue(await response.json()).data);
-    const attributes = objectValue(body.attributes);
-    return {
-      checkoutId: required(body.id, "lemonsqueezy_checkout_id"),
-      checkoutUrl: required(attributes.url, "lemonsqueezy_checkout_url"),
-      checkoutData: null,
-    };
-  }
-
-  /**
-   * Lemon Squeezy has no immediate cancel: `DELETE /v1/subscriptions/:id`
-   * always cancels at the end of the paid period. The subscription stays
-   * `cancelled` (still entitled) until `ends_at`, when Lemon Squeezy sends
-   * `subscription_expired`. `atPeriodEnd` is therefore always honoured.
-   */
-  async cancelSubscription(
-    providerSubscriptionId: string,
-    _options: CancelSubscriptionOptions = {},
-  ): Promise<CancelSubscriptionResult> {
-    const response = await fetch(`https://api.lemonsqueezy.com/v1/subscriptions/${encodeURIComponent(providerSubscriptionId)}`, {
-      method: "DELETE",
-      headers: {
-        authorization: `Bearer ${required(this.settings.apiKey, "lemonsqueezy_api_key")}`,
-        accept: "application/vnd.api+json",
-        "content-type": "application/vnd.api+json",
-      },
-    });
-    if (!response.ok) throw new Error(`lemonsqueezy_subscription_cancel_failed_${response.status}`);
-    const body = objectValue(await response.json().catch(() => ({})));
-    const attributes = objectValue(objectValue(body.data).attributes);
-    return { endsAt: dateOrNull(isoDate(attributes.ends_at)) };
-  }
-
-  async validateSubscription(providerSubscriptionId: string): Promise<boolean> {
-    try {
-      const response = await fetch(`https://api.lemonsqueezy.com/v1/subscriptions/${encodeURIComponent(providerSubscriptionId)}`, {
-        headers: {
-          authorization: `Bearer ${required(this.settings.apiKey, "lemonsqueezy_api_key")}`,
-          accept: "application/vnd.api+json",
-          "X-Version": "2023-06-30",
-        },
-      });
-      if (!response.ok) return false;
-      const body = objectValue(await response.json());
-      const attributes = objectValue(objectValue(body.data).attributes);
-      return attributes.status === "active";
-    } catch {
-      return false;
-    }
-  }
-
-  verifyWebhook(rawBody: string, headers: Record<string, string | undefined>, _now: Date): void {
-    const secret = required(this.settings.webhookSecret, "lemonsqueezy_webhook_secret");
-    verifyDigest(required(headers["x-signature"], "lemonsqueezy_signature"), hmacHex(secret, rawBody), "lemonsqueezy_signature_invalid");
-  }
-
-  parseWebhook(rawBody: string, headers: Record<string, string | undefined>): NormalizedPaymentEvent {
-    const event = objectValue(JSON.parse(rawBody));
-    const payload = objectValue(event.data);
-    const attributes = objectValue(payload.attributes);
-    const meta = objectValue(event.meta);
-    const customData = metadata(meta.custom_data);
-    const name = stringValue(meta.event_name) ?? stringValue(headers["x-event-name"]) ?? "unknown";
-    // JSON:API resource type: "orders", "subscriptions" or
-    // "subscription-invoices". Older payloads may omit it.
-    const resourceType =
-      stringValue(payload.type) ??
-      (name.startsWith("order_")
-        ? "orders"
-        : name.startsWith("subscription_payment_")
-          ? "subscription-invoices"
-          : name.startsWith("subscription_")
-            ? "subscriptions"
-            : null);
-    const resourceId = idString(payload.id);
-    const isSubscription = resourceType === "subscriptions";
-    const data: Record<string, unknown> = {
-      ...attributes,
-      id: payload.id,
-      metadata: customData,
-      custom_data: customData,
-      // Orders and subscription invoices are charges; a subscription is not.
-      payment_id: isSubscription ? null : resourceId,
-      checkout_id: stringValue(customData.courselit_checkout_id),
-      // Orders carry no subscription id; the subscription is linked from
-      // `subscription_created` or the first renewal invoice.
-      subscription_id: idString(attributes.subscription_id) ?? (isSubscription ? resourceId : null),
-      invoice_id: isSubscription ? null : resourceId,
-      amount: integerValue(attributes.total) ?? integerValue(attributes.total_usd) ?? integerValue(attributes.unit_price),
-      // Everything refunded so far on the order or invoice.
-      refunded_amount: integerValue(attributes.refunded_amount),
-      currency: stringValue(attributes.currency)?.toUpperCase(),
-      current_period_end: isSubscription
-        ? isoDate(attributes.renews_at) ?? isoDate(attributes.ends_at)
-        : null,
-      cancel_at:
-        isSubscription && (attributes.cancelled === true || attributes.status === "cancelled")
-          ? isoDate(attributes.ends_at)
-          : null,
-      // The first charge of a subscription is both an order and an
-      // `initial` subscription invoice; refunds may reference either.
-      initial_charge: attributes.billing_reason === "initial",
-    };
-    // Dedupe only on signed body fields: headers are outside the signature,
-    // so a replayed body with a fresh header must map to the same key.
-    const version = stringValue(attributes.updated_at) ?? stringValue(attributes.created_at);
-    const bodyEventId = stringValue(meta.event_id);
-    const eventId = bodyEventId
-      ? `lemonsqueezy:${bodyEventId}`
-      : version && resourceId && stringValue(meta.event_name)
-        ? `lemonsqueezy:${name}:${resourceType ?? ""}:${resourceId}:${version}`
-        : signedBodyKey("lemonsqueezy", rawBody);
-    return {
-      eventId,
-      eventType: lemonSqueezyEventType(name, attributes),
-      data,
-    };
-  }
-}
-
 /** Deterministic dedupe key derived from the signed raw body only. */
 function signedBodyKey(provider: string, rawBody: string): string {
   return `${provider}:body:${createHash("sha256").update(rawBody).digest("hex")}`;
-}
-
-/**
- * Map a Lemon Squeezy event to a normalised payment event. The first charge
- * of a subscription arrives twice (`order_created` and an `initial`
- * `subscription_payment_success`); only the order counts. A cancelled
- * subscription stays entitled until `ends_at`, when `subscription_expired`
- * ends access.
- */
-function lemonSqueezyEventType(name: string, attributes: Record<string, unknown>): string {
-  switch (name) {
-    case "order_created":
-      return attributes.status === "pending"
-        ? "payment.processing"
-        : attributes.status === "failed"
-          ? "payment.failed"
-          : "payment.succeeded";
-    case "subscription_payment_success":
-    case "subscription_payment_recovered":
-      return attributes.billing_reason === "initial" ? "payment.ignored" : "payment.succeeded";
-    case "subscription_payment_failed":
-      return "payment.failed";
-    case "order_refunded":
-    case "subscription_payment_refunded":
-      return attributes.status === "partial_refund"
-        ? "payment.partially_refunded"
-        : "payment.refunded";
-    case "subscription_cancelled":
-      return "subscription.cancel_scheduled";
-    case "subscription_expired":
-      return "subscription.expired";
-    case "subscription_created":
-    case "subscription_updated":
-    case "subscription_resumed":
-    case "subscription_paused":
-    case "subscription_unpaused":
-      switch (attributes.status) {
-        case "active":
-        case "on_trial":
-          return attributes.cancelled === true
-            ? "subscription.cancel_scheduled"
-            : "subscription.active";
-        case "cancelled":
-          return "subscription.cancel_scheduled";
-        case "past_due":
-        case "unpaid":
-        case "paused":
-          return "subscription.past_due";
-        case "expired":
-          return "subscription.expired";
-        default:
-          return "payment.ignored";
-      }
-    default:
-      return "payment.ignored";
-  }
 }
 
 class RazorpayPayment implements PaymentProvider {
@@ -909,8 +672,12 @@ function razorpayEventType(
 export function parseStoredPaymentSettings(value: string | null | undefined): StoredPaymentSettings {
   if (!value) return {};
   try {
-    const parsed = JSON.parse(decryptIntegrationSecret(value));
-    return objectValue(parsed) as StoredPaymentSettings;
+    const parsed = objectValue(JSON.parse(decryptIntegrationSecret(value)));
+    return {
+      ...(isPaymentProviderName(parsed.provider) ? { provider: parsed.provider } : {}),
+      ...(parsed.stripe ? { stripe: objectValue(parsed.stripe) } : {}),
+      ...(parsed.razorpay ? { razorpay: objectValue(parsed.razorpay) } : {}),
+    } as StoredPaymentSettings;
   } catch {
     return {};
   }
@@ -918,7 +685,6 @@ export function parseStoredPaymentSettings(value: string | null | undefined): St
 
 export function paymentProviderFromSettings(settings: StoredPaymentSettings): PaymentProvider | null {
   if (settings.provider === "stripe") return new StripePayment(settings.stripe ?? {});
-  if (settings.provider === "lemonsqueezy") return new LemonSqueezyPayment(settings.lemonsqueezy ?? {});
   if (settings.provider === "razorpay") return new RazorpayPayment(settings.razorpay ?? {});
   return null;
 }
@@ -992,14 +758,6 @@ export function providerSettingsDto(settings: StoredPaymentSettings) {
       keyId: settings.razorpay?.keyId ?? "",
       secretConfigured: Boolean(settings.razorpay?.keySecret),
       webhook: webhookStatus("razorpay", settings.razorpay),
-    },
-    lemonsqueezy: {
-      storeId: settings.lemonsqueezy?.storeId ?? "",
-      oneTimeVariantId: settings.lemonsqueezy?.oneTimeVariantId ?? "",
-      monthlyVariantId: settings.lemonsqueezy?.monthlyVariantId ?? "",
-      yearlyVariantId: settings.lemonsqueezy?.yearlyVariantId ?? "",
-      apiKeyConfigured: Boolean(settings.lemonsqueezy?.apiKey),
-      webhook: webhookStatus("lemonsqueezy", settings.lemonsqueezy),
     },
   };
 }

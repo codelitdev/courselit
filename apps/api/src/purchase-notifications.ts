@@ -346,7 +346,6 @@ export const CHECKOUT_REFUSED_NOTIFICATION_TYPE = "checkout_refused";
 
 const PROVIDER_LABELS: Record<string, string> = {
   stripe: "Stripe",
-  lemonsqueezy: "Lemon Squeezy",
   razorpay: "Razorpay",
 };
 

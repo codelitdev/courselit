@@ -435,8 +435,8 @@ function PriceSection({
       />
       {paid ? (
         <Note tone="info" icon={<CreditCard aria-hidden className="size-4" />}>
-          <b>Set the price once you&apos;re live.</b> Connect Stripe, Razorpay or
-          LemonSqueezy from your dashboard, then add a {paidNoteKind(data.offer)}. Until
+          <b>Set the price once you&apos;re live.</b> Connect Stripe or Razorpay
+          from your dashboard, then add a {paidNoteKind(data.offer)}. Until
           then, {offerTitleOr(data) || "your offer"} stays hidden from your site.
         </Note>
       ) : (
