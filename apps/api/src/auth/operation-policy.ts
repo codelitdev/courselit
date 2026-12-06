@@ -255,6 +255,7 @@ export const OPERATION_POLICIES = {
   listContactConsent: schoolOp(["contacts:read"]),
   listContactCookieConsents: schoolOp(["contacts:read"]),
   createContact: schoolOp(["contacts:write"]),
+  importContacts: schoolOp(["contacts:write"]),
   updateContact: schoolOp(["contacts:write"]),
   updateContactMarketing: schoolOp(["contacts:write"]),
   deleteContact: schoolOp(["contacts:delete"]),

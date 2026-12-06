@@ -549,6 +549,7 @@ export function createExpressApp(deps: DispatchDeps): Express {
     getContact: forward,
     listContactConsent: forward,
     createContact: forward,
+    importContacts: forward,
     updateContact: forward,
     updateContactMarketing: forward,
     deleteContact: forward,
