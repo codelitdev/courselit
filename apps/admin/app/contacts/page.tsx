@@ -15,7 +15,11 @@ import { EmptyState } from "@/components/empty-state";
 import { CourseLitLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
 import { AuthGate } from "../../components/auth-gate";
-import { fromContactFilterSet, toContactFilterSet } from "@/lib/contact-filters";
+import {
+  contactSubscriptionLabel,
+  fromContactFilterSet,
+  toContactFilterSet,
+} from "@/lib/contact-filters";
 import { useContactFilterDefinitions } from "@/lib/use-contact-filter-definitions";
 
 type School = {
@@ -333,7 +337,7 @@ export default function ContactsPage() {
                           ) : null}
 
                           <Badge variant={isSubscribed ? "success" : "outline"}>
-                            {isSubscribed ? "Subscribed" : "Unsubscribed"}
+                            {contactSubscriptionLabel(isSubscribed)}
                           </Badge>
 
                           <Badge

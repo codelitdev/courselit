@@ -19,6 +19,17 @@ import type {
  * translate between the two.
  */
 
+/**
+ * A contact's marketing email status as the admin sees it. The mailing
+ * service only knows whether someone is subscribed, not whether they never
+ * opted in or opted out later, so anyone not subscribed reads "Not
+ * subscribed" (as on the classic product) rather than "Unsubscribed", which
+ * would claim they left. Their consent history tells the two apart.
+ */
+export function contactSubscriptionLabel(subscribed: boolean | null | undefined) {
+  return subscribed ? "Subscribed" : "Not subscribed";
+}
+
 const EMAIL_TO_COURSELIT = {
   is: "Is exactly",
   contains: "Contains",
@@ -337,7 +348,7 @@ export function buildContactFilterDefinitions(
         label: "Subscription status",
         options: [
           { value: "subscribed", label: "Subscribed" },
-          { value: "unsubscribed", label: "Unsubscribed" },
+          { value: "unsubscribed", label: contactSubscriptionLabel(false) },
         ],
       },
     },

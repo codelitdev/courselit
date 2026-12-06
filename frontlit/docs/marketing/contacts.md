@@ -12,7 +12,7 @@ Contacts are listed 50 per page with **Previous** and **Next** buttons. Each row
 
 | Label | Meaning |
 | --- | --- |
-| Subscribed or Unsubscribed | Whether they receive your marketing emails. |
+| Subscribed or Not subscribed | Whether they receive your marketing emails. |
 | Learner | They have an account on your school and can sign in. |
 | Suspended | They have an account but their portal access is turned off. |
 | Newsletter only | They gave you their email but have no learner account. |
@@ -29,7 +29,7 @@ The filter bar above the list narrows the contacts. Add one or more filters and 
 | --- | --- |
 | Email | is exactly, contains, does not contain |
 | Tag | has, does not have |
-| Subscription | is Subscribed, is Unsubscribed |
+| Subscription | is Subscribed, is Not subscribed |
 | Product | has access to, does not have access to a product you choose |
 | Community | is a member, is not a member |
 | Last active | before, after, on a date |

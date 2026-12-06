@@ -17,7 +17,7 @@ Each row shows the person's name and email, plus badges:
 | Learner | The person has signed in to your school's website at least once. |
 | Suspended | The person has signed in before, but you turned off their portal access. |
 | Newsletter only | The person is on your list but has not signed in yet. This includes people you invited to a product who have not used their invite, and people who only subscribed to your mailing list. |
-| Subscribed / Unsubscribed | Whether the person receives your broadcasts and sequences. |
+| Subscribed / Not subscribed | Whether the person receives your broadcasts and sequences. |
 
 Below the name you see the contact's tags and when they joined. Click a row to open the contact.
 
@@ -31,7 +31,7 @@ Use the filter bar above the list to narrow it down. You can combine filters and
 | --- | --- |
 | Email | Email is exactly, contains or does not contain a value. |
 | Tag | Contact has or does not have a tag. |
-| Subscription | Contact is subscribed or unsubscribed. |
+| Subscription | Contact is subscribed or not subscribed. |
 | Product | Contact has access, or does not have access, to a product. |
 | Community | Contact is a member, or is not a member, of your community. |
 | Last active | Before, after or on a date. |
