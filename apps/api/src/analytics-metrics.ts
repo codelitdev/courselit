@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import type { AppDb } from "./types.js";
 
@@ -74,7 +74,7 @@ export async function productCustomerRows(
   db: AppDb,
   input: { schoolId: string; productPublicId?: string; from: Date },
 ): Promise<Array<{ personId: string; date: Date }>> {
-  return db
+  const members = await db
     .select({
       personId: schema.learnerMemberships.schoolAccountId,
       date: schema.learnerMemberships.createdAt,
@@ -91,6 +91,33 @@ export async function productCustomerRows(
         gte(schema.learnerMemberships.createdAt, input.from),
       ),
     );
+  // Erasing a learner deletes their memberships but keeps what they paid for
+  // tax law, detached from them. Each such purchase is still a customer, so
+  // the owner's numbers don't change when a learner asks to be forgotten.
+  const erasedBuyers = await db
+    .select({
+      checkoutId: schema.storefrontCheckoutAttempts.id,
+      completedAt: schema.storefrontCheckoutAttempts.completedAt,
+    })
+    .from(schema.storefrontCheckoutAttempts)
+    .innerJoin(schema.products, eq(schema.products.id, schema.storefrontCheckoutAttempts.productId))
+    .where(
+      and(
+        eq(schema.storefrontCheckoutAttempts.schoolId, input.schoolId),
+        input.productPublicId ? eq(schema.products.publicId, input.productPublicId) : undefined,
+        isNull(schema.storefrontCheckoutAttempts.schoolAccountId),
+        eq(schema.storefrontCheckoutAttempts.status, "paid"),
+        isNotNull(schema.storefrontCheckoutAttempts.completedAt),
+        gte(schema.storefrontCheckoutAttempts.completedAt, input.from),
+      ),
+    );
+  return [
+    ...members,
+    ...erasedBuyers.map((row) => ({
+      personId: `erased:${row.checkoutId}`,
+      date: row.completedAt as Date,
+    })),
+  ];
 }
 
 /**
