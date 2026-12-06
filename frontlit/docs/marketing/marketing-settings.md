@@ -52,7 +52,7 @@ To turn it on, open **Marketing** then **Settings**, go to the **Newsletter sign
 
 - The confirmation email is sent from your school, with your school's name, and its link opens a confirmation page on your own website. Nothing happens until the visitor presses **Confirm subscription** there, so email security scanners that open links can't subscribe anyone.
 - The email and the confirmation page are in your [site language](/docs/website/site-language). A **Confirmation message** you wrote yourself in the block stays as you wrote it.
-- The person's consent is recorded, marked as double opt-in, when they confirm: where they signed up, the text they saw, and the IP address and browser they signed up from. It appears in the contact's [Consent history](/docs/marketing/contact-details#consent-history).
+- The person's consent is recorded, marked as double opt-in, when they confirm: where they signed up, the text they saw, and the IP address and browser they confirmed from. It appears in the contact's [Consent history](/docs/marketing/contact-details#consent-history).
 - You can't turn double opt-in on until your school can send email. The tab tells you if it can't.
 - After signing up, visitors see the block's **Confirmation message** instead of its **Success message**. Change both in the block's settings in the page editor.
 - The link is valid for three days. Someone who doesn't confirm is never subscribed and gets no marketing email.

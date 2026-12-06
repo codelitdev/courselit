@@ -60,11 +60,19 @@ If a learner contacts us directly about your school's data, we pass the request 
 
 CourseLit's storefront uses only the cookies and browser storage it needs to sign learners in and to remember their choices, such as light or dark mode. It doesn't use advertising or analytics cookies, so CourseLit itself adds nothing that needs a cookie consent banner.
 
-If you add your own scripts to your website, such as an analytics tool or an advertising pixel, the [cookie consent banner](/docs/website/cookie-consent) asks visitors before they run, and keeps a log of each choice for 12 months. You decide which category each script belongs to, and you're responsible for any consent your scripts need if you turn the banner off.
+If you add your own scripts to your website, such as an analytics tool or an advertising pixel, the [cookie consent banner](/docs/website/cookie-consent) asks visitors before they run. It's on by default, and it shows only when a script needs consent.
+
+- You choose a category for each script: **Necessary**, **Preferences**, **Analytics** or **Marketing**. A script waits until the visitor accepts its category. Mark a script **Necessary** only if your site can't work without it.
+- The visitor's choice is kept in a cookie for 182 days. They're asked again when the banner's content changes, and can change their choice from the **Cookie settings** link in your footer.
+- Each choice is logged with a random consent ID, the categories accepted, the banner's wording, the IP address with the last part removed and the browser. Entries are deleted after 12 months.
+- When a visitor signs in, their choices are linked to their contact. They're in the learner's data export, and stay as anonymous entries when you delete the learner.
+
+If you turn the banner off, your scripts run as soon as a page loads, and you're responsible for any consent they need.
 
 ## Marketing email consent
 
 - Sign-up forms never pre-check the box for marketing email. Learners opt in themselves.
+- You can turn on [double opt-in](/docs/marketing/marketing-settings#double-opt-in-for-newsletter-signups) for newsletter signups on your website. People are then subscribed only after they confirm from an email, and the record shows that they confirmed by email.
 - Signing in, buying or being invited doesn't subscribe anyone to marketing email.
 - Each opt-in and opt-out is recorded with where and when it happened, the wording shown and, for changes the person made, their IP address and browser. Admins see this on the contact's page and it is in the learner's data export. See [Subscriptions and unsubscribing](/docs/marketing/subscriptions-and-unsubscribing#consent-records).
 - Every marketing email includes an unsubscribe link, and unsubscribed and bounced addresses aren't emailed again.
