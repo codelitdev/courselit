@@ -19,7 +19,7 @@ Contacts are listed 50 per page with **Previous** and **Next** buttons. Each row
 
 Below the name you can see the contact's tags, or **No tags**, and the date they joined. Click a row to open the contact. See [Contact details](/docs/marketing/contact-details).
 
-New contacts appear on their own when someone registers, gets access to a product or signs up through a newsletter form. To bring in people you already have, [import a CSV file](#import-contacts-from-a-csv-file).
+New contacts appear on their own when someone registers, gets access to a product or signs up through a newsletter form. To bring in people you already have, import them from a CSV file, as described below.
 
 ## Import contacts from a CSV file
 
