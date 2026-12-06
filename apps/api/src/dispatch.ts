@@ -1209,6 +1209,7 @@ export async function dispatch(
             deps.db,
             school.id,
             parsed.data.token,
+            personConsent(MarketingConsentSource.NEWSLETTER_SIGNUP, request.headers),
           );
           return respond(result, (value) => value);
         }

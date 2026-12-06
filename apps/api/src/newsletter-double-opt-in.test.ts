@@ -340,7 +340,11 @@ describe("newsletter double opt-in", () => {
         dispatch(t.runtime, {
           method: "POST",
           path: `/v1/public/${t.publicSchoolId}/newsletter/confirm`,
-          headers: { "content-type": "application/json" },
+          headers: {
+            "content-type": "application/json",
+            "x-courselit-client-ip": "198.51.100.4",
+            "user-agent": "ClickBrowser/2.0",
+          },
           body: { token },
         });
 
@@ -361,9 +365,14 @@ describe("newsletter double opt-in", () => {
       const ok = await confirm("tok_good");
       expect(ok.status).toBe(200);
       expect(ok.body).toEqual({ status: "confirmed" });
+      // The consent record takes the IP and browser of whoever confirmed.
       expect(t.calls.at(-1)).toMatchObject({
         method: "POST",
-        body: { token: "tok_good" },
+        body: {
+          token: "tok_good",
+          clientIp: "198.51.100.4",
+          userAgent: "ClickBrowser/2.0",
+        },
       });
       expect(t.calls.at(-1)!.url.pathname).toBe("/forms/frm_news/confirmations");
 

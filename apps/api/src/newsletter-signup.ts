@@ -284,6 +284,7 @@ export async function confirmNewsletterSubscription(
   db: AppDb,
   schoolId: string,
   token: string,
+  consent: Pick<MarketingConsent, "ipAddress" | "userAgent"> = {},
   config: SendLitConfig = sendLitConfig(),
 ): Promise<Result<{ status: "confirmed" }>> {
   const row = await sendlitRow(db, schoolId);
@@ -309,6 +310,10 @@ export async function confirmNewsletterSubscription(
         decryptIntegrationSecret(row.encryptedTeamKey),
         row.newsletterFormId,
         token,
+        {
+          ...(consent.ipAddress ? { clientIp: consent.ipAddress } : {}),
+          ...(consent.userAgent ? { userAgent: consent.userAgent } : {}),
+        },
         { config: { ...config, server: row.server || config.server } },
       ),
     };
