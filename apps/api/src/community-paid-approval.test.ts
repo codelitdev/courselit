@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
+import { createLearnerTranslator } from "@courselit/learner-i18n";
+import { communityRejectionNotice } from "./communities.js";
 import { communityJoinStatus } from "./community-commerce.js";
 import * as schema from "./db/schema/index.js";
 import { stripeRefundTarget, type RefundPaymentInput } from "./payments.js";
@@ -192,6 +194,36 @@ async function staffNotifications(setup: Setup) {
     .where(eq(schema.schoolAccounts.email, setup.world.owner.email));
 }
 
+async function learnerNotifications(setup: Setup) {
+  return setup.runtime.db
+    .select({
+      type: schema.notifications.type,
+      title: schema.notifications.title,
+      body: schema.notifications.body,
+      href: schema.notifications.href,
+    })
+    .from(schema.notifications)
+    .innerJoin(
+      schema.schoolAccounts,
+      eq(schema.schoolAccounts.id, schema.notifications.schoolAccountId),
+    )
+    .where(eq(schema.schoolAccounts.email, setup.email));
+}
+
+async function rejectionNotices(setup: Setup) {
+  return (await learnerNotifications(setup)).filter(
+    (row) => row.type === "community_membership_rejected",
+  );
+}
+
+async function communityName(setup: Setup) {
+  const [community] = await setup.runtime.db
+    .select({ name: schema.communities.name })
+    .from(schema.communities)
+    .where(eq(schema.communities.publicId, setup.communityId));
+  return community!.name;
+}
+
 function decide(setup: Setup, membershipId: string, body: Record<string, unknown>) {
   return dispatch(setup.runtime, {
     method: "PATCH",
@@ -240,6 +272,49 @@ describe("stripeRefundTarget", () => {
 
   it("refuses ids it cannot refund", () => {
     expect(() => stripeRefundTarget("in_123")).toThrow("stripe_refund_unsupported_payment");
+  });
+});
+
+describe("communityRejectionNotice", () => {
+  const { t } = createLearnerTranslator("en");
+
+  it("names the community and links to the dashboard when nothing was refunded", () => {
+    expect(communityRejectionNotice(t, { communityName: "Pixel Club", refunded: false })).toEqual({
+      type: "community_membership_rejected",
+      title: "Community membership request declined",
+      body: "Your request to join Pixel Club was declined.",
+      href: "/dashboard",
+    });
+  });
+
+  it("adds the reason and the refund, and links to purchases", () => {
+    expect(
+      communityRejectionNotice(t, {
+        communityName: "Pixel Club",
+        reason: "  Studio members only  ",
+        refunded: true,
+      }),
+    ).toMatchObject({
+      body: "Your request to join Pixel Club was declined. Reason: Studio members only. Your payment has been refunded.",
+      href: "/dashboard/account/purchases",
+    });
+  });
+
+  it("falls back to a generic sentence without a community name", () => {
+    expect(
+      communityRejectionNotice(t, { communityName: " ", reason: null, refunded: false }).body,
+    ).toBe("Your request to join the community was declined.");
+  });
+
+  it("is translated", () => {
+    const notice = communityRejectionNotice(createLearnerTranslator("de").t, {
+      communityName: "Pixel Club",
+      reason: "Nein!",
+      refunded: true,
+    });
+    expect(notice.title).toBe("Community-Mitgliedschaftsanfrage abgelehnt");
+    expect(notice.body).toContain("Begründung: Nein! Deine");
+    expect(notice.body).toContain("Deine Zahlung wurde erstattet.");
   });
 });
 
@@ -376,6 +451,21 @@ describe.serial("paid joins to a community that approves its members", () => {
     ]);
     expect(setup.provider.cancelledSubscriptions).toEqual([SUBSCRIPTION_ID]);
     expect((await communityMembership(setup)).status).toBe("rejected");
+    // The learner is told, with the reason and the refund.
+    const name = await communityName(setup);
+    expect(await rejectionNotices(setup)).toEqual([
+      {
+        type: "community_membership_rejected",
+        title: "Community membership request declined",
+        body: `Your request to join ${name} was declined. Reason: Members only from the studio. Your payment has been refunded.`,
+        href: "/dashboard/account/purchases",
+      },
+    ]);
+    expect(
+      (await emailsTo(setup, setup.email)).some((payload) =>
+        JSON.stringify(payload).includes("Community membership request declined"),
+      ),
+    ).toBe(true);
     const [payment] = await setup.runtime.db
       .select()
       .from(schema.communityPayments)
@@ -413,6 +503,7 @@ describe.serial("paid joins to a community that approves its members", () => {
     expect(rejected.body).toMatchObject({ details: { reason: "refund_failed" } });
     expect((await communityMembership(setup)).status).toBe("pending");
     expect(setup.provider.cancelledSubscriptions).toHaveLength(0);
+    expect(await rejectionNotices(setup)).toHaveLength(0);
 
     // Once the provider recovers the rejection goes through, refunding once.
     setup.provider.failRefunds = false;
@@ -423,6 +514,7 @@ describe.serial("paid joins to a community that approves its members", () => {
       }),
     ).toMatchObject({ status: 200 });
     expect(setup.provider.refunds).toHaveLength(1);
+    expect(await rejectionNotices(setup)).toHaveLength(1);
     await setup.runtime.close();
   });
 
@@ -439,6 +531,11 @@ describe.serial("paid joins to a community that approves its members", () => {
     ).toMatchObject({ status: 200 });
     expect(setup.provider.refunds).toHaveLength(0);
     expect(setup.provider.cancelledSubscriptions).toEqual([SUBSCRIPTION_ID]);
+    // Only a declined request is announced; approving and removing are not.
+    expect(await rejectionNotices(setup)).toHaveLength(0);
+    expect((await learnerNotifications(setup)).map((row) => row.type)).toEqual([
+      "community_membership_granted",
+    ]);
     await setup.runtime.close();
   });
 });
@@ -553,6 +650,35 @@ describe.serial("paid join requests: unpaid, late, failed and withdrawn", () => 
       status: 200,
     });
     expect((await communityMembership(setup)).status).toBe("active");
+    expect(await rejectionNotices(setup)).toHaveLength(0);
+    await setup.runtime.close();
+  });
+
+  it("tells the learner a free request was declined, without refund wording", async () => {
+    const setup = await setUp();
+    await askToJoinFree(setup);
+    const membership = await communityMembership(setup);
+    expect(
+      await decide(setup, membership.publicId, {
+        status: "rejected",
+        rejectionReason: "Invite only",
+      }),
+    ).toMatchObject({ status: 200 });
+    expect(setup.provider.refunds).toHaveLength(0);
+    const name = await communityName(setup);
+    expect(await rejectionNotices(setup)).toEqual([
+      {
+        type: "community_membership_rejected",
+        title: "Community membership request declined",
+        body: `Your request to join ${name} was declined. Reason: Invite only.`,
+        href: "/dashboard",
+      },
+    ]);
+    // Editing the reason of an already rejected request says nothing new.
+    expect(
+      await decide(setup, membership.publicId, { rejectionReason: "Invite only, sorry" }),
+    ).toMatchObject({ status: 200 });
+    expect(await rejectionNotices(setup)).toHaveLength(1);
     await setup.runtime.close();
   });
 

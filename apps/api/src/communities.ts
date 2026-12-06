@@ -1,4 +1,5 @@
 import { schoolLearnerTranslator } from "./learner-translator.js";
+import type { LearnerTranslator } from "@courselit/learner-i18n";
 import {
   type Clock,
   createPlatformError,
@@ -3169,6 +3170,33 @@ export async function inviteCommunityMember(
   };
 }
 
+/** The learner notification for a declined community join request. */
+export function communityRejectionNotice(
+  t: LearnerTranslator["t"],
+  input: { communityName?: string | null; reason?: string | null; refunded: boolean },
+) {
+  const communityName = input.communityName?.trim();
+  const trimmedReason = input.reason?.trim();
+  // The reason sits between two sentences, so it ends like one.
+  const reason =
+    trimmedReason && !/[.!?…。]$/u.test(trimmedReason) ? `${trimmedReason}.` : trimmedReason;
+  const body = [
+    communityName
+      ? t("emails.learnerNotifications.membershipRejectedBody", { community: communityName })
+      : t("emails.learnerNotifications.membershipRejectedBodyNoName"),
+    reason ? t("emails.learnerNotifications.membershipRejectedReason", { reason }) : null,
+    input.refunded ? t("emails.learnerNotifications.membershipRejectedRefunded") : null,
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(" ");
+  return {
+    type: "community_membership_rejected" as const,
+    title: t("emails.learnerNotifications.membershipRejectedTitle"),
+    body,
+    href: input.refunded ? "/dashboard/account/purchases" : "/dashboard",
+  };
+}
+
 export async function updateMembership(
   db: AppDb,
   context: AdminContext,
@@ -3188,6 +3216,7 @@ export async function updateMembership(
       membership: schema.learnerMemberships,
       communityId: schema.communities.id,
       communityPublicId: schema.communities.publicId,
+      communityName: schema.communities.name,
       learnerPublicId: schema.schoolAccounts.publicId,
     })
     .from(schema.learnerMemberships)
@@ -3307,7 +3336,13 @@ export async function updateMembership(
   // Rejecting a paid join request (a community that approves its members
   // holds paid joins until staff decide) gives the money back first. If the
   // provider refuses, the request stays waiting.
-  if (existing.status === "pending" && next.status === "rejected") {
+  const rejectsRequest = existing.status === "pending" && next.status === "rejected";
+  let refundedRequest = false;
+  if (rejectsRequest) {
+    const refundable = await refundableCommunityPayments(db, {
+      schoolId: school.schoolId,
+      membershipIds: [existing.id],
+    });
     const refunded = await refundCommunityPaymentsAtProvider(
       db,
       {
@@ -3315,14 +3350,12 @@ export async function updateMembership(
         actorId: context.principalId,
         requestId: context.requestId,
       },
-      await refundableCommunityPayments(db, {
-        schoolId: school.schoolId,
-        membershipIds: [existing.id],
-      }),
+      refundable,
       clock,
       paymentProviderOverride,
     );
     if (!refunded.ok) return refunded;
+    refundedRequest = refundable.length > 0;
   }
   // Removing, rejecting or un-approving a member ends their access, so any
   // community billing they still have must stop too. The provider is called
@@ -3483,6 +3516,21 @@ export async function updateMembership(
         body: t("emails.learnerNotifications.membershipApprovedBody"),
         href: "/dashboard",
       },
+      clock,
+    );
+  }
+  if (rejectsRequest && existing.schoolAccountId) {
+    // Tell the learner their request was turned down, and that any payment
+    // they made for it has been given back.
+    const { t } = await schoolLearnerTranslator(db, school.schoolId);
+    await createLearnerNotification(
+      db,
+      { schoolId: school.schoolId, schoolAccountId: existing.schoolAccountId },
+      communityRejectionNotice(t, {
+        communityName: rows[0]?.communityName,
+        reason: next.rejectionReason,
+        refunded: refundedRequest,
+      }),
       clock,
     );
   }

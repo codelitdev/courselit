@@ -1914,6 +1914,7 @@ export const notificationPreferenceTypeSchema = z.enum([
   "community_reply",
   "community_reply_liked",
   "community_membership_granted",
+  "community_membership_rejected",
 ]);
 export const notificationPreferenceSchema = z.object({
   type: notificationPreferenceTypeSchema,

@@ -22499,7 +22499,8 @@
                               "community_comment_liked",
                               "community_reply",
                               "community_reply_liked",
-                              "community_membership_granted"
+                              "community_membership_granted",
+                              "community_membership_rejected"
                             ]
                           },
                           "appEnabled": {
@@ -22604,7 +22605,8 @@
                 "community_comment_liked",
                 "community_reply",
                 "community_reply_liked",
-                "community_membership_granted"
+                "community_membership_granted",
+                "community_membership_rejected"
               ]
             }
           }
@@ -22648,7 +22650,8 @@
                         "community_comment_liked",
                         "community_reply",
                         "community_reply_liked",
-                        "community_membership_granted"
+                        "community_membership_granted",
+                        "community_membership_rejected"
                       ]
                     },
                     "appEnabled": {
@@ -95855,7 +95858,8 @@
                               "community_comment_liked",
                               "community_reply",
                               "community_reply_liked",
-                              "community_membership_granted"
+                              "community_membership_granted",
+                              "community_membership_rejected"
                             ]
                           },
                           "appEnabled": {
@@ -96052,7 +96056,8 @@
                         "community_comment_liked",
                         "community_reply",
                         "community_reply_liked",
-                        "community_membership_granted"
+                        "community_membership_granted",
+                        "community_membership_rejected"
                       ]
                     },
                     "appEnabled": {
