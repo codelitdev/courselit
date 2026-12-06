@@ -65,7 +65,7 @@ export const CHECKLIST_GROUPS: ChecklistGroupDefinition[] = [
       {
         key: "home",
         title: "Edit your homepage",
-        why: "Add sections, testimonials or an about you, in the page editor.",
+        why: "Add sections in the page editor, like a Grid of testimonials or a Hero about you.",
         cta: "Open page editor",
       },
       {
