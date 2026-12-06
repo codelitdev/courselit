@@ -16,6 +16,8 @@ export function useAuthText(): AuthText {
       ssoRequired: t("ssoRequired"),
       emailSignInDisabled: t("emailSignInDisabled"),
       rateLimited: t("rateLimited"),
+      rateLimitedSeconds: (seconds: number) => t("rateLimitedSeconds", { seconds }),
+      rateLimitedMinutes: (minutes: number) => t("rateLimitedMinutes", { minutes }),
       captchaFailed: t("captchaFailed"),
       sendCodeFailed: t("sendCodeFailed"),
       invalidCode: t("invalidCode"),

@@ -216,6 +216,34 @@ describe("assertTriggeredMailAllowed", () => {
     await runtime.close();
   });
 
+  it("says how long until the oldest counted email leaves the window", async () => {
+    const { runtime, world, clock } = await setup();
+    const { limit } = TRIGGERED_MAIL_LIMITS.lead_magnet.addressPerSchool;
+    for (let n = 0; n < limit; n += 1) {
+      await send(runtime, clock, world.schoolA.id, "wait@example.com", `10.0.2.${n}`);
+    }
+    const full = await send(runtime, clock, world.schoolA.id, "wait@example.com", "10.0.3.1");
+    expect(full).toMatchObject({
+      ok: false,
+      error: { safeDetails: { reason: "lead_magnet_limit", retryAfterSeconds: 24 * 3600 } },
+    });
+    // Once the oldest one is 23 hours old, an hour is left.
+    const [oldest] = await runtime.db
+      .select({ id: schema.rateLimitEvents.id })
+      .from(schema.rateLimitEvents)
+      .where(eq(schema.rateLimitEvents.subjectId, "wait@example.com"))
+      .limit(1);
+    await runtime.db
+      .update(schema.rateLimitEvents)
+      .set({ createdAt: new Date(NOW.getTime() - 23 * 3_600_000) })
+      .where(eq(schema.rateLimitEvents.id, oldest!.id));
+    expect(await send(runtime, clock, world.schoolA.id, "wait@example.com", "10.0.3.2")).toMatchObject({
+      ok: false,
+      error: { safeDetails: { reason: "lead_magnet_limit", retryAfterSeconds: 3600 } },
+    });
+    await runtime.close();
+  });
+
   it("limits one address across every school, so it can't be flooded from many (S28)", async () => {
     const { runtime, world, clock } = await setup();
     const limits = TRIGGERED_MAIL_LIMITS.lead_magnet;

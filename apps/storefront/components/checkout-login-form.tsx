@@ -7,6 +7,8 @@ import { LearnerNameStep } from "@/components/learner-name-step";
 import { CourseLitLoadingIcon } from "@/components/course-lit-loader";
 import { ExternalLoginButton } from "@/components/auth/external-login-button";
 import { useAuthText } from "@/components/auth/use-auth-text";
+import { useRetryCountdown } from "@/components/auth/use-retry-countdown";
+import { RateLimitedError, rateLimitedMessage } from "@/lib/rate-limit";
 import {
   LearnerButton,
   LearnerInput,
@@ -48,6 +50,9 @@ export function CheckoutLoginForm({
   const [otp, setOtp] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // After a 429 the code button waits out the limit with a live countdown.
+  const cooldown = useRetryCountdown();
+  const waiting = cooldown.remaining > 0;
 
   const [ssoRequired, setSsoRequired] = useState(false);
   const options = resolveLoginOptions({ loginMethods, ssoDisplayName }, authText);
@@ -75,6 +80,10 @@ export function CheckoutLoginForm({
       await requestEmailCode(email, authText);
       setOtpStep("otp");
     } catch (caught) {
+      if (caught instanceof RateLimitedError && caught.retryAfterSeconds) {
+        cooldown.start(caught.retryAfterSeconds);
+        return;
+      }
       if (isSsoRequired(caught)) setSsoRequired(true);
       setError(errorText(caught, t("sendCodeFailed")));
     } finally {
@@ -113,6 +122,8 @@ export function CheckoutLoginForm({
     startSsoSignIn(checkoutPath);
   }
 
+  const shownError = waiting ? rateLimitedMessage(authText, cooldown.remaining) : error;
+
   return (
     <div className="flex flex-col gap-4">
       {otpStep === "name" ? (
@@ -131,13 +142,16 @@ export function CheckoutLoginForm({
               name="email"
               autoComplete="email"
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                cooldown.clear();
+              }}
               placeholder={t("emailPlaceholder")}
               required
             />
             <LearnerButton
               type="submit"
-              disabled={loading}
+              disabled={loading || waiting}
               className="w-full"
               aria-label={loading ? t("sending") : t("continueWithEmail")}
             >
@@ -213,9 +227,9 @@ export function CheckoutLoginForm({
         </div>
       ) : null}
 
-      {error ? (
+      {shownError ? (
         <LearnerText2 className="text-destructive" role="alert">
-          {error}
+          {shownError}
         </LearnerText2>
       ) : null}
     </div>

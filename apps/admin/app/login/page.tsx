@@ -6,6 +6,8 @@ import { safeRedirectPath } from "@courselit/api-contract/safe-redirect";
 import { type FormEvent, useEffect, useState } from "react";
 import { CourseLitLogo } from "@/components/layout/courselit-logo";
 import { LearnerIntlPreview } from "@/components/learner-intl-preview";
+import { useRetryCountdown } from "@/hooks/use-retry-countdown";
+import { retryAfterSeconds, tooManyAttemptsMessage } from "@/lib/rate-limit";
 
 function destinationAfterSignIn() {
   const next = new URLSearchParams(window.location.search).get("next");
@@ -26,6 +28,10 @@ function SignInForm() {
   const [otp, setOtp] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  // After a 429 the send buttons wait out the limit with a live countdown.
+  const cooldown = useRetryCountdown();
+  const waiting = cooldown.remaining > 0;
 
   // Someone already signed in (Back after signing in, a bookmark, a page
   // restored from the back/forward cache) goes straight on.
@@ -51,33 +57,46 @@ function SignInForm() {
     };
   }, []);
 
-  async function sendCode(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function sendCode(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    if (sending || waiting) return;
     setError(null);
-    let captcha: Record<string, string>;
+    setSending(true);
     try {
-      captcha = await captchaHeaders("login");
-    } catch {
-      setError(CAPTCHA_ERROR_MESSAGE);
-      return;
+      let captcha: Record<string, string>;
+      try {
+        captcha = await captchaHeaders("login");
+      } catch {
+        setError(CAPTCHA_ERROR_MESSAGE);
+        return;
+      }
+      const response = await fetch("/api/auth/email-otp/send-verification-otp", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...captcha },
+        body: JSON.stringify({ email, type: "sign-in" }),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as {
+          code?: string;
+          details?: { retryAfterSeconds?: unknown };
+        } | null;
+        if (response.status === 429) {
+          const seconds = retryAfterSeconds(response, body);
+          if (seconds) cooldown.start(seconds);
+          else setError(tooManyAttemptsMessage(null));
+          return;
+        }
+        setError(
+          body?.code === "VERIFICATION_FAILED" || body?.code === "MISSING_RESPONSE"
+            ? CAPTCHA_ERROR_MESSAGE
+            : "Unable to send a sign-in code.",
+        );
+        return;
+      }
+      setSent(true);
+    } finally {
+      setSending(false);
     }
-    const response = await fetch("/api/auth/email-otp/send-verification-otp", {
-      method: "POST",
-      headers: { "content-type": "application/json", ...captcha },
-      body: JSON.stringify({ email, type: "sign-in" }),
-    });
-    if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as {
-        code?: string;
-      } | null;
-      setError(
-        body?.code === "VERIFICATION_FAILED" || body?.code === "MISSING_RESPONSE"
-          ? CAPTCHA_ERROR_MESSAGE
-          : "Unable to send a sign-in code.",
-      );
-      return;
-    }
-    setSent(true);
   }
 
   async function verifyCode(event: FormEvent<HTMLFormElement>) {
@@ -122,7 +141,9 @@ function SignInForm() {
                 required
               />
             </label>
-            <Button type="submit">Send sign-in code</Button>
+            <Button type="submit" disabled={sending || waiting}>
+              Send sign-in code
+            </Button>
           </form>
         ) : (
           <form onSubmit={verifyCode} className="stack">
@@ -144,9 +165,21 @@ function SignInForm() {
               />
             </label>
             <Button type="submit">Sign in</Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={sending || waiting}
+              onClick={() => void sendCode()}
+            >
+              Send a new code
+            </Button>
           </form>
         )}
-        {error ? <p role="alert">{error}</p> : null}
+        {waiting ? (
+          <p role="alert">{tooManyAttemptsMessage(cooldown.remaining)}</p>
+        ) : error ? (
+          <p role="alert">{error}</p>
+        ) : null}
       </section>
     </main>
   );

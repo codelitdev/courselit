@@ -1,5 +1,6 @@
-import { type Clock, createPlatformError, type PlatformError, uuidv7 } from "@codelitdev/platform";
-import { and, count, eq, gte, type SQL } from "drizzle-orm";
+import { type Clock, type PlatformError, uuidv7 } from "@codelitdev/platform";
+import { and, asc, count, eq, gte, type SQL } from "drizzle-orm";
+import { rateLimitedError, windowRetryAfterSeconds } from "./rate-limit-retry.js";
 import * as schema from "./db/schema/index.js";
 import type { AppDb } from "./types.js";
 
@@ -76,8 +77,25 @@ export async function assertTriggeredMailAllowed(
     checks.push([limits.ip, and(base(limits.ip), eq(schema.rateLimitEvents.userId, input.clientIp))]);
   }
   for (const [window, where] of checks) {
-    if ((await recent(db, where)) >= window.limit) {
-      return { ok: false, error: createPlatformError("rate_limited") };
+    const sent = await recent(db, where);
+    if (sent >= window.limit) {
+      // The event whose leaving the window makes room for one more.
+      const [leaving] = await db
+        .select({ createdAt: schema.rateLimitEvents.createdAt })
+        .from(schema.rateLimitEvents)
+        .where(where)
+        .orderBy(asc(schema.rateLimitEvents.createdAt))
+        .offset(sent - window.limit)
+        .limit(1);
+      return {
+        ok: false,
+        error: rateLimitedError(
+          `${input.kind}_limit`,
+          leaving
+            ? windowRetryAfterSeconds([new Date(leaving.createdAt)], 1, window.windowMs, clock.now())
+            : window.windowMs / 1000,
+        ),
+      };
     }
   }
   await db.insert(schema.rateLimitEvents).values({
