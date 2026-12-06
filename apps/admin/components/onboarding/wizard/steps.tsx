@@ -71,7 +71,7 @@ import {
   type JoinMode,
   LANGUAGES,
   laterItems,
-  liveSubtitle,
+  liveStepCopy,
   type OfferChoice,
   type OfferSuggestion,
   offerIsLive,
@@ -1477,6 +1477,7 @@ export function SetupStep({
   failed,
   allDone,
   paidConfirmed,
+  online = true,
   planSummary,
   onRetry,
 }: {
@@ -1485,6 +1486,8 @@ export function SetupStep({
   failed: boolean;
   allDone: boolean;
   paidConfirmed: boolean;
+  /** False while the school waits for a CourseLit plan: it isn't going live. */
+  online?: boolean;
   planSummary: string;
   onRetry: (key: string) => void;
 }) {
@@ -1496,20 +1499,26 @@ export function SetupStep({
         </Note>
       ) : null}
       <StepHeader
-        eyebrow="Going live"
+        eyebrow={online ? "Going live" : "Saving your setup"}
         title={
           allDone
-            ? `${schoolName} is live`
+            ? online
+              ? `${schoolName} is live`
+              : `${schoolName} is set up`
             : failed
               ? "Almost there"
               : `Setting up ${schoolName}`
         }
         sub={
           failed
-            ? "Everything else is ready. Try again, or go live and finish it from your dashboard."
-            : allDone
-              ? "Everything you entered is online. Continue to see your site."
-              : "We're putting everything you've entered online. It goes live as soon as this finishes."
+            ? online
+              ? "Everything else is ready. Try again, or go live and finish it from your dashboard."
+              : "Everything else is ready. Try again, or carry on and finish it from your dashboard."
+            : !online
+              ? `We're saving everything you've entered. ${schoolName} goes online once you pick a CourseLit plan.`
+              : allDone
+                ? "Everything you entered is online. Continue to see your site."
+                : "We're putting everything you've entered online. It goes live as soon as this finishes."
         }
       />
       <ProgressList rows={rows} onRetry={onRetry} />
@@ -1528,6 +1537,8 @@ export function SetupStep({
 export function LiveStep({
   data,
   schoolName,
+  online = true,
+  choosePlanHref,
   siteUrl,
   aiConnected,
   aiName,
@@ -1535,6 +1546,10 @@ export function LiveStep({
 }: {
   data: WizardData;
   schoolName: string;
+  /** False while the school waits for a CourseLit plan: it is offline. */
+  online?: boolean;
+  /** Where to pick that plan. */
+  choosePlanHref: string;
   siteUrl: string;
   aiConnected: boolean;
   aiName: string;
@@ -1543,18 +1558,28 @@ export function LiveStep({
   const [copied, copy] = useCopy();
   const sharePath = offerSharePath(data);
   const shareUrl = `${siteUrl.replace(/\/$/, "")}${sharePath}`;
-  const later = laterItems(data);
+  const later = laterItems(data, online);
+  const header = liveStepCopy(data, schoolName, online);
   return (
     <>
       <div className="flex flex-col gap-4">
-        <span className="grid size-14 place-items-center rounded-full bg-[oklch(0.56_0.13_150/0.12)] text-[oklch(0.44_0.12_150)]">
-          <Check aria-hidden className="size-7" strokeWidth={2.4} />
-        </span>
-        <StepHeader
-          eyebrow="You're live"
-          title={`${schoolName} is live`}
-          sub={liveSubtitle(data)}
-        />
+        {online ? (
+          <span className="grid size-14 place-items-center rounded-full bg-[oklch(0.56_0.13_150/0.12)] text-[oklch(0.44_0.12_150)]">
+            <Check aria-hidden className="size-7" strokeWidth={2.4} />
+          </span>
+        ) : (
+          <span className="grid size-14 place-items-center rounded-full bg-muted text-muted-foreground">
+            <Clock aria-hidden className="size-7" strokeWidth={2.4} />
+          </span>
+        )}
+        <StepHeader eyebrow={header.eyebrow} title={header.title} sub={header.sub} />
+        {online ? null : (
+          <div>
+            <Button type="button" asChild>
+              <a href={choosePlanHref}>Choose a plan</a>
+            </Button>
+          </div>
+        )}
       </div>
       <FieldBlock label="Your site">
         <CopyRow
@@ -1574,9 +1599,11 @@ export function LiveStep({
         <FieldBlock
           label={shareLabel(data.offer)}
           hint={
-            offerIsLive(data)
-              ? undefined
-              : `This link works once ${offerTitleOr(data)} has a price.`
+            !offerIsLive(data)
+              ? `This link works once ${offerTitleOr(data)} has a price.`
+              : online
+                ? undefined
+                : "This link works once your site is live."
           }
         >
           <CopyRow

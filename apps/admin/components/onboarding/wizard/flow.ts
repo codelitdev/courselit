@@ -855,6 +855,14 @@ export function offerPriceLabel(data: Pick<WizardData, "offer" | "price" | "amou
   return price.ok ? formatMoney(price.amountMinor, data.currency, { compact: true }) : null;
 }
 
+/** The toast after the offer is saved. A paid offer without a price stays hidden. */
+export function offerSavedToast(data: WizardData): string {
+  const title = offerTitleOr(data);
+  return isHiddenPaidOffer(data)
+    ? `${title} is saved. It stays hidden until you add a price`
+    : `${title} is saved. It goes live with your school`;
+}
+
 /** A paid offer that goes live without a price: it is saved, hidden. */
 export function isHiddenPaidOffer(data: Pick<WizardData, "offer" | "price" | "refs">): boolean {
   return isPaidOffer(data) && !offerPublishable(data);
@@ -889,6 +897,26 @@ export function offerIsLive(data: WizardData): boolean {
   return data.refs.published ?? offerPublishable(data);
 }
 
+/**
+ * The "You're live" step's heading. A school whose CourseLit plan isn't in
+ * place yet (an additional school waits in `pending_checkout`) is offline, so
+ * it never says "is live" (see `schoolGoesLive`).
+ */
+export function liveStepCopy(
+  data: WizardData,
+  schoolName: string,
+  online: boolean,
+): { eyebrow: string; title: string; sub: string } {
+  if (!online) {
+    return {
+      eyebrow: "Saved",
+      title: `${schoolName} isn't live yet`,
+      sub: "Everything you entered is saved. Your site stays offline until you pick a CourseLit plan.",
+    };
+  }
+  return { eyebrow: "You're live", title: `${schoolName} is live`, sub: liveSubtitle(data) };
+}
+
 export function liveSubtitle(data: WizardData): string {
   const title = offerTitleOr(data);
   if (!data.offer) {
@@ -902,8 +930,9 @@ export function liveSubtitle(data: WizardData): string {
   return `Learners can visit your site and ${verb} ${title} now.`;
 }
 
-export function laterItems(data: WizardData): string[] {
+export function laterItems(data: WizardData, online = true): string[] {
   const items: string[] = [];
+  if (!online) items.push("Pick a CourseLit plan to put your site online");
   if (data.offer && !offerIsLive(data)) {
     items.push(`Connect payments and add a price to publish ${offerTitleOr(data)}`);
   }

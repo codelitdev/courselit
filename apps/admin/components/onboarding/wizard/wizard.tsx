@@ -64,6 +64,7 @@ import {
   nextStep,
   type OfferChoice,
   offerChoiceOf,
+  offerSavedToast,
   offerTitleOr,
   parseDraft,
   pickOfferPatch,
@@ -93,13 +94,16 @@ import {
 import { markResumePrompted, shouldOfferResume } from "./session";
 import { coursePreviewPath } from "@/lib/product-publishing";
 import {
+  afterBrandStep,
   BILLING_PAGE_HREF,
+  CHOOSE_PLAN_HREF,
   isHostedDeployment,
   type PlanPickerMode,
   planPickerCopy,
   planPricesAvailable,
   resolveSetupEntry,
   schoolAlreadyLive,
+  schoolGoesLive,
 } from "@/lib/plan-picker";
 import { storefrontUrl } from "@/lib/storefront-url";
 import { setObservedSchool } from "@/components/browser-observability";
@@ -194,6 +198,12 @@ export function SetupWizard({
   const [catalog, setCatalog] = useState<BillingCatalog | null>(null);
   const [hosted, setHosted] = useState(true);
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
+  /**
+   * Whether the school is online for learners: false while it waits for a
+   * CourseLit plan (an additional school starts in `pending_checkout`), so
+   * the wizard never says it is live.
+   */
+  const [siteOnline, setSiteOnline] = useState(true);
   const [firstRun, setFirstRun] = useState(false);
   const [step, setStep] = useState<WizardStep>("about");
   const [data, setData] = useState<WizardData>(() => emptyWizardData(localeDefaults));
@@ -411,6 +421,9 @@ export function SetupWizard({
         // trial is entitled too, but it says nothing about this checkout.
         const paid = onboarding.billing.paid || !onboarding.billing.required;
         setTrialEndsAt(onboarding.billing.paid ? null : onboarding.billing.trialEndsAt);
+        setSiteOnline(
+          schoolGoesLive({ billing: onboarding.billing, schoolStatus: existing.status }),
+        );
         const target = resolveResumeStep(onboarding.step, {
           hosted: isHosted,
           hasOffer: restored.offer !== null,
@@ -693,6 +706,7 @@ export function SetupWizard({
         created = {
           id: result.id,
           name: result.name,
+          status: result.status,
           subdomain: result.subdomain,
           host: result.storefrontHost ?? null,
           origin: result.storefrontOrigin ?? null,
@@ -705,6 +719,19 @@ export function SetupWizard({
       await Promise.all([selectSchool(created.id), wait(STEP_MS)]);
       setObservedSchool(created.id);
       rows("done", "done", "done");
+      // The plan catalog can look self-hosted; the new school's billing
+      // settles whether it needs a plan (an additional school has no trial).
+      const onboarding = await getOnboarding(created.id).catch(() => null);
+      if (onboarding) {
+        setHosted(isHostedDeployment(null, onboarding.billing.required));
+        setTrialEndsAt(onboarding.billing.paid ? null : onboarding.billing.trialEndsAt);
+      }
+      setSiteOnline(
+        schoolGoesLive({
+          billing: onboarding?.billing ?? null,
+          schoolStatus: created.status,
+        }),
+      );
       // From here on the URL describes the school, not a new one.
       window.history.replaceState(null, "", "/onboarding/setup");
       stepRef.current = "offer";
@@ -796,22 +823,31 @@ export function SetupWizard({
   }, [booting, goingLive, school, runGoingLive]);
 
   async function enterPlanOrLive() {
-    // Hosted: a school that is already covered by a plan goes straight live.
+    // A school that is covered by a plan (or needs none) goes straight live;
+    // one waiting for a plan picks one, or ends saying it isn't live yet.
     const current = schoolRef.current;
-    if (current && hosted) {
-      try {
-        const onboarding = await getOnboarding(current.id);
-        if (onboarding.billing.entitled || !onboarding.billing.required) {
-          setPaidConfirmed(false);
-          await runGoingLive();
-          return;
-        }
-      } catch {
-        // Fall through to the plan step.
-      }
+    if (!current) return;
+    const onboarding = await getOnboarding(current.id).catch(() => null);
+    if (onboarding) setHosted(isHostedDeployment(null, onboarding.billing.required));
+    const next = afterBrandStep({
+      billing: onboarding?.billing ?? null,
+      hosted,
+      checkoutAvailable: planPricesAvailable(catalog),
+    });
+    if (next.kind === "plan") {
+      setPlanMode("form");
+      goTo("plan");
+      return;
     }
-    setPlanMode("form");
-    goTo("plan");
+    setSiteOnline(
+      next.kind === "live" &&
+        schoolGoesLive({
+          billing: onboarding?.billing ?? null,
+          schoolStatus: current.status,
+        }),
+    );
+    setPaidConfirmed(false);
+    await runGoingLive();
   }
 
   async function openCheckout() {
@@ -929,9 +965,7 @@ export function SetupWizard({
           );
           setData((state) => ({ ...state, refs }));
           dataRef.current = { ...dataRef.current, refs };
-          toast.success(
-            `${offerTitleOr(dataRef.current)} is saved. It goes live with your school`,
-          );
+          toast.success(offerSavedToast(dataRef.current));
           goTo(nextStep(flow, "build"));
         });
         return;
@@ -941,8 +975,7 @@ export function SetupWizard({
           const current = schoolRef.current;
           if (!current) return;
           await applyBranding(current.id, dataRef.current, current.name);
-          if (hosted) await enterPlanOrLive();
-          else await runGoingLive();
+          await enterPlanOrLive();
         });
         return;
       case "plan":
@@ -961,7 +994,7 @@ export function SetupWizard({
     } else if (step === "build") {
       goTo("brand");
     } else if (step === "brand") {
-      void (hosted ? enterPlanOrLive() : runGoingLive());
+      void enterPlanOrLive();
     }
   }
 
@@ -1158,7 +1191,12 @@ export function SetupWizard({
           : step === "plan" || inGoingLive
             ? "Ready to go live"
             : "Live preview";
-    if (step === "live") previewBadge = <StatusBadge tone="ok">Live</StatusBadge>;
+    if (step === "live")
+      previewBadge = siteOnline ? (
+        <StatusBadge tone="ok">Live</StatusBadge>
+      ) : (
+        <StatusBadge tone="wait">Not live yet</StatusBadge>
+      );
     else if (step === "plan" && pickerCopy.badge)
       previewBadge = (
         <StatusBadge tone={pickerCopy.badge.tone}>{pickerCopy.badge.label}</StatusBadge>
@@ -1215,7 +1253,7 @@ export function SetupWizard({
     if (inGoingLive && liveReady) {
       setLiveReady(false);
       setGoingLive(false);
-      toast.success(`${schoolName} is live`);
+      toast.success(siteOnline ? `${schoolName} is live` : `${schoolName} is saved`);
       goTo("live");
       return;
     }
@@ -1268,6 +1306,7 @@ export function SetupWizard({
           failed={Boolean(liveFailed)}
           allDone={liveAllDone}
           paidConfirmed={paidConfirmed}
+          online={siteOnline}
           planSummary={planSummary}
           onRetry={(key) => void runGoingLive(key as LiveKey)}
         />
@@ -1368,6 +1407,8 @@ export function SetupWizard({
           <LiveStep
             data={data}
             schoolName={schoolName}
+            online={siteOnline}
+            choosePlanHref={CHOOSE_PLAN_HREF}
             siteUrl={siteUrl}
             aiConnected={aiEverConnected}
             aiName={appDisplayName(ai.app)}

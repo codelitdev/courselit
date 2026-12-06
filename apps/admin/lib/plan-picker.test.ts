@@ -1,10 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import {
+  afterBrandStep,
   isHostedDeployment,
   planPickerCopy,
   planPricesAvailable,
   resolveSetupEntry,
   schoolAlreadyLive,
+  schoolGoesLive,
 } from "./plan-picker";
 
 const base = {
@@ -159,5 +161,90 @@ describe("planPickerCopy", () => {
     const copy = planPickerCopy({ mode: "manage", schoolName: "M4", schoolStatus: "read_only" });
     expect(copy.badge).toEqual({ tone: "wait", label: "Read-only" });
     expect(copy.sub).toContain("read-only");
+  });
+});
+
+describe("schoolGoesLive", () => {
+  it("is offline while an additional school waits for its plan", () => {
+    // A second school gets no trial: pending_checkout, not entitled.
+    expect(
+      schoolGoesLive({
+        billing: { required: true, entitled: false },
+        schoolStatus: "pending_checkout",
+      }),
+    ).toBe(false);
+    expect(schoolGoesLive({ billing: { required: true, entitled: false } })).toBe(false);
+  });
+
+  it("is live on a trial or a paid plan, or without CourseLit plans", () => {
+    expect(
+      schoolGoesLive({ billing: { required: true, entitled: true }, schoolStatus: "active" }),
+    ).toBe(true);
+    // Paid moments ago: the lifecycle job hasn't activated the school yet.
+    expect(
+      schoolGoesLive({
+        billing: { required: true, entitled: true },
+        schoolStatus: "pending_checkout",
+      }),
+    ).toBe(true);
+    expect(schoolGoesLive({ billing: { required: false, entitled: false } })).toBe(true);
+  });
+
+  it("falls back on the school status when billing is unknown", () => {
+    expect(schoolGoesLive({ billing: null, schoolStatus: "pending_checkout" })).toBe(false);
+    expect(schoolGoesLive({ billing: null, schoolStatus: "imported" })).toBe(false);
+    expect(schoolGoesLive({ billing: null, schoolStatus: "active" })).toBe(true);
+    expect(schoolGoesLive({ billing: null })).toBe(true);
+  });
+
+  it("never calls a suspended school live", () => {
+    expect(
+      schoolGoesLive({ billing: { required: true, entitled: true }, schoolStatus: "suspended" }),
+    ).toBe(false);
+  });
+});
+
+describe("afterBrandStep", () => {
+  const unpaid = { required: true, entitled: false };
+
+  it("asks an uncovered school to pick a plan, even when the catalog looked self-hosted", () => {
+    expect(afterBrandStep({ billing: unpaid, hosted: false, checkoutAvailable: true })).toEqual({
+      kind: "plan",
+    });
+  });
+
+  it("ends offline when checkout can't start", () => {
+    expect(afterBrandStep({ billing: unpaid, hosted: false, checkoutAvailable: false })).toEqual({
+      kind: "offline",
+    });
+    expect(afterBrandStep({ billing: null, hosted: true, checkoutAvailable: false })).toEqual({
+      kind: "offline",
+    });
+  });
+
+  it("goes live when a trial, plan or self-hosting covers the school", () => {
+    expect(
+      afterBrandStep({
+        billing: { required: true, entitled: true },
+        hosted: true,
+        checkoutAvailable: true,
+      }),
+    ).toEqual({ kind: "live" });
+    expect(
+      afterBrandStep({
+        billing: { required: false, entitled: false },
+        hosted: true,
+        checkoutAvailable: false,
+      }),
+    ).toEqual({ kind: "live" });
+    expect(afterBrandStep({ billing: null, hosted: false, checkoutAvailable: false })).toEqual({
+      kind: "live",
+    });
+  });
+
+  it("opens the plan step when billing can't be read on a hosted deployment", () => {
+    expect(afterBrandStep({ billing: null, hosted: true, checkoutAvailable: true })).toEqual({
+      kind: "plan",
+    });
   });
 });

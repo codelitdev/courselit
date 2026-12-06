@@ -25,6 +25,7 @@ import { LearnerIntlPreview } from "@/components/learner-intl-preview";
 import { PreviewBrowser } from "@/components/ui/codelit/onboarding-shell";
 import {
   homeHeadline,
+  isLeadMagnetOffer,
   isPaidOffer,
   offerDescription,
   offerPriceLabel,
@@ -373,7 +374,10 @@ export function WirePreview({ data, fullUrl }: { data: WizardData; fullUrl: stri
       path: "/p/…",
       rows: ["File", "File"],
       block: true,
-      note: "Next: upload your files and set a price. About two minutes.",
+      // A free download for emails has no price.
+      note: isLeadMagnetOffer(data)
+        ? "Next: upload your files. About two minutes."
+        : "Next: upload your files and set a price. About two minutes.",
     },
   }[data.offer ?? "course"];
   return (

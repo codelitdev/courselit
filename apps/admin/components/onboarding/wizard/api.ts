@@ -128,6 +128,8 @@ export type SchoolOnboarding = {
 export type CreatedSchool = {
   id: string;
   name: string;
+  /** `pending_checkout` when the school waits for a CourseLit plan. */
+  status?: string;
   subdomain: string;
   storefrontHost?: string | null;
   storefrontOrigin?: string | null;

@@ -6,6 +6,9 @@
 
 export const BILLING_PAGE_HREF = "/account/billing";
 
+/** The plan picker of a school that isn't live yet (or wants to change plans). */
+export const CHOOSE_PLAN_HREF = "/onboarding/setup?plan=1";
+
 /** School statuses that are offline until the owner picks a plan. */
 const OFFLINE_STATUSES = new Set(["pending_checkout", "imported"]);
 
@@ -82,6 +85,50 @@ export function isHostedDeployment(
   if (billingRequired !== undefined) return billingRequired;
   if (!catalog) return true;
   return !(catalog.catalogRevision === null && catalog.checkoutAvailable === false);
+}
+
+/** The school's CourseLit billing, as `GET /v1/school/onboarding` reports it. */
+export type OnboardingBilling = { required: boolean; entitled: boolean };
+
+/**
+ * Whether the school is online for learners once setup finishes. A school on a
+ * paid plan or a running trial (or a deployment without CourseLit plans) is;
+ * one waiting for its plan, such as an additional school in
+ * `pending_checkout` (one trial per account), is not. Without the billing
+ * state the school's own status decides.
+ */
+export function schoolGoesLive(input: {
+  billing: OnboardingBilling | null;
+  schoolStatus?: string | null;
+}): boolean {
+  if (input.schoolStatus === "suspended") return false;
+  if (input.billing) return !input.billing.required || input.billing.entitled;
+  return !(input.schoolStatus && OFFLINE_STATUSES.has(input.schoolStatus));
+}
+
+export type AfterBrand =
+  /** Put the setup online: the school is covered (trial, plan or self-hosted). */
+  | { kind: "live" }
+  /** Open the plan step to pick a plan and pay. */
+  | { kind: "plan" }
+  /** Save the setup, but say the school stays offline until a plan is picked. */
+  | { kind: "offline" };
+
+/**
+ * Where the wizard goes after "Your site". A hosted school that isn't covered
+ * by a plan picks one; when checkout can't start here, the setup is still
+ * saved and the wizard ends saying the site isn't live yet. `billing` is null
+ * when it couldn't be read.
+ */
+export function afterBrandStep(input: {
+  billing: OnboardingBilling | null;
+  hosted: boolean;
+  checkoutAvailable: boolean;
+}): AfterBrand {
+  const required = input.billing ? input.billing.required : input.hosted;
+  if (!required) return { kind: "live" };
+  if (input.billing?.entitled) return { kind: "live" };
+  return input.checkoutAvailable ? { kind: "plan" } : { kind: "offline" };
 }
 
 /** Whether the plan prices are known and a checkout can start. */

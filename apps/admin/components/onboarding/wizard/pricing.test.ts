@@ -6,10 +6,12 @@ import {
   isHiddenPaidOffer,
   laterItems,
   learnerLink,
+  liveStepCopy,
   liveSubtitle,
   offerIsLive,
   offerPriceLabel,
   offerPublishable,
+  offerSavedToast,
   parseDraft,
   parsePriceInput,
   planAction,
@@ -191,6 +193,42 @@ describe("live copy", () => {
     expect(laterItems(hidden)).toEqual([
       "Connect payments and add a price to publish Watercolour basics",
     ]);
+  });
+});
+
+describe("live step copy", () => {
+  it("says the school is live when it is online", () => {
+    const copy = liveStepCopy(course({ offer: null }), "Inkwell", true);
+    expect(copy.title).toBe("Inkwell is live");
+    expect(copy.sub).toContain("Your site is up");
+  });
+
+  it("never says live while the school waits for a CourseLit plan", () => {
+    const copy = liveStepCopy(course({ offer: null }), "Inkwell", false);
+    expect(copy.title).toBe("Inkwell isn't live yet");
+    expect(`${copy.eyebrow} ${copy.title} ${copy.sub}`).not.toMatch(/is live|is up|You're live/);
+    expect(copy.sub).toContain("pick a CourseLit plan");
+    expect(laterItems(course({ offer: null }), false)).toEqual([
+      "Pick a CourseLit plan to put your site online",
+    ]);
+  });
+});
+
+describe("offerSavedToast", () => {
+  it("says a paid offer without a price stays hidden (#1011)", () => {
+    const hidden = { ...course({ price: "paid", refs: {} }), offer: "community" as const };
+    hidden.community = { ...hidden.community, name: "Makers" };
+    expect(offerSavedToast(hidden)).toBe("Makers is saved. It stays hidden until you add a price");
+    expect(offerSavedToast(hidden)).not.toContain("goes live");
+  });
+
+  it("says a free or priced offer goes live with the school", () => {
+    expect(offerSavedToast(course())).toBe(
+      "Watercolour basics is saved. It goes live with your school",
+    );
+    expect(
+      offerSavedToast(course({ price: "paid", refs: { planId: "p1", planKind: "paid" } })),
+    ).toContain("goes live with your school");
   });
 });
 
