@@ -121,5 +121,4 @@ Entries are deleted 12 months after they were made.
 ## Related pages
 
 - [Add code to every page](/docs/website/code-injection)
-- [GDPR and privacy](/docs/policies/gdpr)
 - [Site language](/docs/website/site-language)
