@@ -90,6 +90,24 @@ export function stepperGroups(
   return groups.filter((group) => group.show).map(({ show: _show, ...rest }) => rest);
 }
 
+/**
+ * Whether the step bar shows "Plan". A school on its trial (or already paid)
+ * skips the plan picker, so showing the step would promise one that never
+ * comes: a first school always gets the trial, and once a school exists its
+ * own status decides. The step stays while the wizard is on it.
+ */
+export function showsPlanStep(env: {
+  hosted: boolean;
+  firstRun: boolean;
+  schoolKnown: boolean;
+  siteOnline: boolean;
+  step: WizardStep;
+}): boolean {
+  if (!env.hosted) return false;
+  if (env.step === "plan") return true;
+  return env.schoolKnown ? !env.siteOnline : !env.firstRun;
+}
+
 export function stepperIndex(groups: StepperGroup[], step: WizardStep): number {
   return Math.max(
     0,

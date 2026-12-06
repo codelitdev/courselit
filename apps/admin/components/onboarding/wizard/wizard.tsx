@@ -74,6 +74,7 @@ import {
   type SubdomainStatus,
   sanitizeSubdomainInput,
   serializeDraft,
+  showsPlanStep,
   slugify,
   stepperGroups,
   stepperIndex,
@@ -280,8 +281,17 @@ export function SetupWizard({
     () =>
       pickerMode === "manage"
         ? [{ key: "plan" as const, label: "Plan", steps: ["plan" as WizardStep] }]
-        : stepperGroups({ firstRun, hosted }),
-    [firstRun, hosted, pickerMode],
+        : stepperGroups({
+            firstRun,
+            hosted: showsPlanStep({
+              hosted,
+              firstRun,
+              schoolKnown: school !== null,
+              siteOnline,
+              step,
+            }),
+          }),
+    [firstRun, hosted, pickerMode, school, siteOnline, step],
   );
 
   // ------------------------------------------------------------- persistence
