@@ -27,6 +27,7 @@ import { useOnboarding } from "../components/onboarding/checklist/use-onboarding
 import {
   ANALYTICS_RANGES,
   type AnalyticsRange,
+  formatGrowth,
   formatMinorCurrency,
 } from "../lib/analytics";
 import { storefrontUrl } from "../lib/storefront-url";
@@ -44,12 +45,12 @@ type SchoolOverview = {
   currency: string;
   sales: {
     amountMinor: number;
-    growth: number;
+    growth: number | null;
     points: Array<{ date: string; amountMinor: number }>;
   };
-  customers: { count: number; growth: number };
-  communityMembers: { count: number; growth: number };
-  subscribers: { count: number; growth: number };
+  customers: { count: number; growth: number | null };
+  communityMembers: { count: number; growth: number | null };
+  subscribers: { count: number; growth: number | null };
 };
 
 export default function HomePage() {
@@ -141,25 +142,33 @@ export default function HomePage() {
                       overview.sales.amountMinor,
                       overview.currency,
                     )}
-                    growth={overviewRange === "lifetime" ? null : overview.sales.growth}
+                    comparison={
+                      overviewRange === "lifetime" ? null : formatGrowth(overview.sales.growth)
+                    }
                   />
                   <OverviewMetric
                     title="Customers"
                     icon={<UserPlus className="size-4 text-muted-foreground" />}
                     value={overview.customers.count}
-                    growth={overviewRange === "lifetime" ? null : overview.customers.growth}
+                    comparison={
+                      overviewRange === "lifetime" ? null : formatGrowth(overview.customers.growth)
+                    }
                   />
                   <OverviewMetric
                     title="New community members"
                     icon={<Users className="size-4 text-muted-foreground" />}
                     value={overview.communityMembers.count}
-                    growth={overviewRange === "lifetime" ? null : overview.communityMembers.growth}
+                    comparison={
+                      overviewRange === "lifetime" ? null : formatGrowth(overview.communityMembers.growth)
+                    }
                   />
                   <OverviewMetric
                     title="Subscribers"
                     icon={<Mail className="size-4 text-muted-foreground" />}
                     value={overview.subscribers.count}
-                    growth={overviewRange === "lifetime" ? null : overview.subscribers.growth}
+                    comparison={
+                      overviewRange === "lifetime" ? null : formatGrowth(overview.subscribers.growth)
+                    }
                   />
                 </div>
                 <SalesActivityChart
@@ -190,13 +199,13 @@ function OverviewMetric({
   title,
   icon,
   value,
-  growth,
+  comparison,
 }: {
   title: string;
   icon: ReactNode;
   value: string | number;
   /** Hidden when null: lifetime has no earlier period to compare with. */
-  growth: number | null;
+  comparison: string | null;
 }) {
   return (
     <div className="rounded-xl border bg-card p-5">
@@ -205,11 +214,8 @@ function OverviewMetric({
         {icon}
       </div>
       <p className="mt-3 text-2xl font-semibold tracking-tight">{value}</p>
-      {growth === null ? null : (
-        <p className="mt-1 text-xs text-muted-foreground">
-          {growth > 0 ? "+" : ""}
-          {growth}% from previous period
-        </p>
+      {comparison === null ? null : (
+        <p className="mt-1 text-xs text-muted-foreground">{comparison}</p>
       )}
     </div>
   );

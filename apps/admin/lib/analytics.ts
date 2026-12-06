@@ -20,3 +20,14 @@ export const ANALYTICS_RANGES: Array<{ value: AnalyticsRange; label: string }> =
 export function formatMinorCurrency(amountMinor: number, currency: string): string {
   return formatMoney(amountMinor, currency);
 }
+
+/**
+ * The comparison line under a dashboard figure. `growth` is the API's percent
+ * change from the previous period, null when that period had nothing to
+ * compare with: a first sale is "New", not "+100%".
+ */
+export function formatGrowth(growth: number | null): string {
+  if (growth === null) return "New this period";
+  if (growth === 0) return "No change from previous period";
+  return `${growth > 0 ? "+" : ""}${growth}% from previous period`;
+}

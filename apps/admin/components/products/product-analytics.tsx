@@ -6,17 +6,17 @@ import { useEffect, useState } from "react";
 import { Resources } from "@/components/resources";
 import { CourseLitInlineLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
-import { type AnalyticsRange, formatMinorCurrency } from "@/lib/analytics";
+import { type AnalyticsRange, formatGrowth, formatMinorCurrency } from "@/lib/analytics";
 import type { Product, School } from "./product-types";
 
-type Metric = { count: number; growth: number };
+type Metric = { count: number; growth: number | null };
 type Analytics = {
   productId: string;
   range: AnalyticsRange;
   currency: string;
   sales: {
     amountMinor: number;
-    growth: number;
+    growth: number | null;
     points: Array<{ date: string; amountMinor: number }>;
   };
   customers: Metric;
@@ -25,16 +25,11 @@ type Analytics = {
 };
 
 
-
-function formatGrowth(value: number) {
-  return `${value > 0 ? "+" : ""}${value}% from previous period`;
-}
-
 function MetricCard({
   title,
   icon: Icon,
   value,
-  growth,
+  comparison,
   loading,
   href,
 }: {
@@ -42,7 +37,7 @@ function MetricCard({
   icon: typeof DollarSign;
   value: string;
   /** Hidden when null: lifetime has no earlier period to compare with. */
-  growth: number | null;
+  comparison: string | null;
   loading: boolean;
   href?: string;
 }) {
@@ -57,8 +52,8 @@ function MetricCard({
       ) : (
         <>
           <p className="mt-3 text-2xl font-semibold">{value}</p>
-          {growth === null ? null : (
-            <p className="mt-1 text-xs text-muted-foreground">{formatGrowth(growth)}</p>
+          {comparison === null ? null : (
+            <p className="mt-1 text-xs text-muted-foreground">{comparison}</p>
           )}
         </>
       )}
@@ -255,14 +250,14 @@ export function ProductAnalytics({
           title="Sales"
           icon={DollarSign}
           value={salesValue}
-          growth={compare ? (data?.sales.growth ?? 0) : null}
+          comparison={compare && data ? formatGrowth(data.sales.growth) : null}
           loading={loading}
         />
         <MetricCard
           title="Customers"
           icon={Users}
           value={data?.customers.count.toLocaleString() ?? "—"}
-          growth={compare ? (data?.customers.growth ?? 0) : null}
+          comparison={compare && data ? formatGrowth(data.customers.growth) : null}
           loading={loading}
           href={`/products/${encodeURIComponent(productId)}/customers`}
         />
@@ -270,7 +265,9 @@ export function ProductAnalytics({
           title={completionTitle}
           icon={CompletionIcon}
           value={completionMetric?.count.toLocaleString() ?? "—"}
-          growth={compare ? (completionMetric?.growth ?? 0) : null}
+          comparison={
+            compare && completionMetric ? formatGrowth(completionMetric.growth) : null
+          }
           loading={loading}
         />
       </div>

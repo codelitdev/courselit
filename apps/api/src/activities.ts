@@ -3,6 +3,12 @@ import { type Clock, createPlatformError, uuidv7 } from "@codelitdev/platform";
 import { and, eq, gte, lt, inArray } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { ActivityType, type ActivityType as ActivityTypeValue } from "./activity-types.js";
+import {
+  distinctPeopleMetric,
+  growthPercent,
+  type PeriodMetric,
+  productCustomerRows,
+} from "./analytics-metrics.js";
 import { type AnalyticsRange, analyticsWindow } from "./analytics-range.js";
 import { productEventForActivity, trackSchoolEvent } from "./product-events.js";
 import { schoolRevenueEvents } from "./revenue.js";
@@ -96,12 +102,6 @@ export async function recordActivity(
 
 export type ActivityRange = AnalyticsRange;
 
-function growth(current: number, previous: number): number {
-  if (previous === 0 && current > 0) return 100;
-  if (previous === 0) return 0;
-  return Number((((current - previous) / previous) * 100).toFixed(2));
-}
-
 export async function getSchoolOverview(
   db: AppDb,
   schoolId: string,
@@ -130,7 +130,6 @@ export async function getSchoolOverview(
       and(
         eq(schema.activities.schoolId, schoolId),
         inArray(schema.activities.type, [
-          ActivityType.ENROLLED,
           ActivityType.COMMUNITY_JOINED,
           ActivityType.NEWSLETTER_SUBSCRIBED,
         ]),
@@ -146,8 +145,16 @@ export async function getSchoolOverview(
     const previous = rows
       .filter((row) => row.type === type && row.createdAt >= previousStart && row.createdAt < currentStart)
       .length;
-    return { count: current, growth: growth(current, previous) };
+    return { count: current, growth: growthPercent(current, previous) };
   };
+  // Customers are people with access to a product, free or paid, read from
+  // their memberships like each product's dashboard. Activities can't say
+  // this: a paid purchase records PURCHASED, not ENROLLED.
+  const customers = distinctPeopleMetric(
+    await productCustomerRows(db, { schoolId, from: previousStart }),
+    currentStart,
+    previousStart,
+  );
 
   // Sales are money received, not purchase events: refunds drop out and a
   // payment in an earlier currency isn't added to this one.
@@ -159,7 +166,10 @@ export async function getSchoolOverview(
   const previousRevenue = revenue
     .filter((event) => event.date < currentStart)
     .reduce((total, event) => total + event.value, 0);
-  const sales = { count: currentRevenue, growth: growth(currentRevenue, previousRevenue) };
+  const sales = {
+    count: currentRevenue,
+    growth: growthPercent(currentRevenue, previousRevenue),
+  };
   const points = new Map<string, number>();
   for (let index = 0; index < pointCount; index += 1) {
     const date = new Date(currentStart);
@@ -182,7 +192,7 @@ export async function getSchoolOverview(
         growth: sales.growth,
         points: [...points].map(([date, amountMinor]) => ({ date, amountMinor })),
       },
-      customers: metric(ActivityType.ENROLLED),
+      customers,
       communityMembers: metric(ActivityType.COMMUNITY_JOINED),
       subscribers: metric(ActivityType.NEWSLETTER_SUBSCRIBED),
     },
@@ -194,11 +204,11 @@ export type SchoolOverview = {
   currency: string;
   sales: {
     amountMinor: number;
-    growth: number;
+    growth: number | null;
     points: Array<{ date: string; amountMinor: number }>;
   };
-  customers: { count: number; growth: number };
-  communityMembers: { count: number; growth: number };
-  subscribers: { count: number; growth: number };
+  customers: PeriodMetric;
+  communityMembers: PeriodMetric;
+  subscribers: PeriodMetric;
 };
 
