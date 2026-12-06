@@ -23,6 +23,7 @@ import {
   Video,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { getCurrencySymbol, MoneyInput } from "@/components/products/payment-plan-dialog";
 import { Button } from "@/components/ui/codelit/button";
 import { Input } from "@/components/ui/codelit/input";
 import {
@@ -49,19 +50,19 @@ import {
 } from "@/components/ui/codelit/select";
 import { Textarea } from "@/components/ui/codelit/textarea";
 import { cn } from "@/lib/utils";
-import type { BillingCatalog } from "./api";
+import { type BillingCatalog, PAYMENT_SETTINGS_PATH } from "./api";
 import {
   buildCopy,
   CURRENCIES,
   domainExample,
   type FieldErrors,
   formatBytes,
-  isPaidOffer,
   type JoinMode,
   LANGUAGES,
   laterItems,
   liveSubtitle,
   type OfferKind,
+  offerIsLive,
   offerSharePath,
   offerTitleOr,
   paidNoteKind,
@@ -409,18 +410,29 @@ export function OfferStep({
 
 // ----------------------------------------------------------------------- build
 
+export type PaymentsCtx = {
+  /** Whether the school can take payments; `null` while it is being checked. */
+  connected: boolean | null;
+  onRecheck: () => void;
+};
+
 function PriceSection({
   data,
   patch,
   freeHint,
   disabled,
+  payments,
+  error,
 }: {
   data: WizardData;
   patch: (patch: Partial<WizardData>) => void;
   freeHint?: ReactNode;
   disabled: boolean;
+  payments: PaymentsCtx;
+  error?: string;
 }) {
   const paid = data.price === "paid";
+  const title = offerTitleOr(data) || "your offer";
   return (
     <section className="flex flex-col gap-3 border-t border-border pt-5">
       <h2 className="text-base font-semibold">Price</h2>
@@ -433,14 +445,46 @@ function PriceSection({
           { value: "paid", label: "Paid" },
         ]}
       />
-      {paid ? (
-        <Note tone="info" icon={<CreditCard aria-hidden className="size-4" />}>
-          <b>Set the price once you&apos;re live.</b> Connect Stripe or Razorpay
-          from your dashboard, then add a {paidNoteKind(data.offer)}. Until
-          then, {offerTitleOr(data) || "your offer"} stays hidden from your site.
-        </Note>
-      ) : (
+      {!paid ? (
         freeHint
+      ) : payments.connected === null ? (
+        <Hint className="flex items-center gap-2">
+          <Spinner /> Checking your payment settings…
+        </Hint>
+      ) : payments.connected ? (
+        <FieldBlock
+          label="One-time price"
+          htmlFor="offer-price"
+          error={error}
+          hint={`Learners pay once to get ${title}. It goes live with your school.`}
+        >
+          <MoneyInput
+            id="offer-price"
+            symbol={getCurrencySymbol(data.currency)}
+            currency={data.currency}
+            value={data.amount}
+            onChange={(amount) => !disabled && patch({ amount })}
+            placeholder="Price"
+          />
+        </FieldBlock>
+      ) : (
+        <Note tone="info" icon={<CreditCard aria-hidden className="size-4" />}>
+          <b>Connect payments to set a price.</b> Add your Stripe or Razorpay keys
+          in a new tab, then come back to set the price here. If you continue
+          without them, {title} is saved but stays hidden from your site until you
+          add a {paidNoteKind(data.offer)} from your dashboard.
+          <span className="mt-2.5 flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" asChild>
+              <a href={PAYMENT_SETTINGS_PATH} target="_blank" rel="noreferrer">
+                Connect payments
+                <ExternalLink aria-hidden className="size-3.5" />
+              </a>
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={payments.onRecheck}>
+              I&apos;ve connected them
+            </Button>
+          </span>
+        </Note>
       )}
     </section>
   );
@@ -546,14 +590,22 @@ export function BuildStep({
   onUpload,
   onSelectImage,
   onRemoveUpload,
+  paymentsConnected,
+  onRecheckPayments,
 }: {
   ctx: StepCtx;
   schoolId: string | null;
   onUpload: (slot: UploadSlot, files: File[]) => void;
   onSelectImage: (slot: "cover" | "logo", file: UploadedFile) => void;
   onRemoveUpload: (slot: UploadSlot, id?: string) => void;
+  paymentsConnected: boolean | null;
+  onRecheckPayments: () => void;
 }) {
   const { data, patch, errors, disabled } = ctx;
+  const payments: PaymentsCtx = {
+    connected: paymentsConnected,
+    onRecheck: onRecheckPayments,
+  };
   const copy = buildCopy(data.offer);
   const course = data.course;
   const community = data.community;
@@ -706,6 +758,8 @@ export function BuildStep({
             data={data}
             patch={patch}
             disabled={disabled}
+            payments={payments}
+            error={errors.price}
             freeHint={<Hint>Anyone can enrol after signing up with their email.</Hint>}
           />
         </>
@@ -784,7 +838,13 @@ export function BuildStep({
               </FieldBlock>
             ) : null}
           </section>
-          <PriceSection data={data} patch={patch} disabled={disabled} />
+          <PriceSection
+            data={data}
+            patch={patch}
+            disabled={disabled}
+            payments={payments}
+            error={errors.price}
+          />
           <section className="flex flex-col gap-3 border-t border-border pt-5">
             <FieldBlock
               label="Welcome message"
@@ -875,6 +935,8 @@ export function BuildStep({
             data={data}
             patch={patch}
             disabled={disabled}
+            payments={payments}
+            error={errors.price}
             freeHint={
               <Note tone="info" icon={<Mail aria-hidden className="size-4" />}>
                 <b>A good lead magnet.</b> People sign up with their email to get it, so
@@ -1320,9 +1382,9 @@ export function LiveStep({
         <FieldBlock
           label={shareLabel(data.offer)}
           hint={
-            isPaidOffer(data)
-              ? `This link works once ${offerTitleOr(data)} has a price.`
-              : undefined
+            offerIsLive(data)
+              ? undefined
+              : `This link works once ${offerTitleOr(data)} has a price.`
           }
         >
           <CopyRow

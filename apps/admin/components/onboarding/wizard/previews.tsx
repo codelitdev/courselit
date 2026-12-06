@@ -26,6 +26,7 @@ import { PreviewBrowser } from "@/components/ui/codelit/onboarding-shell";
 import {
   isPaidOffer,
   offerDescription,
+  offerPriceLabel,
   offerSharePath,
   offerTitle,
   type WizardData,
@@ -220,7 +221,7 @@ function HomeBody({ data, schoolName: name }: { data: WizardData; schoolName: st
               <div className="flex items-start justify-between gap-2">
                 <Header4 theme={theme}>{title}</Header4>
                 <Badge variant="secondary" theme={theme}>
-                  {isPaidOffer(data) ? t("priceLater") : t("free")}
+                  {isPaidOffer(data) ? (offerPriceLabel(data) ?? t("priceLater")) : t("free")}
                 </Badge>
               </div>
             </PageCardContent>
@@ -339,7 +340,7 @@ function ProductBody({ data, schoolName: name }: { data: WizardData; schoolName:
         <PageCard theme={theme} className="h-fit">
           <PageCardContent theme={theme} className="flex flex-col gap-3">
             <Header3 theme={theme}>
-              {paid ? t("priceLater") : t("free")}
+              {paid ? (offerPriceLabel(data) ?? t("priceLater")) : t("free")}
             </Header3>
             <Button theme={theme}>{siteBuyCta(data, t)}</Button>
             {data.offer === "community" && data.community.join === "request" ? (

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useAdminShellContext } from "@/components/layout/admin-shell-context";
 import { CourseLitLogo } from "@/components/layout/courselit-logo";
 import { CourseLitLoading } from "@/components/loading";
+import { rateLimitErrorMessage } from "@/lib/rate-limit";
 import { Button } from "@/components/ui/codelit/button";
 import { OnboardingResumeDialog } from "@/components/ui/codelit/onboarding-resume-dialog";
 import {
@@ -34,8 +35,10 @@ import {
   assertAcceptedFile,
   type BillingCatalog,
   checkSubdomain,
+  createPreviewGrant,
   createSchool,
   fetchBillingCatalog,
+  fetchPaymentsConnected,
   getOnboarding,
   isHostedCatalog,
   newUploadingFile,
@@ -55,11 +58,12 @@ import {
   emptyWizardData,
   type FieldErrors,
   hasUploadsInFlight,
+  isHiddenPaidOffer,
   isPaidOffer,
   isValidSubdomain,
+  learnerLink,
   nextStep,
   type OfferKind,
-  offerSharePath,
   offerTitleOr,
   parseDraft,
   previousStep,
@@ -73,6 +77,7 @@ import {
   stepperIndex,
   toServerStep,
   type UploadedFile,
+  validateBuild,
   validateStep,
   type WizardData,
   type WizardStep,
@@ -84,6 +89,8 @@ import {
   WirePreview,
 } from "./previews";
 import { markResumePrompted, shouldOfferResume } from "./session";
+import { coursePreviewPath } from "@/lib/product-publishing";
+import { storefrontUrl } from "@/lib/storefront-url";
 import { setObservedSchool } from "@/components/browser-observability";
 import {
   AboutStep,
@@ -122,6 +129,11 @@ type SaveState = "saved" | "saving";
 
 function uid(): string {
   return `f_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
+}
+
+/** A rate-limited school creation says why and how long to wait (#1017). */
+function createSchoolErrorText(error: unknown, fallback: string): string {
+  return (error instanceof ApiError && rateLimitErrorMessage(error)) || fallback;
 }
 
 function errorText(error: unknown, fallback: string): string {
@@ -201,6 +213,9 @@ export function SetupWizard({
   const [prevOpen, setPrevOpen] = useState(false);
   const [showResume, setShowResume] = useState(false);
   const [resumeStep, setResumeStep] = useState<WizardStep>("offer");
+  /** Whether the school can take payments; `null` until checked. */
+  const [paymentsConnected, setPaymentsConnected] = useState<boolean | null>(null);
+  const [openingPreview, setOpeningPreview] = useState(false);
 
   const dataRef = useRef(data);
   dataRef.current = data;
@@ -331,6 +346,8 @@ export function SetupWizard({
           origin: existing.storefrontOrigin ?? null,
         };
         const restored = parseDraft(onboarding.draft, localeDefaults);
+        // Prices are in the school's currency, whatever the draft remembers.
+        if (existing.currency) restored.currency = existing.currency;
         restored.school = info.name;
         restored.subdomain = info.subdomain || restored.subdomain;
         restored.subdomainTouched = true;
@@ -419,6 +436,31 @@ export function SetupWizard({
       clearTimeout(timer);
     };
   }, [data.subdomain, step, creating, school]);
+
+  // ------------------------------------------------------- payments connected
+  const recheckPayments = useCallback(async (): Promise<boolean | null> => {
+    const current = schoolRef.current;
+    if (!current) return null;
+    try {
+      const connected = await fetchPaymentsConnected(current.id);
+      setPaymentsConnected(connected);
+      return connected;
+    } catch {
+      setPaymentsConnected((value) => value ?? false);
+      return null;
+    }
+  }, []);
+
+  // The price is asked for on the offer form once payments are connected. The
+  // creator may connect them in another tab, so look again when they return.
+  const pricingVisible = step === "build" && data.price === "paid";
+  useEffect(() => {
+    if (!pricingVisible || !school) return;
+    void recheckPayments();
+    const onFocus = () => void recheckPayments();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [pricingVisible, school, recheckPayments]);
 
   // ----------------------------------------------------------------- derived
   // The previews fill in "Your school" in the site's own language.
@@ -630,7 +672,10 @@ export function SetupWizard({
         rows("done", "done", "fail");
       }
       setCreateError(
-        errorText(error, "We couldn't create your school. Please try again."),
+        createSchoolErrorText(
+          error,
+          errorText(error, "We couldn't create your school. Please try again."),
+        ),
       );
     }
   }, []);
@@ -661,10 +706,16 @@ export function SetupWizard({
           const state = dataRef.current;
           if (key === "site") {
             await applyBranding(current.id, state, current.name);
-          } else if (key === "community") {
-            if (state.offer === "community") await publishOffer(current.id, state);
-          } else if (key === "offer") {
-            await publishOffer(current.id, state);
+          } else if (
+            (key === "community" && state.offer === "community") ||
+            key === "offer"
+          ) {
+            const published = await publishOffer(current.id, state);
+            setData((value) => ({ ...value, refs: { ...value.refs, published } }));
+            dataRef.current = {
+              ...dataRef.current,
+              refs: { ...dataRef.current.refs, published },
+            };
           }
           setLiveRows((rows) => ({ ...rows, [key]: "done" }));
         } catch {
@@ -743,8 +794,12 @@ export function SetupWizard({
   // ----------------------------------------------------------------- actions
   const validate = useCallback(
     (target: WizardStep) =>
-      validateStep(target, dataRef.current, { name: accountName, availability }),
-    [accountName, availability],
+      validateStep(target, dataRef.current, {
+        name: accountName,
+        availability,
+        paymentsConnected,
+      }),
+    [accountName, availability, paymentsConnected],
   );
 
   async function run(action: () => Promise<void>) {
@@ -791,13 +846,30 @@ export function SetupWizard({
         void run(async () => {
           const current = schoolRef.current;
           if (!current) return;
-          const refs = await saveOffer(current.id, dataRef.current, (partial) => {
-            setData((state) => ({ ...state, refs: { ...state.refs, ...partial } }));
-            dataRef.current = {
-              ...dataRef.current,
-              refs: { ...dataRef.current.refs, ...partial },
-            };
-          });
+          // Payments may have been connected or removed since the form loaded.
+          const connected = isPaidOffer(dataRef.current)
+            ? ((await recheckPayments()) ?? paymentsConnected)
+            : paymentsConnected;
+          if (connected === true) {
+            // Payments were just connected: the price is needed before saving.
+            const priceErrors = validateBuild(dataRef.current, { paymentsConnected: true });
+            if (priceErrors.price) {
+              setErrors(priceErrors);
+              return;
+            }
+          }
+          const refs = await saveOffer(
+            current.id,
+            dataRef.current,
+            (partial) => {
+              setData((state) => ({ ...state, refs: { ...state.refs, ...partial } }));
+              dataRef.current = {
+                ...dataRef.current,
+                refs: { ...dataRef.current.refs, ...partial },
+              };
+            },
+            { paymentsConnected: connected === true },
+          );
           setData((state) => ({ ...state, refs }));
           dataRef.current = { ...dataRef.current, refs };
           toast.success(
@@ -963,13 +1035,15 @@ export function SetupWizard({
       community: {
         name: "Community",
         desc:
-          data.offer === "community"
-            ? "Your community and its join page"
-            : "Ready for when you switch it on",
+          data.offer !== "community"
+            ? "Ready for when you switch it on"
+            : isHiddenPaidOffer(data)
+              ? "Saved, hidden until you add a price"
+              : "Your community and its join page",
       },
       offer: {
         name: offerTitleOr(data) || "Your offer",
-        desc: isPaidOffer(data)
+        desc: isHiddenPaidOffer(data)
           ? "Saved, hidden until you add a price"
           : "Its sales page",
       },
@@ -986,8 +1060,8 @@ export function SetupWizard({
       desc: !data.offer
         ? "Add one any time from your dashboard"
         : offerTitleOr(data) +
-          (isPaidOffer(data) ? ", hidden until you add a price" : ""),
-      state: (!data.offer || isPaidOffer(data) ? "later" : "done") as RowState,
+          (isHiddenPaidOffer(data) ? ", hidden until you add a price" : ""),
+      state: (!data.offer || isHiddenPaidOffer(data) ? "later" : "done") as RowState,
     },
   ];
 
@@ -1018,7 +1092,7 @@ export function SetupWizard({
     previewBody = <WirePreview data={data} fullUrl={host} />;
   } else if (step === "build") {
     previewTitle = "Live preview";
-    if (isPaidOffer(data))
+    if (isPaidOffer(data) && paymentsConnected === false)
       previewBadge = <StatusBadge tone="wait">Hidden until it has a price</StatusBadge>;
     previewBody = <ProductPreview data={data} schoolName={previewSchoolName} fullUrl={host} />;
   } else {
@@ -1192,6 +1266,8 @@ export function SetupWizard({
             onUpload={startUpload}
             onSelectImage={selectImage}
             onRemoveUpload={removeUpload}
+            paymentsConnected={paymentsConnected}
+            onRecheckPayments={() => void recheckPayments()}
           />
         );
       case "brand":
@@ -1239,9 +1315,34 @@ export function SetupWizard({
     }
   })();
 
-  const learnerUrl = data.offer
-    ? `${siteUrl.replace(/\/$/, "")}${offerSharePath(data)}`
-    : siteUrl;
+  // "See it as a learner": the live page once the offer is published, an owner
+  // preview of a course that isn't, and no button for anything else.
+  const learner = learnerLink(data);
+  const learnerUrl =
+    learner?.kind === "site"
+      ? siteUrl
+      : learner?.kind === "live"
+        ? `${siteUrl.replace(/\/$/, "")}${learner.path}`
+        : null;
+
+  async function openLearnerPreview() {
+    const current = schoolRef.current;
+    if (!current || learner?.kind !== "preview" || openingPreview) return;
+    setOpeningPreview(true);
+    try {
+      const grant = await createPreviewGrant(current.id, learner.productId);
+      const url = storefrontUrl(
+        coursePreviewPath({ id: learner.productId, slug: learner.slug }, grant.token),
+        current.origin ?? siteUrl,
+      );
+      if (url) window.open(url, "_blank", "noopener,noreferrer");
+      else toast.error("This school has no public address to preview on yet.");
+    } catch (error) {
+      toast.error(errorText(error, "We couldn't open the preview. Please try again."));
+    } finally {
+      setOpeningPreview(false);
+    }
+  }
 
   return (
     <>
@@ -1283,11 +1384,23 @@ export function SetupWizard({
               ) : null}
               {isLast ? (
                 <>
-                  <Button type="button" variant="outline" asChild>
-                    <a href={learnerUrl} target="_blank" rel="noreferrer">
+                  {learnerUrl ? (
+                    <Button type="button" variant="outline" asChild>
+                      <a href={learnerUrl} target="_blank" rel="noreferrer">
+                        See it as a learner
+                      </a>
+                    </Button>
+                  ) : learner?.kind === "preview" ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={openingPreview}
+                      onClick={() => void openLearnerPreview()}
+                    >
+                      {openingPreview ? <Spinner /> : null}
                       See it as a learner
-                    </a>
-                  </Button>
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     className="max-md:order-3 max-md:flex-[1_1_100%]"

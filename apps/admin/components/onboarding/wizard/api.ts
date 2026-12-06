@@ -3,18 +3,27 @@
 import type { MediaRef } from "@courselit/api-contract";
 import type { CourseLitPlanLimits } from "@courselit/api-contract/courselit-plans";
 import { COURSELIT_PERMISSIONS } from "@courselit/api-contract/team-permissions";
-import { defaultContentName } from "@courselit/learner-i18n";
+import { createLearnerTranslator, defaultContentName } from "@courselit/learner-i18n";
+import {
+  hasConfiguredPaymentProvider,
+  type PaymentSettings,
+} from "@/components/products/payment-plan-dialog";
 import {
   type MediaUploadPurpose,
   uploadCourseLitMedia,
 } from "@/lib/course-media-uploader";
+import { retryAfterSeconds } from "@/lib/rate-limit";
 import {
   type BillingInterval,
+  type DesiredPlan,
+  desiredPlan,
   isPaidOffer,
   type LessonKind,
   type OfferRefs,
+  offerPublishable,
   offerTitle,
   type PlanId,
+  planAction,
   type ServerStep,
   type UploadedFile,
   uploadedToMediaRef,
@@ -24,11 +33,22 @@ import {
 export class ApiError extends Error {
   status: number;
   reason: string | null;
-  constructor(message: string, status: number, reason: string | null = null) {
+  /** For a 429: how long to wait before trying again, in seconds. */
+  retryAfterSeconds: number | null;
+  /** For a 429: the limit that was reached, when the API names it. */
+  limit: number | null;
+  constructor(
+    message: string,
+    status: number,
+    reason: string | null = null,
+    retry: { retryAfterSeconds?: number | null; limit?: number | null } = {},
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.reason = reason;
+    this.retryAfterSeconds = retry.retryAfterSeconds ?? null;
+    this.limit = retry.limit ?? null;
   }
 }
 
@@ -55,12 +75,16 @@ export async function request<T>(
   if (!response.ok) {
     const data = (await response.json().catch(() => null)) as {
       message?: string;
-      details?: { reason?: string };
+      details?: { reason?: string; retryAfterSeconds?: unknown; limit?: unknown };
     } | null;
     throw new ApiError(
       data?.message ?? "Something went wrong. Please try again.",
       response.status,
       data?.details?.reason ?? null,
+      {
+        retryAfterSeconds: retryAfterSeconds(response, data),
+        limit: typeof data?.details?.limit === "number" ? data.details.limit : null,
+      },
     );
   }
   if (response.status === 204) return undefined as T;
@@ -241,6 +265,24 @@ export type CommunitySummary = {
 export const getCommunity = (schoolId: string) =>
   request<CommunitySummary>("/api/v1/community", { schoolId });
 
+/** A short-lived owner preview of a draft course (as the product screen opens). */
+export const createPreviewGrant = (schoolId: string, productId: string) =>
+  request<{ token: string; expiresAt: string }>(
+    `/api/v1/products/${encodeURIComponent(productId)}/preview`,
+    { method: "POST", schoolId, body: { ttlSeconds: 900 } },
+  );
+
+/** Whether the school can take payments: a provider with its keys saved. */
+export async function fetchPaymentsConnected(schoolId: string): Promise<boolean> {
+  const settings = await request<PaymentSettings>("/api/v1/school/payment-settings", {
+    schoolId,
+  });
+  return hasConfiguredPaymentProvider(settings);
+}
+
+/** Where the creator connects Stripe or Razorpay. */
+export const PAYMENT_SETTINGS_PATH = "/settings/payment";
+
 // ------------------------------------------------------------------- uploads
 
 export type UploadTarget = {
@@ -368,22 +410,97 @@ async function ensureFreePlan(
   emit({ ...refs });
 }
 
-/** Drops a free plan the creator no longer wants once they switch to Paid. */
-async function dropFreePlan(
+/** The one-time plan of a paid offer, named in the school's language. */
+export function paidPlanBody(
+  locale: string,
+  price: { amount: number; amountMinor: number },
+) {
+  return {
+    name: createLearnerTranslator(locale).t("account.purchases.planKinds.oneTime"),
+    description: "",
+    type: "onetime",
+    kind: "one_time",
+    oneTimeAmount: price.amount,
+    amountMinor: price.amountMinor,
+  } as const;
+}
+
+function planPath(scope: "product" | "community", planId: string): string {
+  return scope === "product"
+    ? `/api/v1/plans/${encodeURIComponent(planId)}`
+    : `/api/v1/community-plans/${encodeURIComponent(planId)}`;
+}
+
+function clearPlanRefs(refs: OfferRefs) {
+  refs.planId = undefined;
+  refs.planKind = undefined;
+  refs.planAmountMinor = undefined;
+  refs.planCurrency = undefined;
+}
+
+/**
+ * Brings the offer's plan in line with the Price section: a free plan, a
+ * one-time paid plan at the typed price (only once payments are connected),
+ * or no plan, which keeps a paid offer hidden until it has a price.
+ */
+async function syncPlan(
   schoolId: string,
-  scope: "product" | "community",
+  scope: { kind: "product" | "community"; id: string },
+  locale: string,
+  desired: DesiredPlan,
   refs: OfferRefs,
   emit: (refs: OfferRefs) => void,
 ) {
-  if (!refs.planId) return;
-  await request(
-    scope === "product"
-      ? `/api/v1/plans/${encodeURIComponent(refs.planId)}/archive`
-      : `/api/v1/community-plans/${encodeURIComponent(refs.planId)}/archive`,
-    { method: "POST", schoolId, body: {} },
-  ).catch(() => undefined);
-  refs.planId = undefined;
-  emit({ ...refs });
+  const action = planAction(refs, desired);
+  if (action === "keep") return;
+  if (action === "update" && refs.planId && desired.kind === "paid") {
+    const { amount, amountMinor } = desired;
+    await request(planPath(scope.kind, refs.planId), {
+      method: "PATCH",
+      schoolId,
+      body: { kind: "one_time", type: "onetime", oneTimeAmount: amount, amountMinor },
+    });
+    refs.planAmountMinor = amountMinor;
+    refs.planCurrency = desired.currency;
+    emit({ ...refs });
+    return;
+  }
+  if ((action === "archive" || action === "replace") && refs.planId) {
+    await request(`${planPath(scope.kind, refs.planId)}/archive`, {
+      method: "POST",
+      schoolId,
+      body: {},
+    }).catch(() => undefined);
+    clearPlanRefs(refs);
+    emit({ ...refs });
+  }
+  if (desired.kind === "free") {
+    await ensureFreePlan(schoolId, scope, locale, refs, emit);
+    refs.planKind = "free";
+    emit({ ...refs });
+  } else if (desired.kind === "paid") {
+    const base =
+      scope.kind === "product"
+        ? `/api/v1/products/${encodeURIComponent(scope.id)}/plans`
+        : `/api/v1/communities/${encodeURIComponent(scope.id)}/plans`;
+    const plan = await request<Plan>(base, {
+      method: "POST",
+      schoolId,
+      body: paidPlanBody(locale, desired),
+    });
+    if (!plan.isDefault) {
+      await request(`${planPath(scope.kind, plan.id)}/default`, {
+        method: "POST",
+        schoolId,
+        body: {},
+      });
+    }
+    refs.planId = plan.id;
+    refs.planKind = "paid";
+    refs.planAmountMinor = desired.amountMinor;
+    refs.planCurrency = desired.currency;
+    emit({ ...refs });
+  }
 }
 
 async function ensureSection(
@@ -529,7 +646,8 @@ async function saveDownloadFiles(
 /**
  * Creates or updates the first offer through the existing REST operations.
  * Re-running it updates what it created before, so Retry and re-saving are safe.
- * A Paid offer is saved as a hidden draft: no plan, not published.
+ * A Paid offer gets a one-time plan at its price once payments are connected;
+ * without payments it is saved as a hidden draft: no plan, not published.
  * Returns the refs; `emit` receives them after each created object so a partial
  * failure never loses an id.
  */
@@ -537,12 +655,14 @@ export async function saveOffer(
   schoolId: string,
   data: WizardData,
   emit: (refs: OfferRefs) => void,
+  options: { paymentsConnected: boolean } = { paymentsConnected: false },
 ): Promise<OfferRefs> {
   const refs: OfferRefs = {
     ...data.refs,
     fileLessons: { ...(data.refs.fileLessons ?? {}) },
   };
   const paid = isPaidOffer(data);
+  const desired = desiredPlan(data, options.paymentsConnected);
 
   if (data.offer === "community") {
     const community = await getCommunity(schoolId);
@@ -560,15 +680,14 @@ export async function saveOffer(
       },
     });
     emit({ ...refs });
-    if (paid) await dropFreePlan(schoolId, "community", refs, emit);
-    else
-      await ensureFreePlan(
-        schoolId,
-        { kind: "community", id: community.id },
-        data.locale,
-        refs,
-        emit,
-      );
+    await syncPlan(
+      schoolId,
+      { kind: "community", id: community.id },
+      data.locale,
+      desired,
+      refs,
+      emit,
+    );
     return refs;
   }
 
@@ -615,23 +734,26 @@ export async function saveOffer(
       await saveCourseLesson(schoolId, productId, data, refs, emit);
     else await saveDownloadFiles(schoolId, productId, data, refs, emit);
 
-    if (paid) await dropFreePlan(schoolId, "product", refs, emit);
-    else
-      await ensureFreePlan(
-        schoolId,
-        { kind: "product", id: productId },
-        data.locale,
-        refs,
-        emit,
-      );
+    await syncPlan(
+      schoolId,
+      { kind: "product", id: productId },
+      data.locale,
+      desired,
+      refs,
+      emit,
+    );
     return refs;
   }
   return refs;
 }
 
-/** "Going live": a free offer is published, a Paid one stays a hidden draft. */
-export async function publishOffer(schoolId: string, data: WizardData): Promise<void> {
-  if (!data.offer || isPaidOffer(data)) return;
+/**
+ * "Going live": a free offer, or a paid one with its price, is published; a
+ * paid offer without a price stays a hidden draft. Returns whether it was
+ * published.
+ */
+export async function publishOffer(schoolId: string, data: WizardData): Promise<boolean> {
+  if (!data.offer || !offerPublishable(data)) return false;
   if (data.offer === "community" && data.refs.communityId) {
     await request(`/api/v1/communities/${encodeURIComponent(data.refs.communityId)}`, {
       method: "PATCH",
@@ -659,7 +781,10 @@ export async function publishOffer(schoolId: string, data: WizardData): Promise<
       schoolId,
       body: { status: "published", privacy: "public" },
     });
+  } else {
+    return false;
   }
+  return true;
 }
 
 export async function applyBranding(
@@ -692,8 +817,13 @@ export async function adoptProduct(
     lessonType: undefined,
     fileLessons: {},
     planId: undefined,
+    planKind: undefined,
+    planAmountMinor: undefined,
+    planCurrency: undefined,
   };
   emit({ ...next });
   await ensureFreePlan(schoolId, { kind: "product", id: product.id }, locale, next, emit);
+  next.planKind = "free";
+  emit({ ...next });
   return next;
 }
