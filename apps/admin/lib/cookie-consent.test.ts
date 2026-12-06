@@ -5,6 +5,7 @@ import {
   bannerCategories,
   bannerServices,
   cookieBannerPatch,
+  defaultBannerText,
   draftFromSettings,
   isValidPolicyUrl,
 } from "./cookie-consent";
@@ -64,6 +65,15 @@ describe("banner categories and services", () => {
 });
 
 describe("the banner form", () => {
+  it("shows the default text in the site's language as placeholders", () => {
+    expect(defaultBannerText("es").title).toBe("Usamos cookies");
+    expect(defaultBannerText("de").categories.analytics).not.toBe(
+      defaultBannerText("en").categories.analytics,
+    );
+    expect(defaultBannerText(undefined)).toEqual(defaultBannerText("en"));
+    expect(defaultBannerText("en").title).toBe("We use cookies");
+  });
+
   it("sends only what changed, with blank text restoring the default", () => {
     const saved = draftFromSettings(settings);
     expect(cookieBannerPatch(saved, saved)).toBeNull();

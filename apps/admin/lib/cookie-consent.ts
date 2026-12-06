@@ -6,7 +6,7 @@ import type {
   OptionalCookieCategory,
   UpdateCookieConsentSettingsBody,
 } from "@courselit/api-contract";
-import { defaultPageBuilderLabels } from "@frontlit/page-builder/components";
+import { getLearnerMessages } from "@courselit/learner-i18n";
 import {
   categoriesInUse,
   servicesByCategory,
@@ -21,18 +21,27 @@ export const CATEGORY_LABELS: Record<CookieCategory, string> = {
 
 const OPTIONAL: OptionalCookieCategory[] = ["preferences", "analytics", "marketing"];
 
-/** English defaults the banner shows when a field is left empty, from the
- * shared consent package. They are placeholders here; the storefront shows
- * them in the site's language. */
-export const DEFAULT_BANNER_TEXT = {
-  title: defaultPageBuilderLabels.cookieBannerTitle,
-  description: defaultPageBuilderLabels.cookieBannerDescription,
-  categories: {
-    preferences: defaultPageBuilderLabels.categoryPreferencesDescription,
-    analytics: defaultPageBuilderLabels.categoryAnalyticsDescription,
-    marketing: defaultPageBuilderLabels.categoryMarketingDescription,
-  } satisfies Record<OptionalCookieCategory, string>,
+export type DefaultBannerText = {
+  title: string;
+  description: string;
+  categories: Record<OptionalCookieCategory, string>;
 };
+
+/** The text the banner shows when a field is left empty, in the site's
+ * language (any value; unknown ones mean English), from the same messages
+ * the storefront uses. The form shows it as placeholders. */
+export function defaultBannerText(locale: unknown): DefaultBannerText {
+  const { pageBuilder } = getLearnerMessages(locale).editor;
+  return {
+    title: pageBuilder.cookieBannerTitle,
+    description: pageBuilder.cookieBannerDescription,
+    categories: {
+      preferences: pageBuilder.categoryPreferencesDescription,
+      analytics: pageBuilder.categoryAnalyticsDescription,
+      marketing: pageBuilder.categoryMarketingDescription,
+    },
+  };
+}
 
 /**
  * The categories the banner lists for these snippets: the same rules the API

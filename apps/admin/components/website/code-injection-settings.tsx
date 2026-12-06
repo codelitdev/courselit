@@ -42,7 +42,7 @@ import {
   CATEGORY_LABELS,
   type CookieBannerDraft,
   cookieBannerPatch,
-  DEFAULT_BANNER_TEXT,
+  defaultBannerText,
   draftFromSettings,
   isValidPolicyUrl,
 } from "@/lib/cookie-consent";
@@ -260,6 +260,7 @@ function SnippetDialog({
 
 export function CodeInjectionSettings() {
   const [schoolId, setSchoolId] = useState<string | null>(null);
+  const [locale, setLocale] = useState<string | undefined>();
   const [snippets, setSnippets] = useState<CodeSnippet[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [banner, setBanner] = useState<CookieBannerDraft>(EMPTY_BANNER);
@@ -281,15 +282,22 @@ export function CodeInjectionSettings() {
   const listed = bannerCategories(snippets);
   const services = bannerServices(snippets);
   const canAdd = canAddSnippet(snippets);
+  const defaults = defaultBannerText(locale);
 
   useEffect(() => {
     let active = true;
     void fetch("/api/v1/schools", { credentials: "include", cache: "no-store" })
       .then((response) => (response.ok ? response.json() : { items: [] }))
-      .then((body: { items?: Array<{ id: string; selected?: boolean }> }) => {
-        const selected = body.items?.find((item) => item.selected) ?? body.items?.[0];
-        if (active && selected) setSchoolId(selected.id);
-      })
+      .then(
+        (body: {
+          items?: Array<{ id: string; selected?: boolean; locale?: string }>;
+        }) => {
+          const selected = body.items?.find((item) => item.selected) ?? body.items?.[0];
+          if (!active || !selected) return;
+          setSchoolId(selected.id);
+          setLocale(selected.locale);
+        },
+      )
       .catch(() => {});
     return () => {
       active = false;
@@ -567,7 +575,7 @@ export function CodeInjectionSettings() {
           <Input
             id="cookie-banner-title"
             value={banner.title}
-            placeholder={DEFAULT_BANNER_TEXT.title}
+            placeholder={defaults.title}
             maxLength={200}
             onChange={(event) => setBanner({ ...banner, title: event.target.value })}
           />
@@ -578,7 +586,7 @@ export function CodeInjectionSettings() {
             id="cookie-banner-description"
             rows={3}
             value={banner.description}
-            placeholder={DEFAULT_BANNER_TEXT.description}
+            placeholder={defaults.description}
             maxLength={2000}
             onChange={(event) =>
               setBanner({ ...banner, description: event.target.value })
@@ -629,7 +637,7 @@ export function CodeInjectionSettings() {
                   id={`cookie-category-${id}-description`}
                   rows={2}
                   value={banner.categories[id].description}
-                  placeholder={DEFAULT_BANNER_TEXT.categories[id]}
+                  placeholder={defaults.categories[id]}
                   maxLength={1000}
                   onChange={(event) => setCategoryDescription(id, event.target.value)}
                 />
