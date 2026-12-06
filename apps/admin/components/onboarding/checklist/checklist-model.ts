@@ -19,7 +19,13 @@ export type SchoolOnboardingState = {
   checklistHidden: boolean;
   resumePromptHidden: boolean;
   checklist: ChecklistEntry[];
-  billing: { required: boolean; entitled: boolean };
+  billing: {
+    required: boolean;
+    entitled: boolean;
+    paid?: boolean;
+    /** When the CourseLit trial ends; null when the school is not trialing. */
+    trialEndsAt?: string | null;
+  };
   updatedAt: string;
 };
 
@@ -162,4 +168,40 @@ export function pickHomePage(pages: readonly PageSummary[]): PageSummary | null 
 
 export function pageEditorHref(pageId: string, redirectTo: string): string {
   return `/pages/${encodeURIComponent(pageId)}/edit?redirectTo=${encodeURIComponent(redirectTo)}`;
+}
+
+/**
+ * The admin page each checklist item opens. `legal` and `home` open a website
+ * page in the editor, which needs the page list first, so they have none.
+ */
+export function checklistItemHref(key: ChecklistKey): string | null {
+  switch (key) {
+    case "pay":
+      return "/settings?tab=payment";
+    case "mail":
+      return "/marketing/settings";
+    case "domain":
+      return "/website/settings?tab=domain";
+    case "ai":
+      return "/settings?tab=ai-assistants";
+    case "learners":
+      return "/contacts";
+    case "welcome":
+      return "/marketing/sequences";
+    case "course":
+      return "/products/new";
+    case "team":
+      return "/settings?tab=team";
+    case "legal":
+    case "home":
+      return null;
+  }
+}
+
+export function checklistItem(key: ChecklistKey): ChecklistItemDefinition {
+  for (const group of CHECKLIST_GROUPS) {
+    const item = group.items.find((entry) => entry.key === key);
+    if (item) return item;
+  }
+  throw new Error(`unknown checklist item: ${key}`);
 }

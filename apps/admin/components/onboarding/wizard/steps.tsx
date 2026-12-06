@@ -50,6 +50,7 @@ import {
 } from "@/components/ui/codelit/select";
 import { Textarea } from "@/components/ui/codelit/textarea";
 import { cn } from "@/lib/utils";
+import { type PlanPickerCopy, planPricesAvailable } from "@/lib/plan-picker";
 import { type BillingCatalog, PAYMENT_SETTINGS_PATH } from "./api";
 import {
   buildCopy,
@@ -1096,6 +1097,7 @@ export function PlanStep({
   onChangePlan,
   summaryRows,
   mode,
+  copy,
 }: {
   ctx: StepCtx;
   catalog: BillingCatalog | null;
@@ -1108,8 +1110,11 @@ export function PlanStep({
   onChangePlan: () => void;
   summaryRows: Array<{ key: string; name: string; desc: ReactNode; state: RowState }>;
   mode: "form" | "checkout";
+  /** Onboarding or Billing-page wording (see `planPickerCopy`). */
+  copy: PlanPickerCopy;
 }) {
   const { data, patch } = ctx;
+  const pricesAvailable = planPricesAvailable(catalog);
   const selected = catalog?.offers.find(
     (offer) => offer.plan === data.plan.plan && offer.interval === data.plan.interval,
   );
@@ -1119,7 +1124,7 @@ export function PlanStep({
         <StepHeader
           eyebrow="Your CourseLit plan"
           title="Taking you to checkout"
-          sub={`Pay for your CourseLit plan on our secure checkout page. When you're back, ${schoolName} goes live.`}
+          sub={copy.checkoutSub}
         />
         <ul className="flex flex-col gap-2">
           <li className="flex items-center gap-3 rounded-[var(--radius)] border border-border bg-card px-3.5 py-3">
@@ -1191,10 +1196,10 @@ export function PlanStep({
       ) : null}
       <StepHeader
         eyebrow="Your CourseLit plan"
-        title="Pick a plan to go live"
-        sub={`${schoolName} is ready. Start a plan to put it online for learners.`}
+        title={copy.title}
+        sub={copy.sub}
       />
-      <ProgressList rows={summaryRows} />
+      {copy.showSetupSummary ? <ProgressList rows={summaryRows} /> : null}
       <section className="flex flex-col gap-3 border-t border-border pt-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">Choose a plan</h2>
@@ -1224,7 +1229,6 @@ export function PlanStep({
                 checked={data.plan.plan === plan}
                 onChange={() => patch({ plan: { ...data.plan, plan } })}
                 title={plan === "pro" ? "Pro" : "Business"}
-                desc={offer ? undefined : "Price unavailable"}
               >
                 {offer ? (
                   <>
@@ -1266,11 +1270,17 @@ export function PlanStep({
           >
             {checkoutError}
           </Note>
+        ) : !pricesAvailable ? (
+          <Note
+            tone="warn"
+            role="status"
+            icon={<CircleAlert aria-hidden className="size-4" />}
+          >
+            Plan prices can&apos;t be loaded right now, so checkout is paused. Please
+            try again later, or write to support@courselit.app.
+          </Note>
         ) : (
-          <Hint>
-            You&apos;ll pay on the CourseLit checkout page, then come straight back here
-            as your school goes live.
-          </Hint>
+          <Hint>{copy.hint}</Hint>
         )}
       </section>
     </>

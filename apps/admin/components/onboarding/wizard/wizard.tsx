@@ -40,7 +40,6 @@ import {
   fetchBillingCatalog,
   fetchPaymentsConnected,
   getOnboarding,
-  isHostedCatalog,
   newUploadingFile,
   patchOnboarding,
   publishOffer,
@@ -90,6 +89,15 @@ import {
 } from "./previews";
 import { markResumePrompted, shouldOfferResume } from "./session";
 import { coursePreviewPath } from "@/lib/product-publishing";
+import {
+  BILLING_PAGE_HREF,
+  isHostedDeployment,
+  type PlanPickerMode,
+  planPickerCopy,
+  planPricesAvailable,
+  resolveSetupEntry,
+  schoolAlreadyLive,
+} from "@/lib/plan-picker";
 import { storefrontUrl } from "@/lib/storefront-url";
 import { setObservedSchool } from "@/components/browser-observability";
 import {
@@ -119,6 +127,7 @@ export type WizardProps = {
 type SchoolInfo = {
   id: string;
   name: string;
+  status?: string;
   subdomain: string;
   host: string | null;
   origin: string | null;
@@ -200,6 +209,10 @@ export function SetupWizard({
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [failed, setFailed] = useState<{ retry: () => void } | null>(null);
   const [planMode, setPlanMode] = useState<"form" | "checkout">("form");
+  /** "manage": the plan picker of a school that is already live (#1007). */
+  const [pickerMode, setPickerMode] = useState<PlanPickerMode>("onboarding");
+  /** A live school's plan picker never saves setup progress. */
+  const manageRef = useRef(false);
   const [cancelled, setCancelled] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [goingLive, setGoingLive] = useState(false);
@@ -248,7 +261,13 @@ export function SetupWizard({
     () => buildFlow({ firstRun, hosted, hasOffer: data.offer !== null }),
     [firstRun, hosted, data.offer],
   );
-  const groups = useMemo(() => stepperGroups({ firstRun, hosted }), [firstRun, hosted]);
+  const groups = useMemo(
+    () =>
+      pickerMode === "manage"
+        ? [{ key: "plan" as const, label: "Plan", steps: ["plan" as WizardStep] }]
+        : stepperGroups({ firstRun, hosted }),
+    [firstRun, hosted, pickerMode],
+  );
 
   // ------------------------------------------------------------- persistence
   const persist = useCallback(
@@ -257,7 +276,7 @@ export function SetupWizard({
       extra?: { status?: "in_progress" | "complete" },
     ) => {
       const current = schoolRef.current;
-      if (!current) return;
+      if (!current || manageRef.current) return;
       setSaveState("saving");
       try {
         await patchOnboarding(current.id, {
@@ -278,7 +297,14 @@ export function SetupWizard({
 
   // Autosave the draft shortly after it changes.
   useEffect(() => {
-    if (booting || !schoolRef.current || !hydrated.current || creating || goingLive)
+    if (
+      booting ||
+      !schoolRef.current ||
+      !hydrated.current ||
+      creating ||
+      goingLive ||
+      manageRef.current
+    )
       return;
     setSaveState("saving");
     const timer = setTimeout(() => {
@@ -309,7 +335,7 @@ export function SetupWizard({
         const loaded = await fetchBillingCatalog();
         if (!active) return;
         setCatalog(loaded);
-        isHosted = isHostedCatalog(loaded);
+        isHosted = isHostedDeployment(loaded);
       } catch {
         isHosted = true;
       }
@@ -334,13 +360,33 @@ export function SetupWizard({
       try {
         const onboarding = await getOnboarding(existing.id);
         if (!active) return;
-        if (onboarding.status === "complete" && !checkoutReturn) {
+        // An unverified plan catalog looks self-hosted; the school knows better.
+        isHosted = isHostedDeployment(null, onboarding.billing.required);
+        setHosted(isHosted);
+        const entry = resolveSetupEntry({
+          isOwner: true,
+          billingRequired: onboarding.billing.required,
+          alreadyLive: schoolAlreadyLive({
+            onboardingStatus: onboarding.status,
+            onboardingStep: onboarding.step,
+            schoolStatus: existing.status,
+          }),
+          onboardingStatus: onboarding.status,
+          choosePlan: Boolean(choosePlan),
+          checkoutReturn,
+        });
+        if (entry.kind === "dashboard") {
           router.replace("/");
+          return;
+        }
+        if (entry.kind === "billing") {
+          router.replace(BILLING_PAGE_HREF);
           return;
         }
         const info: SchoolInfo = {
           id: existing.id,
           name: existing.name,
+          status: existing.status,
           subdomain: existing.subdomain ?? "",
           host: existing.storefrontHost ?? null,
           origin: existing.storefrontOrigin ?? null,
@@ -364,7 +410,13 @@ export function SetupWizard({
           hosted: isHosted,
           hasOffer: restored.offer !== null,
         });
-        if (checkoutReturn) {
+        if (entry.kind === "plan" && entry.mode === "manage") {
+          manageRef.current = true;
+          setPickerMode("manage");
+          setPlanMode("form");
+          setStep("plan");
+          stepRef.current = "plan";
+        } else if (entry.kind === "checkout-return") {
           if (paid) {
             setStep("plan");
             setPaidConfirmed(true);
@@ -375,7 +427,7 @@ export function SetupWizard({
           }
           setCancelled(true);
           setStep("plan");
-        } else if (choosePlan) {
+        } else if (entry.kind === "plan") {
           setPlanMode("form");
           setStep("plan");
         } else {
@@ -926,6 +978,10 @@ export function SetupWizard({
   }
 
   async function finishLater() {
+    if (manageRef.current) {
+      window.location.assign(BILLING_PAGE_HREF);
+      return;
+    }
     try {
       if (schoolRef.current) await persist();
     } catch {
@@ -1052,6 +1108,11 @@ export function SetupWizard({
   });
   const liveAllDone = liveRowViews.every((row) => row.state === "done");
 
+  const pickerCopy = planPickerCopy({
+    mode: pickerMode,
+    schoolName,
+    schoolStatus: school?.status,
+  });
   const planSummaryRows = [
     { key: "site", name: "Your site", desc: host, state: "done" as RowState },
     {
@@ -1099,18 +1160,23 @@ export function SetupWizard({
     previewTitle =
       step === "live"
         ? "Your site"
-        : step === "plan" || inGoingLive
-          ? "Ready to go live"
-          : "Live preview";
+        : step === "plan" && pickerMode !== "onboarding"
+          ? "Your site"
+          : step === "plan" || inGoingLive
+            ? "Ready to go live"
+            : "Live preview";
     if (step === "live") previewBadge = <StatusBadge tone="ok">Live</StatusBadge>;
-    else if (step === "plan")
-      previewBadge = <StatusBadge tone="wait">Not live yet</StatusBadge>;
+    else if (step === "plan" && pickerCopy.badge)
+      previewBadge = (
+        <StatusBadge tone={pickerCopy.badge.tone}>{pickerCopy.badge.label}</StatusBadge>
+      );
     previewBody = <HomePreview data={data} schoolName={previewSchoolName} fullUrl={host} />;
   }
 
   // Footer controls.
   const showFooter = !aiOpen && !inCheckout;
   const canBack =
+    pickerMode !== "manage" &&
     flow.indexOf(step) > 0 &&
     !inGoingLive &&
     !isLast &&
@@ -1144,6 +1210,7 @@ export function SetupWizard({
     nextBusy ||
     (inGoingLive && !liveFailed && !liveReady) ||
     (step === "offer" && !data.offer) ||
+    (step === "plan" && !planPricesAvailable(catalog)) ||
     ((step === "build" || step === "brand") && uploadsBusy) ||
     (step === "school" &&
       !inCreating &&
@@ -1297,6 +1364,7 @@ export function SetupWizard({
             }}
             summaryRows={planSummaryRows}
             mode={planMode}
+            copy={pickerCopy}
           />
         );
       case "live":
@@ -1355,8 +1423,9 @@ export function SetupWizard({
           skipped: group.key === "offer" && !data.offer && index < stepIndex,
         }))}
         current={stepIndex}
-        saveState={hasSchool ? saveState : undefined}
+        saveState={hasSchool && pickerMode !== "manage" ? saveState : undefined}
         onFinishLater={() => void finishLater()}
+        finishLaterLabel={pickerCopy.leaveLabel}
         scrollRef={formRef}
         footer={
           showFooter ? (

@@ -1,0 +1,137 @@
+/**
+ * The CourseLit plan picker is the setup wizard's plan step. It is reached
+ * during onboarding, and later from Billing and plan ("Choose a plan",
+ * `/onboarding/setup?plan=1`) by a school that may already be live (#1007).
+ */
+
+export const BILLING_PAGE_HREF = "/account/billing";
+
+/** School statuses that are offline until the owner picks a plan. */
+const OFFLINE_STATUSES = new Set(["pending_checkout", "imported"]);
+
+export type PlanPickerMode =
+  /** The plan step of an unfinished setup: "Pick a plan to go live". */
+  | "onboarding"
+  /** A school that already went live: pick or change the CourseLit plan only. */
+  | "manage";
+
+/**
+ * Whether the school already went live through setup. A finished setup, or
+ * one that reached the "You're live" step, counts, unless the school itself
+ * is still offline waiting for a plan.
+ */
+export function schoolAlreadyLive(input: {
+  onboardingStatus: "in_progress" | "complete";
+  onboardingStep: string;
+  schoolStatus?: string | null;
+}): boolean {
+  if (input.schoolStatus && OFFLINE_STATUSES.has(input.schoolStatus)) return false;
+  return input.onboardingStatus === "complete" || input.onboardingStep === "live";
+}
+
+export type SetupEntry =
+  /** Leave the wizard for the dashboard. */
+  | { kind: "dashboard" }
+  /** Back from a plan checkout started by a live school: show Billing and plan. */
+  | { kind: "billing" }
+  /** Open the plan step. */
+  | { kind: "plan"; mode: PlanPickerMode }
+  /** Back from the onboarding checkout: confirm the payment and go live. */
+  | { kind: "checkout-return" }
+  /** Continue the unfinished setup where it stopped. */
+  | { kind: "resume" };
+
+/**
+ * Where `/onboarding/setup` takes an existing school's visitor. The plan
+ * picker (`?plan=1`) stays open for a finished setup on a hosted deployment,
+ * so the Billing page's "Choose a plan" link works when loaded directly; it
+ * used to bounce every finished school to the dashboard.
+ */
+export function resolveSetupEntry(input: {
+  isOwner: boolean;
+  /** CourseLit plans are sold here (cloud billing). */
+  billingRequired: boolean;
+  alreadyLive: boolean;
+  onboardingStatus: "in_progress" | "complete";
+  choosePlan: boolean;
+  checkoutReturn: boolean;
+}): SetupEntry {
+  if (!input.isOwner) return { kind: "dashboard" };
+  if (input.alreadyLive) {
+    // Going live again would re-apply the setup draft over later edits.
+    if (input.checkoutReturn) return { kind: "billing" };
+    if (input.choosePlan && input.billingRequired) return { kind: "plan", mode: "manage" };
+    if (input.onboardingStatus === "complete") return { kind: "dashboard" };
+    return { kind: "resume" };
+  }
+  if (input.checkoutReturn) return { kind: "checkout-return" };
+  if (input.choosePlan && input.billingRequired) return { kind: "plan", mode: "onboarding" };
+  if (input.onboardingStatus === "complete") return { kind: "dashboard" };
+  return { kind: "resume" };
+}
+
+/**
+ * Whether CourseLit plans are sold on this deployment. A catalog that could
+ * not be verified looks like the self-hosted one (no revision, no checkout),
+ * so the school's own billing state settles it when it is known.
+ */
+export function isHostedDeployment(
+  catalog: { catalogRevision: number | null; checkoutAvailable: boolean } | null,
+  billingRequired?: boolean,
+): boolean {
+  if (billingRequired !== undefined) return billingRequired;
+  if (!catalog) return true;
+  return !(catalog.catalogRevision === null && catalog.checkoutAvailable === false);
+}
+
+/** Whether the plan prices are known and a checkout can start. */
+export function planPricesAvailable(
+  catalog: { checkoutAvailable: boolean; offers: readonly unknown[] } | null,
+): boolean {
+  return Boolean(catalog?.checkoutAvailable && catalog.offers.length > 0);
+}
+
+export type PlanPickerCopy = {
+  title: string;
+  sub: string;
+  hint: string;
+  /** Under "Taking you to checkout". */
+  checkoutSub: string;
+  /** The preview pane's badge; null shows none. */
+  badge: { tone: "ok" | "wait"; label: string } | null;
+  /** The "Your site" and "First offer" rows belong to onboarding only. */
+  showSetupSummary: boolean;
+  leaveLabel: string;
+};
+
+export function planPickerCopy(input: {
+  mode: PlanPickerMode;
+  schoolName: string;
+  schoolStatus?: string | null;
+}): PlanPickerCopy {
+  if (input.mode === "onboarding") {
+    return {
+      title: "Pick a plan to go live",
+      sub: `${input.schoolName} is ready. Start a plan to put it online for learners.`,
+      hint: "You'll pay on the CourseLit checkout page, then come straight back here as your school goes live.",
+      checkoutSub: `Pay for your CourseLit plan on our secure checkout page. When you're back, ${input.schoolName} goes live.`,
+      badge: { tone: "wait", label: "Not live yet" },
+      showSetupSummary: true,
+      leaveLabel: "Finish later",
+    };
+  }
+  const readOnly = input.schoolStatus === "read_only";
+  return {
+    title: readOnly ? "Pick a plan to keep going" : "Choose your plan",
+    sub: readOnly
+      ? `${input.schoolName} is read-only. Start a plan to make changes again.`
+      : `${input.schoolName} is live. Pick the plan that keeps it running for your learners.`,
+    hint: "You'll pay on the CourseLit checkout page, then come back to Billing and plan.",
+    checkoutSub: "Pay for your CourseLit plan on our secure checkout page. When you're back, your plan shows on Billing and plan.",
+    badge: readOnly
+      ? { tone: "wait", label: "Read-only" }
+      : { tone: "ok", label: "Live" },
+    showSetupSummary: false,
+    leaveLabel: "Back to billing",
+  };
+}

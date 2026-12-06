@@ -23,6 +23,10 @@ import {
   type ChartConfig,
 } from "../components/ui/chart";
 import { OnboardingVisibilityMenu } from "../components/onboarding/checklist/onboarding-menu";
+import {
+  OverviewNextStepCard,
+  OverviewTrialBadge,
+} from "../components/onboarding/checklist/overview-next-step";
 import { useOnboarding } from "../components/onboarding/checklist/use-onboarding";
 import {
   ANALYTICS_RANGES,
@@ -103,6 +107,7 @@ export default function HomePage() {
                 Welcome{firstName ? `, ${firstName}` : ""}
               </h1>
               <div className="flex flex-wrap items-center gap-2">
+                <OverviewTrialBadge />
                 {visitSiteUrl ? (
                   <Button asChild variant="outline">
                     <a href={visitSiteUrl} target="_blank" rel="noreferrer">
@@ -131,6 +136,8 @@ export default function HomePage() {
                 </Select>
               </div>
             </div>
+
+            <OverviewNextStepCard />
 
             {overview ? (
               <>

@@ -109,12 +109,6 @@ export type BillingCatalog = {
   limits?: Record<PlanId, CourseLitPlanLimits> | null;
 };
 
-/** OSS = no catalog and no checkout. Everything else is the hosted service. */
-export function isHostedCatalog(catalog: BillingCatalog | null): boolean {
-  if (!catalog) return true;
-  return !(catalog.catalogRevision === null && catalog.checkoutAvailable === false);
-}
-
 export type SchoolOnboarding = {
   status: "in_progress" | "complete";
   step: ServerStep;

@@ -201,7 +201,7 @@ export function PlanSettings({ schoolId }: { schoolId: string | null }) {
         </CardHeader>
         <CardContent>
           <Button asChild>
-            <Link href="/onboarding/setup?resume=1">Choose a plan</Link>
+            <Link href="/onboarding/setup?plan=1">Choose a plan</Link>
           </Button>
         </CardContent>
       </Card>
