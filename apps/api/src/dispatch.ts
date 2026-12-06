@@ -108,6 +108,9 @@ import {
   updateProductBodySchema,
   updateSchoolBodySchema,
   updateSchoolCodeInjectionBodySchema,
+  updateCookieConsentSettingsBodySchema,
+  recordCookieConsentBodySchema,
+  linkCookieConsentBodySchema,
   updateSchoolPaymentSettingsBodySchema,
   updateSchoolWebsiteBlogBodySchema,
   updateSchoolWebsiteBrandingBodySchema,
@@ -165,6 +168,7 @@ import {
   upsertProductCertificateTemplate,
   verifyCertificate,
 } from "./certificates.js";
+import { hasCodeSnippets } from "./code-snippets.js";
 import {
   createCheckoutSession,
   getCheckoutSession,
@@ -235,6 +239,16 @@ import {
   createContact,
   updateContactSegment,
 } from "./contacts.js";
+import {
+  getCookieConsentSettings,
+  hasPublishedPrivacyPage,
+  linkCookieConsents,
+  listContactCookieConsents,
+  loadCookieConsentState,
+  publicCookieConsentFor,
+  recordCookieConsent,
+  updateCookieConsentSettings,
+} from "./cookie-consent.js";
 import { exportContactData, exportOwnLearnerData } from "./learner-data-export.js";
 import {
   cancelLearnerAccountDeletionRequest,
@@ -945,16 +959,29 @@ export async function dispatch(
             { db: deps.db, billing: deps.billing.billing, now: deps.clock.now() },
             school.id,
           );
-          const head = injection.ok ? injection.value.codeInjectionHead : "";
-          const body = injection.ok ? injection.value.codeInjectionBody : "";
+          const codeSnippets = injection.ok ? injection.value.codeSnippets : [];
+          const consentState = await loadCookieConsentState(deps.db, school.id);
+          const privacyPublished = await hasPublishedPrivacyPage(deps.db, school.id);
           // During a trial the code is the owner's alone (S25): it never goes
           // out on this public, cacheable response.
           return ok({
             ...settings,
-            codeInjectionHead: flags.publicCodeInjection ? head : "",
-            codeInjectionBody: flags.publicCodeInjection ? body : "",
+            codeSnippets: flags.publicCodeInjection ? codeSnippets : [],
             ownerOnlyCodeInjection:
-              !flags.publicCodeInjection && Boolean(head.trim() || body.trim()),
+              !flags.publicCodeInjection && hasCodeSnippets(codeSnippets),
+            cookieConsent: consentState
+              ? publicCookieConsentFor(consentState, {
+                  codeVisible: flags.publicCodeInjection,
+                  privacyPublished,
+                })
+              : {
+                  enabled: true,
+                  revision: 0,
+                  categories: [],
+                  title: null,
+                  description: null,
+                  policyUrl: null,
+                },
             courseLitBadgeUrl: flags.showCourseLitBranding
               ? courseLitBadgeUrl(school.subdomain)
               : null,
@@ -1311,6 +1338,36 @@ export async function dispatch(
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
     }
+    // A visitor's cookie banner decision. Anyone on the school's site may
+    // record one; a signed-in learner of the school is attached to it.
+    if (request.method === "POST" && path === "/v1/learner/site/cookie-consent") {
+      const parsed = recordCookieConsentBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
+      const schoolPublicId = headerSchoolId(request.headers);
+      if (!schoolPublicId) return errorResponse(createPlatformError("tenant_required"));
+      const consentSchool = await loadSchoolByPublicId(deps.db, schoolPublicId);
+      if (!consentSchool) return errorResponse(createPlatformError("not_found"));
+      const clientIp = request.headers[CLIENT_IP_HEADER];
+      const userAgent = request.headers["user-agent"];
+      const result = await recordCookieConsent(
+        deps.db,
+        {
+          schoolId: consentSchool.id,
+          body: parsed.data,
+          clientIp: (Array.isArray(clientIp) ? clientIp[0] : clientIp) ?? null,
+          userAgent: (Array.isArray(userAgent) ? userAgent[0] : userAgent) ?? null,
+          schoolAccountId:
+            learnerAuth.kind === "authenticated" &&
+            learnerAuth.value.school.id === consentSchool.id
+              ? learnerAuth.value.schoolAccount.id
+              : null,
+        },
+        deps.clock,
+      );
+      return result.ok ? { status: 204, body: undefined } : errorResponse(result.error);
+    }
     if (request.method === "POST" && path === "/v1/learner/auth/sign-out") {
       if (learnerAuth.kind === "authenticated") {
         await signOutLearner(deps.db, learnerAuth.value);
@@ -1495,9 +1552,41 @@ export async function dispatch(
           deps.db,
           learnerAuth.value.school.id,
         );
-        return injection.ok
-          ? { status: 200, body: injection.value }
-          : errorResponse(injection.error);
+        if (!injection.ok) return errorResponse(injection.error);
+        const consentState = await loadCookieConsentState(
+          deps.db,
+          learnerAuth.value.school.id,
+        );
+        if (!consentState) return errorResponse(createPlatformError("not_found"));
+        return {
+          status: 200,
+          body: {
+            ...injection.value,
+            // The banner the owner's own code runs behind.
+            cookieConsent: publicCookieConsentFor(consentState, {
+              codeVisible: true,
+              privacyPublished: await hasPublishedPrivacyPage(
+                deps.db,
+                learnerAuth.value.school.id,
+              ),
+            }),
+          },
+        };
+      }
+      if (
+        request.method === "POST" &&
+        path === "/v1/learner/site/cookie-consent/link"
+      ) {
+        const parsed = linkCookieConsentBodySchema.safeParse(request.body ?? {});
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const linked = await linkCookieConsents(deps.db, {
+          schoolId: learnerAuth.value.school.id,
+          schoolAccountId: learnerAuth.value.schoolAccount.id,
+          consentId: parsed.data.consentId,
+        });
+        return { status: 200, body: { linked } };
       }
       if (request.method === "GET" && path === "/v1/learner/me") {
         let profile;
@@ -3257,8 +3346,39 @@ export async function dispatch(
           {
             schoolId: context.tenantId!,
             actorId: context.principalId,
-            codeInjectionHead: parsed.data.codeInjectionHead,
-            codeInjectionBody: parsed.data.codeInjectionBody,
+            codeSnippets: parsed.data.codeSnippets,
+            requestId: context.requestId,
+          },
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+    }
+    if (path === "/v1/school/cookie-consent") {
+      const requiredPerm = request.method === "PATCH" ? "school:write" : "school:read";
+      if (!context.permissions.has(requiredPerm)) {
+        return errorResponse(createPlatformError("forbidden"));
+      }
+      if (request.method === "GET") {
+        const result = await getCookieConsentSettings(deps.db, context.tenantId!);
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "PATCH") {
+        const parsed = updateCookieConsentSettingsBodySchema.safeParse(
+          request.body ?? {},
+        );
+        if (!parsed.success)
+          return errorResponse(createPlatformError("validation_failed"));
+        const result = await updateCookieConsentSettings(
+          deps.db,
+          {
+            schoolId: context.tenantId!,
+            actorId: context.principalId,
+            body: parsed.data,
             requestId: context.requestId,
           },
           deps.clock,
@@ -4458,6 +4578,22 @@ export async function dispatch(
         decodeURIComponent(contactConsentMatch[1]!),
         { config: deps.sendLit },
       );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+
+    const contactCookieConsentMatch = /^\/v1\/contacts\/([^/]+)\/cookie-consents$/.exec(
+      path,
+    );
+    if (request.method === "GET" && contactCookieConsentMatch) {
+      if (!context.permissions.has("contacts:read")) {
+        return errorResponse(createPlatformError("forbidden"));
+      }
+      const result = await listContactCookieConsents(deps.db, {
+        schoolId: context.tenantId!,
+        contactId: decodeURIComponent(contactCookieConsentMatch[1]!),
+      });
       return result.ok
         ? { status: 200, body: result.value }
         : errorResponse(result.error);

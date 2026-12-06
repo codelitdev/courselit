@@ -538,6 +538,29 @@ CREATE TABLE "community_subscriptions" (
 	CONSTRAINT "community_subscriptions_public_id_unique" UNIQUE("public_id")
 );
 --> statement-breakpoint
+CREATE TABLE "cookie_consent_log" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"school_id" uuid NOT NULL,
+	"consent_id" text NOT NULL,
+	"school_account_id" uuid,
+	"revision" integer NOT NULL,
+	"categories" text[] NOT NULL,
+	"action" text NOT NULL,
+	"anonymized_ip" text,
+	"user_agent" text,
+	"created_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "cookie_consent_log_action_check" CHECK ("cookie_consent_log"."action" IN ('accept_all', 'reject_all', 'custom'))
+);
+--> statement-breakpoint
+CREATE TABLE "cookie_consent_revisions" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"school_id" uuid NOT NULL,
+	"revision" integer NOT NULL,
+	"snapshot" jsonb NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "cookie_consent_revisions_school_revision_unique" UNIQUE("school_id","revision")
+);
+--> statement-breakpoint
 CREATE TABLE "integration_outbox_jobs" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"school_id" uuid NOT NULL,
@@ -1017,8 +1040,10 @@ CREATE TABLE "schools" (
 	"login_methods" text[] DEFAULT '{email}'::text[] NOT NULL,
 	"currency" text DEFAULT 'USD' NOT NULL,
 	"payment_settings_encrypted" text,
-	"code_injection_head" text DEFAULT '' NOT NULL,
-	"code_injection_body" text DEFAULT '' NOT NULL,
+	"code_snippets" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"cookie_consent_enabled" boolean DEFAULT true NOT NULL,
+	"cookie_banner" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"cookie_consent_revision" integer DEFAULT 0 NOT NULL,
 	"hide_courselit_branding" boolean DEFAULT false NOT NULL,
 	"hide_from_search" boolean DEFAULT false NOT NULL,
 	"block_ai_training" boolean DEFAULT true NOT NULL,
@@ -1587,6 +1612,10 @@ ALTER TABLE "community_invoices" ADD CONSTRAINT "community_invoices_payment_id_c
 ALTER TABLE "community_invoices" ADD CONSTRAINT "community_invoices_checkout_id_community_checkout_attempts_id_fk" FOREIGN KEY ("checkout_id") REFERENCES "public"."community_checkout_attempts"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "community_payments" ADD CONSTRAINT "community_payments_checkout_id_community_checkout_attempts_id_fk" FOREIGN KEY ("checkout_id") REFERENCES "public"."community_checkout_attempts"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "community_subscriptions" ADD CONSTRAINT "community_subscriptions_checkout_id_community_checkout_attempts_id_fk" FOREIGN KEY ("checkout_id") REFERENCES "public"."community_checkout_attempts"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cookie_consent_log" ADD CONSTRAINT "cookie_consent_log_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cookie_consent_log" ADD CONSTRAINT "cookie_consent_log_school_account_id_school_accounts_id_fk" FOREIGN KEY ("school_account_id") REFERENCES "public"."school_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cookie_consent_log" ADD CONSTRAINT "cookie_consent_log_revision_fk" FOREIGN KEY ("school_id","revision") REFERENCES "public"."cookie_consent_revisions"("school_id","revision") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "cookie_consent_revisions" ADD CONSTRAINT "cookie_consent_revisions_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "integration_outbox_jobs" ADD CONSTRAINT "integration_outbox_jobs_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "school_integrations" ADD CONSTRAINT "school_integrations_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "learner_memberships" ADD CONSTRAINT "learner_memberships_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -1732,6 +1761,9 @@ CREATE UNIQUE INDEX "community_checkout_provider_checkout_uidx" ON "community_ch
 CREATE UNIQUE INDEX "community_invoices_provider_invoice_uidx" ON "community_invoices" USING btree ("provider_invoice_id") WHERE "community_invoices"."provider_invoice_id" IS NOT NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX "community_invoices_payment_uidx" ON "community_invoices" USING btree ("payment_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "community_subscriptions_provider_subscription_uidx" ON "community_subscriptions" USING btree ("provider_subscription_id");--> statement-breakpoint
+CREATE INDEX "cookie_consent_log_consent_idx" ON "cookie_consent_log" USING btree ("school_id","consent_id");--> statement-breakpoint
+CREATE INDEX "cookie_consent_log_school_account_idx" ON "cookie_consent_log" USING btree ("school_id","school_account_id");--> statement-breakpoint
+CREATE INDEX "cookie_consent_log_created_at_idx" ON "cookie_consent_log" USING btree ("created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "integration_outbox_jobs_provision_uidx" ON "integration_outbox_jobs" USING btree ("school_id","provider","type") WHERE type = 'provision_sendlit';--> statement-breakpoint
 CREATE UNIQUE INDEX "integration_outbox_jobs_contact_sync_uidx" ON "integration_outbox_jobs" USING btree ("school_id","provider","type",("payload"->>'schoolAccountId')) WHERE status = 'pending' AND type = 'sync_sendlit_contact';--> statement-breakpoint
 CREATE INDEX "integration_outbox_jobs_pending_idx" ON "integration_outbox_jobs" USING btree ("status","next_attempt_at");--> statement-breakpoint

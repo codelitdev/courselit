@@ -46,6 +46,9 @@ const READ_ONLY_LEARNER_WRITES: ReadonlySet<string> = new Set([
   "markLearnerNotificationRead",
   "markAllLearnerNotificationsRead",
   "updateLearnerNotificationPreference",
+  // The site still runs the school's code, so visitors' choices are recorded.
+  "recordLearnerCookieConsent",
+  "linkLearnerCookieConsent",
 ]);
 
 const isRead = (method: string) => method === "GET" || method === "HEAD";

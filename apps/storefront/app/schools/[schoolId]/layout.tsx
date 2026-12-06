@@ -8,11 +8,13 @@ import localFont from "next/font/local";
 import { type ReactNode, Suspense } from "react";
 import "../../globals.css";
 import { CodeInjector } from "../../../components/code-injector";
+import { CookieSettingsLinkProvider } from "../../../components/cookie-settings-link";
 import { CourseLitBadgeProvider } from "../../../components/courselit-badge";
 import { LearnerIntlProvider } from "../../../components/learner-intl-provider";
 import { LegalPagesProvider, SchoolProvider } from "../../../components/school-context";
 import { SchoolThemeProvider } from "../../../components/school-theme-provider";
 import { LearnerTooltipProvider } from "../../../components/themed-page-builder";
+import { cookieConsentActive } from "../../../lib/cookie-consent";
 import { getPageBySlug, getSettings } from "../../../lib/courselit-public";
 import { getSchoolLocale } from "../../../lib/i18n";
 import { siteLogoAlt, siteLogoUrl, siteTitle } from "../../../lib/site-branding";
@@ -135,15 +137,20 @@ async function ConfiguredStorefront({
         logoUrl={siteLogoUrl(settings)}
         logoAlt={siteLogoAlt(settings)}
       >
-        <CourseLitBadgeProvider url={settings?.courseLitBadgeUrl ?? null}>
-          {children}
-        </CourseLitBadgeProvider>
+        <CookieSettingsLinkProvider
+          active={cookieConsentActive(settings?.cookieConsent)}
+        >
+          <CourseLitBadgeProvider url={settings?.courseLitBadgeUrl ?? null}>
+            {children}
+          </CourseLitBadgeProvider>
+        </CookieSettingsLinkProvider>
+        {/* Inside the theme, so the cookie banner wears the school's theme. */}
+        <CodeInjector
+          snippets={settings?.codeSnippets}
+          cookieConsent={settings?.cookieConsent}
+          ownerOnly={settings?.ownerOnlyCodeInjection === true}
+        />
       </StorefrontProviders>
-      <CodeInjector
-        head={settings?.codeInjectionHead}
-        body={settings?.codeInjectionBody}
-        ownerOnly={settings?.ownerOnlyCodeInjection === true}
-      />
     </LegalPagesProvider>
   );
 }
@@ -169,7 +176,9 @@ export default async function SchoolLayout({
         <SchoolProvider schoolId={schoolId}>
           <LearnerIntlProvider locale={locale} messages={messages}>
             <Suspense fallback={<StorefrontProviders>{children}</StorefrontProviders>}>
-              <ConfiguredStorefront schoolId={schoolId}>{children}</ConfiguredStorefront>
+              <ConfiguredStorefront schoolId={schoolId}>
+                {children}
+              </ConfiguredStorefront>
             </Suspense>
           </LearnerIntlProvider>
         </SchoolProvider>

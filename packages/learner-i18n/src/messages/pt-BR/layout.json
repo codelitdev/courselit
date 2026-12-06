@@ -77,5 +77,12 @@
     "firstLesson": "Primeira aula",
     "firstSection": "Primeira seção"
   },
-  "previewMode": "Modo de pré-visualização"
+  "previewMode": "Modo de pré-visualização",
+  "cookieConsent": {
+    "cookieSettings": "Configurações de cookies",
+    "sessionCookie": "Mantém você conectado.",
+    "signInCookies": "Protegem o login contra falsificação.",
+    "consentCookie": "Lembra suas escolhas de cookies.",
+    "sidebarCookie": "Lembra se a barra lateral está aberta."
+  }
 }

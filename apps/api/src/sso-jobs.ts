@@ -2,6 +2,7 @@ import type { BillingEngine } from "@codelitdev/billing/workflows";
 import type { Clock } from "@codelitdev/platform";
 import { and, eq, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import type { Logger } from "pino";
+import { pruneCookieConsentRecords } from "./cookie-consent.js";
 import * as schema from "./db/schema/index.js";
 import { processNextPlatformJob } from "./integration-provisioning.js";
 import {
@@ -232,7 +233,8 @@ export async function recheckSsoDomains(
 /**
  * Starts the SSO background work on the worker: platform jobs every few
  * seconds, and an hourly sweep that runs cleanup, the weekly domain re-check
- * (self-limiting by `last_checked_at`) and the daily plan sync.
+ * (self-limiting by `last_checked_at`), cookie consent log retention and the
+ * daily plan sync.
  */
 export function startSsoJobs(options: {
   db: AppDb;
@@ -291,6 +293,11 @@ export function startSsoJobs(options: {
       if (options.mediaLit) await sweepUnusedLearnerUploads(db, options.mediaLit, clock);
     } catch (error) {
       fail("storage_sweep", error);
+    }
+    try {
+      await pruneCookieConsentRecords(db, clock);
+    } catch (error) {
+      fail("cookie_consent_retention", error);
     }
     try {
       await sweepUsageWarnings({ db, billing, mode, clock });

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import { ContactConsentHistory } from "@/components/contact-consent-history";
+import { ContactCookieConsents } from "@/components/contact-cookie-consents";
 import { CourseLitLoading } from "@/components/loading";
 import { PageHeader } from "@/components/layout/page-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -587,6 +588,10 @@ export function ContactEditor({ contactId }: { contactId: string }) {
                 contactId={contact.id}
                 refreshKey={contact.marketing?.subscribed}
               />
+            ) : null}
+
+            {school ? (
+              <ContactCookieConsents schoolId={school.id} contactId={contact.id} />
             ) : null}
 
             {canExportContacts ? (

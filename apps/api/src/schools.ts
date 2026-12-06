@@ -5,9 +5,15 @@ import {
   type PlatformError,
   uuidv7,
 } from "@codelitdev/platform";
-import type { MediaRef } from "@courselit/api-contract";
+import type {
+  CodeSnippetInput,
+  MediaRef,
+  SchoolCodeInjection,
+} from "@courselit/api-contract";
 import { type LearnerLocale, resolveLearnerLocale } from "@courselit/learner-i18n/locales";
 import { and, eq, inArray, ne } from "drizzle-orm";
+import { newCodeSnippetId, normalizeCodeSnippets } from "./code-snippets.js";
+import { refreshCookieConsentRevision } from "./cookie-consent.js";
 import * as schema from "./db/schema/index.js";
 import type { SchoolStatus } from "./db/schema/schools.js";
 import { normalizeEmail } from "./invitations.js";
@@ -173,8 +179,10 @@ export async function createSchool(
     currency: input.currency,
     loginMethods: ["email" as const],
     paymentSettingsEncrypted: null,
-    codeInjectionHead: "",
-    codeInjectionBody: "",
+    codeSnippets: [],
+    cookieConsentEnabled: true,
+    cookieBanner: {},
+    cookieConsentRevision: 0,
     hideCourseLitBranding: false,
     hideFromSearch: false,
     blockAiTraining: true,
@@ -514,6 +522,10 @@ export async function updateSchool(
       .where(eq(schema.schools.id, input.schoolId))
       .returning();
     updatedRow = row;
+    // The banner's default text follows the learner language.
+    if (input.locale !== undefined && input.locale !== school.locale) {
+      await refreshCookieConsentRevision(tx as unknown as AppDb, school.id, clock);
+    }
 
     await tx.insert(schema.auditEvents).values({
       id: uuidv7(clock),
@@ -546,9 +558,10 @@ export async function getSchoolPaymentSettings(db: AppDb, schoolId: string) {
   };
 }
 
-export type SchoolCodeInjectionDto = {
-  codeInjectionHead: string;
-  codeInjectionBody: string;
+export type SchoolCodeInjectionDto = SchoolCodeInjection;
+
+const codeInjectionColumns = {
+  codeSnippets: schema.schools.codeSnippets,
 };
 
 export async function getSchoolCodeInjection(
@@ -558,30 +571,27 @@ export async function getSchoolCodeInjection(
   { ok: true; value: SchoolCodeInjectionDto } | { ok: false; error: PlatformError }
 > {
   const rows = await db
-    .select({
-      codeInjectionHead: schema.schools.codeInjectionHead,
-      codeInjectionBody: schema.schools.codeInjectionBody,
-    })
+    .select(codeInjectionColumns)
     .from(schema.schools)
     .where(eq(schema.schools.id, schoolId))
     .limit(1);
   if (!rows[0]) return { ok: false, error: createPlatformError("not_found") };
-  return {
-    ok: true,
-    value: {
-      codeInjectionHead: rows[0].codeInjectionHead ?? "",
-      codeInjectionBody: rows[0].codeInjectionBody ?? "",
-    },
-  };
+  return { ok: true, value: rows[0] };
 }
 
+/**
+ * Replaces the school's code snippets with `codeSnippets`, in that order,
+ * giving a new id to each snippet without one. When what the cookie banner
+ * shows changes (a category coming into or out of use, or a snippet name it
+ * lists as a service), its revision goes up, so visitors are asked again;
+ * editing only code within the same categories does not.
+ */
 export async function updateSchoolCodeInjection(
   db: AppDb,
   input: {
     schoolId: string;
     actorId: string;
-    codeInjectionHead?: string;
-    codeInjectionBody?: string;
+    codeSnippets: CodeSnippetInput[];
     requestId?: string;
   },
   clock: Clock,
@@ -589,39 +599,26 @@ export async function updateSchoolCodeInjection(
   { ok: true; value: SchoolCodeInjectionDto } | { ok: false; error: PlatformError }
 > {
   const [school] = await db
-    .select()
+    .select({ id: schema.schools.id, publicId: schema.schools.publicId })
     .from(schema.schools)
     .where(eq(schema.schools.id, input.schoolId))
     .limit(1);
   if (!school) return { ok: false, error: createPlatformError("not_found") };
 
   const now = clock.now();
-  const patch: {
-    updatedAt: Date;
-    codeInjectionHead?: string;
-    codeInjectionBody?: string;
-  } = { updatedAt: now };
-  if (input.codeInjectionHead !== undefined) {
-    patch.codeInjectionHead = input.codeInjectionHead;
-  }
-  if (input.codeInjectionBody !== undefined) {
-    patch.codeInjectionBody = input.codeInjectionBody;
-  }
+  const codeSnippets = normalizeCodeSnippets(input.codeSnippets, () =>
+    newCodeSnippetId(clock),
+  );
 
   let updated: SchoolCodeInjectionDto | undefined;
   await db.transaction(async (tx) => {
     const [row] = await tx
       .update(schema.schools)
-      .set(patch)
+      .set({ codeSnippets, updatedAt: now })
       .where(eq(schema.schools.id, input.schoolId))
-      .returning({
-        codeInjectionHead: schema.schools.codeInjectionHead,
-        codeInjectionBody: schema.schools.codeInjectionBody,
-      });
-    updated = {
-      codeInjectionHead: row?.codeInjectionHead ?? "",
-      codeInjectionBody: row?.codeInjectionBody ?? "",
-    };
+      .returning(codeInjectionColumns);
+    updated = row;
+    await refreshCookieConsentRevision(tx as unknown as AppDb, school.id, clock);
     await tx.insert(schema.auditEvents).values({
       id: uuidv7(clock),
       schoolId: school.id,

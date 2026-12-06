@@ -18,7 +18,10 @@ import type { AppDb } from "./types.js";
  * - other people's posts and comments, which only ever mention the learner by
  *   their own words;
  * - activity rows as anonymous counts (the overview and revenue figures);
- * - audit events, which hold only an opaque id that maps to nothing afterwards.
+ * - audit events, which hold only an opaque id that maps to nothing afterwards;
+ * - cookie banner decisions, as anonymous entries (the consent id, categories,
+ *   anonymized address and browser), so the school can still show what
+ *   visitors agreed to; only the link to the learner goes.
  */
 
 /** What replaces a post that other people have replied to. */
@@ -514,6 +517,16 @@ async function scrubSchoolRecords(
           eq(schema.rateLimitEvents.subjectId, input.accountId),
           eq(schema.rateLimitEvents.userId, input.accountId),
         ),
+      ),
+    );
+  // Cookie banner decisions stay as anonymous entries, detached from the person.
+  await tx
+    .update(schema.cookieConsentLog)
+    .set({ schoolAccountId: null })
+    .where(
+      and(
+        eq(schema.cookieConsentLog.schoolId, input.schoolId),
+        eq(schema.cookieConsentLog.schoolAccountId, input.accountId),
       ),
     );
   // Sign-in security events keep their action and time; the learner's email

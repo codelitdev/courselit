@@ -949,6 +949,27 @@ const mcpParityOverrides = [
     },
   },
   {
+    capability: "learner.cookieConsent.record",
+    rest: { operationId: "recordLearnerCookieConsent" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "A visitor's own cookie banner decision, posted by their browser; school credentials cannot consent for a visitor.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
+    capability: "learner.cookieConsent.link",
+    rest: { operationId: "linkLearnerCookieConsent" },
+    parity: "exempt",
+    exemption: {
+      reason: "Learner browser session operations are not MCP tools.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
     capability: "learner.me",
     rest: { operationId: "learnerMe" },
     parity: "exempt",
@@ -1162,6 +1183,8 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   // Reads everything held about one person and records an audit event.
   "exportContactData",
   "updateSchoolCodeInjection",
+  // Changes what the cookie banner asks every visitor, and asks them again.
+  "updateCookieConsentSettings",
   "updateSchoolPaymentSettings",
   "updateSchoolLoginMethods",
 ]);

@@ -12,6 +12,7 @@ import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { strToU8, zipSync } from "fflate";
 import { ActivityType } from "./activity-types.js";
 import { getSendLitTeamApiKey } from "./contacts.js";
+import { learnerCookieConsents } from "./cookie-consent.js";
 import * as schema from "./db/schema/index.js";
 import { assertRateLimit } from "./rate-limit.js";
 import {
@@ -1016,6 +1017,27 @@ async function accountSections(c: Collector) {
     at: iso(e.createdAt),
   }));
 
+  // Cookie banner decisions on the school's website, each with what the
+  // banner showed at that revision.
+  const consentRows = await learnerCookieConsents(db, {
+    schoolId,
+    schoolAccountId: account.id,
+    limit: LIMIT,
+    oldestFirst: true,
+  });
+  const cookieConsents: Row[] = capped(c, "cookieConsents", consentRows).map(
+    (entry) => ({
+      consentId: entry.consentId,
+      action: entry.action,
+      categories: entry.categories,
+      revision: entry.revision,
+      shown: entry.shown,
+      anonymizedIp: entry.anonymizedIp,
+      userAgent: entry.userAgent,
+      at: entry.recordedAt,
+    }),
+  );
+
   const staff = await db
     .select()
     .from(schema.memberships)
@@ -1167,6 +1189,7 @@ async function accountSections(c: Collector) {
     signInSessions,
     ssoIdentities,
     ssoSignInEvents,
+    cookieConsents,
     teamRole,
     teamNotificationPreferences,
     teamInvitations,
@@ -1368,6 +1391,7 @@ export async function collectLearnerData(
     signInSessions: accountData.signInSessions,
     ssoIdentities: accountData.ssoIdentities,
     ssoSignInEvents: accountData.ssoSignInEvents,
+    cookieConsents: accountData.cookieConsents,
     teamRole: accountData.teamRole,
     teamNotificationPreferences: accountData.teamNotificationPreferences,
     teamInvitations: accountData.teamInvitations,

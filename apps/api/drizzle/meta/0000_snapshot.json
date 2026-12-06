@@ -4909,6 +4909,250 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.cookie_consent_log": {
+      "name": "cookie_consent_log",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "consent_id": {
+          "name": "consent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "school_account_id": {
+          "name": "school_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "categories": {
+          "name": "categories",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "anonymized_ip": {
+          "name": "anonymized_ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "cookie_consent_log_consent_idx": {
+          "name": "cookie_consent_log_consent_idx",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "consent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cookie_consent_log_school_account_idx": {
+          "name": "cookie_consent_log_school_account_idx",
+          "columns": [
+            {
+              "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "school_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cookie_consent_log_created_at_idx": {
+          "name": "cookie_consent_log_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "cookie_consent_log_school_id_schools_id_fk": {
+          "name": "cookie_consent_log_school_id_schools_id_fk",
+          "tableFrom": "cookie_consent_log",
+          "tableTo": "schools",
+          "columnsFrom": [
+            "school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "cookie_consent_log_school_account_id_school_accounts_id_fk": {
+          "name": "cookie_consent_log_school_account_id_school_accounts_id_fk",
+          "tableFrom": "cookie_consent_log",
+          "tableTo": "school_accounts",
+          "columnsFrom": [
+            "school_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "cookie_consent_log_revision_fk": {
+          "name": "cookie_consent_log_revision_fk",
+          "tableFrom": "cookie_consent_log",
+          "tableTo": "cookie_consent_revisions",
+          "columnsFrom": [
+            "school_id",
+            "revision"
+          ],
+          "columnsTo": [
+            "school_id",
+            "revision"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "cookie_consent_log_action_check": {
+          "name": "cookie_consent_log_action_check",
+          "value": "\"cookie_consent_log\".\"action\" IN ('accept_all', 'reject_all', 'custom')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.cookie_consent_revisions": {
+      "name": "cookie_consent_revisions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "school_id": {
+          "name": "school_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "snapshot": {
+          "name": "snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "cookie_consent_revisions_school_id_schools_id_fk": {
+          "name": "cookie_consent_revisions_school_id_schools_id_fk",
+          "tableFrom": "cookie_consent_revisions",
+          "tableTo": "schools",
+          "columnsFrom": [
+            "school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "cookie_consent_revisions_school_revision_unique": {
+          "name": "cookie_consent_revisions_school_revision_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "school_id",
+            "revision"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.integration_outbox_jobs": {
       "name": "integration_outbox_jobs",
       "schema": "",
@@ -9418,19 +9662,33 @@
           "primaryKey": false,
           "notNull": false
         },
-        "code_injection_head": {
-          "name": "code_injection_head",
-          "type": "text",
+        "code_snippets": {
+          "name": "code_snippets",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": "''"
+          "default": "'[]'::jsonb"
         },
-        "code_injection_body": {
-          "name": "code_injection_body",
-          "type": "text",
+        "cookie_consent_enabled": {
+          "name": "cookie_consent_enabled",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": "''"
+          "default": true
+        },
+        "cookie_banner": {
+          "name": "cookie_banner",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "cookie_consent_revision": {
+          "name": "cookie_consent_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "hide_courselit_branding": {
           "name": "hide_courselit_branding",
