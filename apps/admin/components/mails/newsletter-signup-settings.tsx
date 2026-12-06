@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Checkbox } from "@/components/ui/codelit/checkbox";
+import { Card, CardContent } from "@/components/ui/card";
+import { Switch } from "@/components/ui/codelit/switch";
 
 const LABEL = "Double opt-in";
 
@@ -67,24 +68,27 @@ export function NewsletterSignupSettings({ schoolId }: { schoolId: string | null
   }
 
   return (
-    <div className="w-full max-w-2xl space-y-3 pt-4">
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-sm font-medium">{LABEL}</p>
-          <p className="text-sm text-muted-foreground">
-            People who sign up through a newsletter form on your website get an email
-            with a confirmation link, and are subscribed only after they click it. This
-            keeps mistyped and fake addresses off your list. The link is valid for three
-            days.
-          </p>
-        </div>
-        <Checkbox
-          checked={doubleOptIn === true}
-          disabled={!schoolId || doubleOptIn === null || saving}
-          onCheckedChange={(value) => void save(value === true)}
-          aria-label={LABEL}
-        />
-      </div>
+    <div className="space-y-4 pt-4">
+      <Card>
+        <CardContent className="flex items-start justify-between gap-4 p-6">
+          <div className="min-w-0 space-y-1">
+            <p className="text-sm font-medium leading-none">{LABEL}</p>
+            <p className="text-sm text-muted-foreground">
+              People who sign up through a newsletter form on your website get an email
+              with a confirmation link, and are subscribed only after they click it. This
+              keeps mistyped and fake addresses off your list. The link is valid for three
+              days.
+            </p>
+          </div>
+          <Switch
+            className="shrink-0"
+            checked={doubleOptIn === true}
+            disabled={!schoolId || doubleOptIn === null || saving}
+            onCheckedChange={(value) => void save(value)}
+            aria-label={LABEL}
+          />
+        </CardContent>
+      </Card>
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}
