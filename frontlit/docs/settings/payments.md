@@ -1,6 +1,6 @@
 ---
 title: Set up payments
-description: Choose your school's currency and connect Stripe, Razorpay or Lemon Squeezy so learners can pay for paid plans.
+description: Choose your school's currency and connect Stripe or Razorpay so learners can pay for paid plans.
 nav_order: 40
 ---
 
@@ -26,7 +26,7 @@ Once your school has taken a payment, the currency can no longer be changed. The
 
 ### Choose a payment method
 
-Under **Payment Method**, choose **Stripe**, **Razorpay** or **Lemonsqueezy**. The default is **None**, which means no paid plans can be bought.
+Under **Payment Method**, choose **Stripe** or **Razorpay**. The default is **None**, which means no paid plans can be bought.
 
 </Step>
 
@@ -40,7 +40,6 @@ Fill in the fields for the provider you chose. You get these values from the pro
 | --- | --- |
 | Stripe | **Stripe Publishable Key**, **Stripe Secret Key** |
 | Razorpay | **Razorpay Key**, **Razorpay Secret Key** |
-| Lemonsqueezy | **Lemonsqueezy Key**, **Lemonsqueezy Store ID**, **One time variant ID**, **Subscription (Monthly) variant ID**, **Subscription (Yearly) variant ID** |
 
 Secret keys are never shown again after you save them. If you leave a secret field empty when you save, the value you saved before is kept.
 
@@ -67,11 +66,6 @@ After you save your keys, a **Payment confirmation webhook** card shows whether 
 | A red error message | The connection failed, for example because a key is wrong. Fix the keys and save again, or click **Try again**. |
 
 CourseLit creates the webhook on your provider account itself. You don't need to create one by hand.
-
-## Lemon Squeezy notes
-
-- The currency you choose in CourseLit is **not** applied at checkout for Lemon Squeezy. Set your currency in your Lemon Squeezy dashboard.
-- Learners pay the price you set in CourseLit, but Lemon Squeezy's checkout also shows each subscription variant's own price. Set those variants to the price of your usual plan so the two match.
 
 ## Reset the payment method
 

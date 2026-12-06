@@ -1120,17 +1120,6 @@ const mcpParityOverrides = [
     },
   },
   {
-    capability: "storefront.webhook.lemonsqueezy",
-    rest: { operationId: "lemonSqueezyWebhook" },
-    parity: "exempt",
-    exemption: {
-      reason:
-        "Provider webhooks are machine-to-machine callbacks, not an MCP capability.",
-      owner: "courselit",
-      reviewBy: "2027-09-01",
-    },
-  },
-  {
     capability: "storefront.webhook.razorpay",
     rest: { operationId: "razorpayWebhook" },
     parity: "exempt",

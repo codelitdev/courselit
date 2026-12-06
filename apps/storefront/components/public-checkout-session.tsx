@@ -92,7 +92,7 @@ type IncludedProduct = {
 };
 
 type CheckoutData = RazorpayCheckoutData & {
-  provider: "stripe" | "lemonsqueezy" | "razorpay";
+  provider: "stripe" | "razorpay";
   publicKey?: string;
   orderId?: string;
   subscriptionId?: string;

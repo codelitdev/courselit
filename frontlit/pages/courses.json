@@ -114,7 +114,7 @@
       "name": "content",
       "settings": {
         "title": "Offer several ways to *join*",
-        "body": "Every course gets a sales page on your site that you edit in the same page editor as the rest of your website. Add several payment plans and learners pick one at checkout.\n\n- Free, one-time, subscription (monthly or yearly) and instalment plans of 2 to 60 payments\n- Choose which plan is shown first\n- Payments go to your own Stripe, Lemon Squeezy or Razorpay account\n\n[How payments work](/payments)",
+        "body": "Every course gets a sales page on your site that you edit in the same page editor as the rest of your website. Add several payment plans and learners pick one at checkout.\n\n- Free, one-time, subscription (monthly or yearly) and instalment plans of 2 to 60 payments\n- Choose which plan is shown first\n- Payments go to your own Stripe or Razorpay account\n\n[How payments work](/payments)",
         "alignment": "right"
       }
     },

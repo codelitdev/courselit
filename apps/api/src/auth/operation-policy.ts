@@ -126,7 +126,6 @@ export const OPERATION_POLICIES = {
   // Webhooks
   stripeWebhook: systemOp(["webhook"]),
   razorpayWebhook: systemOp(["webhook"]),
-  lemonSqueezyWebhook: systemOp(["webhook"]),
 
   // Team lifecycle (browser session only)
   listSchoolTeam: schoolSessionOp(["members:read"]),

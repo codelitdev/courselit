@@ -4,7 +4,6 @@ export function paymentMethodLabel(method: string | null): string | null {
   const labels: Record<string, string> = {
     stripe: "Stripe",
     razorpay: "Razorpay",
-    lemonsqueezy: "Lemon Squeezy",
   };
   return labels[method.toLowerCase()] ?? method;
 }

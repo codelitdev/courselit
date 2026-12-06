@@ -311,7 +311,7 @@ lookups continue to work for assets already referenced by school content.
 
 ## Payment webhooks
 
-Schools take payments through their own Stripe, Lemon Squeezy or Razorpay
+Schools take payments through their own Stripe or Razorpay
 account. When a creator saves their keys, the API registers the payment
 webhook on that account and stores the signing secret it gets back
 (`src/payment-webhooks.ts`). If registration fails, the keys are still saved

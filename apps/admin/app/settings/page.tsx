@@ -91,7 +91,6 @@ type SettingsTab =
 const PAYMENT_METHODS = [
   { value: "stripe", label: "Stripe" },
   { value: "razorpay", label: "Razorpay" },
-  { value: "lemonsqueezy", label: "Lemonsqueezy" },
 ] as const;
 
 function isSettingsTab(value: string | null, mode: SettingsMode): value is SettingsTab {
@@ -109,7 +108,6 @@ type PaymentProvider = NonNullable<SchoolPaymentSettings["provider"]>;
 const PROVIDER_LABELS: Record<PaymentProvider, string> = {
   stripe: "Stripe",
   razorpay: "Razorpay",
-  lemonsqueezy: "Lemon Squeezy",
 };
 
 function isPaymentProvider(value: string): value is PaymentProvider {
@@ -120,7 +118,6 @@ function isPaymentProvider(value: string): value is PaymentProvider {
 function isConfigured(
   settings: SchoolPaymentSettings[PaymentProvider],
 ): boolean {
-  if ("apiKeyConfigured" in settings) return settings.apiKeyConfigured && Boolean(settings.storeId);
   return settings.secretConfigured;
 }
 
@@ -220,11 +217,6 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
   const [stripeSecret, setStripeSecret] = useState("");
   const [razorpayKey, setRazorpayKey] = useState("");
   const [razorpaySecret, setRazorpaySecret] = useState("");
-  const [lemonsqueezyKey, setLemonsqueezyKey] = useState("");
-  const [lemonsqueezyStoreId, setLemonsqueezyStoreId] = useState("");
-  const [lemonsqueezyOneTime, setLemonsqueezyOneTime] = useState("");
-  const [lemonsqueezyMonthly, setLemonsqueezyMonthly] = useState("");
-  const [lemonsqueezyYearly, setLemonsqueezyYearly] = useState("");
   const [paymentSettings, setPaymentSettings] = useState<SchoolPaymentSettings | null>(null);
   const [webhookRetrying, setWebhookRetrying] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
@@ -263,10 +255,6 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
             setPaymentMethod(settings.provider ?? "");
             setStripeKey(settings.stripe?.publishableKey ?? "");
             setRazorpayKey(settings.razorpay?.keyId ?? "");
-            setLemonsqueezyStoreId(settings.lemonsqueezy?.storeId ?? "");
-            setLemonsqueezyOneTime(settings.lemonsqueezy?.oneTimeVariantId ?? "");
-            setLemonsqueezyMonthly(settings.lemonsqueezy?.monthlyVariantId ?? "");
-            setLemonsqueezyYearly(settings.lemonsqueezy?.yearlyVariantId ?? "");
           })
           .catch(() => {});
       })
@@ -329,13 +317,6 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
           razorpay: paymentMethod === "razorpay" ? {
             keyId: razorpayKey,
             keySecret: razorpaySecret,
-          } : undefined,
-          lemonsqueezy: paymentMethod === "lemonsqueezy" ? {
-            apiKey: lemonsqueezyKey,
-            storeId: lemonsqueezyStoreId,
-            oneTimeVariantId: lemonsqueezyOneTime,
-            monthlyVariantId: lemonsqueezyMonthly,
-            yearlyVariantId: lemonsqueezyYearly,
           } : undefined,
         }),
       });
@@ -512,12 +493,6 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                     changed.
                   </p>
                 ) : null}
-                {paymentMethod === "lemonsqueezy" ? (
-                  <p className="text-xs text-destructive">
-                    The currency selected will not be applied during checkout. Set your
-                    desired currency in your LemonSqueezy dashboard.
-                  </p>
-                ) : null}
               </div>
               <div className="flex items-end gap-2">
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -594,57 +569,6 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                       onChange={(event) => setRazorpaySecret(event.target.value)}
                     />
                   </div>
-                </>
-              ) : null}
-              {paymentMethod === "lemonsqueezy" ? (
-                <>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ls-key">Lemonsqueezy Key</Label>
-                    <Input
-                      id="ls-key"
-                      value={lemonsqueezyKey}
-                      onChange={(event) => setLemonsqueezyKey(event.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ls-store">Lemonsqueezy Store ID</Label>
-                    <Input
-                      id="ls-store"
-                      value={lemonsqueezyStoreId}
-                      onChange={(event) => setLemonsqueezyStoreId(event.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ls-onetime">One time variant ID</Label>
-                    <Input
-                      id="ls-onetime"
-                      value={lemonsqueezyOneTime}
-                      onChange={(event) => setLemonsqueezyOneTime(event.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ls-monthly">
-                      Subscription (Monthly) variant ID
-                    </Label>
-                    <Input
-                      id="ls-monthly"
-                      value={lemonsqueezyMonthly}
-                      onChange={(event) => setLemonsqueezyMonthly(event.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ls-yearly">Subscription (Yearly) variant ID</Label>
-                    <Input
-                      id="ls-yearly"
-                      value={lemonsqueezyYearly}
-                      onChange={(event) => setLemonsqueezyYearly(event.target.value)}
-                    />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Learners pay the price you set in CourseLit, but Lemon Squeezy&apos;s
-                    checkout also shows each subscription variant&apos;s own price. Set
-                    those variants to the price of your usual plan so the two match.
-                  </p>
                 </>
               ) : null}
               <div className="flex items-center gap-3">

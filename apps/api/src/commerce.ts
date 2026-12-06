@@ -6,7 +6,7 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, asc, eq, isNull, lt, or } from "drizzle-orm";
+import { and, eq, isNull, lt, or } from "drizzle-orm";
 import {
   processCommunityPaymentEvent,
   startLearnerCommunityCheckout,
@@ -47,7 +47,7 @@ export type StorefrontCheckoutDto = {
   schoolId: string;
   productId: string;
   planId: string;
-  provider: "free" | "stripe" | "lemonsqueezy" | "razorpay";
+  provider: "free" | "stripe" | "razorpay";
   status: CheckoutStatus;
   currency: string;
   amountMinor: number;
@@ -1340,8 +1340,8 @@ async function processPaymentEvent(
       const recurringPlan =
         eventCheckout.plan.kind === "subscription" ||
         eventCheckout.plan.kind === "installment";
-      // Lemon Squeezy orders carry no subscription id; it may already be
-      // known from `subscription_created`.
+      // A payment event may omit the subscription id; it may already be
+      // known from an earlier subscription event.
       const subscriptionId =
         stringValue(data.subscription_id) ??
         (recurringPlan
@@ -1630,7 +1630,7 @@ async function processPaymentEvent(
       if (!current) return;
       if (current.membershipId) {
         // Link the membership when the subscription is learnt from a
-        // subscription event rather than a payment (Lemon Squeezy orders).
+        // subscription event rather than a payment.
         await tx
           .update(schema.learnerMemberships)
           .set({ subscriptionId, subscriptionMethod: current.provider, updatedAt: now })
@@ -1675,8 +1675,7 @@ async function processPaymentEvent(
  * Find the recorded payment a refund or dispute refers to. Providers do not
  * always echo the id the payment was recorded under: a Stripe refund of a
  * subscription's first charge carries the payment intent and the invoice,
- * never the checkout session, and a Lemon Squeezy refund of an `initial`
- * subscription invoice refers to the charge recorded from its order.
+ * never the checkout session.
  */
 async function findRefundedPayment(
   db: AppDb,
@@ -1721,28 +1720,6 @@ async function findRefundedPayment(
     )[0];
     if (byInvoice) return byInvoice.payment;
   }
-  const subscriptionId = stringValue(data.subscription_id);
-  if (data.initial_charge === true && subscriptionId) {
-    const first = (
-      await db
-        .select({ payment: schema.storefrontPayments })
-        .from(schema.storefrontSubscriptions)
-        .innerJoin(
-          schema.storefrontPayments,
-          eq(schema.storefrontPayments.checkoutId, schema.storefrontSubscriptions.checkoutId),
-        )
-        .innerJoin(schema.storefrontCheckoutAttempts, eq(schema.storefrontCheckoutAttempts.id, schema.storefrontSubscriptions.checkoutId))
-        .where(
-          and(
-            eq(schema.storefrontSubscriptions.providerSubscriptionId, subscriptionId),
-            storefrontAttemptInScope(scope),
-          ),
-        )
-        .orderBy(asc(schema.storefrontPayments.occurredAt), asc(schema.storefrontPayments.createdAt))
-        .limit(1)
-    )[0];
-    if (first) return first.payment;
-  }
   return null;
 }
 
@@ -1784,8 +1761,6 @@ async function webhookSchoolId(db: AppDb, rawBody: string): Promise<string | nul
     if (!value || typeof value !== "object" || Array.isArray(value)) return;
     for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
       if (["payment_id", "payment_intent", "order_id", "transaction_id", "subscription_id"].includes(key) && typeof item === "string") ids.add(item);
-      // Lemon Squeezy references other resources by numeric id.
-      if (key === "subscription_id" && typeof item === "number") ids.add(String(item));
       if (item && typeof item === "object") collectProviderIds(item);
     }
   };
@@ -1872,7 +1847,7 @@ async function webhookSchoolId(db: AppDb, rawBody: string): Promise<string | nul
 
 export async function receivePaymentWebhook(
   db: AppDb,
-  providerName: "stripe" | "lemonsqueezy" | "razorpay",
+  providerName: "stripe" | "razorpay",
   rawBody: string,
   headers: Record<string, string | undefined>,
   clock: Clock,

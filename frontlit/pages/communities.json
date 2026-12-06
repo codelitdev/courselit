@@ -81,7 +81,7 @@
       "name": "content",
       "settings": {
         "title": "Charge for *membership*",
-        "body": "Offer one plan or several, so people can join the way they prefer. Paid plans use your own Stripe, Lemon Squeezy or Razorpay account.\n\n- Free, one-time, subscription (monthly or yearly) and instalment plans\n- Choose which plan is shown first on the sales page\n- Archive an old plan without affecting the members already on it\n\n[See payment options](/payments)"
+        "body": "Offer one plan or several, so people can join the way they prefer. Paid plans use your own Stripe or Razorpay account.\n\n- Free, one-time, subscription (monthly or yearly) and instalment plans\n- Choose which plan is shown first on the sales page\n- Archive an old plan without affecting the members already on it\n\n[See payment options](/payments)"
       }
     },
     {

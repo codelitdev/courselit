@@ -17,10 +17,9 @@ const PERIOD_END = new Date("2026-04-05T00:00:00.000Z");
 const PERIOD_END_SECONDS = Math.floor(PERIOD_END.getTime() / 1000);
 
 const STRIPE_WEBHOOK_SECRET = "whsec_courselit_test";
-const LEMON_WEBHOOK_SECRET = "lemon_courselit_test";
 const RAZORPAY_WEBHOOK_SECRET = "razorpay_courselit_test";
 
-type ProviderName = "stripe" | "lemonsqueezy" | "razorpay";
+type ProviderName = "stripe" | "razorpay";
 
 function realProvider(name: ProviderName): PaymentProvider {
   const provider =
@@ -32,26 +31,14 @@ function realProvider(name: ProviderName): PaymentProvider {
             webhookSecret: STRIPE_WEBHOOK_SECRET,
           },
         })
-      : name === "lemonsqueezy"
-        ? paymentProviderFromSettings({
-            provider: "lemonsqueezy",
-            lemonsqueezy: {
-              apiKey: "lemon_api_key",
-              storeId: "store_1",
-              oneTimeVariantId: "variant_one_time",
-              monthlyVariantId: "variant_monthly",
-              yearlyVariantId: "variant_yearly",
-              webhookSecret: LEMON_WEBHOOK_SECRET,
-            },
-          })
-        : paymentProviderFromSettings({
-            provider: "razorpay",
-            razorpay: {
-              keyId: "rzp_test_key",
-              keySecret: "rzp_test_secret",
-              webhookSecret: RAZORPAY_WEBHOOK_SECRET,
-            },
-          });
+      : paymentProviderFromSettings({
+          provider: "razorpay",
+          razorpay: {
+            keyId: "rzp_test_key",
+            keySecret: "rzp_test_secret",
+            webhookSecret: RAZORPAY_WEBHOOK_SECRET,
+          },
+        });
   if (!provider) throw new Error("provider_missing");
   return provider;
 }
@@ -104,28 +91,6 @@ function providerResponse(method: string, url: string): unknown {
       status: method === "DELETE" ? "canceled" : "active",
     };
   }
-  if (url === "https://api.lemonsqueezy.com/v1/checkouts") {
-    return {
-      data: {
-        type: "checkouts",
-        id: `lemon_checkout_${n}`,
-        attributes: { url: `https://store.lemonsqueezy.test/checkout/${n}` },
-      },
-    };
-  }
-  if (url.startsWith("https://api.lemonsqueezy.com/v1/subscriptions/")) {
-    return {
-      data: {
-        type: "subscriptions",
-        id: url.split("/").pop(),
-        attributes: {
-          status: "cancelled",
-          cancelled: true,
-          ends_at: PERIOD_END.toISOString(),
-        },
-      },
-    };
-  }
   if (url === "https://api.razorpay.com/v1/orders") return { id: `order_rzp_${n}` };
   if (url === "https://api.razorpay.com/v1/plans") return { id: `plan_rzp_${n}` };
   if (url === "https://api.razorpay.com/v1/subscriptions")
@@ -146,7 +111,6 @@ beforeEach(() => {
     const method = (init?.method ?? "GET").toUpperCase();
     if (
       !url.startsWith("https://api.stripe.com/") &&
-      !url.startsWith("https://api.lemonsqueezy.com/") &&
       !url.startsWith("https://api.razorpay.com/")
     ) {
       return originalFetch(input, init);
@@ -201,17 +165,6 @@ function signed(provider: ProviderName, event: unknown, eventId?: string) {
       },
     };
   }
-  if (provider === "lemonsqueezy") {
-    return {
-      rawBody,
-      headers: {
-        "x-event-name": (event as { meta: { event_name: string } }).meta.event_name,
-        // Unsigned: tests vary it to prove it is never used for dedupe.
-        ...(eventId ? { "x-event-id": eventId } : {}),
-        "x-signature": hmac(LEMON_WEBHOOK_SECRET, rawBody),
-      },
-    };
-  }
   return {
     rawBody,
     headers: {
@@ -229,17 +182,6 @@ function stripeEvent(type: string, object: Record<string, unknown>, id?: string)
     created: NOW_SECONDS,
     type,
     data: { object },
-  };
-}
-
-function lemonEvent(
-  eventName: string,
-  customData: Record<string, string>,
-  data: { type: string; id: string; attributes: Record<string, unknown> },
-) {
-  return {
-    meta: { event_name: eventName, custom_data: customData, test_mode: true },
-    data,
   };
 }
 
@@ -1115,316 +1057,6 @@ describe.serial("payment webhooks: Stripe products", () => {
   });
 });
 
-describe.serial("payment webhooks: Lemon Squeezy products", () => {
-  it("records a one-time order once", async () => {
-    const env = await setup("lemonsqueezy");
-    const sale = await buyProduct(env, "one_time");
-    const order = lemonEvent("order_created", sale.metadata, {
-      type: "orders",
-      id: "1001",
-      attributes: {
-        status: "paid",
-        total: AMOUNTS.one_time,
-        currency: "USD",
-        refunded: false,
-      },
-    });
-    expectProcessed(await env.deliver(order));
-    expect(await env.deliver(order)).toMatchObject({
-      status: 200,
-      body: { duplicate: true },
-    });
-    let state = await productState(env, sale.productId);
-    expect(state.payments).toHaveLength(1);
-    expect(state.paidInvoices).toHaveLength(1);
-    expect(state.membership?.status).toBe("active");
-    expectProcessed(
-      await env.deliver(
-        lemonEvent("order_refunded", sale.metadata, {
-          type: "orders",
-          id: "1001",
-          attributes: {
-            status: "partial_refund",
-            total: AMOUNTS.one_time,
-            refunded_amount: 500,
-            currency: "USD",
-            refunded: false,
-          },
-        }),
-      ),
-    );
-    state = await productState(env, sale.productId);
-    expect(state.payments[0]).toMatchObject({
-      status: "succeeded",
-      refundedAmountMinor: 500,
-    });
-    expect(state.membership?.status).toBe("active");
-    expectProcessed(
-      await env.deliver(
-        lemonEvent("order_refunded", sale.metadata, {
-          type: "orders",
-          id: "1001",
-          attributes: {
-            status: "refunded",
-            total: AMOUNTS.one_time,
-            currency: "USD",
-            refunded: true,
-          },
-        }),
-      ),
-    );
-    state = await productState(env, sale.productId);
-    expect(state.payments[0]?.status).toBe("refunded");
-    expect(state.membership?.status).toBe("expired");
-    await env.runtime.close();
-  });
-
-  for (const order of ["order first", "invoice first"] as const) {
-    it(`counts the first subscription charge once (${order}), records renewals and refunds`, async () => {
-      const env = await setup("lemonsqueezy");
-      const sale = await buyProduct(env, "subscription");
-      const orderCreated = lemonEvent("order_created", sale.metadata, {
-        type: "orders",
-        id: "2001",
-        attributes: { status: "paid", total: AMOUNTS.subscription, currency: "USD" },
-      });
-      const subscriptionCreated = lemonEvent("subscription_created", sale.metadata, {
-        type: "subscriptions",
-        id: "301",
-        attributes: {
-          order_id: 2001,
-          status: "active",
-          cancelled: false,
-          renews_at: PERIOD_END.toISOString(),
-          ends_at: null,
-        },
-      });
-      const initialInvoice = lemonEvent("subscription_payment_success", sale.metadata, {
-        type: "subscription-invoices",
-        id: "4001",
-        attributes: {
-          subscription_id: 301,
-          billing_reason: "initial",
-          status: "paid",
-          total: AMOUNTS.subscription,
-          currency: "USD",
-        },
-      });
-      const sequence =
-        order === "order first"
-          ? [orderCreated, subscriptionCreated, initialInvoice]
-          : [initialInvoice, subscriptionCreated, orderCreated];
-      for (const event of sequence) expectProcessed(await env.deliver(event));
-      let state = await productState(env, sale.productId);
-      expect(state.payments).toHaveLength(1);
-      expect(state.paidInvoices).toHaveLength(1);
-      expect(state.membership).toMatchObject({
-        status: "active",
-        subscriptionId: "301",
-      });
-      expect(state.subscription?.providerSubscriptionId).toBe("301");
-
-      expectProcessed(
-        await env.deliver(
-          lemonEvent("subscription_payment_success", sale.metadata, {
-            type: "subscription-invoices",
-            id: "4002",
-            attributes: {
-              subscription_id: 301,
-              billing_reason: "renewal",
-              status: "paid",
-              total: AMOUNTS.subscription,
-              currency: "USD",
-            },
-          }),
-        ),
-      );
-      state = await productState(env, sale.productId);
-      expect(state.payments).toHaveLength(2);
-      expect(state.paidInvoices).toHaveLength(2);
-
-      // Refunding the initial charge through its subscription invoice.
-      expectProcessed(
-        await env.deliver(
-          lemonEvent("subscription_payment_refunded", sale.metadata, {
-            type: "subscription-invoices",
-            id: "4001",
-            attributes: {
-              subscription_id: 301,
-              billing_reason: "initial",
-              status: "refunded",
-              refunded: true,
-              total: AMOUNTS.subscription,
-              currency: "USD",
-            },
-          }),
-        ),
-      );
-      state = await productState(env, sale.productId);
-      expect(
-        state.payments.find((payment) => payment.providerPaymentId === "2001")?.status,
-      ).toBe("refunded");
-      expect(state.membership?.status).toBe("expired");
-      await env.runtime.close();
-    });
-  }
-
-  it("keeps access after subscription_cancelled until subscription_expired", async () => {
-    const env = await setup("lemonsqueezy");
-    const sale = await buyProduct(env, "subscription");
-    await env.deliver(
-      lemonEvent("order_created", sale.metadata, {
-        type: "orders",
-        id: "5001",
-        attributes: { status: "paid", total: AMOUNTS.subscription, currency: "USD" },
-      }),
-    );
-    await env.deliver(
-      lemonEvent("subscription_created", sale.metadata, {
-        type: "subscriptions",
-        id: "501",
-        attributes: {
-          order_id: 5001,
-          status: "active",
-          cancelled: false,
-          renews_at: PERIOD_END.toISOString(),
-        },
-      }),
-    );
-    expectProcessed(
-      await env.deliver(
-        lemonEvent("subscription_cancelled", sale.metadata, {
-          type: "subscriptions",
-          id: "501",
-          attributes: {
-            order_id: 5001,
-            status: "cancelled",
-            cancelled: true,
-            renews_at: PERIOD_END.toISOString(),
-            ends_at: PERIOD_END.toISOString(),
-          },
-        }),
-      ),
-    );
-    let state = await productState(env, sale.productId);
-    expect(state.membership?.status).toBe("active");
-    const listed = await dispatch(env.runtime, {
-      method: "GET",
-      path: "/v1/learner/products",
-      headers: sale.learner.headers,
-    });
-    expect((listed.body as { items: unknown[] }).items[0]).toMatchObject({
-      subscription: { status: "cancelling", accessUntil: PERIOD_END.toISOString() },
-    });
-    expectProcessed(
-      await env.deliver(
-        lemonEvent("subscription_expired", sale.metadata, {
-          type: "subscriptions",
-          id: "501",
-          attributes: {
-            order_id: 5001,
-            status: "expired",
-            cancelled: true,
-            ends_at: PERIOD_END.toISOString(),
-          },
-        }),
-      ),
-    );
-    state = await productState(env, sale.productId);
-    expect(state.membership?.status).toBe("expired");
-    expect(state.subscription?.status).toBe("expired");
-    await env.runtime.close();
-  });
-
-  it("charges an installment plan three times and keeps access after it ends", async () => {
-    const env = await setup("lemonsqueezy");
-    const sale = await buyProduct(env, "installment");
-    await env.deliver(
-      lemonEvent("order_created", sale.metadata, {
-        type: "orders",
-        id: "6001",
-        attributes: { status: "paid", total: AMOUNTS.installment, currency: "USD" },
-      }),
-    );
-    await env.deliver(
-      lemonEvent("subscription_created", sale.metadata, {
-        type: "subscriptions",
-        id: "601",
-        attributes: { order_id: 6001, status: "active", cancelled: false },
-      }),
-    );
-    await env.deliver(
-      lemonEvent("subscription_payment_success", sale.metadata, {
-        type: "subscription-invoices",
-        id: "7001",
-        attributes: {
-          subscription_id: 601,
-          billing_reason: "initial",
-          total: AMOUNTS.installment,
-          currency: "USD",
-        },
-      }),
-    );
-    await env.deliver(
-      lemonEvent("subscription_payment_success", sale.metadata, {
-        type: "subscription-invoices",
-        id: "7002",
-        attributes: {
-          subscription_id: 601,
-          billing_reason: "renewal",
-          total: AMOUNTS.installment,
-          currency: "USD",
-        },
-      }),
-    );
-    expect(subscriptionCancelCalls()).toHaveLength(0);
-    await env.deliver(
-      lemonEvent("subscription_payment_success", sale.metadata, {
-        type: "subscription-invoices",
-        id: "7003",
-        attributes: {
-          subscription_id: 601,
-          billing_reason: "renewal",
-          total: AMOUNTS.installment,
-          currency: "USD",
-        },
-      }),
-    );
-    expect(
-      subscriptionCancelCalls().map((call) => `${call.method} ${call.url}`),
-    ).toEqual(["DELETE https://api.lemonsqueezy.com/v1/subscriptions/601"]);
-    await env.deliver(
-      lemonEvent("subscription_cancelled", sale.metadata, {
-        type: "subscriptions",
-        id: "601",
-        attributes: {
-          order_id: 6001,
-          status: "cancelled",
-          cancelled: true,
-          ends_at: PERIOD_END.toISOString(),
-        },
-      }),
-    );
-    await env.deliver(
-      lemonEvent("subscription_expired", sale.metadata, {
-        type: "subscriptions",
-        id: "601",
-        attributes: {
-          order_id: 6001,
-          status: "expired",
-          cancelled: true,
-          ends_at: PERIOD_END.toISOString(),
-        },
-      }),
-    );
-    const state = await productState(env, sale.productId);
-    expect(state.payments).toHaveLength(3);
-    expect(state.paidInvoices).toHaveLength(3);
-    expect(state.membership?.status).toBe("active");
-    await env.runtime.close();
-  });
-});
-
 describe.serial("payment webhooks: Razorpay products", () => {
   it("records a one-time order once and ignores payment.captured", async () => {
     const env = await setup("razorpay");
@@ -1670,59 +1302,6 @@ describe.serial("payment webhooks: Razorpay products", () => {
 });
 
 describe.serial("webhook replay protection", () => {
-  it("dedupes Lemon Squeezy on the signed body, not the event-id header", async () => {
-    const env = await setup("lemonsqueezy");
-    const sale = await buyProduct(env, "one_time");
-    const attributes = {
-      status: "paid",
-      total: AMOUNTS.one_time,
-      currency: "USD",
-      refunded: false,
-      updated_at: "2025-01-01T00:00:00.000000Z",
-    };
-    const order = lemonEvent("order_created", sale.metadata, {
-      type: "orders",
-      id: "1901",
-      attributes,
-    });
-    expectProcessed(await env.deliver(order, "hdr_1"));
-    expect(await env.deliver(order, "hdr_2")).toMatchObject({
-      status: 200,
-      body: { duplicate: true },
-    });
-    expect(await env.deliver(order)).toMatchObject({ body: { duplicate: true } });
-    let state = await productState(env, sale.productId);
-    expect(state.payments).toHaveLength(1);
-
-    // Two genuine updates of the same order differ by updated_at.
-    const refund = (status: string, updatedAt: string, extra = {}) =>
-      lemonEvent("order_refunded", sale.metadata, {
-        type: "orders",
-        id: "1901",
-        attributes: {
-          ...attributes,
-          status,
-          updated_at: updatedAt,
-          ...extra,
-        },
-      });
-    expectProcessed(
-      await env.deliver(
-        refund("partial_refund", "2025-01-02T00:00:00.000000Z", { refunded_amount: 500 }),
-        "same_hdr",
-      ),
-    );
-    expectProcessed(
-      await env.deliver(
-        refund("refunded", "2025-01-03T00:00:00.000000Z", { refunded: true }),
-        "same_hdr",
-      ),
-    );
-    state = await productState(env, sale.productId);
-    expect(state.payments[0]?.status).toBe("refunded");
-    await env.runtime.close();
-  });
-
   it("dedupes Razorpay on the signed body, not the event-id header", async () => {
     const env = await setup("razorpay");
     const sale = await buyProduct(env, "one_time");
@@ -1938,73 +1517,6 @@ describe.serial("payment webhooks: community checkouts", () => {
     expect(state.membership?.status).toBe("active");
     await env.runtime.close();
   });
-
-  it("keeps Lemon Squeezy community access through subscription_cancelled until expiry", async () => {
-    const env = await setup("lemonsqueezy");
-    const join = await joinCommunity(env, "subscription");
-    for (const event of [
-      lemonEvent("subscription_payment_success", join.metadata, {
-        type: "subscription-invoices",
-        id: "8001",
-        attributes: {
-          subscription_id: 801,
-          billing_reason: "initial",
-          total: AMOUNTS.subscription,
-          currency: "USD",
-        },
-      }),
-      lemonEvent("order_created", join.metadata, {
-        type: "orders",
-        id: "9001",
-        attributes: { status: "paid", total: AMOUNTS.subscription, currency: "USD" },
-      }),
-      lemonEvent("subscription_created", join.metadata, {
-        type: "subscriptions",
-        id: "801",
-        attributes: {
-          order_id: 9001,
-          status: "active",
-          cancelled: false,
-          renews_at: PERIOD_END.toISOString(),
-        },
-      }),
-    ]) {
-      expectProcessed(await env.deliver(event));
-    }
-    let state = await communityState(env, join);
-    expect(state.payments).toHaveLength(1);
-    expect(state.membership).toMatchObject({ status: "active", subscriptionId: "801" });
-    await env.deliver(
-      lemonEvent("subscription_cancelled", join.metadata, {
-        type: "subscriptions",
-        id: "801",
-        attributes: {
-          order_id: 9001,
-          status: "cancelled",
-          cancelled: true,
-          ends_at: PERIOD_END.toISOString(),
-        },
-      }),
-    );
-    state = await communityState(env, join);
-    expect(state.membership?.status).toBe("active");
-    expect(state.subscription?.cancelAt?.toISOString()).toBe(PERIOD_END.toISOString());
-    await env.deliver(
-      lemonEvent("subscription_expired", join.metadata, {
-        type: "subscriptions",
-        id: "801",
-        attributes: {
-          order_id: 9001,
-          status: "expired",
-          cancelled: true,
-          ends_at: PERIOD_END.toISOString(),
-        },
-      }),
-    );
-    state = await communityState(env, join);
-    expect(state.membership?.status).toBe("expired");
-    await env.runtime.close();
-  });
 });
 
 async function paidStripeSubscription(
@@ -2186,39 +1698,7 @@ describe.serial("subscription cancellation", () => {
     await env.runtime.close();
   });
 
-  it("cancels at the end of the cycle on Lemon Squeezy and Razorpay", async () => {
-    const lemon = await setup("lemonsqueezy");
-    const lemonSale = await buyProduct(lemon, "subscription");
-    await lemon.deliver(
-      lemonEvent("order_created", lemonSale.metadata, {
-        type: "orders",
-        id: "1101",
-        attributes: { status: "paid", total: AMOUNTS.subscription, currency: "USD" },
-      }),
-    );
-    await lemon.deliver(
-      lemonEvent("subscription_created", lemonSale.metadata, {
-        type: "subscriptions",
-        id: "1201",
-        attributes: { order_id: 1101, status: "active", cancelled: false },
-      }),
-    );
-    const lemonCancel = await dispatch(lemon.runtime, {
-      method: "POST",
-      path: `/v1/learner/products/${lemonSale.productId}/subscription/cancel`,
-      headers: lemonSale.learner.headers,
-      body: {},
-    });
-    expect(lemonCancel.body).toMatchObject({
-      status: "cancelling",
-      accessUntil: PERIOD_END.toISOString(),
-    });
-    expect(
-      subscriptionCancelCalls().map((call) => `${call.method} ${call.url}`),
-    ).toEqual(["DELETE https://api.lemonsqueezy.com/v1/subscriptions/1201"]);
-    await lemon.runtime.close();
-
-    calls = [];
+  it("cancels at the end of the cycle on Razorpay", async () => {
     const razorpay = await setup("razorpay");
     const razorpaySale = await buyProduct(razorpay, "subscription");
     await razorpay.deliver(
@@ -2253,8 +1733,7 @@ describe.serial("subscription cancellation", () => {
     );
     expect(JSON.parse(razorpayCall!.body)).toEqual({ cancel_at_cycle_end: 1 });
     await razorpay.runtime.close();
-    // Sets up a Lemon Squeezy and a Razorpay school, so it outlasts the default.
-  }, 30_000);
+  });
 
   it("lets a creator cancel at period end or remove access, with product permission", async () => {
     const env = await setup("stripe");

@@ -155,7 +155,6 @@ export function createExpressApp(deps: DispatchDeps): Express {
   app.post(
     [
       "/v1/storefront/webhooks/stripe",
-      "/v1/storefront/webhooks/lemonsqueezy",
       "/v1/storefront/webhooks/razorpay",
     ],
     express.raw({ type: "application/json", limit: "256kb" }),
@@ -626,7 +625,6 @@ export function createExpressApp(deps: DispatchDeps): Express {
     acceptInvitation: forward,
     revokeInvitation: forward,
     stripeWebhook: forward,
-    lemonSqueezyWebhook: forward,
     razorpayWebhook: forward,
   } as never);
   createExpressEndpoints(contract, router, app, {

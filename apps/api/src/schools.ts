@@ -635,16 +635,9 @@ export async function updateSchoolCodeInjection(
 }
 
 type PaymentSettingsPatch = {
-  provider?: "stripe" | "lemonsqueezy" | "razorpay" | null;
+  provider?: "stripe" | "razorpay" | null;
   stripe?: { publishableKey?: string; secretKey?: string };
   razorpay?: { keyId?: string; keySecret?: string };
-  lemonsqueezy?: {
-    apiKey?: string;
-    storeId?: string;
-    oneTimeVariantId?: string;
-    monthlyVariantId?: string;
-    yearlyVariantId?: string;
-  };
 };
 
 function mergeSecretGroup<T extends Record<string, string | undefined>>(
@@ -664,7 +657,6 @@ function mergeSecretGroup<T extends Record<string, string | undefined>>(
 /** The saved keys a provider's webhook is registered with. */
 const WEBHOOK_CREDENTIALS = {
   stripe: ["secretKey"],
-  lemonsqueezy: ["apiKey", "storeId"],
   razorpay: ["keyId", "keySecret"],
 } as const;
 
@@ -741,7 +733,6 @@ export async function updateSchoolPaymentSettings(
       : { provider: input.settings.provider }),
     stripe: mergeSecretGroup(current.stripe, input.settings.stripe),
     razorpay: mergeSecretGroup(current.razorpay, input.settings.razorpay),
-    lemonsqueezy: mergeSecretGroup(current.lemonsqueezy, input.settings.lemonsqueezy),
   };
   await connectPaymentWebhooks(current, next, input.settings, school.publicId);
   const now = clock.now();

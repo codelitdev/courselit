@@ -4,7 +4,7 @@ import { paymentMethodLabel, shortSubscriptionId } from "./community-members";
 describe("community member subscription labels", () => {
   it("names the payment provider", () => {
     expect(paymentMethodLabel("stripe")).toBe("Stripe");
-    expect(paymentMethodLabel("lemonsqueezy")).toBe("Lemon Squeezy");
+    expect(paymentMethodLabel("razorpay")).toBe("Razorpay");
     expect(paymentMethodLabel("paypal")).toBe("paypal");
     expect(paymentMethodLabel(null)).toBeNull();
   });

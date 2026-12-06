@@ -26,7 +26,7 @@ What each permission and preset allows.
 
 <Card title="Payments" href="/docs/settings/payments">
 
-Set your currency and connect Stripe, Razorpay or Lemon Squeezy.
+Set your currency and connect Stripe or Razorpay.
 
 </Card>
 

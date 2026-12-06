@@ -999,7 +999,7 @@ export function LearnerCommunity({
       const checkout = await requestJson<{
         checkoutUrl: string | null;
         checkoutData?: {
-          provider: "stripe" | "lemonsqueezy" | "razorpay";
+          provider: "stripe" | "razorpay";
           publicKey?: string;
           orderId?: string;
           subscriptionId?: string;

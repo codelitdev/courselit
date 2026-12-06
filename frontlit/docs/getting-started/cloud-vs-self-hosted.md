@@ -18,7 +18,7 @@ You can use CourseLit in two ways. **CourseLit Cloud** at courselit.app is run f
 | Fee on your sales | None | None |
 | Support | Email on Pro, priority on Business | Community support on Discord |
 
-On both, learners pay through your own Stripe, Lemon Squeezy or Razorpay account, and CourseLit takes no cut of your sales.
+On both, learners pay through your own Stripe or Razorpay account, and CourseLit takes no cut of your sales.
 
 ## Choose CourseLit Cloud if
 

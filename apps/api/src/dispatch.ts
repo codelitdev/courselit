@@ -685,7 +685,7 @@ export async function dispatch(
     }
 
     const paymentWebhookMatch =
-      /^\/v1\/storefront\/webhooks\/(stripe|lemonsqueezy|razorpay)$/.exec(path);
+      /^\/v1\/storefront\/webhooks\/(stripe|razorpay)$/.exec(path);
     if (request.method === "POST" && paymentWebhookMatch) {
       if (!request.rawBody) {
         return errorResponse(
@@ -696,7 +696,7 @@ export async function dispatch(
       }
       const webhook = await receivePaymentWebhook(
         deps.db,
-        paymentWebhookMatch[1] as "stripe" | "lemonsqueezy" | "razorpay",
+        paymentWebhookMatch[1] as "stripe" | "razorpay",
         request.rawBody,
         Object.fromEntries(
           Object.entries(request.headers).map(([name, value]) => [

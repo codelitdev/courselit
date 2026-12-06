@@ -1,7 +1,7 @@
 {
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "Accept payments for courses with no fee on sales",
-  "description": "Connect your own Stripe, Lemon Squeezy or Razorpay account and sell with one-time, subscription or instalment plans. CourseLit takes no cut of your sales.",
+  "description": "Connect your own Stripe or Razorpay account and sell with one-time, subscription or instalment plans. CourseLit takes no cut of your sales.",
   "layout": [
     {
       "name": "hero",
@@ -47,11 +47,6 @@
             "title": "Stripe",
             "description": "Add your publishable key and secret key.",
             "icon": "CreditCard"
-          },
-          {
-            "title": "Lemon Squeezy",
-            "description": "Add your key, store ID and variant IDs for one-time, monthly and yearly plans.",
-            "icon": "Citrus"
           },
           {
             "title": "Razorpay",
@@ -122,10 +117,6 @@
           {
             "question": "Can I sell before connecting a provider?",
             "answer": "You can create products and use free plans without one. Paid plans need a connected provider."
-          },
-          {
-            "question": "Does the currency work with Lemon Squeezy?",
-            "answer": "The currency you choose in CourseLit is not applied at checkout for Lemon Squeezy. Set your currency in your Lemon Squeezy dashboard and match each subscription variant's price."
           },
           {
             "question": "What if I reset my payment method?",
