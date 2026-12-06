@@ -231,9 +231,9 @@ export function CommunityDetails({
               <p className="flex min-w-0 flex-1 items-start gap-2 text-muted-foreground">
                 <LayoutTemplate className="mt-0.5 size-4 shrink-0" />
                 <span>
-                  These details headline your community&apos;s sales page.{" "}
-                  Add testimonials, FAQs or a video around this block in the page
-                  editor.
+                  These details headline your community&apos;s sales page. In the page
+                  editor, add testimonials with a Grid block, FAQs with an FAQs block or
+                  a video with a Media block around it.
                 </span>
               </p>
               <Button asChild variant="outline" size="sm">
