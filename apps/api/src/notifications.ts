@@ -31,6 +31,7 @@ export const STAFF_NOTIFICATION_TYPES = [
   "community_membership_requested",
   "community_joined",
   "new_sale",
+  "community_member_left",
   "checkout_refused",
   "account_deletion_requested",
 ] as const;

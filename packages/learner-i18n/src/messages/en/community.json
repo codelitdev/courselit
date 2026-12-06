@@ -154,10 +154,16 @@
     "leave": "Leave community",
     "confirmTitle": "Leave {community}?",
     "loseAccess": "You will lose access to {community} right away, including its spaces, discussions, and any products included with your membership.",
-    "loseAccessSubscription": "You will lose access to {community} right away, including its spaces, discussions, and any products included with your membership. Your subscription will be cancelled and you will not be charged again. Access ends now, not at the end of your current billing period.",
+    "loseAccessSubscription": "Your subscription will be cancelled and you won't be charged again. You keep access to {community}, including its spaces, discussions, and any products included with your membership, until the end of your current billing period.",
     "loseAccessInstallments": "You will lose access to {community} right away, including its spaces, discussions, and any products included with your membership. Your remaining installments will be cancelled and you will not be charged again. Access ends now, not at the end of your current billing period.",
     "stay": "Stay",
-    "leaveAndCancelBilling": "Leave and cancel billing"
+    "leaveAndCancelBilling": "Leave and cancel billing",
+    "loseAccessSubscriptionUntil": "Your subscription will be cancelled and you won't be charged again. You keep access to {community}, including its spaces, discussions, and any products included with your membership, until {date}.",
+    "leftScheduled": "Your subscription to {community} is cancelled. You keep access until {date}.",
+    "leftScheduledPeriodEnd": "Your subscription to {community} is cancelled. You keep access until the end of your current billing period.",
+    "endsOn": "Your membership ends on {date}.",
+    "endsAtPeriodEnd": "Your membership ends at the end of your current billing period.",
+    "cancelSubscription": "Cancel subscription"
   },
   "gifs": {
     "loadFailed": "Unable to load GIFs right now.",

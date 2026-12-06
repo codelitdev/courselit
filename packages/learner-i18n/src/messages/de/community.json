@@ -154,10 +154,16 @@
     "leave": "Community verlassen",
     "confirmTitle": "{community} verlassen?",
     "loseAccess": "Du verlierst sofort den Zugriff auf {community}, einschließlich der Bereiche, Diskussionen und aller Produkte, die in deiner Mitgliedschaft enthalten sind.",
-    "loseAccessSubscription": "Du verlierst sofort den Zugriff auf {community}, einschließlich der Bereiche, Diskussionen und aller Produkte, die in deiner Mitgliedschaft enthalten sind. Dein Abo wird gekündigt und dir wird nichts mehr berechnet. Der Zugriff endet jetzt, nicht erst am Ende deines aktuellen Abrechnungszeitraums.",
+    "loseAccessSubscription": "Dein Abo wird gekündigt und dir wird nichts mehr berechnet. Du behältst den Zugriff auf {community}, einschließlich der Bereiche, Diskussionen und aller Produkte, die in deiner Mitgliedschaft enthalten sind, bis zum Ende deines aktuellen Abrechnungszeitraums.",
     "loseAccessInstallments": "Du verlierst sofort den Zugriff auf {community}, einschließlich der Bereiche, Diskussionen und aller Produkte, die in deiner Mitgliedschaft enthalten sind. Deine restlichen Raten werden storniert und dir wird nichts mehr berechnet. Der Zugriff endet jetzt, nicht erst am Ende deines aktuellen Abrechnungszeitraums.",
     "stay": "Bleiben",
-    "leaveAndCancelBilling": "Verlassen und Abrechnung kündigen"
+    "leaveAndCancelBilling": "Verlassen und Abrechnung kündigen",
+    "loseAccessSubscriptionUntil": "Dein Abo wird gekündigt und dir wird nichts mehr berechnet. Du behältst den Zugriff auf {community}, einschließlich der Bereiche, Diskussionen und aller Produkte, die in deiner Mitgliedschaft enthalten sind, bis zum {date}.",
+    "leftScheduled": "Dein Abo für {community} ist gekündigt. Du behältst den Zugriff bis zum {date}.",
+    "leftScheduledPeriodEnd": "Dein Abo für {community} ist gekündigt. Du behältst den Zugriff bis zum Ende deines aktuellen Abrechnungszeitraums.",
+    "endsOn": "Deine Mitgliedschaft endet am {date}.",
+    "endsAtPeriodEnd": "Deine Mitgliedschaft endet am Ende deines aktuellen Abrechnungszeitraums.",
+    "cancelSubscription": "Abo kündigen"
   },
   "gifs": {
     "loadFailed": "GIFs können gerade nicht geladen werden.",

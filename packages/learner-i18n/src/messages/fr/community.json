@@ -154,10 +154,16 @@
     "leave": "Quitter la communauté",
     "confirmTitle": "Quitter {community} ?",
     "loseAccess": "Vous perdrez immédiatement l'accès à {community}, y compris à ses espaces, à ses discussions et aux produits inclus dans votre adhésion.",
-    "loseAccessSubscription": "Vous perdrez immédiatement l'accès à {community}, y compris à ses espaces, à ses discussions et aux produits inclus dans votre adhésion. Votre abonnement sera annulé et plus aucun montant ne sera prélevé. L'accès prend fin maintenant, et non à la fin de votre période de facturation en cours.",
+    "loseAccessSubscription": "Votre abonnement sera annulé et plus aucun montant ne sera prélevé. Vous gardez l'accès à {community}, y compris à ses espaces, à ses discussions et aux produits inclus dans votre adhésion, jusqu'à la fin de votre période de facturation en cours.",
     "loseAccessInstallments": "Vous perdrez immédiatement l'accès à {community}, y compris à ses espaces, à ses discussions et aux produits inclus dans votre adhésion. Vos échéances restantes seront annulées et plus aucun montant ne sera prélevé. L'accès prend fin maintenant, et non à la fin de votre période de facturation en cours.",
     "stay": "Rester",
-    "leaveAndCancelBilling": "Quitter et annuler la facturation"
+    "leaveAndCancelBilling": "Quitter et annuler la facturation",
+    "loseAccessSubscriptionUntil": "Votre abonnement sera annulé et plus aucun montant ne sera prélevé. Vous gardez l'accès à {community}, y compris à ses espaces, à ses discussions et aux produits inclus dans votre adhésion, jusqu'au {date}.",
+    "leftScheduled": "Votre abonnement à {community} est annulé. Vous gardez l'accès jusqu'au {date}.",
+    "leftScheduledPeriodEnd": "Votre abonnement à {community} est annulé. Vous gardez l'accès jusqu'à la fin de votre période de facturation en cours.",
+    "endsOn": "Votre adhésion prend fin le {date}.",
+    "endsAtPeriodEnd": "Votre adhésion prend fin à la fin de votre période de facturation en cours.",
+    "cancelSubscription": "Annuler l'abonnement"
   },
   "gifs": {
     "loadFailed": "Impossible de charger les GIF pour le moment.",

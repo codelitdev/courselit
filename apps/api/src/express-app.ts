@@ -37,6 +37,10 @@ import {
   operationPermissionsAllow,
 } from "./auth/operation-policy.js";
 import { resolveSchoolContext } from "./school-context.js";
+import {
+  fixedWindowRetryAfterSeconds,
+  mirrorBetterAuthRetryAfter,
+} from "./rate-limit-retry.js";
 import { subscribeToNotifications } from "./notification-stream.js";
 
 export function createExpressApp(deps: DispatchDeps): Express {
@@ -84,10 +88,12 @@ export function createExpressApp(deps: DispatchDeps): Express {
     if (!current || current.window !== window) {
       buckets.set(key, { window, count: 1 });
     } else if (current.count >= maxRequests) {
-      res.setHeader("Retry-After", "60");
+      const retryAfterSeconds = fixedWindowRetryAfterSeconds(now);
+      res.setHeader("Retry-After", String(retryAfterSeconds));
       res.status(429).json({
         code: "rate_limited",
         message: "The request was rate limited.",
+        details: { reason: "request_rate", retryAfterSeconds },
       });
       return;
     } else {
@@ -118,7 +124,11 @@ export function createExpressApp(deps: DispatchDeps): Express {
       },
     }),
   );
-  app.all(`${AUTH_BASE_PATH}/*`, authNodeHandler);
+  // Better Auth limits sign-in and code requests itself; its 429s name the
+  // wait in `X-Retry-After`, mirrored here to the standard `Retry-After`.
+  app.all(`${AUTH_BASE_PATH}/*`, (req, res, next) => {
+    authNodeHandler(req, mirrorBetterAuthRetryAfter(res)).catch(next);
+  });
   registerLearnerGoogleRoutes(app, deps);
   registerLearnerSsoRoutes(app, deps);
   const captcha = captchaSettings();

@@ -154,10 +154,16 @@
     "leave": "Lascia la community",
     "confirmTitle": "Lasciare {community}?",
     "loseAccess": "Perderai subito l'accesso a {community}, inclusi i suoi spazi, le discussioni e tutti i prodotti inclusi nella tua iscrizione.",
-    "loseAccessSubscription": "Perderai subito l'accesso a {community}, inclusi i suoi spazi, le discussioni e tutti i prodotti inclusi nella tua iscrizione. Il tuo abbonamento verrà annullato e non ti verrà addebitato più nulla. L'accesso termina ora, non alla fine del periodo di fatturazione in corso.",
+    "loseAccessSubscription": "Il tuo abbonamento verrà annullato e non ti verrà addebitato più nulla. Mantieni l'accesso a {community}, inclusi i suoi spazi, le discussioni e tutti i prodotti inclusi nella tua iscrizione, fino alla fine del periodo di fatturazione in corso.",
     "loseAccessInstallments": "Perderai subito l'accesso a {community}, inclusi i suoi spazi, le discussioni e tutti i prodotti inclusi nella tua iscrizione. Le rate rimanenti verranno annullate e non ti verrà addebitato più nulla. L'accesso termina ora, non alla fine del periodo di fatturazione in corso.",
     "stay": "Resta",
-    "leaveAndCancelBilling": "Lascia e annulla la fatturazione"
+    "leaveAndCancelBilling": "Lascia e annulla la fatturazione",
+    "loseAccessSubscriptionUntil": "Il tuo abbonamento verrà annullato e non ti verrà addebitato più nulla. Mantieni l'accesso a {community}, inclusi i suoi spazi, le discussioni e tutti i prodotti inclusi nella tua iscrizione, fino al {date}.",
+    "leftScheduled": "Il tuo abbonamento a {community} è stato annullato. Mantieni l'accesso fino al {date}.",
+    "leftScheduledPeriodEnd": "Il tuo abbonamento a {community} è stato annullato. Mantieni l'accesso fino alla fine del periodo di fatturazione in corso.",
+    "endsOn": "La tua iscrizione termina il {date}.",
+    "endsAtPeriodEnd": "La tua iscrizione termina alla fine del periodo di fatturazione in corso.",
+    "cancelSubscription": "Annulla abbonamento"
   },
   "gifs": {
     "loadFailed": "Impossibile caricare le GIF in questo momento.",

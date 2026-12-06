@@ -1,11 +1,17 @@
 "use client";
 
-import type { learnerCommunityMembershipSchema } from "@courselit/api-contract";
 import { EllipsisVertical, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useTranslations } from "use-intl";
-import type { z } from "zod";
+import { useFormatter, useTranslations } from "use-intl";
+import {
+  afterLeaving,
+  communityLeaveScheduled,
+  type LeaveCommunityResponse,
+  type LearnerCommunityMembership,
+  leaveCommunityDescription,
+  membershipEndsNotice,
+} from "@/lib/community-leave";
 import { requestJson } from "@/lib/request-json";
 import { publicApiPath, useSchoolId } from "@/components/school-context";
 import {
@@ -32,26 +38,7 @@ import {
 import { toast } from "@/components/themed-sonner";
 import { LEARNER_ACCESS_CHANGED } from "@/lib/learner-access-events";
 
-type LearnerCommunityMembership = z.infer<typeof learnerCommunityMembershipSchema>;
-
-
-type CommunityTranslate = ReturnType<typeof useTranslations<"community">>;
-
-/**
- * What happens when the learner leaves. Leaving cancels any running billing
- * at the payment provider and ends access straight away, with no grace period
- * for the rest of the billing cycle.
- */
-export function leaveCommunityDescription(
-  community: LearnerCommunityMembership,
-  t: CommunityTranslate,
-) {
-  const values = { community: community.name };
-  if (!community.billing) return t("membership.loseAccess", values);
-  return community.billing.kind === "installment"
-    ? t("membership.loseAccessInstallments", values)
-    : t("membership.loseAccessSubscription", values);
-}
+export { leaveCommunityDescription };
 
 /**
  * The school's community, shown at the top of the learner's feed with the
@@ -60,6 +47,9 @@ export function leaveCommunityDescription(
  */
 export function LearnerCommunityMembershipBar() {
   const t = useTranslations("community");
+  const format = useFormatter();
+  const formatDate = (iso: string) =>
+    format.dateTime(new Date(iso), { dateStyle: "long" });
   const router = useRouter();
   const schoolId = useSchoolId();
   const [community, setCommunity] = useState<LearnerCommunityMembership | null>(null);
@@ -105,19 +95,18 @@ export function LearnerCommunityMembershipBar() {
   async function leave(target: LearnerCommunityMembership) {
     setLeaving(true);
     try {
-      await requestJson<{ left: boolean }>(
+      const response = await requestJson<LeaveCommunityResponse>(
         `/api/v1/learner/communities/${encodeURIComponent(target.id)}/leave`,
         { method: "POST", body: JSON.stringify({}) },
       );
-      setCommunity(null);
-      toast.success(
-        t(target.billing ? "membership.leftWithBilling" : "membership.left", {
-          community: target.name,
-        }),
-      );
-      // Spaces and posts this community unlocked are no longer available.
-      router.refresh();
-      window.dispatchEvent(new Event(LEARNER_ACCESS_CHANGED));
+      const outcome = afterLeaving(target, response, t, formatDate);
+      setCommunity(outcome.community);
+      toast.success(outcome.message);
+      if (!outcome.community) {
+        // Spaces and posts this community unlocked are no longer available.
+        router.refresh();
+        window.dispatchEvent(new Event(LEARNER_ACCESS_CHANGED));
+      }
     } catch {
       toast.error(t("membership.leaveFailed", { community: target.name }));
     } finally {
@@ -133,7 +122,12 @@ export function LearnerCommunityMembershipBar() {
       {community.membership?.role === "moderator" ? (
         <LearnerBadge variant="secondary">{t("membership.moderator")}</LearnerBadge>
       ) : null}
-      {community.canLeave ? (
+      {communityLeaveScheduled(community) ? (
+        <LearnerText2 component="span" className="text-muted-foreground" role="status">
+          {membershipEndsNotice(community, t, formatDate)}
+        </LearnerText2>
+      ) : null}
+      {community.canLeave && !communityLeaveScheduled(community) ? (
         <LearnerDropdownMenu>
           <LearnerDropdownMenuTrigger asChild>
             <LearnerButton
@@ -162,7 +156,7 @@ export function LearnerCommunityMembershipBar() {
               {t("membership.confirmTitle", { community: community.name })}
             </LearnerAlertDialogTitle>
             <LearnerAlertDialogDescription>
-              {leaveCommunityDescription(community, t)}
+              {leaveCommunityDescription(community, t, formatDate)}
             </LearnerAlertDialogDescription>
           </LearnerAlertDialogHeader>
           <LearnerAlertDialogFooter>

@@ -12,3 +12,33 @@ export function paymentMethodLabel(method: string | null): string | null {
 export function shortSubscriptionId(id: string): string {
   return id.length > 14 ? `${id.slice(0, 12)}…` : id;
 }
+
+/**
+ * The confirmation shown before staff turn someone away. Rejecting a join
+ * request that has already paid refunds the payment, so the dialog says so.
+ */
+export function rejectDialogCopy(input: {
+  removing: boolean;
+  paymentReceived?: boolean;
+}): { title: string; description: string; confirm: string } {
+  if (input.removing) {
+    return {
+      title: "Remove this member?",
+      description: "They lose access to the community right away. Tell them why.",
+      confirm: "Remove member",
+    };
+  }
+  if (input.paymentReceived) {
+    return {
+      title: "Reject and refund this request?",
+      description:
+        "They already paid to join. Rejecting refunds their payment in full and stops any further charges. Tell them why, so they know what to do next.",
+      confirm: "Reject and refund",
+    };
+  }
+  return {
+    title: "Reject this request?",
+    description: "Tell them why, so they know what to do next.",
+    confirm: "Reject request",
+  };
+}

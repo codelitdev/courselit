@@ -30,12 +30,18 @@ import {
   grantIncludedProducts,
 } from "./community-commerce.js";
 import {
+  type ActiveCommunitySubscription,
   activeCommunitySubscriptions,
   cancelCommunitySubscriptionsAtProvider,
+  communitySubscriptionPlanKinds,
+  scheduleCommunitySubscriptionsCancellation,
   type LearnerCommunityBilling,
   learnerCommunityBillingMap,
   markCommunitySubscriptionsCancelled,
+  refundableCommunityPayments,
+  refundCommunityPaymentsAtProvider,
 } from "./community-billing.js";
+import { notifyCommunityMemberLeft } from "./community-leave-notifications.js";
 import { ensureLearnerAccountByEmail } from "./learners.js";
 import { queueCommunityInviteEmail } from "./school-emails.js";
 import { queueMembershipEvents, schoolSiteUrl } from "./membership-events.js";
@@ -57,6 +63,10 @@ import {
   createLearnerNotification,
   createSchoolAdminNotifications,
 } from "./notifications.js";
+import {
+  paymentProviderRequiredToGoLive,
+  schoolAcceptsPayments,
+} from "./payment-readiness.js";
 import type { PaymentProvider } from "./payments.js";
 import type { CourseLitPermission } from "./permissions.js";
 import { resourceSlugTaken } from "./resource-slugs.js";
@@ -147,6 +157,8 @@ export type CommunityMembershipDto = {
   /** Set only in the admin member list. */
   subscriptionId?: string | null;
   subscriptionMethod?: string | null;
+  /** Admin member list only: a join request that has already paid. */
+  paymentReceived?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -944,7 +956,8 @@ async function activeCommunityMemberCount(
       and(
         eq(schema.learnerMemberships.schoolId, schoolId),
         eq(schema.learnerMemberships.entityType, "community"),
-        eq(schema.learnerMemberships.entityId, communityId),
+        // Memberships name the community by its public id (matched by the
+        // join above), never by its internal id.
         eq(schema.learnerMemberships.status, "active"),
         eq(schema.learnerMemberships.isIncludedInPlan, false),
       ),
@@ -2046,6 +2059,7 @@ export async function updateCommunity(
     featuredImage?: MediaRef | null;
   },
   clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
 ): Promise<Result<CommunityDto>> {
   const school = communityContext(context);
   if (!school || !adminCan(context, "communities:write")) return forbidden();
@@ -2081,6 +2095,25 @@ export async function updateCommunity(
           safeDetails: { reason: "community_requires_default_payment_plan" },
         }),
       };
+    }
+    // Without a payment provider only a free plan lets anyone join.
+    if (
+      !(await schoolAcceptsPayments(db, school.schoolId, paymentProviderOverride))
+    ) {
+      const freePlan = await db
+        .select({ id: schema.storefrontPlans.id })
+        .from(schema.storefrontPlans)
+        .where(
+          and(
+            eq(schema.storefrontPlans.schoolId, school.schoolId),
+            eq(schema.storefrontPlans.entityType, "community"),
+            eq(schema.storefrontPlans.entityId, existing.publicId),
+            eq(schema.storefrontPlans.status, "active"),
+            eq(schema.storefrontPlans.kind, "free"),
+          ),
+        )
+        .limit(1);
+      if (!freePlan[0]) return { ok: false, error: paymentProviderRequiredToGoLive() };
     }
   }
   const now = clock.now();
@@ -2517,7 +2550,7 @@ export async function leaveCommunity(
   clock: Clock,
   requestId: string,
   paymentProviderOverride?: PaymentProvider,
-): Promise<Result<{ left: boolean }>> {
+): Promise<Result<{ left: boolean; accessEndsAt: string | null }>> {
   const community = await loadCommunity(db, viewer.schoolId, communityPublicId);
   if (!community) return notFound();
 
@@ -2527,7 +2560,7 @@ export async function leaveCommunity(
     publicId: viewer.learnerPublicId,
   });
   if (membership?.status !== "active") {
-    return { ok: true, value: { left: true } };
+    return { ok: true, value: { left: true, accessEndsAt: null } };
   }
   const [staffMembership] = await db
     .select({ id: schema.memberships.id })
@@ -2577,6 +2610,87 @@ export async function leaveCommunity(
     communityId: community.id,
     schoolAccountId: viewer.learnerId,
   });
+  const planKinds = await communitySubscriptionPlanKinds(db, subscriptions);
+  const planName = await membershipPlanName(db, viewer.schoolId, membership);
+  const leaveBase = {
+    schoolId: viewer.schoolId,
+    schoolAccountId: viewer.learnerId,
+    membershipPublicId: membership.publicId,
+    communityName: community.name,
+    planName,
+  };
+
+  // A subscription is paid up to the end of its period: leaving stops the
+  // renewal and the member keeps access until then. The provider's
+  // end-of-subscription webhook ends the membership.
+  if (
+    subscriptions.length > 0 &&
+    subscriptions.every((subscription) => planKinds.get(subscription.id) === "subscription")
+  ) {
+    const alreadyScheduled = subscriptions.every((subscription) => subscription.cancelAt);
+    if (alreadyScheduled) {
+      return {
+        ok: true,
+        value: { left: false, accessEndsAt: latestCancelAt(subscriptions) },
+      };
+    }
+    const scheduled = await scheduleCommunitySubscriptionsCancellation(
+      db,
+      viewer.schoolId,
+      subscriptions.filter((subscription) => !subscription.cancelAt),
+      clock,
+      paymentProviderOverride,
+    );
+    if (!scheduled.ok) return scheduled;
+    const accessEndsAt = [scheduled.value.accessEndsAt, ...subscriptions.map((row) => row.cancelAt)]
+      .filter((date): date is Date => date instanceof Date)
+      .reduce<Date | null>((latest, date) => (!latest || date > latest ? date : latest), null);
+    const now = clock.now();
+    await db.transaction(async (tx) => {
+      await tx.insert(schema.auditEvents).values({
+        id: uuidv7(clock),
+        schoolId: viewer.schoolId,
+        actorId: viewer.learnerPublicId,
+        action: "community.membership_cancel_scheduled",
+        resourceType: "community",
+        resourceId: community.publicId,
+        requestId,
+        createdAt: now,
+      });
+      await recordActivity(
+        tx as unknown as AppDb,
+        {
+          schoolId: viewer.schoolId,
+          actorId: viewer.learnerId,
+          type: ActivityType.COMMUNITY_LEFT,
+          entityId: community.publicId,
+          metadata: {
+            membershipId: membership.publicId,
+            accessEndsAt: accessEndsAt ? serializeDate(accessEndsAt) : null,
+          },
+        },
+        clock,
+      );
+    });
+    await notifyCommunityMemberLeft(
+      db,
+      { ...leaveBase, ending: "scheduled", accessEndsAt },
+      clock,
+    );
+    return {
+      ok: true,
+      value: {
+        left: false,
+        accessEndsAt: accessEndsAt ? serializeDate(accessEndsAt) : null,
+      },
+    };
+  }
+
+  // Free, one-time and installment memberships end now. Installments still
+  // to be charged are cancelled first, so a member is never removed while
+  // still being charged. Nothing is refunded.
+  const paid =
+    subscriptions.length > 0 || (await membershipHasPaid(db, viewer.schoolId, membership.id));
   const cancelled = await cancelCommunitySubscriptionsAtProvider(
     db,
     viewer.schoolId,
@@ -2625,7 +2739,85 @@ export async function leaveCommunity(
     );
   });
 
-  return { ok: true, value: { left: true } };
+  if (paid) {
+    await notifyCommunityMemberLeft(
+      db,
+      {
+        ...leaveBase,
+        ending: subscriptions.length > 0 ? "installments" : "ended",
+        accessEndsAt: null,
+      },
+      clock,
+    );
+  }
+  return { ok: true, value: { left: true, accessEndsAt: null } };
+}
+
+function latestCancelAt(subscriptions: ActiveCommunitySubscription[]): string | null {
+  const latest = subscriptions
+    .map((subscription) => subscription.cancelAt)
+    .filter((date): date is Date => date instanceof Date)
+    .reduce<Date | null>((max, date) => (!max || date > max ? date : max), null);
+  return latest ? serializeDate(latest) : null;
+}
+
+/** The name of the plan a community membership is on, if it is still around. */
+async function membershipPlanName(
+  db: AppDb,
+  schoolId: string,
+  membership: { paymentPlanId: string | null },
+): Promise<string | null> {
+  if (!membership.paymentPlanId) return null;
+  const [plan] = await db
+    .select({ name: schema.storefrontPlans.name })
+    .from(schema.storefrontPlans)
+    .where(
+      and(
+        eq(schema.storefrontPlans.schoolId, schoolId),
+        eq(schema.storefrontPlans.publicId, membership.paymentPlanId),
+      ),
+    )
+    .limit(1);
+  return plan?.name ?? null;
+}
+
+/** Whether the membership was paid for (free joins record a zero payment). */
+async function membershipHasPaid(
+  db: AppDb,
+  schoolId: string,
+  membershipId: string,
+): Promise<boolean> {
+  const [payment] = await db
+    .select({ id: schema.communityPayments.id })
+    .from(schema.communityPayments)
+    .innerJoin(
+      schema.communityCheckoutAttempts,
+      eq(schema.communityCheckoutAttempts.id, schema.communityPayments.checkoutId),
+    )
+    .where(
+      and(
+        eq(schema.communityCheckoutAttempts.schoolId, schoolId),
+        eq(schema.communityPayments.membershipId, membershipId),
+        eq(schema.communityPayments.status, "succeeded"),
+        gt(schema.communityPayments.amountMinor, 0),
+      ),
+    )
+    .limit(1);
+  return Boolean(payment);
+}
+
+/**
+ * Join requests, among `membershipIds`, that have already paid (a community
+ * that approves its members holds paid joins until staff decide). Rejecting
+ * one refunds the payment.
+ */
+async function paidCommunityRequestIds(
+  db: AppDb,
+  schoolId: string,
+  membershipIds: string[],
+): Promise<Set<string>> {
+  const payments = await refundableCommunityPayments(db, { schoolId, membershipIds });
+  return new Set(payments.map((row) => row.payment.membershipId!));
 }
 
 export async function listMemberships(
@@ -2707,6 +2899,13 @@ export async function listMemberships(
       ),
     );
   const ownerIds = new Set(ownerRows.map((row) => row.schoolAccountId));
+  const paidRequestIds = await paidCommunityRequestIds(
+    db,
+    school.schoolId,
+    page
+      .filter((row) => row.membership.status === "pending")
+      .map((row) => row.membership.id),
+  );
   return {
     ok: true,
     value: {
@@ -2724,6 +2923,7 @@ export async function listMemberships(
         ),
         subscriptionId: row.membership.subscriptionId,
         subscriptionMethod: row.membership.subscriptionMethod,
+        paymentReceived: paidRequestIds.has(row.membership.id),
       })),
       nextCursor:
         rows.length > options.limit && page.at(-1)
@@ -2950,6 +3150,26 @@ export async function updateMembership(
         safeDetails: { reason: "cannot_remove_last_moderator" },
       }),
     };
+  }
+  // Rejecting a paid join request (a community that approves its members
+  // holds paid joins until staff decide) gives the money back first. If the
+  // provider refuses, the request stays waiting.
+  if (existing.status === "pending" && next.status === "rejected") {
+    const refunded = await refundCommunityPaymentsAtProvider(
+      db,
+      {
+        schoolId: school.schoolId,
+        actorId: context.principalId,
+        requestId: context.requestId,
+      },
+      await refundableCommunityPayments(db, {
+        schoolId: school.schoolId,
+        membershipIds: [existing.id],
+      }),
+      clock,
+      paymentProviderOverride,
+    );
+    if (!refunded.ok) return refunded;
   }
   // Removing, rejecting or un-approving a member ends their access, so any
   // community billing they still have must stop too. The provider is called

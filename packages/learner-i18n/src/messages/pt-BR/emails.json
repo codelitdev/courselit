@@ -42,6 +42,7 @@
     "renewalBody": "Recebemos seu pagamento por {item}. Obrigado!",
     "freeBody": "Agora você tem acesso a {item}.",
     "paidBody": "Obrigado pela sua compra em {school}. Agora você tem acesso a {item}.",
+    "awaitingApprovalBody": "Obrigado pelo seu pagamento para {school}. Sua solicitação para entrar em {item} está aguardando aprovação, e avisaremos você assim que for analisada. Se for recusada, seu pagamento será reembolsado.",
     "item": "Item: {item} ({plan})",
     "amount": "Valor: {amount}",
     "date": "Data: {date}",
@@ -51,6 +52,17 @@
     "openItem": "Abrir {item}",
     "goToCommunity": "Ir para a comunidade",
     "footer": "Suas compras e recibos ficam sempre na sua conta."
+  },
+  "communityLeft": {
+    "subjectCancelled": "Sua assinatura de {community} foi cancelada",
+    "cancelledBody": "Você saiu de {community}. Sua assinatura foi cancelada e nenhuma nova cobrança será feita.",
+    "accessUntil": "Você mantém o acesso a {community} até {date}.",
+    "accessUntilPeriodEnd": "Você mantém o acesso a {community} até o fim do período de cobrança atual.",
+    "subjectLeft": "Você saiu de {community}",
+    "leftBody": "Você saiu de {community}. Sua participação terminou.",
+    "installmentsCancelled": "As parcelas restantes foram canceladas e nenhuma nova cobrança será feita.",
+    "goToCommunity": "Ir para a comunidade",
+    "viewPurchases": "Ver suas compras"
   },
   "learnerNotifications": {
     "newSpacePostTitle": "Nova publicação em um espaço",

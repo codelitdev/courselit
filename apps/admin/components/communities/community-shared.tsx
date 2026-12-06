@@ -63,6 +63,8 @@ export type Membership = {
   paymentPlanId: string | null;
   subscriptionId?: string | null;
   subscriptionMethod?: string | null;
+  /** A join request that has already paid; rejecting it refunds the payment. */
+  paymentReceived?: boolean;
   createdAt: string;
   updatedAt: string;
 };

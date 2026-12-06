@@ -9,6 +9,7 @@ import {
   toPublicHttpError,
   uuidv7,
 } from "@codelitdev/platform";
+import { retryAfterHeaders } from "./rate-limit-retry.js";
 import {
   activityRangeSchema,
   contract,
@@ -233,6 +234,7 @@ import {
   getContactSegmentMembers,
   listContacts,
   listContactSegments,
+  recordCheckoutMarketingConsent,
   subscribeNewsletter,
   updateContact,
   updateContactMarketing,
@@ -617,7 +619,10 @@ function errorResponse(
   error: ReturnType<typeof createPlatformError>,
 ): DispatchResponse {
   const mapped = toPublicHttpError(error);
-  return { status: mapped.status, body: mapped.body };
+  const headers = retryAfterHeaders(error);
+  return headers
+    ? { status: mapped.status, body: mapped.body, headers }
+    : { status: mapped.status, body: mapped.body };
 }
 
 /**
@@ -1053,7 +1058,7 @@ export async function dispatch(
         }
         if ((routeMatch = /^\/products\/([^/]+)\/plans$/.exec(route))) {
           return respond(
-            await listPublicPlans(deps.db, publicSchool, segment(1)),
+            await listPublicPlans(deps.db, publicSchool, segment(1), deps.paymentProvider),
             (items) => ({ items }),
           );
         }
@@ -1101,7 +1106,12 @@ export async function dispatch(
         }
         if ((routeMatch = /^\/communities\/([^/]+)\/plans$/.exec(route))) {
           return respond(
-            await listPublicCommunityPlans(deps.db, publicSchool, segment(1)),
+            await listPublicCommunityPlans(
+              deps.db,
+              publicSchool,
+              segment(1),
+              deps.paymentProvider,
+            ),
             (items) => ({ items }),
           );
         }
@@ -2004,6 +2014,7 @@ export async function dispatch(
             requestId,
           },
           decodeURIComponent(learnerCommunityPlansMatch[1]!),
+          deps.paymentProvider,
         );
         return result.ok
           ? { status: 200, body: { items: result.value } }
@@ -2385,6 +2396,29 @@ export async function dispatch(
           deps.clock,
           deps.paymentProvider,
         );
+        if (result.ok) {
+          // Consent is its own choice, made when the learner submits the
+          // form, whether or not the payment goes through afterwards.
+          try {
+            await recordCheckoutMarketingConsent(deps.db, {
+              schoolId: learnerAuth.value.school.id,
+              schoolAccountId: learnerAuth.value.learner.id,
+              marketingConsent: parsed.data.marketingConsent,
+              consent: personConsent(
+                MarketingConsentSource.CHECKOUT,
+                request.headers,
+                parsed.data.consentWording,
+              ),
+              clock: deps.clock,
+            });
+          } catch (consentErr) {
+            console.error("[recordCheckoutMarketingConsent error]", consentErr);
+            deps.observability?.captureException({
+              error: consentErr,
+              source: "checkout.marketing_consent",
+            });
+          }
+        }
         return result.ok
           ? { status: 201, body: result.value }
           : errorResponse(result.error);
@@ -4027,6 +4061,7 @@ export async function dispatch(
         decodeURIComponent(communityMatch[1]!),
         parsed.data,
         deps.clock,
+        deps.paymentProvider,
       );
       return result.ok
         ? { status: 200, body: result.value }
@@ -4404,6 +4439,7 @@ export async function dispatch(
         decodeURIComponent(communityPlansMatch[1]!),
         parsed.data,
         deps.clock,
+        deps.paymentProvider,
       );
       return result.ok
         ? { status: 201, body: result.value }
@@ -4422,6 +4458,7 @@ export async function dispatch(
         decodeURIComponent(communityPlanMatch[1]!),
         parsed.data,
         deps.clock,
+        deps.paymentProvider,
       );
       return result.ok
         ? { status: 200, body: result.value }
@@ -4942,6 +4979,7 @@ export async function dispatch(
         decodeURIComponent(plansMatch[1]!),
         parsed.data,
         deps.clock,
+        deps.paymentProvider,
       );
       return result.ok
         ? { status: 201, body: result.value }
@@ -4960,6 +4998,7 @@ export async function dispatch(
         decodeURIComponent(planMatch[1]!),
         parsed.data,
         deps.clock,
+        deps.paymentProvider,
       );
       return result.ok
         ? { status: 200, body: result.value }
@@ -5914,6 +5953,7 @@ export async function dispatch(
         decodeURIComponent(noteMatch[1]!),
         parsed.data,
         deps.clock,
+        deps.paymentProvider,
       );
       if (!result.ok) return errorResponse(result.error);
       return { status: 200, body: result.value };

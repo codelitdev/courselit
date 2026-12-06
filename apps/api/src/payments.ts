@@ -92,6 +92,16 @@ export type CancelSubscriptionOptions = {
   atPeriodEnd?: boolean;
 };
 
+export type RefundPaymentInput = {
+  /** The provider's payment id, as recorded from the payment webhook. */
+  providerPaymentId: string;
+  /** What is left to refund, in the currency's minor unit. */
+  amountMinor: number;
+  currency: string;
+  /** Stable per payment, so a retried refund is never sent twice. */
+  idempotencyKey: string;
+};
+
 export type CancelSubscriptionResult = {
   /** When the provider will end the subscription, if it reports it. */
   endsAt: Date | null;
@@ -105,6 +115,12 @@ export type PaymentProvider = {
     options?: CancelSubscriptionOptions,
   ): Promise<CancelSubscriptionResult | void>;
   validateSubscription?(providerSubscriptionId: string): Promise<boolean>;
+  /**
+   * Gives a learner's payment back in full (whatever is left after earlier
+   * partial refunds). Throws when the provider refuses, so nothing is recorded
+   * as refunded that wasn't.
+   */
+  refundPayment?(input: RefundPaymentInput): Promise<void>;
   verifyWebhook(rawBody: string, headers: Record<string, string | undefined>, now: Date): void;
   parseWebhook(rawBody: string, headers: Record<string, string | undefined>): NormalizedPaymentEvent;
   /**
@@ -204,6 +220,23 @@ export function fromStripeAmount(amount: number, currency: string): number {
   return STRIPE_HUNDREDTHS.has(currency.toUpperCase()) ? Math.round(amount / 100) : amount;
 }
 
+/**
+ * What a Stripe refund is created against: the payment intent CourseLit
+ * records for payments (see `completeWebhookEvent`), or a charge.
+ */
+export function stripeRefundTarget(providerPaymentId: string): {
+  field: "payment_intent" | "charge";
+  id: string;
+} {
+  if (providerPaymentId.startsWith("pi_")) {
+    return { field: "payment_intent", id: providerPaymentId };
+  }
+  if (providerPaymentId.startsWith("ch_") || providerPaymentId.startsWith("py_")) {
+    return { field: "charge", id: providerPaymentId };
+  }
+  throw new Error("stripe_refund_unsupported_payment");
+}
+
 class StripePayment implements PaymentProvider {
   readonly name = "stripe" as const;
   constructor(private readonly settings: NonNullable<StoredPaymentSettings["stripe"]>) {}
@@ -286,6 +319,24 @@ class StripePayment implements PaymentProvider {
         ? dateOrNull(isoDate(body.cancel_at) ?? stripePeriodEnd(body))
         : null,
     };
+  }
+
+  async refundPayment(input: RefundPaymentInput): Promise<void> {
+    const secretKey = required(this.settings.secretKey, "stripe_secret_key");
+    const target = stripeRefundTarget(input.providerPaymentId);
+    const response = await fetch("https://api.stripe.com/v1/refunds", {
+      method: "POST",
+      headers: {
+        authorization: basicAuth(secretKey),
+        "content-type": "application/x-www-form-urlencoded",
+        "idempotency-key": input.idempotencyKey,
+      },
+      body: form({
+        [target.field]: target.id,
+        amount: toStripeAmount(input.amountMinor, input.currency),
+      }),
+    });
+    if (!response.ok) throw new Error(`stripe_refund_failed_${response.status}`);
   }
 
   async validateSubscription(providerSubscriptionId: string): Promise<boolean> {
@@ -515,6 +566,16 @@ class RazorpayPayment implements PaymentProvider {
     return {
       endsAt: options.atPeriodEnd ? dateOrNull(isoDate(subscription.current_end)) : null,
     };
+  }
+
+  async refundPayment(input: RefundPaymentInput): Promise<void> {
+    await this.request(`/payments/${encodeURIComponent(input.providerPaymentId)}/refund`, {
+      method: "POST",
+      body: JSON.stringify({
+        amount: input.amountMinor,
+        receipt: input.idempotencyKey.slice(0, 40),
+      }),
+    });
   }
 
   async validateSubscription(providerSubscriptionId: string): Promise<boolean> {

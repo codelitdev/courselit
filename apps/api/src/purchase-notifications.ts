@@ -34,6 +34,8 @@ type Purchase = {
   /** Later installments and subscription renewals of the same checkout. */
   renewal: boolean;
   membershipActive: boolean;
+  /** A paid join to a community that approves its members, still waiting. */
+  awaitingApproval: boolean;
   resourceType: "product" | "community";
   resourceId: string;
   title: string;
@@ -122,6 +124,7 @@ async function claimProductPayment(
     occurredAt: payment.occurredAt,
     renewal: Number(payments?.total ?? 1) > 1,
     membershipActive: row.membership?.status === "active",
+    awaitingApproval: false,
     resourceType: "product",
     resourceId: row.product.publicId,
     title: row.product.title,
@@ -190,6 +193,7 @@ async function claimCommunityPayment(
     occurredAt: payment.occurredAt,
     renewal: Number(payments?.total ?? 1) > 1,
     membershipActive: row.membership?.status === "active",
+    awaitingApproval: row.membership?.status === "pending",
     resourceType: "community",
     resourceId: row.community.publicId,
     title: row.community.name,
@@ -237,7 +241,17 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
         paragraphs: [t("emails.receipt.renewalBody", { item }), ...details],
         button: { label: t("emails.receipt.viewPurchases"), url: purchasesUrl },
       })
-    : renderSchoolEmail({
+    : purchase.awaitingApproval
+      ? renderSchoolEmail({
+          schoolName: purchase.schoolName,
+          lang: locale,
+          paragraphs: [
+            t("emails.receipt.awaitingApprovalBody", { item, school: purchase.schoolName }),
+            ...details,
+          ],
+          button: { label: t("emails.receipt.viewPurchases"), url: purchasesUrl },
+        })
+      : renderSchoolEmail({
         schoolName: purchase.schoolName,
         lang: locale,
         paragraphs: [
@@ -276,7 +290,7 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
 }
 
 /** The owner and every team member who can manage the kind of thing sold. */
-async function saleAlertRecipients(
+export async function staffAlertRecipients(
   tx: AppDb,
   schoolId: string,
   resourceType: "product" | "community",
@@ -312,25 +326,19 @@ async function createSaleAlerts(tx: AppDb, purchase: Purchase, clock: Clock) {
     : [];
   const who = buyer?.displayName?.trim() || buyer?.email || "A learner";
   const amount = formatAmount(purchase.amountMinor, purchase.currency);
-  const recipients = await saleAlertRecipients(
+  const recipients = await staffAlertRecipients(
     tx,
     purchase.schoolId,
     purchase.resourceType,
   );
+  const alert = saleAlertText(purchase, who, amount);
   for (const schoolAccountId of recipients) {
     await createAdminNotification(
       tx,
       { schoolId: purchase.schoolId, schoolAccountId },
       {
         type: NEW_SALE_NOTIFICATION_TYPE,
-        title:
-          purchase.resourceType === "product"
-            ? `New sale: ${purchase.title}`
-            : `New paid member: ${purchase.title}`,
-        body:
-          purchase.resourceType === "product"
-            ? `${who} bought ${purchase.title} (${purchase.planName}) for ${amount}.`
-            : `${who} joined ${purchase.title} on the ${purchase.planName} plan for ${amount}.`,
+        ...alert,
         href:
           purchase.resourceType === "product"
             ? `/products/${encodeURIComponent(purchase.resourceId)}/customers`
@@ -339,6 +347,33 @@ async function createSaleAlerts(tx: AppDb, purchase: Purchase, clock: Clock) {
       clock,
     );
   }
+}
+
+/**
+ * The staff alert for a first payment. A paid join to a community that
+ * approves its members is a request, not a new member, until staff act on it.
+ */
+export function saleAlertText(
+  purchase: Pick<Purchase, "resourceType" | "title" | "planName" | "awaitingApproval">,
+  who: string,
+  amount: string,
+): { title: string; body: string } {
+  if (purchase.resourceType === "product") {
+    return {
+      title: `New sale: ${purchase.title}`,
+      body: `${who} bought ${purchase.title} (${purchase.planName}) for ${amount}.`,
+    };
+  }
+  if (purchase.awaitingApproval) {
+    return {
+      title: `New paid join request: ${purchase.title}`,
+      body: `${who} paid ${amount} for the ${purchase.planName} plan and is waiting for your approval to join ${purchase.title}. Rejecting the request refunds the payment.`,
+    };
+  }
+  return {
+    title: `New paid member: ${purchase.title}`,
+    body: `${who} joined ${purchase.title} on the ${purchase.planName} plan for ${amount}.`,
+  };
 }
 
 /** Staff notification type for checkouts the payment provider refused. */
@@ -405,7 +440,8 @@ export async function notifyCheckoutRefused(
  * purchases get a confirmation with a link to the item; later installments
  * and renewals get a short "payment received" receipt and no sale alert.
  * Free community joins awaiting approval get nothing here: the learner hears
- * back when they are let in.
+ * back when they are let in. Paid ones get a receipt saying the request is
+ * waiting for approval, and the team a join-request alert.
  *
  * Delivery problems never fail the caller; the payment is already recorded.
  */

@@ -26,6 +26,7 @@ import {
   type PaymentProvider,
   type PaymentWebhookScope,
 } from "./payments.js";
+import { purchasablePlans, schoolAcceptsPayments } from "./payment-readiness.js";
 import { nextRefundedAmount } from "./revenue.js";
 import { amountMinorForPlan } from "./storefront.js";
 import type { AppDb } from "./types.js";
@@ -207,6 +208,7 @@ export async function listLearnerCommunityPlans(
   db: AppDb,
   context: CommunityCheckoutContext,
   communityPublicId: string,
+  paymentProviderOverride?: PaymentProvider,
 ) {
   const rows = await loadCommunityPlans(db, context.schoolId, communityPublicId);
   if (!rows[0]) {
@@ -224,9 +226,19 @@ export async function listLearnerCommunityPlans(
       .limit(1);
     if (!community[0]) return error("not_found");
   }
+  // Paid plans can't be bought while the school has no payment provider.
+  const acceptsPayments = await schoolAcceptsPayments(
+    db,
+    context.schoolId,
+    paymentProviderOverride,
+  );
+  const purchasable = purchasablePlans(
+    rows.map((row) => ({ ...row, kind: row.plan.kind })),
+    acceptsPayments,
+  );
   return {
     ok: true as const,
-    value: rows.map((row) =>
+    value: purchasable.map((row) =>
       communityPlanToDto(
         row.plan,
         context.publicSchoolId,
@@ -271,6 +283,25 @@ async function loadCheckout(
   return rows[0] ?? null;
 }
 
+/**
+ * Where a learner joining, or paying for, a community ends up. A community
+ * set to "Only people I approve" holds every new join, free or paid, as a
+ * request until staff approve it; paying never skips that step. Members staff
+ * already let in stay in (renewals, a failed payment made good), a rejected
+ * request stays rejected, and an admin invite is itself the approval.
+ */
+export function communityJoinStatus(input: {
+  autoAcceptMembers: boolean;
+  invited?: boolean;
+  previousStatus?: LearnerMembershipRow["status"] | null;
+}): "active" | "pending" | "rejected" {
+  if (input.invited || input.autoAcceptMembers) return "active";
+  if (input.previousStatus === "active" || input.previousStatus === "payment_failed") {
+    return "active";
+  }
+  return input.previousStatus === "rejected" ? "rejected" : "pending";
+}
+
 export async function activateCommunityPlan(
   tx: AppDb,
   context: CommunityCheckoutContext,
@@ -278,7 +309,14 @@ export async function activateCommunityPlan(
   plan: typeof schema.storefrontPlans.$inferSelect,
   clock: Clock,
   joiningReason = "",
-  options: { invited?: boolean } = {},
+  options: {
+    invited?: boolean;
+    /**
+     * The first payment of a paid join. Later subscription events for a
+     * request still awaiting approval don't announce it again.
+     */
+    firstPayment?: boolean;
+  } = {},
 ) {
   const existing = await findLearnerMembership(tx, {
     schoolId: context.schoolId,
@@ -286,11 +324,14 @@ export async function activateCommunityPlan(
     entityType: "community",
     entityId: community.publicId,
   });
-  // An admin invite is the approval, so invited members skip the request queue.
-  const status =
-    !options.invited && plan.kind === "free" && !community.autoAcceptMembers
-      ? "pending"
-      : "active";
+  const status = communityJoinStatus({
+    autoAcceptMembers: community.autoAcceptMembers,
+    invited: options.invited,
+    previousStatus: existing?.status ?? null,
+  });
+  // A rejected request is never let back in by a late payment or
+  // subscription event; staff can let them back in themselves.
+  if (status === "rejected" && existing) return existing;
   const learnerMembership = await upsertLearnerMembership(
     tx,
     {
@@ -308,7 +349,8 @@ export async function activateCommunityPlan(
   );
   const wasActive = existing?.status === "active";
   const membershipPublicId = learnerMembership.publicId;
-  if (!wasActive) {
+  const paidRequest = status === "pending" && plan.kind !== "free";
+  if (!wasActive && (!paidRequest || options.firstPayment)) {
     await recordActivity(
       tx as unknown as AppDb,
       {
@@ -323,8 +365,9 @@ export async function activateCommunityPlan(
       },
       clock,
     );
-    // The inviting admin already knows; don't notify the team about it.
-    if (!options.invited) await createSchoolAdminNotifications(
+    // The inviting admin already knows; don't notify the team about it. A
+    // paid request is announced with its payment (purchase-notifications.ts).
+    if (!options.invited && !paidRequest) await createSchoolAdminNotifications(
       tx as unknown as AppDb,
       context.schoolId,
       {
@@ -529,9 +572,10 @@ export async function startLearnerCommunityCheckout(
     input.planPublicId,
   );
   if (!selected) return error("not_found");
-  const isFreePlan = selected.plan.kind === "free";
-  const normalizedJoiningReason = isFreePlan ? input.joiningReason.trim() : "";
-  if (isFreePlan && !selected.community.autoAcceptMembers && !normalizedJoiningReason) {
+  // Staff read the answer when approving a request, so a community that
+  // approves its members asks for it on every plan, paid ones included.
+  const normalizedJoiningReason = input.joiningReason.trim();
+  if (!selected.community.autoAcceptMembers && !normalizedJoiningReason) {
     return error("validation_failed", { reason: "joining_reason_required" });
   }
   const existing = await db
@@ -1255,6 +1299,20 @@ export async function processCommunityPaymentEvent(
         }
         // A learner erased since the checkout began is gone: the payment is
         // still recorded (money moved), but there is nobody to grant access to.
+        const previousMembership = current.schoolAccountId
+          ? await findLearnerMembership(tx as unknown as AppDb, {
+              schoolId: current.schoolId,
+              schoolAccountId: current.schoolAccountId,
+              entityType: "community",
+              entityId: eventCheckout.community.publicId,
+            })
+          : null;
+        // Paying doesn't let a learner skip "Only people I approve": the
+        // request waits, paid, for staff (rejecting it refunds the payment).
+        const membershipStatus = communityJoinStatus({
+          autoAcceptMembers: eventCheckout.community.autoAcceptMembers,
+          previousStatus: previousMembership?.status ?? null,
+        });
         const learnerMembership = current.schoolAccountId
           ? await upsertLearnerMembership(
               tx as unknown as AppDb,
@@ -1264,8 +1322,8 @@ export async function processCommunityPaymentEvent(
                 entityType: "community",
                 entityId: eventCheckout.community.publicId,
                 paymentPlanId: eventCheckout.plan.publicId,
-                status: "active",
-                role: "post",
+                status: membershipStatus,
+                role: membershipStatus === "active" ? "post" : "comment",
                 sessionId: current.publicId,
               },
               clock,
@@ -1361,6 +1419,8 @@ export async function processCommunityPaymentEvent(
             eventCheckout.community,
             eventCheckout.plan,
             clock,
+            "",
+            { firstPayment: true },
           );
           await tx
             .update(schema.communityCheckoutAttempts)

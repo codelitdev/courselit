@@ -1,7 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import {
+  COMMUNITY_MEMBER_LEFT_NOTIFICATION_TYPE,
+  memberLeftAlertText,
+} from "./community-leave-notifications.js";
+import type { CancelSubscriptionOptions, CancelSubscriptionResult } from "./payments.js";
 import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
+import type { SendSchoolEmailPayload } from "./school-emails.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
@@ -11,10 +17,13 @@ class FlakyPaymentProvider extends MemoryPaymentProvider {
   failCancellation = false;
   cancelAttempts = 0;
 
-  override async cancelSubscription(providerSubscriptionId: string): Promise<void> {
+  override async cancelSubscription(
+    providerSubscriptionId: string,
+    options: CancelSubscriptionOptions = {},
+  ): Promise<CancelSubscriptionResult> {
     this.cancelAttempts += 1;
     if (this.failCancellation) throw new Error("provider_down");
-    await super.cancelSubscription(providerSubscriptionId);
+    return super.cancelSubscription(providerSubscriptionId, options);
   }
 }
 
@@ -514,4 +523,245 @@ describe.serial("community billing when access ends", () => {
       await setup.runtime.close();
     }
   }, 60_000);
+});
+
+async function emailsTo(setup: Setup, email: string) {
+  const jobs = await setup.runtime.db.select().from(schema.integrationOutboxJobs);
+  return jobs
+    .map((job) => job.payload as SendSchoolEmailPayload)
+    .filter((payload) => payload?.to === email);
+}
+
+async function memberLeftAlerts(setup: Setup) {
+  return setup.runtime.db
+    .select({ title: schema.notifications.title, body: schema.notifications.body })
+    .from(schema.notifications)
+    .where(eq(schema.notifications.type, COMMUNITY_MEMBER_LEFT_NOTIFICATION_TYPE));
+}
+
+function leave(setup: Setup) {
+  return dispatch(setup.runtime, {
+    method: "POST",
+    path: `/v1/learner/communities/${setup.communityId}/leave`,
+    headers: setup.learnerHeaders,
+    body: {},
+  });
+}
+
+function listLearnerCommunities(setup: Setup) {
+  return dispatch(setup.runtime, {
+    method: "GET",
+    path: "/v1/learner/communities",
+    headers: setup.learnerHeaders,
+  });
+}
+
+describe.serial("leaving a community", () => {
+  const periodEnd = new Date("2026-04-10T00:00:00.000Z");
+
+  it("keeps a subscriber's access until the paid period ends, then ends it", async () => {
+    const setup = await setupMember("subscription");
+    try {
+      setup.provider.periodEnd = periodEnd;
+      expect(await leave(setup)).toMatchObject({
+        status: 200,
+        body: { left: false, accessEndsAt: periodEnd.toISOString() },
+      });
+      expect(setup.provider.cancellations).toEqual([
+        { id: setup.providerSubscriptionId!, atPeriodEnd: true },
+      ]);
+      expect(await subscriptionRows(setup.runtime)).toMatchObject([
+        { status: "active", cancelAt: periodEnd },
+      ]);
+      expect(
+        (await communityMembership(setup.runtime, setup.learnerAccountId))?.status,
+      ).toBe("active");
+      expect(await learnerCanReadCommunity(setup)).toMatchObject({ postStatus: 200 });
+      expect(await listLearnerCommunities(setup)).toMatchObject({
+        status: 200,
+        body: {
+          items: [
+            {
+              id: setup.communityId,
+              billing: {
+                kind: "subscription",
+                accessEndsAt: periodEnd.toISOString(),
+              },
+            },
+          ],
+        },
+      });
+
+      // The member hears from the school; the team gets a churn alert.
+      const emails = await emailsTo(setup, "subscription-member@example.com");
+      const confirmation = emails.find((email) =>
+        email.idempotencyKey.startsWith("community-left:"),
+      );
+      expect(confirmation?.subject).toContain("subscription is cancelled");
+      expect(confirmation?.text).toContain("April 10, 2026");
+      expect(confirmation?.text).toContain("won't be charged again");
+      const alerts = await memberLeftAlerts(setup);
+      expect(alerts.length).toBeGreaterThan(0);
+      expect(alerts[0]!.title).toStartWith("Member cancelled");
+      expect(alerts[0]!.body).toContain("April 10, 2026");
+      expect(alerts[0]!.body).toContain("Monthly access");
+      const ownerEmails = await emailsTo(setup, setup.world.owner.email);
+      expect(ownerEmails.some((email) => email.subject.includes("Member cancelled"))).toBe(
+        true,
+      );
+
+      // Leaving again changes nothing and sends nothing more.
+      expect(await leave(setup)).toMatchObject({
+        status: 200,
+        body: { left: false, accessEndsAt: periodEnd.toISOString() },
+      });
+      expect(setup.provider.cancelAttempts).toBe(1);
+      expect(
+        (await emailsTo(setup, "subscription-member@example.com")).filter((email) =>
+          email.idempotencyKey.startsWith("community-left:"),
+        ),
+      ).toHaveLength(1);
+      expect(await memberLeftAlerts(setup)).toHaveLength(alerts.length);
+
+      // The provider ends the subscription when the period is over.
+      expect(
+        await dispatch(setup.runtime, {
+          method: "POST",
+          path: "/v1/storefront/webhooks/stripe",
+          headers: { "stripe-event-id": "subscription-period-ended" },
+          rawBody: JSON.stringify({
+            type: "subscription.cancelled",
+            data: { subscription_id: setup.providerSubscriptionId },
+          }),
+        }),
+      ).toMatchObject({ status: 200 });
+      expect(
+        (await communityMembership(setup.runtime, setup.learnerAccountId))?.status,
+      ).toBe("expired");
+      expect(await subscriptionRows(setup.runtime)).toMatchObject([
+        { status: "cancelled" },
+      ]);
+      expect((await learnerCanReadCommunity(setup)).postStatus).not.toBe(200);
+      expect(await listLearnerCommunities(setup)).toMatchObject({
+        status: 200,
+        body: { items: [] },
+      });
+    } finally {
+      await setup.runtime.close();
+    }
+  }, 60_000);
+
+  it("falls back to the last renewal's period end when the provider doesn't say", async () => {
+    const setup = await setupMember("subscription");
+    try {
+      await setup.runtime.db
+        .update(schema.communitySubscriptions)
+        .set({ currentPeriodEnd: periodEnd });
+      expect(await leave(setup)).toMatchObject({
+        status: 200,
+        body: { left: false, accessEndsAt: periodEnd.toISOString() },
+      });
+    } finally {
+      await setup.runtime.close();
+    }
+  }, 60_000);
+
+  it("records nothing when the provider cannot stop the renewal", async () => {
+    const setup = await setupMember("subscription");
+    try {
+      setup.provider.failCancellation = true;
+      expect((await leave(setup)).status).toBe(409);
+      expect(await subscriptionRows(setup.runtime)).toMatchObject([
+        { status: "active", cancelAt: null },
+      ]);
+      expect(await memberLeftAlerts(setup)).toHaveLength(0);
+    } finally {
+      await setup.runtime.close();
+    }
+  }, 60_000);
+
+  it("ends a free membership at once and tells nobody", async () => {
+    const setup = await setupMember("free");
+    try {
+      expect(await leave(setup)).toMatchObject({
+        status: 200,
+        body: { left: true, accessEndsAt: null },
+      });
+      expect(setup.provider.cancelAttempts).toBe(0);
+      expect(
+        (await communityMembership(setup.runtime, setup.learnerAccountId))?.status,
+      ).toBe("expired");
+      expect(
+        (await emailsTo(setup, "free-member@example.com")).filter((email) =>
+          email.idempotencyKey.startsWith("community-left:"),
+        ),
+      ).toHaveLength(0);
+      expect(await memberLeftAlerts(setup)).toHaveLength(0);
+    } finally {
+      await setup.runtime.close();
+    }
+  }, 60_000);
+
+  it("ends an installment membership at once and confirms it", async () => {
+    const setup = await setupMember("installment");
+    try {
+      expect(await leave(setup)).toMatchObject({
+        status: 200,
+        body: { left: true, accessEndsAt: null },
+      });
+      expect(setup.provider.cancellations).toEqual([
+        { id: setup.providerSubscriptionId!, atPeriodEnd: false },
+      ]);
+      const confirmation = (
+        await emailsTo(setup, "installment-member@example.com")
+      ).find((email) => email.idempotencyKey.startsWith("community-left:"));
+      expect(confirmation?.subject).toContain("You left");
+      expect(confirmation?.text).toContain("remaining installments have been cancelled");
+      const alerts = await memberLeftAlerts(setup);
+      expect(alerts.length).toBeGreaterThan(0);
+      expect(alerts[0]!.title).toStartWith("Member left");
+      expect(alerts[0]!.body).toContain("remaining installments were cancelled");
+    } finally {
+      await setup.runtime.close();
+    }
+  }, 60_000);
+});
+
+describe("memberLeftAlertText", () => {
+  it("says when a cancelled subscriber's access ends", () => {
+    expect(
+      memberLeftAlertText(
+        {
+          communityName: "Makers",
+          planName: "Monthly",
+          ending: "scheduled",
+          accessEndsAt: new Date("2026-04-10T00:00:00.000Z"),
+        },
+        "Ada",
+      ),
+    ).toEqual({
+      title: "Member cancelled: Makers",
+      body: "Ada cancelled their subscription to Makers (Monthly plan). They keep access until April 10, 2026, and won't be charged again.",
+    });
+  });
+
+  it("falls back to the billing period when the end date is unknown", () => {
+    expect(
+      memberLeftAlertText(
+        { communityName: "Makers", planName: null, ending: "scheduled", accessEndsAt: null },
+        "Ada",
+      ).body,
+    ).toBe(
+      "Ada cancelled their subscription to Makers. They keep access until the end of their current billing period, and won't be charged again.",
+    );
+  });
+
+  it("describes a paid member who left at once", () => {
+    expect(
+      memberLeftAlertText(
+        { communityName: "Makers", planName: "Lifetime", ending: "ended", accessEndsAt: null },
+        "Ada",
+      ),
+    ).toEqual({ title: "Member left: Makers", body: "Ada left Makers (Lifetime plan)." });
+  });
 });

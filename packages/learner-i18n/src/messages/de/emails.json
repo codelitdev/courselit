@@ -42,6 +42,7 @@
     "renewalBody": "Wir haben deine Zahlung für {item} erhalten. Vielen Dank!",
     "freeBody": "Du hast jetzt Zugang zu {item}.",
     "paidBody": "Danke für deinen Kauf bei {school}. Du hast jetzt Zugang zu {item}.",
+    "awaitingApprovalBody": "Danke für deine Zahlung an {school}. Deine Anfrage, {item} beizutreten, wartet auf Freigabe. Wir melden uns, sobald sie geprüft wurde. Wird sie abgelehnt, erhältst du deine Zahlung zurück.",
     "item": "Artikel: {item} ({plan})",
     "amount": "Betrag: {amount}",
     "date": "Datum: {date}",
@@ -51,6 +52,17 @@
     "openItem": "{item} öffnen",
     "goToCommunity": "Zur Community",
     "footer": "Deine Käufe und Quittungen findest du jederzeit in deinem Konto."
+  },
+  "communityLeft": {
+    "subjectCancelled": "Dein Abo für {community} ist gekündigt",
+    "cancelledBody": "Du hast {community} verlassen. Dein Abo wurde gekündigt und dir wird nichts mehr berechnet.",
+    "accessUntil": "Du behältst den Zugriff auf {community} bis zum {date}.",
+    "accessUntilPeriodEnd": "Du behältst den Zugriff auf {community} bis zum Ende deines aktuellen Abrechnungszeitraums.",
+    "subjectLeft": "Du hast {community} verlassen",
+    "leftBody": "Du hast {community} verlassen. Deine Mitgliedschaft ist beendet.",
+    "installmentsCancelled": "Deine restlichen Raten wurden storniert und dir wird nichts mehr berechnet.",
+    "goToCommunity": "Zur Community",
+    "viewPurchases": "Deine Käufe ansehen"
   },
   "learnerNotifications": {
     "newSpacePostTitle": "Neuer Beitrag in einem Bereich",

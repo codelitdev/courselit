@@ -42,6 +42,7 @@
     "renewalBody": "Nous avons bien reçu votre paiement pour {item}. Merci !",
     "freeBody": "Vous avez désormais accès à {item}.",
     "paidBody": "Merci pour votre achat auprès de {school}. Vous avez désormais accès à {item}.",
+    "awaitingApprovalBody": "Merci pour votre paiement à {school}. Votre demande pour rejoindre {item} est en attente d'approbation ; nous vous préviendrons dès qu'elle aura été examinée. Si elle est refusée, votre paiement sera remboursé.",
     "item": "Article : {item} ({plan})",
     "amount": "Montant : {amount}",
     "date": "Date : {date}",
@@ -51,6 +52,17 @@
     "openItem": "Ouvrir {item}",
     "goToCommunity": "Accéder à la communauté",
     "footer": "Vos achats et reçus sont toujours disponibles dans votre compte."
+  },
+  "communityLeft": {
+    "subjectCancelled": "Votre abonnement à {community} est annulé",
+    "cancelledBody": "Vous avez quitté {community}. Votre abonnement a été annulé et plus aucun montant ne sera prélevé.",
+    "accessUntil": "Vous gardez l'accès à {community} jusqu'au {date}.",
+    "accessUntilPeriodEnd": "Vous gardez l'accès à {community} jusqu'à la fin de votre période de facturation en cours.",
+    "subjectLeft": "Vous avez quitté {community}",
+    "leftBody": "Vous avez quitté {community}. Votre adhésion a pris fin.",
+    "installmentsCancelled": "Vos échéances restantes ont été annulées et plus aucun montant ne sera prélevé.",
+    "goToCommunity": "Accéder à la communauté",
+    "viewPurchases": "Voir vos achats"
   },
   "learnerNotifications": {
     "newSpacePostTitle": "Nouvelle publication dans un espace",

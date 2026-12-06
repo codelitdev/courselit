@@ -5,7 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { CourseLitLoading, CourseLitLoadingIcon } from "@/components/loading";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/codelit/button";
-import { paymentMethodLabel, shortSubscriptionId } from "@/lib/community-members";
+import {
+  paymentMethodLabel,
+  rejectDialogCopy,
+  shortSubscriptionId,
+} from "@/lib/community-members";
 import {
   Dialog,
   DialogContent,
@@ -222,12 +226,21 @@ export function CommunityMembers({
     }
   }
 
+  const rejectCopy = rejectDialogCopy({
+    removing: toReject?.removing ?? false,
+    paymentReceived: toReject?.member.paymentReceived,
+  });
+
   async function confirmReject() {
     if (!toReject || !reason.trim()) return;
     const done = await updateMember(
       toReject.member,
       { status: "rejected", rejectionReason: reason.trim() },
-      toReject.removing ? "Member removed." : "Request rejected.",
+      toReject.removing
+        ? "Member removed."
+        : toReject.member.paymentReceived
+          ? "Request rejected and payment refunded."
+          : "Request rejected.",
     );
     if (done) {
       setToReject(null);
@@ -339,6 +352,11 @@ export function CommunityMembers({
                       </div>
                       {member.status === "pending" ? (
                         <div className="mt-2 max-w-sm rounded-md border bg-card px-3 py-2">
+                          {member.paymentReceived ? (
+                            <p className="mb-1">
+                              <StatusBadge tone="success">Paid</StatusBadge>
+                            </p>
+                          ) : null}
                           <p className="text-xs text-muted-foreground">
                             Why they want to join
                           </p>
@@ -490,14 +508,8 @@ export function CommunityMembers({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              {toReject?.removing ? "Remove this member?" : "Reject this request?"}
-            </DialogTitle>
-            <DialogDescription>
-              {toReject?.removing
-                ? "They lose access to the community right away. Tell them why."
-                : "Tell them why, so they know what to do next."}
-            </DialogDescription>
+            <DialogTitle>{rejectCopy.title}</DialogTitle>
+            <DialogDescription>{rejectCopy.description}</DialogDescription>
           </DialogHeader>
           <Textarea
             value={reason}
@@ -515,7 +527,7 @@ export function CommunityMembers({
               disabled={!reason.trim() || busyId !== null}
               onClick={() => void confirmReject()}
             >
-              {toReject?.removing ? "Remove member" : "Reject request"}
+              {rejectCopy.confirm}
             </Button>
           </DialogFooter>
         </DialogContent>
