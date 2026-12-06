@@ -14,6 +14,16 @@ export function shortSubscriptionId(id: string): string {
 }
 
 /**
+ * Whether staff can approve a join request now. A request on a paid plan
+ * whose payment never arrived (an abandoned checkout) can't be: approving it
+ * would let the learner in for free. Once they pay it becomes an ordinary
+ * paid request.
+ */
+export function canApproveRequest(member: { awaitingPayment?: boolean }): boolean {
+  return !member.awaitingPayment;
+}
+
+/**
  * The confirmation shown before staff turn someone away. Rejecting a join
  * request that has already paid refunds the payment, so the dialog says so.
  */

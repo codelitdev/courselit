@@ -26,7 +26,7 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   inviteCommunityMember:
     "Invites a person to a community by email. They receive an invitation.",
   updateCommunityMembership:
-    "Changes a member's role or status in a community: approve or reject a join request, ban or restore a member. Rejecting a paid join request refunds its payment; rejecting or removing a member cancels their community billing. Needs the membershipId from list_community_members.",
+    "Changes a member's role or status in a community: approve or reject a join request, ban or restore a member. A request on a paid plan can't be approved until its payment arrives (payment_not_received). Rejecting a paid join request refunds its payment; rejecting or removing a member cancels their community billing. Needs the membershipId from list_community_members.",
   listCommunityPosts: "Lists the posts in a community, newest first.",
   createCommunityPost: "Publishes a post in a community as the connected user.",
   updateCommunityPost: "Edits a community post's title, body or category.",

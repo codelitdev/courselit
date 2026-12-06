@@ -163,7 +163,16 @@
     "leftScheduledPeriodEnd": "Dein Abo für {community} ist gekündigt. Du behältst den Zugriff bis zum Ende deines aktuellen Abrechnungszeitraums.",
     "endsOn": "Deine Mitgliedschaft endet am {date}.",
     "endsAtPeriodEnd": "Deine Mitgliedschaft endet am Ende deines aktuellen Abrechnungszeitraums.",
-    "cancelSubscription": "Abo kündigen"
+    "cancelSubscription": "Abo kündigen",
+    "withdraw": "Anfrage zurückziehen",
+    "withdrawTitle": "Anfrage für {community} zurückziehen?",
+    "withdrawDescription": "Die Schule sieht deine Anfrage dann nicht mehr. Du kannst später erneut eine Anfrage stellen.",
+    "withdrawDescriptionPaid": "Die Schule sieht deine Anfrage dann nicht mehr. Deine Zahlung wird vollständig erstattet und dir wird nichts mehr berechnet. Du kannst später erneut eine Anfrage stellen.",
+    "keepRequest": "Anfrage behalten",
+    "withdrawAndRefund": "Zurückziehen und erstatten",
+    "withdrawn": "Deine Anfrage für {community} wurde zurückgezogen.",
+    "withdrawnRefunded": "Deine Anfrage für {community} wurde zurückgezogen. Deine Zahlung wird erstattet.",
+    "withdrawFailed": "Deine Anfrage für {community} konnte nicht zurückgezogen werden. Es wurde nichts geändert. Versuche es erneut oder wende dich an die Schule, wenn das weiter passiert."
   },
   "gifs": {
     "loadFailed": "GIFs können gerade nicht geladen werden.",

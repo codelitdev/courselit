@@ -163,7 +163,16 @@
     "leftScheduledPeriodEnd": "Tu suscripción a {community} está cancelada. Mantienes el acceso hasta el final de tu período de facturación actual.",
     "endsOn": "Tu membresía termina el {date}.",
     "endsAtPeriodEnd": "Tu membresía termina al final de tu período de facturación actual.",
-    "cancelSubscription": "Cancelar suscripción"
+    "cancelSubscription": "Cancelar suscripción",
+    "withdraw": "Retirar solicitud",
+    "withdrawTitle": "¿Retirar tu solicitud para unirte a {community}?",
+    "withdrawDescription": "La escuela ya no verá tu solicitud. Puedes volver a solicitar unirte más adelante.",
+    "withdrawDescriptionPaid": "La escuela ya no verá tu solicitud. Te reembolsaremos el pago completo y no se te volverá a cobrar. Puedes volver a solicitar unirte más adelante.",
+    "keepRequest": "Mantener solicitud",
+    "withdrawAndRefund": "Retirar y reembolsar",
+    "withdrawn": "Se retiró tu solicitud para unirte a {community}.",
+    "withdrawnRefunded": "Se retiró tu solicitud para unirte a {community}. Estamos reembolsando tu pago.",
+    "withdrawFailed": "No se pudo retirar tu solicitud para unirte a {community}. No se cambió nada. Inténtalo de nuevo o contacta con la escuela si sigue ocurriendo."
   },
   "gifs": {
     "loadFailed": "No se pudieron cargar los GIF en este momento.",

@@ -5,7 +5,7 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, eq, gt, inArray, ne } from "drizzle-orm";
+import { and, eq, gt, inArray, ne, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { getPaymentProvider, type PaymentProvider } from "./payments.js";
 import type { AppDb } from "./types.js";
@@ -361,4 +361,71 @@ export async function refundCommunityPaymentsAtProvider(
     });
   }
   return { ok: true, value: undefined };
+}
+
+/**
+ * Subscriptions still billing (active or past due) behind one community
+ * membership, whether the membership was linked by a payment or by the
+ * checkout that started it.
+ */
+export async function liveCommunityMembershipSubscriptions(
+  db: AppDb,
+  input: { schoolId: string; membershipId: string },
+): Promise<ActiveCommunitySubscription[]> {
+  const rows = await db
+    .select({ subscription: schema.communitySubscriptions })
+    .from(schema.communitySubscriptions)
+    .innerJoin(
+      schema.communityCheckoutAttempts,
+      eq(schema.communityCheckoutAttempts.id, schema.communitySubscriptions.checkoutId),
+    )
+    .where(
+      and(
+        eq(schema.communityCheckoutAttempts.schoolId, input.schoolId),
+        or(
+          eq(schema.communitySubscriptions.membershipId, input.membershipId),
+          eq(schema.communityCheckoutAttempts.membershipId, input.membershipId),
+        ),
+        inArray(schema.communitySubscriptions.status, ["active", "past_due"]),
+      ),
+    );
+  return rows.map((row) => row.subscription);
+}
+
+/**
+ * Gives back everything a community membership has paid and stops its
+ * billing: a paid join request the learner withdraws, or a payment that
+ * arrives after staff already turned the request away. Refunds go first,
+ * then the subscription is cancelled at once (not at period end). Both steps
+ * are safe to retry: a refunded payment is never refunded again, and a
+ * cancelled subscription is no longer live.
+ */
+export async function refundAndStopCommunityMembershipBilling(
+  db: AppDb,
+  input: { schoolId: string; membershipId: string; actorId: string; requestId: string },
+  clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
+): Promise<Result<{ refunded: boolean }>> {
+  const payments = await refundableCommunityPayments(db, {
+    schoolId: input.schoolId,
+    membershipIds: [input.membershipId],
+  });
+  const refunded = await refundCommunityPaymentsAtProvider(
+    db,
+    input,
+    payments,
+    clock,
+    paymentProviderOverride,
+  );
+  if (!refunded.ok) return refunded;
+  const subscriptions = await liveCommunityMembershipSubscriptions(db, input);
+  const cancelled = await cancelCommunitySubscriptionsAtProvider(
+    db,
+    input.schoolId,
+    subscriptions,
+    paymentProviderOverride,
+  );
+  if (!cancelled.ok) return cancelled;
+  await markCommunitySubscriptionsCancelled(db, subscriptions, clock.now());
+  return { ok: true, value: { refunded: payments.length > 0 } };
 }

@@ -14,7 +14,10 @@ Learners reach your community through its sales page at your school's `/join` ad
 
 - On a free plan that lets everyone in, they are members right away.
 - On a free plan that needs your approval, they answer your question and click **Request to join**, and then wait. They see "Your request to join" followed by the community name "is waiting for approval. We'll let you know." on their dashboard until you decide.
-- On a paid plan they pay and become members once the payment is confirmed.
+- On a paid plan that lets everyone in, they pay and become members once the payment is confirmed.
+- On a paid plan that needs your approval, they answer your question, pay, and then wait for you like a free request. Rejecting the request refunds them.
+
+While a request waits, the dashboard also shows **Withdraw request**. Withdrawing asks for confirmation and takes the request back; the learner can ask again later. If they already paid, the dialog says the payment will be refunded in full, the button reads **Withdraw and refund**, and the subscription is cancelled so they aren't charged again.
 
 See [Checkout and purchases](/docs/learners/purchases) for the checkout page. Invited people skip all of this and join immediately, see [Manage members](/docs/communities/manage-members).
 

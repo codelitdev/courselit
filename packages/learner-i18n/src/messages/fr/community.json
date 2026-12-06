@@ -163,7 +163,16 @@
     "leftScheduledPeriodEnd": "Votre abonnement à {community} est annulé. Vous gardez l'accès jusqu'à la fin de votre période de facturation en cours.",
     "endsOn": "Votre adhésion prend fin le {date}.",
     "endsAtPeriodEnd": "Votre adhésion prend fin à la fin de votre période de facturation en cours.",
-    "cancelSubscription": "Annuler l'abonnement"
+    "cancelSubscription": "Annuler l'abonnement",
+    "withdraw": "Retirer la demande",
+    "withdrawTitle": "Retirer votre demande pour rejoindre {community} ?",
+    "withdrawDescription": "L'école ne verra plus votre demande. Vous pourrez demander à nouveau à rejoindre plus tard.",
+    "withdrawDescriptionPaid": "L'école ne verra plus votre demande. Votre paiement sera intégralement remboursé et vous ne serez plus prélevé. Vous pourrez demander à nouveau à rejoindre plus tard.",
+    "keepRequest": "Garder la demande",
+    "withdrawAndRefund": "Retirer et rembourser",
+    "withdrawn": "Votre demande pour rejoindre {community} a été retirée.",
+    "withdrawnRefunded": "Votre demande pour rejoindre {community} a été retirée. Votre paiement est en cours de remboursement.",
+    "withdrawFailed": "Impossible de retirer votre demande pour rejoindre {community}. Rien n'a été modifié. Réessayez, ou contactez l'école si le problème persiste."
   },
   "gifs": {
     "loadFailed": "Impossible de charger les GIF pour le moment.",

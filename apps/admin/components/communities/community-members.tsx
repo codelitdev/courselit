@@ -6,6 +6,7 @@ import { CourseLitLoading, CourseLitLoadingIcon } from "@/components/loading";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/codelit/button";
 import {
+  canApproveRequest,
   paymentMethodLabel,
   rejectDialogCopy,
   shortSubscriptionId,
@@ -356,6 +357,14 @@ export function CommunityMembers({
                             <p className="mb-1">
                               <StatusBadge tone="success">Paid</StatusBadge>
                             </p>
+                          ) : member.awaitingPayment ? (
+                            <div className="mb-1 space-y-1">
+                              <StatusBadge tone="warning">Payment not completed</StatusBadge>
+                              <p className="text-xs text-muted-foreground">
+                                They started paying but didn&apos;t finish. You can approve
+                                once their payment comes in.
+                              </p>
+                            </div>
                           ) : null}
                           <p className="text-xs text-muted-foreground">
                             Why they want to join
@@ -434,21 +443,23 @@ export function CommunityMembers({
                           >
                             Reject
                           </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() =>
-                              void updateMember(
-                                member,
-                                { status: "active", rejectionReason: null },
-                                `${name} is in.`,
-                              )
-                            }
-                          >
-                            <Check /> Approve
-                          </Button>
+                          {canApproveRequest(member) ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() =>
+                                void updateMember(
+                                  member,
+                                  { status: "active", rejectionReason: null },
+                                  `${name} is in.`,
+                                )
+                              }
+                            >
+                              <Check /> Approve
+                            </Button>
+                          ) : null}
                         </div>
                       ) : member.status === "rejected" ? (
                         <Button

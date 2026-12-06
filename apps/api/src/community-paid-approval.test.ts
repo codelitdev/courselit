@@ -442,3 +442,301 @@ describe.serial("paid joins to a community that approves its members", () => {
     await setup.runtime.close();
   });
 });
+
+function membersWaiting(setup: Setup) {
+  return dispatch(setup.runtime, {
+    method: "GET",
+    path: `/v1/communities/${setup.communityId}/members?status=pending`,
+    headers: setup.adminHeaders,
+  });
+}
+
+function withdraw(setup: Setup) {
+  return dispatch(setup.runtime, {
+    method: "POST",
+    path: `/v1/learner/communities/${setup.communityId}/leave`,
+    headers: setup.learnerHeaders,
+    body: {},
+  });
+}
+
+async function viewerMembership(setup: Setup) {
+  const response = await dispatch(setup.runtime, {
+    method: "GET",
+    path: `/v1/learner/communities/${setup.communityId}`,
+    headers: setup.learnerHeaders,
+  });
+  return (response.body as { membership: Record<string, unknown> | null }).membership;
+}
+
+async function paymentRow(setup: Setup, providerPaymentId: string) {
+  const [payment] = await setup.runtime.db
+    .select()
+    .from(schema.communityPayments)
+    .where(eq(schema.communityPayments.providerPaymentId, providerPaymentId));
+  return payment;
+}
+
+async function subscriptionRow(setup: Setup) {
+  const [subscription] = await setup.runtime.db
+    .select()
+    .from(schema.communitySubscriptions)
+    .where(eq(schema.communitySubscriptions.providerSubscriptionId, SUBSCRIPTION_ID));
+  return subscription;
+}
+
+/** A free plan next to the paid one, and the learner asking to join on it. */
+async function askToJoinFree(setup: Setup) {
+  const plan = await dispatch(setup.runtime, {
+    method: "POST",
+    path: `/v1/communities/${setup.communityId}/plans`,
+    headers: setup.adminHeaders,
+    body: { name: "Free access", kind: "free", type: "free" },
+  });
+  expect(plan.status).toBe(201);
+  const checkout = await dispatch(setup.runtime, {
+    method: "POST",
+    path: `/v1/learner/communities/${setup.communityId}/checkout`,
+    headers: { ...setup.learnerHeaders, "idempotency-key": "free-join" },
+    body: { planId: (plan.body as { id: string }).id, joiningReason: "Curious" },
+  });
+  expect(checkout.status).toBe(201);
+}
+
+describe.serial("paid join requests: unpaid, late, failed and withdrawn", () => {
+  it("won't approve a paid-plan request whose payment never arrived", async () => {
+    const setup = await setUp();
+    const checkout = await startCheckout(setup, "Abandoned at the payment page");
+    expect(checkout.status).toBe(201);
+    const membership = await communityMembership(setup);
+    expect(membership.status).toBe("pending");
+
+    const waiting = await membersWaiting(setup);
+    expect((waiting.body as { items: unknown[] }).items).toEqual([
+      expect.objectContaining({
+        id: membership.publicId,
+        paymentReceived: false,
+        awaitingPayment: true,
+      }),
+    ]);
+
+    const approved = await decide(setup, membership.publicId, { status: "active" });
+    expect(approved.status).toBe(409);
+    expect(approved.body).toMatchObject({ details: { reason: "payment_not_received" } });
+    expect((await communityMembership(setup)).status).toBe("pending");
+    expect(await learnerSpaces(setup)).toBe(0);
+
+    // Paying later turns it into an ordinary paid request staff can approve.
+    const checkoutId = (checkout.body as { id: string }).id;
+    expect(
+      await webhook(setup, "evt-late-pay", "payment.succeeded", paid(checkoutId, "pi_late")),
+    ).toMatchObject({ status: 200 });
+    expect((await membersWaiting(setup)).body).toMatchObject({
+      items: [expect.objectContaining({ paymentReceived: true, awaitingPayment: false })],
+    });
+    expect(await decide(setup, membership.publicId, { status: "active" })).toMatchObject({
+      status: 200,
+    });
+    expect((await communityMembership(setup)).status).toBe("active");
+    await setup.runtime.close();
+  });
+
+  it("still approves free-plan requests", async () => {
+    const setup = await setUp();
+    await askToJoinFree(setup);
+    const membership = await communityMembership(setup);
+    expect(membership.status).toBe("pending");
+    expect((await membersWaiting(setup)).body).toMatchObject({
+      items: [expect.objectContaining({ paymentReceived: false, awaitingPayment: false })],
+    });
+    expect(await decide(setup, membership.publicId, { status: "active" })).toMatchObject({
+      status: 200,
+    });
+    expect((await communityMembership(setup)).status).toBe("active");
+    await setup.runtime.close();
+  });
+
+  it("refunds a payment that arrives after the request was rejected", async () => {
+    const setup = await setUp();
+    const checkout = await startCheckout(setup, "Paying slowly");
+    const checkoutId = (checkout.body as { id: string }).id;
+    const membership = await communityMembership(setup);
+    expect(
+      await decide(setup, membership.publicId, {
+        status: "rejected",
+        rejectionReason: "Not a fit",
+      }),
+    ).toMatchObject({ status: 200 });
+    expect(setup.provider.refunds).toHaveLength(0);
+
+    // The subscription starts first: it is stopped straight away.
+    expect(
+      await webhook(setup, "evt-late-sub", "subscription.active", {
+        subscription_id: SUBSCRIPTION_ID,
+        metadata: { courselit_community_checkout_id: checkoutId },
+      }),
+    ).toMatchObject({ status: 200 });
+    expect(setup.provider.cancelledSubscriptions).toEqual([SUBSCRIPTION_ID]);
+    expect((await subscriptionRow(setup))!.status).toBe("cancelled");
+
+    // Then the money arrives, and goes straight back.
+    expect(
+      await webhook(setup, "evt-late-paid", "payment.succeeded", paid(checkoutId, "pi_late")),
+    ).toMatchObject({ status: 200 });
+    expect(setup.provider.refunds).toEqual([
+      expect.objectContaining({ providerPaymentId: "pi_late", amountMinor: 1000 }),
+    ]);
+    expect(await paymentRow(setup, "pi_late")).toMatchObject({
+      status: "refunded",
+      refundedAmountMinor: 1000,
+    });
+    expect((await communityMembership(setup)).status).toBe("rejected");
+    expect(await learnerSpaces(setup)).toBe(0);
+    // No sale or join request is announced, and no receipt is sent.
+    const notifications = await staffNotifications(setup);
+    expect(notifications.some((row) => row.title.startsWith("New paid"))).toBe(false);
+    const receipts = (await emailsTo(setup, setup.email)).filter((payload) =>
+      payload.idempotencyKey?.startsWith("receipt:"),
+    );
+    expect(receipts).toHaveLength(0);
+    await setup.runtime.close();
+  });
+
+  it("retries the refund of a late payment until the provider takes it", async () => {
+    const setup = await setUp();
+    const checkout = await startCheckout(setup, "Paying slowly");
+    const checkoutId = (checkout.body as { id: string }).id;
+    const membership = await communityMembership(setup);
+    await decide(setup, membership.publicId, { status: "rejected", rejectionReason: "No" });
+    setup.provider.failRefunds = true;
+    const failed = await webhook(
+      setup,
+      "evt-late-paid",
+      "payment.succeeded",
+      paid(checkoutId, "pi_late"),
+    );
+    expect(failed.status).not.toBe(200);
+    expect((await communityMembership(setup)).status).toBe("rejected");
+
+    // The provider redelivers the event once it is back.
+    setup.provider.failRefunds = false;
+    expect(
+      await webhook(setup, "evt-late-paid", "payment.succeeded", paid(checkoutId, "pi_late")),
+    ).toMatchObject({ status: 200 });
+    expect(setup.provider.refunds).toHaveLength(1);
+    expect((await paymentRow(setup, "pi_late"))!.status).toBe("refunded");
+    expect((await communityMembership(setup)).status).toBe("rejected");
+    await setup.runtime.close();
+  });
+
+  it("keeps a request waiting through a failed renewal and its recovery", async () => {
+    const setup = await setUp();
+    const checkoutId = await payToJoin(setup);
+    const subscription = {
+      subscription_id: SUBSCRIPTION_ID,
+      metadata: { courselit_community_checkout_id: checkoutId },
+    };
+    expect(
+      await webhook(setup, "evt-past-due", "subscription.past_due", subscription),
+    ).toMatchObject({ status: 200 });
+    expect((await communityMembership(setup)).status).toBe("pending");
+    expect(
+      await webhook(setup, "evt-recovered", "subscription.active", subscription),
+    ).toMatchObject({ status: 200 });
+    expect(
+      await webhook(setup, "evt-renewed", "payment.succeeded", paid(checkoutId, "pi_renewed")),
+    ).toMatchObject({ status: 200 });
+    expect((await communityMembership(setup)).status).toBe("pending");
+    expect(await learnerSpaces(setup)).toBe(0);
+    await setup.runtime.close();
+  });
+
+  it("keeps an unpaid request waiting when its first payment fails", async () => {
+    const setup = await setUp();
+    const checkout = await startCheckout(setup, "Card declined");
+    const checkoutId = (checkout.body as { id: string }).id;
+    expect(
+      await webhook(setup, "evt-declined", "payment.failed", {
+        payment_id: "pi_declined",
+        metadata: { courselit_community_checkout_id: checkoutId },
+      }),
+    ).toMatchObject({ status: 200 });
+    expect((await communityMembership(setup)).status).toBe("pending");
+    // Paying on a second go is still just a request.
+    const retry = await dispatch(setup.runtime, {
+      method: "POST",
+      path: `/v1/learner/communities/${setup.communityId}/checkout`,
+      headers: { ...setup.learnerHeaders, "idempotency-key": "second-go" },
+      body: { planId: setup.planId, joiningReason: "Card declined" },
+    });
+    expect(retry.status).toBe(201);
+    expect(
+      await webhook(
+        setup,
+        "evt-second-go",
+        "payment.succeeded",
+        paid((retry.body as { id: string }).id, "pi_second_go"),
+      ),
+    ).toMatchObject({ status: 200 });
+    expect((await communityMembership(setup)).status).toBe("pending");
+    await setup.runtime.close();
+  });
+
+  it("lets a learner withdraw a free request", async () => {
+    const setup = await setUp();
+    await askToJoinFree(setup);
+    expect(await viewerMembership(setup)).toMatchObject({
+      status: "pending",
+      paymentReceived: false,
+    });
+    expect(await withdraw(setup)).toMatchObject({
+      status: 200,
+      body: { left: true, accessEndsAt: null },
+    });
+    expect((await communityMembership(setup)).status).toBe("expired");
+    expect((await membersWaiting(setup)).body).toMatchObject({ items: [] });
+    expect(setup.provider.refunds).toHaveLength(0);
+    expect(setup.provider.cancelledSubscriptions).toHaveLength(0);
+    await setup.runtime.close();
+  });
+
+  it("refunds and cancels a paid request the learner withdraws", async () => {
+    const setup = await setUp();
+    await payToJoin(setup);
+    expect(await viewerMembership(setup)).toMatchObject({
+      status: "pending",
+      paymentReceived: true,
+    });
+
+    setup.provider.failRefunds = true;
+    const refused = await withdraw(setup);
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ details: { reason: "refund_failed" } });
+    expect((await communityMembership(setup)).status).toBe("pending");
+    expect(setup.provider.cancelledSubscriptions).toHaveLength(0);
+
+    setup.provider.failRefunds = false;
+    expect(await withdraw(setup)).toMatchObject({ status: 200, body: { left: true } });
+    expect(setup.provider.refunds).toEqual([
+      expect.objectContaining({ providerPaymentId: "pi_first", amountMinor: 1000 }),
+    ]);
+    expect(setup.provider.cancellations).toEqual([
+      { id: SUBSCRIPTION_ID, atPeriodEnd: false },
+    ]);
+    expect((await subscriptionRow(setup))!.status).toBe("cancelled");
+    expect(await paymentRow(setup, "pi_first")).toMatchObject({ status: "refunded" });
+    expect((await communityMembership(setup)).status).toBe("expired");
+    expect(await learnerSpaces(setup)).toBe(0);
+    await setup.runtime.close();
+  });
+
+  it("withdraws an unpaid paid-plan request without calling the provider", async () => {
+    const setup = await setUp();
+    await startCheckout(setup, "Changed my mind");
+    expect(await withdraw(setup)).toMatchObject({ status: 200 });
+    expect((await communityMembership(setup)).status).toBe("expired");
+    expect(setup.provider.refunds).toHaveLength(0);
+    expect(setup.provider.cancelledSubscriptions).toHaveLength(0);
+    await setup.runtime.close();
+  });
+});

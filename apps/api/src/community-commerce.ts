@@ -8,6 +8,7 @@ import {
 } from "@codelitdev/platform";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { ActivityType, recordActivity } from "./activities.js";
+import { refundAndStopCommunityMembershipBilling } from "./community-billing.js";
 import { communityPlanToDto } from "./community-plans.js";
 import * as schema from "./db/schema/index.js";
 import {
@@ -756,6 +757,7 @@ export async function startLearnerCommunityCheckout(
         providerProductId: selected.plan.providerProductId,
       },
       product: { id: selected.community.publicId, title: selected.community.name },
+      schoolName: selected.school.name,
       customer: { email: context.learnerEmail, name: context.learnerName },
       currency: row.currency,
       locale: selected.school.locale,
@@ -1052,7 +1054,15 @@ async function revokeCommunityAccess(
   options?: { cancelSubscription?: boolean; paymentProvider?: PaymentProvider | null },
 ) {
   if (attempt.membershipId) {
-    await revokeLearnerMembership(tx, attempt.membershipId, status, clock, options);
+    // A join request still waiting for staff stays a request when a payment
+    // fails: marking it `payment_failed` would read as a member staff had
+    // let in, and a recovered payment would then let it in unapproved.
+    const keepsRequest =
+      status === "payment_failed" &&
+      (await membershipStatus(tx, attempt.membershipId)) === "pending";
+    if (!keepsRequest) {
+      await revokeLearnerMembership(tx, attempt.membershipId, status, clock, options);
+    }
   }
   // An erased learner has no included-product access left to revoke.
   if (attempt.schoolAccountId) {
@@ -1066,6 +1076,39 @@ async function revokeCommunityAccess(
       options,
     );
   }
+}
+
+async function membershipStatus(
+  db: AppDb,
+  membershipId: string,
+): Promise<LearnerMembershipRow["status"] | null> {
+  const [row] = await db
+    .select({ status: schema.learnerMemberships.status })
+    .from(schema.learnerMemberships)
+    .where(eq(schema.learnerMemberships.id, membershipId))
+    .limit(1);
+  return row?.status ?? null;
+}
+
+/**
+ * Money that reaches a membership staff already turned away (the learner
+ * paid after their request was rejected, or a subscription came back to
+ * life) is given back and its billing stopped; the membership stays
+ * rejected. A provider failure throws, so the webhook is retried.
+ */
+async function refundRejectedCommunityMembership(
+  db: AppDb,
+  input: { schoolId: string; membershipId: string; requestId: string },
+  clock: Clock,
+  paymentProvider?: PaymentProvider,
+) {
+  const result = await refundAndStopCommunityMembershipBilling(
+    db,
+    { ...input, actorId: "payment:webhook" },
+    clock,
+    paymentProvider,
+  );
+  if (!result.ok) throw new Error("rejected_membership_refund_failed");
 }
 
 /**
@@ -1250,6 +1293,7 @@ export async function processCommunityPaymentEvent(
         data.currency ?? data.billing_currency,
       )?.toUpperCase();
       if (amount === null || !currency) throw new Error("payment_amount_missing");
+      let rejectedMembershipId = null as string | null;
       if (
         amount !== eventCheckout.attempt.amountMinor ||
         currency !== eventCheckout.attempt.currency
@@ -1329,6 +1373,9 @@ export async function processCommunityPaymentEvent(
               clock,
             )
           : null;
+        if (learnerMembership?.status === "rejected") {
+          rejectedMembershipId = learnerMembership.id;
+        }
         if (learnerMembership && current.membershipId !== learnerMembership.id) {
           await tx
             .update(schema.communityCheckoutAttempts)
@@ -1513,6 +1560,21 @@ export async function processCommunityPaymentEvent(
           createdAt: now,
         });
       });
+      if (rejectedMembershipId) {
+        // Paid after staff rejected the request: refund it rather than
+        // announce a sale or send a receipt for access they don't have.
+        await refundRejectedCommunityMembership(
+          db,
+          {
+            schoolId: eventCheckout.attempt.schoolId,
+            membershipId: rejectedMembershipId,
+            requestId,
+          },
+          clock,
+          paymentProvider,
+        );
+        return "processed";
+      }
       await notifyPaymentSucceeded(db, { resourceType: "community", providerPaymentId: paymentId }, clock);
       return "processed";
     }
@@ -1755,6 +1817,19 @@ export async function processCommunityPaymentEvent(
         );
       }
     });
+    const membershipId = subscription.attempt.membershipId;
+    if (
+      status === "active" &&
+      membershipId &&
+      (await membershipStatus(db, membershipId)) === "rejected"
+    ) {
+      await refundRejectedCommunityMembership(
+        db,
+        { schoolId: subscription.attempt.schoolId, membershipId, requestId },
+        clock,
+        paymentProvider,
+      );
+    }
     return "processed";
   }
   return eventCheckout ? "ignored" : null;

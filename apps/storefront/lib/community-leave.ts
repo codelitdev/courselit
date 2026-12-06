@@ -79,3 +79,23 @@ export function afterLeaving(
       : community,
   };
 }
+
+/**
+ * The confirmation and outcome copy for withdrawing a join request. A request
+ * that already paid is refunded, so the learner is told so before and after.
+ */
+export function withdrawRequestCopy(
+  request: { name: string; paid: boolean },
+  t: CommunityTranslate,
+): { title: string; description: string; confirm: string; done: string; failed: string } {
+  const values = { community: request.name };
+  return {
+    title: t("membership.withdrawTitle", values),
+    description: t(
+      request.paid ? "membership.withdrawDescriptionPaid" : "membership.withdrawDescription",
+    ),
+    confirm: t(request.paid ? "membership.withdrawAndRefund" : "membership.withdraw"),
+    done: t(request.paid ? "membership.withdrawnRefunded" : "membership.withdrawn", values),
+    failed: t("membership.withdrawFailed", values),
+  };
+}

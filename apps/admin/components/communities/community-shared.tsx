@@ -65,6 +65,11 @@ export type Membership = {
   subscriptionMethod?: string | null;
   /** A join request that has already paid; rejecting it refunds the payment. */
   paymentReceived?: boolean;
+  /**
+   * A request on a paid plan whose checkout was never paid. It can't be
+   * approved until the payment arrives.
+   */
+  awaitingPayment?: boolean;
   createdAt: string;
   updatedAt: string;
 };

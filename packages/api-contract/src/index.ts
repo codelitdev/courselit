@@ -1664,10 +1664,16 @@ export const communityMembershipSchema = z.object({
   subscriptionId: z.string().nullable().optional(),
   subscriptionMethod: z.string().nullable().optional(),
   /**
-   * Admin member list only: a join request that has already paid. Rejecting
-   * it refunds the payment.
+   * A join request that has already paid (the admin member list, and the
+   * learner's own pending request). Rejecting or withdrawing it refunds the
+   * payment.
    */
   paymentReceived: z.boolean().optional(),
+  /**
+   * Admin member list only: a join request on a paid plan whose payment never
+   * arrived. It can't be approved (`payment_not_received`) until it is paid.
+   */
+  awaitingPayment: z.boolean().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -2080,6 +2086,8 @@ export const leaveCommunityBodySchema = z.object({}).default({});
  * `left` is true when the membership ended now. Leaving a subscription keeps
  * the membership until the paid period ends: `left` is then false and
  * `accessEndsAt` says when it ends (null if the payment provider didn't say).
+ * Leaving while a join request is still waiting withdraws it; a request that
+ * already paid is refunded and its subscription cancelled first.
  */
 export const leaveCommunityResponseSchema = z.object({
   left: z.boolean(),

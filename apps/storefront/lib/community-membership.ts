@@ -1,16 +1,8 @@
 export type CommunityWithViewerMembership = {
   id: string;
   name: string;
-  membership?: { status?: string } | null;
+  membership?: { status?: string; paymentReceived?: boolean } | null;
 };
-
-/** The community's name when the learner has asked to join and is waiting
- * for the school to approve them; otherwise null. */
-export function pendingCommunityName(
-  community: CommunityWithViewerMembership | null | undefined,
-): string | null {
-  return community?.membership?.status === "pending" ? community.name : null;
-}
 
 /**
  * Whether checkout asks the learner why they want to join. A community that
@@ -40,4 +32,19 @@ export function checkoutAwaitsApproval(input: {
     input.amountMinor > 0 &&
     input.membershipStatus === "pending"
   );
+}
+
+/**
+ * The learner's own join request still waiting for approval, with whether it
+ * has paid (withdrawing a paid request refunds it); otherwise null.
+ */
+export function pendingCommunityRequest(
+  community: CommunityWithViewerMembership | null | undefined,
+): { id: string; name: string; paid: boolean } | null {
+  if (community?.membership?.status !== "pending") return null;
+  return {
+    id: community.id,
+    name: community.name,
+    paid: community.membership.paymentReceived === true,
+  };
 }

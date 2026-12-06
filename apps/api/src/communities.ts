@@ -39,6 +39,7 @@ import {
   learnerCommunityBillingMap,
   markCommunitySubscriptionsCancelled,
   refundableCommunityPayments,
+  refundAndStopCommunityMembershipBilling,
   refundCommunityPaymentsAtProvider,
 } from "./community-billing.js";
 import { notifyCommunityMemberLeft } from "./community-leave-notifications.js";
@@ -157,8 +158,16 @@ export type CommunityMembershipDto = {
   /** Set only in the admin member list. */
   subscriptionId?: string | null;
   subscriptionMethod?: string | null;
-  /** Admin member list only: a join request that has already paid. */
+  /**
+   * A join request that has already paid (admin member list, and the
+   * learner's own pending request).
+   */
   paymentReceived?: boolean;
+  /**
+   * Admin member list only: a request on a paid plan whose checkout was never
+   * paid. It can't be approved until the payment arrives.
+   */
+  awaitingPayment?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -2021,6 +2030,13 @@ export async function getCommunity(
           publicId: viewer.context.principalId,
         };
   const membership = await loadMembership(db, school.schoolId, row.id, identity);
+  // A learner withdrawing a paid request is told it will be refunded.
+  const paymentReceived =
+    membership?.status === "pending"
+      ? (await paidCommunityRequestIds(db, school.schoolId, [membership.id])).has(
+          membership.id,
+        )
+      : undefined;
   const membersCount = await activeCommunityMemberCount(db, school.schoolId, row.id);
   const postsCount = await communityPostCount(db, school.schoolId, row.id);
   return {
@@ -2029,11 +2045,14 @@ export async function getCommunity(
       row,
       school.publicId,
       membership
-        ? membershipToDto(
-            membership,
-            viewer.kind === "learner" ? viewer.learnerPublicId : null,
-            publicId,
-          )
+        ? {
+            ...membershipToDto(
+              membership,
+              viewer.kind === "learner" ? viewer.learnerPublicId : null,
+              publicId,
+            ),
+            ...(paymentReceived === undefined ? {} : { paymentReceived }),
+          }
         : null,
       await communityFeaturedImageFor(db, school.schoolId, row.id),
       membersCount,
@@ -2559,6 +2578,17 @@ export async function leaveCommunity(
     id: viewer.learnerId,
     publicId: viewer.learnerPublicId,
   });
+  if (membership?.status === "pending") {
+    return withdrawCommunityRequest(
+      db,
+      viewer,
+      community,
+      membership,
+      clock,
+      requestId,
+      paymentProviderOverride,
+    );
+  }
   if (membership?.status !== "active") {
     return { ok: true, value: { left: true, accessEndsAt: null } };
   }
@@ -2753,6 +2783,60 @@ export async function leaveCommunity(
   return { ok: true, value: { left: true, accessEndsAt: null } };
 }
 
+/**
+ * A learner takes back their request to join a community that approves its
+ * members. A request that already paid gets its payment refunded and its
+ * subscription cancelled first (through the school's own provider); if the
+ * provider refuses, the request stays as it was. The request then ends, and
+ * the learner can ask again later.
+ */
+async function withdrawCommunityRequest(
+  db: AppDb,
+  viewer: CommunityLearnerViewer,
+  community: { id: string; publicId: string },
+  membership: { id: string; publicId: string },
+  clock: Clock,
+  requestId: string,
+  paymentProviderOverride?: PaymentProvider,
+): Promise<Result<{ left: boolean; accessEndsAt: string | null }>> {
+  const billing = await refundAndStopCommunityMembershipBilling(
+    db,
+    {
+      schoolId: viewer.schoolId,
+      membershipId: membership.id,
+      actorId: viewer.learnerPublicId,
+      requestId,
+    },
+    clock,
+    paymentProviderOverride,
+  );
+  if (!billing.ok) return billing;
+  const now = clock.now();
+  await db.transaction(async (tx) => {
+    await revokeCommunityMembershipAccess(
+      tx as unknown as AppDb,
+      {
+        schoolId: viewer.schoolId,
+        learnerId: viewer.learnerId,
+        membershipId: membership.id,
+      },
+      clock,
+      { cancelSubscription: false },
+    );
+    await tx.insert(schema.auditEvents).values({
+      id: uuidv7(clock),
+      schoolId: viewer.schoolId,
+      actorId: viewer.learnerPublicId,
+      action: "community.membership_request_withdrawn",
+      resourceType: "community",
+      resourceId: community.publicId,
+      requestId,
+      createdAt: now,
+    });
+  });
+  return { ok: true, value: { left: true, accessEndsAt: null } };
+}
+
 function latestCancelAt(subscriptions: ActiveCommunitySubscription[]): string | null {
   const latest = subscriptions
     .map((subscription) => subscription.cancelAt)
@@ -2818,6 +2902,52 @@ async function paidCommunityRequestIds(
 ): Promise<Set<string>> {
   const payments = await refundableCommunityPayments(db, { schoolId, membershipIds });
   return new Set(payments.map((row) => row.payment.membershipId!));
+}
+
+/**
+ * Join requests, among `requests`, on a paid plan whose payment never
+ * arrived (an abandoned or unfinished checkout). Approving one would let the
+ * learner in for free, so they wait until the payment comes in, when they
+ * become ordinary paid requests.
+ */
+export async function communityRequestsAwaitingPayment(
+  db: AppDb,
+  schoolId: string,
+  requests: Array<{ id: string; paymentPlanId: string | null }>,
+  paidRequestIds?: Set<string>,
+): Promise<Set<string>> {
+  const planIds = [
+    ...new Set(
+      requests.flatMap((request) => (request.paymentPlanId ? [request.paymentPlanId] : [])),
+    ),
+  ];
+  if (planIds.length === 0) return new Set();
+  const plans = await db
+    .select({ publicId: schema.storefrontPlans.publicId, kind: schema.storefrontPlans.kind })
+    .from(schema.storefrontPlans)
+    .where(
+      and(
+        eq(schema.storefrontPlans.schoolId, schoolId),
+        eq(schema.storefrontPlans.entityType, "community"),
+        inArray(schema.storefrontPlans.publicId, planIds),
+      ),
+    );
+  const paidPlans = new Set(
+    plans.filter((plan) => plan.kind !== "free").map((plan) => plan.publicId),
+  );
+  const onPaidPlan = requests.filter(
+    (request) => request.paymentPlanId && paidPlans.has(request.paymentPlanId),
+  );
+  const paid =
+    paidRequestIds ??
+    (await paidCommunityRequestIds(
+      db,
+      schoolId,
+      onPaidPlan.map((request) => request.id),
+    ));
+  return new Set(
+    onPaidPlan.filter((request) => !paid.has(request.id)).map((request) => request.id),
+  );
 }
 
 export async function listMemberships(
@@ -2906,6 +3036,14 @@ export async function listMemberships(
       .filter((row) => row.membership.status === "pending")
       .map((row) => row.membership.id),
   );
+  const awaitingPaymentIds = await communityRequestsAwaitingPayment(
+    db,
+    school.schoolId,
+    page
+      .filter((row) => row.membership.status === "pending")
+      .map((row) => row.membership),
+    paidRequestIds,
+  );
   return {
     ok: true,
     value: {
@@ -2924,6 +3062,7 @@ export async function listMemberships(
         subscriptionId: row.membership.subscriptionId,
         subscriptionMethod: row.membership.subscriptionMethod,
         paymentReceived: paidRequestIds.has(row.membership.id),
+        awaitingPayment: awaitingPaymentIds.has(row.membership.id),
       })),
       nextCursor:
         rows.length > options.limit && page.at(-1)
@@ -3148,6 +3287,20 @@ export async function updateMembership(
       ok: false,
       error: createPlatformError("conflict", {
         safeDetails: { reason: "cannot_remove_last_moderator" },
+      }),
+    };
+  }
+  // A request on a paid plan is approved only once its payment has arrived;
+  // approving an unpaid checkout would let the learner in for free.
+  if (
+    existing.status === "pending" &&
+    next.status === "active" &&
+    (await communityRequestsAwaitingPayment(db, school.schoolId, [existing])).has(existing.id)
+  ) {
+    return {
+      ok: false,
+      error: createPlatformError("conflict", {
+        safeDetails: { reason: "payment_not_received" },
       }),
     };
   }

@@ -7,6 +7,7 @@ import {
   type LearnerCommunityMembership,
   leaveCommunityDescription,
   membershipEndsNotice,
+  withdrawRequestCopy,
 } from "./community-leave";
 
 const t = createTranslator({
@@ -101,5 +102,36 @@ describe("leaving a community", () => {
   test("an active membership shows no end notice", () => {
     expect(communityLeaveScheduled(community(subscription))).toBe(false);
     expect(membershipEndsNotice(community(subscription), t, formatDate)).toBeNull();
+  });
+});
+
+describe("withdrawRequestCopy", () => {
+  test("a free request is simply withdrawn", () => {
+    const copy = withdrawRequestCopy({ name: "Makers", paid: false }, t);
+    expect(copy.title).toBe("Withdraw your request to join Makers?");
+    expect(copy.description).not.toContain("refund");
+    expect(copy.confirm).toBe("Withdraw request");
+    expect(copy.done).toBe("Your request to join Makers was withdrawn.");
+  });
+
+  test("a paid request says it will be refunded", () => {
+    const copy = withdrawRequestCopy({ name: "Makers", paid: true }, t);
+    expect(copy.description).toContain("refunded in full");
+    expect(copy.confirm).toBe("Withdraw and refund");
+    expect(copy.done).toContain("being refunded");
+  });
+
+  test("every language has the withdrawal copy", () => {
+    for (const locale of ["de", "es", "fr", "it", "pt-BR"] as const) {
+      const translate = createTranslator({
+        locale,
+        messages: getLearnerMessages(locale),
+        namespace: "community",
+      });
+      const copy = withdrawRequestCopy({ name: "Makers", paid: true }, translate);
+      expect(copy.title).toContain("Makers");
+      expect(copy.confirm).not.toBe("membership.withdrawAndRefund");
+      expect(copy.failed).toContain("Makers");
+    }
   });
 });

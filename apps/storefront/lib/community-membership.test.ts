@@ -2,39 +2,32 @@ import { describe, expect, it } from "bun:test";
 import {
   asksJoiningReason,
   checkoutAwaitsApproval,
-  pendingCommunityName,
+  pendingCommunityRequest,
 } from "./community-membership";
 
-describe("pendingCommunityName", () => {
-  it("names the community while the join request waits for approval", () => {
+describe("pendingCommunityRequest", () => {
+  it("is the learner's waiting request, and whether it has paid", () => {
     expect(
-      pendingCommunityName({
+      pendingCommunityRequest({ id: "c", name: "Makers", membership: { status: "pending" } }),
+    ).toEqual({ id: "c", name: "Makers", paid: false });
+    expect(
+      pendingCommunityRequest({
         id: "c",
         name: "Makers",
-        membership: { status: "pending" },
+        membership: { status: "pending", paymentReceived: true },
       }),
-    ).toBe("Makers");
+    ).toEqual({ id: "c", name: "Makers", paid: true });
   });
 
   it("is null for members, rejected requests and non-members", () => {
     expect(
-      pendingCommunityName({
-        id: "c",
-        name: "Makers",
-        membership: { status: "active" },
-      }),
+      pendingCommunityRequest({ id: "c", name: "Makers", membership: { status: "active" } }),
     ).toBeNull();
     expect(
-      pendingCommunityName({
-        id: "c",
-        name: "Makers",
-        membership: { status: "rejected" },
-      }),
+      pendingCommunityRequest({ id: "c", name: "Makers", membership: { status: "rejected" } }),
     ).toBeNull();
-    expect(
-      pendingCommunityName({ id: "c", name: "Makers", membership: null }),
-    ).toBeNull();
-    expect(pendingCommunityName(null)).toBeNull();
+    expect(pendingCommunityRequest({ id: "c", name: "Makers", membership: null })).toBeNull();
+    expect(pendingCommunityRequest(null)).toBeNull();
   });
 });
 

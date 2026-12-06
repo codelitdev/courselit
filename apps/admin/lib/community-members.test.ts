@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  canApproveRequest,
   paymentMethodLabel,
   rejectDialogCopy,
   shortSubscriptionId,
@@ -33,5 +34,16 @@ describe("rejectDialogCopy", () => {
     expect(rejectDialogCopy({ removing: true, paymentReceived: true }).confirm).toBe(
       "Remove member",
     );
+  });
+});
+
+describe("canApproveRequest", () => {
+  it("holds back requests whose payment never arrived", () => {
+    expect(canApproveRequest({ awaitingPayment: true })).toBe(false);
+  });
+
+  it("approves paid and free requests", () => {
+    expect(canApproveRequest({ awaitingPayment: false })).toBe(true);
+    expect(canApproveRequest({})).toBe(true);
   });
 });
