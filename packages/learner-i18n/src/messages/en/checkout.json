@@ -39,7 +39,7 @@
     "thankYouPurchase": "Thank you for your purchase!",
     "thankYouOrder": "Thank you for your order!",
     "requestSent": "Request sent!",
-    "orderNumber": "Your order number is: <b>{orderNumber}</b>",
+    "orderReference": "Order reference: {orderNumber}",
     "paid": "Payment verified successfully. Your access is ready.",
     "paidAwaitingApproval": "Payment received. Your request to join is waiting for approval; we'll let you know once it's reviewed. If it's declined, your payment will be refunded.",
     "pending": "Payment not received yet. We’re waiting for confirmation from the payment provider.",
@@ -48,7 +48,10 @@
     "refunded": "This payment was refunded, so access is no longer active.",
     "underReview": "This payment is under review. Please contact the school for help.",
     "checking": "Checking…",
-    "checkAgain": "Check status again"
+    "checkAgain": "Check status again",
+    "startLearning": "Start learning",
+    "openDownload": "Open your download",
+    "goToCommunity": "Go to the community"
   },
   "errors": {
     "sessionExpired": "This checkout session has expired.",

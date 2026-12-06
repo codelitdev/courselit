@@ -6,6 +6,8 @@ import { useTranslations } from "use-intl";
 import {
   headerHasAccountEntry,
   readSignedInHint,
+  SIGNED_IN_CHANGE_EVENT,
+  signedInFromEvent,
   signedInHeaderSettings,
   writeSignedInHint,
 } from "@/lib/header-account";
@@ -48,6 +50,17 @@ export function useSignedInVisitor(enabled = true): boolean {
     return () => {
       active = false;
     };
+  }, [enabled]);
+
+  // Signing in or out on this page (e.g. at checkout) updates the header now.
+  useEffect(() => {
+    if (!enabled) return;
+    const onChange = (event: Event) => {
+      const next = signedInFromEvent(event);
+      if (next !== null) setSignedIn(next);
+    };
+    window.addEventListener(SIGNED_IN_CHANGE_EVENT, onChange);
+    return () => window.removeEventListener(SIGNED_IN_CHANGE_EVENT, onChange);
   }, [enabled]);
 
   return signedIn;

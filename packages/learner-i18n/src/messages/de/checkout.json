@@ -39,7 +39,7 @@
     "thankYouPurchase": "Vielen Dank für deinen Kauf!",
     "thankYouOrder": "Vielen Dank für deine Bestellung!",
     "requestSent": "Anfrage gesendet!",
-    "orderNumber": "Deine Bestellnummer lautet: <b>{orderNumber}</b>",
+    "orderReference": "Bestellreferenz: {orderNumber}",
     "paid": "Zahlung erfolgreich bestätigt. Dein Zugang ist bereit.",
     "paidAwaitingApproval": "Zahlung erhalten. Deine Beitrittsanfrage wartet auf Freigabe; wir melden uns, sobald sie geprüft wurde. Wird sie abgelehnt, erhältst du deine Zahlung zurück.",
     "pending": "Zahlung noch nicht eingegangen. Wir warten auf die Bestätigung des Zahlungsanbieters.",
@@ -48,7 +48,10 @@
     "refunded": "Diese Zahlung wurde erstattet, daher ist der Zugang nicht mehr aktiv.",
     "underReview": "Diese Zahlung wird geprüft. Bitte wende dich an die Schule, wenn du Hilfe brauchst.",
     "checking": "Wird geprüft…",
-    "checkAgain": "Status erneut prüfen"
+    "checkAgain": "Status erneut prüfen",
+    "startLearning": "Loslernen",
+    "openDownload": "Download öffnen",
+    "goToCommunity": "Zur Community"
   },
   "errors": {
     "sessionExpired": "Dieser Bestellvorgang ist abgelaufen.",

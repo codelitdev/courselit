@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { ANALYTICS_RANGES, formatGrowth, formatMinorCurrency } from "./analytics";
+import {
+  ANALYTICS_RANGES,
+  formatAxisCurrency,
+  formatGrowth,
+  formatMinorCurrency,
+  salesAxisTicks,
+} from "./analytics";
 
 describe("analytics", () => {
   it("offers main's reporting periods in order", () => {
@@ -34,5 +40,41 @@ describe("analytics", () => {
     expect(formatGrowth(100)).toBe("+100% from previous period");
     expect(formatGrowth(12.5)).toBe("+12.5% from previous period");
     expect(formatGrowth(-50)).toBe("-50% from previous period");
+  });
+});
+
+describe("salesAxisTicks", () => {
+  const labels = (ticks: number[], currency: string) =>
+    ticks.map((tick) => formatAxisCurrency(tick, currency));
+
+  it("gives a 0 to 4 axis when there were no sales", () => {
+    expect(salesAxisTicks(0, "USD")).toEqual([0, 100, 200, 300, 400]);
+    expect(labels(salesAxisTicks(0, "USD"), "USD")).toEqual(["$0", "$1", "$2", "$3", "$4"]);
+  });
+
+  it("never repeats a tick for tiny amounts", () => {
+    const ticks = salesAxisTicks(1, "USD");
+    expect(ticks).toEqual([0, 100]);
+    const formatted = labels(ticks, "USD");
+    expect(new Set(formatted).size).toBe(formatted.length);
+  });
+
+  it("steps in nice whole currency units", () => {
+    expect(salesAxisTicks(12_345, "USD")).toEqual([0, 5_000, 10_000, 15_000]);
+    expect(salesAxisTicks(1_000, "USD")).toEqual([0, 500, 1_000]);
+    expect(salesAxisTicks(950, "JPY")).toEqual([0, 500, 1_000]);
+    expect(salesAxisTicks(3, "JPY")).toEqual([0, 1, 2, 3]);
+  });
+
+  it("covers the highest value", () => {
+    for (const max of [1, 7, 99, 101, 2_500, 987_654]) {
+      const ticks = salesAxisTicks(max, "USD");
+      expect(ticks[ticks.length - 1]).toBeGreaterThanOrEqual(max);
+      expect(new Set(labels(ticks, "USD")).size).toBe(ticks.length);
+    }
+  });
+
+  it("ignores bad input", () => {
+    expect(salesAxisTicks(Number.NaN, "USD")).toEqual([0, 100, 200, 300, 400]);
   });
 });

@@ -57,6 +57,11 @@ export type PaymentCheckoutInput = {
     providerProductId: string | null;
   };
   product: { id: string; title: string };
+  /**
+   * The selling school's name. Hosted pages that allow it show it, since
+   * the provider account's own name may be a company the learner doesn't know.
+   */
+  schoolName?: string;
   customer: { email: string; name: string };
   currency: string;
   /** The school's learner language; hosted checkout pages that can follow it do. */
@@ -237,58 +242,77 @@ export function stripeRefundTarget(providerPaymentId: string): {
   throw new Error("stripe_refund_unsupported_payment");
 }
 
+/**
+ * The form fields of a Stripe Checkout session for a school's sale, on the
+ * school's own Stripe account. Stripe's page header always shows the account's
+ * public business name (a Stripe account setting, not a session field), so the
+ * line item carries the product title and the school's name to make clear what
+ * is being bought and from whom.
+ */
+export function stripeCheckoutSessionParams(
+  input: PaymentCheckoutInput,
+): Record<string, string | number | boolean | undefined> {
+  const recurring =
+    input.paymentPlan.kind === "subscription" || input.paymentPlan.kind === "installment";
+  const schoolName = input.schoolName?.trim();
+  return {
+    mode: recurring ? "subscription" : "payment",
+    success_url: input.returnUrl,
+    cancel_url: input.returnUrl,
+    customer_email: input.customer.email,
+    // Stripe Checkout supports every learner language under the same
+    // code, so the payment page matches the rest of the school.
+    locale: resolveLearnerLocale(input.locale),
+    // No `allow_promotion_codes`: a Stripe-side promo code changes the
+    // paid amount, and the webhook's strict amount check would then
+    // reject a payment the learner already made.
+    "line_items[0][quantity]": 1,
+    "line_items[0][price_data][currency]": input.currency.toLowerCase(),
+    "line_items[0][price_data][unit_amount]": toStripeAmount(
+      input.paymentPlan.amountMinor,
+      input.currency,
+    ),
+    "line_items[0][price_data][product_data][name]": input.product.title,
+    // Stripe rejects an empty description, so leave it out without a name.
+    ...(schoolName
+      ? { "line_items[0][price_data][product_data][description]": schoolName }
+      : {}),
+    ...(recurring
+      ? {
+          "line_items[0][price_data][recurring][interval]": input.paymentPlan.billingInterval === "year" ? "year" : "month",
+          // Renewal invoices only carry the subscription's metadata, so
+          // the checkout identifiers must live on the subscription too.
+          ...Object.fromEntries(
+            Object.entries(input.metadata).map(([key, value]) => [
+              `subscription_data[metadata][${key}]`,
+              value,
+            ]),
+          ),
+          ...(input.paymentPlan.installmentCount
+            ? { "subscription_data[metadata][courselit_installment_count]": input.paymentPlan.installmentCount }
+            : {}),
+        }
+      : Object.fromEntries(
+          // Refund and dispute events carry the charge, not the session.
+          Object.entries(input.metadata).map(([key, value]) => [
+            `payment_intent_data[metadata][${key}]`,
+            value,
+          ]),
+        )),
+    ...Object.fromEntries(Object.entries(input.metadata).map(([key, value]) => [`metadata[${key}]`, value])),
+  };
+}
+
 class StripePayment implements PaymentProvider {
   readonly name = "stripe" as const;
   constructor(private readonly settings: NonNullable<StoredPaymentSettings["stripe"]>) {}
 
   async createCheckout(input: PaymentCheckoutInput): Promise<PaymentCheckoutResult> {
     const secretKey = required(this.settings.secretKey, "stripe_secret_key");
-    const recurring = input.paymentPlan.kind === "subscription" || input.paymentPlan.kind === "installment";
     const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST",
       headers: { authorization: basicAuth(secretKey), "content-type": "application/x-www-form-urlencoded" },
-      body: form({
-        mode: recurring ? "subscription" : "payment",
-        success_url: input.returnUrl,
-        cancel_url: input.returnUrl,
-        customer_email: input.customer.email,
-        // Stripe Checkout supports every learner language under the same
-        // code, so the payment page matches the rest of the school.
-        locale: resolveLearnerLocale(input.locale),
-        // No `allow_promotion_codes`: a Stripe-side promo code changes the
-        // paid amount, and the webhook's strict amount check would then
-        // reject a payment the learner already made.
-        "line_items[0][quantity]": 1,
-        "line_items[0][price_data][currency]": input.currency.toLowerCase(),
-        "line_items[0][price_data][unit_amount]": toStripeAmount(
-          input.paymentPlan.amountMinor,
-          input.currency,
-        ),
-        "line_items[0][price_data][product_data][name]": input.product.title,
-        ...(recurring
-          ? {
-              "line_items[0][price_data][recurring][interval]": input.paymentPlan.billingInterval === "year" ? "year" : "month",
-              // Renewal invoices only carry the subscription's metadata, so
-              // the checkout identifiers must live on the subscription too.
-              ...Object.fromEntries(
-                Object.entries(input.metadata).map(([key, value]) => [
-                  `subscription_data[metadata][${key}]`,
-                  value,
-                ]),
-              ),
-              ...(input.paymentPlan.installmentCount
-                ? { "subscription_data[metadata][courselit_installment_count]": input.paymentPlan.installmentCount }
-                : {}),
-            }
-          : Object.fromEntries(
-              // Refund and dispute events carry the charge, not the session.
-              Object.entries(input.metadata).map(([key, value]) => [
-                `payment_intent_data[metadata][${key}]`,
-                value,
-              ]),
-            )),
-        ...Object.fromEntries(Object.entries(input.metadata).map(([key, value]) => [`metadata[${key}]`, value])),
-      }),
+      body: form(stripeCheckoutSessionParams(input)),
     });
     if (!response.ok) throw new Error(`stripe_checkout_failed_${response.status}`);
     const body = jsonResponse(await response.json(), "stripe");

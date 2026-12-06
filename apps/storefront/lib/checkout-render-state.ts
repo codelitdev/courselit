@@ -38,3 +38,34 @@ export function checkoutRenderState(state: CheckoutLoadState): CheckoutRenderSta
   const plans = state.planCount > 0 ? "list" : state.plansLoaded ? "empty" : "skeleton";
   return { page, personalInfo, plans };
 }
+
+/** The `checkout.*` message on the checkout button, null while it isn't known yet. */
+export type CheckoutSubmitLabel =
+  | "pleaseWait"
+  | "requestToJoin"
+  | "joinForFree"
+  | "getForFree"
+  | "completePurchase";
+
+/**
+ * The checkout button's words. Free and paid read differently, so the button
+ * waits (null: show a placeholder) until the plan is known rather than flash
+ * "Complete Purchase" on a free item. A community's button also waits for the
+ * community itself, which says whether joining needs approval.
+ */
+export function checkoutSubmitLabel(state: {
+  busy: boolean;
+  resourceType: "product" | "community";
+  /** The plan and its resource have loaded. */
+  plansLoaded: boolean;
+  /** Whether the chosen plan is free; null while no plan is known. */
+  freePlan: boolean | null;
+  needsJoiningReason: boolean;
+}): CheckoutSubmitLabel | null {
+  if (state.busy) return "pleaseWait";
+  if (state.freePlan === null) return null;
+  if (state.resourceType === "community" && !state.plansLoaded) return null;
+  if (state.needsJoiningReason && state.freePlan) return "requestToJoin";
+  if (state.freePlan) return state.resourceType === "community" ? "joinForFree" : "getForFree";
+  return "completePurchase";
+}

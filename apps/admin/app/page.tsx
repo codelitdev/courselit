@@ -31,8 +31,10 @@ import { useOnboarding } from "../components/onboarding/checklist/use-onboarding
 import {
   ANALYTICS_RANGES,
   type AnalyticsRange,
+  formatAxisCurrency,
   formatGrowth,
   formatMinorCurrency,
+  salesAxisTicks,
 } from "../lib/analytics";
 import { storefrontUrl } from "../lib/storefront-url";
 
@@ -236,6 +238,10 @@ function SalesActivityChart({
   currency: string;
 }) {
   const xAxisInterval = points.length > 14 ? Math.ceil(points.length / 7) - 1 : 0;
+  const yTicks = salesAxisTicks(
+    Math.max(0, ...points.map((point) => point.amountMinor)),
+    currency,
+  );
 
   return (
     <Card>
@@ -263,7 +269,10 @@ function SalesActivityChart({
               axisLine={false}
               tickMargin={8}
               width={56}
-              tickFormatter={(value) => formatMinorCurrency(Number(value), currency)}
+              ticks={yTicks}
+              domain={[0, yTicks[yTicks.length - 1] ?? 0]}
+              allowDecimals={false}
+              tickFormatter={(value) => formatAxisCurrency(Number(value), currency)}
             />
             <ChartTooltip
               cursor={false}

@@ -23,7 +23,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { CheckoutLoginForm } from "@/components/checkout-login-form";
-import { checkoutRenderState } from "@/lib/checkout-render-state";
+import { checkoutRenderState, checkoutSubmitLabel } from "@/lib/checkout-render-state";
+import { thankYouAction, thankYouResourceName } from "@/lib/checkout-thank-you";
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import { usePriceText } from "@/components/use-price-text";
 import {
@@ -166,12 +167,15 @@ async function openResource(session: CheckoutSession, schoolId: string) {
 
 function CheckoutStatusView({
   session,
+  resourceTitle,
   membershipStatus,
   error,
   refreshing,
   onRefresh,
 }: {
   session: CheckoutSession;
+  /** The product or community title, once loaded. */
+  resourceTitle: string | null;
   membershipStatus: MembershipStatus;
   error: string | null;
   refreshing: boolean;
@@ -180,7 +184,7 @@ function CheckoutStatusView({
   const theme = useSchoolThemeStyle();
   const schoolId = useSchoolId();
   const t = useTranslations("checkout.status");
-  const tCommon = useTranslations("common");
+  const resourceName = thankYouResourceName(session, resourceTitle);
   const status = session.checkoutStatus ?? "pending";
   const isPaid = status === "paid";
   const isPending = status === "pending";
@@ -213,13 +217,16 @@ function CheckoutStatusView({
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-6 text-center">
-      <Header1 theme={theme}>{title}</Header1>
-      <Text2 theme={theme}>
-        {t.rich("orderNumber", {
-          orderNumber: session.checkoutId ?? session.id,
-          b: (chunks) => <span className="font-semibold">{chunks}</span>,
-        })}
-      </Text2>
+      <div className="flex flex-col items-center gap-2">
+        {resourceName ? (
+          <>
+            <Text2 theme={theme}>{title}</Text2>
+            <Header1 theme={theme}>{resourceName}</Header1>
+          </>
+        ) : (
+          <Header1 theme={theme}>{title}</Header1>
+        )}
+      </div>
       <Text2
         theme={theme}
         className={
@@ -245,9 +252,12 @@ function CheckoutStatusView({
       ) : null}
       {isPaid && !awaitingApproval ? (
         <Button theme={theme} type="button" onClick={() => void openResource(session, schoolId)}>
-          {tCommon("continue")}
+          {t(thankYouAction(session))}
         </Button>
       ) : null}
+      <Caption theme={theme} className="text-muted-foreground">
+        {t("orderReference", { orderNumber: session.checkoutId ?? session.id })}
+      </Caption>
     </div>
   );
 }
@@ -631,10 +641,20 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   if (view.page === "unavailable" || !session) {
     return <Text2 theme={theme}>{error ?? t("errors.unavailable")}</Text2>;
   }
-  const freePlan = selectedPlan ? isFreePlan(selectedPlan) : false;
+  // Before the plans load, the session's own plan says whether it is free.
+  const knownPlan = selectedPlan ?? fallbackPlan(session);
+  const freePlan = isFreePlan(knownPlan);
   const needsJoiningReason = asksJoiningReason({
     resourceType: session.resourceType,
     autoAcceptMembers: product?.autoAcceptMembers,
+  });
+
+  const submitLabel = checkoutSubmitLabel({
+    busy,
+    resourceType: session.resourceType,
+    plansLoaded,
+    freePlan,
+    needsJoiningReason,
   });
 
   // A checkout this session already started shows its own result, even once
@@ -678,6 +698,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     return (
       <CheckoutStatusView
         session={session}
+        resourceTitle={product?.title ?? null}
         membershipStatus={membershipStatus}
         error={error}
         refreshing={refreshingStatus}
@@ -751,21 +772,20 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
               {plans.map((plan) => {
                 const selected = selectedPlan?.id === plan.id;
                 return (
-                  <div key={plan.id} className="flex items-start gap-3">
+                  <LearnerOptionLabel
+                    key={plan.id}
+                    theme={theme}
+                    htmlFor={`checkout-plan-${plan.id}`}
+                    className={`flex min-h-28 cursor-pointer items-start gap-3 px-4 py-4 transition-colors ${
+                      selected ? "border-primary ring-1 ring-primary" : "border-border"
+                    } ${!learner ? "cursor-not-allowed opacity-70" : "hover:bg-muted/40"}`}
+                  >
                     <LearnerRadioGroupItem
                       id={`checkout-plan-${plan.id}`}
                       value={plan.id}
-                      className="mt-1"
+                      className="mt-1 shrink-0"
                     />
-                    <LearnerOptionLabel
-                      theme={theme}
-                      htmlFor={`checkout-plan-${plan.id}`}
-                      className={`flex min-h-28 flex-1 cursor-pointer flex-col gap-1 px-4 py-4 transition-colors ${
-                        selected
-                          ? "border-primary ring-1 ring-primary"
-                          : "border-border"
-                      } ${!learner ? "cursor-not-allowed opacity-70" : "hover:bg-muted/40"}`}
-                    >
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <Text2 theme={theme} component="span" className="font-semibold">
                         {plan.name}
                       </Text2>
@@ -785,8 +805,8 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
                         products={plan.includedProductSummaries}
                         all={plan.includesAllProducts}
                       />
-                    </LearnerOptionLabel>
-                  </div>
+                    </span>
+                  </LearnerOptionLabel>
                 );
               })}
             </LearnerRadioGroup>
@@ -848,6 +868,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
             disabled={
               !learner ||
               !selectedPlan ||
+              !submitLabel ||
               busy ||
               session.checkoutStatus === "pending" ||
               (needsJoiningReason && !joiningReason.trim())
@@ -855,15 +876,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
             onClick={() => void continueCheckout()}
             className="w-fit"
           >
-            {busy
-              ? t("pleaseWait")
-              : needsJoiningReason && freePlan
-                ? t("requestToJoin")
-                : freePlan
-                  ? session.resourceType === "community"
-                    ? t("joinForFree")
-                    : t("getForFree")
-                  : t("completePurchase")}
+            {submitLabel ? t(submitLabel) : <LearnerSkeleton className="h-4 w-28" />}
           </Button>
         </section>
       </main>

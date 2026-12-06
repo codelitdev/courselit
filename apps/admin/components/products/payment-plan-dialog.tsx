@@ -42,6 +42,7 @@ import {
 } from "./included-products";
 import { type IncludableProduct, IncludedProductsPicker } from "./included-products-picker";
 import type { School, StorefrontPlan } from "./product-types";
+import { type PlanResourceKind, planNamePlaceholder } from "@/lib/plan-name-placeholder";
 
 export type PlanRequest = <T>(path: string, init?: RequestInit) => Promise<T>;
 
@@ -57,6 +58,8 @@ type PaymentPlanDialogProps = {
   entityLabel?: "product" | "community";
   /** Plan type preselected when creating a new plan. */
   initialKind?: StorefrontPlan["kind"];
+  /** What the plan sells, for the plan-name example. */
+  resourceKind?: PlanResourceKind;
 };
 
 type PlanKind = StorefrontPlan["kind"];
@@ -160,6 +163,7 @@ export function PaymentPlanDialog({
   onSaved,
   entityLabel = "product",
   initialKind = "free",
+  resourceKind,
 }: PaymentPlanDialogProps) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -364,7 +368,9 @@ export function PaymentPlanDialog({
                 maxLength={200}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="e.g. Full course access"
+                placeholder={planNamePlaceholder(
+                  resourceKind ?? (entityLabel === "community" ? "community" : undefined),
+                )}
               />
             </div>
             <div className="space-y-1.5">

@@ -6,7 +6,13 @@ import { useEffect, useState } from "react";
 import { Resources } from "@/components/resources";
 import { CourseLitInlineLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
-import { type AnalyticsRange, formatGrowth, formatMinorCurrency } from "@/lib/analytics";
+import {
+  type AnalyticsRange,
+  formatAxisCurrency,
+  formatGrowth,
+  formatMinorCurrency,
+  salesAxisTicks,
+} from "@/lib/analytics";
 import type { Product, School } from "./product-types";
 
 type Metric = { count: number; growth: number | null };
@@ -77,10 +83,14 @@ function SalesChart({
   currency: string;
   loading: boolean;
 }) {
-  const max = Math.max(1, ...points.map((point) => point.amountMinor));
-  const gridY = [8, 30, 52, 74, 96];
-  const axisValues = gridY.map((_, index) =>
-    Math.round(max * (1 - index / (gridY.length - 1))),
+  // Highest tick first: the labels column reads top to bottom.
+  const axisValues = salesAxisTicks(
+    Math.max(0, ...points.map((point) => point.amountMinor)),
+    currency,
+  ).reverse();
+  const max = axisValues[0] || 1;
+  const gridY = axisValues.map((_, index) =>
+    axisValues.length === 1 ? 96 : 8 + (index / (axisValues.length - 1)) * 88,
   );
   const line = points
     .map((point, index) => {
@@ -109,7 +119,7 @@ function SalesChart({
               aria-hidden="true"
             >
               {gridY.map((y, index) => (
-                <span key={y}>{formatMinorCurrency(axisValues[index] ?? 0, currency)}</span>
+                <span key={y}>{formatAxisCurrency(axisValues[index] ?? 0, currency)}</span>
               ))}
             </div>
             <svg

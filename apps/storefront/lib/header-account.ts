@@ -118,6 +118,13 @@ export function readSignedInHint(): boolean {
   }
 }
 
+/**
+ * Fired on `window` with the new state (`detail`) whenever this page signs the
+ * learner in or out, so a header already on screen (say, on the checkout page
+ * where the buyer just verified their email) switches without a reload.
+ */
+export const SIGNED_IN_CHANGE_EVENT = "courselit:learner-signed-in";
+
 export function writeSignedInHint(signedIn: boolean) {
   try {
     if (signedIn) window.localStorage.setItem(SIGNED_IN_HINT_KEY, "1");
@@ -125,4 +132,15 @@ export function writeSignedInHint(signedIn: boolean) {
   } catch {
     // Local storage may be restricted.
   }
+  try {
+    window.dispatchEvent(new CustomEvent(SIGNED_IN_CHANGE_EVENT, { detail: signedIn }));
+  } catch {
+    // No window (server) or no CustomEvent: nothing on screen to update.
+  }
+}
+
+/** The sign-in state a `SIGNED_IN_CHANGE_EVENT` carries, null for anything else. */
+export function signedInFromEvent(event: Event): boolean | null {
+  const detail = (event as CustomEvent<unknown>).detail;
+  return typeof detail === "boolean" ? detail : null;
 }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { type CheckoutLoadState, checkoutRenderState } from "./checkout-render-state";
+import {
+  type CheckoutLoadState,
+  checkoutRenderState,
+  checkoutSubmitLabel,
+} from "./checkout-render-state";
 
 const settled: CheckoutLoadState = {
   sessionSettled: true,
@@ -55,5 +59,58 @@ describe("checkoutRenderState", () => {
       "skeleton",
     );
     expect(checkoutRenderState({ ...settled, planCount: 0 }).plans).toBe("empty");
+  });
+});
+
+describe("checkoutSubmitLabel", () => {
+  const ready = {
+    busy: false,
+    resourceType: "product" as const,
+    plansLoaded: true,
+    freePlan: false,
+    needsJoiningReason: false,
+  };
+
+  it("shows nothing until the plan is known, never a paid label", () => {
+    expect(checkoutSubmitLabel({ ...ready, plansLoaded: false, freePlan: null })).toBeNull();
+  });
+
+  it("names a free product from the session's plan before the plans load", () => {
+    expect(checkoutSubmitLabel({ ...ready, plansLoaded: false, freePlan: true })).toBe(
+      "getForFree",
+    );
+  });
+
+  it("waits for a community, which decides whether joining needs approval", () => {
+    expect(
+      checkoutSubmitLabel({
+        ...ready,
+        resourceType: "community",
+        plansLoaded: false,
+        freePlan: true,
+      }),
+    ).toBeNull();
+    expect(
+      checkoutSubmitLabel({ ...ready, resourceType: "community", freePlan: true }),
+    ).toBe("joinForFree");
+    expect(
+      checkoutSubmitLabel({
+        ...ready,
+        resourceType: "community",
+        freePlan: true,
+        needsJoiningReason: true,
+      }),
+    ).toBe("requestToJoin");
+  });
+
+  it("asks paid plans to complete the purchase", () => {
+    expect(checkoutSubmitLabel(ready)).toBe("completePurchase");
+    expect(checkoutSubmitLabel({ ...ready, resourceType: "community" })).toBe(
+      "completePurchase",
+    );
+  });
+
+  it("says please wait while busy", () => {
+    expect(checkoutSubmitLabel({ ...ready, busy: true, freePlan: null })).toBe("pleaseWait");
   });
 });

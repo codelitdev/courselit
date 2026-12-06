@@ -39,7 +39,7 @@
     "thankYouPurchase": "Merci pour votre achat !",
     "thankYouOrder": "Merci pour votre commande !",
     "requestSent": "Demande envoyée !",
-    "orderNumber": "Votre numéro de commande : <b>{orderNumber}</b>",
+    "orderReference": "Référence de commande : {orderNumber}",
     "paid": "Paiement vérifié. Votre accès est prêt.",
     "paidAwaitingApproval": "Paiement reçu. Votre demande d'adhésion est en attente d'approbation ; nous vous préviendrons dès qu'elle aura été examinée. Si elle est refusée, votre paiement sera remboursé.",
     "pending": "Paiement pas encore reçu. Nous attendons la confirmation du prestataire de paiement.",
@@ -48,7 +48,10 @@
     "refunded": "Ce paiement a été remboursé, l’accès n’est donc plus actif.",
     "underReview": "Ce paiement est en cours d’examen. Veuillez contacter l’école pour obtenir de l’aide.",
     "checking": "Vérification…",
-    "checkAgain": "Vérifier à nouveau le statut"
+    "checkAgain": "Vérifier à nouveau le statut",
+    "startLearning": "Commencer à apprendre",
+    "openDownload": "Ouvrir votre téléchargement",
+    "goToCommunity": "Accéder à la communauté"
   },
   "errors": {
     "sessionExpired": "Cette session de paiement a expiré.",

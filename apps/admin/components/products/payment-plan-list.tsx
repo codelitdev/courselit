@@ -16,6 +16,7 @@ import { PaymentPlanDialog, type PlanRequest } from "./payment-plan-dialog";
 import { formatMoney } from "@courselit/api-contract/money";
 import { includedProductsSummary } from "./included-products";
 import type { School, StorefrontPlan } from "./product-types";
+import type { PlanResourceKind } from "@/lib/plan-name-placeholder";
 
 /**
  * What a learner pays, from the plan's amount in the minor unit (what checkout
@@ -58,6 +59,7 @@ export function PaymentPlanList({
   title = "Pricing",
   description = "Manage your product's pricing plans",
   entityLabel = "product",
+  resourceKind,
   id,
   highlighted,
   badge,
@@ -75,6 +77,8 @@ export function PaymentPlanList({
   title?: string;
   description?: string;
   entityLabel?: "product" | "community";
+  /** What the plans sell, for the plan-name example. */
+  resourceKind?: PlanResourceKind;
   id?: string;
   highlighted?: boolean;
   /** Shown after the title, e.g. "Needed to go live". */
@@ -279,6 +283,7 @@ export function PaymentPlanList({
         onOpenChange={setEditorOpen}
         onSaved={onPlanSaved}
         entityLabel={entityLabel}
+        resourceKind={resourceKind}
       />
 
       <Dialog
