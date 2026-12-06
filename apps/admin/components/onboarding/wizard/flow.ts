@@ -7,6 +7,12 @@
 import type { MediaRef } from "@courselit/api-contract";
 import { formatMoney, majorToMinor, priceDecimals } from "@courselit/api-contract/money";
 import { schoolNameSchema } from "@courselit/api-contract/school-name";
+import currencyList from "@/data/currencies.json";
+import {
+  type CreatorProfile,
+  emptyCreatorProfile,
+  parseCreatorProfile,
+} from "@/lib/creator-profile";
 import {
   LEARNER_LOCALE_LABELS,
   LEARNER_LOCALES,
@@ -155,14 +161,48 @@ export function domainExample(subdomain: string): string {
 
 // ------------------------------------------------------------- locale prefill
 
-export const CURRENCIES = [
-  { value: "USD", label: "USD, US dollar", symbol: "$" },
-  { value: "EUR", label: "EUR, Euro", symbol: "€" },
-  { value: "GBP", label: "GBP, British pound", symbol: "£" },
-  { value: "INR", label: "INR, Indian rupee", symbol: "₹" },
-  { value: "AUD", label: "AUD, Australian dollar", symbol: "A$" },
-  { value: "CAD", label: "CAD, Canadian dollar", symbol: "C$" },
-] as const;
+export type CurrencyOption = { value: string; name: string; label: string };
+
+/**
+ * Every currency Settings › Payments offers (the same `data/currencies.json`),
+ * sorted by code, so a school can start in the currency it will sell in.
+ */
+export const CURRENCIES: CurrencyOption[] = (
+  currencyList as Array<{ isoCode: string; name: string }>
+)
+  .map((item) => ({
+    value: item.isoCode,
+    name: item.name,
+    label: `${item.isoCode}, ${item.name}`,
+  }))
+  .sort((a, b) => a.value.localeCompare(b.value));
+
+/**
+ * The currencies matching what was typed: by code or by name, ignoring case
+ * and accents. An exact code comes first, then codes that start with the
+ * text, then names that contain it.
+ */
+export function filterCurrencies(
+  query: string,
+  options: readonly CurrencyOption[] = CURRENCIES,
+): CurrencyOption[] {
+  const fold = (value: string) =>
+    value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const text = fold(query.trim());
+  if (!text) return [...options];
+  const rank = (option: CurrencyOption): number => {
+    const code = option.value.toLowerCase();
+    if (code === text) return 0;
+    if (code.startsWith(text)) return 1;
+    if (fold(option.name).includes(text) || fold(option.label).includes(text)) return 2;
+    return -1;
+  };
+  return options
+    .map((option) => ({ option, rank: rank(option) }))
+    .filter((entry) => entry.rank >= 0)
+    .sort((a, b) => a.rank - b.rank)
+    .map((entry) => entry.option);
+}
 
 /** The learner-side languages, each named in its own language. */
 export const LANGUAGES = LEARNER_LOCALES.map((value) => ({
@@ -182,6 +222,15 @@ const EURO_REGIONS = new Set([
   "BE",
   "FI",
   "GR",
+  "SK",
+  "SI",
+  "LT",
+  "LV",
+  "EE",
+  "LU",
+  "MT",
+  "CY",
+  "HR",
 ]);
 const REGION_CURRENCY: Record<string, string> = {
   US: "USD",
@@ -189,6 +238,23 @@ const REGION_CURRENCY: Record<string, string> = {
   IN: "INR",
   AU: "AUD",
   CA: "CAD",
+  NZ: "NZD",
+  JP: "JPY",
+  BR: "BRL",
+  MX: "MXN",
+  SG: "SGD",
+  ZA: "ZAR",
+  CH: "CHF",
+  SE: "SEK",
+  NO: "NOK",
+  DK: "DKK",
+  PL: "PLN",
+  AE: "AED",
+  NG: "NGN",
+  KE: "KES",
+  ID: "IDR",
+  PH: "PHP",
+  MY: "MYR",
 };
 
 export function parseLocaleTag(tag: string | undefined | null): {
@@ -284,6 +350,11 @@ export type DownloadDraft = {
   title: string;
   description: string;
   files: UploadedFile[];
+  /**
+   * A free download people get by entering their email (#1013): saved with
+   * the product's lead-magnet setting on and its one free plan.
+   */
+  leadMagnet: boolean;
 };
 
 export type BrandDraft = {
@@ -315,6 +386,8 @@ export type OfferRefs = {
 };
 
 export type WizardData = {
+  /** The optional "about you" answers (#1018). */
+  profile: CreatorProfile;
   school: string;
   subdomain: string;
   subdomainTouched: boolean;
@@ -340,6 +413,7 @@ export function emptyWizardData(defaults?: {
   language?: string;
 }): WizardData {
   return {
+    profile: emptyCreatorProfile(),
     school: "",
     subdomain: "",
     subdomainTouched: false,
@@ -364,7 +438,7 @@ export function emptyWizardData(defaults?: {
       question: DEFAULT_COMMUNITY_QUESTION,
       welcome: "",
     },
-    download: { title: "", description: "", files: [] },
+    download: { title: "", description: "", files: [], leadMagnet: false },
     brand: { themeId: DEFAULT_THEME_ID, tagline: "", logo: null },
     plan: { plan: "pro", interval: "month" },
     refs: {},
@@ -537,11 +611,21 @@ export function shareLabel(offer: OfferKind | null): string {
   return "Share your download";
 }
 
-export function buildCopy(offer: OfferKind | null): {
+export function buildCopy(
+  offer: OfferKind | null,
+  options: { leadMagnet?: boolean } = {},
+): {
   eyebrow: string;
   title: string;
   sub: string;
 } {
+  if (offer === "download" && options.leadMagnet) {
+    return {
+      eyebrow: "Your free download",
+      title: "Set up your free download",
+      sub: "Upload your files. People enter their email to get them and join your contacts.",
+    };
+  }
   switch (offer) {
     case "course":
       return {
@@ -568,6 +652,120 @@ export function buildCopy(offer: OfferKind | null): {
 
 export function paidNoteKind(offer: OfferKind | null): string {
   return offer === "community" ? "membership plan" : "price";
+}
+
+// ---------------------------------------------------------------- offer choice
+
+/** The First offer tiles: the three offer kinds plus a free download for emails. */
+export type OfferChoice = OfferKind | "lead_magnet";
+
+export function isLeadMagnetOffer(
+  data: Pick<WizardData, "offer" | "price" | "download">,
+): boolean {
+  return data.offer === "download" && data.price === "free" && data.download.leadMagnet;
+}
+
+export function offerChoiceOf(
+  data: Pick<WizardData, "offer" | "price" | "download">,
+): OfferChoice | null {
+  if (!data.offer) return null;
+  return isLeadMagnetOffer(data) ? "lead_magnet" : data.offer;
+}
+
+export type OfferSuggestion = {
+  choice: OfferChoice;
+  /** The price to start the offer with, when the answers say which. */
+  price: PriceMode | null;
+  /** Extra guidance shown on the First offer step, e.g. for coaches. */
+  note: string | null;
+};
+
+export const COACHING_NOTE =
+  "Coaching or 1:1 sessions? Sell them as a paid course and add a Live session block to a lesson for each call. Learners see the meeting link once they've paid.";
+
+/**
+ * The First offer the "about you" answers point to (#1018), or null without
+ * answers. Coaching has no product type of its own, so it maps to a paid
+ * course with live sessions. Someone just starting who sells downloads gets
+ * a free download for emails, to grow a list first.
+ */
+export function suggestOffer(profile: CreatorProfile): OfferSuggestion | null {
+  const products = profile.sell.filter(
+    (kind): kind is OfferKind => kind !== "coaching",
+  );
+  const coaching = profile.sell.includes("coaching");
+  const note = coaching ? COACHING_NOTE : null;
+  if (!products.length) {
+    return coaching ? { choice: "course", price: "paid", note } : null;
+  }
+  if (products.includes("download") && profile.audience === "none") {
+    return { choice: "lead_magnet", price: "free", note };
+  }
+  let choice: OfferKind;
+  if (products.length === 1) choice = products[0];
+  else if (profile.audience === "large" && products.includes("community")) {
+    choice = "community";
+  } else {
+    choice = (["course", "community", "download"] as const).find((kind) =>
+      products.includes(kind),
+    )!;
+  }
+  return { choice, price: coaching && choice === "course" ? "paid" : null, note };
+}
+
+/**
+ * What picking a First offer tile changes. Switching between a download and a
+ * free download for emails keeps the same product; any other switch starts
+ * over (a community keeps the school's community). The first pick takes the
+ * suggested price; a new community gets starter copy.
+ */
+export function pickOfferPatch(
+  current: WizardData,
+  choice: OfferChoice,
+  options: { schoolName: string; suggestion?: OfferSuggestion | null },
+): Partial<WizardData> {
+  const offer: OfferKind = choice === "lead_magnet" ? "download" : choice;
+  const next: Partial<WizardData> = {
+    offer,
+    refs:
+      current.offer === offer ? current.refs : { communityId: current.refs.communityId },
+  };
+  if (choice === "lead_magnet") {
+    next.price = "free";
+    next.download = { ...current.download, leadMagnet: true };
+  } else {
+    if (offer === "download") next.download = { ...current.download, leadMagnet: false };
+    const suggested =
+      !current.offer && options.suggestion?.choice === choice
+        ? options.suggestion.price
+        : null;
+    if (suggested) next.price = suggested;
+  }
+  const name = options.schoolName.trim() || "your school";
+  if (offer === "community" && !current.community.name) {
+    next.community = {
+      ...current.community,
+      name: `${name} community`,
+      description: `A place for ${name} members to share their work, ask questions and learn together.`,
+      welcome: "Welcome in! Start by saying hello and sharing what you'd like to work on.",
+    };
+  }
+  return next;
+}
+
+// ------------------------------------------------------------------- homepage
+
+/**
+ * The homepage hero's headline, as the storefront's Home hero block renders
+ * it: the tagline, else the school's name once there is an offer, else no
+ * hero at all.
+ */
+export function homeHeadline(
+  tagline: string,
+  schoolName: string,
+  hasOffer: boolean,
+): string {
+  return tagline.trim() || (hasOffer ? schoolName.trim() : "");
 }
 
 // -------------------------------------------------------------------- pricing
@@ -833,6 +1031,7 @@ function persistFile(file: UploadedFile | null): UploadedFile | null {
 export function serializeDraft(data: WizardData): Record<string, unknown> {
   return {
     v: 1,
+    profile: data.profile,
     school: data.school,
     subdomain: data.subdomain,
     currency: data.currency,
@@ -903,16 +1102,19 @@ export function parseDraft(
   const refs = obj(raw.refs);
   const subdomain = str(raw.subdomain);
 
+  const offer = ["course", "community", "download"].includes(raw.offer as string)
+    ? (raw.offer as OfferKind)
+    : null;
+  const price = oneOf<PriceMode>(raw.price, ["free", "paid"], "free");
   return {
+    profile: parseCreatorProfile(raw.profile),
     school: str(raw.school),
     subdomain,
     subdomainTouched: Boolean(subdomain),
     currency: str(raw.currency, base.currency),
     locale: resolveLearnerLocale(str(raw.locale, base.locale)),
-    offer: ["course", "community", "download"].includes(raw.offer as string)
-      ? (raw.offer as OfferKind)
-      : null,
-    price: oneOf<PriceMode>(raw.price, ["free", "paid"], "free"),
+    offer,
+    price,
     amount: str(raw.amount),
     course: {
       title: str(course.title),
@@ -936,6 +1138,11 @@ export function parseDraft(
       files: (Array.isArray(download.files) ? download.files : [])
         .map(parseFile)
         .filter((file): file is UploadedFile => file !== null),
+      // Drafts from before the choice existed saved every free download as one.
+      leadMagnet:
+        typeof download.leadMagnet === "boolean"
+          ? download.leadMagnet
+          : offer === "download" && price === "free",
     },
     brand: {
       themeId: str(brand.themeId, DEFAULT_THEME_ID) || DEFAULT_THEME_ID,

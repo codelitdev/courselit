@@ -62,9 +62,11 @@ import {
   isValidSubdomain,
   learnerLink,
   nextStep,
-  type OfferKind,
+  type OfferChoice,
+  offerChoiceOf,
   offerTitleOr,
   parseDraft,
+  pickOfferPatch,
   previousStep,
   resolveResumeStep,
   resumeRows,
@@ -74,6 +76,7 @@ import {
   slugify,
   stepperGroups,
   stepperIndex,
+  suggestOffer,
   toServerStep,
   type UploadedFile,
   validateBuild,
@@ -256,6 +259,8 @@ export function SetupWizard({
     setData((current) => ({ ...current, ...next }));
     setErrors({});
   }, []);
+
+  const offerSuggestion = useMemo(() => suggestOffer(data.profile), [data.profile]);
 
   const flow = useMemo(
     () => buildFlow({ firstRun, hosted, hasOffer: data.offer !== null }),
@@ -1002,26 +1007,14 @@ export function SetupWizard({
     }
   }
 
-  function pickOffer(offer: OfferKind) {
+  function pickOffer(choice: OfferChoice) {
     const current = dataRef.current;
-    const name = (school?.name ?? current.school).trim() || "your school";
-    const next: Partial<WizardData> = {
-      offer,
-      refs:
-        current.offer === offer
-          ? current.refs
-          : { communityId: current.refs.communityId },
-    };
-    if (offer === "community" && !current.community.name) {
-      next.community = {
-        ...current.community,
-        name: `${name} community`,
-        description: `A place for ${name} members to share their work, ask questions and learn together.`,
-        welcome:
-          "Welcome in! Start by saying hello and sharing what you'd like to work on.",
-      };
-    }
-    patch(next);
+    patch(
+      pickOfferPatch(current, choice, {
+        schoolName: school?.name ?? current.school,
+        suggestion: offerSuggestion,
+      }),
+    );
   }
 
   async function adoptAiProduct(product: DetectedOffer) {
@@ -1291,6 +1284,8 @@ export function SetupWizard({
             }}
             email={account?.email ?? ""}
             error={errors.name}
+            profile={data.profile}
+            onProfile={(profile) => patch({ profile })}
           />
         );
       case "school":
@@ -1316,7 +1311,8 @@ export function SetupWizard({
       case "offer":
         return (
           <OfferStep
-            offer={data.offer}
+            choice={offerChoiceOf(data)}
+            suggestion={offerSuggestion}
             onPick={pickOffer}
             onDecideLater={() => {
               patch({ offer: null });

@@ -9,14 +9,14 @@ import { CourseLitLoading } from "@/components/loading";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/codelit/button";
 import { cn } from "@/lib/utils";
-import { CHECKLIST_GROUPS } from "./checklist-model";
 import { OnboardingVisibilityMenu } from "./onboarding-menu";
 import { useChecklistAction } from "./use-checklist-action";
 import { useOnboarding } from "./use-onboarding";
 
 export function OnboardingChecklist() {
   const router = useRouter();
-  const { state, school, loading, failed, isOwner, progress, update } = useOnboarding();
+  const { state, school, loading, failed, isOwner, progress, groups, update } =
+    useOnboarding();
   const schoolName = school?.name ?? "your school";
   const { go, busy } = useChecklistAction("/onboarding");
 
@@ -103,7 +103,7 @@ export function OnboardingChecklist() {
                   </span>
                 </div>
 
-                {CHECKLIST_GROUPS.map((group) => {
+                {groups.map((group) => {
                   const doneInGroup = group.items.filter((i) =>
                     progress.isDone(i.key),
                   ).length;

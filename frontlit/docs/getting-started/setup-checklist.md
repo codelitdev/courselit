@@ -6,7 +6,9 @@ nav_order: 60
 
 The **Onboarding** page lists the tasks that make your school ready to sell and to send email. It is available to the school owner, and you open it from **Onboarding** in the admin sidebar. Each task ticks itself off when the work is actually done, so you can do them in any order.
 
-The page shows a progress bar such as "3 of 10 done" and groups tasks into three sections. Each task has a button that takes you to the right screen.
+The page shows a progress bar such as "3 of 10 done" and groups tasks into three sections. Each task has a button that takes you to the right screen. **Overview** leads with the first task that isn't done.
+
+The tasks below are the defaults. The checklist adapts to what you told the setup wizard and to your first offer. For example, if you sell courses rather than a community, the tasks talk about learners instead of members. If you have an audience of 1,000 or more, **Bring people in** comes before **Make it yours**. If your first offer is a free download for emails, the welcome email comes first.
 
 ## Get ready to sell
 

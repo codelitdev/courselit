@@ -17,7 +17,7 @@ import {
   type BillingInterval,
   type DesiredPlan,
   desiredPlan,
-  isPaidOffer,
+  isLeadMagnetOffer,
   type LessonKind,
   type OfferRefs,
   offerPublishable,
@@ -655,8 +655,8 @@ export async function saveOffer(
     ...data.refs,
     fileLessons: { ...(data.refs.fileLessons ?? {}) },
   };
-  const paid = isPaidOffer(data);
   const desired = desiredPlan(data, options.paymentsConnected);
+  const leadMagnet = isLeadMagnetOffer(data);
 
   if (data.offer === "community") {
     const community = await getCommunity(schoolId);
@@ -717,7 +717,9 @@ export async function saveOffer(
           title,
           description,
           featuredImage: cover,
-          ...(data.offer === "download" ? { leadMagnet: !paid } : {}),
+          // Turned on only after the plans are in line (below): the API wants
+          // a lead magnet to have exactly one plan, a free one.
+          ...(data.offer === "download" && !leadMagnet ? { leadMagnet: false } : {}),
         },
       },
     );
@@ -736,6 +738,13 @@ export async function saveOffer(
       refs,
       emit,
     );
+    if (leadMagnet) {
+      await request(`/api/v1/products/${encodeURIComponent(productId)}`, {
+        method: "PATCH",
+        schoolId,
+        body: { leadMagnet: true },
+      });
+    }
     return refs;
   }
   return refs;

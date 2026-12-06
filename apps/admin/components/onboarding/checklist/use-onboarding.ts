@@ -1,12 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useAdminShellContext } from "@/components/layout/admin-shell-context";
 import type { School } from "@/components/layout/team-switcher";
 import {
   type ChecklistKey,
+  checklistContextFromDraft,
+  checklistOrder,
   type SchoolOnboardingState,
   summarizeChecklist,
+  tailoredChecklistGroups,
 } from "./checklist-model";
 
 /**
@@ -103,6 +106,12 @@ export function useOnboarding() {
   }, [schoolId, isOwner]);
 
   const current = snapshot.schoolId === schoolId ? snapshot.data : null;
+  // Ordered and worded for the creator's answers and first offer (#1018).
+  const draft = current?.draft;
+  const groups = useMemo(
+    () => tailoredChecklistGroups(draft ? checklistContextFromDraft(draft) : null),
+    [draft],
+  );
 
   const refresh = useCallback(async () => {
     if (schoolId) await load(schoolId);
@@ -131,7 +140,8 @@ export function useOnboarding() {
     loading:
       !!schoolId && isOwner && (snapshot.loading || (!current && !snapshot.failed)),
     failed: snapshot.schoolId === schoolId && snapshot.failed,
-    progress: summarizeChecklist(current?.checklist),
+    groups,
+    progress: summarizeChecklist(current?.checklist, checklistOrder(groups)),
     refresh,
     update,
   };

@@ -180,3 +180,101 @@ describe("publishOffer", () => {
     ).toBe(false);
   });
 });
+
+function download(over: Partial<WizardData> = {}): WizardData {
+  const data = emptyWizardData({ currency: "USD" });
+  return {
+    ...data,
+    offer: "download",
+    download: {
+      title: "Palette guide",
+      description: "Six colours",
+      leadMagnet: false,
+      files: [
+        {
+          id: "f1",
+          name: "guide.pdf",
+          size: 10,
+          mediaId: "med_1",
+          url: "https://cdn.test/guide.pdf",
+          thumbnailUrl: null,
+          mimeType: "application/pdf",
+          status: "done",
+          pct: 100,
+        },
+      ],
+    },
+    ...over,
+  };
+}
+
+const productPatches = (calls: Call[]) =>
+  calls
+    .filter((call) => call.method === "PATCH" && call.path === "/api/v1/products/prd_1")
+    .map((call) => call.body as Record<string, unknown>);
+
+describe("saveOffer: free download for emails (#1013)", () => {
+  it("turns the lead-magnet setting on only after its one free plan exists", async () => {
+    const calls = mockApi();
+    const data = download();
+    const refs = await saveOffer(
+      "sch_1",
+      { ...data, download: { ...data.download, leadMagnet: true } },
+      () => undefined,
+    );
+    const freePlan = calls.findIndex(
+      (call) => call.method === "POST" && call.path === "/api/v1/products/prd_1/plans",
+    );
+    const turnedOn = calls.findIndex(
+      (call) =>
+        call.method === "PATCH" &&
+        call.path === "/api/v1/products/prd_1" &&
+        (call.body as { leadMagnet?: boolean }).leadMagnet === true,
+    );
+    expect(calls[freePlan]?.body).toMatchObject({ kind: "free" });
+    expect(turnedOn).toBeGreaterThan(freePlan);
+    // The first update leaves the setting alone: no plan exists yet.
+    expect(productPatches(calls)[0]).not.toHaveProperty("leadMagnet");
+    expect(refs.planKind).toBe("free");
+  });
+
+  it("turns it off for a plain download, before any plan changes", async () => {
+    const calls = mockApi();
+    await saveOffer("sch_1", download(), () => undefined);
+    expect(productPatches(calls)[0]).toMatchObject({ leadMagnet: false });
+    expect(productPatches(calls).some((body) => body.leadMagnet === true)).toBe(false);
+  });
+
+  it("turns it off before a paid download swaps its free plan for a price", async () => {
+    const calls = mockApi();
+    await saveOffer(
+      "sch_1",
+      download({
+        price: "paid",
+        amount: "9",
+        refs: { productId: "prd_1", planId: "plan_free", planKind: "free" },
+      }),
+      () => undefined,
+      { paymentsConnected: true },
+    );
+    const off = calls.findIndex(
+      (call) =>
+        call.method === "PATCH" &&
+        (call.body as { leadMagnet?: boolean }).leadMagnet === false,
+    );
+    const archive = calls.findIndex((call) => call.path.endsWith("plan_free/archive"));
+    expect(off).toBeGreaterThanOrEqual(0);
+    expect(archive).toBeGreaterThan(off);
+  });
+
+  it("publishes it with the school", async () => {
+    const calls = mockApi();
+    const data = download({ refs: { productId: "prd_1", planId: "plan_1", planKind: "free" } });
+    const published = await publishOffer("sch_1", {
+      ...data,
+      download: { ...data.download, leadMagnet: true },
+    });
+    expect(published).toBe(true);
+    expect(calls.at(-1)).toMatchObject({ body: { status: "published", privacy: "public" } });
+  });
+});

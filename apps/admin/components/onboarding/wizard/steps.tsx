@@ -25,6 +25,7 @@ import {
 import type { ReactNode } from "react";
 import { getCurrencySymbol, MoneyInput } from "@/components/products/payment-plan-dialog";
 import { Button } from "@/components/ui/codelit/button";
+import { Combobox } from "@/components/ui/codelit/combobox";
 import { Input } from "@/components/ui/codelit/input";
 import {
   CopyRow,
@@ -49,6 +50,13 @@ import {
   SelectValue,
 } from "@/components/ui/codelit/select";
 import { Textarea } from "@/components/ui/codelit/textarea";
+import {
+  AUDIENCE_OPTIONS,
+  type CreatorProfile,
+  SELL_OPTIONS,
+  TEACH_MAX,
+  toggleSell,
+} from "@/lib/creator-profile";
 import { cn } from "@/lib/utils";
 import { type PlanPickerCopy, planPricesAvailable } from "@/lib/plan-picker";
 import { type BillingCatalog, PAYMENT_SETTINGS_PATH } from "./api";
@@ -57,12 +65,15 @@ import {
   CURRENCIES,
   domainExample,
   type FieldErrors,
+  filterCurrencies,
   formatBytes,
+  isLeadMagnetOffer,
   type JoinMode,
   LANGUAGES,
   laterItems,
   liveSubtitle,
-  type OfferKind,
+  type OfferChoice,
+  type OfferSuggestion,
   offerIsLive,
   offerSharePath,
   offerTitleOr,
@@ -89,16 +100,125 @@ export type StepCtx = {
 
 // ----------------------------------------------------------------------- about
 
+function Chip({
+  pressed,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        "inline-flex h-[34px] items-center gap-1.5 rounded-full border border-input bg-card px-3.5 text-sm font-medium text-muted-foreground hover:border-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
+        pressed && "border-primary bg-[var(--primary-soft)] text-primary hover:border-primary hover:text-primary",
+      )}
+    >
+      {pressed ? <Check aria-hidden className="size-3.5" strokeWidth={2.6} /> : null}
+      {children}
+    </button>
+  );
+}
+
+/** The optional "about you" questions (#1018). Every one can be left blank. */
+function ProfileQuestions({
+  profile,
+  onProfile,
+}: {
+  profile: CreatorProfile;
+  onProfile: (profile: CreatorProfile) => void;
+}) {
+  return (
+    <section
+      aria-labelledby="about-profile"
+      className="flex flex-col gap-4 border-t border-border pt-5"
+    >
+      <div className="flex flex-col gap-0.5">
+        <h2 id="about-profile" className="text-base font-semibold">
+          Tell us about your teaching
+          <span className="ml-2 text-[12.5px] font-normal text-muted-foreground">
+            Optional
+          </span>
+        </h2>
+        <Hint>We use your answers to suggest a first offer and order your setup steps.</Hint>
+      </div>
+      <FieldBlock
+        label="What do you teach?"
+        htmlFor="f-teach"
+        aside={profile.teach ? `${profile.teach.length} / ${TEACH_MAX}` : undefined}
+      >
+        <Input
+          id="f-teach"
+          placeholder="e.g. Watercolour painting"
+          maxLength={TEACH_MAX}
+          value={profile.teach}
+          onChange={(event) =>
+            onProfile({ ...profile, teach: event.target.value.slice(0, TEACH_MAX) })
+          }
+        />
+      </FieldBlock>
+      <div className="flex flex-col gap-1.5">
+        <span id="f-sell" className="text-[13px] font-semibold">
+          What will you sell? <span className="font-normal text-muted-foreground">Pick any</span>
+        </span>
+        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would bring a legend and its own box; this is a button group. */}
+        <div role="group" aria-labelledby="f-sell" className="flex flex-wrap gap-2">
+          {SELL_OPTIONS.map((option) => (
+            <Chip
+              key={option.value}
+              pressed={profile.sell.includes(option.value)}
+              onClick={() => onProfile(toggleSell(profile, option.value))}
+            >
+              {option.label}
+            </Chip>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <span id="f-audience" className="text-[13px] font-semibold">
+          How big is your audience today?
+        </span>
+        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would bring a legend and its own box; this is a button group. */}
+        <div role="group" aria-labelledby="f-audience" className="flex flex-wrap gap-2">
+          {AUDIENCE_OPTIONS.map((option) => (
+            <Chip
+              key={option.value}
+              pressed={profile.audience === option.value}
+              onClick={() =>
+                onProfile({
+                  ...profile,
+                  audience: profile.audience === option.value ? null : option.value,
+                })
+              }
+            >
+              {option.label}
+            </Chip>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function AboutStep({
   name,
   onName,
   email,
   error,
+  profile,
+  onProfile,
 }: {
   name: string;
   onName: (value: string) => void;
   email: string;
   error?: string;
+  profile: CreatorProfile;
+  onProfile: (profile: CreatorProfile) => void;
 }) {
   return (
     <>
@@ -123,6 +243,7 @@ export function AboutStep({
         />
       </FieldBlock>
       {email ? <Hint>Signed in as {email}</Hint> : null}
+      <ProfileQuestions profile={profile} onProfile={onProfile} />
     </>
   );
 }
@@ -291,22 +412,16 @@ export function SchoolStep({
             htmlFor="f-cur"
             hint="Sets the prices learners see."
           >
-            <Select
+            <Combobox
+              id="f-cur"
               value={data.currency}
+              options={CURRENCIES}
+              filter={filterCurrencies}
               disabled={locked}
-              onValueChange={(value) => patch({ currency: value })}
-            >
-              <SelectTrigger id="f-cur" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CURRENCIES.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              searchPlaceholder="Search by code or name"
+              emptyText="No currency matches."
+              onChange={(value) => patch({ currency: value })}
+            />
           </FieldBlock>
           <FieldBlock
             label="Language"
@@ -346,7 +461,7 @@ export function SchoolStep({
 // ----------------------------------------------------------------------- offer
 
 const OFFER_TILES: Array<{
-  key: OfferKind;
+  key: OfferChoice;
   name: string;
   desc: string;
   icon: ReactNode;
@@ -369,15 +484,31 @@ const OFFER_TILES: Array<{
     desc: "Sell or give away files.",
     icon: <Download aria-hidden className="size-5" />,
   },
+  {
+    key: "lead_magnet",
+    name: "Free download for emails",
+    desc: "Give a guide or file away in exchange for an email, to grow your list.",
+    icon: <Mail aria-hidden className="size-5" />,
+  },
 ];
 
+/** The tiles with the suggested one first. */
+export function orderedOfferTiles(suggested: OfferChoice | null | undefined) {
+  if (!suggested) return OFFER_TILES;
+  return [...OFFER_TILES].sort(
+    (a, b) => Number(b.key === suggested) - Number(a.key === suggested),
+  );
+}
+
 export function OfferStep({
-  offer,
+  choice,
+  suggestion,
   onPick,
   onDecideLater,
 }: {
-  offer: OfferKind | null;
-  onPick: (offer: OfferKind) => void;
+  choice: OfferChoice | null;
+  suggestion: OfferSuggestion | null;
+  onPick: (choice: OfferChoice) => void;
   onDecideLater: () => void;
 }) {
   return (
@@ -388,18 +519,34 @@ export function OfferStep({
         sub="Start with one. You can add the others whenever you like."
       />
       <div role="radiogroup" aria-label="First offer" className="grid gap-3">
-        {OFFER_TILES.map((tile) => (
+        {orderedOfferTiles(suggestion?.choice).map((tile) => (
           <Tile
             key={tile.key}
             name="offer"
-            checked={offer === tile.key}
+            checked={choice === tile.key}
             onChange={() => onPick(tile.key)}
             icon={tile.icon}
-            title={tile.name}
+            title={
+              suggestion?.choice === tile.key ? (
+                <span className="flex flex-wrap items-center gap-2">
+                  {tile.name}
+                  <span className="rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[11.5px] font-semibold text-primary">
+                    Suggested for you
+                  </span>
+                </span>
+              ) : (
+                tile.name
+              )
+            }
             desc={tile.desc}
           />
         ))}
       </div>
+      {suggestion?.note ? (
+        <Note tone="info" icon={<Video aria-hidden className="size-4" />}>
+          {suggestion.note}
+        </Note>
+      ) : null}
       <div>
         <Button type="button" variant="ghost" onClick={onDecideLater}>
           I&apos;ll decide later
@@ -607,7 +754,8 @@ export function BuildStep({
     connected: paymentsConnected,
     onRecheck: onRecheckPayments,
   };
-  const copy = buildCopy(data.offer);
+  const leadMagnet = isLeadMagnetOffer(data);
+  const copy = buildCopy(data.offer, { leadMagnet });
   const course = data.course;
   const community = data.community;
   const download = data.download;
@@ -932,19 +1080,53 @@ export function BuildStep({
               </div>
             </FieldBlock>
           </div>
-          <PriceSection
-            data={data}
-            patch={patch}
-            disabled={disabled}
-            payments={payments}
-            error={errors.price}
-            freeHint={
-              <Note tone="info" icon={<Mail aria-hidden className="size-4" />}>
-                <b>A good lead magnet.</b> People sign up with their email to get it, so
-                they join your contacts.
-              </Note>
-            }
-          />
+          {leadMagnet ? (
+            <Note tone="info" icon={<Mail aria-hidden className="size-4" />}>
+              <b>Free for an email.</b> People enter their email on its page, join your
+              contacts and get an email with the download. That email is part of the
+              download, so it is sent on any plan.
+              <span className="mt-2.5 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={disabled}
+                  onClick={() =>
+                    patch({ download: { ...download, leadMagnet: false } })
+                  }
+                >
+                  Sell it or ask learners to sign in instead
+                </Button>
+              </span>
+            </Note>
+          ) : (
+            <PriceSection
+              data={data}
+              patch={patch}
+              disabled={disabled}
+              payments={payments}
+              error={errors.price}
+              freeHint={
+                <Note tone="info" icon={<Mail aria-hidden className="size-4" />}>
+                  Learners sign in to get it. <b>Want it to collect emails?</b> Make it
+                  a free download for emails: anyone can get it by entering their email.
+                  <span className="mt-2.5 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={disabled}
+                      onClick={() =>
+                        patch({ download: { ...download, leadMagnet: true } })
+                      }
+                    >
+                      Collect emails with it
+                    </Button>
+                  </span>
+                </Note>
+              }
+            />
+          )}
         </>
       ) : null}
     </>
@@ -1061,7 +1243,7 @@ export function BrandStep({
         label="Tagline"
         htmlFor="b-tag"
         aside={`${data.brand.tagline.length} / 90`}
-        hint="Shown under your school's name on the homepage."
+        hint="Your homepage's headline, and the description search engines show. Without one, the headline is your school's name."
       >
         <Input
           id="b-tag"

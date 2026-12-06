@@ -38,4 +38,19 @@ describe("onboarding site previews", () => {
     expect(html).toContain("Your school");
     expect(html).toContain("Get updates from Your school");
   });
+
+  test("the tagline is the homepage headline, as on the real site", () => {
+    const html = renderToStaticMarkup(
+      <HomePreview
+        data={wizard("en", {
+          brand: { ...emptyWizardData().brand, tagline: "Paint every day" },
+        })}
+        schoolName="Inkwell"
+        fullUrl="inkwell.test"
+      />,
+    );
+    // Once, in the hero: the site footer doesn't show it.
+    expect(html.split("Paint every day")).toHaveLength(2);
+    expect(html).toMatch(/<h1[^>]*>Paint every day<\/h1>/);
+  });
 });

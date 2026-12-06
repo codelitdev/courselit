@@ -1,13 +1,17 @@
 import {
   type ChecklistItemDefinition,
   type ChecklistProgress,
+  checklistContextFromDraft,
   checklistItem,
+  checklistOrder,
   summarizeChecklist,
+  tailoredChecklistGroups,
 } from "@/components/onboarding/checklist/checklist-model";
 
 /**
  * What the Overview leads with for a new school (#1012): the first setup step
- * that isn't done, from the same checklist as the sidebar's "Onboarding n/10".
+ * that isn't done, from the same checklist as the sidebar's "Onboarding n/10",
+ * in the order and words the checklist page uses for this creator.
  */
 export type OverviewNextStep = {
   item: ChecklistItemDefinition;
@@ -18,13 +22,18 @@ export function overviewNextStep(
   state: {
     checklistHidden: boolean;
     checklist: ReadonlyArray<{ key: ChecklistItemDefinition["key"]; done: boolean }>;
+    /** The wizard draft: its answers and first offer tailor the step (#1018). */
+    draft?: Record<string, unknown>;
   } | null,
 ): OverviewNextStep | null {
   if (!state || state.checklistHidden) return null;
-  const progress = summarizeChecklist(state.checklist);
+  const groups = tailoredChecklistGroups(
+    state.draft ? checklistContextFromDraft(state.draft) : null,
+  );
+  const progress = summarizeChecklist(state.checklist, checklistOrder(groups));
   if (progress.allDone || !progress.firstTodo) return null;
   return {
-    item: checklistItem(progress.firstTodo),
+    item: checklistItem(progress.firstTodo, groups),
     progress: {
       doneCount: progress.doneCount,
       total: progress.total,
