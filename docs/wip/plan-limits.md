@@ -354,10 +354,10 @@ Rules:
 Pasted scripts are the easiest way to build a phishing page. Creators still
 need to test analytics, pixels and chat widgets before they pay.
 
-- With `code_injection` (Pro, Business, OSS), the storefront renders
-  `codeInjectionHead` and `codeInjectionBody` for everyone.
-- Without it (a trial), the school can save the code, with a note that it
-  goes live with a paid plan. The storefront renders it **only for the
+- With `code_injection` (Pro, Business, OSS), the storefront renders the
+  school's `codeSnippets` for everyone, each behind its cookie category.
+- Without it (a trial), the school can save its snippets, with a note that
+  they go live with a paid plan. The storefront renders it **only for the
   school's owner** (decided 2026-11-14). It doesn't render for other team
   members, because a scammer could invite accomplices.
 - How (S25):

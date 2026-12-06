@@ -514,7 +514,7 @@ describe.serial("school website", () => {
         subtitle: "Learn together",
         themeId,
         theme: { primary: "#112233" },
-        codeInjectionHead: "",
+        codeSnippets: [],
         canonicalHost: "learn.example.com",
         // Local setups add `STOREFRONT_PORT`.
         siteOrigin: storefrontOriginForHost("learn.example.com"),

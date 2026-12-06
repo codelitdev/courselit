@@ -75,6 +75,8 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Counts and previews the contacts that match a set of filters without saving a segment. Use it to check a filter before create_contact_segment.",
   createContactSegment:
     "Saves a named segment: a set of filters that always matches the contacts who fit them.",
+  listContactCookieConsents:
+    "Lists one contact's cookie banner decisions on the school's website, newest first: when, which categories they accepted, how (accept all, reject all or custom), the banner revision and the wording it showed, with their anonymized IP address and browser.",
   listContactConsent:
     "Lists a contact's marketing email consent history, newest first: each opt-in, opt-out and suppression with where it happened (source), the wording the person saw, who made it, and when.",
   getContactSegment: "Reads one contact segment and its filters by segmentId.",
@@ -173,9 +175,13 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   listSchoolAuditEvents:
     "Lists the school's audit log, newest first: who changed what and when. Needs the Business plan. Billing events are not included.",
   getSchoolCodeInjection:
-    "Reads the custom code added to the head and body of every public page.",
+    "Lists the school's code snippets, the custom code added to every public page, in injection order: each one's id, name (shown to visitors as a service in the cookie banner), code, location (head or body) and the cookie consent category its code waits for (necessary, preferences, analytics or marketing).",
   updateSchoolCodeInjection:
-    "Changes the custom code added to every public page. It runs for all visitors. Confirm with the user first.",
+    "Replaces the school's whole list of code snippets (`codeSnippets`, up to 30, in injection order). Each snippet has a name (up to 100 characters, e.g. \"Google Analytics\"), code (up to 16384 characters), location (head or body) and category (necessary, preferences, analytics or marketing): its code waits until a visitor accepts that category, and necessary runs at once, so never use necessary for code that tracks visitors or sets non-essential cookies. Keep a snippet's `id` to update it; leave it out to add one; leave a snippet out to delete it, so read the current list first. The code runs for all visitors. Confirm with the user first.",
+  getCookieConsentSettings:
+    "Reads the storefront's cookie consent banner: whether it asks visitors for consent, its title, description and privacy policy link (null means the default), each category's description and the services listed under it (read-only: the names of the code snippets that wait for that category), the categories the school's code snippets use, and the current revision.",
+  updateCookieConsentSettings:
+    "Changes the storefront's cookie consent banner: turning consent on or off, its title, description, privacy policy link, or a category's description (null restores the default). The services listed under each category come from the code snippets' names, so rename a snippet to change them. Changing what the banner shows asks every visitor again; turning it off runs all custom code without consent. Confirm with the user first.",
   updateSchool:
     "Changes school settings: the learner-side language (`locale`: en, es, fr, de, pt-BR or it; your own content is not translated), currency, whether to hide the CourseLit badge, the learner upload limit, and search visibility (`hideFromSearch` keeps every crawler out before launch; `blockAiTraining`, on by default, blocks AI training crawlers while AI search stays allowed).",
   listSchoolHosts:

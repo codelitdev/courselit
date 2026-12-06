@@ -761,6 +761,218 @@ export const websiteBlogSchema = websiteContentSummarySchema.extend({
   updatedAt: z.string().nullable().optional(),
 });
 
+// ---------------------------------------------------------------------------
+// Cookie consent (storefront banner and consent log)
+// ---------------------------------------------------------------------------
+
+/** Consent categories, as consent tools name them (Cookiebot, Shopify, Wix). */
+export const COOKIE_CATEGORIES = [
+  "necessary",
+  "preferences",
+  "analytics",
+  "marketing",
+] as const;
+export const cookieCategorySchema = z.enum(COOKIE_CATEGORIES);
+export type CookieCategory = z.infer<typeof cookieCategorySchema>;
+/** The categories a visitor can turn on or off; `necessary` is always on. */
+export const OPTIONAL_COOKIE_CATEGORIES = [
+  "preferences",
+  "analytics",
+  "marketing",
+] as const;
+export const optionalCookieCategorySchema = z.enum(OPTIONAL_COOKIE_CATEGORIES);
+export type OptionalCookieCategory = z.infer<typeof optionalCookieCategorySchema>;
+
+/** Where a code snippet is added: the end of `<head>` or of `<body>`. */
+export const CODE_SNIPPET_LOCATIONS = ["head", "body"] as const;
+export const codeSnippetLocationSchema = z.enum(CODE_SNIPPET_LOCATIONS);
+/** The same limits as the shared consent package's `CODE_SNIPPET_LIMITS`. */
+export const CODE_SNIPPET_LIMITS = {
+  maxSnippets: 30,
+  maxNameLength: 100,
+  maxCodeLength: 16_384,
+} as const;
+const CODE_SNIPPET_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * One piece of custom code a school added to every public page, such as an
+ * analytics tag or a chat widget. Its untagged code waits until a visitor
+ * accepts `category` (`necessary` runs at once); its `name` is listed to
+ * visitors as a service of that category.
+ */
+export const codeSnippetSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  code: z.string(),
+  location: codeSnippetLocationSchema,
+  category: cookieCategorySchema,
+});
+export type CodeSnippet = z.infer<typeof codeSnippetSchema>;
+
+/** A snippet in an update. Without an `id` the server assigns one. */
+export const codeSnippetInputSchema = z
+  .object({
+    id: z
+      .string()
+      .regex(CODE_SNIPPET_ID_PATTERN, {
+        message: "Use letters, digits, - or _ (up to 64).",
+      })
+      .optional(),
+    name: z.string().trim().min(1).max(CODE_SNIPPET_LIMITS.maxNameLength),
+    code: z
+      .string()
+      .max(CODE_SNIPPET_LIMITS.maxCodeLength)
+      .refine((value) => value.trim().length > 0, { message: "Code is required." }),
+    location: codeSnippetLocationSchema,
+    category: cookieCategorySchema,
+  })
+  .strict();
+export type CodeSnippetInput = z.infer<typeof codeSnippetInputSchema>;
+
+const cookieBannerTextSchema = (max: number) => z.string().trim().max(max);
+/** A site path (`/privacy`) or an http(s) URL. */
+const cookiePolicyUrlSchema = z
+  .string()
+  .trim()
+  .max(2_000)
+  .refine((value) => /^\/(?!\/)/.test(value) || /^https?:\/\/[^\s]+$/i.test(value), {
+    message: "Use a path on your site (like /privacy) or an http(s) link.",
+  });
+
+/** One category's banner text: the school's description and the services
+ * derived from its code snippets. */
+export const cookieCategoryTextSchema = z.object({
+  /** Null uses the banner's default description for the category. */
+  description: z.string().nullable(),
+  /** Read-only: the names of the code snippets that wait for this category,
+   * e.g. "Google Analytics, PostHog"; null when none do. */
+  services: z.string().nullable(),
+});
+const cookieCategoryTextInputSchema = z
+  .object({
+    description: cookieBannerTextSchema(1_000).nullable().optional(),
+  })
+  .strict();
+
+export const cookieConsentSettingsSchema = z.object({
+  /** Ask visitors for consent before gated code runs. Off runs all code at once. */
+  enabled: z.boolean(),
+  /** Bumped by CourseLit whenever what the banner shows changes; visitors are asked again. */
+  revision: z.number().int(),
+  /** Null uses the default title. */
+  title: z.string().nullable(),
+  /** Null uses the default description. */
+  description: z.string().nullable(),
+  /** Null links the school's privacy policy page (`/privacy`). */
+  policyUrl: z.string().nullable(),
+  /** The privacy policy link used when `policyUrl` is null; null when the
+   * school has no published privacy page. */
+  defaultPolicyUrl: z.string().nullable(),
+  categories: z.object({
+    preferences: cookieCategoryTextSchema,
+    analytics: cookieCategoryTextSchema,
+    marketing: cookieCategoryTextSchema,
+  }),
+  /** The optional categories the school's code snippets use, so the banner lists them. */
+  categoriesInUse: z.array(optionalCookieCategorySchema),
+});
+export type CookieConsentSettings = z.infer<typeof cookieConsentSettingsSchema>;
+
+export const updateCookieConsentSettingsBodySchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    title: cookieBannerTextSchema(200).nullable().optional(),
+    description: cookieBannerTextSchema(2_000).nullable().optional(),
+    policyUrl: cookiePolicyUrlSchema.nullable().optional(),
+    categories: z
+      .object({
+        preferences: cookieCategoryTextInputSchema.optional(),
+        analytics: cookieCategoryTextInputSchema.optional(),
+        marketing: cookieCategoryTextInputSchema.optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .refine((value) => Object.values(value).some((field) => field !== undefined));
+export type UpdateCookieConsentSettingsBody = z.infer<
+  typeof updateCookieConsentSettingsBodySchema
+>;
+
+/**
+ * What the storefront's consent banner needs. `categories` lists only the
+ * categories in use, in display order; when it is empty there is nothing to
+ * gate and no banner shows.
+ */
+export const publicCookieConsentSchema = z.object({
+  enabled: z.boolean(),
+  revision: z.number().int(),
+  categories: z.array(
+    z.object({
+      id: optionalCookieCategorySchema,
+      description: z.string().nullable(),
+      services: z.string().nullable(),
+    }),
+  ),
+  title: z.string().nullable(),
+  description: z.string().nullable(),
+  policyUrl: z.string().nullable(),
+});
+export type PublicCookieConsent = z.infer<typeof publicCookieConsentSchema>;
+
+/** Exactly what the banner showed at one revision, kept as proof of consent. */
+export const cookieConsentSnapshotSchema = z.object({
+  locale: z.string(),
+  title: z.string().nullable(),
+  description: z.string().nullable(),
+  policyUrl: z.string().nullable(),
+  categories: z.array(
+    z.object({
+      id: optionalCookieCategorySchema,
+      description: z.string().nullable(),
+      services: z.string().nullable(),
+    }),
+  ),
+});
+export type CookieConsentSnapshot = z.infer<typeof cookieConsentSnapshotSchema>;
+
+export const COOKIE_CONSENT_ACTIONS = ["accept_all", "reject_all", "custom"] as const;
+export const cookieConsentActionSchema = z.enum(COOKIE_CONSENT_ACTIONS);
+
+/** A visitor's decision, posted by the storefront banner. */
+export const recordCookieConsentBodySchema = z
+  .object({
+    /** The random id in the visitor's consent cookie. */
+    consentId: z.string().uuid(),
+    revision: z.number().int().min(1),
+    /** The accepted categories; `necessary` is implied. */
+    categories: z.array(cookieCategorySchema).max(COOKIE_CATEGORIES.length),
+    action: cookieConsentActionSchema,
+  })
+  .strict();
+export type RecordCookieConsentBody = z.infer<typeof recordCookieConsentBodySchema>;
+
+export const linkCookieConsentBodySchema = z
+  .object({ consentId: z.string().uuid() })
+  .strict();
+
+/** One decision in a contact's cookie consent log. */
+export const contactCookieConsentSchema = z.object({
+  id: z.string(),
+  consentId: z.string(),
+  revision: z.number().int(),
+  /** Accepted categories, always including `necessary`. */
+  categories: z.array(cookieCategorySchema),
+  action: cookieConsentActionSchema,
+  /** The visitor's address with its last part removed. */
+  anonymizedIp: z.string().nullable(),
+  userAgent: z.string().nullable(),
+  recordedAt: z.string(),
+  /** What the banner showed at that revision. */
+  shown: cookieConsentSnapshotSchema.nullable(),
+});
+export type ContactCookieConsent = z.infer<typeof contactCookieConsentSchema>;
+
 /** Published site data exposed by CourseLit for learner/public rendering.
  * Only published fields are returned; drafts never leave the admin API. */
 export const publicSiteSettingsSchema = z.object({
@@ -769,11 +981,15 @@ export const publicSiteSettingsSchema = z.object({
   logo: mediaRefSchema.nullable(),
   themeId: z.string().nullable(),
   theme: z.record(z.string(), z.unknown()).nullable(),
-  codeInjectionHead: z.string(),
-  codeInjectionBody: z.string(),
+  /** The school's code snippets, in injection order. Empty while the plan
+   * keeps them to the owner (see `ownerOnlyCodeInjection`). */
+  codeSnippets: z.array(codeSnippetSchema),
   /** The school has code to inject that only its owner sees for now (a
    * trial): the storefront fetches it through the owner's session. */
   ownerOnlyCodeInjection: z.boolean(),
+  /** The cookie consent banner. Lists no categories while the code is the
+   * owner's alone; the owner's code response carries their own. */
+  cookieConsent: publicCookieConsentSchema,
   /** Where the "Powered by CourseLit" badge links; null hides the badge. */
   courseLitBadgeUrl: z.string().nullable(),
   canonicalHost: z.string().nullable(),
@@ -809,20 +1025,35 @@ export const auditEventListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 export const schoolCodeInjectionSchema = z.object({
-  codeInjectionHead: z.string(),
-  codeInjectionBody: z.string(),
+  /** In injection order. */
+  codeSnippets: z.array(codeSnippetSchema),
 });
-const codeInjectionSnippetSchema = z.string().max(100_000);
+export type SchoolCodeInjection = z.infer<typeof schoolCodeInjectionSchema>;
+/** The owner's own code during a trial, with the banner it runs behind. */
+export const learnerSiteCodeInjectionSchema = schoolCodeInjectionSchema.extend({
+  cookieConsent: publicCookieConsentSchema,
+});
+/**
+ * Replaces the school's whole snippet list; its order is the injection order.
+ * Ids must be unique; a snippet without one gets a new id.
+ */
 export const updateSchoolCodeInjectionBodySchema = z
   .object({
-    codeInjectionHead: codeInjectionSnippetSchema.optional(),
-    codeInjectionBody: codeInjectionSnippetSchema.optional(),
+    codeSnippets: z
+      .array(codeSnippetInputSchema)
+      .max(CODE_SNIPPET_LIMITS.maxSnippets)
+      .refine(
+        (snippets) => {
+          const ids = snippets.flatMap((snippet) => (snippet.id ? [snippet.id] : []));
+          return new Set(ids).size === ids.length;
+        },
+        { message: "Each snippet id may appear once." },
+      ),
   })
-  .strict()
-  .refine(
-    (value) =>
-      value.codeInjectionHead !== undefined || value.codeInjectionBody !== undefined,
-  );
+  .strict();
+export type UpdateSchoolCodeInjectionBody = z.infer<
+  typeof updateSchoolCodeInjectionBodySchema
+>;
 const publicSitemapEntrySchema = z.object({
   slug: z.string(),
   title: z.string(),
@@ -3792,6 +4023,18 @@ export const contract = c.router({
       500: platformErrorSchema,
     },
   },
+  listContactCookieConsents: {
+    method: "GET",
+    path: "/v1/contacts/:contactId/cookie-consents",
+    pathParams: z.object({ contactId: z.string() }),
+    responses: {
+      200: z.object({ items: z.array(contactCookieConsentSchema) }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      500: platformErrorSchema,
+    },
+  },
   exportContactData: {
     method: "POST",
     path: "/v1/contacts/:contactId/data-export",
@@ -4854,12 +5097,38 @@ export const contract = c.router({
     method: "GET",
     path: "/v1/learner/site/code-injection",
     responses: {
-      200: schoolCodeInjectionSchema,
+      200: learnerSiteCodeInjectionSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
     },
     summary:
       "The school's injected code for its owner while the plan keeps it private (a trial); refused for anyone else",
+  },
+  recordLearnerCookieConsent: {
+    method: "POST",
+    path: "/v1/learner/site/cookie-consent",
+    body: recordCookieConsentBodySchema,
+    responses: {
+      204: z.undefined(),
+      400: platformErrorSchema,
+      404: platformErrorSchema,
+      429: platformErrorSchema,
+    },
+    summary:
+      "Record a visitor's cookie consent decision in the school's consent log; signed-in learners are attached to it",
+  },
+  linkLearnerCookieConsent: {
+    method: "POST",
+    path: "/v1/learner/site/cookie-consent/link",
+    body: linkCookieConsentBodySchema,
+    responses: {
+      200: z.object({ linked: z.number().int() }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+    },
+    summary:
+      "Attach the signed-in learner to the school's unlinked consent log entries made with their consent cookie",
   },
   updateLearnerProfile: {
     method: "PATCH",
@@ -5297,6 +5566,28 @@ export const contract = c.router({
     body: updateSchoolCodeInjectionBodySchema,
     responses: {
       200: schoolCodeInjectionSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getCookieConsentSettings: {
+    method: "GET",
+    path: "/v1/school/cookie-consent",
+    responses: {
+      200: cookieConsentSettingsSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateCookieConsentSettings: {
+    method: "PATCH",
+    path: "/v1/school/cookie-consent",
+    body: updateCookieConsentSettingsBodySchema,
+    responses: {
+      200: cookieConsentSettingsSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,

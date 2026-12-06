@@ -556,7 +556,7 @@ describe.serial("school API keys", () => {
       {
         method: "PATCH",
         path: "/v1/school/code-injection",
-        body: { head: "<script>" },
+        body: { codeSnippets: [] },
       },
       { method: "POST", path: "/v1/team-invitations/accept", body: {} },
       { method: "GET", path: "/v1/notifications" },

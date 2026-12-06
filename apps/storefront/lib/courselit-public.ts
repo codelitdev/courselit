@@ -1,5 +1,9 @@
 import type { CourseLitHomeOffer } from "@courselit/page-blocks";
-import type { MediaRef } from "@courselit/api-contract";
+import type {
+  CodeSnippet,
+  MediaRef,
+  PublicCookieConsent,
+} from "@courselit/api-contract";
 import type { WidgetInstance } from "@frontlit/page-builder/models";
 import type { TextEditorContent } from "@frontlit/text-editor";
 
@@ -11,8 +15,9 @@ export interface PublicSettings {
   logo: MediaRef | null;
   themeId: string | null;
   theme: Record<string, unknown> | null;
-  codeInjectionHead: string;
-  codeInjectionBody: string;
+  /** The school's code snippets, in injection order; empty while the plan
+   * keeps them to the owner. */
+  codeSnippets: CodeSnippet[];
   canonicalHost?: string | null;
   /** The storefront origin (custom domain, else subdomain), for absolute URLs. */
   siteOrigin?: string | null;
@@ -20,6 +25,8 @@ export interface PublicSettings {
   hasPublishedOffers?: boolean;
   /** The code is the owner's alone for now (a trial); fetched separately. */
   ownerOnlyCodeInjection?: boolean;
+  /** The cookie consent banner; no categories means nothing to gate. */
+  cookieConsent?: PublicCookieConsent;
   /** Where the "Powered by CourseLit" badge links; null hides it. */
   courseLitBadgeUrl?: string | null;
   /** Pre-launch: robots.txt keeps every crawler out. */

@@ -662,7 +662,7 @@ describe("admin and learner surfaces", () => {
     expect(publicBlogFeed).toContain("post.slug");
     expect(themeProvider).toContain("getSettings(schoolId)");
     expect(themeProvider).toContain("CodeInjector");
-    expect(themeProvider).toContain("codeInjectionBody");
+    expect(themeProvider).toContain("codeSnippets");
     expect(home).not.toContain('window.location.replace("/login")');
     expect(publicPage).not.toContain('window.location.replace("/login")');
     expect(surface).toContain("LEARNER_THEME_MODE_KEY");

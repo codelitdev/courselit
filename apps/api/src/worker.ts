@@ -57,7 +57,8 @@ try {
     observability.logger,
   );
   // Plan-feature syncs queued by the billing hook, the daily plan sync, the
-  // weekly SSO domain re-check and cleanup of expired SSO requests.
+  // weekly SSO domain re-check, cleanup of expired SSO requests and cookie
+  // consent log retention.
   const stopSsoJobs = startSsoJobs({
     db: runtime.db,
     billing: runtime.billing.billing,

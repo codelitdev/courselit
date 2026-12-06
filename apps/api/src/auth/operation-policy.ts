@@ -147,6 +147,8 @@ export const OPERATION_POLICIES = {
   getSchoolPlanFeatures: schoolOp(["school:read"]),
   listSchoolAuditEvents: schoolOp(["school:write"]),
   updateSchoolCodeInjection: schoolOp(["school:write"], ["session", "oauth"]),
+  getCookieConsentSettings: schoolOp(["school:read"]),
+  updateCookieConsentSettings: schoolOp(["school:write"], ["session", "oauth"]),
   // Payment gateway credentials and storefront script injection are never
   // reachable with a long-lived API key: a leaked key must not be able to
   // redirect payments or inject scripts into the learner-facing site.
@@ -252,6 +254,7 @@ export const OPERATION_POLICIES = {
   listContacts: schoolOp(["contacts:read"]),
   getContact: schoolOp(["contacts:read"]),
   listContactConsent: schoolOp(["contacts:read"]),
+  listContactCookieConsents: schoolOp(["contacts:read"]),
   createContact: schoolOp(["contacts:write"]),
   updateContact: schoolOp(["contacts:write"]),
   updateContactMarketing: schoolOp(["contacts:write"]),
@@ -411,6 +414,8 @@ export const OPERATION_POLICIES = {
   learnerSignOut: learnerOp(),
   learnerMe: learnerOp(),
   getLearnerSiteCodeInjection: learnerOp(),
+  recordLearnerCookieConsent: learnerOp(),
+  linkLearnerCookieConsent: learnerOp(),
   learnerCheckout: learnerOp(),
   startLearnerCheckoutSession: learnerOp(),
   getLearnerCheckout: learnerOp(),

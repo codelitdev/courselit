@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { uuidv7 } from "@codelitdev/platform";
+import type { CodeSnippet } from "@courselit/api-contract";
 import { eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
@@ -26,8 +27,7 @@ const settingsOf = async (t: Setup, publicId: string) =>
       headers: {},
     })
   ).body as {
-    codeInjectionHead: string;
-    codeInjectionBody: string;
+    codeSnippets: CodeSnippet[];
     ownerOnlyCodeInjection: boolean;
     courseLitBadgeUrl: string | null;
   };
@@ -49,10 +49,27 @@ async function startTrial(t: Setup, schoolId: string) {
   });
 }
 
-async function setCode(t: Setup, schoolId: string) {
+const SNIPPETS: CodeSnippet[] = [
+  {
+    id: "snp_head",
+    name: "Analytics",
+    code: "<script>window.x=1</script>",
+    location: "head",
+    category: "analytics",
+  },
+  {
+    id: "snp_body",
+    name: "Chat",
+    code: "<script>window.y=1</script>",
+    location: "body",
+    category: "necessary",
+  },
+];
+
+async function setCode(t: Setup, schoolId: string, codeSnippets = SNIPPETS) {
   await t.runtime.db
     .update(schema.schools)
-    .set({ codeInjectionHead: "<script>window.x=1</script>", codeInjectionBody: "" })
+    .set({ codeSnippets })
     .where(eq(schema.schools.id, schoolId));
 }
 
@@ -135,7 +152,7 @@ describe("code injection during a trial (S25)", () => {
     try {
       await setCode(t, t.world.schoolA.id);
       const settings = await settingsOf(t, t.world.schoolA.publicId);
-      expect(settings.codeInjectionHead).toContain("window.x");
+      expect(settings.codeSnippets).toEqual(SNIPPETS);
       expect(settings.ownerOnlyCodeInjection).toBe(false);
     } finally {
       await t.runtime.close();
@@ -148,8 +165,8 @@ describe("code injection during a trial (S25)", () => {
       await startTrial(t, t.world.schoolB.id);
       await setCode(t, t.world.schoolB.id);
       const settings = await settingsOf(t, t.world.schoolB.publicId);
-      expect(settings.codeInjectionHead).toBe("");
-      expect(settings.codeInjectionBody).toBe("");
+      // Every snippet stays private, necessary ones too.
+      expect(settings.codeSnippets).toEqual([]);
       expect(settings.ownerOnlyCodeInjection).toBe(true);
 
       const fetchAs = async (cookie: string | null) =>
@@ -165,8 +182,8 @@ describe("code injection during a trial (S25)", () => {
         await learnerCookie(t, t.world.owner.email, t.world.schoolB.publicId),
       );
       expect(owner.status).toBe(200);
-      expect((owner.body as { codeInjectionHead: string }).codeInjectionHead).toContain(
-        "window.x",
+      expect((owner.body as { codeSnippets: CodeSnippet[] }).codeSnippets).toEqual(
+        SNIPPETS,
       );
       const member = await fetchAs(
         await learnerCookie(t, t.world.member.email, t.world.schoolB.publicId),
@@ -186,6 +203,11 @@ describe("code injection during a trial (S25)", () => {
     const t = await setup();
     try {
       await startTrial(t, t.world.schoolB.id);
+      expect(
+        (await settingsOf(t, t.world.schoolB.publicId)).ownerOnlyCodeInjection,
+      ).toBe(false);
+      // Snippets with only blank code count as none.
+      await setCode(t, t.world.schoolB.id, [{ ...SNIPPETS[0]!, code: "  " }]);
       expect(
         (await settingsOf(t, t.world.schoolB.publicId)).ownerOnlyCodeInjection,
       ).toBe(false);

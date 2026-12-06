@@ -57,6 +57,7 @@ Dates are in ISO 8601 (UTC). Amounts are in the currency's smallest unit, such a
 | `marketingConsent` | Each time they opted in to or out of marketing email: where and when it happened, who made the change, the wording they agreed to, their IP address and browser, and whether they confirmed by email. The same records appear as the consent history in the profile. |
 | `emails`, `marketingEmails`, `marketingEvents` | Emails sent to them: the subject, kind, status and time of those sent through CourseLit, the broadcasts and sequences your mailing list sent them, and the events recorded for them there. |
 | `loginMethods`, `signInSessions`, `ssoIdentities`, `ssoSignInEvents` | How they sign in and when they signed in. |
+| `cookieConsents` | Each choice they made in your website's [cookie banner](/docs/website/cookie-consent): when, the categories they accepted, how, the wording the banner showed, their IP address with the last part removed, and their browser. |
 | `activity` | A timeline of their actions, such as joining or completing a lesson. |
 | `teamRole`, `teamNotificationPreferences`, `teamInvitations`, `blogPosts` | Only for people who are also on your team: their role, notification settings, invitations to join, and blog posts they wrote. |
 

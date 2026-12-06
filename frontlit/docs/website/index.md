@@ -82,7 +82,13 @@ Serve your site from your own domain.
 
 <Card title="Code injection" href="/docs/website/code-injection">
 
-Add tracking or other scripts to every page.
+Add code snippets, such as analytics tags or chat widgets, to every page.
+
+</Card>
+
+<Card title="Cookie consent banner" href="/docs/website/cookie-consent">
+
+Ask visitors before your added code runs, and keep a log of their choices.
 
 </Card>
 

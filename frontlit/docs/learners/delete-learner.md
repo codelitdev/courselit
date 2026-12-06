@@ -80,6 +80,7 @@ Removal happens in two stages.
 - **Payments, invoices and subscriptions.** Tax law requires you to keep your sales records, so they stay, with their amounts and dates, and so does your revenue. They are detached from the person: they carry no name, email address or other personal data, and nothing links them to a contact any more. Invoices issued by your payment provider stay in your provider's account, which is yours to manage.
 - **Other people's posts and comments.** Replies to the learner stay as their authors wrote them.
 - **Security logs.** The audit log keeps an opaque identifier for the removed contact. It no longer maps to anyone.
+- **Cookie banner choices.** The [consent log](/docs/website/cookie-consent#the-consent-log) keeps their entries as anonymous records, no longer linked to them: the random consent ID, the categories, the IP address with the last part removed and the browser. They are deleted 12 months after they were made.
 - **Backups.** Database backups made before the removal still hold the learner's data until they age out, which takes at most 10 days. Backups are used only to restore the platform after a failure, and the removed data is not restored from them.
 
 <Callout type="warning" title="This cannot be undone">

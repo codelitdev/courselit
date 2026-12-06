@@ -1,4 +1,8 @@
-import type { MediaRef } from "@courselit/api-contract";
+import type {
+  CodeSnippet,
+  MediaRef,
+  OptionalCookieCategory,
+} from "@courselit/api-contract";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -35,6 +39,14 @@ export const SCHOOL_STATUSES = [
 ] as const;
 export type SchoolStatus = (typeof SCHOOL_STATUSES)[number];
 
+/** The cookie banner text a school changed; anything left out is the default. */
+export type StoredCookieBanner = {
+  title?: string | null;
+  description?: string | null;
+  policyUrl?: string | null;
+  categories?: Partial<Record<OptionalCookieCategory, { description?: string | null }>>;
+};
+
 export const schools = pgTable("schools", {
   id: uuid("id").primaryKey(),
   publicId: text("public_id").notNull().unique(),
@@ -64,8 +76,26 @@ export const schools = pgTable("schools", {
   currency: text("currency").notNull().default("USD"),
   /** Encrypted provider credentials and the school's selected checkout gateway. */
   paymentSettingsEncrypted: text("payment_settings_encrypted"),
-  codeInjectionHead: text("code_injection_head").notNull().default(""),
-  codeInjectionBody: text("code_injection_body").notNull().default(""),
+  /**
+   * The school's custom code, in injection order. Each snippet's untagged
+   * code waits for its cookie consent category (`necessary` runs at once).
+   */
+  codeSnippets: jsonb("code_snippets")
+    .$type<CodeSnippet[]>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+  /** Ask storefront visitors for cookie consent before gated code runs. */
+  cookieConsentEnabled: boolean("cookie_consent_enabled").notNull().default(true),
+  /** What the cookie banner shows; unset fields use the defaults. */
+  cookieBanner: jsonb("cookie_banner")
+    .$type<StoredCookieBanner>()
+    .notNull()
+    .default(sql`'{}'::jsonb`),
+  /**
+   * The banner's current revision (`cookie_consent_revisions`), bumped by the
+   * API whenever what it shows changes. 0 until there is anything to gate.
+   */
+  cookieConsentRevision: integer("cookie_consent_revision").notNull().default(0),
   /** "Remove CourseLit branding". Honoured only with `remove_branding`. */
   hideCourseLitBranding: boolean("hide_courselit_branding").notNull().default(false),
   /** Pre-launch: robots.txt keeps every crawler out. */
