@@ -7,6 +7,7 @@ import * as schema from "./db/schema/index.js";
 import { processNextSystemEmailJob } from "./integration-provisioning.js";
 import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
 import type { SendSchoolEmailPayload } from "./school-emails.js";
+import { addLiveDownloadFile } from "./test-download-files.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
 import type { SystemMailMessage } from "./system-mail.js";
 import { dispatch } from "./test-learner-auth.js";
@@ -63,6 +64,9 @@ async function setUp(
     body: { name: "Free access", kind: "free", amountMinor: 0 },
   });
   expect(freePlan.status).toBe(201);
+  if (options.kind === "download") {
+    await addLiveDownloadFile(runtime.db, clock, productId);
+  }
   const published = await dispatch(runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,

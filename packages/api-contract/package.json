@@ -55,6 +55,10 @@
     "./quiz": {
       "types": "./src/quiz.ts",
       "import": "./src/quiz.ts"
+    },
+    "./payment-readiness": {
+      "types": "./src/payment-readiness.ts",
+      "import": "./src/payment-readiness.ts"
     }
   },
   "scripts": {

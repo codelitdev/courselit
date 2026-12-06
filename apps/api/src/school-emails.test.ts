@@ -9,6 +9,7 @@ import { createLearnerNotification } from "./notifications.js";
 import { createLearnerSpacePost, followSpace } from "./spaces.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import type { SendSchoolEmailPayload } from "./school-emails.js";
+import { addLiveDownloadFile } from "./test-download-files.js";
 import { seedWorld } from "./seed.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
 
@@ -53,6 +54,7 @@ async function setUp() {
     headers: adminHeaders,
     body: { name: "Free", kind: "free", amountMinor: 0 },
   });
+  await addLiveDownloadFile(runtime.db, clock, productId);
   await dispatch(runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,

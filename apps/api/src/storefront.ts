@@ -9,6 +9,13 @@ import {
 import { majorToMinor, minorToMajor, priceDecimals } from "@courselit/api-contract/money";
 import { and, asc, eq, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import {
+  isPaidPlanKind,
+  paymentProviderRequiredForPlan,
+  purchasablePlans,
+  schoolAcceptsPayments,
+} from "./payment-readiness.js";
+import type { PaymentProvider } from "./payments.js";
 import type { CourseLitPermission } from "./permissions.js";
 import type { AppDb } from "./types.js";
 
@@ -524,6 +531,7 @@ export async function listPublicPlans(
   db: AppDb,
   school: { schoolId: string; publicId: string; currency: string },
   productPublicId: string,
+  paymentProviderOverride?: PaymentProvider,
 ): Promise<
   { ok: true; value: StorefrontPlanDto[] } | { ok: false; error: PlatformError }
 > {
@@ -544,9 +552,15 @@ export async function listPublicPlans(
       ),
     )
     .orderBy(asc(schema.storefrontPlans.createdAt));
+  // Paid plans can't be bought while the school has no payment provider, so
+  // the sales page never offers them.
+  const purchasable = purchasablePlans(
+    rows,
+    await schoolAcceptsPayments(db, school.schoolId, paymentProviderOverride),
+  );
   return {
     ok: true,
-    value: rows.map((row) =>
+    value: purchasable.map((row) =>
       planToDto(row, school.publicId, product.publicId, currency),
     ),
   };
@@ -559,6 +573,7 @@ export async function createPlan(
   productPublicId: string,
   input: CreatePlanInput,
   clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
 ): Promise<
   { ok: true; value: StorefrontPlanDto } | { ok: false; error: PlatformError }
 > {
@@ -568,6 +583,12 @@ export async function createPlan(
   const currency = await loadSchoolCurrency(db, ctx.tenantId!);
   const checked = validatePlan(input, { currency });
   if (!checked.ok) return checked;
+  if (
+    isPaidPlanKind(checked.value.kind) &&
+    !(await schoolAcceptsPayments(db, ctx.tenantId!, paymentProviderOverride))
+  ) {
+    return { ok: false, error: paymentProviderRequiredForPlan() };
+  }
   const now = clock.now();
   try {
     return await db.transaction(async (tx) => {
@@ -677,6 +698,7 @@ export async function updatePlan(
     providerProductId?: string | null;
   },
   clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
 ): Promise<
   { ok: true; value: StorefrontPlanDto } | { ok: false; error: PlatformError }
 > {
@@ -780,6 +802,12 @@ export async function updatePlan(
     };
     const checked = validatePlan(candidate, { currency });
     if (!checked.ok) return { ok: false as const, error: checked.error };
+    if (
+      isPaidPlanKind(checked.value.kind) &&
+      !(await schoolAcceptsPayments(tx as AppDb, ctx.tenantId!, paymentProviderOverride))
+    ) {
+      return { ok: false as const, error: paymentProviderRequiredForPlan() };
+    }
     const existingPlans = await tx
       .select()
       .from(schema.storefrontPlans)

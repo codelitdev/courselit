@@ -4,11 +4,16 @@ import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
+import { MemoryPaymentProvider } from "./test-payment-provider.js";
 
 describe.serial("community payment plans", () => {
   it("allows multiple community payment plans of the same kind unlocking different perks", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-05T00:00:00.000Z"));
-    const runtime = await createPgliteRuntime({ clock });
+    const runtime = await createPgliteRuntime({
+      clock,
+      // Paid plans need a payment provider.
+      paymentProvider: new MemoryPaymentProvider(),
+    });
     const world = await seedWorld(runtime, clock);
     const headers = {
       cookie: world.owner.sessionCookie,
@@ -182,7 +187,11 @@ describe.serial("community payment plans", () => {
 
   it("lists the published products included with each public community plan", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-05T00:00:00.000Z"));
-    const runtime = await createPgliteRuntime({ clock });
+    const runtime = await createPgliteRuntime({
+      clock,
+      // Paid plans need a payment provider.
+      paymentProvider: new MemoryPaymentProvider(),
+    });
     const world = await seedWorld(runtime, clock);
     const headers = {
       cookie: world.owner.sessionCookie,

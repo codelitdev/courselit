@@ -2,6 +2,7 @@
 
 import { DollarSign, Info, Package, Save } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
+import { hasConfiguredPaymentProvider } from "@courselit/api-contract/payment-readiness";
 import { Button } from "@/components/ui/codelit/button";
 import { CourseLitLoadingIcon } from "@/components/loading";
 import {
@@ -73,17 +74,8 @@ export type PaymentSettings = {
   };
 };
 
-export function hasConfiguredPaymentProvider(settings: PaymentSettings): boolean {
-  if (settings.provider === "stripe") {
-    return Boolean(
-      settings.stripe?.publishableKey && settings.stripe?.secretConfigured,
-    );
-  }
-  if (settings.provider === "razorpay") {
-    return Boolean(settings.razorpay?.keyId && settings.razorpay?.secretConfigured);
-  }
-  return false;
-}
+/** The same rule the API enforces before it saves a paid plan. */
+export { hasConfiguredPaymentProvider };
 
 function initialAmount(plan: StorefrontPlan | null, currency: string) {
   if (!plan) return "0";
@@ -102,7 +94,7 @@ function initialAmount(plan: StorefrontPlan | null, currency: string) {
   );
 }
 
-function getCurrencySymbol(currency: string) {
+export function getCurrencySymbol(currency: string) {
   try {
     return (
       new Intl.NumberFormat(undefined, {
@@ -118,7 +110,7 @@ function getCurrencySymbol(currency: string) {
   }
 }
 
-function MoneyInput({
+export function MoneyInput({
   id,
   symbol,
   currency,

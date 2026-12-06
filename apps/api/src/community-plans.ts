@@ -9,6 +9,13 @@ import {
 import type { MediaRef } from "@courselit/api-contract";
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import {
+  isPaidPlanKind,
+  paymentProviderRequiredForPlan,
+  purchasablePlans,
+  schoolAcceptsPayments,
+} from "./payment-readiness.js";
+import type { PaymentProvider } from "./payments.js";
 import { queuePlanIncludedProductsSync } from "./plan-included-products.js";
 import { productFeaturedImageFor } from "./products.js";
 import {
@@ -236,13 +243,14 @@ export async function listPublicCommunityPlans(
   db: AppDb,
   school: { schoolId: string; publicId: string },
   communityPublicId: string,
+  paymentProviderOverride?: PaymentProvider,
 ): Promise<Result<PublicCommunityPlanDto[]>> {
   const community = await loadCommunity(db, school.schoolId, communityPublicId);
   const schoolRow = await loadSchool(db, school.schoolId);
   if (!community || community.deletedAt || !schoolRow) {
     return { ok: false, error: createPlatformError("not_found") };
   }
-  const rows = await db
+  const allRows = await db
     .select()
     .from(schema.storefrontPlans)
     .where(
@@ -254,6 +262,12 @@ export async function listPublicCommunityPlans(
       ),
     )
     .orderBy(asc(schema.storefrontPlans.createdAt));
+  // Paid plans can't be bought while the school has no payment provider, so
+  // the join page never offers them.
+  const rows = purchasablePlans(
+    allRows,
+    await schoolAcceptsPayments(db, school.schoolId, paymentProviderOverride),
+  );
   // An all-products plan lists no products: it has `includesAllProducts`.
   const summaries = await publishedIncludedProducts(
     db,
@@ -318,6 +332,7 @@ export async function createCommunityPlan(
   communityPublicId: string,
   input: PlanInput,
   clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
 ): Promise<Result<CommunityPlanDto>> {
   if (!canWrite(context)) return { ok: false, error: createPlatformError("forbidden") };
   const community = await loadCommunity(db, context.tenantId!, communityPublicId);
@@ -329,6 +344,12 @@ export async function createCommunityPlan(
     allowIncludedProducts: true,
   });
   if (!checked.ok) return checked;
+  if (
+    isPaidPlanKind(checked.value.kind) &&
+    !(await schoolAcceptsPayments(db, context.tenantId!, paymentProviderOverride))
+  ) {
+    return { ok: false, error: paymentProviderRequiredForPlan() };
+  }
   const included = normalizeIncludedProducts(input);
   if (
     !(await validateIncludedProducts(db, context.tenantId!, included.includedProducts))
@@ -408,6 +429,7 @@ export async function updateCommunityPlan(
   planPublicId: string,
   input: Partial<PlanInput>,
   clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
 ): Promise<Result<CommunityPlanDto>> {
   if (!canWrite(context)) return { ok: false, error: createPlatformError("forbidden") };
   const rows = await db
@@ -487,6 +509,12 @@ export async function updateCommunityPlan(
     { currency, allowIncludedProducts: true },
   );
   if (!checked.ok) return checked;
+  if (
+    isPaidPlanKind(checked.value.kind) &&
+    !(await schoolAcceptsPayments(db, context.tenantId!, paymentProviderOverride))
+  ) {
+    return { ok: false, error: paymentProviderRequiredForPlan() };
+  }
   const included = normalizeIncludedProducts({
     includesAllProducts: input.includesAllProducts ?? existing.includesAllProducts,
     // Switching back to a list starts from the list sent, or an empty one.
