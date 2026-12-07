@@ -124,6 +124,21 @@
   }
 }
 
+/* iOS zooms the page when a text field under 16px gets focus, which pushes
+ * the layout off screen. Touch devices get 16px fields; desktop keeps the
+ * compact size. Outside any layer so it beats utility classes like text-sm.
+ * The rich-text editor (posts, comments) is a text field too. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+    [type="file"]
+  ):not([type="color"]),
+  select,
+  textarea,
+  [contenteditable="true"] {
+    font-size: 16px;
+  }
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
