@@ -8,7 +8,7 @@ import {
   uuidv7,
 } from "@codelitdev/platform";
 import { safeRedirectPath } from "@courselit/api-contract";
-import { and, count, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { normalizeEmail } from "./invitations.js";
 import {
@@ -25,6 +25,7 @@ import { queueSchoolEmail, renderSchoolEmail } from "./school-emails.js";
 import { isShadowUserEmail } from "./shadow-users.js";
 import { type SignInMethod, sessionMethodAllowed } from "./sign-in-policy.js";
 import { loadSchoolByPublicId, resolveSchoolByHost } from "./schools.js";
+import { rateLimitedError, windowRetryAfterSeconds } from "./rate-limit-retry.js";
 import type { AppDb } from "./types.js";
 
 // Learners sign in to one school at a time. Every way in on a school's own
@@ -35,6 +36,7 @@ const EMAIL_CODE_TTL_MS = 10 * 60 * 1000;
 const EMAIL_CODE_MAX_ATTEMPTS = 5;
 const EMAIL_CODE_RESEND_MS = 30 * 1000;
 const EMAIL_CODE_HOURLY_LIMIT = 5;
+const EMAIL_CODE_WINDOW_MS = 60 * 60 * 1000;
 const GOOGLE_REQUEST_TTL_MS = 10 * 60 * 1000;
 const TICKET_TTL_MS = 60 * 1000;
 const MIN_NONCE_LENGTH = 32;
@@ -96,6 +98,31 @@ export function learnerCodeEmail(
   };
 }
 
+/**
+ * Why another code can't be sent yet, and for how long: a short cooldown
+ * after each code, then a cap on codes per address per hour. `sentAsc` are
+ * the codes sent to this address for this school in the last hour, oldest
+ * first.
+ */
+export function emailCodeWait(sentAsc: readonly Date[], now: Date): PlatformError | null {
+  const latest = sentAsc.at(-1);
+  const cooldownMs = latest ? latest.getTime() + EMAIL_CODE_RESEND_MS - now.getTime() : 0;
+  if (sentAsc.length >= EMAIL_CODE_HOURLY_LIMIT) {
+    return rateLimitedError(
+      "sign_in_code_limit",
+      Math.max(
+        windowRetryAfterSeconds(sentAsc, EMAIL_CODE_HOURLY_LIMIT, EMAIL_CODE_WINDOW_MS, now),
+        cooldownMs / 1000,
+      ),
+      { limit: EMAIL_CODE_HOURLY_LIMIT },
+    );
+  }
+  if (cooldownMs > 0) {
+    return rateLimitedError("sign_in_code_cooldown", cooldownMs / 1000);
+  }
+  return null;
+}
+
 /** Email a six-digit sign-in code that only works for this school. */
 export async function requestLearnerEmailCode(
   db: AppDb,
@@ -113,25 +140,21 @@ export async function requestLearnerEmailCode(
   if (refusal) return { ok: false, error: refusal };
   const now = clock.now();
   const recent = await db
-    .select({
-      sent: count(),
-      latest: sql<Date | null>`max(${schema.schoolLoginCodes.createdAt})`,
-    })
+    .select({ createdAt: schema.schoolLoginCodes.createdAt })
     .from(schema.schoolLoginCodes)
     .where(
       and(
         eq(schema.schoolLoginCodes.schoolId, school.id),
         eq(schema.schoolLoginCodes.email, email),
-        gt(schema.schoolLoginCodes.createdAt, new Date(now.getTime() - 60 * 60 * 1000)),
+        gt(schema.schoolLoginCodes.createdAt, new Date(now.getTime() - EMAIL_CODE_WINDOW_MS)),
       ),
-    );
-  const latest = recent[0]?.latest ? new Date(recent[0].latest) : null;
-  if (
-    Number(recent[0]?.sent ?? 0) >= EMAIL_CODE_HOURLY_LIMIT ||
-    (latest && now.getTime() - latest.getTime() < EMAIL_CODE_RESEND_MS)
-  ) {
-    return { ok: false, error: createPlatformError("rate_limited") };
-  }
+    )
+    .orderBy(asc(schema.schoolLoginCodes.createdAt));
+  const wait = emailCodeWait(
+    recent.map((row) => new Date(row.createdAt)),
+    now,
+  );
+  if (wait) return { ok: false, error: wait };
   // Per school, per IP and per address across every school (S14, S28).
   const allowed = await assertTriggeredMailAllowed(
     db,

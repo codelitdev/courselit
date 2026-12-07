@@ -43,10 +43,12 @@ import {
 import { schoolHasPaidPayments } from "./revenue.js";
 import { normalizeRequestHostname, platformSubdomainFromHost } from "./school-host.js";
 import {
-  SCHOOL_CREATIONS_PER_DAY,
-  schoolsCreatedToday,
+  SCHOOL_CREATION_WINDOW_MS,
+  schoolCreationsPerDay,
+  schoolCreationsToday,
   startTrial,
 } from "./school-trials.js";
+import { rateLimitedError, windowRetryAfterSeconds } from "./rate-limit-retry.js";
 import { sendLitConfig } from "./sendlit-client.js";
 import { provisionSchoolCommunity } from "./spaces.js";
 import type { AppDb } from "./types.js";
@@ -126,6 +128,25 @@ export function toSchoolDto(
   };
 }
 
+/**
+ * The rate limit error when the account has used up its daily school
+ * creations (S15), naming the limit and when the next one is allowed.
+ */
+export async function schoolCreationRefusal(
+  db: AppDb,
+  principalId: string,
+  clock: Clock,
+  limit = schoolCreationsPerDay(),
+): Promise<PlatformError | null> {
+  const created = await schoolCreationsToday(db, principalId, clock);
+  if (created.length < limit) return null;
+  return rateLimitedError(
+    "school_creation_limit",
+    windowRetryAfterSeconds(created, limit, SCHOOL_CREATION_WINDOW_MS, clock.now()),
+    { limit, windowHours: SCHOOL_CREATION_WINDOW_MS / 3_600_000 },
+  );
+}
+
 export async function createSchool(
   db: AppDb,
   input: {
@@ -145,12 +166,9 @@ export async function createSchool(
   },
   clock: Clock,
 ): Promise<{ ok: true; value: SchoolDto } | { ok: false; error: PlatformError }> {
-  if (
-    input.billingMode === "cloud" &&
-    (await schoolsCreatedToday(db, input.principalId, clock)) >=
-      SCHOOL_CREATIONS_PER_DAY
-  ) {
-    return { ok: false, error: createPlatformError("rate_limited") };
+  if (input.billingMode === "cloud") {
+    const refusal = await schoolCreationRefusal(db, input.principalId, clock);
+    if (refusal) return { ok: false, error: refusal };
   }
   const duplicate = await db
     .select()

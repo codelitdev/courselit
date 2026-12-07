@@ -4,13 +4,13 @@ description: Understand who receives your marketing emails, how contacts opt in 
 nav_order: 90
 ---
 
-Every contact has a marketing subscription: either **Subscribed** or **Unsubscribed**. Only subscribed contacts receive your broadcasts and sequences. This page explains how contacts become subscribed and how they leave.
+Every contact has a marketing subscription: either **Subscribed** or **Not subscribed**. Only subscribed contacts receive your broadcasts and sequences. This page explains how contacts become subscribed and how they leave.
 
 ## What the subscription controls
 
 - Broadcasts go only to subscribed contacts who match the audience. A broadcast can't be sent if no subscribed contact matches.
 - Sequences admit only subscribed contacts who match the audience and don't match the exclude filters.
-- Unsubscribed contacts don't get broadcasts or sequences, but they still receive sign-in codes and receipts.
+- Contacts who aren't subscribed don't get broadcasts or sequences, but they still receive sign-in codes and receipts.
 
 You can see each contact's state as a badge on the [Contacts](/docs/marketing/contacts) screen and filter by it with the **Subscription** filter.
 
@@ -20,16 +20,17 @@ You can see each contact's state as a badge on the [Contacts](/docs/marketing/co
 | --- | --- |
 | A visitor submits a **Newsletter signup** block on your site | They become a contact and are subscribed. With [double opt-in](/docs/marketing/marketing-settings#double-opt-in-for-newsletter-signups) on, they are subscribed only after they click the link in the confirmation email. |
 | A visitor claims a free product that asks for their email address | They become a contact and are subscribed. |
+| A learner ticks **Email me news and offers from** your school at checkout | They are subscribed, whether or not the payment goes through. The box is optional and starts unticked; leaving it unticked doesn't change an existing subscription. |
 | A learner turns on **Newsletter and marketing emails** in their account profile on your site | They are subscribed. |
 | You turn on **Mailing subscription** on the contact's page | They are subscribed. |
 
-Signing in, registering, buying a product or being invited doesn't subscribe a contact by itself. These people are added as unsubscribed contacts until they opt in.
+Signing in, registering, buying a product or being invited doesn't subscribe a contact by itself. These people are added as **Not subscribed** contacts until they opt in. Learners who sign in to check out have already proved they own their address, so ticking the checkout box subscribes them without a confirmation email, even with double opt-in on.
 
 ## Consent records
 
 Each time a contact is subscribed or unsubscribed, CourseLit records how it happened:
 
-- where it happened, such as the newsletter block or the learner's profile
+- where it happened, such as the newsletter block, checkout or the learner's profile
 - the wording the person saw, such as the block's title and button
 - the time
 - their IP address and browser, when they made the change themselves
@@ -49,7 +50,7 @@ Subscribe a contact by hand only when they have agreed to hear from you. Marketi
 - A learner can turn off **Newsletter and marketing emails** in their account profile. The page says that sign-in codes and receipts arrive either way.
 - You can turn off **Mailing subscription** on the contact's page. See [Edit a contact](/docs/marketing/contact-details#account-status).
 
-The contact then shows as **Unsubscribed**.
+The contact then shows as **Not subscribed**. Their [consent history](/docs/marketing/contact-details#consent-history) tells someone who opted out apart from someone who never opted in.
 
 ## Emails that are always sent
 

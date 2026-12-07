@@ -34,6 +34,7 @@ import {
   requestContactDataExport,
   saveContactDataFile,
 } from "@/lib/contact-data-export";
+import { contactSubscriptionLabel } from "@/lib/contact-filters";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 
 type School = {
@@ -349,7 +350,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
                     : "Newsletter only"}
                 </Badge>
                 <Badge variant={form.subscribed ? "success" : "outline"}>
-                  {form.subscribed ? "Subscribed" : "Unsubscribed"}
+                  {contactSubscriptionLabel(form.subscribed)}
                 </Badge>
                 {contact.deletionRequestedAt ? (
                   <Badge variant="warning">Deletion requested</Badge>

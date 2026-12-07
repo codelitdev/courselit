@@ -5,8 +5,11 @@ import {
   HEADER_LOGIN_LINK_ID,
   headerHasAccountEntry,
   learnersCanSignIn,
+  SIGNED_IN_CHANGE_EVENT,
+  signedInFromEvent,
   signedInHeaderSettings,
   withLoginLink,
+  writeSignedInHint,
 } from "./header-account";
 
 const products = { id: "products", label: "Products", href: "/products" };
@@ -109,5 +112,27 @@ describe("header labels in the school's language", () => {
       ctaLabel: "Panel",
       ctaHref: "/dashboard",
     });
+  });
+});
+
+describe("sign-in change event", () => {
+  it("tells a header on screen when this page signs the learner in or out", () => {
+    const target = new EventTarget();
+    const seen: Array<boolean | null> = [];
+    target.addEventListener(SIGNED_IN_CHANGE_EVENT, (event) => seen.push(signedInFromEvent(event)));
+    const original = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = target;
+    try {
+      writeSignedInHint(true);
+      writeSignedInHint(false);
+    } finally {
+      (globalThis as { window?: unknown }).window = original;
+    }
+    expect(seen).toEqual([true, false]);
+  });
+
+  it("ignores events without a sign-in state", () => {
+    expect(signedInFromEvent(new Event(SIGNED_IN_CHANGE_EVENT))).toBeNull();
+    expect(signedInFromEvent(new CustomEvent(SIGNED_IN_CHANGE_EVENT, { detail: "yes" }))).toBeNull();
   });
 });

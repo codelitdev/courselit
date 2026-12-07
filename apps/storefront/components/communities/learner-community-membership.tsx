@@ -1,16 +1,23 @@
 "use client";
 
-import type { learnerCommunityMembershipSchema } from "@courselit/api-contract";
 import { EllipsisVertical, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useTranslations } from "use-intl";
-import type { z } from "zod";
+import { useFormatter, useTranslations } from "use-intl";
+import {
+  afterLeaving,
+  communityLeaveScheduled,
+  type LeaveCommunityResponse,
+  type LearnerCommunityMembership,
+  leaveCommunityDescription,
+  membershipEndsNotice,
+  withdrawRequestCopy,
+} from "@/lib/community-leave";
 import { requestJson } from "@/lib/request-json";
 import { publicApiPath, useSchoolId } from "@/components/school-context";
 import {
   type CommunityWithViewerMembership,
-  pendingCommunityName,
+  pendingCommunityRequest,
 } from "@/lib/community-membership";
 import {
   LearnerAlertDialog,
@@ -32,26 +39,7 @@ import {
 import { toast } from "@/components/themed-sonner";
 import { LEARNER_ACCESS_CHANGED } from "@/lib/learner-access-events";
 
-type LearnerCommunityMembership = z.infer<typeof learnerCommunityMembershipSchema>;
-
-
-type CommunityTranslate = ReturnType<typeof useTranslations<"community">>;
-
-/**
- * What happens when the learner leaves. Leaving cancels any running billing
- * at the payment provider and ends access straight away, with no grace period
- * for the rest of the billing cycle.
- */
-export function leaveCommunityDescription(
-  community: LearnerCommunityMembership,
-  t: CommunityTranslate,
-) {
-  const values = { community: community.name };
-  if (!community.billing) return t("membership.loseAccess", values);
-  return community.billing.kind === "installment"
-    ? t("membership.loseAccessInstallments", values)
-    : t("membership.loseAccessSubscription", values);
-}
+export { leaveCommunityDescription };
 
 /**
  * The school's community, shown at the top of the learner's feed with the
@@ -60,12 +48,15 @@ export function leaveCommunityDescription(
  */
 export function LearnerCommunityMembershipBar() {
   const t = useTranslations("community");
+  const format = useFormatter();
+  const formatDate = (iso: string) =>
+    format.dateTime(new Date(iso), { dateStyle: "long" });
   const router = useRouter();
   const schoolId = useSchoolId();
   const [community, setCommunity] = useState<LearnerCommunityMembership | null>(null);
   // A learner who asked to join lands here straight after; say the request
   // is with the school instead of showing an empty feed with no explanation.
-  const [pendingName, setPendingName] = useState<string | null>(null);
+  const [pendingRequest, setPendingRequest] = useState<PendingRequest | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
@@ -83,7 +74,7 @@ export function LearnerCommunityMembershipBar() {
         const detail = await requestJson<CommunityWithViewerMembership>(
           publicApiPath(schoolId, "/communities/community"),
         );
-        if (active) setPendingName(pendingCommunityName(detail));
+        if (active) setPendingRequest(pendingCommunityRequest(detail));
       })
       .catch(() => {
         // Without the membership there is nothing to leave; the feed still works.
@@ -94,30 +85,30 @@ export function LearnerCommunityMembershipBar() {
   }, [schoolId]);
 
   if (!community) {
-    if (!pendingName) return null;
+    if (!pendingRequest) return null;
     return (
-      <LearnerText2 className="text-muted-foreground" role="status">
-        {t("membership.pending", { community: pendingName })}
-      </LearnerText2>
+      <PendingCommunityRequest
+        request={pendingRequest}
+        onWithdrawn={() => setPendingRequest(null)}
+      />
     );
   }
 
   async function leave(target: LearnerCommunityMembership) {
     setLeaving(true);
     try {
-      await requestJson<{ left: boolean }>(
+      const response = await requestJson<LeaveCommunityResponse>(
         `/api/v1/learner/communities/${encodeURIComponent(target.id)}/leave`,
         { method: "POST", body: JSON.stringify({}) },
       );
-      setCommunity(null);
-      toast.success(
-        t(target.billing ? "membership.leftWithBilling" : "membership.left", {
-          community: target.name,
-        }),
-      );
-      // Spaces and posts this community unlocked are no longer available.
-      router.refresh();
-      window.dispatchEvent(new Event(LEARNER_ACCESS_CHANGED));
+      const outcome = afterLeaving(target, response, t, formatDate);
+      setCommunity(outcome.community);
+      toast.success(outcome.message);
+      if (!outcome.community) {
+        // Spaces and posts this community unlocked are no longer available.
+        router.refresh();
+        window.dispatchEvent(new Event(LEARNER_ACCESS_CHANGED));
+      }
     } catch {
       toast.error(t("membership.leaveFailed", { community: target.name }));
     } finally {
@@ -133,7 +124,12 @@ export function LearnerCommunityMembershipBar() {
       {community.membership?.role === "moderator" ? (
         <LearnerBadge variant="secondary">{t("membership.moderator")}</LearnerBadge>
       ) : null}
-      {community.canLeave ? (
+      {communityLeaveScheduled(community) ? (
+        <LearnerText2 component="span" className="text-muted-foreground" role="status">
+          {membershipEndsNotice(community, t, formatDate)}
+        </LearnerText2>
+      ) : null}
+      {community.canLeave && !communityLeaveScheduled(community) ? (
         <LearnerDropdownMenu>
           <LearnerDropdownMenuTrigger asChild>
             <LearnerButton
@@ -162,7 +158,7 @@ export function LearnerCommunityMembershipBar() {
               {t("membership.confirmTitle", { community: community.name })}
             </LearnerAlertDialogTitle>
             <LearnerAlertDialogDescription>
-              {leaveCommunityDescription(community, t)}
+              {leaveCommunityDescription(community, t, formatDate)}
             </LearnerAlertDialogDescription>
           </LearnerAlertDialogHeader>
           <LearnerAlertDialogFooter>
@@ -174,6 +170,76 @@ export function LearnerCommunityMembershipBar() {
                 {community.billing
                   ? t("membership.leaveAndCancelBilling")
                   : t("membership.leave")}
+              </LearnerAlertDialogAction>
+            </LearnerButton>
+          </LearnerAlertDialogFooter>
+        </LearnerAlertDialogContent>
+      </LearnerAlertDialog>
+    </div>
+  );
+}
+
+type PendingRequest = NonNullable<ReturnType<typeof pendingCommunityRequest>>;
+
+/**
+ * The learner's request to join, waiting for the school, and the way to take
+ * it back. Withdrawing a request that already paid refunds the payment.
+ */
+function PendingCommunityRequest({
+  request,
+  onWithdrawn,
+}: {
+  request: PendingRequest;
+  onWithdrawn: () => void;
+}) {
+  const t = useTranslations("community");
+  const [confirming, setConfirming] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const copy = withdrawRequestCopy(request, t);
+
+  async function withdraw() {
+    setWithdrawing(true);
+    try {
+      await requestJson<LeaveCommunityResponse>(
+        `/api/v1/learner/communities/${encodeURIComponent(request.id)}/leave`,
+        { method: "POST", body: JSON.stringify({}) },
+      );
+      toast.success(copy.done);
+      onWithdrawn();
+    } catch {
+      toast.error(copy.failed);
+    } finally {
+      setWithdrawing(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <LearnerText2 className="min-w-0 flex-1 text-muted-foreground" role="status">
+        {t("membership.pending", { community: request.name })}
+      </LearnerText2>
+      <LearnerButton
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={withdrawing}
+        onClick={() => setConfirming(true)}
+      >
+        {t("membership.withdraw")}
+      </LearnerButton>
+      <LearnerAlertDialog open={confirming} onOpenChange={setConfirming}>
+        <LearnerAlertDialogContent>
+          <LearnerAlertDialogHeader>
+            <LearnerAlertDialogTitle>{copy.title}</LearnerAlertDialogTitle>
+            <LearnerAlertDialogDescription>{copy.description}</LearnerAlertDialogDescription>
+          </LearnerAlertDialogHeader>
+          <LearnerAlertDialogFooter>
+            <LearnerButton asChild variant="outline">
+              <LearnerAlertDialogCancel>{t("membership.keepRequest")}</LearnerAlertDialogCancel>
+            </LearnerButton>
+            <LearnerButton asChild variant="destructive">
+              <LearnerAlertDialogAction onClick={() => void withdraw()}>
+                {copy.confirm}
               </LearnerAlertDialogAction>
             </LearnerButton>
           </LearnerAlertDialogFooter>

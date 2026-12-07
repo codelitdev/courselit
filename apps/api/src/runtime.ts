@@ -74,6 +74,37 @@ function migratedPgliteDataDir(): Promise<Blob> {
   return migratedDataDir;
 }
 
+/**
+ * Auth-server ports this process has handed out. better-auth caches each JWKS
+ * URL's keys for minutes, so a later test runtime that the OS gives an earlier
+ * runtime's port would verify its tokens against the earlier runtime's keys.
+ */
+const usedAuthServerPorts = new Set<number>();
+
+type BoundPort<T> = { port: number; close(): Promise<void>; server?: T };
+
+/** Binds until it gets a port not in `usedPorts`, holding rejected ones open meanwhile. */
+export async function bindUnusedPort<T>(
+  bind: () => Promise<BoundPort<T>>,
+  usedPorts: Set<number>,
+  maxAttempts = 20,
+): Promise<BoundPort<T>> {
+  const held: BoundPort<T>[] = [];
+  try {
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const bound = await bind();
+      if (!usedPorts.has(bound.port)) {
+        usedPorts.add(bound.port);
+        return bound;
+      }
+      held.push(bound);
+    }
+    throw new Error("auth_listen_failed");
+  } finally {
+    await Promise.all(held.map((bound) => bound.close()));
+  }
+}
+
 export async function createPgliteRuntime(options: {
   clock?: Clock;
   apiKeyPepper?: string;
@@ -102,22 +133,31 @@ export async function createPgliteRuntime(options: {
   let authServer: http.Server | null = null;
   let publicApiUrl = options.publicApiUrl;
   if (!publicApiUrl) {
-    authServer = http.createServer((req, res) => {
+    const serve: http.RequestListener = (req, res) => {
       if (!handler) {
         res.statusCode = 503;
         res.end();
         return;
       }
       void handler(req, res);
-    });
-    await new Promise<void>((resolve) => {
-      authServer!.listen(0, "127.0.0.1", () => resolve());
-    });
-    const address = authServer.address();
-    if (!address || typeof address === "string") {
-      throw new Error("auth_listen_failed");
-    }
-    publicApiUrl = `http://127.0.0.1:${address.port}`;
+    };
+    const bound = await bindUnusedPort(async () => {
+      const candidate = http.createServer(serve);
+      await new Promise<void>((resolve) => {
+        candidate.listen(0, "127.0.0.1", () => resolve());
+      });
+      const address = candidate.address();
+      if (!address || typeof address === "string") {
+        throw new Error("auth_listen_failed");
+      }
+      return {
+        server: candidate,
+        port: address.port,
+        close: () => new Promise<void>((resolve) => candidate.close(() => resolve())),
+      };
+    }, usedAuthServerPorts);
+    authServer = bound.server ?? null;
+    publicApiUrl = `http://127.0.0.1:${bound.port}`;
   }
   const webOrigin = options.webOrigin ?? publicApiUrl;
   if (billingMode === "cloud") {

@@ -10,6 +10,7 @@ import {
 import { PaymentPlanList } from "@/components/products/payment-plan-list";
 import { Button } from "@/components/ui/codelit/button";
 import { Input } from "@/components/ui/codelit/input";
+import { hasCommunityText } from "@/lib/community-setup";
 import { cn } from "@/lib/utils";
 import { CommunityHomePreview, SalesPagePreview } from "./community-previews";
 import {
@@ -356,8 +357,9 @@ export function CommunitySetup({
               autoAcceptMembers={autoAcceptMembers}
             />
             <p className="text-xs text-muted-foreground">
-              The page header and footer come from your site. You&apos;ll add an image
-              and description next.
+              {hasCommunityText(community.description)
+                ? "The page header and footer come from your site. Your description and welcome message are saved; edit them in Details."
+                : "The page header and footer come from your site. You'll add an image and description next."}
             </p>
           </CommunityCard>
           <CommunityCard title="Ready to go live?">

@@ -19,6 +19,7 @@ export function LearnerDashboardLayout({ children }: { children: React.ReactNode
   return (
     <LearnerDashboardContent
       isProducts={pathname.startsWith("/dashboard/products")}
+      isHome={pathname === "/dashboard"}
       nextPath={pathname}
     >
       {children}
@@ -28,21 +29,31 @@ export function LearnerDashboardLayout({ children }: { children: React.ReactNode
 
 function LearnerDashboardContent({
   isProducts,
+  isHome,
   nextPath,
   children,
 }: {
   isProducts: boolean;
+  /** Home is the feed, or the learner's products when they have no community. */
+  isHome: boolean;
   nextPath: string;
   children: React.ReactNode;
 }) {
   const t = useTranslations("dashboard");
+  const tLayout = useTranslations("layout");
   const { learner, checking } = useLearnerSession(nextPath);
 
   return (
     <LearnerShell
       user={learner}
       loading={checking}
-      headerTitle={isProducts ? t("layout.products") : t("layout.feed")}
+      headerTitle={
+        isProducts
+          ? t("layout.products")
+          : isHome
+            ? tLayout("navHome")
+            : t("layout.feed")
+      }
     >
       <main className="grid gap-7">
         {checking ? <CourseLitLoading label={t("layout.loading")} /> : null}

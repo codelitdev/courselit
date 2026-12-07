@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useAdminShellContext } from "@/components/layout/admin-shell-context";
 import { CourseLitLogo } from "@/components/layout/courselit-logo";
 import { CourseLitLoading } from "@/components/loading";
+import { rateLimitErrorMessage } from "@/lib/rate-limit";
 import { Button } from "@/components/ui/codelit/button";
 import { OnboardingResumeDialog } from "@/components/ui/codelit/onboarding-resume-dialog";
 import {
@@ -34,10 +35,11 @@ import {
   assertAcceptedFile,
   type BillingCatalog,
   checkSubdomain,
+  createPreviewGrant,
   createSchool,
   fetchBillingCatalog,
+  fetchPaymentsConnected,
   getOnboarding,
-  isHostedCatalog,
   newUploadingFile,
   patchOnboarding,
   publishOffer,
@@ -55,24 +57,31 @@ import {
   emptyWizardData,
   type FieldErrors,
   hasUploadsInFlight,
+  isHiddenPaidOffer,
   isPaidOffer,
   isValidSubdomain,
+  learnerLink,
   nextStep,
-  type OfferKind,
-  offerSharePath,
+  type OfferChoice,
+  offerChoiceOf,
+  offerSavedToast,
   offerTitleOr,
   parseDraft,
+  pickOfferPatch,
   previousStep,
   resolveResumeStep,
   resumeRows,
   type SubdomainStatus,
   sanitizeSubdomainInput,
   serializeDraft,
+  showsPlanStep,
   slugify,
   stepperGroups,
   stepperIndex,
+  suggestOffer,
   toServerStep,
   type UploadedFile,
+  validateBuild,
   validateStep,
   type WizardData,
   type WizardStep,
@@ -83,7 +92,27 @@ import {
   UsesPreview,
   WirePreview,
 } from "./previews";
-import { markResumePrompted, shouldOfferResume } from "./session";
+import {
+  markManagedCheckout,
+  markResumePrompted,
+  shouldOfferResume,
+  takeManagedCheckout,
+} from "./session";
+import { coursePreviewPath } from "@/lib/product-publishing";
+import {
+  afterBrandStep,
+  BILLING_PAGE_HREF,
+  CHOOSE_PLAN_HREF,
+  isHostedDeployment,
+  type PlanPickerMode,
+  planPickerCopy,
+  planPricesAvailable,
+  planStepSettled,
+  resolveSetupEntry,
+  schoolAlreadyLive,
+  schoolGoesLive,
+} from "@/lib/plan-picker";
+import { storefrontUrl } from "@/lib/storefront-url";
 import { setObservedSchool } from "@/components/browser-observability";
 import {
   AboutStep,
@@ -112,6 +141,7 @@ export type WizardProps = {
 type SchoolInfo = {
   id: string;
   name: string;
+  status?: string;
   subdomain: string;
   host: string | null;
   origin: string | null;
@@ -122,6 +152,11 @@ type SaveState = "saved" | "saving";
 
 function uid(): string {
   return `f_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
+}
+
+/** A rate-limited school creation says why and how long to wait (#1017). */
+function createSchoolErrorText(error: unknown, fallback: string): string {
+  return (error instanceof ApiError && rateLimitErrorMessage(error)) || fallback;
 }
 
 function errorText(error: unknown, fallback: string): string {
@@ -170,6 +205,12 @@ export function SetupWizard({
   const [catalog, setCatalog] = useState<BillingCatalog | null>(null);
   const [hosted, setHosted] = useState(true);
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
+  /**
+   * Whether the school is online for learners: false while it waits for a
+   * CourseLit plan (an additional school starts in `pending_checkout`), so
+   * the wizard never says it is live.
+   */
+  const [siteOnline, setSiteOnline] = useState(true);
   const [firstRun, setFirstRun] = useState(false);
   const [step, setStep] = useState<WizardStep>("about");
   const [data, setData] = useState<WizardData>(() => emptyWizardData(localeDefaults));
@@ -188,6 +229,10 @@ export function SetupWizard({
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [failed, setFailed] = useState<{ retry: () => void } | null>(null);
   const [planMode, setPlanMode] = useState<"form" | "checkout">("form");
+  /** "manage": the plan picker of a school that is already live (#1007). */
+  const [pickerMode, setPickerMode] = useState<PlanPickerMode>("onboarding");
+  /** A live school's plan picker never saves setup progress. */
+  const manageRef = useRef(false);
   const [cancelled, setCancelled] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [goingLive, setGoingLive] = useState(false);
@@ -201,6 +246,9 @@ export function SetupWizard({
   const [prevOpen, setPrevOpen] = useState(false);
   const [showResume, setShowResume] = useState(false);
   const [resumeStep, setResumeStep] = useState<WizardStep>("offer");
+  /** Whether the school can take payments; `null` until checked. */
+  const [paymentsConnected, setPaymentsConnected] = useState<boolean | null>(null);
+  const [openingPreview, setOpeningPreview] = useState(false);
 
   const dataRef = useRef(data);
   dataRef.current = data;
@@ -229,11 +277,28 @@ export function SetupWizard({
     setErrors({});
   }, []);
 
+  const offerSuggestion = useMemo(() => suggestOffer(data.profile), [data.profile]);
+
   const flow = useMemo(
     () => buildFlow({ firstRun, hosted, hasOffer: data.offer !== null }),
     [firstRun, hosted, data.offer],
   );
-  const groups = useMemo(() => stepperGroups({ firstRun, hosted }), [firstRun, hosted]);
+  const groups = useMemo(
+    () =>
+      pickerMode === "manage"
+        ? [{ key: "plan" as const, label: "Plan", steps: ["plan" as WizardStep] }]
+        : stepperGroups({
+            firstRun,
+            hosted: showsPlanStep({
+              hosted,
+              firstRun,
+              schoolKnown: school !== null,
+              siteOnline,
+              step,
+            }),
+          }),
+    [firstRun, hosted, pickerMode, school, siteOnline, step],
+  );
 
   // ------------------------------------------------------------- persistence
   const persist = useCallback(
@@ -242,7 +307,7 @@ export function SetupWizard({
       extra?: { status?: "in_progress" | "complete" },
     ) => {
       const current = schoolRef.current;
-      if (!current) return;
+      if (!current || manageRef.current) return;
       setSaveState("saving");
       try {
         await patchOnboarding(current.id, {
@@ -263,7 +328,14 @@ export function SetupWizard({
 
   // Autosave the draft shortly after it changes.
   useEffect(() => {
-    if (booting || !schoolRef.current || !hydrated.current || creating || goingLive)
+    if (
+      booting ||
+      !schoolRef.current ||
+      !hydrated.current ||
+      creating ||
+      goingLive ||
+      manageRef.current
+    )
       return;
     setSaveState("saving");
     const timer = setTimeout(() => {
@@ -294,7 +366,7 @@ export function SetupWizard({
         const loaded = await fetchBillingCatalog();
         if (!active) return;
         setCatalog(loaded);
-        isHosted = isHostedCatalog(loaded);
+        isHosted = isHostedDeployment(loaded);
       } catch {
         isHosted = true;
       }
@@ -319,18 +391,46 @@ export function SetupWizard({
       try {
         const onboarding = await getOnboarding(existing.id);
         if (!active) return;
-        if (onboarding.status === "complete" && !checkoutReturn) {
+        // An unverified plan catalog looks self-hosted; the school knows better.
+        isHosted = isHostedDeployment(null, onboarding.billing.required);
+        setHosted(isHosted);
+        const entry = resolveSetupEntry({
+          isOwner: true,
+          billingRequired: onboarding.billing.required,
+          alreadyLive: schoolAlreadyLive({
+            onboardingStatus: onboarding.status,
+            onboardingStep: onboarding.step,
+            schoolStatus: existing.status,
+          }),
+          onboardingStatus: onboarding.status,
+          planSettled: planStepSettled({
+            onboardingStep: onboarding.step,
+            billing: onboarding.billing,
+            schoolStatus: existing.status,
+          }),
+          managedCheckout: checkoutReturn && takeManagedCheckout(existing.id),
+          choosePlan: Boolean(choosePlan),
+          checkoutReturn,
+        });
+        if (entry.kind === "dashboard") {
           router.replace("/");
+          return;
+        }
+        if (entry.kind === "billing") {
+          router.replace(BILLING_PAGE_HREF);
           return;
         }
         const info: SchoolInfo = {
           id: existing.id,
           name: existing.name,
+          status: existing.status,
           subdomain: existing.subdomain ?? "",
           host: existing.storefrontHost ?? null,
           origin: existing.storefrontOrigin ?? null,
         };
         const restored = parseDraft(onboarding.draft, localeDefaults);
+        // Prices are in the school's currency, whatever the draft remembers.
+        if (existing.currency) restored.currency = existing.currency;
         restored.school = info.name;
         restored.subdomain = info.subdomain || restored.subdomain;
         restored.subdomainTouched = true;
@@ -343,11 +443,20 @@ export function SetupWizard({
         // trial is entitled too, but it says nothing about this checkout.
         const paid = onboarding.billing.paid || !onboarding.billing.required;
         setTrialEndsAt(onboarding.billing.paid ? null : onboarding.billing.trialEndsAt);
+        setSiteOnline(
+          schoolGoesLive({ billing: onboarding.billing, schoolStatus: existing.status }),
+        );
         const target = resolveResumeStep(onboarding.step, {
           hosted: isHosted,
           hasOffer: restored.offer !== null,
         });
-        if (checkoutReturn) {
+        if (entry.kind === "plan" && entry.mode === "manage") {
+          manageRef.current = true;
+          setPickerMode("manage");
+          setPlanMode("form");
+          setStep("plan");
+          stepRef.current = "plan";
+        } else if (entry.kind === "checkout-return") {
           if (paid) {
             setStep("plan");
             setPaidConfirmed(true);
@@ -358,13 +467,14 @@ export function SetupWizard({
           }
           setCancelled(true);
           setStep("plan");
-        } else if (choosePlan) {
+        } else if (entry.kind === "plan") {
           setPlanMode("form");
           setStep("plan");
         } else {
           setStep(target);
           setResumeStep(target);
-          if (resume && shouldOfferResume(onboarding)) setShowResume(true);
+          if (resume && shouldOfferResume(onboarding, existing.status))
+            setShowResume(true);
         }
         setBooting(false);
         hydrated.current = true;
@@ -419,6 +529,31 @@ export function SetupWizard({
       clearTimeout(timer);
     };
   }, [data.subdomain, step, creating, school]);
+
+  // ------------------------------------------------------- payments connected
+  const recheckPayments = useCallback(async (): Promise<boolean | null> => {
+    const current = schoolRef.current;
+    if (!current) return null;
+    try {
+      const connected = await fetchPaymentsConnected(current.id);
+      setPaymentsConnected(connected);
+      return connected;
+    } catch {
+      setPaymentsConnected((value) => value ?? false);
+      return null;
+    }
+  }, []);
+
+  // The price is asked for on the offer form once payments are connected. The
+  // creator may connect them in another tab, so look again when they return.
+  const pricingVisible = step === "build" && data.price === "paid";
+  useEffect(() => {
+    if (!pricingVisible || !school) return;
+    void recheckPayments();
+    const onFocus = () => void recheckPayments();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [pricingVisible, school, recheckPayments]);
 
   // ----------------------------------------------------------------- derived
   // The previews fill in "Your school" in the site's own language.
@@ -594,6 +729,7 @@ export function SetupWizard({
         created = {
           id: result.id,
           name: result.name,
+          status: result.status,
           subdomain: result.subdomain,
           host: result.storefrontHost ?? null,
           origin: result.storefrontOrigin ?? null,
@@ -606,6 +742,19 @@ export function SetupWizard({
       await Promise.all([selectSchool(created.id), wait(STEP_MS)]);
       setObservedSchool(created.id);
       rows("done", "done", "done");
+      // The plan catalog can look self-hosted; the new school's billing
+      // settles whether it needs a plan (an additional school has no trial).
+      const onboarding = await getOnboarding(created.id).catch(() => null);
+      if (onboarding) {
+        setHosted(isHostedDeployment(null, onboarding.billing.required));
+        setTrialEndsAt(onboarding.billing.paid ? null : onboarding.billing.trialEndsAt);
+      }
+      setSiteOnline(
+        schoolGoesLive({
+          billing: onboarding?.billing ?? null,
+          schoolStatus: created.status,
+        }),
+      );
       // From here on the URL describes the school, not a new one.
       window.history.replaceState(null, "", "/onboarding/setup");
       stepRef.current = "offer";
@@ -630,7 +779,10 @@ export function SetupWizard({
         rows("done", "done", "fail");
       }
       setCreateError(
-        errorText(error, "We couldn't create your school. Please try again."),
+        createSchoolErrorText(
+          error,
+          errorText(error, "We couldn't create your school. Please try again."),
+        ),
       );
     }
   }, []);
@@ -661,10 +813,16 @@ export function SetupWizard({
           const state = dataRef.current;
           if (key === "site") {
             await applyBranding(current.id, state, current.name);
-          } else if (key === "community") {
-            if (state.offer === "community") await publishOffer(current.id, state);
-          } else if (key === "offer") {
-            await publishOffer(current.id, state);
+          } else if (
+            (key === "community" && state.offer === "community") ||
+            key === "offer"
+          ) {
+            const published = await publishOffer(current.id, state);
+            setData((value) => ({ ...value, refs: { ...value.refs, published } }));
+            dataRef.current = {
+              ...dataRef.current,
+              refs: { ...dataRef.current.refs, published },
+            };
           }
           setLiveRows((rows) => ({ ...rows, [key]: "done" }));
         } catch {
@@ -688,22 +846,31 @@ export function SetupWizard({
   }, [booting, goingLive, school, runGoingLive]);
 
   async function enterPlanOrLive() {
-    // Hosted: a school that is already covered by a plan goes straight live.
+    // A school that is covered by a plan (or needs none) goes straight live;
+    // one waiting for a plan picks one, or ends saying it isn't live yet.
     const current = schoolRef.current;
-    if (current && hosted) {
-      try {
-        const onboarding = await getOnboarding(current.id);
-        if (onboarding.billing.entitled || !onboarding.billing.required) {
-          setPaidConfirmed(false);
-          await runGoingLive();
-          return;
-        }
-      } catch {
-        // Fall through to the plan step.
-      }
+    if (!current) return;
+    const onboarding = await getOnboarding(current.id).catch(() => null);
+    if (onboarding) setHosted(isHostedDeployment(null, onboarding.billing.required));
+    const next = afterBrandStep({
+      billing: onboarding?.billing ?? null,
+      hosted,
+      checkoutAvailable: planPricesAvailable(catalog),
+    });
+    if (next.kind === "plan") {
+      setPlanMode("form");
+      goTo("plan");
+      return;
     }
-    setPlanMode("form");
-    goTo("plan");
+    setSiteOnline(
+      next.kind === "live" &&
+        schoolGoesLive({
+          billing: onboarding?.billing ?? null,
+          schoolStatus: current.status,
+        }),
+    );
+    setPaidConfirmed(false);
+    await runGoingLive();
   }
 
   async function openCheckout() {
@@ -721,6 +888,7 @@ export function SetupWizard({
     setPlanMode("checkout");
     try {
       await persist("plan").catch(() => undefined);
+      if (manageRef.current) markManagedCheckout(current.id);
       const { checkoutUrl } = await startBillingCheckout(current.id, {
         plan: data.plan.plan,
         interval: data.plan.interval,
@@ -743,8 +911,12 @@ export function SetupWizard({
   // ----------------------------------------------------------------- actions
   const validate = useCallback(
     (target: WizardStep) =>
-      validateStep(target, dataRef.current, { name: accountName, availability }),
-    [accountName, availability],
+      validateStep(target, dataRef.current, {
+        name: accountName,
+        availability,
+        paymentsConnected,
+      }),
+    [accountName, availability, paymentsConnected],
   );
 
   async function run(action: () => Promise<void>) {
@@ -791,18 +963,33 @@ export function SetupWizard({
         void run(async () => {
           const current = schoolRef.current;
           if (!current) return;
-          const refs = await saveOffer(current.id, dataRef.current, (partial) => {
-            setData((state) => ({ ...state, refs: { ...state.refs, ...partial } }));
-            dataRef.current = {
-              ...dataRef.current,
-              refs: { ...dataRef.current.refs, ...partial },
-            };
-          });
+          // Payments may have been connected or removed since the form loaded.
+          const connected = isPaidOffer(dataRef.current)
+            ? ((await recheckPayments()) ?? paymentsConnected)
+            : paymentsConnected;
+          if (connected === true) {
+            // Payments were just connected: the price is needed before saving.
+            const priceErrors = validateBuild(dataRef.current, { paymentsConnected: true });
+            if (priceErrors.price) {
+              setErrors(priceErrors);
+              return;
+            }
+          }
+          const refs = await saveOffer(
+            current.id,
+            dataRef.current,
+            (partial) => {
+              setData((state) => ({ ...state, refs: { ...state.refs, ...partial } }));
+              dataRef.current = {
+                ...dataRef.current,
+                refs: { ...dataRef.current.refs, ...partial },
+              };
+            },
+            { paymentsConnected: connected === true },
+          );
           setData((state) => ({ ...state, refs }));
           dataRef.current = { ...dataRef.current, refs };
-          toast.success(
-            `${offerTitleOr(dataRef.current)} is saved. It goes live with your school`,
-          );
+          toast.success(offerSavedToast(dataRef.current));
           goTo(nextStep(flow, "build"));
         });
         return;
@@ -812,8 +999,7 @@ export function SetupWizard({
           const current = schoolRef.current;
           if (!current) return;
           await applyBranding(current.id, dataRef.current, current.name);
-          if (hosted) await enterPlanOrLive();
-          else await runGoingLive();
+          await enterPlanOrLive();
         });
         return;
       case "plan":
@@ -832,7 +1018,7 @@ export function SetupWizard({
     } else if (step === "build") {
       goTo("brand");
     } else if (step === "brand") {
-      void (hosted ? enterPlanOrLive() : runGoingLive());
+      void enterPlanOrLive();
     }
   }
 
@@ -854,6 +1040,10 @@ export function SetupWizard({
   }
 
   async function finishLater() {
+    if (manageRef.current) {
+      window.location.assign(BILLING_PAGE_HREF);
+      return;
+    }
     try {
       if (schoolRef.current) await persist();
     } catch {
@@ -874,26 +1064,14 @@ export function SetupWizard({
     }
   }
 
-  function pickOffer(offer: OfferKind) {
+  function pickOffer(choice: OfferChoice) {
     const current = dataRef.current;
-    const name = (school?.name ?? current.school).trim() || "your school";
-    const next: Partial<WizardData> = {
-      offer,
-      refs:
-        current.offer === offer
-          ? current.refs
-          : { communityId: current.refs.communityId },
-    };
-    if (offer === "community" && !current.community.name) {
-      next.community = {
-        ...current.community,
-        name: `${name} community`,
-        description: `A place for ${name} members to share their work, ask questions and learn together.`,
-        welcome:
-          "Welcome in! Start by saying hello and sharing what you'd like to work on.",
-      };
-    }
-    patch(next);
+    patch(
+      pickOfferPatch(current, choice, {
+        schoolName: school?.name ?? current.school,
+        suggestion: offerSuggestion,
+      }),
+    );
   }
 
   async function adoptAiProduct(product: DetectedOffer) {
@@ -963,13 +1141,15 @@ export function SetupWizard({
       community: {
         name: "Community",
         desc:
-          data.offer === "community"
-            ? "Your community and its join page"
-            : "Ready for when you switch it on",
+          data.offer !== "community"
+            ? "Ready for when you switch it on"
+            : isHiddenPaidOffer(data)
+              ? "Saved, hidden until you add a price"
+              : "Your community and its join page",
       },
       offer: {
         name: offerTitleOr(data) || "Your offer",
-        desc: isPaidOffer(data)
+        desc: isHiddenPaidOffer(data)
           ? "Saved, hidden until you add a price"
           : "Its sales page",
       },
@@ -978,6 +1158,11 @@ export function SetupWizard({
   });
   const liveAllDone = liveRowViews.every((row) => row.state === "done");
 
+  const pickerCopy = planPickerCopy({
+    mode: pickerMode,
+    schoolName,
+    schoolStatus: school?.status,
+  });
   const planSummaryRows = [
     { key: "site", name: "Your site", desc: host, state: "done" as RowState },
     {
@@ -986,8 +1171,8 @@ export function SetupWizard({
       desc: !data.offer
         ? "Add one any time from your dashboard"
         : offerTitleOr(data) +
-          (isPaidOffer(data) ? ", hidden until you add a price" : ""),
-      state: (!data.offer || isPaidOffer(data) ? "later" : "done") as RowState,
+          (isHiddenPaidOffer(data) ? ", hidden until you add a price" : ""),
+      state: (!data.offer || isHiddenPaidOffer(data) ? "later" : "done") as RowState,
     },
   ];
 
@@ -1018,25 +1203,35 @@ export function SetupWizard({
     previewBody = <WirePreview data={data} fullUrl={host} />;
   } else if (step === "build") {
     previewTitle = "Live preview";
-    if (isPaidOffer(data))
+    if (isPaidOffer(data) && paymentsConnected === false)
       previewBadge = <StatusBadge tone="wait">Hidden until it has a price</StatusBadge>;
     previewBody = <ProductPreview data={data} schoolName={previewSchoolName} fullUrl={host} />;
   } else {
     previewTitle =
       step === "live"
         ? "Your site"
-        : step === "plan" || inGoingLive
-          ? "Ready to go live"
-          : "Live preview";
-    if (step === "live") previewBadge = <StatusBadge tone="ok">Live</StatusBadge>;
-    else if (step === "plan")
-      previewBadge = <StatusBadge tone="wait">Not live yet</StatusBadge>;
+        : step === "plan" && pickerMode !== "onboarding"
+          ? "Your site"
+          : step === "plan" || inGoingLive
+            ? "Ready to go live"
+            : "Live preview";
+    if (step === "live")
+      previewBadge = siteOnline ? (
+        <StatusBadge tone="ok">Live</StatusBadge>
+      ) : (
+        <StatusBadge tone="wait">Not live yet</StatusBadge>
+      );
+    else if (step === "plan" && pickerCopy.badge)
+      previewBadge = (
+        <StatusBadge tone={pickerCopy.badge.tone}>{pickerCopy.badge.label}</StatusBadge>
+      );
     previewBody = <HomePreview data={data} schoolName={previewSchoolName} fullUrl={host} />;
   }
 
   // Footer controls.
   const showFooter = !aiOpen && !inCheckout;
   const canBack =
+    pickerMode !== "manage" &&
     flow.indexOf(step) > 0 &&
     !inGoingLive &&
     !isLast &&
@@ -1070,6 +1265,7 @@ export function SetupWizard({
     nextBusy ||
     (inGoingLive && !liveFailed && !liveReady) ||
     (step === "offer" && !data.offer) ||
+    (step === "plan" && !planPricesAvailable(catalog)) ||
     ((step === "build" || step === "brand") && uploadsBusy) ||
     (step === "school" &&
       !inCreating &&
@@ -1081,7 +1277,7 @@ export function SetupWizard({
     if (inGoingLive && liveReady) {
       setLiveReady(false);
       setGoingLive(false);
-      toast.success(`${schoolName} is live`);
+      toast.success(siteOnline ? `${schoolName} is live` : `${schoolName} is saved`);
       goTo("live");
       return;
     }
@@ -1134,6 +1330,7 @@ export function SetupWizard({
           failed={Boolean(liveFailed)}
           allDone={liveAllDone}
           paidConfirmed={paidConfirmed}
+          online={siteOnline}
           planSummary={planSummary}
           onRetry={(key) => void runGoingLive(key as LiveKey)}
         />
@@ -1150,6 +1347,8 @@ export function SetupWizard({
             }}
             email={account?.email ?? ""}
             error={errors.name}
+            profile={data.profile}
+            onProfile={(profile) => patch({ profile })}
           />
         );
       case "school":
@@ -1175,7 +1374,8 @@ export function SetupWizard({
       case "offer":
         return (
           <OfferStep
-            offer={data.offer}
+            choice={offerChoiceOf(data)}
+            suggestion={offerSuggestion}
             onPick={pickOffer}
             onDecideLater={() => {
               patch({ offer: null });
@@ -1192,6 +1392,8 @@ export function SetupWizard({
             onUpload={startUpload}
             onSelectImage={selectImage}
             onRemoveUpload={removeUpload}
+            paymentsConnected={paymentsConnected}
+            onRecheckPayments={() => void recheckPayments()}
           />
         );
       case "brand":
@@ -1221,6 +1423,7 @@ export function SetupWizard({
             }}
             summaryRows={planSummaryRows}
             mode={planMode}
+            copy={pickerCopy}
           />
         );
       case "live":
@@ -1228,6 +1431,8 @@ export function SetupWizard({
           <LiveStep
             data={data}
             schoolName={schoolName}
+            online={siteOnline}
+            choosePlanHref={CHOOSE_PLAN_HREF}
             siteUrl={siteUrl}
             aiConnected={aiEverConnected}
             aiName={appDisplayName(ai.app)}
@@ -1239,9 +1444,34 @@ export function SetupWizard({
     }
   })();
 
-  const learnerUrl = data.offer
-    ? `${siteUrl.replace(/\/$/, "")}${offerSharePath(data)}`
-    : siteUrl;
+  // "See it as a learner": the live page once the offer is published, an owner
+  // preview of a course that isn't, and no button for anything else.
+  const learner = learnerLink(data);
+  const learnerUrl =
+    learner?.kind === "site"
+      ? siteUrl
+      : learner?.kind === "live"
+        ? `${siteUrl.replace(/\/$/, "")}${learner.path}`
+        : null;
+
+  async function openLearnerPreview() {
+    const current = schoolRef.current;
+    if (!current || learner?.kind !== "preview" || openingPreview) return;
+    setOpeningPreview(true);
+    try {
+      const grant = await createPreviewGrant(current.id, learner.productId);
+      const url = storefrontUrl(
+        coursePreviewPath({ id: learner.productId, slug: learner.slug }, grant.token),
+        current.origin ?? siteUrl,
+      );
+      if (url) window.open(url, "_blank", "noopener,noreferrer");
+      else toast.error("This school has no public address to preview on yet.");
+    } catch (error) {
+      toast.error(errorText(error, "We couldn't open the preview. Please try again."));
+    } finally {
+      setOpeningPreview(false);
+    }
+  }
 
   return (
     <>
@@ -1254,8 +1484,9 @@ export function SetupWizard({
           skipped: group.key === "offer" && !data.offer && index < stepIndex,
         }))}
         current={stepIndex}
-        saveState={hasSchool ? saveState : undefined}
+        saveState={hasSchool && pickerMode !== "manage" ? saveState : undefined}
         onFinishLater={() => void finishLater()}
+        finishLaterLabel={pickerCopy.leaveLabel}
         scrollRef={formRef}
         footer={
           showFooter ? (
@@ -1283,11 +1514,23 @@ export function SetupWizard({
               ) : null}
               {isLast ? (
                 <>
-                  <Button type="button" variant="outline" asChild>
-                    <a href={learnerUrl} target="_blank" rel="noreferrer">
+                  {learnerUrl ? (
+                    <Button type="button" variant="outline" asChild>
+                      <a href={learnerUrl} target="_blank" rel="noreferrer">
+                        See it as a learner
+                      </a>
+                    </Button>
+                  ) : learner?.kind === "preview" ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={openingPreview}
+                      onClick={() => void openLearnerPreview()}
+                    >
+                      {openingPreview ? <Spinner /> : null}
                       See it as a learner
-                    </a>
-                  </Button>
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     className="max-md:order-3 max-md:flex-[1_1_100%]"

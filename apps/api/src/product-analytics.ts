@@ -1,10 +1,17 @@
-import { and, eq, gte, isNotNull, lt, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, sql } from "drizzle-orm";
 import { createPlatformError, type Clock, type PlatformError } from "@codelitdev/platform";
 import * as schema from "./db/schema/index.js";
 import type { CourseLitPermission } from "./permissions.js";
 import { netAmount } from "./revenue.js";
 import type { AppDb } from "./types.js";
 
+import {
+  type AnalyticsEvent,
+  courseCompletionEvents,
+  distinctPeopleMetric,
+  periodMetric,
+  productCustomerRows,
+} from "./analytics-metrics.js";
 import { type AnalyticsRange, analyticsWindow } from "./analytics-range.js";
 
 export type { AnalyticsRange };
@@ -14,33 +21,18 @@ type Context = {
   permissions: ReadonlySet<CourseLitPermission>;
 };
 
-type Event = { date: Date; value: number };
-
 function normalizeCurrency(value: string | null | undefined) {
   const currency = value?.trim().toUpperCase();
   return currency && /^[A-Z]{3}$/.test(currency) ? currency : "USD";
 }
 
-function growth(current: number, previous: number) {
-  return previous === 0 && current > 0
-    ? 100
-    : previous === 0
-      ? 0
-      : Number((((current - previous) / previous) * 100).toFixed(2));
-}
-
-function metric(events: Event[], currentStart: Date, previousStart: Date) {
-  const current = events
-    .filter((event) => event.date >= currentStart)
-    .reduce((total, event) => total + event.value, 0);
-  const previous = events
-    .filter((event) => event.date >= previousStart && event.date < currentStart)
-    .reduce((total, event) => total + event.value, 0);
-  return { count: current, growth: growth(current, previous) };
-}
-
-function salesMetric(events: Event[], currentStart: Date, previousStart: Date, pointCount: number) {
-  const current = metric(events, currentStart, previousStart);
+function salesMetric(
+  events: AnalyticsEvent[],
+  currentStart: Date,
+  previousStart: Date,
+  pointCount: number,
+) {
+  const current = periodMetric(events, currentStart, previousStart);
   const points = new Map<string, number>();
   const pointStart = new Date(currentStart);
   for (let index = 0; index < pointCount; index += 1) {
@@ -74,9 +66,9 @@ export async function getProductAnalytics(
         range: AnalyticsRange;
         currency: string;
         sales: ReturnType<typeof salesMetric>;
-        customers: { count: number; growth: number };
-        completions: { count: number; growth: number };
-        downloads: { count: number; growth: number };
+        customers: { count: number; growth: number | null };
+        completions: { count: number; growth: number | null };
+        downloads: { count: number; growth: number | null };
       };
     }
   | { ok: false; error: PlatformError }
@@ -131,26 +123,27 @@ export async function getProductAnalytics(
         gte(schema.storefrontPayments.occurredAt, previousStart),
       ),
     );
-  const customerRows = await db
-    .select({ date: schema.learnerMemberships.createdAt })
-    .from(schema.learnerMemberships)
-    .where(
-      and(
-        eq(schema.learnerMemberships.schoolId, ctx.tenantId),
-        eq(schema.learnerMemberships.entityType, "product"),
-        eq(schema.learnerMemberships.entityId, product.publicId),
-        gte(schema.learnerMemberships.createdAt, previousStart),
-      ),
-    );
+  const customerRows = await productCustomerRows(db, {
+    schoolId: ctx.tenantId,
+    productPublicId: product.publicId,
+    from: previousStart,
+  });
 
   const lessonRows = await db
     .select({ id: schema.lessons.id })
     .from(schema.lessons)
     .where(
-      and(eq(schema.lessons.schoolId, ctx.tenantId), eq(schema.lessons.productId, product.id)),
+      and(
+        eq(schema.lessons.schoolId, ctx.tenantId),
+        eq(schema.lessons.productId, product.id),
+        eq(schema.lessons.status, "published"),
+      ),
     );
   const membershipRows = await db
-    .select({ id: schema.learnerMemberships.id })
+    .select({
+      id: schema.learnerMemberships.id,
+      personId: schema.learnerMemberships.schoolAccountId,
+    })
     .from(schema.learnerMemberships)
     .where(
       and(
@@ -187,29 +180,16 @@ export async function getProductAnalytics(
       ),
     );
 
-  const completionEvents: Event[] = [];
-  if (product.kind === "course" && lessonRows.length > 0) {
-    const lessonIds = new Set(lessonRows.map((lesson) => lesson.id));
-    const byMembership = new Map<string, { lessons: Set<string>; latest: Date | null }>();
-    for (const row of progressRows) {
-      if (!row.completedAt) continue;
-      const entry = byMembership.get(row.membershipId) ?? {
-        lessons: new Set<string>(),
-        latest: null,
-      };
-      entry.lessons.add(row.lessonId);
-      if (!entry.latest || row.completedAt > entry.latest) entry.latest = row.completedAt;
-      byMembership.set(row.membershipId, entry);
-    }
-    for (const membership of membershipRows) {
-      const entry = byMembership.get(membership.id);
-      if (entry && entry.latest && [...lessonIds].every((id) => entry.lessons.has(id))) {
-        completionEvents.push({ date: entry.latest, value: 1 });
-      }
-    }
-  }
+  const completionEvents =
+    product.kind === "course"
+      ? courseCompletionEvents({
+          publishedLessonIds: lessonRows.map((lesson) => lesson.id),
+          memberships: membershipRows,
+          progress: progressRows,
+        })
+      : [];
 
-  const downloadEvents: Event[] =
+  const downloadEvents: AnalyticsEvent[] =
     product.kind === "download"
       ? downloadRows.map((row) => ({ date: row.date, value: 1 }))
       : [];
@@ -226,13 +206,9 @@ export async function getProductAnalytics(
         previousStart,
         pointCount,
       ),
-      customers: metric(
-        customerRows.map((row) => ({ date: row.date, value: 1 })),
-        currentPeriodStart,
-        previousStart,
-      ),
-      completions: metric(completionEvents, currentPeriodStart, previousStart),
-      downloads: metric(downloadEvents, currentPeriodStart, previousStart),
+      customers: distinctPeopleMetric(customerRows, currentPeriodStart, previousStart),
+      completions: periodMetric(completionEvents, currentPeriodStart, previousStart),
+      downloads: periodMetric(downloadEvents, currentPeriodStart, previousStart),
     },
   };
 }

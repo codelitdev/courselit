@@ -11,6 +11,7 @@ import { and, eq } from "drizzle-orm";
 import { includedProductsChanged, normalizeIncludedProducts } from "./community-plans.js";
 import * as schema from "./db/schema/index.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
+import { addLiveDownloadFile } from "./test-download-files.js";
 import { seedWorld } from "./seed.js";
 import { processPlatformJobs } from "./sso-jobs.js";
 import { dispatch } from "./test-learner-auth.js";
@@ -1104,6 +1105,7 @@ describe.serial("community plans: further states and edges", () => {
         body: { name: "Free", type: "free" },
       });
       expect(freePlan.status).toBe(201);
+      await addLiveDownloadFile(t.runtime.db, t.clock, download);
       const leadMagnet = await dispatch(t.runtime, {
         method: "PATCH",
         path: `/v1/products/${download}`,

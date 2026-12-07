@@ -26,6 +26,8 @@ export type School = {
   subdomain?: string;
   storefrontHost?: string | null;
   storefrontOrigin?: string | null;
+  /** The currency the school's prices are in. */
+  currency?: string;
   status?: string;
   permissions?: readonly CourseLitPermission[];
   selected?: boolean;

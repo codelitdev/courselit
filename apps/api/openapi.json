@@ -361,6 +361,12 @@
                                 "type": "string",
                                 "nullable": true
                               },
+                              "paymentReceived": {
+                                "type": "boolean"
+                              },
+                              "awaitingPayment": {
+                                "type": "boolean"
+                              },
                               "createdAt": {
                                 "type": "string"
                               },
@@ -804,6 +810,12 @@
                         "subscriptionMethod": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
                         },
                         "createdAt": {
                           "type": "string"
@@ -1303,6 +1315,12 @@
                         "subscriptionMethod": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
                         },
                         "createdAt": {
                           "type": "string"
@@ -1846,6 +1864,12 @@
                         "subscriptionMethod": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
                         },
                         "createdAt": {
                           "type": "string"
@@ -2877,6 +2901,12 @@
                           "type": "string",
                           "nullable": true
                         },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
+                        },
                         "createdAt": {
                           "type": "string"
                         },
@@ -3458,6 +3488,12 @@
                           "type": "string",
                           "nullable": true
                         },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
+                        },
                         "createdAt": {
                           "type": "string"
                         },
@@ -3913,6 +3949,12 @@
                             "type": "string",
                             "nullable": true
                           },
+                          "paymentReceived": {
+                            "type": "boolean"
+                          },
+                          "awaitingPayment": {
+                            "type": "boolean"
+                          },
                           "createdAt": {
                             "type": "string"
                           },
@@ -4266,6 +4308,12 @@
                     "subscriptionMethod": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "paymentReceived": {
+                      "type": "boolean"
+                    },
+                    "awaitingPayment": {
+                      "type": "boolean"
                     },
                     "createdAt": {
                       "type": "string"
@@ -4670,6 +4718,12 @@
                     "subscriptionMethod": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "paymentReceived": {
+                      "type": "boolean"
+                    },
+                    "awaitingPayment": {
+                      "type": "boolean"
                     },
                     "createdAt": {
                       "type": "string"
@@ -11275,6 +11329,12 @@
                                 "type": "string",
                                 "nullable": true
                               },
+                              "paymentReceived": {
+                                "type": "boolean"
+                              },
+                              "awaitingPayment": {
+                                "type": "boolean"
+                              },
                               "createdAt": {
                                 "type": "string"
                               },
@@ -11316,11 +11376,21 @@
                               },
                               "planName": {
                                 "type": "string"
+                              },
+                              "currentPeriodEnd": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "accessEndsAt": {
+                                "type": "string",
+                                "nullable": true
                               }
                             },
                             "required": [
                               "kind",
-                              "planName"
+                              "planName",
+                              "currentPeriodEnd",
+                              "accessEndsAt"
                             ],
                             "nullable": true
                           },
@@ -12211,6 +12281,62 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
           }
         },
         "operationId": "createSpace",
@@ -13017,6 +13143,62 @@
           },
           "404": {
             "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
             "content": {
               "application/json": {
                 "schema": {
@@ -15809,6 +15991,12 @@
                         "subscriptionMethod": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
                         },
                         "createdAt": {
                           "type": "string"
@@ -22311,7 +22499,8 @@
                               "community_comment_liked",
                               "community_reply",
                               "community_reply_liked",
-                              "community_membership_granted"
+                              "community_membership_granted",
+                              "community_membership_rejected"
                             ]
                           },
                           "appEnabled": {
@@ -22416,7 +22605,8 @@
                 "community_comment_liked",
                 "community_reply",
                 "community_reply_liked",
-                "community_membership_granted"
+                "community_membership_granted",
+                "community_membership_rejected"
               ]
             }
           }
@@ -22460,7 +22650,8 @@
                         "community_comment_liked",
                         "community_reply",
                         "community_reply_liked",
-                        "community_membership_granted"
+                        "community_membership_granted",
+                        "community_membership_rejected"
                       ]
                     },
                     "appEnabled": {
@@ -23839,10 +24030,15 @@
                   "properties": {
                     "left": {
                       "type": "boolean"
+                    },
+                    "accessEndsAt": {
+                      "type": "string",
+                      "nullable": true
                     }
                   },
                   "required": [
-                    "left"
+                    "left",
+                    "accessEndsAt"
                   ]
                 }
               }
@@ -26018,6 +26214,9 @@
                             "type": "integer",
                             "minimum": 0,
                             "nullable": true
+                          },
+                          "onSale": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -26038,7 +26237,8 @@
                           "createdAt",
                           "updatedAt",
                           "currency",
-                          "priceMinor"
+                          "priceMinor",
+                          "onSale"
                         ]
                       }
                     },
@@ -27206,6 +27406,12 @@
                                 "type": "string",
                                 "nullable": true
                               },
+                              "paymentReceived": {
+                                "type": "boolean"
+                              },
+                              "awaitingPayment": {
+                                "type": "boolean"
+                              },
                               "createdAt": {
                                 "type": "string"
                               },
@@ -27616,6 +27822,12 @@
                         "subscriptionMethod": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
                         },
                         "createdAt": {
                           "type": "string"
@@ -48161,7 +48373,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         },
                         "points": {
                           "type": "array",
@@ -48197,7 +48410,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         }
                       },
                       "required": [
@@ -48213,7 +48427,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         }
                       },
                       "required": [
@@ -48229,7 +48444,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         }
                       },
                       "required": [
@@ -50145,7 +50361,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         },
                         "points": {
                           "type": "array",
@@ -50181,7 +50398,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         }
                       },
                       "required": [
@@ -50197,7 +50415,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         }
                       },
                       "required": [
@@ -50213,7 +50432,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         }
                       },
                       "required": [
@@ -65883,6 +66103,13 @@
                   "joiningReason": {
                     "type": "string",
                     "maxLength": 2000
+                  },
+                  "marketingConsent": {
+                    "type": "boolean"
+                  },
+                  "consentWording": {
+                    "type": "string",
+                    "maxLength": 2000
                   }
                 }
               }
@@ -70442,6 +70669,62 @@
           },
           "409": {
             "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
             "content": {
               "application/json": {
                 "schema": {
@@ -95792,6 +96075,12 @@
                           "type": "string",
                           "nullable": true
                         },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
+                        },
                         "createdAt": {
                           "type": "string"
                         },
@@ -96054,7 +96343,8 @@
                               "community_comment_liked",
                               "community_reply",
                               "community_reply_liked",
-                              "community_membership_granted"
+                              "community_membership_granted",
+                              "community_membership_rejected"
                             ]
                           },
                           "appEnabled": {
@@ -96251,7 +96541,8 @@
                         "community_comment_liked",
                         "community_reply",
                         "community_reply_liked",
-                        "community_membership_granted"
+                        "community_membership_granted",
+                        "community_membership_rejected"
                       ]
                     },
                     "appEnabled": {

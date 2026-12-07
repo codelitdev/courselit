@@ -96,6 +96,7 @@ export function offerPriceLabel(
   offer: CourseLitHomeOffer,
   { t, locale }: BlocksText = englishBlocksText(),
 ): string {
+  if (offer.onSale === false) return t("notOnSale");
   if (!offer.priceMinor) return t("free");
   return formatMoney(offer.priceMinor, offer.currency, { locale });
 }

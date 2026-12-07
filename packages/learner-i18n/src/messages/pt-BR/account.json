@@ -66,7 +66,8 @@
       "communityCommentLiked": "Curtida em um comentário",
       "communityReply": "Nova resposta em um espaço",
       "communityReplyLiked": "Curtida em uma resposta",
-      "communityMembershipGranted": "Acesso à comunidade liberado"
+      "communityMembershipGranted": "Acesso à comunidade liberado",
+      "communityMembershipRejected": "Pedido de acesso à comunidade recusado"
     }
   },
   "purchases": {

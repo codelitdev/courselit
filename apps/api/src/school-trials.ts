@@ -1,5 +1,5 @@
 import { type Clock, uuidv7 } from "@codelitdev/platform";
-import { and, count, eq, gte, or } from "drizzle-orm";
+import { and, asc, eq, gte, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import type { AppDb } from "./types.js";
 
@@ -7,8 +7,27 @@ import type { AppDb } from "./types.js";
 export const TRIAL_DAYS = 14;
 const DAY = 24 * 60 * 60 * 1000;
 
-/** How many schools one account may create in a day (S15). */
-export const SCHOOL_CREATIONS_PER_DAY = 3;
+/**
+ * How many schools one account may create in a day (S15), by default.
+ *
+ * Only an account's first school gets a trial; later ones wait for checkout
+ * and are deleted after 7 unpaid days. The limit stops a script from burning
+ * subdomains and lifecycle jobs with throwaway schools, not people running
+ * several brands: 10 a day covers an agency setting up a batch of clients.
+ * `SCHOOL_CREATIONS_PER_DAY` overrides it.
+ */
+export const SCHOOL_CREATIONS_PER_DAY = 10;
+
+/** The daily school creation limit, from `SCHOOL_CREATIONS_PER_DAY` when set. */
+export function schoolCreationsPerDay(
+  value: string | undefined = process.env.SCHOOL_CREATIONS_PER_DAY,
+): number {
+  const parsed = value === undefined ? Number.NaN : Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : SCHOOL_CREATIONS_PER_DAY;
+}
+
+/** The window the school creation limit counts over. */
+export const SCHOOL_CREATION_WINDOW_MS = DAY;
 
 /**
  * The owner's email as a trial is keyed on: lowercased, `+tags` stripped, and
@@ -90,14 +109,17 @@ export async function enqueueLifecycleEvaluation(
   });
 }
 
-/** Schools this account created as owner in the last day (S15). */
-export async function schoolsCreatedToday(
+/**
+ * When the account created its schools as owner in the last day (S15),
+ * oldest first.
+ */
+export async function schoolCreationsToday(
   db: AppDb,
   userId: string,
   clock: Clock,
-): Promise<number> {
-  const [row] = await db
-    .select({ count: count() })
+): Promise<Date[]> {
+  const rows = await db
+    .select({ createdAt: schema.schools.createdAt })
     .from(schema.memberships)
     .innerJoin(
       schema.schoolAccounts,
@@ -110,6 +132,7 @@ export async function schoolsCreatedToday(
         eq(schema.schoolAccounts.userId, userId),
         gte(schema.schools.createdAt, new Date(clock.now().getTime() - DAY)),
       ),
-    );
-  return Number(row?.count ?? 0);
+    )
+    .orderBy(asc(schema.schools.createdAt));
+  return rows.map((row) => new Date(row.createdAt));
 }

@@ -23,7 +23,9 @@ import {
   Video,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { getCurrencySymbol, MoneyInput } from "@/components/products/payment-plan-dialog";
 import { Button } from "@/components/ui/codelit/button";
+import { Combobox } from "@/components/ui/codelit/combobox";
 import { Input } from "@/components/ui/codelit/input";
 import {
   CopyRow,
@@ -48,20 +50,31 @@ import {
   SelectValue,
 } from "@/components/ui/codelit/select";
 import { Textarea } from "@/components/ui/codelit/textarea";
+import {
+  AUDIENCE_OPTIONS,
+  type CreatorProfile,
+  SELL_OPTIONS,
+  TEACH_MAX,
+  toggleSell,
+} from "@/lib/creator-profile";
 import { cn } from "@/lib/utils";
-import type { BillingCatalog } from "./api";
+import { type PlanPickerCopy, planPricesAvailable } from "@/lib/plan-picker";
+import { type BillingCatalog, PAYMENT_SETTINGS_PATH } from "./api";
 import {
   buildCopy,
   CURRENCIES,
   domainExample,
   type FieldErrors,
+  filterCurrencies,
   formatBytes,
-  isPaidOffer,
+  isLeadMagnetOffer,
   type JoinMode,
   LANGUAGES,
   laterItems,
-  liveSubtitle,
-  type OfferKind,
+  liveStepCopy,
+  type OfferChoice,
+  type OfferSuggestion,
+  offerIsLive,
   offerSharePath,
   offerTitleOr,
   paidNoteKind,
@@ -87,16 +100,125 @@ export type StepCtx = {
 
 // ----------------------------------------------------------------------- about
 
+function Chip({
+  pressed,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        "inline-flex h-[34px] items-center gap-1.5 rounded-full border border-input bg-card px-3.5 text-sm font-medium text-muted-foreground hover:border-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
+        pressed && "border-primary bg-[var(--primary-soft)] text-primary hover:border-primary hover:text-primary",
+      )}
+    >
+      {pressed ? <Check aria-hidden className="size-3.5" strokeWidth={2.6} /> : null}
+      {children}
+    </button>
+  );
+}
+
+/** The optional "about you" questions (#1018). Every one can be left blank. */
+function ProfileQuestions({
+  profile,
+  onProfile,
+}: {
+  profile: CreatorProfile;
+  onProfile: (profile: CreatorProfile) => void;
+}) {
+  return (
+    <section
+      aria-labelledby="about-profile"
+      className="flex flex-col gap-4 border-t border-border pt-5"
+    >
+      <div className="flex flex-col gap-0.5">
+        <h2 id="about-profile" className="text-base font-semibold">
+          Tell us about your teaching
+          <span className="ml-2 text-[12.5px] font-normal text-muted-foreground">
+            Optional
+          </span>
+        </h2>
+        <Hint>We use your answers to suggest a first offer and order your setup steps.</Hint>
+      </div>
+      <FieldBlock
+        label="What do you teach?"
+        htmlFor="f-teach"
+        aside={profile.teach ? `${profile.teach.length} / ${TEACH_MAX}` : undefined}
+      >
+        <Input
+          id="f-teach"
+          placeholder="e.g. Watercolour painting"
+          maxLength={TEACH_MAX}
+          value={profile.teach}
+          onChange={(event) =>
+            onProfile({ ...profile, teach: event.target.value.slice(0, TEACH_MAX) })
+          }
+        />
+      </FieldBlock>
+      <div className="flex flex-col gap-1.5">
+        <span id="f-sell" className="text-[13px] font-semibold">
+          What will you sell? <span className="font-normal text-muted-foreground">Pick any</span>
+        </span>
+        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would bring a legend and its own box; this is a button group. */}
+        <div role="group" aria-labelledby="f-sell" className="flex flex-wrap gap-2">
+          {SELL_OPTIONS.map((option) => (
+            <Chip
+              key={option.value}
+              pressed={profile.sell.includes(option.value)}
+              onClick={() => onProfile(toggleSell(profile, option.value))}
+            >
+              {option.label}
+            </Chip>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <span id="f-audience" className="text-[13px] font-semibold">
+          How big is your audience today?
+        </span>
+        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would bring a legend and its own box; this is a button group. */}
+        <div role="group" aria-labelledby="f-audience" className="flex flex-wrap gap-2">
+          {AUDIENCE_OPTIONS.map((option) => (
+            <Chip
+              key={option.value}
+              pressed={profile.audience === option.value}
+              onClick={() =>
+                onProfile({
+                  ...profile,
+                  audience: profile.audience === option.value ? null : option.value,
+                })
+              }
+            >
+              {option.label}
+            </Chip>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function AboutStep({
   name,
   onName,
   email,
   error,
+  profile,
+  onProfile,
 }: {
   name: string;
   onName: (value: string) => void;
   email: string;
   error?: string;
+  profile: CreatorProfile;
+  onProfile: (profile: CreatorProfile) => void;
 }) {
   return (
     <>
@@ -121,6 +243,7 @@ export function AboutStep({
         />
       </FieldBlock>
       {email ? <Hint>Signed in as {email}</Hint> : null}
+      <ProfileQuestions profile={profile} onProfile={onProfile} />
     </>
   );
 }
@@ -289,22 +412,16 @@ export function SchoolStep({
             htmlFor="f-cur"
             hint="Sets the prices learners see."
           >
-            <Select
+            <Combobox
+              id="f-cur"
               value={data.currency}
+              options={CURRENCIES}
+              filter={filterCurrencies}
               disabled={locked}
-              onValueChange={(value) => patch({ currency: value })}
-            >
-              <SelectTrigger id="f-cur" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CURRENCIES.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              searchPlaceholder="Search by code or name"
+              emptyText="No currency matches."
+              onChange={(value) => patch({ currency: value })}
+            />
           </FieldBlock>
           <FieldBlock
             label="Language"
@@ -344,7 +461,7 @@ export function SchoolStep({
 // ----------------------------------------------------------------------- offer
 
 const OFFER_TILES: Array<{
-  key: OfferKind;
+  key: OfferChoice;
   name: string;
   desc: string;
   icon: ReactNode;
@@ -367,15 +484,31 @@ const OFFER_TILES: Array<{
     desc: "Sell or give away files.",
     icon: <Download aria-hidden className="size-5" />,
   },
+  {
+    key: "lead_magnet",
+    name: "Free download for emails",
+    desc: "Give a guide or file away in exchange for an email, to grow your list.",
+    icon: <Mail aria-hidden className="size-5" />,
+  },
 ];
 
+/** The tiles with the suggested one first. */
+export function orderedOfferTiles(suggested: OfferChoice | null | undefined) {
+  if (!suggested) return OFFER_TILES;
+  return [...OFFER_TILES].sort(
+    (a, b) => Number(b.key === suggested) - Number(a.key === suggested),
+  );
+}
+
 export function OfferStep({
-  offer,
+  choice,
+  suggestion,
   onPick,
   onDecideLater,
 }: {
-  offer: OfferKind | null;
-  onPick: (offer: OfferKind) => void;
+  choice: OfferChoice | null;
+  suggestion: OfferSuggestion | null;
+  onPick: (choice: OfferChoice) => void;
   onDecideLater: () => void;
 }) {
   return (
@@ -386,18 +519,34 @@ export function OfferStep({
         sub="Start with one. You can add the others whenever you like."
       />
       <div role="radiogroup" aria-label="First offer" className="grid gap-3">
-        {OFFER_TILES.map((tile) => (
+        {orderedOfferTiles(suggestion?.choice).map((tile) => (
           <Tile
             key={tile.key}
             name="offer"
-            checked={offer === tile.key}
+            checked={choice === tile.key}
             onChange={() => onPick(tile.key)}
             icon={tile.icon}
-            title={tile.name}
+            title={
+              suggestion?.choice === tile.key ? (
+                <span className="flex flex-wrap items-center gap-2">
+                  {tile.name}
+                  <span className="rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[11.5px] font-semibold text-primary">
+                    Suggested for you
+                  </span>
+                </span>
+              ) : (
+                tile.name
+              )
+            }
             desc={tile.desc}
           />
         ))}
       </div>
+      {suggestion?.note ? (
+        <Note tone="info" icon={<Video aria-hidden className="size-4" />}>
+          {suggestion.note}
+        </Note>
+      ) : null}
       <div>
         <Button type="button" variant="ghost" onClick={onDecideLater}>
           I&apos;ll decide later
@@ -409,18 +558,29 @@ export function OfferStep({
 
 // ----------------------------------------------------------------------- build
 
+export type PaymentsCtx = {
+  /** Whether the school can take payments; `null` while it is being checked. */
+  connected: boolean | null;
+  onRecheck: () => void;
+};
+
 function PriceSection({
   data,
   patch,
   freeHint,
   disabled,
+  payments,
+  error,
 }: {
   data: WizardData;
   patch: (patch: Partial<WizardData>) => void;
   freeHint?: ReactNode;
   disabled: boolean;
+  payments: PaymentsCtx;
+  error?: string;
 }) {
   const paid = data.price === "paid";
+  const title = offerTitleOr(data) || "your offer";
   return (
     <section className="flex flex-col gap-3 border-t border-border pt-5">
       <h2 className="text-base font-semibold">Price</h2>
@@ -433,14 +593,46 @@ function PriceSection({
           { value: "paid", label: "Paid" },
         ]}
       />
-      {paid ? (
-        <Note tone="info" icon={<CreditCard aria-hidden className="size-4" />}>
-          <b>Set the price once you&apos;re live.</b> Connect Stripe or Razorpay
-          from your dashboard, then add a {paidNoteKind(data.offer)}. Until
-          then, {offerTitleOr(data) || "your offer"} stays hidden from your site.
-        </Note>
-      ) : (
+      {!paid ? (
         freeHint
+      ) : payments.connected === null ? (
+        <Hint className="flex items-center gap-2">
+          <Spinner /> Checking your payment settings…
+        </Hint>
+      ) : payments.connected ? (
+        <FieldBlock
+          label="One-time price"
+          htmlFor="offer-price"
+          error={error}
+          hint={`Learners pay once to get ${title}. It goes live with your school.`}
+        >
+          <MoneyInput
+            id="offer-price"
+            symbol={getCurrencySymbol(data.currency)}
+            currency={data.currency}
+            value={data.amount}
+            onChange={(amount) => !disabled && patch({ amount })}
+            placeholder="Price"
+          />
+        </FieldBlock>
+      ) : (
+        <Note tone="info" icon={<CreditCard aria-hidden className="size-4" />}>
+          <b>Connect payments to set a price.</b> Add your Stripe or Razorpay keys
+          in a new tab, then come back to set the price here. If you continue
+          without them, {title} is saved but stays hidden from your site until you
+          add a {paidNoteKind(data.offer)} from your dashboard.
+          <span className="mt-2.5 flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" asChild>
+              <a href={PAYMENT_SETTINGS_PATH} target="_blank" rel="noreferrer">
+                Connect payments
+                <ExternalLink aria-hidden className="size-3.5" />
+              </a>
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={payments.onRecheck}>
+              I&apos;ve connected them
+            </Button>
+          </span>
+        </Note>
       )}
     </section>
   );
@@ -546,15 +738,24 @@ export function BuildStep({
   onUpload,
   onSelectImage,
   onRemoveUpload,
+  paymentsConnected,
+  onRecheckPayments,
 }: {
   ctx: StepCtx;
   schoolId: string | null;
   onUpload: (slot: UploadSlot, files: File[]) => void;
   onSelectImage: (slot: "cover" | "logo", file: UploadedFile) => void;
   onRemoveUpload: (slot: UploadSlot, id?: string) => void;
+  paymentsConnected: boolean | null;
+  onRecheckPayments: () => void;
 }) {
   const { data, patch, errors, disabled } = ctx;
-  const copy = buildCopy(data.offer);
+  const payments: PaymentsCtx = {
+    connected: paymentsConnected,
+    onRecheck: onRecheckPayments,
+  };
+  const leadMagnet = isLeadMagnetOffer(data);
+  const copy = buildCopy(data.offer, { leadMagnet });
   const course = data.course;
   const community = data.community;
   const download = data.download;
@@ -706,6 +907,8 @@ export function BuildStep({
             data={data}
             patch={patch}
             disabled={disabled}
+            payments={payments}
+            error={errors.price}
             freeHint={<Hint>Anyone can enrol after signing up with their email.</Hint>}
           />
         </>
@@ -784,7 +987,13 @@ export function BuildStep({
               </FieldBlock>
             ) : null}
           </section>
-          <PriceSection data={data} patch={patch} disabled={disabled} />
+          <PriceSection
+            data={data}
+            patch={patch}
+            disabled={disabled}
+            payments={payments}
+            error={errors.price}
+          />
           <section className="flex flex-col gap-3 border-t border-border pt-5">
             <FieldBlock
               label="Welcome message"
@@ -871,17 +1080,53 @@ export function BuildStep({
               </div>
             </FieldBlock>
           </div>
-          <PriceSection
-            data={data}
-            patch={patch}
-            disabled={disabled}
-            freeHint={
-              <Note tone="info" icon={<Mail aria-hidden className="size-4" />}>
-                <b>A good lead magnet.</b> People sign up with their email to get it, so
-                they join your contacts.
-              </Note>
-            }
-          />
+          {leadMagnet ? (
+            <Note tone="info" icon={<Mail aria-hidden className="size-4" />}>
+              <b>Free for an email.</b> People enter their email on its page, join your
+              contacts and get an email with the download. That email is part of the
+              download, so it is sent on any plan.
+              <span className="mt-2.5 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={disabled}
+                  onClick={() =>
+                    patch({ download: { ...download, leadMagnet: false } })
+                  }
+                >
+                  Sell it or ask learners to sign in instead
+                </Button>
+              </span>
+            </Note>
+          ) : (
+            <PriceSection
+              data={data}
+              patch={patch}
+              disabled={disabled}
+              payments={payments}
+              error={errors.price}
+              freeHint={
+                <Note tone="info" icon={<Mail aria-hidden className="size-4" />}>
+                  Learners sign in to get it. <b>Want it to collect emails?</b> Make it
+                  a free download for emails: anyone can get it by entering their email.
+                  <span className="mt-2.5 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={disabled}
+                      onClick={() =>
+                        patch({ download: { ...download, leadMagnet: true } })
+                      }
+                    >
+                      Collect emails with it
+                    </Button>
+                  </span>
+                </Note>
+              }
+            />
+          )}
         </>
       ) : null}
     </>
@@ -998,7 +1243,7 @@ export function BrandStep({
         label="Tagline"
         htmlFor="b-tag"
         aside={`${data.brand.tagline.length} / 90`}
-        hint="Shown under your school's name on the homepage."
+        hint="Your homepage's headline, and the description search engines show. Without one, the headline is your school's name."
       >
         <Input
           id="b-tag"
@@ -1034,6 +1279,7 @@ export function PlanStep({
   onChangePlan,
   summaryRows,
   mode,
+  copy,
 }: {
   ctx: StepCtx;
   catalog: BillingCatalog | null;
@@ -1046,8 +1292,11 @@ export function PlanStep({
   onChangePlan: () => void;
   summaryRows: Array<{ key: string; name: string; desc: ReactNode; state: RowState }>;
   mode: "form" | "checkout";
+  /** Onboarding or Billing-page wording (see `planPickerCopy`). */
+  copy: PlanPickerCopy;
 }) {
   const { data, patch } = ctx;
+  const pricesAvailable = planPricesAvailable(catalog);
   const selected = catalog?.offers.find(
     (offer) => offer.plan === data.plan.plan && offer.interval === data.plan.interval,
   );
@@ -1057,7 +1306,7 @@ export function PlanStep({
         <StepHeader
           eyebrow="Your CourseLit plan"
           title="Taking you to checkout"
-          sub={`Pay for your CourseLit plan on our secure checkout page. When you're back, ${schoolName} goes live.`}
+          sub={copy.checkoutSub}
         />
         <ul className="flex flex-col gap-2">
           <li className="flex items-center gap-3 rounded-[var(--radius)] border border-border bg-card px-3.5 py-3">
@@ -1129,10 +1378,10 @@ export function PlanStep({
       ) : null}
       <StepHeader
         eyebrow="Your CourseLit plan"
-        title="Pick a plan to go live"
-        sub={`${schoolName} is ready. Start a plan to put it online for learners.`}
+        title={copy.title}
+        sub={copy.sub}
       />
-      <ProgressList rows={summaryRows} />
+      {copy.showSetupSummary ? <ProgressList rows={summaryRows} /> : null}
       <section className="flex flex-col gap-3 border-t border-border pt-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">Choose a plan</h2>
@@ -1162,7 +1411,6 @@ export function PlanStep({
                 checked={data.plan.plan === plan}
                 onChange={() => patch({ plan: { ...data.plan, plan } })}
                 title={plan === "pro" ? "Pro" : "Business"}
-                desc={offer ? undefined : "Price unavailable"}
               >
                 {offer ? (
                   <>
@@ -1204,11 +1452,17 @@ export function PlanStep({
           >
             {checkoutError}
           </Note>
+        ) : !pricesAvailable ? (
+          <Note
+            tone="warn"
+            role="status"
+            icon={<CircleAlert aria-hidden className="size-4" />}
+          >
+            Plan prices can&apos;t be loaded right now, so checkout is paused. Please
+            try again later, or write to support@courselit.app.
+          </Note>
         ) : (
-          <Hint>
-            You&apos;ll pay on the CourseLit checkout page, then come straight back here
-            as your school goes live.
-          </Hint>
+          <Hint>{copy.hint}</Hint>
         )}
       </section>
     </>
@@ -1223,6 +1477,7 @@ export function SetupStep({
   failed,
   allDone,
   paidConfirmed,
+  online = true,
   planSummary,
   onRetry,
 }: {
@@ -1231,6 +1486,8 @@ export function SetupStep({
   failed: boolean;
   allDone: boolean;
   paidConfirmed: boolean;
+  /** False while the school waits for a CourseLit plan: it isn't going live. */
+  online?: boolean;
   planSummary: string;
   onRetry: (key: string) => void;
 }) {
@@ -1242,20 +1499,26 @@ export function SetupStep({
         </Note>
       ) : null}
       <StepHeader
-        eyebrow="Going live"
+        eyebrow={online ? "Going live" : "Saving your setup"}
         title={
           allDone
-            ? `${schoolName} is live`
+            ? online
+              ? `${schoolName} is live`
+              : `${schoolName} is set up`
             : failed
               ? "Almost there"
               : `Setting up ${schoolName}`
         }
         sub={
           failed
-            ? "Everything else is ready. Try again, or go live and finish it from your dashboard."
-            : allDone
-              ? "Everything you entered is online. Continue to see your site."
-              : "We're putting everything you've entered online. It goes live as soon as this finishes."
+            ? online
+              ? "Everything else is ready. Try again, or go live and finish it from your dashboard."
+              : "Everything else is ready. Try again, or carry on and finish it from your dashboard."
+            : !online
+              ? `We're saving everything you've entered. ${schoolName} goes online once you pick a CourseLit plan.`
+              : allDone
+                ? "Everything you entered is online. Continue to see your site."
+                : "We're putting everything you've entered online. It goes live as soon as this finishes."
         }
       />
       <ProgressList rows={rows} onRetry={onRetry} />
@@ -1274,6 +1537,8 @@ export function SetupStep({
 export function LiveStep({
   data,
   schoolName,
+  online = true,
+  choosePlanHref,
   siteUrl,
   aiConnected,
   aiName,
@@ -1281,6 +1546,10 @@ export function LiveStep({
 }: {
   data: WizardData;
   schoolName: string;
+  /** False while the school waits for a CourseLit plan: it is offline. */
+  online?: boolean;
+  /** Where to pick that plan. */
+  choosePlanHref: string;
   siteUrl: string;
   aiConnected: boolean;
   aiName: string;
@@ -1289,18 +1558,28 @@ export function LiveStep({
   const [copied, copy] = useCopy();
   const sharePath = offerSharePath(data);
   const shareUrl = `${siteUrl.replace(/\/$/, "")}${sharePath}`;
-  const later = laterItems(data);
+  const later = laterItems(data, online);
+  const header = liveStepCopy(data, schoolName, online);
   return (
     <>
       <div className="flex flex-col gap-4">
-        <span className="grid size-14 place-items-center rounded-full bg-[oklch(0.56_0.13_150/0.12)] text-[oklch(0.44_0.12_150)]">
-          <Check aria-hidden className="size-7" strokeWidth={2.4} />
-        </span>
-        <StepHeader
-          eyebrow="You're live"
-          title={`${schoolName} is live`}
-          sub={liveSubtitle(data)}
-        />
+        {online ? (
+          <span className="grid size-14 place-items-center rounded-full bg-[oklch(0.56_0.13_150/0.12)] text-[oklch(0.44_0.12_150)]">
+            <Check aria-hidden className="size-7" strokeWidth={2.4} />
+          </span>
+        ) : (
+          <span className="grid size-14 place-items-center rounded-full bg-muted text-muted-foreground">
+            <Clock aria-hidden className="size-7" strokeWidth={2.4} />
+          </span>
+        )}
+        <StepHeader eyebrow={header.eyebrow} title={header.title} sub={header.sub} />
+        {online ? null : (
+          <div>
+            <Button type="button" asChild>
+              <a href={choosePlanHref}>Choose a plan</a>
+            </Button>
+          </div>
+        )}
       </div>
       <FieldBlock label="Your site">
         <CopyRow
@@ -1320,9 +1599,11 @@ export function LiveStep({
         <FieldBlock
           label={shareLabel(data.offer)}
           hint={
-            isPaidOffer(data)
+            !offerIsLive(data)
               ? `This link works once ${offerTitleOr(data)} has a price.`
-              : undefined
+              : online
+                ? undefined
+                : "This link works once your site is live."
           }
         >
           <CopyRow

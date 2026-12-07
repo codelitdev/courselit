@@ -39,6 +39,8 @@ import { editedNote } from "@/lib/community-edited";
 import { requestJson } from "@/lib/request-json";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 import { LearnerSpacePost } from "@/components/communities/learner-community";
+import { LearnerProducts } from "@/components/dashboard/learner-products";
+import { learnerHomeView } from "@/lib/learner-home";
 
 const FEED_PAGE_SIZE = 20;
 const MAX_POST_ATTACHMENTS = 10;
@@ -57,6 +59,8 @@ const spaceSchema = z.object({
   logo: z.string(),
   featuredImage: mediaRefSchema.nullable(),
   whoCanPost: z.enum(["members", "admin"]),
+  /** The course this space is the discussion of; null for a community space. */
+  productId: z.string().nullable().optional(),
   canPost: z.boolean().optional(),
   followed: z.boolean().optional(),
 });
@@ -484,6 +488,7 @@ export function LearnerFeed({
   const [postVideos, setPostVideos] = useState<string[]>([]);
   const [publishing, setPublishing] = useState(false);
   const [feedRevision, setFeedRevision] = useState(0);
+  const [homeView, setHomeView] = useState<"feed" | "products">("feed");
 
   const selectedSpaceId = useMemo(() => {
     if (!requestedSpaceId) return null;
@@ -519,6 +524,12 @@ export function LearnerFeed({
         if (!parsed.success) throw new Error(t("loadSpacesError"));
         if (!active) return;
         setSpaces(parsed.data);
+        if (!requestedSpaceId && learnerHomeView(parsed.data) === "products") {
+          // No community to show: home is the learner's courses and downloads.
+          setHomeView("products");
+          return null;
+        }
+        setHomeView("feed");
         const validSpaceId = parsed.data.some((space) => space.id === requestedSpaceId)
           ? requestedSpaceId
           : null;
@@ -698,6 +709,15 @@ export function LearnerFeed({
     const suffix = reply ? "?reply=1" : "";
     router.push(
       `/dashboard/s/${encodeURIComponent(targetSpaceId)}/${encodeURIComponent(post.id)}${suffix}`,
+    );
+  }
+
+  if (!requestedSpaceId && homeView === "products") {
+    return (
+      <div className="grid w-full gap-7">
+        <LearnerCommunityMembershipBar />
+        <LearnerProducts />
+      </div>
     );
   }
 

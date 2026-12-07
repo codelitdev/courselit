@@ -464,6 +464,7 @@ describe.serial("product listing", () => {
           privacy: "public",
           currency: "USD",
           priceMinor: 0,
+          onSale: true,
         },
       ],
       nextCursor: null,

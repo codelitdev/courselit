@@ -60,7 +60,18 @@ describe.serial("activities", () => {
       { amountMinor: 5000, currency: "USD", status: "refunded" },
       { amountMinor: 3000, currency: "EUR", status: "succeeded" },
     ]);
+    // Customers are people with product access, free or paid, read from
+    // memberships: a paid purchase records no ENROLLED activity, and an
+    // enrolment activity alone isn't a customer.
     await recordActivity(runtime.db, { ...common, type: ActivityType.ENROLLED, entityId: world.noteA.publicId }, clock);
+    const lastWeek = new Date("2026-02-25T10:00:00.000Z");
+    const yesterday = new Date("2026-03-04T10:00:00.000Z");
+    const buyer = await insertCustomer(runtime, world, clock, "paid@example.com", "active", yesterday);
+    // The buyer's second product doesn't make them two customers.
+    await insertMembership(runtime, world, clock, buyer, "prd_second_product", "active", yesterday);
+    await insertCustomer(runtime, world, clock, "free@example.com", "active", yesterday);
+    await insertCustomer(runtime, world, clock, "abandoned@example.com", "pending", yesterday);
+    await insertCustomer(runtime, world, clock, "earlier@example.com", "expired", lastWeek);
     await recordActivity(runtime.db, { ...common, type: ActivityType.COMMUNITY_JOINED, entityId: "community-1" }, clock);
     await recordActivity(runtime.db, { ...common, type: ActivityType.NEWSLETTER_SUBSCRIBED, entityId: "contact-1" }, clock);
 
@@ -69,7 +80,8 @@ describe.serial("activities", () => {
     if (result.ok) {
       expect(result.value.sales.amountMinor).toBe(1250);
       expect(result.value.sales.points).toHaveLength(7);
-      expect(result.value.customers.count).toBe(1);
+      // Two this week against one the week before.
+      expect(result.value.customers).toEqual({ count: 2, growth: 100 });
       expect(result.value.communityMembers.count).toBe(1);
       expect(result.value.subscribers.count).toBe(1);
     }
@@ -80,10 +92,66 @@ describe.serial("activities", () => {
       headers: { cookie: world.owner.sessionCookie, "x-school-id": world.schoolA.publicId },
     });
     expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({ sales: { amountMinor: 1250 }, customers: { count: 1 } });
+    expect(response.body).toMatchObject({ sales: { amountMinor: 1250 }, customers: { count: 2 } });
     await runtime.close();
   });
 });
+
+/** A learner with a membership of the given state in noteA. */
+async function insertCustomer(
+  runtime: Awaited<ReturnType<typeof createPgliteRuntime>>,
+  world: Awaited<ReturnType<typeof seedWorld>>,
+  clock: ReturnType<typeof freezeRuntimeClock>,
+  email: string,
+  status: "active" | "pending" | "expired",
+  date: Date,
+) {
+  const userId = uuidv7(clock);
+  const accountId = uuidv7(clock);
+  await runtime.db.insert(schema.user).values({
+    id: userId,
+    email,
+    name: email,
+    emailVerified: true,
+    createdAt: date,
+    updatedAt: date,
+  });
+  await runtime.db.insert(schema.schoolAccounts).values({
+    id: accountId,
+    publicId: createPublicId("sca", clock),
+    schoolId: world.schoolA.id,
+    userId,
+    email,
+    displayName: email,
+    status: "active",
+    createdAt: date,
+    updatedAt: date,
+  });
+  await insertMembership(runtime, world, clock, accountId, world.noteA.publicId, status, date);
+  return accountId;
+}
+
+async function insertMembership(
+  runtime: Awaited<ReturnType<typeof createPgliteRuntime>>,
+  world: Awaited<ReturnType<typeof seedWorld>>,
+  clock: ReturnType<typeof freezeRuntimeClock>,
+  accountId: string,
+  productPublicId: string,
+  status: "active" | "pending" | "expired",
+  date: Date,
+) {
+  await runtime.db.insert(schema.learnerMemberships).values({
+    id: uuidv7(clock),
+    publicId: createPublicId("lrm", clock),
+    schoolId: world.schoolA.id,
+    schoolAccountId: accountId,
+    entityType: "product",
+    entityId: productPublicId,
+    status,
+    createdAt: date,
+    updatedAt: date,
+  });
+}
 
 /** One product checkout with the given payments, a day before the frozen clock. */
 async function insertPayments(

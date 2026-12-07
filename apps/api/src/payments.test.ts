@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "bun:test";
 import {
   paymentProviderFromSettings,
+  stripeCheckoutSessionParams,
   type PaymentCheckoutInput,
 } from "./payments.js";
 
@@ -226,5 +227,39 @@ describe("the provider a purchase was made with", () => {
     const dto = providerSettingsDto(settings);
     expect(dto.provider).toBeNull();
     expect(Object.keys(dto)).toEqual(["provider", "stripe", "razorpay"]);
+  });
+});
+
+describe("stripeCheckoutSessionParams", () => {
+  it("names the product and the school on the line item", () => {
+    const params = stripeCheckoutSessionParams({ ...checkoutInput, schoolName: " Casey Pottery " });
+    expect(params["line_items[0][price_data][product_data][name]"]).toBe("Test course");
+    expect(params["line_items[0][price_data][product_data][description]"]).toBe("Casey Pottery");
+  });
+
+  it("leaves the description out without a school name", () => {
+    for (const schoolName of [undefined, "", "   "]) {
+      const params = stripeCheckoutSessionParams({ ...checkoutInput, schoolName });
+      expect("line_items[0][price_data][product_data][description]" in params).toBe(false);
+    }
+  });
+
+  it("puts the checkout identifiers on the charge for one-time payments", () => {
+    const params = stripeCheckoutSessionParams(checkoutInput);
+    expect(params.mode).toBe("payment");
+    expect(params["payment_intent_data[metadata][courselit_checkout_id]"]).toBe("chk_test");
+    expect(params["metadata[courselit_checkout_id]"]).toBe("chk_test");
+  });
+
+  it("puts them on the subscription for recurring plans", () => {
+    const params = stripeCheckoutSessionParams({
+      ...checkoutInput,
+      paymentPlan: { ...checkoutInput.paymentPlan, kind: "installment", installmentCount: 3, billingInterval: "month" },
+    });
+    expect(params.mode).toBe("subscription");
+    expect(params["line_items[0][price_data][recurring][interval]"]).toBe("month");
+    expect(params["subscription_data[metadata][courselit_checkout_id]"]).toBe("chk_test");
+    expect(params["subscription_data[metadata][courselit_installment_count]"]).toBe(3);
+    expect("payment_intent_data[metadata][courselit_checkout_id]" in params).toBe(false);
   });
 });

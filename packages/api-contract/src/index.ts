@@ -111,6 +111,9 @@ export const productListItemSchema = productSchema.extend({
 export const publicProductListItemSchema = productSchema.extend({
   currency: z.string(),
   priceMinor: z.number().int().nonnegative().nullable(),
+  /** False when no plan can be bought (for example, only paid plans while the
+   * school takes no payments). The sales page then says "Not on sale yet". */
+  onSale: z.boolean(),
 });
 
 /**
@@ -262,9 +265,15 @@ export const productAnalyticsRangeSchema = z.enum([
   "lifetime",
 ]);
 export const activityRangeSchema = productAnalyticsRangeSchema;
+/**
+ * Percent change from the previous period of the same length. Null when the
+ * previous period had nothing to compare with but this one has something (a
+ * new figure, not "+100%"); 0 when both are empty.
+ */
+const analyticsGrowthSchema = z.number().nullable();
 const productAnalyticsMetricSchema = z.object({
   count: z.number().int().nonnegative(),
-  growth: z.number(),
+  growth: analyticsGrowthSchema,
 });
 export const productAnalyticsSchema = z.object({
   productId: z.string(),
@@ -272,7 +281,7 @@ export const productAnalyticsSchema = z.object({
   currency: z.string(),
   sales: z.object({
     amountMinor: z.number().int().nonnegative(),
-    growth: z.number(),
+    growth: analyticsGrowthSchema,
     points: z.array(
       z.object({
         date: z.string(),
@@ -349,14 +358,14 @@ export const listProductCustomersQuerySchema = z.object({
 });
 const activityMetricSchema = z.object({
   count: z.number().nonnegative(),
-  growth: z.number(),
+  growth: analyticsGrowthSchema,
 });
 export const schoolOverviewSchema = z.object({
   range: activityRangeSchema,
   currency: z.string(),
   sales: z.object({
     amountMinor: z.number().int().nonnegative(),
-    growth: z.number(),
+    growth: analyticsGrowthSchema,
     points: z.array(
       z.object({
         date: z.string(),
@@ -548,6 +557,11 @@ export const storefrontCheckoutSessionSchema = z.object({
 export const startCheckoutSessionBodySchema = z.object({
   returnUrl: z.string().url().optional(),
   joiningReason: z.string().max(2_000).optional(),
+  /** The learner ticked the optional "email me news and offers" box. Leaving
+   * it unticked never changes an existing subscription. */
+  marketingConsent: z.boolean().optional(),
+  /** The box's label as the learner saw it, kept in their consent history. */
+  consentWording: z.string().max(2_000).optional(),
 });
 
 export const entitlementSchema = z.object({
@@ -1652,6 +1666,17 @@ export const communityMembershipSchema = z.object({
   /** Admin member list only: the provider subscription and how it's paid. */
   subscriptionId: z.string().nullable().optional(),
   subscriptionMethod: z.string().nullable().optional(),
+  /**
+   * A join request that has already paid (the admin member list, and the
+   * learner's own pending request). Rejecting or withdrawing it refunds the
+   * payment.
+   */
+  paymentReceived: z.boolean().optional(),
+  /**
+   * Admin member list only: a join request on a paid plan whose payment never
+   * arrived. It can't be approved (`payment_not_received`) until it is paid.
+   */
+  awaitingPayment: z.boolean().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -1685,6 +1710,13 @@ export const learnerCommunityMembershipSchema = communitySchema.extend({
     .object({
       kind: z.enum(["subscription", "installment"]),
       planName: z.string(),
+      /** When the current paid period ends, if the provider has said. */
+      currentPeriodEnd: z.string().nullable(),
+      /**
+       * Set once the learner has left a subscription community: renewal is
+       * stopped and the membership ends at this time.
+       */
+      accessEndsAt: z.string().nullable(),
     })
     .nullable(),
   /** False for a member of the school's team, who stays in the community. */
@@ -1885,6 +1917,7 @@ export const notificationPreferenceTypeSchema = z.enum([
   "community_reply",
   "community_reply_liked",
   "community_membership_granted",
+  "community_membership_rejected",
 ]);
 export const notificationPreferenceSchema = z.object({
   type: notificationPreferenceTypeSchema,
@@ -2053,8 +2086,16 @@ export const updateCommunityMembershipBodySchema = z.object({
 });
 
 export const leaveCommunityBodySchema = z.object({}).default({});
+/**
+ * `left` is true when the membership ended now. Leaving a subscription keeps
+ * the membership until the paid period ends: `left` is then false and
+ * `accessEndsAt` says when it ends (null if the payment provider didn't say).
+ * Leaving while a join request is still waiting withdraws it; a request that
+ * already paid is refunded and its subscription cancelled first.
+ */
 export const leaveCommunityResponseSchema = z.object({
   left: z.boolean(),
+  accessEndsAt: z.string().nullable(),
 });
 
 export const previewGrantSchema = z.object({
@@ -3313,6 +3354,7 @@ export const contract = c.router({
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
+      409: platformErrorSchema,
     },
   },
   getSpace: {
@@ -3337,6 +3379,7 @@ export const contract = c.router({
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
+      409: platformErrorSchema,
     },
   },
   orderSpaces: {
@@ -6169,6 +6212,7 @@ export const contract = c.router({
       409: platformErrorSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
+      429: platformErrorSchema,
     },
   },
   checkSchoolSubdomain: {

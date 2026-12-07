@@ -11,7 +11,7 @@ Everything after naming your school is optional, and you can change any choice l
 ## Before you begin
 
 - Sign in to the admin dashboard. See [Sign in](/docs/getting-started/sign-in).
-- Decide what you want to offer first: a course, a community or a download. You can add the others later.
+- Decide what you want to offer first: a course, a community, a download, or a free download that people get by entering their email. You can add the others later.
 
 ## Walk through the wizard
 
@@ -23,6 +23,8 @@ Everything after naming your school is optional, and you can change any choice l
 
 On your first run, the wizard asks "First, what should we call you?" Enter **Your name**, the name your learners know you by. It appears on your emails, your community posts and the certificates you issue. This step is skipped when you create a second school.
 
+The same step has three optional questions: **What do you teach?**, **What will you sell?** (courses, a community, downloads, or coaching and 1:1 sessions) and **How big is your audience today?** Skip them or answer any of them. The wizard uses your answers to suggest a first offer, and the Onboarding checklist uses them to order its tasks and word them for what you sell.
+
 </Step>
 
 <Step>
@@ -33,7 +35,7 @@ Fill in:
 
 - **School name**, for example "Inkwell Studio".
 - **Site address**, which is suggested from your name and checked for availability. It must be 3 to 63 characters, using lowercase letters, numbers and single hyphens. If it is taken, the wizard suggests alternatives. Reserved addresses such as `www`, `app`, `api`, `admin`, `login`, `billing`, `support` and `docs` can't be used and show as taken.
-- **Currency**, which sets the prices learners see. The choices are USD, EUR, GBP, INR, AUD and CAD.
+- **Currency**, which sets the prices learners see. You can pick any currency that **Settings** › **Payments** offers; type a code or a name, such as `JPY` or "rupee", to find it. It starts as your browser region's currency.
 - **Language**, for your site and learner emails. The choices are English, Español, Français, Deutsch, Português (Brasil) and Italiano. It starts as your browser's language when it's one of these. You can change it later; see [Site language](/docs/website/site-language).
 
 When you continue, CourseLit creates your school. It sets up your website, with a homepage and drafts of your Terms and Privacy pages, and your community (ready for when you switch it on). If a part fails, you can retry it.
@@ -44,7 +46,9 @@ When you continue, CourseLit creates your school. It sets up your website, with 
 
 ### Choose your first offer
 
-Pick **A community**, **A course** or **A download**, or select **I'll decide later** to skip ahead.
+Pick **A community**, **A course**, **A download** or **Free download for emails**, or select **I'll decide later** to skip ahead. If you answered the questions on the first step, the offer that suits your answers comes first, marked **Suggested for you**.
+
+CourseLit has no separate coaching product. If you coach, the wizard suggests a paid course: add a **Live session** block to a lesson for each call, and learners see the meeting link once they have paid.
 
 </Step>
 
@@ -58,7 +62,8 @@ The form depends on your choice.
 | --- | --- |
 | A course | **Course title**, **Short description**, an optional **Cover image**, a **First lesson** (a title and either text or a video) and a **Price**. |
 | A community | **Community name**, **Description**, **Who can join** (**Anyone, instantly** or **By request**, with a **Question for applicants**), a **Price** and a **Welcome message** for new members. |
-| A download | **Title**, **Description**, **Files** and a **Price**. A free download works as a lead magnet. |
+| A download | **Title**, **Description**, **Files** and a **Price**. A free download asks learners to sign in to get it. |
+| Free download for emails | **Title**, **Description** and **Files**. It is always free: visitors enter their email to get it, join your contacts and receive an email with the download. That email is part of the download, so it is sent during your trial too. |
 
 Choose **Free** to publish the offer when your school goes live. If you choose **Paid**, the wizard does not take the price: it stays hidden from your site until you connect payments and add a payment plan from your dashboard.
 
@@ -70,7 +75,7 @@ If you prefer to build in a chat with an AI assistant, this step also offers a w
 
 ### Make your site yours
 
-Add an optional **Logo**, pick a **Theme**, and write a **Tagline** shown under your school's name on the homepage. You can fine-tune colours and fonts later in the page editor.
+Add an optional **Logo**, pick a **Theme**, and write a **Tagline**. The tagline is your homepage's headline and the description search engines show; without one, the headline is your school's name. You can fine-tune colours and fonts later in the page editor.
 
 The wizard doesn't set up marketing email. When you first open **Marketing**, it asks for your mailing address; see [Marketing settings](/docs/marketing/marketing-settings).
 

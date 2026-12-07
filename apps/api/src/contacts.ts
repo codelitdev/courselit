@@ -344,6 +344,37 @@ function toContactDto(
 }
 
 /**
+ * A signed-in learner ticked the optional marketing box at checkout. Signing
+ * in already proved they own the address, so, like the email updates switch
+ * on their profile, no double opt-in confirmation is sent: the contact is
+ * subscribed with the consent they gave (source, wording, IP, browser). The
+ * change is queued so the mailing service never slows down or blocks a
+ * purchase. An unticked box is not a choice and changes nothing, so it never
+ * unsubscribes someone who opted in before.
+ */
+export async function recordCheckoutMarketingConsent(
+  db: AppDb,
+  input: {
+    schoolId: string;
+    schoolAccountId: string;
+    marketingConsent?: boolean;
+    consent: MarketingConsent;
+    clock: Clock;
+  },
+): Promise<{ queued: boolean }> {
+  if (input.marketingConsent !== true) return { queued: false };
+  await queueSendLitContactSync(db, {
+    schoolId: input.schoolId,
+    schoolAccountId: input.schoolAccountId,
+    subscribed: true,
+    consent: input.consent,
+    reason: "checkout.marketing_consent",
+    clock: input.clock,
+  });
+  return { queued: true };
+}
+
+/**
  * Public newsletter signup. Finds or creates canonical user identity and
  * school account (with learnerRegisteredAt = null) and activates the contact.
  * Without double opt-in it enqueues sync with ensureSubscribed = true and

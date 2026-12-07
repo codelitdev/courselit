@@ -9,6 +9,7 @@ import { createLearnerNotification } from "./notifications.js";
 import { createLearnerSpacePost, followSpace } from "./spaces.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import type { SendSchoolEmailPayload } from "./school-emails.js";
+import { addLiveDownloadFile } from "./test-download-files.js";
 import { seedWorld } from "./seed.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
 
@@ -53,6 +54,7 @@ async function setUp() {
     headers: adminHeaders,
     body: { name: "Free", kind: "free", amountMinor: 0 },
   });
+  await addLiveDownloadFile(runtime.db, clock, productId);
   await dispatch(runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,
@@ -162,7 +164,9 @@ describe("school emails", () => {
         ),
       );
     expect(membership?.status).toBe("active");
-    const emails = await queuedEmails(runtime);
+    const emails = (await queuedEmails(runtime)).filter(
+      (email) => email.to === "visitor@example.com",
+    );
     expect(emails).toEqual([
       expect.objectContaining({
         to: "visitor@example.com",
@@ -174,11 +178,13 @@ describe("school emails", () => {
     // The platform sender delivers it, never the school's mailing team, so no
     // school quota can block it (docs/wip/plan-limits.md, section 6).
     const sent: Array<Record<string, unknown>> = [];
-    await processNextSystemEmailJob(runtime.db, clock, runtime.logger, async (message) => {
-      sent.push(message as Record<string, unknown>);
-      return "console";
-    });
-    expect(sent).toEqual([
+    for (let job = 0; job < 5; job += 1) {
+      await processNextSystemEmailJob(runtime.db, clock, runtime.logger, async (message) => {
+        sent.push(message as Record<string, unknown>);
+        return "console";
+      });
+    }
+    expect(sent.filter((message) => message.to === "visitor@example.com")).toEqual([
       expect.objectContaining({
         to: "visitor@example.com",
         subject: "Thank you for signing up for Starter kit | School A",
@@ -186,6 +192,95 @@ describe("school emails", () => {
         fromName: "School A",
       }),
     ]);
+    await runtime.close();
+  });
+
+  it("alerts the team about new lead-magnet signups, once per person", async () => {
+    const { runtime, adminHeaders, productId, world } = await setUp();
+    await dispatch(runtime, {
+      method: "PATCH",
+      path: `/v1/products/${productId}`,
+      headers: adminHeaders,
+      body: { leadMagnet: true },
+    });
+    const signUp = (email: string) =>
+      dispatch(runtime, {
+        method: "POST",
+        path: `/v1/public/${world.schoolA.publicId}/lead-magnets`,
+        headers: {},
+        body: { productId, email },
+      });
+    const ownerAlerts = async (type: string) =>
+      runtime.db
+        .select({
+          title: schema.notifications.title,
+          body: schema.notifications.body,
+          href: schema.notifications.href,
+        })
+        .from(schema.notifications)
+        .innerJoin(
+          schema.schoolAccounts,
+          eq(schema.schoolAccounts.id, schema.notifications.schoolAccountId),
+        )
+        .where(
+          and(
+            eq(schema.schoolAccounts.email, world.owner.email),
+            eq(schema.notifications.type, type),
+          ),
+        );
+    const ownerEmails = async (subject: string) =>
+      (await queuedEmails(runtime)).filter(
+        (email) => email.to === world.owner.email && email.subject === subject,
+      );
+
+    // The school's first learner is celebrated.
+    expect((await signUp("first@example.com")).status).toBe(200);
+    expect(await ownerAlerts("first_learner")).toEqual([
+      {
+        title: "Your first learner: Starter kit",
+        body: expect.stringContaining(
+          "Congratulations on your first learner! first enrolled in Starter kit (Free).",
+        ),
+        href: `/products/${productId}/customers`,
+      },
+    ]);
+    expect(await ownerAlerts("new_enrolment")).toHaveLength(0);
+    expect(
+      await ownerEmails("Your first learner: Starter kit | School A"),
+    ).toHaveLength(1);
+
+    // Anyone after them is a new enrolment.
+    expect((await signUp("second@example.com")).status).toBe(200);
+    expect(await ownerAlerts("first_learner")).toHaveLength(1);
+    expect(await ownerAlerts("new_enrolment")).toEqual([
+      {
+        title: "New enrolment: Starter kit",
+        body: "second enrolled in Starter kit for free.",
+        href: `/products/${productId}/customers`,
+      },
+    ]);
+    expect(await ownerEmails("New enrolment: Starter kit | School A")).toHaveLength(1);
+
+    // Signing up again for something they already have alerts nobody.
+    expect((await signUp("second@example.com")).status).toBe(200);
+    expect(await ownerAlerts("new_enrolment")).toHaveLength(1);
+    expect(await ownerEmails("New enrolment: Starter kit | School A")).toHaveLength(1);
+
+    // With the preference off, the owner hears nothing.
+    const off = await dispatch(runtime, {
+      method: "PATCH",
+      path: "/v1/notification-preferences/new_enrolment",
+      headers: adminHeaders,
+      body: { appEnabled: false, emailEnabled: false },
+    });
+    expect(off.status).toBe(200);
+    expect((await signUp("third@example.com")).status).toBe(200);
+    expect(await ownerAlerts("new_enrolment")).toHaveLength(1);
+    expect(await ownerEmails("New enrolment: Starter kit | School A")).toHaveLength(1);
+    // The visitor still gets their download.
+    expect(
+      (await queuedEmails(runtime)).filter((email) => email.to === "third@example.com"),
+    ).toHaveLength(1);
     await runtime.close();
   });
 

@@ -28,7 +28,7 @@ The status tells you whether the learner currently has access. Only an **Active*
 | A subscription ends, or a payment is refunded in full or disputed | Expired |
 | You use **Remove access** on a product customer | Expired |
 | You remove a community member | Rejected |
-| A learner leaves your community | Access ends right away and any billing is cancelled |
+| A learner leaves your community | Expired right away, except a subscription: it stops renewing and the membership stays Active until the paid period ends |
 
 A partial refund does not change access. The learner stays active and the purchase shows as **Partly refunded** in their purchase history.
 

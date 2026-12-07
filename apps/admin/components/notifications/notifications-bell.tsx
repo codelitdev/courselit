@@ -2,8 +2,13 @@
 
 import { Bell, Check, Inbox } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CourseLitInlineLoading } from "@/components/loading";
+import {
+  backoffDelay,
+  createSingleFlight,
+  shouldRefreshOnFocus,
+} from "@/lib/notification-sync";
 
 type Notification = {
   id: string;
@@ -31,11 +36,14 @@ export function NotificationsBell() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const schoolIdRef = useRef<string | null>(null);
+  const lastLoadedAt = useRef(0);
+
+  const fetchNotifications = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      let currentSchoolId = schoolId;
+      let currentSchoolId = schoolIdRef.current;
       if (!currentSchoolId) {
         const schoolsResponse = await fetch("/api/v1/schools", {
           cache: "no-store",
@@ -49,6 +57,7 @@ export function NotificationsBell() {
           schoolsBody.items?.find((school) => school.selected)?.id ??
           schoolsBody.items?.[0]?.id ??
           null;
+        schoolIdRef.current = currentSchoolId;
         setSchoolId(currentSchoolId);
       }
       if (!currentSchoolId) return;
@@ -69,26 +78,44 @@ export function NotificationsBell() {
         caught instanceof Error ? caught.message : "Unable to load notifications.",
       );
     } finally {
+      lastLoadedAt.current = Date.now();
       setLoading(false);
     }
-  }, [schoolId]);
+  }, []);
+  // Mount, focus, the dropdown and stream recovery can all ask at once; they
+  // share a single request.
+  const load = useMemo(() => createSingleFlight(fetchNotifications), [fetchNotifications]);
 
   useEffect(() => {
     void load();
-    const refresh = () => void load();
-    const timer = window.setInterval(refresh, 30_000);
-    window.addEventListener("focus", refresh);
+    const refreshIfStale = () => {
+      if (
+        shouldRefreshOnFocus({
+          visible: document.visibilityState === "visible",
+          lastLoadedAt: lastLoadedAt.current,
+          now: Date.now(),
+        })
+      ) {
+        void load();
+      }
+    };
+    window.addEventListener("focus", refreshIfStale);
+    document.addEventListener("visibilitychange", refreshIfStale);
     return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", refreshIfStale);
+      document.removeEventListener("visibilitychange", refreshIfStale);
     };
   }, [load]);
 
+  // The stream pushes new notifications. When it fails, it is closed and
+  // reopened after a backoff with jitter, with one catch-up fetch before each
+  // attempt, so a broken stream polls slowly instead of in bursts. A hidden
+  // tab drops the stream and every timer until it is shown again.
   useEffect(() => {
     if (!schoolId) return;
-    const stream = new EventSource(
-      `/api/v1/notifications/stream?schoolId=${encodeURIComponent(schoolId)}`,
-    );
+    let stream: EventSource | null = null;
+    let retryTimer: number | undefined;
+    let attempt = 0;
     const onNotification = (event: Event) => {
       try {
         const notification = JSON.parse(
@@ -99,15 +126,50 @@ export function NotificationsBell() {
           ...current.filter((item) => item.id !== notification.id),
         ]);
       } catch {
-        // Polling remains the recovery path if an event is malformed.
+        // The catch-up fetch remains the recovery path if an event is malformed.
       }
     };
-    stream.addEventListener("notification", onNotification);
-    return () => {
+    const disconnect = () => {
+      window.clearTimeout(retryTimer);
+      retryTimer = undefined;
+      if (!stream) return;
       stream.removeEventListener("notification", onNotification);
       stream.close();
+      stream = null;
     };
-  }, [schoolId]);
+    const connect = () => {
+      if (stream || document.visibilityState !== "visible") return;
+      const next = new EventSource(
+        `/api/v1/notifications/stream?schoolId=${encodeURIComponent(schoolId)}`,
+      );
+      stream = next;
+      next.addEventListener("notification", onNotification);
+      next.onopen = () => {
+        attempt = 0;
+      };
+      next.onerror = () => {
+        // Take over from the browser's own fixed-interval retries.
+        disconnect();
+        attempt += 1;
+        retryTimer = window.setTimeout(() => {
+          retryTimer = undefined;
+          if (document.visibilityState !== "visible") return;
+          void load();
+          connect();
+        }, backoffDelay(attempt));
+      };
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") connect();
+      else disconnect();
+    };
+    connect();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      disconnect();
+    };
+  }, [load, schoolId]);
 
   async function markRead(item: Notification) {
     if (!schoolId || item.readAt) return;

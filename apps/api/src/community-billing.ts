@@ -1,5 +1,11 @@
-import { createPlatformError, type PlatformError } from "@codelitdev/platform";
-import { and, eq, inArray } from "drizzle-orm";
+import {
+  type Clock,
+  createPlatformError,
+  type PlatformError,
+  serializeDate,
+  uuidv7,
+} from "@codelitdev/platform";
+import { and, eq, gt, inArray, ne, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { getPaymentProvider, type PaymentProvider } from "./payments.js";
 import type { AppDb } from "./types.js";
@@ -78,9 +84,106 @@ export async function cancelCommunitySubscriptionsAtProvider(
   return { ok: true, value: undefined };
 }
 
+/**
+ * Stops renewing the learner's community subscriptions at the provider but
+ * keeps them running until the period already paid for ends (Stripe
+ * `cancel_at_period_end`, Razorpay cancel at cycle end). The provider's
+ * end-of-subscription webhook then ends the membership. Returns when access
+ * ends, as far as the provider or the last renewal says; null if neither
+ * knows. A failure aborts the caller, so nothing is recorded as cancelled
+ * that the provider will still renew.
+ */
+export async function scheduleCommunitySubscriptionsCancellation(
+  db: AppDb,
+  schoolId: string,
+  subscriptions: ActiveCommunitySubscription[],
+  clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
+): Promise<Result<{ accessEndsAt: Date | null }>> {
+  const providerUnavailable = {
+    ok: false as const,
+    error: createPlatformError("conflict", {
+      safeDetails: { reason: "provider_unavailable" },
+    }),
+  };
+  const paymentProvider = await getPaymentProvider(
+    db,
+    schoolId,
+    paymentProviderOverride,
+  );
+  if (!paymentProvider?.cancelSubscription) return providerUnavailable;
+  let accessEndsAt: Date | null = null;
+  for (const subscription of subscriptions) {
+    let endsAt: Date | null = null;
+    try {
+      const result = await paymentProvider.cancelSubscription(
+        subscription.providerSubscriptionId,
+        { atPeriodEnd: true },
+      );
+      endsAt = result?.endsAt ?? null;
+    } catch {
+      return providerUnavailable;
+    }
+    const cancelAt = endsAt ?? subscription.currentPeriodEnd;
+    const now = clock.now();
+    await db
+      .update(schema.communitySubscriptions)
+      .set({
+        cancelAt,
+        currentPeriodEnd: subscription.currentPeriodEnd ?? endsAt,
+        updatedAt: now,
+      })
+      .where(eq(schema.communitySubscriptions.id, subscription.id));
+    if (cancelAt && (!accessEndsAt || cancelAt > accessEndsAt)) accessEndsAt = cancelAt;
+  }
+  return { ok: true, value: { accessEndsAt } };
+}
+
+/**
+ * The plan kind behind each community subscription, keyed by subscription id.
+ * Only subscription plans end at the close of the paid period when the
+ * learner leaves; installment plans stop at once.
+ */
+export async function communitySubscriptionPlanKinds(
+  db: AppDb,
+  subscriptions: ActiveCommunitySubscription[],
+): Promise<Map<string, string>> {
+  const kinds = new Map<string, string>();
+  if (subscriptions.length === 0) return kinds;
+  const rows = await db
+    .select({
+      checkoutId: schema.communityCheckoutAttempts.id,
+      kind: schema.storefrontPlans.kind,
+    })
+    .from(schema.communityCheckoutAttempts)
+    .innerJoin(
+      schema.storefrontPlans,
+      eq(schema.storefrontPlans.id, schema.communityCheckoutAttempts.planId),
+    )
+    .where(
+      inArray(
+        schema.communityCheckoutAttempts.id,
+        subscriptions.map((subscription) => subscription.checkoutId),
+      ),
+    );
+  const byCheckout = new Map(rows.map((row) => [row.checkoutId, row.kind]));
+  for (const subscription of subscriptions) {
+    const kind = byCheckout.get(subscription.checkoutId);
+    if (kind) kinds.set(subscription.id, kind);
+  }
+  return kinds;
+}
+
 export type LearnerCommunityBilling = {
   kind: "subscription" | "installment";
   planName: string;
+  /** When the current paid period ends, if the provider has said. */
+  currentPeriodEnd: string | null;
+  /**
+   * Set once the learner has left a subscription community: renewal is
+   * stopped and the membership ends at this time.
+   */
+  accessEndsAt: string | null;
 };
 
 /**
@@ -98,6 +201,8 @@ export async function learnerCommunityBillingMap(
       communityId: schema.communityCheckoutAttempts.communityId,
       planKind: schema.storefrontPlans.kind,
       planName: schema.storefrontPlans.name,
+      currentPeriodEnd: schema.communitySubscriptions.currentPeriodEnd,
+      cancelAt: schema.communitySubscriptions.cancelAt,
     })
     .from(schema.communitySubscriptions)
     .innerJoin(
@@ -117,9 +222,13 @@ export async function learnerCommunityBillingMap(
       ),
     );
   for (const row of rows) {
+    const kind = row.planKind === "installment" ? "installment" : "subscription";
     billing.set(row.communityId, {
-      kind: row.planKind === "installment" ? "installment" : "subscription",
+      kind,
       planName: row.planName,
+      currentPeriodEnd: row.currentPeriodEnd ? serializeDate(row.currentPeriodEnd) : null,
+      accessEndsAt:
+        kind === "subscription" && row.cancelAt ? serializeDate(row.cancelAt) : null,
     });
   }
   return billing;
@@ -141,4 +250,182 @@ export async function markCommunitySubscriptionsCancelled(
         subscriptions.map((subscription) => subscription.id),
       ),
     );
+}
+
+export type RefundableCommunityPayment = {
+  payment: typeof schema.communityPayments.$inferSelect;
+  checkout: typeof schema.communityCheckoutAttempts.$inferSelect;
+};
+
+/**
+ * The money community memberships have paid that hasn't been given back:
+ * succeeded provider payments (free joins record a zero payment) with
+ * something left to refund.
+ */
+export async function refundableCommunityPayments(
+  db: AppDb,
+  input: { schoolId: string; membershipIds: string[] },
+): Promise<RefundableCommunityPayment[]> {
+  if (input.membershipIds.length === 0) return [];
+  const rows = await db
+    .select({
+      payment: schema.communityPayments,
+      checkout: schema.communityCheckoutAttempts,
+    })
+    .from(schema.communityPayments)
+    .innerJoin(
+      schema.communityCheckoutAttempts,
+      eq(schema.communityCheckoutAttempts.id, schema.communityPayments.checkoutId),
+    )
+    .where(
+      and(
+        eq(schema.communityCheckoutAttempts.schoolId, input.schoolId),
+        inArray(schema.communityPayments.membershipId, input.membershipIds),
+        eq(schema.communityPayments.status, "succeeded"),
+        ne(schema.communityCheckoutAttempts.provider, "free"),
+        gt(schema.communityPayments.amountMinor, 0),
+      ),
+    );
+  return rows.filter(
+    (row) => row.payment.amountMinor > row.payment.refundedAmountMinor,
+  );
+}
+
+/**
+ * Gives back what a paid join request paid when staff reject it, through the
+ * school's own payment provider. Each payment is recorded as refunded as soon
+ * as the provider accepts it, so a retry after a failure never refunds twice,
+ * and the provider's later refund webhook finds it already handled. A failure
+ * aborts the caller, so a request is never rejected while the money is kept.
+ */
+export async function refundCommunityPaymentsAtProvider(
+  db: AppDb,
+  input: { schoolId: string; actorId: string; requestId: string },
+  payments: RefundableCommunityPayment[],
+  clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
+): Promise<Result<void>> {
+  if (payments.length === 0) return { ok: true, value: undefined };
+  const refundFailed: Result<void> = {
+    ok: false,
+    error: createPlatformError("conflict", {
+      safeDetails: { reason: "refund_failed" },
+    }),
+  };
+  const paymentProvider = await getPaymentProvider(
+    db,
+    input.schoolId,
+    paymentProviderOverride,
+  );
+  if (!paymentProvider?.refundPayment) return refundFailed;
+  for (const { payment, checkout } of payments) {
+    if (checkout.provider !== paymentProvider.name) return refundFailed;
+    try {
+      await paymentProvider.refundPayment({
+        providerPaymentId: payment.providerPaymentId,
+        amountMinor: payment.amountMinor - payment.refundedAmountMinor,
+        currency: payment.currency,
+        idempotencyKey: `courselit-refund-${payment.publicId}`,
+      });
+    } catch {
+      return refundFailed;
+    }
+    const now = clock.now();
+    await db.transaction(async (tx) => {
+      await tx
+        .update(schema.communityPayments)
+        .set({
+          status: "refunded",
+          refundedAmountMinor: payment.amountMinor,
+          updatedAt: now,
+        })
+        .where(eq(schema.communityPayments.id, payment.id));
+      await tx
+        .update(schema.communityInvoices)
+        .set({ status: "refunded", updatedAt: now })
+        .where(eq(schema.communityInvoices.paymentId, payment.id));
+      await tx
+        .update(schema.communityCheckoutAttempts)
+        .set({ status: "refunded", updatedAt: now })
+        .where(eq(schema.communityCheckoutAttempts.id, checkout.id));
+      await tx.insert(schema.auditEvents).values({
+        id: uuidv7(clock),
+        schoolId: input.schoolId,
+        actorId: input.actorId,
+        action: "community_payment.refunded",
+        resourceType: "community_payment",
+        resourceId: payment.publicId,
+        requestId: input.requestId,
+        createdAt: now,
+      });
+    });
+  }
+  return { ok: true, value: undefined };
+}
+
+/**
+ * Subscriptions still billing (active or past due) behind one community
+ * membership, whether the membership was linked by a payment or by the
+ * checkout that started it.
+ */
+export async function liveCommunityMembershipSubscriptions(
+  db: AppDb,
+  input: { schoolId: string; membershipId: string },
+): Promise<ActiveCommunitySubscription[]> {
+  const rows = await db
+    .select({ subscription: schema.communitySubscriptions })
+    .from(schema.communitySubscriptions)
+    .innerJoin(
+      schema.communityCheckoutAttempts,
+      eq(schema.communityCheckoutAttempts.id, schema.communitySubscriptions.checkoutId),
+    )
+    .where(
+      and(
+        eq(schema.communityCheckoutAttempts.schoolId, input.schoolId),
+        or(
+          eq(schema.communitySubscriptions.membershipId, input.membershipId),
+          eq(schema.communityCheckoutAttempts.membershipId, input.membershipId),
+        ),
+        inArray(schema.communitySubscriptions.status, ["active", "past_due"]),
+      ),
+    );
+  return rows.map((row) => row.subscription);
+}
+
+/**
+ * Gives back everything a community membership has paid and stops its
+ * billing: a paid join request the learner withdraws, or a payment that
+ * arrives after staff already turned the request away. Refunds go first,
+ * then the subscription is cancelled at once (not at period end). Both steps
+ * are safe to retry: a refunded payment is never refunded again, and a
+ * cancelled subscription is no longer live.
+ */
+export async function refundAndStopCommunityMembershipBilling(
+  db: AppDb,
+  input: { schoolId: string; membershipId: string; actorId: string; requestId: string },
+  clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
+): Promise<Result<{ refunded: boolean }>> {
+  const payments = await refundableCommunityPayments(db, {
+    schoolId: input.schoolId,
+    membershipIds: [input.membershipId],
+  });
+  const refunded = await refundCommunityPaymentsAtProvider(
+    db,
+    input,
+    payments,
+    clock,
+    paymentProviderOverride,
+  );
+  if (!refunded.ok) return refunded;
+  const subscriptions = await liveCommunityMembershipSubscriptions(db, input);
+  const cancelled = await cancelCommunitySubscriptionsAtProvider(
+    db,
+    input.schoolId,
+    subscriptions,
+    paymentProviderOverride,
+  );
+  if (!cancelled.ok) return cancelled;
+  await markCommunitySubscriptionsCancelled(db, subscriptions, clock.now());
+  return { ok: true, value: { refunded: payments.length > 0 } };
 }
