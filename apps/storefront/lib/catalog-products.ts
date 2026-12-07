@@ -18,6 +18,7 @@ export function catalogProducts(items: ListedProduct[]): PublicCatalogProduct[] 
             featuredImage: item.featuredImage ?? null,
             currency: item.currency,
             priceMinor: item.priceMinor,
+            ...(item.onSale === false ? { onSale: false } : {}),
           },
         ]
       : [],

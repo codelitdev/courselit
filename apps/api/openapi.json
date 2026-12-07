@@ -26214,6 +26214,9 @@
                             "type": "integer",
                             "minimum": 0,
                             "nullable": true
+                          },
+                          "onSale": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -26234,7 +26237,8 @@
                           "createdAt",
                           "updatedAt",
                           "currency",
-                          "priceMinor"
+                          "priceMinor",
+                          "onSale"
                         ]
                       }
                     },

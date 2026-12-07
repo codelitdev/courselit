@@ -18,6 +18,8 @@ export type PublicCatalogProduct = {
   featuredImage: MediaRef | null;
   currency: string;
   priceMinor: number | null;
+  /** Unset in older API responses; treated as on sale. */
+  onSale?: boolean;
 };
 
 /**
@@ -81,6 +83,7 @@ export function PublicProductsCatalog({
                 title={product.title}
                 image={product.featuredImage}
                 priceMinor={product.priceMinor}
+                onSale={product.onSale}
                 currency={product.currency}
                 meta={product.kind === "course" ? t("course") : t("digitalDownload")}
               />

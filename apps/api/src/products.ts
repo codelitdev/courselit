@@ -34,12 +34,13 @@ import {
 import { removeSchoolTeamMember } from "./team.js";
 import type { CourseLitPermission } from "./permissions.js";
 import { resourceSlugTaken } from "./resource-slugs.js";
-import { amountMinorForPlan, validatePlan } from "./storefront.js";
+import { validatePlan } from "./storefront.js";
 import {
   paymentProviderRequiredToGoLive,
   schoolAcceptsPayments,
 } from "./payment-readiness.js";
 import type { PaymentProvider } from "./payments.js";
+import { catalogPrices } from "./catalog-prices.js";
 import { enableProductDiscussionSpace } from "./spaces.js";
 import { queuePlanIncludedProductsSync } from "./plan-included-products.js";
 import type { AppDb } from "./types.js";
@@ -74,6 +75,8 @@ export type ProductListItemDto = ProductDto & {
 export type PublicProductListItemDto = ProductDto & {
   currency: string;
   priceMinor: number | null;
+  /** False when no plan can be bought, so the card mustn't show a price. */
+  onSale: boolean;
 };
 
 type Ctx = PlatformRequestContext<string, string, CourseLitPermission>;
@@ -147,6 +150,7 @@ export async function listProducts(
     limit: number;
     kind?: "course" | "download";
   } = { limit: 25 },
+  paymentProviderOverride?: PaymentProvider,
 ): Promise<
   | { ok: true; value: ProductListItemDto[]; nextCursor: string | null }
   | { ok: false; error: PlatformError }
@@ -276,6 +280,7 @@ export async function listPublicProducts(
     limit: number;
     kind?: "course" | "download";
   } = { limit: 25 },
+  paymentProviderOverride?: PaymentProvider,
 ): Promise<
   | { ok: true; value: PublicProductListItemDto[]; nextCursor: string | null }
   | { ok: false; error: PlatformError }
@@ -337,13 +342,12 @@ export async function listPublicProducts(
             asc(schema.storefrontPlans.createdAt),
           );
   const currency = normalizeCurrency(school.currency);
-  // The price shown is what checkout charges for the plan shown first.
-  const priceByProduct = new Map<string, number>();
-  for (const plan of planRows) {
-    if (!priceByProduct.has(plan.entityId)) {
-      priceByProduct.set(plan.entityId, amountMinorForPlan(plan, currency));
-    }
-  }
+  const priceByProduct = catalogPrices(
+    planRows,
+    planRows.length > 0 &&
+      (await schoolAcceptsPayments(db, school.schoolId, paymentProviderOverride)),
+    currency,
+  );
 
   return {
     ok: true,
@@ -352,6 +356,7 @@ export async function listPublicProducts(
         ...(await toDto(db, row, school.publicId)),
         currency,
         priceMinor: priceByProduct.get(row.publicId) ?? null,
+        onSale: priceByProduct.has(row.publicId),
       })),
     ),
     nextCursor:

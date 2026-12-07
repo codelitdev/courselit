@@ -86,6 +86,8 @@ export type CourseLitHomeOffer = {
   featuredImage: MediaRef | null;
   /** Null means free access. */
   priceMinor: number | null;
+  /** False when no plan can be bought yet; unset means on sale. */
+  onSale?: boolean;
   currency: string;
   membersCount?: number;
 };

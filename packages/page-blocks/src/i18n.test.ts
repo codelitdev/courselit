@@ -91,6 +91,9 @@ describe("block wording in the school's language", () => {
       "Téléchargement numérique",
     );
     expect(offerPriceLabel(offer({}), fr)).toBe("Gratuit");
+    expect(
+      offerPriceLabel(offer({ priceMinor: 2000, currency: "EUR", onSale: false }), fr),
+    ).toBe("Pas encore en vente");
     expect(homeCtaLabel(offer({ kind: "community" }), fr)).toBe(
       "Rejoindre la communauté",
     );
@@ -102,6 +105,13 @@ describe("block wording in the school's language", () => {
       "$20.00",
     );
     expect(homeCtaLabel(offer({ kind: "download" }))).toBe("Get the download");
+    // No plan can be bought (e.g. paid only, no payment provider): no price.
+    expect(offerPriceLabel(offer({ priceMinor: 2000, onSale: false }))).toBe(
+      "Not on sale yet",
+    );
+    expect(
+      offerPriceLabel(offer({ priceMinor: 2000, currency: "USD", onSale: true })),
+    ).toBe("$20.00");
     expect(
       planPrice(
         plan({

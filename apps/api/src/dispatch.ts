@@ -1036,7 +1036,12 @@ export async function dispatch(
           if (!parsed.success) {
             return errorResponse(createPlatformError("validation_failed"));
           }
-          const result = await listPublicProducts(deps.db, publicSchool, parsed.data);
+          const result = await listPublicProducts(
+            deps.db,
+            publicSchool,
+            parsed.data,
+            deps.paymentProvider,
+          );
           if (!result.ok) return errorResponse(result.error);
           return ok({ items: result.value, nextCursor: result.nextCursor });
         }

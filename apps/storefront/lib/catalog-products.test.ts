@@ -21,6 +21,12 @@ describe("catalogProducts", () => {
     ]);
   });
 
+  it("keeps a product that is not on sale marked as such", () => {
+    const [product] = catalogProducts([{ ...course, priceMinor: null, onSale: false }]);
+    expect(product?.onSale).toBe(false);
+    expect(catalogProducts([{ ...course, onSale: true }])[0]).toEqual(course);
+  });
+
   it("leaves out items without a title or a kind", () => {
     expect(
       catalogProducts([

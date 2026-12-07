@@ -111,6 +111,9 @@ export const productListItemSchema = productSchema.extend({
 export const publicProductListItemSchema = productSchema.extend({
   currency: z.string(),
   priceMinor: z.number().int().nonnegative().nullable(),
+  /** False when no plan can be bought (for example, only paid plans while the
+   * school takes no payments). The sales page then says "Not on sale yet". */
+  onSale: z.boolean(),
 });
 
 /**

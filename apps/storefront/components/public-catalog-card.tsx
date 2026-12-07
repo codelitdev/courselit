@@ -18,15 +18,24 @@ import {
 
 type CatalogImage = MediaRef | null;
 
-/** A catalog price; no price at all means free access. */
+/** A catalog price; no price at all means free access. A product with no plan
+ * a visitor can buy says so instead, as its sales page does. */
 export function formatCatalogPrice(
   priceMinor: number | null,
   currency: string,
-  { text = ENGLISH_PRICE_TEXT, freeAccess = "Free access" }: {
+  {
+    text = ENGLISH_PRICE_TEXT,
+    freeAccess = "Free access",
+    onSale = true,
+    notOnSale = "Not on sale yet",
+  }: {
     text?: PriceText;
     freeAccess?: string;
+    onSale?: boolean;
+    notOnSale?: string;
   } = {},
 ): string {
+  if (!onSale) return notOnSale;
   if (priceMinor === null) return freeAccess;
   return formatPrice(priceMinor, currency, { text });
 }
@@ -36,6 +45,7 @@ export function PublicCatalogCard({
   title,
   image,
   priceMinor,
+  onSale = true,
   currency,
   meta,
 }: {
@@ -43,6 +53,8 @@ export function PublicCatalogCard({
   title: string;
   image: CatalogImage;
   priceMinor: number | null;
+  /** False when nothing can be bought; leave unset for offers that don't say. */
+  onSale?: boolean;
   currency: string;
   meta: ReactNode;
 }) {
@@ -70,6 +82,8 @@ export function PublicCatalogCard({
               {formatCatalogPrice(priceMinor, currency, {
                 text: priceText,
                 freeAccess: t("freeAccess"),
+                onSale,
+                notOnSale: t("notOnSale"),
               })}
             </LearnerBadge>
           </div>
