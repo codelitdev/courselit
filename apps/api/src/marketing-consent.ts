@@ -20,6 +20,8 @@ export const MarketingConsentSource = {
   LEARNER_PROFILE: "learner_profile",
   /** An admin adding a contact. */
   ADMIN_CREATED: "admin_contact_created",
+  /** An admin importing contacts from a file. */
+  ADMIN_IMPORT: "admin_contact_import",
   /** An admin changing a contact's subscription. */
   ADMIN_EDIT: "admin_contact_edit",
 } as const;

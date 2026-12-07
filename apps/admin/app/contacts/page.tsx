@@ -15,6 +15,8 @@ import { EmptyState } from "@/components/empty-state";
 import { CourseLitLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
 import { AuthGate } from "../../components/auth-gate";
+import { ImportContactsDialog } from "@/components/import-contacts-dialog";
+import { hasSchoolPermission } from "@/lib/school-permissions";
 import { fromContactFilterSet, toContactFilterSet } from "@/lib/contact-filters";
 import { useContactFilterDefinitions } from "@/lib/use-contact-filter-definitions";
 
@@ -244,9 +246,19 @@ export default function ContactsPage() {
           title="Contacts"
           description="Manage audience contacts, learners, subscribers, segmentation, and tags."
           action={
-            <Button asChild variant="outline">
-              <Link href="/contacts/tags">Manage tags</Link>
-            </Button>
+            <div className="flex gap-2">
+              {school && hasSchoolPermission(school, "contacts:write") ? (
+                <ImportContactsDialog
+                  schoolId={school.id}
+                  onImported={() =>
+                    void loadContacts(school, filter, page, selectedSegmentId)
+                  }
+                />
+              ) : null}
+              <Button asChild variant="outline">
+                <Link href="/contacts/tags">Manage tags</Link>
+              </Button>
+            </div>
           }
         />
 

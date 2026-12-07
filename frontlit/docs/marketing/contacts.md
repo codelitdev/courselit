@@ -19,7 +19,53 @@ Contacts are listed 50 per page with **Previous** and **Next** buttons. Each row
 
 Below the name you can see the contact's tags, or **No tags**, and the date they joined. Click a row to open the contact. See [Contact details](/docs/marketing/contact-details).
 
-New contacts appear on their own when someone registers, gets access to a product or signs up through a newsletter form. You can't add a contact by hand from this screen.
+New contacts appear on their own when someone registers, gets access to a product or signs up through a newsletter form. To bring in people you already have, import them from a CSV file, as described below.
+
+## Import contacts from a CSV file
+
+Click **Import** at the top of the Contacts screen to add contacts from a CSV file, such as an export from beehiiv, Mailchimp, Substack or Kit. You need the `contacts:write` permission.
+
+<Steps>
+
+<Step>
+
+### Choose the file
+
+The first row must name the columns, and one column has to hold the email address.
+
+</Step>
+
+<Step>
+
+### Check the columns
+
+Each column is matched to a field: email, name, first and last name, tags, subscription status, signup date or opt-in date. Columns that don't match become custom fields. Change any match, or choose **Don't import**. Exactly one column must be the email.
+
+If the file has no status column, choose the status of everyone in it. Mailchimp exports one file per status, so import its unsubscribed and cleaned files with the matching status.
+
+</Step>
+
+<Step>
+
+### Choose the options
+
+- **Add tags to every contact**: for example `imported-2026-12`, so you can find this import later.
+- **Import contacts who never confirmed**: people marked Pending or Needs approval are skipped unless you tick this. Ticked, they are imported unsubscribed and tagged `pending`.
+- **These people agreed to receive marketing email from us**: required when anyone would be imported as subscribed. It's kept in each contact's consent history.
+
+</Step>
+
+<Step>
+
+### Import
+
+Keep the window open while the contacts are imported. The summary shows how many contacts were created, updated, unchanged, suppressed and skipped, and lists each skipped line with the reason.
+
+</Step>
+
+</Steps>
+
+Contacts are matched by email, so importing the same file again updates them instead of adding duplicates. An import never re-subscribes anyone: unsubscribed people stay unsubscribed, and bounced or spam-complaint contacts are suppressed so they aren't emailed. Contacts who are being deleted are skipped.
 
 ## Filter contacts
 

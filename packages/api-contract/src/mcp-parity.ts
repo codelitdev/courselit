@@ -1167,6 +1167,8 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   "publishLessonContent",
   "discardLessonDraft",
   "startMailSequence",
+  // Can subscribe up to 1000 people to marketing email in one call.
+  "importContacts",
   "renameContactTag",
   "deleteContactTag",
   // Reads everything held about one person and records an audit event.
