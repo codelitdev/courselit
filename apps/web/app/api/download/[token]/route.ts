@@ -208,6 +208,10 @@ async function downloadFile(media: Media, folderPath: string) {
                 reject(err);
             });
             fileStream.on("finish", resolve);
+            fileStream.on("error", (err: any) => {
+                readable.destroy();
+                reject(err);
+            });
         });
     } catch (err) {
         throw err;
@@ -229,6 +233,10 @@ function createArchive({
         const archive = archiver("zip", { zlib: { level: 9 } });
         output.on("close", () => {
             resolve(outputFileName);
+        });
+        output.on("error", (err: any) => {
+            archive.abort();
+            reject(err);
         });
         archive.on("error", (err: any) => {
             reject(err.message);
