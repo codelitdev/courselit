@@ -1,4 +1,5 @@
 import type { PublicSettings } from "./courselit-public";
+import { type AddressLookup, fetchPublicImage } from "./public-image-fetch";
 import { DEFAULT_SITE_LOGO_URL, siteLogoUrl, siteTitle } from "./site-branding";
 
 /**
@@ -156,6 +157,7 @@ const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 export async function loadDrawableLogo(
   settings: Pick<PublicSettings, "logo"> | null,
   fetcher: typeof fetch = fetch,
+  lookup?: AddressLookup,
 ): Promise<string | null> {
   const url = siteLogoUrl(settings as PublicSettings);
   if (url === DEFAULT_SITE_LOGO_URL) {
@@ -164,21 +166,19 @@ export async function loadDrawableLogo(
   // The original first (sharper); the thumbnail is sometimes a PNG where the
   // original is not.
   const candidates = [settings?.logo?.url, settings?.logo?.thumbnailUrl].filter(
-    (candidate): candidate is string =>
-      typeof candidate === "string" && /^https:\/\//i.test(candidate),
+    (candidate): candidate is string => typeof candidate === "string",
   );
   for (const candidate of candidates) {
     try {
-      const response = await fetcher(candidate, {
-        signal: AbortSignal.timeout(5000),
-        next: { revalidate: 3600 },
-      } as RequestInit);
-      if (!response.ok) continue;
-      const type = response.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
-      if (!DRAWABLE_TYPES.has(type)) continue;
-      const bytes = Buffer.from(await response.arrayBuffer());
-      if (bytes.byteLength === 0 || bytes.byteLength > MAX_LOGO_BYTES) continue;
-      return `data:${type};base64,${bytes.toString("base64")}`;
+      const image = await fetchPublicImage(candidate, {
+        types: DRAWABLE_TYPES,
+        maxBytes: MAX_LOGO_BYTES,
+        fetcher,
+        lookup,
+      });
+      if (image) {
+        return `data:${image.type};base64,${image.bytes.toString("base64")}`;
+      }
     } catch {
       // Try the next candidate; the initial is the last resort.
     }

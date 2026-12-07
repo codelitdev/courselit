@@ -24,6 +24,8 @@ const labels = { dashboard: "Dashboard", notifications: "Notifications" };
 function response(body: string, type: string, status = 200) {
   return new Response(body, { status, headers: { "content-type": type } });
 }
+/** cdn.example.com resolves to a public address in these tests. */
+const publicDns = async () => ["93.184.215.14"];
 
 describe("school app manifest", () => {
   it("names, colors and opens the app on the learner dashboard", () => {
@@ -87,8 +89,11 @@ describe("school app manifest", () => {
 
 describe("drawable logo", () => {
   it("embeds PNG, JPEG and SVG logos", async () => {
-    const logo = await loadDrawableLogo(base, (async () =>
-      response("png-bytes", "image/png")) as unknown as typeof fetch);
+    const logo = await loadDrawableLogo(
+      base,
+      (async () => response("png-bytes", "image/png")) as unknown as typeof fetch,
+      publicDns,
+    );
     expect(logo).toBe(
       `data:image/png;base64,${Buffer.from("png-bytes").toString("base64")}`,
     );
@@ -109,7 +114,7 @@ describe("drawable logo", () => {
         ? response("webp", "image/webp")
         : response("jpg", "image/jpeg");
     }) as unknown as typeof fetch;
-    expect(await loadDrawableLogo(settings, fetcher)).toStartWith(
+    expect(await loadDrawableLogo(settings, fetcher, publicDns)).toStartWith(
       "data:image/jpeg;base64,",
     );
     expect(seen).toEqual([
@@ -119,7 +124,7 @@ describe("drawable logo", () => {
 
     const failing = (async () =>
       response("", "image/png", 500)) as unknown as typeof fetch;
-    expect(await loadDrawableLogo(settings, failing)).toBeNull();
+    expect(await loadDrawableLogo(settings, failing, publicDns)).toBeNull();
   });
 
   it("draws the CourseLit mark for schools without a logo", async () => {
