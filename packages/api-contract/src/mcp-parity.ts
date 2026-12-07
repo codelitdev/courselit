@@ -1088,6 +1088,28 @@ const mcpParityOverrides = [
     },
   },
   {
+    capability: "storefront.checkoutSession.coupon.apply",
+    rest: { operationId: "applyCheckoutSessionCoupon" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "A learner applies a discount code to their own checkout in the browser; schools manage codes through the coupon tools.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
+    capability: "storefront.checkoutSession.coupon.remove",
+    rest: { operationId: "removeCheckoutSessionCoupon" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "A learner removes a discount code from their own checkout in the browser; schools manage codes through the coupon tools.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
     capability: "learner.checkoutSession.start",
     rest: { operationId: "startLearnerCheckoutSession" },
     parity: "exempt",

@@ -485,6 +485,11 @@ CREATE TABLE "community_checkout_attempts" (
 	"status" text DEFAULT 'pending' NOT NULL,
 	"currency" text NOT NULL,
 	"amount_minor" integer NOT NULL,
+	"coupon_id" uuid,
+	"coupon_code" text,
+	"subtotal_amount_minor" integer,
+	"discount_amount_minor" integer DEFAULT 0 NOT NULL,
+	"discounted_payments" integer,
 	"created_at" timestamp with time zone NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL,
 	"completed_at" timestamp with time zone,
@@ -501,6 +506,8 @@ CREATE TABLE "community_invoices" (
 	"status" text NOT NULL,
 	"currency" text NOT NULL,
 	"amount_minor" integer NOT NULL,
+	"coupon_code" text,
+	"discount_amount_minor" integer DEFAULT 0 NOT NULL,
 	"issued_at" timestamp with time zone NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "community_invoices_public_id_unique" UNIQUE("public_id")
@@ -517,6 +524,8 @@ CREATE TABLE "community_payments" (
 	"currency" text NOT NULL,
 	"amount_minor" integer NOT NULL,
 	"refunded_amount_minor" integer DEFAULT 0 NOT NULL,
+	"coupon_code" text,
+	"discount_amount_minor" integer DEFAULT 0 NOT NULL,
 	"occurred_at" timestamp with time zone NOT NULL,
 	"created_at" timestamp with time zone NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL,
@@ -559,6 +568,56 @@ CREATE TABLE "cookie_consent_revisions" (
 	"snapshot" jsonb NOT NULL,
 	"created_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "cookie_consent_revisions_school_revision_unique" UNIQUE("school_id","revision")
+);
+--> statement-breakpoint
+CREATE TABLE "coupon_redemptions" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"school_id" uuid NOT NULL,
+	"coupon_id" uuid NOT NULL,
+	"school_account_id" uuid,
+	"entity_type" text NOT NULL,
+	"checkout_public_id" text NOT NULL,
+	"currency" text NOT NULL,
+	"amount_minor" integer NOT NULL,
+	"discount_amount_minor" integer NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "coupon_redemptions_checkout_public_id_unique" UNIQUE("checkout_public_id"),
+	CONSTRAINT "coupon_redemptions_entity_type_check" CHECK ("coupon_redemptions"."entity_type" IN ('product', 'community'))
+);
+--> statement-breakpoint
+CREATE TABLE "coupons" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"public_id" text NOT NULL,
+	"school_id" uuid NOT NULL,
+	"code" text NOT NULL,
+	"discount_type" text NOT NULL,
+	"percent_off" integer,
+	"amount_off_minor" integer,
+	"currency" text,
+	"applies_to" text DEFAULT 'all' NOT NULL,
+	"product_ids" text[] DEFAULT '{}' NOT NULL,
+	"community_ids" text[] DEFAULT '{}' NOT NULL,
+	"plan_ids" text[] DEFAULT '{}' NOT NULL,
+	"starts_at" timestamp with time zone,
+	"ends_at" timestamp with time zone,
+	"max_redemptions" integer,
+	"max_redemptions_per_customer" integer,
+	"duration" text DEFAULT 'once' NOT NULL,
+	"duration_payments" integer,
+	"status" text DEFAULT 'active' NOT NULL,
+	"created_by" text,
+	"created_at" timestamp with time zone NOT NULL,
+	"updated_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "coupons_public_id_unique" UNIQUE("public_id"),
+	CONSTRAINT "coupons_discount_type_check" CHECK (("coupons"."discount_type" = 'percent' AND "coupons"."percent_off" BETWEEN 1 AND 100 AND "coupons"."amount_off_minor" IS NULL)
+        OR ("coupons"."discount_type" = 'fixed' AND "coupons"."amount_off_minor" > 0 AND "coupons"."currency" IS NOT NULL AND "coupons"."percent_off" IS NULL)),
+	CONSTRAINT "coupons_applies_to_check" CHECK ("coupons"."applies_to" IN ('all', 'selected')),
+	CONSTRAINT "coupons_duration_check" CHECK (("coupons"."duration" IN ('once', 'forever') AND "coupons"."duration_payments" IS NULL)
+        OR ("coupons"."duration" = 'repeating' AND "coupons"."duration_payments" >= 2)),
+	CONSTRAINT "coupons_status_check" CHECK ("coupons"."status" IN ('active', 'disabled')),
+	CONSTRAINT "coupons_limits_check" CHECK (("coupons"."max_redemptions" IS NULL OR "coupons"."max_redemptions" > 0)
+        AND ("coupons"."max_redemptions_per_customer" IS NULL OR "coupons"."max_redemptions_per_customer" > 0)),
+	CONSTRAINT "coupons_window_check" CHECK ("coupons"."starts_at" IS NULL OR "coupons"."ends_at" IS NULL OR "coupons"."ends_at" > "coupons"."starts_at")
 );
 --> statement-breakpoint
 CREATE TABLE "integration_outbox_jobs" (
@@ -1126,6 +1185,11 @@ CREATE TABLE "storefront_checkout_attempts" (
 	"status" text DEFAULT 'pending' NOT NULL,
 	"currency" text NOT NULL,
 	"amount_minor" integer NOT NULL,
+	"coupon_id" uuid,
+	"coupon_code" text,
+	"subtotal_amount_minor" integer,
+	"discount_amount_minor" integer DEFAULT 0 NOT NULL,
+	"discounted_payments" integer,
 	"created_at" timestamp with time zone NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL,
 	"completed_at" timestamp with time zone,
@@ -1143,6 +1207,7 @@ CREATE TABLE "storefront_checkout_sessions" (
 	"school_account_id" uuid,
 	"checkout_id" uuid,
 	"community_checkout_id" uuid,
+	"coupon_id" uuid,
 	"status" text DEFAULT 'open' NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	"created_at" timestamp with time zone NOT NULL,
@@ -1161,6 +1226,8 @@ CREATE TABLE "storefront_invoices" (
 	"status" text NOT NULL,
 	"currency" text NOT NULL,
 	"amount_minor" integer NOT NULL,
+	"coupon_code" text,
+	"discount_amount_minor" integer DEFAULT 0 NOT NULL,
 	"pdf_url" text,
 	"hosted_invoice_url" text,
 	"issued_at" timestamp with time zone NOT NULL,
@@ -1182,6 +1249,8 @@ CREATE TABLE "storefront_payments" (
 	"currency" text NOT NULL,
 	"amount_minor" integer NOT NULL,
 	"refunded_amount_minor" integer DEFAULT 0 NOT NULL,
+	"coupon_code" text,
+	"discount_amount_minor" integer DEFAULT 0 NOT NULL,
 	"occurred_at" timestamp with time zone NOT NULL,
 	"created_at" timestamp with time zone NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL,
@@ -1608,6 +1677,7 @@ ALTER TABLE "community_checkout_attempts" ADD CONSTRAINT "community_checkout_att
 ALTER TABLE "community_checkout_attempts" ADD CONSTRAINT "community_checkout_attempts_school_account_id_school_accounts_id_fk" FOREIGN KEY ("school_account_id") REFERENCES "public"."school_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "community_checkout_attempts" ADD CONSTRAINT "community_checkout_attempts_community_id_communities_id_fk" FOREIGN KEY ("community_id") REFERENCES "public"."communities"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "community_checkout_attempts" ADD CONSTRAINT "community_checkout_attempts_plan_id_storefront_plans_id_fk" FOREIGN KEY ("plan_id") REFERENCES "public"."storefront_plans"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "community_checkout_attempts" ADD CONSTRAINT "community_checkout_attempts_coupon_id_coupons_id_fk" FOREIGN KEY ("coupon_id") REFERENCES "public"."coupons"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "community_invoices" ADD CONSTRAINT "community_invoices_payment_id_community_payments_id_fk" FOREIGN KEY ("payment_id") REFERENCES "public"."community_payments"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "community_invoices" ADD CONSTRAINT "community_invoices_checkout_id_community_checkout_attempts_id_fk" FOREIGN KEY ("checkout_id") REFERENCES "public"."community_checkout_attempts"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "community_payments" ADD CONSTRAINT "community_payments_checkout_id_community_checkout_attempts_id_fk" FOREIGN KEY ("checkout_id") REFERENCES "public"."community_checkout_attempts"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -1616,6 +1686,11 @@ ALTER TABLE "cookie_consent_log" ADD CONSTRAINT "cookie_consent_log_school_id_sc
 ALTER TABLE "cookie_consent_log" ADD CONSTRAINT "cookie_consent_log_school_account_id_school_accounts_id_fk" FOREIGN KEY ("school_account_id") REFERENCES "public"."school_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cookie_consent_log" ADD CONSTRAINT "cookie_consent_log_revision_fk" FOREIGN KEY ("school_id","revision") REFERENCES "public"."cookie_consent_revisions"("school_id","revision") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "cookie_consent_revisions" ADD CONSTRAINT "cookie_consent_revisions_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "coupon_redemptions" ADD CONSTRAINT "coupon_redemptions_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "coupon_redemptions" ADD CONSTRAINT "coupon_redemptions_coupon_id_coupons_id_fk" FOREIGN KEY ("coupon_id") REFERENCES "public"."coupons"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "coupon_redemptions" ADD CONSTRAINT "coupon_redemptions_school_account_id_school_accounts_id_fk" FOREIGN KEY ("school_account_id") REFERENCES "public"."school_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "coupons" ADD CONSTRAINT "coupons_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "coupons" ADD CONSTRAINT "coupons_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "integration_outbox_jobs" ADD CONSTRAINT "integration_outbox_jobs_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "school_integrations" ADD CONSTRAINT "school_integrations_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "learner_memberships" ADD CONSTRAINT "learner_memberships_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -1689,12 +1764,14 @@ ALTER TABLE "storefront_checkout_attempts" ADD CONSTRAINT "storefront_checkout_a
 ALTER TABLE "storefront_checkout_attempts" ADD CONSTRAINT "storefront_checkout_attempts_school_account_id_school_accounts_id_fk" FOREIGN KEY ("school_account_id") REFERENCES "public"."school_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "storefront_checkout_attempts" ADD CONSTRAINT "storefront_checkout_attempts_product_id_products_id_fk" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "storefront_checkout_attempts" ADD CONSTRAINT "storefront_checkout_attempts_plan_id_storefront_plans_id_fk" FOREIGN KEY ("plan_id") REFERENCES "public"."storefront_plans"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "storefront_checkout_attempts" ADD CONSTRAINT "storefront_checkout_attempts_coupon_id_coupons_id_fk" FOREIGN KEY ("coupon_id") REFERENCES "public"."coupons"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "storefront_checkout_sessions" ADD CONSTRAINT "storefront_checkout_sessions_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "storefront_checkout_sessions" ADD CONSTRAINT "storefront_checkout_sessions_product_id_products_id_fk" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "storefront_checkout_sessions" ADD CONSTRAINT "storefront_checkout_sessions_community_id_communities_id_fk" FOREIGN KEY ("community_id") REFERENCES "public"."communities"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "storefront_checkout_sessions" ADD CONSTRAINT "storefront_checkout_sessions_plan_id_storefront_plans_id_fk" FOREIGN KEY ("plan_id") REFERENCES "public"."storefront_plans"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "storefront_checkout_sessions" ADD CONSTRAINT "storefront_checkout_sessions_school_account_id_school_accounts_id_fk" FOREIGN KEY ("school_account_id") REFERENCES "public"."school_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "storefront_checkout_sessions" ADD CONSTRAINT "storefront_checkout_sessions_checkout_id_storefront_checkout_attempts_id_fk" FOREIGN KEY ("checkout_id") REFERENCES "public"."storefront_checkout_attempts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "storefront_checkout_sessions" ADD CONSTRAINT "storefront_checkout_sessions_coupon_id_coupons_id_fk" FOREIGN KEY ("coupon_id") REFERENCES "public"."coupons"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "storefront_invoices" ADD CONSTRAINT "storefront_invoices_payment_id_storefront_payments_id_fk" FOREIGN KEY ("payment_id") REFERENCES "public"."storefront_payments"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "storefront_invoices" ADD CONSTRAINT "storefront_invoices_checkout_id_storefront_checkout_attempts_id_fk" FOREIGN KEY ("checkout_id") REFERENCES "public"."storefront_checkout_attempts"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "storefront_payments" ADD CONSTRAINT "storefront_payments_checkout_id_storefront_checkout_attempts_id_fk" FOREIGN KEY ("checkout_id") REFERENCES "public"."storefront_checkout_attempts"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -1764,6 +1841,8 @@ CREATE UNIQUE INDEX "community_subscriptions_provider_subscription_uidx" ON "com
 CREATE INDEX "cookie_consent_log_consent_idx" ON "cookie_consent_log" USING btree ("school_id","consent_id");--> statement-breakpoint
 CREATE INDEX "cookie_consent_log_school_account_idx" ON "cookie_consent_log" USING btree ("school_id","school_account_id");--> statement-breakpoint
 CREATE INDEX "cookie_consent_log_created_at_idx" ON "cookie_consent_log" USING btree ("created_at");--> statement-breakpoint
+CREATE INDEX "coupon_redemptions_coupon_idx" ON "coupon_redemptions" USING btree ("coupon_id","school_account_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "coupons_school_code_uidx" ON "coupons" USING btree ("school_id","code");--> statement-breakpoint
 CREATE UNIQUE INDEX "integration_outbox_jobs_provision_uidx" ON "integration_outbox_jobs" USING btree ("school_id","provider","type") WHERE type = 'provision_sendlit';--> statement-breakpoint
 CREATE UNIQUE INDEX "integration_outbox_jobs_contact_sync_uidx" ON "integration_outbox_jobs" USING btree ("school_id","provider","type",("payload"->>'schoolAccountId')) WHERE status = 'pending' AND type = 'sync_sendlit_contact';--> statement-breakpoint
 CREATE INDEX "integration_outbox_jobs_pending_idx" ON "integration_outbox_jobs" USING btree ("status","next_attempt_at");--> statement-breakpoint

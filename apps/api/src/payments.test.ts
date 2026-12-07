@@ -94,6 +94,67 @@ describe.serial("school payment providers", () => {
     }
   });
 
+  it("applies a discount that ends after some payments through a single-use Stripe coupon", async () => {
+    const originalFetch = globalThis.fetch;
+    const requests: Array<{ url: string; body: URLSearchParams }> = [];
+    try {
+      globalThis.fetch = (async (input, init) => {
+        const url = String(input);
+        requests.push({ url, body: new URLSearchParams(String(init?.body)) });
+        return new Response(
+          JSON.stringify(
+            url.endsWith("/v1/coupons")
+              ? { id: "co_test" }
+              : { id: "cs_test", url: "https://checkout.stripe.test/cs_test" },
+          ),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }) as typeof fetch;
+      const provider = paymentProviderFromSettings({
+        provider: "stripe",
+        stripe: { secretKey: "sk_test", webhookSecret: "whsec_test" },
+      });
+      await provider!.createCheckout({
+        ...checkoutInput,
+        paymentPlan: {
+          ...checkoutInput.paymentPlan,
+          kind: "subscription",
+          billingInterval: "year",
+        },
+        discount: { code: "TWOYEARS", amountOffMinor: 500, payments: 2 },
+      });
+      expect(requests.map((request) => request.url)).toEqual([
+        "https://api.stripe.com/v1/coupons",
+        "https://api.stripe.com/v1/checkout/sessions",
+      ]);
+      const coupon = requests[0]!.body;
+      expect(coupon.get("amount_off")).toBe("500");
+      expect(coupon.get("currency")).toBe("usd");
+      expect(coupon.get("duration")).toBe("repeating");
+      // A yearly plan: two discounted payments are 24 months.
+      expect(coupon.get("duration_in_months")).toBe("24");
+      expect(coupon.get("max_redemptions")).toBe("1");
+      const session = requests[1]!.body;
+      expect(session.get("discounts[0][coupon]")).toBe("co_test");
+      expect(session.get("line_items[0][price_data][unit_amount]")).toBe("2500");
+
+      requests.length = 0;
+      await provider!.createCheckout({
+        ...checkoutInput,
+        paymentPlan: {
+          ...checkoutInput.paymentPlan,
+          kind: "subscription",
+          billingInterval: "month",
+        },
+        discount: { code: "FIRST", amountOffMinor: 500, payments: 1 },
+      });
+      expect(requests[0]!.body.get("duration")).toBe("once");
+      expect(requests[0]!.body.get("duration_in_months")).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it("creates Razorpay orders/subscriptions and verifies webhook signatures", async () => {
     const originalFetch = globalThis.fetch;
     const calls: Array<{ url: string; body: Record<string, unknown>; authorization: string }> = [];

@@ -313,6 +313,9 @@ async function purchaseSections(c: Collector) {
       status: o.attempt.status,
       currency: o.attempt.currency,
       amountMinor: o.attempt.amountMinor,
+      couponCode: o.attempt.couponCode,
+      subtotalAmountMinor: o.attempt.subtotalAmountMinor ?? o.attempt.amountMinor,
+      discountAmountMinor: o.attempt.discountAmountMinor,
       providerCheckoutId: o.attempt.providerCheckoutId,
       createdAt: iso(o.attempt.createdAt),
       completedAt: iso(o.attempt.completedAt),
@@ -335,6 +338,8 @@ async function purchaseSections(c: Collector) {
       currency: string;
       amountMinor: number;
       refundedAmountMinor: number;
+      couponCode: string | null;
+      discountAmountMinor: number;
       occurredAt: Date;
     },
     type: "product" | "community",
@@ -348,6 +353,8 @@ async function purchaseSections(c: Collector) {
       currency: p.currency,
       amountMinor: p.amountMinor,
       refundedAmountMinor: p.refundedAmountMinor,
+      couponCode: p.couponCode,
+      discountAmountMinor: p.discountAmountMinor,
       providerPaymentId: p.providerPaymentId,
       occurredAt: iso(p.occurredAt),
     });
@@ -381,6 +388,8 @@ async function purchaseSections(c: Collector) {
         status: i.status,
         currency: i.currency,
         amountMinor: i.amountMinor,
+        couponCode: i.couponCode,
+        discountAmountMinor: i.discountAmountMinor,
         providerInvoiceId: i.providerInvoiceId,
         pdfUrl: i.pdfUrl,
         hostedInvoiceUrl: i.hostedInvoiceUrl,
@@ -424,6 +433,8 @@ async function purchaseSections(c: Collector) {
         status: i.status,
         currency: i.currency,
         amountMinor: i.amountMinor,
+        couponCode: i.couponCode,
+        discountAmountMinor: i.discountAmountMinor,
         providerInvoiceId: i.providerInvoiceId,
         pdfUrl: null,
         hostedInvoiceUrl: null,

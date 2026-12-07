@@ -529,6 +529,16 @@ async function scrubSchoolRecords(
         eq(schema.cookieConsentLog.schoolAccountId, input.accountId),
       ),
     );
+  // A discount code's use still counts toward its limit, without the person.
+  await tx
+    .update(schema.couponRedemptions)
+    .set({ schoolAccountId: null })
+    .where(
+      and(
+        eq(schema.couponRedemptions.schoolId, input.schoolId),
+        eq(schema.couponRedemptions.schoolAccountId, input.accountId),
+      ),
+    );
   // Sign-in security events keep their action and time; the learner's email
   // and any other detail in them go.
   await tx.execute(sql`

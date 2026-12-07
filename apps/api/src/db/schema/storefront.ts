@@ -12,8 +12,35 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "./auth.generated.js";
 import { communities } from "./communities.js";
+import { coupons } from "./coupons.js";
 import { products } from "./products.js";
 import { schoolAccounts, schools } from "./schools.js";
+
+/**
+ * What a discount code did to a purchase, kept on its checkout. `amountMinor`
+ * is then the first payment after the discount; `subtotalAmountMinor` the
+ * plan's price before it.
+ */
+export function checkoutDiscountColumns() {
+  return {
+    couponId: uuid("coupon_id").references(() => coupons.id, { onDelete: "set null" }),
+    /** The code as the learner used it; kept after the code is deleted. */
+    couponCode: text("coupon_code"),
+    subtotalAmountMinor: integer("subtotal_amount_minor"),
+    /** Taken off each discounted payment. */
+    discountAmountMinor: integer("discount_amount_minor").notNull().default(0),
+    /** How many payments are discounted; null when every payment is. */
+    discountedPayments: integer("discounted_payments"),
+  };
+}
+
+/** The code a payment (or its invoice) was discounted by, and by how much. */
+export function paymentDiscountColumns() {
+  return {
+    couponCode: text("coupon_code"),
+    discountAmountMinor: integer("discount_amount_minor").notNull().default(0),
+  };
+}
 
 export const storefrontPlans = pgTable(
   "storefront_plans",
@@ -156,6 +183,7 @@ export const storefrontCheckoutAttempts = pgTable(
       .default("pending"),
     currency: text("currency").notNull(),
     amountMinor: integer("amount_minor").notNull(),
+    ...checkoutDiscountColumns(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
@@ -204,6 +232,8 @@ export const storefrontCheckoutSessions = pgTable(
     // Community checkouts use their own attempt table because their
     // fulfillment and payment records are separate from product commerce.
     communityCheckoutId: uuid("community_checkout_id"),
+    /** The discount code the learner applied, checked again when they pay. */
+    couponId: uuid("coupon_id").references(() => coupons.id, { onDelete: "set null" }),
     status: text("status")
       .$type<"open" | "completed" | "expired">()
       .notNull()
@@ -242,6 +272,7 @@ export const storefrontPayments = pgTable(
     amountMinor: integer("amount_minor").notNull(),
     /** Money given back so far; a partial refund keeps the payment succeeded. */
     refundedAmountMinor: integer("refunded_amount_minor").notNull().default(0),
+    ...paymentDiscountColumns(),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
@@ -269,6 +300,7 @@ export const storefrontInvoices = pgTable(
     status: text("status").$type<"pending" | "paid" | "refunded" | "void">().notNull(),
     currency: text("currency").notNull(),
     amountMinor: integer("amount_minor").notNull(),
+    ...paymentDiscountColumns(),
     pdfUrl: text("pdf_url"),
     hostedInvoiceUrl: text("hosted_invoice_url"),
     issuedAt: timestamp("issued_at", { withTimezone: true }).notNull(),

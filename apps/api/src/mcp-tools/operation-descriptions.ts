@@ -106,6 +106,18 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   createCertificateTemplate: "Creates a certificate template.",
   updateCertificateTemplate: "Changes a certificate template's design or text.",
 
+  // Discount codes
+  listCoupons:
+    "Lists the school's discount codes: each one's code, discount (percentOff, or amountOffMinor in the school currency's minor unit), the plans it applies to, its dates and limits, its state (active, scheduled, expired, used_up or disabled), how many purchases used it, the revenue those purchases brought in (net of refunds) and the discount given, all in minor units.",
+  getCoupon:
+    "Reads one discount code by id, with its redemptions, the revenue it brought in and the discount it gave (minor units).",
+  createCoupon:
+    "Creates a discount code learners type at checkout (letters, digits, - and _; matched ignoring case). Give discountType percent with percentOff (1-100), or fixed with amountOffMinor in the school currency's minor unit (500 is $5.00). appliesTo all covers every plan; selected covers the productIds, communityIds and planIds given. Optional startsAt/endsAt (ISO dates), maxRedemptions and maxRedemptionsPerCustomer. For subscription and installment plans, duration once discounts the first payment, repeating the first durationPayments (2 or more) and forever every payment. A 100% code on a one-time plan, or on every payment, gives access without payment. Share it as the checkout link /checkout?coupon=CODE, or ?coupon=CODE on any page.",
+  updateCoupon:
+    "Changes a discount code: any field createCoupon takes, e.g. status disabled to stop it being used, or a new endsAt. Purchases already made keep their price.",
+  deleteCoupon:
+    "Deletes a discount code. Purchases made with it keep the code and the discount on their payments and invoices, but its redemption count is lost; prefer setting status to disabled. Confirm with the user first.",
+
   // Pricing plans
   listPlans: "Lists a product's pricing plans, including archived ones.",
   createPlan:

@@ -13,6 +13,7 @@ Everyone who signs up to your school, buys from you or joins your newsletter bec
 - Send **broadcasts**, one-time emails that go out right away or at a time you choose.
 - Build **sequences**, emails that go out automatically when something happens, such as a tag being added or someone getting access to a product.
 - Save your favourite layouts as **templates**.
+- Offer **discount codes** that learners use at checkout or through a link.
 - Write every email in the same visual **email editor**.
 
 ## Before you send your first email
@@ -81,6 +82,12 @@ Write and design an email.
 <Card title="Subscriptions and unsubscribing" href="/docs/marketing/subscriptions-and-unsubscribing">
 
 How contacts opt in and out of your emails.
+
+</Card>
+
+<Card title="Discount codes" href="/docs/marketing/discount-codes">
+
+Take money off your plans with codes and shareable links.
 
 </Card>
 

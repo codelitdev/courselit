@@ -1,5 +1,6 @@
 "use client";
 
+import type { CourseLitPermission } from "@courselit/api-contract/team-permissions";
 import {
   Box,
   Contact,
@@ -10,12 +11,12 @@ import {
   MessageCircleHeart,
   Settings,
   Target,
+  TicketPercent,
 } from "lucide-react";
-import type { CourseLitPermission } from "@courselit/api-contract/team-permissions";
 import { type NavItem, NavMain } from "@/components/layout/nav-main";
 import { type CurrentAccount, NavUser } from "@/components/layout/nav-user";
-import { OnboardingNavItem } from "@/components/onboarding/checklist/onboarding-nav-item";
 import { type School, TeamSwitcher } from "@/components/layout/team-switcher";
+import { OnboardingNavItem } from "@/components/onboarding/checklist/onboarding-nav-item";
 import {
   Sidebar,
   SidebarContent,
@@ -43,6 +44,12 @@ const CREATE_NAV: PermissionedNavItem[] = [
     label: "Community",
     icon: MessageCircleHeart,
     requiredPermission: "communities:read",
+  },
+  {
+    href: "/discount-codes",
+    label: "Discount codes",
+    icon: TicketPercent,
+    requiredPermission: "commerce:read",
   },
   {
     href: "/contacts",

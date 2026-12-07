@@ -6,13 +6,13 @@ import { UNAVAILABLE_PAGE_BLOCKS } from "./page-blocks.js";
 import { COURSELIT_PERMISSIONS } from "./team-permissions.js";
 
 export * from "./learner-avatar.js";
-export * from "./school-branding.js";
-export * from "./space-icons.js";
 export * from "./page-blocks.js";
 export * from "./payment-webhooks.js";
 export * from "./safe-redirect.js";
+export * from "./school-branding.js";
 export * from "./school-name.js";
 export * from "./school-subdomain.js";
+export * from "./space-icons.js";
 export * from "./team-permissions.js";
 export * from "./youtube.js";
 
@@ -165,6 +165,9 @@ export const learnerPurchaseSchema = z.object({
   amountMinor: z.number().int().nonnegative(),
   /** Money given back so far; a partly refunded purchase stays paid. */
   refundedAmountMinor: z.number().int().nonnegative(),
+  /** The discount code this payment was discounted by, and by how much. */
+  couponCode: z.string().nullable(),
+  discountAmountMinor: z.number().int().nonnegative(),
   currency: z.string(),
   status: z.enum(["paid", "refunded", "disputed", "failed"]),
   purchasedAt: z.string(),
@@ -441,6 +444,172 @@ export const publicCommunityPaymentPlanSchema = communityPaymentPlanSchema.exten
 export const createCommunityPaymentPlanBodySchema = createStorefrontPlanBodySchema;
 export const updateCommunityPaymentPlanBodySchema = updateStorefrontPlanBodySchema;
 
+/** A discount code as learners type it: letters, digits, `-` and `_`. */
+export const COUPON_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
+export const COUPON_CODE_MAX_LENGTH = 40;
+/** A code as typed at checkout; matched ignoring case. */
+export const couponCodeInputSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(COUPON_CODE_MAX_LENGTH);
+export const couponDiscountTypeSchema = z.enum(["percent", "fixed"]);
+/**
+ * Subscription and installment plans: `once` discounts the first payment,
+ * `repeating` the first `durationPayments`, `forever` every payment.
+ */
+export const couponDurationSchema = z.enum(["once", "repeating", "forever"]);
+export const couponAppliesToSchema = z.enum(["all", "selected"]);
+/** Why a code can't be used, as checkout reports it (`details.reason`). */
+export const COUPON_REFUSAL_REASONS = [
+  "coupon_not_found",
+  "coupon_disabled",
+  "coupon_not_started",
+  "coupon_expired",
+  "coupon_used_up",
+  "coupon_customer_limit_reached",
+  "coupon_not_applicable",
+  "coupon_gateway_unsupported",
+] as const;
+export const couponRefusalReasonSchema = z.enum(COUPON_REFUSAL_REASONS);
+
+/** A discount code applied to a checkout, as the learner sees it. */
+export const checkoutCouponSchema = z.object({
+  code: z.string(),
+  discountType: couponDiscountTypeSchema,
+  percentOff: z.number().int().nullable(),
+  amountOffMinor: z.number().int().nullable(),
+  duration: couponDurationSchema,
+  durationPayments: z.number().int().nullable(),
+});
+
+/** What a discount code did to a checkout. */
+const checkoutDiscountFields = {
+  /** The code used, or null. */
+  couponCode: z.string().nullable(),
+  /** The plan's price before the code. */
+  subtotalAmountMinor: z.number().int().nonnegative(),
+  /** Taken off each discounted payment. */
+  discountAmountMinor: z.number().int().nonnegative(),
+} as const;
+
+/** The derived state of a code: whether checkout would accept it now. */
+export const couponStateSchema = z.enum([
+  "active",
+  "scheduled",
+  "expired",
+  "used_up",
+  "disabled",
+]);
+
+export const couponSchema = z.object({
+  id: z.string(),
+  /** Upper case; learners may type it in any case. */
+  code: z.string(),
+  discountType: couponDiscountTypeSchema,
+  /** Percent codes: 1 to 100. */
+  percentOff: z.number().int().nullable(),
+  /** Fixed codes: taken off each discounted payment, in the currency's minor unit. */
+  amountOffMinor: z.number().int().nullable(),
+  /** Fixed codes: the currency of `amountOffMinor` (the school currency). */
+  currency: z.string().nullable(),
+  appliesTo: couponAppliesToSchema,
+  /** `selected` codes: products, communities and single plans it applies to. */
+  productIds: z.array(z.string()),
+  communityIds: z.array(z.string()),
+  planIds: z.array(z.string()),
+  startsAt: z.string().nullable(),
+  endsAt: z.string().nullable(),
+  maxRedemptions: z.number().int().nullable(),
+  maxRedemptionsPerCustomer: z.number().int().nullable(),
+  duration: couponDurationSchema,
+  durationPayments: z.number().int().nullable(),
+  /** Set by staff: `disabled` codes are refused at checkout. */
+  status: z.enum(["active", "disabled"]),
+  state: couponStateSchema,
+  /** Purchases whose payment succeeded with this code. */
+  redemptions: z.number().int().nonnegative(),
+  /** Money taken from those purchases so far, net of refunds, in the school currency. */
+  revenueMinor: z.number().int(),
+  /** What the code took off those payments. */
+  discountGivenMinor: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type Coupon = z.infer<typeof couponSchema>;
+
+const couponWriteFields = {
+  code: z
+    .string()
+    .trim()
+    .min(3)
+    .max(COUPON_CODE_MAX_LENGTH)
+    .regex(COUPON_CODE_PATTERN, {
+      message: "Use letters, digits, - and _ only.",
+    }),
+  discountType: couponDiscountTypeSchema,
+  percentOff: z.number().int().min(1).max(100).nullable(),
+  /** In the school currency's minor unit: 500 is $5.00. */
+  amountOffMinor: z.number().int().positive().nullable(),
+  appliesTo: couponAppliesToSchema,
+  productIds: z.array(z.string().min(1)).max(200),
+  communityIds: z.array(z.string().min(1)).max(200),
+  planIds: z.array(z.string().min(1)).max(200),
+  startsAt: z.string().datetime({ offset: true }).nullable(),
+  endsAt: z.string().datetime({ offset: true }).nullable(),
+  maxRedemptions: z.number().int().positive().max(1_000_000).nullable(),
+  maxRedemptionsPerCustomer: z.number().int().positive().max(1_000).nullable(),
+  duration: couponDurationSchema,
+  durationPayments: z.number().int().min(2).max(120).nullable(),
+  status: z.enum(["active", "disabled"]),
+} as const;
+
+export const createCouponBodySchema = z
+  .object({
+    code: couponWriteFields.code,
+    discountType: couponWriteFields.discountType,
+    percentOff: couponWriteFields.percentOff.optional(),
+    amountOffMinor: couponWriteFields.amountOffMinor.optional(),
+    appliesTo: couponWriteFields.appliesTo.default("all"),
+    productIds: couponWriteFields.productIds.default([]),
+    communityIds: couponWriteFields.communityIds.default([]),
+    planIds: couponWriteFields.planIds.default([]),
+    startsAt: couponWriteFields.startsAt.optional(),
+    endsAt: couponWriteFields.endsAt.optional(),
+    maxRedemptions: couponWriteFields.maxRedemptions.optional(),
+    maxRedemptionsPerCustomer: couponWriteFields.maxRedemptionsPerCustomer.optional(),
+    duration: couponWriteFields.duration.default("once"),
+    durationPayments: couponWriteFields.durationPayments.optional(),
+    status: couponWriteFields.status.default("active"),
+  })
+  .strict();
+export type CreateCouponBody = z.infer<typeof createCouponBodySchema>;
+
+export const updateCouponBodySchema = z
+  .object({
+    code: couponWriteFields.code.optional(),
+    discountType: couponWriteFields.discountType.optional(),
+    percentOff: couponWriteFields.percentOff.optional(),
+    amountOffMinor: couponWriteFields.amountOffMinor.optional(),
+    appliesTo: couponWriteFields.appliesTo.optional(),
+    productIds: couponWriteFields.productIds.optional(),
+    communityIds: couponWriteFields.communityIds.optional(),
+    planIds: couponWriteFields.planIds.optional(),
+    startsAt: couponWriteFields.startsAt.optional(),
+    endsAt: couponWriteFields.endsAt.optional(),
+    maxRedemptions: couponWriteFields.maxRedemptions.optional(),
+    maxRedemptionsPerCustomer: couponWriteFields.maxRedemptionsPerCustomer.optional(),
+    duration: couponWriteFields.duration.optional(),
+    durationPayments: couponWriteFields.durationPayments.optional(),
+    status: couponWriteFields.status.optional(),
+  })
+  .strict();
+export type UpdateCouponBody = z.infer<typeof updateCouponBodySchema>;
+
+export const applyCheckoutCouponBodySchema = z.object({
+  code: couponCodeInputSchema,
+});
+
 export const communityCheckoutSchema = z.object({
   id: z.string(),
   schoolId: z.string(),
@@ -449,7 +618,9 @@ export const communityCheckoutSchema = z.object({
   provider: z.enum(["free", "stripe", "razorpay"]),
   status: z.enum(["pending", "paid", "failed", "cancelled", "refunded", "disputed"]),
   currency: z.string(),
+  /** The first payment, after any discount code. */
   amountMinor: z.number().int().nonnegative(),
+  ...checkoutDiscountFields,
   checkoutUrl: z.string().nullable(),
   checkoutData: z
     .object({
@@ -468,6 +639,8 @@ export const createLearnerCommunityCheckoutBodySchema = z.object({
   planId: z.string().min(1),
   joiningReason: z.string().max(2_000).default(""),
   returnUrl: z.string().url().optional(),
+  /** A discount code to apply; the server works out the price. */
+  couponCode: couponCodeInputSchema.optional(),
 });
 
 export const storefrontCheckoutSchema = z.object({
@@ -478,7 +651,9 @@ export const storefrontCheckoutSchema = z.object({
   provider: z.enum(["free", "stripe", "razorpay"]),
   status: z.enum(["pending", "paid", "failed", "cancelled", "refunded", "disputed"]),
   currency: z.string(),
+  /** The first payment, after any discount code. */
   amountMinor: z.number().int().nonnegative(),
+  ...checkoutDiscountFields,
   checkoutUrl: z.string().nullable(),
   checkoutData: z
     .object({
@@ -505,6 +680,8 @@ export const paymentWebhookResponseSchema = z.object({
 export const createLearnerCheckoutBodySchema = z.object({
   planId: z.string().min(1),
   returnUrl: z.string().url().optional(),
+  /** A discount code to apply; the server works out the price. */
+  couponCode: couponCodeInputSchema.optional(),
 });
 export const createCheckoutSessionBodySchema = z
   .object({
@@ -535,7 +712,19 @@ export const storefrontCheckoutSessionSchema = z.object({
   planDescription: z.string(),
   planType: z.enum(["free", "onetime", "emi", "subscription"]),
   currency: z.string(),
+  /** What the learner pays now: the first payment, after the discount code. */
   amountMinor: z.number().int().nonnegative(),
+  /** The plan's price before the discount code. */
+  subtotalAmountMinor: z.number().int().nonnegative(),
+  /** Taken off by the discount code; 0 without one. */
+  discountAmountMinor: z.number().int().nonnegative(),
+  /**
+   * Subscription and installment plans whose discount ends: what each payment
+   * costs after the discounted ones. Null when every payment is discounted,
+   * or the plan has one payment.
+   */
+  laterAmountMinor: z.number().int().nonnegative().nullable(),
+  coupon: checkoutCouponSchema.nullable(),
   billingInterval: z.enum(["month", "year"]).nullable(),
   installmentCount: z.number().int().nullable(),
   status: z.enum(["open", "completed", "expired"]),
@@ -3824,6 +4013,32 @@ export const contract = c.router({
       404: platformErrorSchema,
     },
   },
+  applyCheckoutSessionCoupon: {
+    method: "POST",
+    path: "/v1/public/:schoolId/checkout-sessions/:sessionId/coupon",
+    pathParams: publicSchoolPathParams.extend({ sessionId: z.string() }),
+    body: applyCheckoutCouponBodySchema,
+    responses: {
+      200: storefrontCheckoutSessionSchema,
+      400: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+      429: platformErrorSchema,
+    },
+    summary: "Apply a discount code to a checkout session and return the new price",
+  },
+  removeCheckoutSessionCoupon: {
+    method: "DELETE",
+    path: "/v1/public/:schoolId/checkout-sessions/:sessionId/coupon",
+    pathParams: publicSchoolPathParams.extend({ sessionId: z.string() }),
+    responses: {
+      200: storefrontCheckoutSessionSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+    summary: "Remove the discount code from a checkout session",
+  },
   listPublicCommunities: {
     method: "GET",
     path: "/v1/public/:schoolId/communities",
@@ -4348,6 +4563,68 @@ export const contract = c.router({
       403: platformErrorSchema,
       404: platformErrorSchema,
     },
+  },
+  listCoupons: {
+    method: "GET",
+    path: "/v1/coupons",
+    responses: {
+      200: z.object({ items: z.array(couponSchema) }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+    },
+    summary: "List the school's discount codes with their redemptions and revenue",
+  },
+  createCoupon: {
+    method: "POST",
+    path: "/v1/coupons",
+    body: createCouponBodySchema,
+    responses: {
+      201: couponSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+    summary: "Create a discount code",
+  },
+  getCoupon: {
+    method: "GET",
+    path: "/v1/coupons/:couponId",
+    pathParams: z.object({ couponId: z.string() }),
+    responses: {
+      200: couponSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+    summary: "Get a discount code with its redemptions and revenue",
+  },
+  updateCoupon: {
+    method: "PATCH",
+    path: "/v1/coupons/:couponId",
+    pathParams: z.object({ couponId: z.string() }),
+    body: updateCouponBodySchema,
+    responses: {
+      200: couponSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+    summary: "Change a discount code",
+  },
+  deleteCoupon: {
+    method: "DELETE",
+    path: "/v1/coupons/:couponId",
+    pathParams: z.object({ couponId: z.string() }),
+    responses: {
+      200: z.object({ id: z.string() }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+    summary: "Delete a discount code",
   },
   listCommunityPlans: {
     method: "GET",

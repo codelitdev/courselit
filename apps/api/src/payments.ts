@@ -56,6 +56,13 @@ export type PaymentCheckoutInput = {
     installmentCount: number | null;
     providerProductId: string | null;
   };
+  /**
+   * A discount code that applies to only the first `payments` payments of a
+   * subscription or installment plan: `paymentPlan.amountMinor` is then the
+   * full price, and the gateway takes `amountOffMinor` off those payments.
+   * Discounts on every payment arrive as a lower `amountMinor` instead.
+   */
+  discount?: { code: string; amountOffMinor: number; payments: number };
   product: { id: string; title: string };
   customer: { email: string; name: string };
   currency: string;
@@ -208,9 +215,59 @@ class StripePayment implements PaymentProvider {
   readonly name = "stripe" as const;
   constructor(private readonly settings: NonNullable<StoredPaymentSettings["stripe"]>) {}
 
+  /**
+   * A single-use Stripe coupon for a discount that ends after some payments.
+   * CourseLit has already worked out the amount; Stripe only applies it to
+   * the right invoices. A `repeating` coupon counts months, so a yearly plan
+   * gets twelve per discounted payment.
+   */
+  private async createDiscountCoupon(
+    input: PaymentCheckoutInput,
+    discount: NonNullable<PaymentCheckoutInput["discount"]>,
+  ): Promise<string> {
+    const secretKey = required(this.settings.secretKey, "stripe_secret_key");
+    const monthsPerPayment = input.paymentPlan.billingInterval === "year" ? 12 : 1;
+    const response = await fetch("https://api.stripe.com/v1/coupons", {
+      method: "POST",
+      headers: {
+        authorization: basicAuth(secretKey),
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body: form({
+        name: discount.code.slice(0, 40),
+        amount_off: toStripeAmount(discount.amountOffMinor, input.currency),
+        currency: input.currency.toLowerCase(),
+        ...(discount.payments <= 1
+          ? { duration: "once" }
+          : {
+              duration: "repeating",
+              duration_in_months: discount.payments * monthsPerPayment,
+            }),
+        max_redemptions: 1,
+        ...Object.fromEntries(
+          Object.entries(input.metadata).map(([key, value]) => [
+            `metadata[${key}]`,
+            value,
+          ]),
+        ),
+      }),
+    });
+    if (!response.ok) throw new Error(`stripe_coupon_failed_${response.status}`);
+    return required(
+      jsonResponse(await response.json(), "stripe").id,
+      "stripe_coupon_id",
+    );
+  }
+
   async createCheckout(input: PaymentCheckoutInput): Promise<PaymentCheckoutResult> {
     const secretKey = required(this.settings.secretKey, "stripe_secret_key");
-    const recurring = input.paymentPlan.kind === "subscription" || input.paymentPlan.kind === "installment";
+    const recurring =
+      input.paymentPlan.kind === "subscription" ||
+      input.paymentPlan.kind === "installment";
+    const couponId =
+      input.discount && recurring
+        ? await this.createDiscountCoupon(input, input.discount)
+        : null;
     const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST",
       headers: { authorization: basicAuth(secretKey), "content-type": "application/x-www-form-urlencoded" },
@@ -224,7 +281,9 @@ class StripePayment implements PaymentProvider {
         locale: resolveLearnerLocale(input.locale),
         // No `allow_promotion_codes`: a Stripe-side promo code changes the
         // paid amount, and the webhook's strict amount check would then
-        // reject a payment the learner already made.
+        // reject a payment the learner already made. CourseLit's own
+        // discount codes are priced on the server and arrive as `couponId`.
+        ...(couponId ? { "discounts[0][coupon]": couponId } : {}),
         "line_items[0][quantity]": 1,
         "line_items[0][price_data][currency]": input.currency.toLowerCase(),
         "line_items[0][price_data][unit_amount]": toStripeAmount(
@@ -530,6 +589,9 @@ class RazorpayPayment implements PaymentProvider {
 
   async createCheckout(input: PaymentCheckoutInput): Promise<PaymentCheckoutResult> {
     const keyId = required(this.settings.keyId, "razorpay_key_id");
+    // A Razorpay subscription charges one plan amount every time; checkout
+    // refuses codes that discount only some payments before this point.
+    if (input.discount) throw new Error("razorpay_partial_discount_unsupported");
     const notes = input.metadata;
     if (input.paymentPlan.kind === "one_time") {
       const order = await this.request("/orders", {
