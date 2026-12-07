@@ -46,6 +46,12 @@ const CREATE_NAV: PermissionedNavItem[] = [
     requiredPermission: "communities:read",
   },
   {
+    href: "/contacts",
+    label: "Contacts",
+    icon: Contact,
+    requiredPermission: "contacts:read",
+  },
+  {
     href: "#",
     label: "Sales",
     icon: BadgeDollarSign,
@@ -56,12 +62,6 @@ const CREATE_NAV: PermissionedNavItem[] = [
         requiredPermission: "commerce:read",
       },
     ],
-  },
-  {
-    href: "/contacts",
-    label: "Contacts",
-    icon: Contact,
-    requiredPermission: "contacts:read",
   },
   {
     href: "#",
