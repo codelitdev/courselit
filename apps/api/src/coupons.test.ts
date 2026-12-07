@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import type { Clock } from "@codelitdev/platform";
 import { eq } from "drizzle-orm";
 import {
   acceptedPaymentAmounts,
@@ -9,7 +10,8 @@ import {
 } from "./coupons.js";
 import * as schema from "./db/schema/index.js";
 import type { PaymentProvider } from "./payments.js";
-import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
+import { CLIENT_IP_HEADER } from "./auth/api-key-throttle.js";
+import { createPgliteRuntime, type Runtime } from "./runtime.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
@@ -174,12 +176,24 @@ type Env = {
   runtime: Runtime;
   world: SeededWorld;
   provider: MemoryPaymentProvider;
-  clock: ReturnType<typeof freezeRuntimeClock>;
+  clock: MovableClock;
   admin: Record<string, string>;
 };
 
+type MovableClock = Clock & { advance(ms: number): void };
+
+function movableClock(start: string): MovableClock {
+  let at = new Date(start).getTime();
+  return {
+    now: () => new Date(at),
+    advance(ms: number) {
+      at += ms;
+    },
+  };
+}
+
 async function setup(paymentProvider?: PaymentProvider): Promise<Env> {
-  const clock = freezeRuntimeClock(new Date("2026-05-01T00:00:00.000Z"));
+  const clock = movableClock("2026-05-01T00:00:00.000Z");
   const provider = new MemoryPaymentProvider();
   const runtime = await createPgliteRuntime({
     clock,
@@ -293,15 +307,65 @@ function startSession(env: Env, sessionId: string, headers: Record<string, strin
   });
 }
 
-function pay(env: Env, id: string, data: Record<string, unknown>) {
+function paymentEvent(
+  env: Env,
+  id: string,
+  type: string,
+  data: Record<string, unknown>,
+) {
   return dispatch(env.runtime, {
     method: "POST",
     path: "/v1/storefront/webhooks/stripe",
     headers: { "stripe-event-id": id },
-    rawBody: JSON.stringify({
-      type: "payment.succeeded",
-      data: { currency: "USD", ...data },
-    }),
+    rawBody: JSON.stringify({ type, data: { currency: "USD", ...data } }),
+  });
+}
+
+function pay(env: Env, id: string, data: Record<string, unknown>) {
+  return paymentEvent(env, id, "payment.succeeded", data);
+}
+
+/** Apply a code, start the checkout and pay what CourseLit asks for. */
+async function buyWithCode(
+  env: Env,
+  target: { productId: string; planId: string },
+  code: string,
+  paymentId: string,
+  extra: Record<string, unknown> = {},
+) {
+  const buyer = await learner(env);
+  const sessionId = await openSession(env, target);
+  expect((await applyCode(env, sessionId, code, buyer)).status).toBe(200);
+  const checkout = await startSession(env, sessionId, buyer);
+  expect(checkout.status).toBe(201);
+  const started = checkout.body as { id: string; amountMinor: number };
+  expect(
+    (
+      await pay(env, `evt-${paymentId}`, {
+        payment_id: paymentId,
+        amount: started.amountMinor,
+        metadata: { courselit_checkout_id: started.id },
+        ...extra,
+      })
+    ).status,
+  ).toBe(200);
+  return { buyer, checkoutId: started.id };
+}
+
+function getCoupon(env: Env, id: string) {
+  return dispatch(env.runtime, {
+    method: "GET",
+    path: `/v1/coupons/${id}`,
+    headers: env.admin,
+  });
+}
+
+function disableCoupon(env: Env, id: string) {
+  return dispatch(env.runtime, {
+    method: "PATCH",
+    path: `/v1/coupons/${id}`,
+    headers: env.admin,
+    body: { status: "disabled" },
   });
 }
 
@@ -748,5 +812,261 @@ describe.serial("discount codes", () => {
       amountMinor: 1250,
       laterAmountMinor: null,
     });
+  });
+
+  it("reports revenue less refunds and counts renewals of discounted subscriptions", async () => {
+    const env = await setup();
+    const oneTime = await createProduct(env, ONE_TIME);
+    const monthly = await createProduct(env, MONTHLY);
+    const code = await createCoupon(env, {
+      code: "STATS",
+      discountType: "percent",
+      percentOff: 20,
+    });
+
+    await buyWithCode(env, oneTime, "STATS", "pi_partly_refunded");
+    expect(
+      (
+        await paymentEvent(env, "evt-partial-refund", "payment.partially_refunded", {
+          payment_id: "pi_partly_refunded",
+          refunded_amount: 500,
+        })
+      ).status,
+    ).toBe(200);
+
+    await buyWithCode(env, oneTime, "STATS", "pi_refunded");
+    expect(
+      (
+        await paymentEvent(env, "evt-refund", "payment.refunded", {
+          payment_id: "pi_refunded",
+        })
+      ).status,
+    ).toBe(200);
+
+    await buyWithCode(env, monthly, "STATS", "pi_subscribed", {
+      subscription_id: "sub_stats",
+    });
+    expect(
+      (
+        await pay(env, "evt-stats-renewal", {
+          payment_id: "pi_stats_renewal",
+          invoice_id: "in_stats_renewal",
+          amount: 2500,
+          subscription_id: "sub_stats",
+        })
+      ).status,
+    ).toBe(200);
+
+    // Each purchase is one use, refunded or not. Revenue is what was kept:
+    // 2000 - 500 refunded, nothing from the full refund, and 2000 + 2500
+    // from the subscription; the discount given counts only kept payments.
+    expect((await getCoupon(env, code.id)).body).toMatchObject({
+      redemptions: 3,
+      revenueMinor: 6000,
+      discountGivenMinor: 1000,
+    });
+  });
+
+  it("checks the code again when the learner pays, but honours a checkout already started", async () => {
+    const env = await setup();
+    const target = await createProduct(env, ONE_TIME);
+    const disabled = await createCoupon(env, {
+      code: "PAUSED",
+      discountType: "percent",
+      percentOff: 20,
+    });
+    await createCoupon(env, {
+      code: "LASTONE",
+      discountType: "percent",
+      percentOff: 20,
+      maxRedemptions: 1,
+    });
+
+    // Disabled after the learner applied it.
+    const buyer = await learner(env);
+    const sessionId = await openSession(env, target);
+    expect((await applyCode(env, sessionId, "PAUSED", buyer)).status).toBe(200);
+    expect((await disableCoupon(env, disabled.id)).status).toBe(200);
+    const refused = await startSession(env, sessionId, buyer);
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ details: { reason: "coupon_disabled" } });
+
+    // Used up by someone else after the learner applied it.
+    const slow = await learner(env);
+    const slowSession = await openSession(env, target);
+    expect((await applyCode(env, slowSession, "LASTONE", slow)).status).toBe(200);
+    await buyWithCode(env, target, "LASTONE", "pi_lastone");
+    const usedUp = await startSession(env, slowSession, slow);
+    expect(usedUp.status).toBe(409);
+    expect(usedUp.body).toMatchObject({ details: { reason: "coupon_used_up" } });
+
+    // Once the gateway has the discounted price, the learner gets it even if
+    // the code is disabled before the payment lands.
+    const other = await createCoupon(env, {
+      code: "INFLIGHT",
+      discountType: "percent",
+      percentOff: 20,
+    });
+    const payer = await learner(env);
+    const inflight = await openSession(env, target);
+    await applyCode(env, inflight, "INFLIGHT", payer);
+    const started = await startSession(env, inflight, payer);
+    expect(started.status).toBe(201);
+    await disableCoupon(env, other.id);
+    expect(
+      (
+        await pay(env, "evt-inflight", {
+          payment_id: "pi_inflight",
+          amount: 2000,
+          metadata: { courselit_checkout_id: (started.body as { id: string }).id },
+        })
+      ).status,
+    ).toBe(200);
+    expect((await getCoupon(env, other.id)).body).toMatchObject({
+      state: "disabled",
+      redemptions: 1,
+    });
+  });
+
+  it("applies a fixed amount only in the currency it was set in", async () => {
+    const env = await setup();
+    const target = await createProduct(env, ONE_TIME);
+    await createCoupon(env, {
+      code: "FIVEOFF",
+      discountType: "fixed",
+      amountOffMinor: 500,
+    });
+    await createCoupon(env, {
+      code: "TENPCT",
+      discountType: "percent",
+      percentOff: 10,
+    });
+    await env.runtime.db
+      .update(schema.schools)
+      .set({ currency: "EUR" })
+      .where(eq(schema.schools.id, env.world.schoolA.id));
+    const sessionId = await openSession(env, target);
+    const refused = await applyCode(env, sessionId, "FIVEOFF");
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({
+      details: { reason: "coupon_not_applicable" },
+    });
+    expect((await applyCode(env, sessionId, "TENPCT")).body).toMatchObject({
+      amountMinor: 2250,
+    });
+  });
+
+  it("won't change the code once the learner has started paying", async () => {
+    const env = await setup();
+    const target = await createProduct(env, ONE_TIME);
+    await createCoupon(env, { code: "FIRST", discountType: "percent", percentOff: 10 });
+    await createCoupon(env, {
+      code: "BETTER",
+      discountType: "percent",
+      percentOff: 50,
+    });
+    const buyer = await learner(env);
+    const sessionId = await openSession(env, target);
+    await applyCode(env, sessionId, "FIRST", buyer);
+    expect((await startSession(env, sessionId, buyer)).status).toBe(201);
+
+    const swapped = await applyCode(env, sessionId, "BETTER", buyer);
+    expect(swapped.status).toBe(409);
+    expect(swapped.body).toMatchObject({
+      details: { reason: "checkout_session_started" },
+    });
+    const removed = await dispatch(env.runtime, {
+      method: "DELETE",
+      path: `/v1/public/${env.world.schoolA.publicId}/checkout-sessions/${sessionId}/coupon`,
+      headers: buyer,
+    });
+    expect(removed.status).toBe(409);
+    expect(env.provider.checkouts.at(-1)?.paymentPlan.amountMinor).toBe(2250);
+  });
+
+  it("rate limits guessing codes per address", async () => {
+    const env = await setup();
+    const target = await createProduct(env, ONE_TIME);
+    await createCoupon(env, { code: "REAL", discountType: "percent", percentOff: 10 });
+    const sessionId = await openSession(env, target);
+    const guesser = { [CLIENT_IP_HEADER]: "203.0.113.7" };
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      expect((await applyCode(env, sessionId, `GUESS${attempt}`, guesser)).status).toBe(
+        404,
+      );
+    }
+    // Even the right code is refused until the window passes.
+    expect((await applyCode(env, sessionId, "REAL", guesser)).status).toBe(429);
+    expect(
+      (await applyCode(env, sessionId, "REAL", { [CLIENT_IP_HEADER]: "198.51.100.2" }))
+        .status,
+    ).toBe(200);
+    env.clock.advance(15 * 60 * 1000 + 1);
+    expect((await applyCode(env, sessionId, "REAL", guesser)).status).toBe(200);
+  });
+
+  it("charges nothing for a fully discounted first payment, then the full price", async () => {
+    const env = await setup();
+    const monthly = await createProduct(env, MONTHLY);
+    await createCoupon(env, {
+      code: "FIRSTFREE",
+      discountType: "percent",
+      percentOff: 100,
+      duration: "once",
+    });
+    const buyer = await learner(env);
+    const sessionId = await openSession(env, monthly);
+    expect((await applyCode(env, sessionId, "FIRSTFREE", buyer)).body).toMatchObject({
+      amountMinor: 0,
+      laterAmountMinor: 2500,
+    });
+    const checkouts = env.provider.checkouts.length;
+    const checkout = await startSession(env, sessionId, buyer);
+    expect(checkout.status).toBe(201);
+    // Later payments cost money, so the learner still subscribes through the
+    // gateway, which takes the whole first payment off.
+    expect(checkout.body).toMatchObject({ status: "pending", amountMinor: 0 });
+    expect(env.provider.checkouts).toHaveLength(checkouts + 1);
+    expect(env.provider.checkouts.at(-1)).toMatchObject({
+      paymentPlan: { amountMinor: 2500, kind: "subscription" },
+      discount: { code: "FIRSTFREE", amountOffMinor: 2500, payments: 1 },
+    });
+    const checkoutId = (checkout.body as { id: string }).id;
+    expect(
+      (
+        await pay(env, "evt-free-first", {
+          payment_id: "pi_free_first",
+          amount: 0,
+          subscription_id: "sub_free_first",
+          metadata: { courselit_checkout_id: checkoutId },
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await pay(env, "evt-free-renewal", {
+          payment_id: "pi_free_renewal",
+          invoice_id: "in_free_renewal",
+          amount: 2500,
+          subscription_id: "sub_free_first",
+        })
+      ).status,
+    ).toBe(200);
+    const payments = await env.runtime.db.select().from(schema.storefrontPayments);
+    expect(
+      payments.map((row) => [
+        row.providerPaymentId,
+        row.amountMinor,
+        row.discountAmountMinor,
+      ]),
+    ).toEqual([
+      ["pi_free_first", 0, 2500],
+      ["pi_free_renewal", 2500, 0],
+    ]);
+    const [membership] = await env.runtime.db
+      .select()
+      .from(schema.learnerMemberships)
+      .where(eq(schema.learnerMemberships.entityId, monthly.productId));
+    expect(membership?.status).toBe("active");
   });
 });

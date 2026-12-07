@@ -31,7 +31,13 @@ import {
   LearnerRadioGroupItem,
   LearnerTextarea,
 } from "@/components/themed-page-builder";
-import { clearCouponCookie, couponErrorReason, readCouponCookie } from "@/lib/checkout-coupon";
+import {
+  clearCouponCookie,
+  couponErrorReason,
+  couponToApply,
+  forgetsLinkCoupon,
+  readCouponCookie,
+} from "@/lib/checkout-coupon";
 import { openRazorpayCheckout, type RazorpayCheckoutData } from "@/lib/razorpay";
 import { learnerHeaders } from "@/lib/school";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
@@ -308,8 +314,8 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   const tCoupon = useTranslations("checkout.coupon");
   const [couponBusy, setCouponBusy] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
-  // A code from a shared link is tried once per checkout session.
-  const linkCouponTried = useRef<Set<string>>(new Set());
+  // Checkout sessions a code was already tried on (see couponToApply).
+  const couponTried = useRef<Set<string>>(new Set());
   // The code the learner asked for, kept across plan changes even while it
   // doesn't apply to the chosen plan.
   const wantedCoupon = useRef<string | null>(null);
@@ -500,7 +506,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
           const reason = couponErrorReason(body);
           // A code from a link that doesn't fit this checkout stays out of
           // the way of the next one.
-          if (options.fromLink && reason !== "rate_limited") clearCouponCookie();
+          if (options.fromLink && forgetsLinkCoupon(reason)) clearCouponCookie();
           setCouponError(
             reason ? tCoupon(`errors.${reason}`) : tCoupon("errors.generic"),
           );
@@ -538,14 +544,18 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     }
   }
 
-  // Apply a code a shared link left behind (see lib/checkout-coupon.ts).
+  // Carry the learner's code to a newly chosen plan, or apply one a shared
+  // link left behind (see lib/checkout-coupon.ts).
   useEffect(() => {
-    if (!session || session.coupon || session.status !== "open" || session.checkoutId)
-      return;
-    if (linkCouponTried.current.has(session.id)) return;
-    linkCouponTried.current.add(session.id);
-    const code = readCouponCookie(document.cookie);
-    if (code) void applyCoupon(code, session, { fromLink: true });
+    if (!session) return;
+    const next = couponToApply({
+      session,
+      wantedCode: wantedCoupon.current,
+      linkCode: readCouponCookie(document.cookie),
+      tried: couponTried.current,
+    });
+    couponTried.current.add(session.id);
+    if (next) void applyCoupon(next.code, session, { fromLink: next.fromLink });
   }, [applyCoupon, session]);
 
   async function createSessionForPlan(plan: Plan) {
@@ -563,15 +573,10 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     });
     if (!response.ok) throw new Error(t("errors.selectPlanFailed"));
     const nextSession = (await response.json()) as CheckoutSession;
-    const previousCode = wantedCoupon.current;
+    // The learner's code follows them to the new plan, where it applies.
     setSession(nextSession);
     setSelectedPlanId(nextSession.planId);
     setCouponError(null);
-    // Keep the learner's code across plans, where it applies.
-    if (previousCode) {
-      linkCouponTried.current.add(nextSession.id);
-      void applyCoupon(previousCode, nextSession);
-    }
     window.history.replaceState(
       null,
       "",

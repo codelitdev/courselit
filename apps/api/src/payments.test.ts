@@ -150,6 +150,43 @@ describe.serial("school payment providers", () => {
       });
       expect(requests[0]!.body.get("duration")).toBe("once");
       expect(requests[0]!.body.get("duration_in_months")).toBeNull();
+
+      // A fully discounted first payment: Stripe still starts the
+      // subscription, and completes the checkout with nothing to pay.
+      requests.length = 0;
+      await provider!.createCheckout({
+        ...checkoutInput,
+        paymentPlan: {
+          ...checkoutInput.paymentPlan,
+          kind: "subscription",
+          billingInterval: "month",
+        },
+        discount: { code: "FIRSTFREE", amountOffMinor: 2500, payments: 1 },
+      });
+      expect(requests[0]!.body.get("amount_off")).toBe("2500");
+      expect(requests[1]!.body.get("mode")).toBe("subscription");
+      expect(
+        provider!.parseWebhook(
+          JSON.stringify({
+            id: "evt_free_first",
+            type: "checkout.session.completed",
+            data: {
+              object: {
+                id: "cs_free",
+                subscription: "sub_free",
+                payment_status: "no_payment_required",
+                amount_total: 0,
+                currency: "usd",
+                metadata: checkoutInput.metadata,
+              },
+            },
+          }),
+          {},
+        ),
+      ).toMatchObject({
+        eventType: "payment.succeeded",
+        data: { amount: 0, subscription_id: "sub_free" },
+      });
     } finally {
       globalThis.fetch = originalFetch;
     }

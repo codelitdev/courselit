@@ -57,3 +57,36 @@ export function couponErrorReason(body: unknown): CouponErrorReason | null {
     ? (reason as CouponErrorReason)
     : null;
 }
+
+/**
+ * Which code to try on a checkout session the learner hasn't had a code
+ * tried on yet: the one they asked for on another plan, or else one a shared
+ * link left behind. Each session is tried once, and never once it has a
+ * code or the learner has moved on to paying.
+ */
+export function couponToApply(input: {
+  session: {
+    id: string;
+    status: string;
+    checkoutId?: string | null;
+    coupon: unknown;
+  };
+  wantedCode: string | null;
+  linkCode: string | null;
+  tried: ReadonlySet<string>;
+}): { code: string; fromLink: boolean } | null {
+  const { session } = input;
+  if (session.coupon || session.status !== "open" || session.checkoutId) return null;
+  if (input.tried.has(session.id)) return null;
+  if (input.wantedCode) return { code: input.wantedCode, fromLink: false };
+  if (input.linkCode) return { code: input.linkCode, fromLink: true };
+  return null;
+}
+
+/**
+ * Whether a refused code from a link should be forgotten, so it doesn't get
+ * in the way of the next checkout. A rate limit says nothing about the code.
+ */
+export function forgetsLinkCoupon(reason: CouponErrorReason | null): boolean {
+  return reason !== "rate_limited";
+}
