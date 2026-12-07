@@ -1139,9 +1139,13 @@ export async function importContacts(
     return { ok: false, error: createPlatformError("internal_error") };
   }
 
-  const nameByEmail = new Map(
-    rows.map((row) => [normalizeEmail(row.email), row.name?.trim() || undefined]),
-  );
+  // The mailing service keeps the first row for an email and skips later
+  // duplicates, so the first row's name wins here too.
+  const nameByEmail = new Map<string, string | undefined>();
+  for (const row of rows) {
+    const email = normalizeEmail(row.email);
+    if (!nameByEmail.has(email)) nameByEmail.set(email, row.name?.trim() || undefined);
+  }
   const newContacts = imported.contacts.filter(
     (contact) => !accountByEmail.has(contact.email),
   );

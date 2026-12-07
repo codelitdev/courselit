@@ -120,7 +120,10 @@ describe("contact import", () => {
         updated: 1,
         unchanged: 0,
         suppressed: 0,
-        skipped: [{ row: 5, email: "bad", reason: "invalid_email" }],
+        skipped: [
+          { row: 5, email: "bad", reason: "invalid_email" },
+          { row: 6, email: "new@example.com", reason: "duplicate" },
+        ],
       }),
     );
     const res = await dispatch(runtime, {
@@ -136,6 +139,7 @@ describe("contact import", () => {
             customFields: { plan: "pro", "courselit.productIds": ["prod_x"] },
           },
           { row: 3, email: "old@example.com", customFields: { plan: "free" } },
+          { row: 6, email: "new@example.com", name: "Duplicate Row" },
           { row: 4, email: "gone@example.com" },
           { row: 5, email: "bad" },
         ],
@@ -154,6 +158,7 @@ describe("contact import", () => {
       skipped: [
         { row: 4, email: "gone@example.com", reason: "deletion_pending" },
         { row: 5, email: "bad", reason: "invalid_email" },
+        { row: 6, email: "new@example.com", reason: "duplicate" },
       ],
     });
 
@@ -169,7 +174,7 @@ describe("contact import", () => {
       source: "contacts.csv",
       consent: { source: "admin_contact_import" },
     });
-    expect(sent.contacts.map((row: { row: number }) => row.row)).toEqual([2, 3, 5]);
+    expect(sent.contacts.map((row: { row: number }) => row.row)).toEqual([2, 3, 6, 5]);
     // New to CourseLit: CourseLit's own fields, never the file's.
     expect(sent.contacts[0].customFields).toEqual({
       plan: "pro",
