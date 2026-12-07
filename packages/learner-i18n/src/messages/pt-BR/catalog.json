@@ -3,6 +3,7 @@
   "digitalDownload": "Download digital",
   "community": "Comunidade",
   "freeAccess": "Acesso gratuito",
+  "notOnSale": "Ainda não está à venda",
   "membersCount": "{count, plural, one {# membro} other {# membros}}",
   "pleaseWait": "Aguarde…",
   "startCheckoutFailed": "Não foi possível iniciar o pagamento.",

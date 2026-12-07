@@ -2,7 +2,6 @@
 
 import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { toast } from "sonner";
 import { AuthGate } from "@/components/auth-gate";
 import { PageHeader } from "@/components/layout/page-header";
@@ -10,69 +9,16 @@ import { CourseLitLoading } from "@/components/loading";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/codelit/button";
 import { cn } from "@/lib/utils";
-import {
-  CHECKLIST_GROUPS,
-  type ChecklistKey,
-  pageEditorHref,
-  pickHomePage,
-  pickLegalPage,
-} from "./checklist-model";
 import { OnboardingVisibilityMenu } from "./onboarding-menu";
+import { useChecklistAction } from "./use-checklist-action";
 import { useOnboarding } from "./use-onboarding";
-
-async function fetchPages() {
-  const response = await fetch("/api/v1/school/website/pages", {
-    credentials: "include",
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error("pages");
-  const body = (await response.json()) as {
-    items?: Array<{ id: string; slug: string; status: string; kind?: string }>;
-  };
-  return (body.items ?? []).filter((p) => p.kind !== "blog");
-}
 
 export function OnboardingChecklist() {
   const router = useRouter();
-  const { state, school, loading, failed, isOwner, progress, update } = useOnboarding();
+  const { state, school, loading, failed, isOwner, progress, groups, update } =
+    useOnboarding();
   const schoolName = school?.name ?? "your school";
-  const [busy, setBusy] = useState<ChecklistKey | null>(null);
-
-  async function go(key: ChecklistKey) {
-    switch (key) {
-      case "pay":
-        return router.push("/settings?tab=payment");
-      case "mail":
-        return router.push("/marketing/settings");
-      case "domain":
-        return router.push("/website/settings?tab=domain");
-      case "ai":
-        return router.push("/settings?tab=ai-assistants");
-      case "learners":
-        return router.push("/contacts");
-      case "welcome":
-        return router.push("/marketing/sequences");
-      case "course":
-        return router.push("/products/new");
-      case "team":
-        return router.push("/settings?tab=team");
-      case "legal":
-      case "home": {
-        setBusy(key);
-        try {
-          const pages = await fetchPages();
-          const page = key === "home" ? pickHomePage(pages) : pickLegalPage(pages);
-          if (!page) return router.push("/website/pages");
-          if (key === "home") await update({ markDone: ["home"] });
-          router.push(pageEditorHref(page.id, "/onboarding"));
-        } catch {
-          toast.error("Could not open the page editor. Try again.");
-        } finally {
-          setBusy(null);
-        }
-      }
-    }
-  }
+  const { go, busy } = useChecklistAction("/onboarding");
 
   async function removeFromSidebar() {
     const ok = await update({ checklistHidden: true });
@@ -157,7 +103,7 @@ export function OnboardingChecklist() {
                   </span>
                 </div>
 
-                {CHECKLIST_GROUPS.map((group) => {
+                {groups.map((group) => {
                   const doneInGroup = group.items.filter((i) =>
                     progress.isDone(i.key),
                   ).length;

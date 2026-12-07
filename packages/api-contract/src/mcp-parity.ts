@@ -1181,6 +1181,9 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   "archiveCommunityPlan",
   // Changing a plan's included products grants or revokes existing members' access.
   "updateCommunityPlan",
+  // Rejecting or removing a member ends their access and their billing, and
+  // rejecting a paid join request refunds the payment.
+  "updateCommunityMembership",
   "publishSchoolWebsitePage",
   "publishSchoolWebsiteBlog",
   "unpublishSchoolWebsiteBlog",
@@ -1189,6 +1192,8 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   "publishLessonContent",
   "discardLessonDraft",
   "startMailSequence",
+  // Can subscribe up to 1000 people to marketing email in one call.
+  "importContacts",
   "renameContactTag",
   "deleteContactTag",
   // Reads everything held about one person and records an audit event.

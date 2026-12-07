@@ -1,0 +1,245 @@
+import { describe, expect, it } from "bun:test";
+import { and, eq } from "drizzle-orm";
+import { CLIENT_IP_HEADER } from "./auth/api-key-throttle.js";
+import { queueSendLitContactSync, recordCheckoutMarketingConsent } from "./contacts.js";
+import * as schema from "./db/schema/index.js";
+import { MarketingConsentSource } from "./marketing-consent.js";
+import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
+import { seedWorld } from "./seed.js";
+import { dispatch } from "./test-learner-auth.js";
+
+const WORDING = "Email me news and offers from School A";
+
+async function checkoutWorld() {
+  const clock = freezeRuntimeClock(new Date("2026-03-05T00:00:00.000Z"));
+  const runtime = await createPgliteRuntime({ clock });
+  const world = await seedWorld(runtime, clock);
+  const adminHeaders = {
+    cookie: world.owner.sessionCookie,
+    "x-school-id": world.schoolA.publicId,
+  };
+  const product = await dispatch(runtime, {
+    method: "POST",
+    path: "/v1/products",
+    headers: adminHeaders,
+    body: { title: "Consent course" },
+  });
+  const productId = (product.body as { id: string }).id;
+  const plan = await dispatch(runtime, {
+    method: "POST",
+    path: `/v1/products/${productId}/plans`,
+    headers: adminHeaders,
+    body: { name: "Free access", kind: "free", amountMinor: 0 },
+  });
+  const planId = (plan.body as { id: string }).id;
+  await dispatch(runtime, {
+    method: "PATCH",
+    path: `/v1/products/${productId}`,
+    headers: adminHeaders,
+    body: { status: "published" },
+  });
+
+  const signedUp = await dispatch(runtime, {
+    method: "POST",
+    path: "/v1/learner/auth/sign-up",
+    headers: {},
+    body: {
+      schoolId: world.schoolA.publicId,
+      email: "buyer@example.com",
+      password: "learner-password-1",
+      name: "Buyer",
+    },
+  });
+  const cookie = (signedUp.headers?.["Set-Cookie"] ?? "").split(";", 1)[0]!;
+  const [account] = await runtime.db
+    .select()
+    .from(schema.schoolAccounts)
+    .where(
+      and(
+        eq(schema.schoolAccounts.schoolId, world.schoolA.id),
+        eq(schema.schoolAccounts.email, "buyer@example.com"),
+      ),
+    );
+
+  /** Opens a checkout session and starts it as the learner. */
+  const checkout = async (body: Record<string, unknown>, sessionId?: string) => {
+    let id = sessionId;
+    if (!id) {
+      const created = await dispatch(runtime, {
+        method: "POST",
+        path: `/v1/public/${world.schoolA.publicId}/checkout-sessions`,
+        headers: { host: "courselit-api:4000" },
+        body: { productId, planId },
+      });
+      id = (created.body as { id: string }).id;
+    }
+    return dispatch(runtime, {
+      method: "POST",
+      path: `/v1/learner/checkout-sessions/${id}/checkout`,
+      headers: {
+        cookie,
+        "x-school-id": world.schoolA.publicId,
+        [CLIENT_IP_HEADER]: "203.0.113.9",
+        "user-agent": "Mozilla/5.0 Checkout",
+      },
+      body: { returnUrl: "http://school-a.localhost:3001/checkout", ...body },
+    });
+  };
+
+  /** The pending contact sync for the buyer, which carries any subscription
+   * change and its consent to the mailing service. */
+  const pendingSync = async () => {
+    const jobs = await runtime.db
+      .select()
+      .from(schema.integrationOutboxJobs)
+      .where(
+        and(
+          eq(schema.integrationOutboxJobs.schoolId, world.schoolA.id),
+          eq(schema.integrationOutboxJobs.type, "sync_sendlit_contact"),
+          eq(schema.integrationOutboxJobs.status, "pending"),
+        ),
+      );
+    return jobs
+      .map((job) => job.payload as Record<string, unknown>)
+      .filter((payload) => payload.schoolAccountId === account!.id);
+  };
+
+  return { runtime, clock, world, account: account!, checkout, pendingSync };
+}
+
+describe.serial("marketing consent at checkout", () => {
+  it("subscribes a learner who ticks the box, with the consent they gave", async () => {
+    const { runtime, checkout, pendingSync } = await checkoutWorld();
+    const started = await checkout({ marketingConsent: true, consentWording: WORDING });
+    expect(started.status).toBe(201);
+
+    const [sync] = await pendingSync();
+    expect(sync).toMatchObject({
+      subscribed: true,
+      ensureSubscribed: true,
+      reason: "checkout.marketing_consent",
+      consent: {
+        source: MarketingConsentSource.CHECKOUT,
+        actor: "contact",
+        wording: WORDING,
+        ipAddress: "203.0.113.9",
+        userAgent: "Mozilla/5.0 Checkout",
+      },
+    });
+    await runtime.close();
+  });
+
+  it("changes nothing when the box is left unticked", async () => {
+    const { runtime, checkout, pendingSync } = await checkoutWorld();
+    const unticked = await checkout({ marketingConsent: false });
+    expect(unticked.status).toBe(201);
+    // An older client that doesn't send the field at all.
+    const { runtime: other, checkout: checkoutOther, pendingSync: otherSync } =
+      await checkoutWorld();
+    expect((await checkoutOther({})).status).toBe(201);
+    for (const sync of await otherSync()) {
+      expect(sync.subscribed).toBeUndefined();
+      expect(sync.consent).toBeUndefined();
+    }
+    await other.close();
+    for (const sync of await pendingSync()) {
+      expect(sync.subscribed).toBeUndefined();
+      expect(sync.consent).toBeUndefined();
+    }
+    await runtime.close();
+  });
+
+  it("never unsubscribes a learner who opted in before", async () => {
+    const { runtime, clock, world, account, checkout, pendingSync } =
+      await checkoutWorld();
+    await queueSendLitContactSync(runtime.db, {
+      schoolId: world.schoolA.id,
+      schoolAccountId: account.id,
+      subscribed: true,
+      consent: { source: MarketingConsentSource.LEARNER_PROFILE, actor: "contact" },
+      clock,
+    });
+    const started = await checkout({ marketingConsent: false });
+    expect(started.status).toBe(201);
+
+    const [sync] = await pendingSync();
+    expect(sync).toMatchObject({
+      subscribed: true,
+      consent: { source: MarketingConsentSource.LEARNER_PROFILE },
+    });
+    await runtime.close();
+  });
+
+  it("subscribes straight away even when newsletter signups need double opt-in", async () => {
+    // Signing in already proved the learner owns the address, as with the
+    // email updates switch on their profile.
+    const { runtime, world, checkout, pendingSync } = await checkoutWorld();
+    await runtime.db
+      .update(schema.schoolIntegrations)
+      .set({ newsletterDoubleOptIn: true, newsletterFormId: "form_doi" })
+      .where(
+        and(
+          eq(schema.schoolIntegrations.schoolId, world.schoolA.id),
+          eq(schema.schoolIntegrations.provider, "sendlit"),
+        ),
+      );
+    const started = await checkout({ marketingConsent: true, consentWording: WORDING });
+    expect(started.status).toBe(201);
+    const [sync] = await pendingSync();
+    expect(sync).toMatchObject({
+      subscribed: true,
+      consent: { source: MarketingConsentSource.CHECKOUT, wording: WORDING },
+    });
+    await runtime.close();
+  });
+
+  it("records nothing when the checkout can't start", async () => {
+    const { runtime, checkout, pendingSync } = await checkoutWorld();
+    const started = await checkout(
+      { marketingConsent: true, consentWording: WORDING },
+      "cks_missing",
+    );
+    expect(started.status).toBeGreaterThanOrEqual(400);
+    for (const sync of await pendingSync()) {
+      expect(sync.subscribed).toBeUndefined();
+    }
+    await runtime.close();
+  });
+
+  it("rejects wording longer than the consent history keeps", async () => {
+    const { runtime, checkout } = await checkoutWorld();
+    const started = await checkout({
+      marketingConsent: true,
+      consentWording: "a".repeat(2_001),
+    });
+    expect(started.status).toBe(400);
+    await runtime.close();
+  });
+
+  it("only queues a change for a ticked box", async () => {
+    const { runtime, clock, world, account } = await checkoutWorld();
+    const consent = { source: MarketingConsentSource.CHECKOUT, actor: "contact" as const };
+    const input = {
+      schoolId: world.schoolA.id,
+      schoolAccountId: account.id,
+      consent,
+      clock,
+    };
+    expect(
+      await recordCheckoutMarketingConsent(runtime.db, {
+        ...input,
+        marketingConsent: false,
+      }),
+    ).toEqual({ queued: false });
+    expect(await recordCheckoutMarketingConsent(runtime.db, input)).toEqual({
+      queued: false,
+    });
+    expect(
+      await recordCheckoutMarketingConsent(runtime.db, {
+        ...input,
+        marketingConsent: true,
+      }),
+    ).toEqual({ queued: true });
+    await runtime.close();
+  });
+});

@@ -12,11 +12,14 @@
   "everyProductIncluded": "Alle Produkte enthalten",
   "joiningReasonDefault": "Warum möchtest du dieser Community beitreten?",
   "joiningReasonPlaceholder": "Gib deine Antwort ein",
+  "paidApprovalNotice": "Diese Community gibt neue Mitglieder selbst frei. Nach deiner Zahlung wartet deine Anfrage auf Freigabe; wird sie abgelehnt, erhältst du deine Zahlung zurück.",
   "pleaseWait": "Bitte warten…",
   "requestToJoin": "Beitritt anfragen",
   "joinForFree": "Kostenlos beitreten",
   "getForFree": "Kostenlos erhalten",
   "completePurchase": "Kauf abschließen",
+  "marketingConsent": "Neuigkeiten und Angebote von {school} per E-Mail erhalten",
+  "marketingConsentWithoutSchool": "Neuigkeiten und Angebote per E-Mail erhalten",
   "orderSummary": "Bestellübersicht",
   "total": "Gesamt",
   "coupon": {
@@ -61,15 +64,20 @@
   "status": {
     "thankYouPurchase": "Vielen Dank für deinen Kauf!",
     "thankYouOrder": "Vielen Dank für deine Bestellung!",
-    "orderNumber": "Deine Bestellnummer lautet: <b>{orderNumber}</b>",
+    "requestSent": "Anfrage gesendet!",
+    "orderReference": "Bestellreferenz: {orderNumber}",
     "paid": "Zahlung erfolgreich bestätigt. Dein Zugang ist bereit.",
+    "paidAwaitingApproval": "Zahlung erhalten. Deine Beitrittsanfrage wartet auf Freigabe; wir melden uns, sobald sie geprüft wurde. Wird sie abgelehnt, erhältst du deine Zahlung zurück.",
     "pending": "Zahlung noch nicht eingegangen. Wir warten auf die Bestätigung des Zahlungsanbieters.",
     "failed": "Die Zahlungsprüfung ist fehlgeschlagen. Bitte versuche es erneut oder wende dich an die Schule.",
     "cancelled": "Diese Zahlung wurde storniert.",
     "refunded": "Diese Zahlung wurde erstattet, daher ist der Zugang nicht mehr aktiv.",
     "underReview": "Diese Zahlung wird geprüft. Bitte wende dich an die Schule, wenn du Hilfe brauchst.",
     "checking": "Wird geprüft…",
-    "checkAgain": "Status erneut prüfen"
+    "checkAgain": "Status erneut prüfen",
+    "startLearning": "Loslernen",
+    "openDownload": "Download öffnen",
+    "goToCommunity": "Zur Community"
   },
   "errors": {
     "sessionExpired": "Dieser Bestellvorgang ist abgelaufen.",

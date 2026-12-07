@@ -192,6 +192,62 @@ describe.serial("product analytics", () => {
       createdAt: now,
       updatedAt: now,
     });
+    // A draft lesson the learner can't see doesn't keep the course unfinished,
+    // just as it doesn't hold back the certificate.
+    await runtime.db.insert(schema.lessons).values({
+      id: uuidv7(clock),
+      publicId: createPublicId("les", clock),
+      schoolId: world.schoolA.id,
+      productId: product.id,
+      sectionId,
+      title: "Unfinished draft",
+      type: "page",
+      content: { type: "doc", content: [] },
+      requiresEnrollment: true,
+      status: "draft",
+      position: 2,
+      createdAt: now,
+      updatedAt: now,
+    });
+    // A free enrolment and an abandoned paid checkout (still pending): only
+    // the free one is a second customer.
+    for (const [email, status] of [
+      ["free@example.com", "active"],
+      ["abandoned@example.com", "pending"],
+    ] as const) {
+      const otherUserId = uuidv7(clock);
+      const otherAccountId = uuidv7(clock);
+      await runtime.db.insert(schema.user).values({
+        id: otherUserId,
+        email,
+        name: email,
+        emailVerified: true,
+        createdAt: eventDate,
+        updatedAt: eventDate,
+      });
+      await runtime.db.insert(schema.schoolAccounts).values({
+        id: otherAccountId,
+        publicId: createPublicId("sca", clock),
+        schoolId: world.schoolA.id,
+        userId: otherUserId,
+        email,
+        displayName: email,
+        status: "active",
+        createdAt: eventDate,
+        updatedAt: eventDate,
+      });
+      await runtime.db.insert(schema.learnerMemberships).values({
+        id: uuidv7(clock),
+        publicId: createPublicId("lrm", clock),
+        schoolId: world.schoolA.id,
+        schoolAccountId: otherAccountId,
+        entityType: "product",
+        entityId: world.noteA.publicId,
+        status,
+        createdAt: eventDate,
+        updatedAt: eventDate,
+      });
+    }
     await runtime.db.insert(schema.learnerMemberships).values({
       id: membershipId,
       publicId: createPublicId("lrm", clock),
@@ -311,9 +367,10 @@ describe.serial("product analytics", () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
       currency: "INR",
-      sales: { amountMinor: 1000, growth: 100 },
-      customers: { count: 1, growth: 100 },
-      completions: { count: 1, growth: 100 },
+      // Nothing happened the week before, so there is no percentage change.
+      sales: { amountMinor: 1000, growth: null },
+      customers: { count: 2, growth: null },
+      completions: { count: 1, growth: null },
     });
     expect(
       (

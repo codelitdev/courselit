@@ -20,6 +20,8 @@ import {
   type CreateTemplateInput,
   type EmailTemplate,
   type GeneralSettings,
+  type ImportContactsInput,
+  type ImportContactsResult,
   type ListContactsQuery,
   type ListSequencesQuery,
   type PostalAddress,
@@ -342,6 +344,15 @@ export async function createSendLitContact(
   options: SendLitClientOptions = {},
 ): Promise<SendLitContact> {
   return team(teamApiKey, options, (s) => s.contacts.create(input));
+}
+
+/** Creates or updates up to 1000 contacts, matched by email. */
+export async function importSendLitContacts(
+  teamApiKey: string,
+  input: ImportContactsInput,
+  options: SendLitClientOptions = {},
+): Promise<ImportContactsResult> {
+  return team(teamApiKey, options, (s) => s.contacts.import(input));
 }
 
 export async function getSendLitContact(

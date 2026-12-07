@@ -1086,4 +1086,50 @@ describe.serial("school spaces and included products", () => {
       await runtime.close();
     }
   });
+
+  it("refuses a second community space with the same name", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({
+      clock,
+      paymentProvider: new MemoryPaymentProvider(),
+    });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const headers = {
+        cookie: world.owner.sessionCookie,
+        "x-school-id": world.schoolA.publicId,
+      };
+      const call = (method: string, path: string, body?: unknown) =>
+        dispatch(runtime, { method, path, headers, body });
+
+      // The community already has its default "General" space.
+      for (const name of ["General", " general ", "GENERAL"]) {
+        const duplicate = await call("POST", "/v1/spaces", { name });
+        expect(duplicate.status).toBe(409);
+        expect(duplicate.body).toMatchObject({ details: { reason: "space_name_taken" } });
+      }
+
+      const questions = await call("POST", "/v1/spaces", { name: "Questions" });
+      expect(questions.status).toBe(201);
+      const questionsId = (questions.body as { id: string }).id;
+
+      // Renaming onto another space's name is refused; keeping its own name isn't.
+      const renamed = await call("PATCH", `/v1/spaces/${questionsId}`, { name: "general" });
+      expect(renamed.status).toBe(409);
+      expect(renamed.body).toMatchObject({ details: { reason: "space_name_taken" } });
+      const unchanged = await call("PATCH", `/v1/spaces/${questionsId}`, {
+        name: "questions",
+      });
+      expect(unchanged.status).toBe(200);
+      expect(unchanged.body).toMatchObject({ name: "questions" });
+
+      const listed = await call("GET", "/v1/spaces");
+      const names = (listed.body as { items: Array<{ name: string }> }).items.map(
+        (space) => space.name,
+      );
+      expect(names.filter((name) => name.toLowerCase() === "general")).toHaveLength(1);
+    } finally {
+      await runtime.close();
+    }
+  });
 });

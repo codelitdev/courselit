@@ -206,22 +206,9 @@ export function SalesPagePreview({
   );
 }
 
-const SAMPLE_POSTS: Post[] = [
-  {
-    id: "sample-1",
-    author: { id: "a", kind: "learner", name: "Priya", email: null, imageUrl: null },
-    authorKind: "learner",
-    title: "Finished my first project",
-    content: "Took me three weeks, but the case study is up. Feedback welcome.",
-    category: "General",
-    pinned: false,
-    createdAt: new Date().toISOString(),
-  },
-];
-
 /**
  * Preview of the community Home, where members land after joining. It shows the
- * welcome banner as typed and the latest posts, or a sample post when there are none.
+ * welcome banner as typed and the latest posts, or an empty feed when there are none.
  */
 export function CommunityHomePreview({
   schoolName,
@@ -238,7 +225,7 @@ export function CommunityHomePreview({
   posts: Post[];
   device: "desktop" | "mobile";
 }) {
-  const shownPosts = (posts.length > 0 ? posts : SAMPLE_POSTS).slice(0, 2);
+  const shownPosts = posts.slice(0, 2);
   const bannerText = communityPlainText(banner);
   const mobile = device === "mobile";
 
@@ -287,6 +274,15 @@ export function CommunityHomePreview({
             <div className="rounded-lg border bg-card px-3 py-2.5 text-xs text-muted-foreground">
               Write something…
             </div>
+            {shownPosts.length === 0 ? (
+              <div className="flex flex-col items-center gap-1.5 rounded-lg border border-dashed bg-card px-3 py-8 text-center">
+                <MessagesSquare className="size-5 text-muted-foreground" aria-hidden="true" />
+                <p className="text-sm font-medium">No posts yet</p>
+                <p className="text-xs text-muted-foreground">
+                  Posts from you and your members show up here.
+                </p>
+              </div>
+            ) : null}
             {shownPosts.map((post) => (
               <article key={post.id} className="rounded-lg border bg-card p-3">
                 <div className="flex items-center gap-2">

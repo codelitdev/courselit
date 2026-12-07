@@ -11,9 +11,11 @@ import {
 import { TextRenderer } from "@frontlit/text-editor";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useFormatter } from "use-intl";
 import { ThemedSkeleton } from "../_shared/themed-skeleton";
 import type { CourseLitProductPreview } from "../shared/types";
-import { publicApiPath, salesData, sectionTheme } from "../shared/utils";
+import { pageSchoolId, salesData, sectionTheme } from "../shared/utils";
+import { type SectionDripNotice, sectionDripNotices } from "./drip";
 import type { CurriculumSettings } from "./settings";
 import { useBlocksText } from "../../i18n";
 
@@ -24,21 +26,23 @@ export default function CurriculumWidget({
 }: WidgetProps<CurriculumSettings>) {
   const data = salesData(pageData);
   const { t } = useBlocksText();
+  const format = useFormatter();
   const sourceProduct =
     data?.resourceType === "product" && data.product.kind === "course"
       ? data.product
       : null;
+  // The storefront renders the curriculum from its own page data, so it is in
+  // the page's HTML (search engines, agents, slow scripts); it swaps in the
+  // signed-in learner's view itself. The admin page editor has no curriculum
+  // in its page data and loads it through its admin product route.
+  const onStorefront = Boolean(pageSchoolId(pageData));
   const [product, setProduct] = useState<CourseLitProductPreview | null>(null);
   const [loading, setLoading] = useState(false);
   const resolvedTheme = sectionTheme(theme.theme, settings);
-  const productPath = sourceProduct
-    ? `/products/${encodeURIComponent(sourceProduct.id)}`
-    : null;
-  // Storefront pages carry the school; the admin page editor previews through
-  // its own admin-authenticated product route.
-  const productEndpoint = productPath
-    ? (publicApiPath(pageData, productPath) ?? `/api/v1${productPath}`)
-    : null;
+  const productEndpoint =
+    sourceProduct && !onStorefront
+      ? `/api/v1/products/${encodeURIComponent(sourceProduct.id)}`
+      : null;
 
   useEffect(() => {
     if (!sourceProduct || !productEndpoint) {
@@ -85,14 +89,19 @@ export default function CurriculumWidget({
 
   if (!sourceProduct) return null;
 
-  const showSkeleton = loading || !product;
-  const resolvedProduct = product ?? sourceProduct;
+  const showSkeleton = !onStorefront && (loading || !product);
+  const resolvedProduct = (!onStorefront && product) || sourceProduct;
   const groups = resolvedProduct.sections.map((section) => ({
     ...section,
     lessons: resolvedProduct.lessons.filter(
       (lesson) => lesson.sectionId === section.id,
     ),
   }));
+  const dripNotices = sectionDripNotices(resolvedProduct, new Date());
+  const dripLabel = (notice: SectionDripNotice) =>
+    notice.kind === "days"
+      ? t("unlocksAfterDays", { count: notice.days })
+      : t("unlocksOn", { date: format.dateTime(notice.date, { dateStyle: "medium" }) });
   const unsectioned = resolvedProduct.lessons.filter((lesson) => !lesson.sectionId);
   if (unsectioned.length > 0) {
     groups.push({
@@ -145,13 +154,23 @@ export default function CurriculumWidget({
                 className="group border-b last:border-b-0"
               >
                 <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-4 [&::-webkit-details-marker]:hidden">
-                  <Text2
-                    theme={resolvedTheme}
-                    component="span"
-                    className="min-w-0 flex-1 font-medium"
-                  >
-                    {group.title}
-                  </Text2>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <Text2 theme={resolvedTheme} component="span" className="font-medium">
+                      {group.title}
+                    </Text2>
+                    {dripNotices.has(group.id) ? (
+                      <Text2
+                        theme={resolvedTheme}
+                        component="span"
+                        className="text-sm text-muted-foreground"
+                      >
+                        {/* Dates follow the reader's time zone, which the server can't know. */}
+                        <span suppressHydrationWarning>
+                          {dripLabel(dripNotices.get(group.id)!)}
+                        </span>
+                      </Text2>
+                    ) : null}
+                  </span>
                   <Badge theme={resolvedTheme} variant="outline">
                     {t("lessonCount", { count: group.lessons.length })}
                   </Badge>

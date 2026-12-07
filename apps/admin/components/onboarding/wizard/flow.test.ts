@@ -22,6 +22,7 @@ import {
   sanitizeSubdomainInput,
   serializeDraft,
   slugify,
+  showsPlanStep,
   stepperGroups,
   stepperIndex,
   toServerStep,
@@ -365,5 +366,44 @@ describe("resume summary", () => {
 
   it("names the end of a running trial instead", () => {
     expect(plan("2026-11-28T12:00:00.000Z")).toStartWith("Free trial until");
+  });
+});
+
+describe("showsPlanStep", () => {
+  const base = {
+    hosted: true,
+    firstRun: false,
+    schoolKnown: false,
+    siteOnline: true,
+    step: "brand" as const,
+  };
+
+  it("never shows Plan on a self-hosted install", () => {
+    expect(showsPlanStep({ ...base, hosted: false, step: "plan" })).toBe(false);
+  });
+
+  it("hides Plan for a first school, which always gets the trial", () => {
+    expect(showsPlanStep({ ...base, firstRun: true })).toBe(false);
+  });
+
+  it("shows Plan for an additional school before it exists", () => {
+    expect(showsPlanStep(base)).toBe(true);
+  });
+
+  it("follows the school's own status once it exists", () => {
+    expect(showsPlanStep({ ...base, schoolKnown: true, siteOnline: true })).toBe(false);
+    expect(showsPlanStep({ ...base, schoolKnown: true, siteOnline: false })).toBe(true);
+  });
+
+  it("keeps Plan while the wizard is on it", () => {
+    expect(
+      showsPlanStep({
+        ...base,
+        firstRun: true,
+        schoolKnown: true,
+        siteOnline: true,
+        step: "plan",
+      }),
+    ).toBe(true);
   });
 });

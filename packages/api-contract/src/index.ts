@@ -111,6 +111,9 @@ export const productListItemSchema = productSchema.extend({
 export const publicProductListItemSchema = productSchema.extend({
   currency: z.string(),
   priceMinor: z.number().int().nonnegative().nullable(),
+  /** False when no plan can be bought (for example, only paid plans while the
+   * school takes no payments). The sales page then says "Not on sale yet". */
+  onSale: z.boolean(),
 });
 
 /**
@@ -265,9 +268,15 @@ export const productAnalyticsRangeSchema = z.enum([
   "lifetime",
 ]);
 export const activityRangeSchema = productAnalyticsRangeSchema;
+/**
+ * Percent change from the previous period of the same length. Null when the
+ * previous period had nothing to compare with but this one has something (a
+ * new figure, not "+100%"); 0 when both are empty.
+ */
+const analyticsGrowthSchema = z.number().nullable();
 const productAnalyticsMetricSchema = z.object({
   count: z.number().int().nonnegative(),
-  growth: z.number(),
+  growth: analyticsGrowthSchema,
 });
 export const productAnalyticsSchema = z.object({
   productId: z.string(),
@@ -275,7 +284,7 @@ export const productAnalyticsSchema = z.object({
   currency: z.string(),
   sales: z.object({
     amountMinor: z.number().int().nonnegative(),
-    growth: z.number(),
+    growth: analyticsGrowthSchema,
     points: z.array(
       z.object({
         date: z.string(),
@@ -352,14 +361,14 @@ export const listProductCustomersQuerySchema = z.object({
 });
 const activityMetricSchema = z.object({
   count: z.number().nonnegative(),
-  growth: z.number(),
+  growth: analyticsGrowthSchema,
 });
 export const schoolOverviewSchema = z.object({
   range: activityRangeSchema,
   currency: z.string(),
   sales: z.object({
     amountMinor: z.number().int().nonnegative(),
-    growth: z.number(),
+    growth: analyticsGrowthSchema,
     points: z.array(
       z.object({
         date: z.string(),
@@ -737,6 +746,11 @@ export const storefrontCheckoutSessionSchema = z.object({
 export const startCheckoutSessionBodySchema = z.object({
   returnUrl: z.string().url().optional(),
   joiningReason: z.string().max(2_000).optional(),
+  /** The learner ticked the optional "email me news and offers" box. Leaving
+   * it unticked never changes an existing subscription. */
+  marketingConsent: z.boolean().optional(),
+  /** The box's label as the learner saw it, kept in their consent history. */
+  consentWording: z.string().max(2_000).optional(),
 });
 
 export const entitlementSchema = z.object({
@@ -1841,6 +1855,17 @@ export const communityMembershipSchema = z.object({
   /** Admin member list only: the provider subscription and how it's paid. */
   subscriptionId: z.string().nullable().optional(),
   subscriptionMethod: z.string().nullable().optional(),
+  /**
+   * A join request that has already paid (the admin member list, and the
+   * learner's own pending request). Rejecting or withdrawing it refunds the
+   * payment.
+   */
+  paymentReceived: z.boolean().optional(),
+  /**
+   * Admin member list only: a join request on a paid plan whose payment never
+   * arrived. It can't be approved (`payment_not_received`) until it is paid.
+   */
+  awaitingPayment: z.boolean().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -1874,6 +1899,13 @@ export const learnerCommunityMembershipSchema = communitySchema.extend({
     .object({
       kind: z.enum(["subscription", "installment"]),
       planName: z.string(),
+      /** When the current paid period ends, if the provider has said. */
+      currentPeriodEnd: z.string().nullable(),
+      /**
+       * Set once the learner has left a subscription community: renewal is
+       * stopped and the membership ends at this time.
+       */
+      accessEndsAt: z.string().nullable(),
     })
     .nullable(),
   /** False for a member of the school's team, who stays in the community. */
@@ -2074,6 +2106,7 @@ export const notificationPreferenceTypeSchema = z.enum([
   "community_reply",
   "community_reply_liked",
   "community_membership_granted",
+  "community_membership_rejected",
 ]);
 export const notificationPreferenceSchema = z.object({
   type: notificationPreferenceTypeSchema,
@@ -2242,8 +2275,16 @@ export const updateCommunityMembershipBodySchema = z.object({
 });
 
 export const leaveCommunityBodySchema = z.object({}).default({});
+/**
+ * `left` is true when the membership ended now. Leaving a subscription keeps
+ * the membership until the paid period ends: `left` is then false and
+ * `accessEndsAt` says when it ends (null if the payment provider didn't say).
+ * Leaving while a join request is still waiting withdraws it; a request that
+ * already paid is refunded and its subscription cancelled first.
+ */
 export const leaveCommunityResponseSchema = z.object({
   left: z.boolean(),
+  accessEndsAt: z.string().nullable(),
 });
 
 export const previewGrantSchema = z.object({
@@ -2486,6 +2527,65 @@ export const createContactBodySchema = z.object({
   subscribedToUpdates: z.boolean().default(true),
 });
 export type CreateContactBody = z.infer<typeof createContactBodySchema>;
+
+const importCustomFieldScalarSchema = z.union([z.string(), z.number(), z.boolean()]);
+
+export const importContactRowSchema = z.object({
+  /** Validated per row; an invalid address is reported as skipped. */
+  email: z.string().max(320),
+  name: z.string().max(200).optional(),
+  tags: z.array(z.string().max(100)).max(100).optional(),
+  /** The source platform's status (Active, Unsubscribed, Cleaned, ...). Empty means subscribed. */
+  status: z.string().max(100).optional(),
+  /** Original signup date. */
+  createdAt: z.string().max(100).optional(),
+  /** When the person opted in on the source platform. */
+  optedInAt: z.string().max(100).optional(),
+  customFields: z
+    .record(
+      z.union([importCustomFieldScalarSchema, z.array(importCustomFieldScalarSchema)]),
+    )
+    .optional(),
+  /** The CSV line, echoed back in `skipped`. */
+  row: z.number().int().optional(),
+});
+
+export const importContactsBodySchema = z.object({
+  contacts: z.array(importContactRowSchema).min(1).max(1000),
+  /** Added to every imported contact. */
+  tags: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
+  /** Contacts who never confirmed: skip them (default) or import them unsubscribed. */
+  pending: z.enum(["skip", "unsubscribed"]).optional(),
+  /** Where the rows came from, e.g. the CSV file name. */
+  source: z.string().max(200).optional(),
+  /** Required when any row would be imported subscribed: the admin confirms
+   * these people agreed to receive marketing email. */
+  consentConfirmed: z.boolean().optional(),
+});
+export type ImportContactsBody = z.infer<typeof importContactsBodySchema>;
+
+export const importContactsResultSchema = z.object({
+  created: z.number().int().nonnegative(),
+  updated: z.number().int().nonnegative(),
+  unchanged: z.number().int().nonnegative(),
+  /** Imported as bounced or complained, so they won't be emailed. */
+  suppressed: z.number().int().nonnegative(),
+  skipped: z.array(
+    z.object({
+      row: z.number().int().optional(),
+      email: z.string(),
+      reason: z.enum([
+        "invalid_email",
+        "duplicate",
+        "pending_confirmation",
+        "unknown_status",
+        "plan_limit_reached",
+        "deletion_pending",
+      ]),
+    }),
+  ),
+});
+export type ImportContactsResult = z.infer<typeof importContactsResultSchema>;
 
 export const updateContactBodySchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
@@ -3443,6 +3543,7 @@ export const contract = c.router({
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
+      409: platformErrorSchema,
     },
   },
   getSpace: {
@@ -3467,6 +3568,7 @@ export const contract = c.router({
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
+      409: platformErrorSchema,
     },
   },
   orderSpaces: {
@@ -4148,6 +4250,19 @@ export const contract = c.router({
     responses: {
       200: contactSchema,
       201: contactSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      409: platformErrorSchema,
+      500: platformErrorSchema,
+    },
+  },
+  importContacts: {
+    method: "POST",
+    path: "/v1/contacts/import",
+    body: importContactsBodySchema,
+    responses: {
+      200: importContactsResultSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
@@ -6374,6 +6489,7 @@ export const contract = c.router({
       409: platformErrorSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
+      429: platformErrorSchema,
     },
   },
   checkSchoolSubdomain: {

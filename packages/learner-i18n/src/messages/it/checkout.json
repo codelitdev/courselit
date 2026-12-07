@@ -12,11 +12,14 @@
   "everyProductIncluded": "Tutti i prodotti inclusi",
   "joiningReasonDefault": "Perché vuoi unirti a questa community?",
   "joiningReasonPlaceholder": "Scrivi la tua risposta",
+  "paidApprovalNotice": "Questa community approva i propri membri. Dopo il pagamento, la tua richiesta resta in attesa di approvazione; se viene rifiutata, il pagamento ti viene rimborsato.",
   "pleaseWait": "Attendi…",
   "requestToJoin": "Richiedi di unirti",
   "joinForFree": "Unisciti gratis",
   "getForFree": "Ottieni gratis",
   "completePurchase": "Completa l’acquisto",
+  "marketingConsent": "Voglio ricevere via email novità e offerte da {school}",
+  "marketingConsentWithoutSchool": "Voglio ricevere via email novità e offerte",
   "orderSummary": "Riepilogo dell’ordine",
   "total": "Totale",
   "coupon": {
@@ -61,15 +64,20 @@
   "status": {
     "thankYouPurchase": "Grazie per il tuo acquisto!",
     "thankYouOrder": "Grazie per il tuo ordine!",
-    "orderNumber": "Il numero del tuo ordine è: <b>{orderNumber}</b>",
+    "requestSent": "Richiesta inviata!",
+    "orderReference": "Riferimento ordine: {orderNumber}",
     "paid": "Pagamento verificato. Il tuo accesso è pronto.",
+    "paidAwaitingApproval": "Pagamento ricevuto. La tua richiesta di adesione è in attesa di approvazione; ti avviseremo appena sarà esaminata. Se verrà rifiutata, il pagamento ti sarà rimborsato.",
     "pending": "Pagamento non ancora ricevuto. Siamo in attesa della conferma del fornitore di pagamento.",
     "failed": "Verifica del pagamento non riuscita. Riprova o contatta la scuola.",
     "cancelled": "Questo pagamento è stato annullato.",
     "refunded": "Questo pagamento è stato rimborsato, quindi l’accesso non è più attivo.",
     "underReview": "Questo pagamento è in fase di verifica. Contatta la scuola per ricevere assistenza.",
     "checking": "Verifica in corso…",
-    "checkAgain": "Controlla di nuovo lo stato"
+    "checkAgain": "Controlla di nuovo lo stato",
+    "startLearning": "Inizia a imparare",
+    "openDownload": "Apri il tuo download",
+    "goToCommunity": "Vai alla community"
   },
   "errors": {
     "sessionExpired": "Questa sessione di pagamento è scaduta.",

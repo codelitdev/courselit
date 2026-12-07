@@ -12,11 +12,14 @@
   "everyProductIncluded": "Tous les produits inclus",
   "joiningReasonDefault": "Pourquoi souhaitez-vous rejoindre cette communauté ?",
   "joiningReasonPlaceholder": "Saisissez votre réponse",
+  "paidApprovalNotice": "Cette communauté approuve ses membres. Après votre paiement, votre demande attend une approbation ; si elle est refusée, votre paiement est remboursé.",
   "pleaseWait": "Veuillez patienter…",
   "requestToJoin": "Demander à rejoindre",
   "joinForFree": "Rejoindre gratuitement",
   "getForFree": "Obtenir gratuitement",
   "completePurchase": "Finaliser l’achat",
+  "marketingConsent": "Recevoir par e-mail les actualités et offres de {school}",
+  "marketingConsentWithoutSchool": "Recevoir par e-mail les actualités et offres",
   "orderSummary": "Récapitulatif de la commande",
   "total": "Total",
   "coupon": {
@@ -61,15 +64,20 @@
   "status": {
     "thankYouPurchase": "Merci pour votre achat !",
     "thankYouOrder": "Merci pour votre commande !",
-    "orderNumber": "Votre numéro de commande : <b>{orderNumber}</b>",
+    "requestSent": "Demande envoyée !",
+    "orderReference": "Référence de commande : {orderNumber}",
     "paid": "Paiement vérifié. Votre accès est prêt.",
+    "paidAwaitingApproval": "Paiement reçu. Votre demande d'adhésion est en attente d'approbation ; nous vous préviendrons dès qu'elle aura été examinée. Si elle est refusée, votre paiement sera remboursé.",
     "pending": "Paiement pas encore reçu. Nous attendons la confirmation du prestataire de paiement.",
     "failed": "La vérification du paiement a échoué. Veuillez réessayer ou contacter l’école.",
     "cancelled": "Ce paiement a été annulé.",
     "refunded": "Ce paiement a été remboursé, l’accès n’est donc plus actif.",
     "underReview": "Ce paiement est en cours d’examen. Veuillez contacter l’école pour obtenir de l’aide.",
     "checking": "Vérification…",
-    "checkAgain": "Vérifier à nouveau le statut"
+    "checkAgain": "Vérifier à nouveau le statut",
+    "startLearning": "Commencer à apprendre",
+    "openDownload": "Ouvrir votre téléchargement",
+    "goToCommunity": "Accéder à la communauté"
   },
   "errors": {
     "sessionExpired": "Cette session de paiement a expiré.",

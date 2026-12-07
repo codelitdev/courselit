@@ -3,6 +3,7 @@ import type { ContactFilterSet } from "@courselit/api-contract";
 import type { ContactFilterWithAggregator } from "@sendlit/email-blocks";
 import {
   buildContactFilterDefinitions,
+  contactSubscriptionLabel,
   fromContactFilterSet,
   fromStoredAudienceFilter,
   permissionFilterOptions,
@@ -263,5 +264,25 @@ describe("buildContactFilterDefinitions", () => {
       (definition) => definition.name === "permission",
     );
     expect(permission?.valueInput?.options).toEqual(options);
+  });
+});
+
+describe("contactSubscriptionLabel", () => {
+  it("says Subscribed only for subscribed contacts", () => {
+    expect(contactSubscriptionLabel(true)).toBe("Subscribed");
+  });
+
+  it("does not claim someone who never opted in unsubscribed", () => {
+    expect(contactSubscriptionLabel(false)).toBe("Not subscribed");
+    expect(contactSubscriptionLabel(undefined)).toBe("Not subscribed");
+    expect(contactSubscriptionLabel(null)).toBe("Not subscribed");
+  });
+
+  it("labels the subscription filter's not-subscribed option the same way", () => {
+    const subscription = buildContactFilterDefinitions([]).find((definition) => definition.name === "subscription");
+    expect(subscription?.valueInput?.options).toContainEqual({
+      value: "unsubscribed",
+      label: "Not subscribed",
+    });
   });
 });

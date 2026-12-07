@@ -248,9 +248,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               if (onboardingResponse.ok) {
                 const onboarding = (await onboardingResponse.json()) as {
                   status?: string;
+                  step?: string;
                   resumePromptHidden?: boolean;
+                  billing?: { required: boolean; entitled: boolean } | null;
                 };
-                if (shouldOfferResume(onboarding)) {
+                if (shouldOfferResume(onboarding, selectedSchool.status)) {
                   router.replace("/onboarding/setup?resume=1");
                   return;
                 }

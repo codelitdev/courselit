@@ -8,6 +8,7 @@ import { dispatch } from "./test-learner-auth.js";
 import { authenticateLearner } from "./learners.js";
 import type { MediaLitClient } from "./media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
+import { addLiveDownloadFile } from "./test-download-files.js";
 import { seedWorld } from "./seed.js";
 import { serveLearnerDownload } from "./downloads.js";
 
@@ -199,7 +200,8 @@ describe.serial("digital downloads", () => {
       path: `/v1/products/${productId}/analytics?range=7d`,
       headers: adminHeaders,
     });
-    expect(analytics.body).toMatchObject({ downloads: { count: 1, growth: 100 } });
+    // The first download has no earlier one to compare with.
+    expect(analytics.body).toMatchObject({ downloads: { count: 1, growth: null } });
 
     const replay = await serveLearnerDownload(
       runtime.db,
@@ -240,6 +242,7 @@ describe.serial("digital downloads", () => {
       headers: adminHeaders,
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
+    await addLiveDownloadFile(runtime.db, clock, productId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,

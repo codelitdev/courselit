@@ -16,10 +16,15 @@ export const MarketingConsentSource = {
   NEWSLETTER_SIGNUP: "newsletter_signup",
   /** A free lead-magnet product claimed with an email address. */
   LEAD_MAGNET: "lead_magnet",
+  /** The optional marketing box at checkout, ticked by a signed-in learner
+   * buying or joining a product or community. */
+  CHECKOUT: "checkout",
   /** The learner's own email updates switch on their profile. */
   LEARNER_PROFILE: "learner_profile",
   /** An admin adding a contact. */
   ADMIN_CREATED: "admin_contact_created",
+  /** An admin importing contacts from a file. */
+  ADMIN_IMPORT: "admin_contact_import",
   /** An admin changing a contact's subscription. */
   ADMIN_EDIT: "admin_contact_edit",
 } as const;

@@ -5,7 +5,14 @@
  */
 
 import type { MediaRef } from "@courselit/api-contract";
+import { formatMoney, majorToMinor, priceDecimals } from "@courselit/api-contract/money";
 import { schoolNameSchema } from "@courselit/api-contract/school-name";
+import currencyList from "@/data/currencies.json";
+import {
+  type CreatorProfile,
+  emptyCreatorProfile,
+  parseCreatorProfile,
+} from "@/lib/creator-profile";
 import {
   LEARNER_LOCALE_LABELS,
   LEARNER_LOCALES,
@@ -83,6 +90,24 @@ export function stepperGroups(
   return groups.filter((group) => group.show).map(({ show: _show, ...rest }) => rest);
 }
 
+/**
+ * Whether the step bar shows "Plan". A school on its trial (or already paid)
+ * skips the plan picker, so showing the step would promise one that never
+ * comes: a first school always gets the trial, and once a school exists its
+ * own status decides. The step stays while the wizard is on it.
+ */
+export function showsPlanStep(env: {
+  hosted: boolean;
+  firstRun: boolean;
+  schoolKnown: boolean;
+  siteOnline: boolean;
+  step: WizardStep;
+}): boolean {
+  if (!env.hosted) return false;
+  if (env.step === "plan") return true;
+  return env.schoolKnown ? !env.siteOnline : !env.firstRun;
+}
+
 export function stepperIndex(groups: StepperGroup[], step: WizardStep): number {
   return Math.max(
     0,
@@ -154,14 +179,48 @@ export function domainExample(subdomain: string): string {
 
 // ------------------------------------------------------------- locale prefill
 
-export const CURRENCIES = [
-  { value: "USD", label: "USD, US dollar", symbol: "$" },
-  { value: "EUR", label: "EUR, Euro", symbol: "€" },
-  { value: "GBP", label: "GBP, British pound", symbol: "£" },
-  { value: "INR", label: "INR, Indian rupee", symbol: "₹" },
-  { value: "AUD", label: "AUD, Australian dollar", symbol: "A$" },
-  { value: "CAD", label: "CAD, Canadian dollar", symbol: "C$" },
-] as const;
+export type CurrencyOption = { value: string; name: string; label: string };
+
+/**
+ * Every currency Settings › Payments offers (the same `data/currencies.json`),
+ * sorted by code, so a school can start in the currency it will sell in.
+ */
+export const CURRENCIES: CurrencyOption[] = (
+  currencyList as Array<{ isoCode: string; name: string }>
+)
+  .map((item) => ({
+    value: item.isoCode,
+    name: item.name,
+    label: `${item.isoCode}, ${item.name}`,
+  }))
+  .sort((a, b) => a.value.localeCompare(b.value));
+
+/**
+ * The currencies matching what was typed: by code or by name, ignoring case
+ * and accents. An exact code comes first, then codes that start with the
+ * text, then names that contain it.
+ */
+export function filterCurrencies(
+  query: string,
+  options: readonly CurrencyOption[] = CURRENCIES,
+): CurrencyOption[] {
+  const fold = (value: string) =>
+    value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const text = fold(query.trim());
+  if (!text) return [...options];
+  const rank = (option: CurrencyOption): number => {
+    const code = option.value.toLowerCase();
+    if (code === text) return 0;
+    if (code.startsWith(text)) return 1;
+    if (fold(option.name).includes(text) || fold(option.label).includes(text)) return 2;
+    return -1;
+  };
+  return options
+    .map((option) => ({ option, rank: rank(option) }))
+    .filter((entry) => entry.rank >= 0)
+    .sort((a, b) => a.rank - b.rank)
+    .map((entry) => entry.option);
+}
 
 /** The learner-side languages, each named in its own language. */
 export const LANGUAGES = LEARNER_LOCALES.map((value) => ({
@@ -181,6 +240,15 @@ const EURO_REGIONS = new Set([
   "BE",
   "FI",
   "GR",
+  "SK",
+  "SI",
+  "LT",
+  "LV",
+  "EE",
+  "LU",
+  "MT",
+  "CY",
+  "HR",
 ]);
 const REGION_CURRENCY: Record<string, string> = {
   US: "USD",
@@ -188,6 +256,23 @@ const REGION_CURRENCY: Record<string, string> = {
   IN: "INR",
   AU: "AUD",
   CA: "CAD",
+  NZ: "NZD",
+  JP: "JPY",
+  BR: "BRL",
+  MX: "MXN",
+  SG: "SGD",
+  ZA: "ZAR",
+  CH: "CHF",
+  SE: "SEK",
+  NO: "NOK",
+  DK: "DKK",
+  PL: "PLN",
+  AE: "AED",
+  NG: "NGN",
+  KE: "KES",
+  ID: "IDR",
+  PH: "PHP",
+  MY: "MYR",
 };
 
 export function parseLocaleTag(tag: string | undefined | null): {
@@ -283,6 +368,11 @@ export type DownloadDraft = {
   title: string;
   description: string;
   files: UploadedFile[];
+  /**
+   * A free download people get by entering their email (#1013): saved with
+   * the product's lead-magnet setting on and its one free plan.
+   */
+  leadMagnet: boolean;
 };
 
 export type BrandDraft = {
@@ -304,9 +394,18 @@ export type OfferRefs = {
   /** Client file id -> created file lesson id (download products). */
   fileLessons?: Record<string, string>;
   planId?: string;
+  /** What `planId` is. Drafts from before paid plans only ever made free ones. */
+  planKind?: "free" | "paid";
+  /** The paid plan's price, so re-saving only changes it when it changed. */
+  planAmountMinor?: number;
+  planCurrency?: string;
+  /** Set when the school went live: whether the offer was published with it. */
+  published?: boolean;
 };
 
 export type WizardData = {
+  /** The optional "about you" answers (#1018). */
+  profile: CreatorProfile;
   school: string;
   subdomain: string;
   subdomainTouched: boolean;
@@ -314,6 +413,8 @@ export type WizardData = {
   locale: string;
   offer: OfferKind | null;
   price: PriceMode;
+  /** The paid offer's one-time price in major units, as typed. */
+  amount: string;
   course: CourseDraft;
   community: CommunityDraft;
   download: DownloadDraft;
@@ -330,6 +431,7 @@ export function emptyWizardData(defaults?: {
   language?: string;
 }): WizardData {
   return {
+    profile: emptyCreatorProfile(),
     school: "",
     subdomain: "",
     subdomainTouched: false,
@@ -337,6 +439,7 @@ export function emptyWizardData(defaults?: {
     locale: defaults?.language ?? "en",
     offer: null,
     price: "free",
+    amount: "",
     course: {
       title: "",
       description: "",
@@ -353,7 +456,7 @@ export function emptyWizardData(defaults?: {
       question: DEFAULT_COMMUNITY_QUESTION,
       welcome: "",
     },
-    download: { title: "", description: "", files: [] },
+    download: { title: "", description: "", files: [], leadMagnet: false },
     brand: { themeId: DEFAULT_THEME_ID, tagline: "", logo: null },
     plan: { plan: "pro", interval: "month" },
     refs: {},
@@ -369,7 +472,8 @@ export type FieldErrors = Partial<
     | "subdomain"
     | "title"
     | "question"
-    | "files",
+    | "files"
+    | "price",
     string
   >
 >;
@@ -385,6 +489,7 @@ export const ERROR_COPY = {
   question: "Add the question applicants answer.",
   downloadTitle: "Give your download a title.",
   files: "Add at least one file.",
+  price: "Enter a price greater than zero.",
   subdomain: "Use 3 to 63 lowercase letters, numbers and single hyphens.",
   subdomainTaken: "That address is taken. Pick another.",
 } as const;
@@ -414,8 +519,16 @@ export function validateSchool(
   return errors;
 }
 
-export function validateBuild(data: WizardData): FieldErrors {
+export function validateBuild(
+  data: WizardData,
+  options: { paymentsConnected?: boolean | null } = {},
+): FieldErrors {
   const errors: FieldErrors = {};
+  // A price is asked for only once payments are connected.
+  if (data.offer && isPaidOffer(data) && options.paymentsConnected === true) {
+    const price = parsePriceInput(data.amount, data.currency);
+    if (!price.ok) errors.price = price.error;
+  }
   if (data.offer === "course") {
     if (blank(data.course.title)) errors.title = ERROR_COPY.courseTitle;
   } else if (data.offer === "community") {
@@ -435,7 +548,11 @@ export function validateBuild(data: WizardData): FieldErrors {
 export function validateStep(
   step: WizardStep,
   data: WizardData,
-  extras: { name: string; availability: SubdomainStatus },
+  extras: {
+    name: string;
+    availability: SubdomainStatus;
+    paymentsConnected?: boolean | null;
+  },
 ): FieldErrors {
   switch (step) {
     case "about":
@@ -443,7 +560,7 @@ export function validateStep(
     case "school":
       return validateSchool(data, extras.availability);
     case "build":
-      return validateBuild(data);
+      return validateBuild(data, { paymentsConnected: extras.paymentsConnected });
     default:
       return {};
   }
@@ -512,11 +629,21 @@ export function shareLabel(offer: OfferKind | null): string {
   return "Share your download";
 }
 
-export function buildCopy(offer: OfferKind | null): {
+export function buildCopy(
+  offer: OfferKind | null,
+  options: { leadMagnet?: boolean } = {},
+): {
   eyebrow: string;
   title: string;
   sub: string;
 } {
+  if (offer === "download" && options.leadMagnet) {
+    return {
+      eyebrow: "Your free download",
+      title: "Set up your free download",
+      sub: "Upload your files. People enter their email to get them and join your contacts.",
+    };
+  }
   switch (offer) {
     case "course":
       return {
@@ -545,12 +672,275 @@ export function paidNoteKind(offer: OfferKind | null): string {
   return offer === "community" ? "membership plan" : "price";
 }
 
+// ---------------------------------------------------------------- offer choice
+
+/** The First offer tiles: the three offer kinds plus a free download for emails. */
+export type OfferChoice = OfferKind | "lead_magnet";
+
+export function isLeadMagnetOffer(
+  data: Pick<WizardData, "offer" | "price" | "download">,
+): boolean {
+  return data.offer === "download" && data.price === "free" && data.download.leadMagnet;
+}
+
+export function offerChoiceOf(
+  data: Pick<WizardData, "offer" | "price" | "download">,
+): OfferChoice | null {
+  if (!data.offer) return null;
+  return isLeadMagnetOffer(data) ? "lead_magnet" : data.offer;
+}
+
+export type OfferSuggestion = {
+  choice: OfferChoice;
+  /** The price to start the offer with, when the answers say which. */
+  price: PriceMode | null;
+  /** Extra guidance shown on the First offer step, e.g. for coaches. */
+  note: string | null;
+};
+
+export const COACHING_NOTE =
+  "Coaching or 1:1 sessions? Sell them as a paid course and add a Live session block to a lesson for each call. Learners see the meeting link once they've paid.";
+
+/**
+ * The First offer the "about you" answers point to (#1018), or null without
+ * answers. Coaching has no product type of its own, so it maps to a paid
+ * course with live sessions. Someone just starting who sells downloads gets
+ * a free download for emails, to grow a list first.
+ */
+export function suggestOffer(profile: CreatorProfile): OfferSuggestion | null {
+  const products = profile.sell.filter(
+    (kind): kind is OfferKind => kind !== "coaching",
+  );
+  const coaching = profile.sell.includes("coaching");
+  const note = coaching ? COACHING_NOTE : null;
+  if (!products.length) {
+    return coaching ? { choice: "course", price: "paid", note } : null;
+  }
+  if (products.includes("download") && profile.audience === "none") {
+    return { choice: "lead_magnet", price: "free", note };
+  }
+  let choice: OfferKind;
+  if (products.length === 1) choice = products[0];
+  else if (profile.audience === "large" && products.includes("community")) {
+    choice = "community";
+  } else {
+    choice = (["course", "community", "download"] as const).find((kind) =>
+      products.includes(kind),
+    )!;
+  }
+  return { choice, price: coaching && choice === "course" ? "paid" : null, note };
+}
+
+/**
+ * What picking a First offer tile changes. Switching between a download and a
+ * free download for emails keeps the same product; any other switch starts
+ * over (a community keeps the school's community). The first pick takes the
+ * suggested price; a new community gets starter copy.
+ */
+export function pickOfferPatch(
+  current: WizardData,
+  choice: OfferChoice,
+  options: { schoolName: string; suggestion?: OfferSuggestion | null },
+): Partial<WizardData> {
+  const offer: OfferKind = choice === "lead_magnet" ? "download" : choice;
+  const next: Partial<WizardData> = {
+    offer,
+    refs:
+      current.offer === offer ? current.refs : { communityId: current.refs.communityId },
+  };
+  if (choice === "lead_magnet") {
+    next.price = "free";
+    next.download = { ...current.download, leadMagnet: true };
+  } else {
+    if (offer === "download") next.download = { ...current.download, leadMagnet: false };
+    const suggested =
+      !current.offer && options.suggestion?.choice === choice
+        ? options.suggestion.price
+        : null;
+    if (suggested) next.price = suggested;
+  }
+  const name = options.schoolName.trim() || "your school";
+  if (offer === "community" && !current.community.name) {
+    next.community = {
+      ...current.community,
+      name: `${name} community`,
+      description: `A place for ${name} members to share their work, ask questions and learn together.`,
+      welcome: "Welcome in! Start by saying hello and sharing what you'd like to work on.",
+    };
+  }
+  return next;
+}
+
+// ------------------------------------------------------------------- homepage
+
+/**
+ * The homepage hero's headline, as the storefront's Home hero block renders
+ * it: the tagline, else the school's name once there is an offer, else no
+ * hero at all.
+ */
+export function homeHeadline(
+  tagline: string,
+  schoolName: string,
+  hasOffer: boolean,
+): string {
+  return tagline.trim() || (hasOffer ? schoolName.trim() : "");
+}
+
+// -------------------------------------------------------------------- pricing
+
+export type PriceInput =
+  | { ok: true; amount: number; amountMinor: number }
+  | { ok: false; error: string };
+
+/** The typed price as a one-time amount in the school's currency. */
+export function parsePriceInput(value: string, currency: string): PriceInput {
+  const text = String(value ?? "").trim();
+  const amount = Number(text);
+  if (!text || !Number.isFinite(amount) || amount <= 0) {
+    return { ok: false, error: ERROR_COPY.price };
+  }
+  const decimals = priceDecimals(currency);
+  const scaled = amount * 10 ** decimals;
+  if (Math.abs(scaled - Math.round(scaled)) > 1e-6) {
+    return {
+      ok: false,
+      error:
+        decimals === 0
+          ? `${currency} prices are whole numbers.`
+          : `Use at most ${decimals} decimal places for ${currency}.`,
+    };
+  }
+  const amountMinor = majorToMinor(amount, currency);
+  if (!amountMinor) return { ok: false, error: ERROR_COPY.price };
+  return { ok: true, amount, amountMinor };
+}
+
+/** The plan the saved offer should have. `none` keeps a paid offer hidden. */
+export type DesiredPlan =
+  | { kind: "free" }
+  | { kind: "paid"; amount: number; amountMinor: number; currency: string }
+  | { kind: "none" };
+
+export function desiredPlan(data: WizardData, paymentsConnected: boolean): DesiredPlan {
+  if (!isPaidOffer(data)) return { kind: "free" };
+  if (!paymentsConnected) return { kind: "none" };
+  const price = parsePriceInput(data.amount, data.currency);
+  if (!price.ok) return { kind: "none" };
+  return {
+    kind: "paid",
+    amount: price.amount,
+    amountMinor: price.amountMinor,
+    currency: data.currency,
+  };
+}
+
+/**
+ * How to bring the saved plan in line with the wanted one: keep it, create
+ * one, change its price, or archive it (and create a new one when the kind
+ * changed). A plan without a stored kind is a free one from an older draft.
+ */
+export function planAction(
+  refs: Pick<OfferRefs, "planId" | "planKind" | "planAmountMinor" | "planCurrency">,
+  desired: DesiredPlan,
+): "keep" | "create" | "update" | "archive" | "replace" {
+  if (!refs.planId) return desired.kind === "none" ? "keep" : "create";
+  if (desired.kind === "none") return "archive";
+  const current = refs.planKind ?? "free";
+  if (current !== desired.kind) return "replace";
+  if (
+    desired.kind === "paid" &&
+    (refs.planAmountMinor !== desired.amountMinor || refs.planCurrency !== desired.currency)
+  ) {
+    return "update";
+  }
+  return "keep";
+}
+
+/**
+ * Whether the saved offer goes live with the school: a free offer always, a
+ * paid one once it has a paid plan (which needs payments connected).
+ */
+export function offerPublishable(data: Pick<WizardData, "offer" | "price" | "refs">): boolean {
+  if (!data.offer) return false;
+  if (!isPaidOffer(data)) return true;
+  return data.refs.planKind === "paid" && Boolean(data.refs.planId);
+}
+
+/** The typed price of a paid offer for people to read, e.g. "$49". */
+export function offerPriceLabel(data: Pick<WizardData, "offer" | "price" | "amount" | "currency">): string | null {
+  if (!isPaidOffer(data)) return null;
+  const price = parsePriceInput(data.amount, data.currency);
+  return price.ok ? formatMoney(price.amountMinor, data.currency, { compact: true }) : null;
+}
+
+/** The toast after the offer is saved. A paid offer without a price stays hidden. */
+export function offerSavedToast(data: WizardData): string {
+  const title = offerTitleOr(data);
+  return isHiddenPaidOffer(data)
+    ? `${title} is saved. It stays hidden until you add a price`
+    : `${title} is saved. It goes live with your school`;
+}
+
+/** A paid offer that goes live without a price: it is saved, hidden. */
+export function isHiddenPaidOffer(data: Pick<WizardData, "offer" | "price" | "refs">): boolean {
+  return isPaidOffer(data) && !offerPublishable(data);
+}
+
+/**
+ * Where "See it as a learner" goes on the "You're live" step: the live page
+ * once the offer is published, an owner preview of an unpublished course, or
+ * nothing (no button) for anything else that isn't live. Without an offer it
+ * opens the site.
+ */
+export type LearnerLink =
+  | { kind: "site" }
+  | { kind: "live"; path: string }
+  | { kind: "preview"; productId: string; slug: string | undefined }
+  | null;
+
+export function learnerLink(data: WizardData): LearnerLink {
+  if (!data.offer) return { kind: "site" };
+  // Drafts saved before `published` was recorded published every free offer.
+  const published = data.refs.published ?? offerPublishable(data);
+  if (published) return { kind: "live", path: offerSharePath(data) };
+  if (data.offer === "course" && data.refs.productId) {
+    return { kind: "preview", productId: data.refs.productId, slug: data.refs.productSlug };
+  }
+  return null;
+}
+
+/** Whether the offer was published with the school (see `learnerLink`). */
+export function offerIsLive(data: WizardData): boolean {
+  if (!data.offer) return false;
+  return data.refs.published ?? offerPublishable(data);
+}
+
+/**
+ * The "You're live" step's heading. A school whose CourseLit plan isn't in
+ * place yet (an additional school waits in `pending_checkout`) is offline, so
+ * it never says "is live" (see `schoolGoesLive`).
+ */
+export function liveStepCopy(
+  data: WizardData,
+  schoolName: string,
+  online: boolean,
+): { eyebrow: string; title: string; sub: string } {
+  if (!online) {
+    return {
+      eyebrow: "Saved",
+      title: `${schoolName} isn't live yet`,
+      sub: "Everything you entered is saved. Your site stays offline until you pick a CourseLit plan.",
+    };
+  }
+  return { eyebrow: "You're live", title: `${schoolName} is live`, sub: liveSubtitle(data) };
+}
+
 export function liveSubtitle(data: WizardData): string {
   const title = offerTitleOr(data);
   if (!data.offer) {
     return "Your site is up. Add your first course, community or download from the dashboard.";
   }
-  if (isPaidOffer(data)) {
+  if (!offerIsLive(data)) {
     return `Your site is up. ${title} appears once you connect payments and add a price.`;
   }
   const verb =
@@ -558,9 +948,10 @@ export function liveSubtitle(data: WizardData): string {
   return `Learners can visit your site and ${verb} ${title} now.`;
 }
 
-export function laterItems(data: WizardData): string[] {
+export function laterItems(data: WizardData, online = true): string[] {
   const items: string[] = [];
-  if (isPaidOffer(data)) {
+  if (!online) items.push("Pick a CourseLit plan to put your site online");
+  if (data.offer && !offerIsLive(data)) {
     items.push(`Connect payments and add a price to publish ${offerTitleOr(data)}`);
   }
   return items;
@@ -687,12 +1078,14 @@ function persistFile(file: UploadedFile | null): UploadedFile | null {
 export function serializeDraft(data: WizardData): Record<string, unknown> {
   return {
     v: 1,
+    profile: data.profile,
     school: data.school,
     subdomain: data.subdomain,
     currency: data.currency,
     locale: data.locale,
     offer: data.offer,
     price: data.price,
+    amount: data.amount,
     course: {
       ...data.course,
       cover: persistFile(data.course.cover),
@@ -756,16 +1149,20 @@ export function parseDraft(
   const refs = obj(raw.refs);
   const subdomain = str(raw.subdomain);
 
+  const offer = ["course", "community", "download"].includes(raw.offer as string)
+    ? (raw.offer as OfferKind)
+    : null;
+  const price = oneOf<PriceMode>(raw.price, ["free", "paid"], "free");
   return {
+    profile: parseCreatorProfile(raw.profile),
     school: str(raw.school),
     subdomain,
     subdomainTouched: Boolean(subdomain),
     currency: str(raw.currency, base.currency),
     locale: resolveLearnerLocale(str(raw.locale, base.locale)),
-    offer: ["course", "community", "download"].includes(raw.offer as string)
-      ? (raw.offer as OfferKind)
-      : null,
-    price: oneOf<PriceMode>(raw.price, ["free", "paid"], "free"),
+    offer,
+    price,
+    amount: str(raw.amount),
     course: {
       title: str(course.title),
       description: str(course.description),
@@ -788,6 +1185,11 @@ export function parseDraft(
       files: (Array.isArray(download.files) ? download.files : [])
         .map(parseFile)
         .filter((file): file is UploadedFile => file !== null),
+      // Drafts from before the choice existed saved every free download as one.
+      leadMagnet:
+        typeof download.leadMagnet === "boolean"
+          ? download.leadMagnet
+          : offer === "download" && price === "free",
     },
     brand: {
       themeId: str(brand.themeId, DEFAULT_THEME_ID) || DEFAULT_THEME_ID,
@@ -814,6 +1216,12 @@ export function parseDraft(
         ),
       ),
       planId: typeof refs.planId === "string" ? refs.planId : undefined,
+      planKind:
+        refs.planKind === "free" || refs.planKind === "paid" ? refs.planKind : undefined,
+      planAmountMinor:
+        typeof refs.planAmountMinor === "number" ? refs.planAmountMinor : undefined,
+      planCurrency: typeof refs.planCurrency === "string" ? refs.planCurrency : undefined,
+      published: typeof refs.published === "boolean" ? refs.published : undefined,
     },
   };
 }

@@ -1097,6 +1097,7 @@ export async function startLearnerCheckout(
       },
       ...(charge.discount ? { discount: charge.discount } : {}),
       product: { id: selected.product.publicId, title: selected.product.title },
+      schoolName: selected.school.name,
       customer: { email: context.learnerEmail, name: context.learnerName },
       currency: selected.school.currency.toUpperCase(),
       locale: selected.school.locale,

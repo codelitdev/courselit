@@ -23,12 +23,22 @@ export type CourseLitProductPreview = {
   leadMagnet: boolean;
   enrolled?: boolean;
   featuredImage: MediaRef | null;
-  sections: Array<{ id: string; title: string }>;
+  sections: Array<{
+    id: string;
+    title: string;
+    /** The section's drip schedule, as the public product read returns it. */
+    dripEnabled?: boolean;
+    dripType?: "relative-date" | "exact-date" | null;
+    dripDelaySeconds?: number | null;
+    dripAt?: string | null;
+  }>;
   lessons: Array<{
     id: string;
     title: string;
     sectionId: string | null;
     requiresEnrollment: boolean;
+    /** When the lesson opens for the signed-in learner; ISO date. */
+    availableAt?: string | null;
   }>;
   plans: CourseLitPlan[];
   /** The community plans that also include this product. */
@@ -76,6 +86,8 @@ export type CourseLitHomeOffer = {
   featuredImage: MediaRef | null;
   /** Null means free access. */
   priceMinor: number | null;
+  /** False when no plan can be bought yet; unset means on sale. */
+  onSale?: boolean;
   currency: string;
   membersCount?: number;
 };

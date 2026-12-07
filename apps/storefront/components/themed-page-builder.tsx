@@ -671,3 +671,19 @@ export function LearnerActionMenu({ children, menu, label }: LearnerActionMenuPr
     </LearnerDropdownMenu>
   );
 }
+
+/** A placeholder block for content still loading, shaped by the theme's card radius. */
+export function LearnerSkeleton({ className, ...props }: ComponentProps<"div">) {
+  const theme = useSchoolThemeStyle();
+  return (
+    <div
+      aria-hidden
+      {...props}
+      className={cn(
+        "animate-pulse bg-muted",
+        theme.interactives?.card?.border?.radius ?? "rounded-md",
+        className,
+      )}
+    />
+  );
+}

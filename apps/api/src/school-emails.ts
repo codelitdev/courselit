@@ -110,6 +110,9 @@ type EmailBody = {
   paragraphs: string[];
   /** A one-time code, shown large under the paragraphs. */
   code?: string;
+  /** A short list of things to do next, each with a link, under the
+   * paragraphs. */
+  steps?: { text: string; link: { label: string; url: string } }[];
   button?: { label: string; url: string };
   /** Small print under the button, e.g. where to change email settings. */
   footer?: { text: string; link?: { label: string; url: string } };
@@ -122,6 +125,14 @@ export function renderSchoolEmail(body: EmailBody): { html: string; text: string
         `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#111827">${escapeHtml(paragraph)}</p>`,
     )
     .join("");
+  const steps = body.steps?.length
+    ? `<ul style="margin:0 0 16px;padding-left:20px">${body.steps
+        .map(
+          (step) =>
+            `<li style="margin:0 0 8px;font-size:16px;line-height:1.6;color:#111827">${escapeHtml(step.text)} <a href="${escapeHtml(step.link.url)}" style="color:#111827">${escapeHtml(step.link.label)}</a></li>`,
+        )
+        .join("")}</ul>`
+    : "";
   const code = body.code
     ? `<div style="margin:8px 0 24px"><span style="display:inline-block;padding:12px 20px;background:#f3f4f6;border-radius:8px;font-size:32px;font-weight:700;letter-spacing:6px;color:#111827">${escapeHtml(body.code)}</span></div>`
     : "";
@@ -135,10 +146,13 @@ export function renderSchoolEmail(body: EmailBody): { html: string; text: string
           : ""
       }</p>`
     : "";
-  const html = `<!doctype html><html lang="${escapeHtml(body.lang ?? "en")}"><body style="margin:0;padding:24px;background:#ffffff;font-family:Arial,sans-serif"><div style="max-width:560px;margin:0 auto">${paragraphs}${code}${button}<p style="margin:0;font-size:14px;color:#374151">${escapeHtml(body.schoolName)}</p>${footer}</div></body></html>`;
+  const html = `<!doctype html><html lang="${escapeHtml(body.lang ?? "en")}"><body style="margin:0;padding:24px;background:#ffffff;font-family:Arial,sans-serif"><div style="max-width:560px;margin:0 auto">${paragraphs}${steps}${code}${button}<p style="margin:0;font-size:14px;color:#374151">${escapeHtml(body.schoolName)}</p>${footer}</div></body></html>`;
 
   const text = [
     ...body.paragraphs,
+    ...(body.steps ?? []).map(
+      (step) => `- ${step.text} ${step.link.label}: ${step.link.url}`,
+    ),
     ...(body.code ? [body.code] : []),
     ...(body.button ? [`${body.button.label}: ${body.button.url}`] : []),
     body.schoolName,
@@ -340,6 +354,13 @@ async function loadRecipient(db: AppDb, schoolId: string, schoolAccountId: strin
   return account;
 }
 
+/** A notification email's own content, for notifications that say more by
+ * email than fits in the app. */
+export type NotificationEmailContent = {
+  paragraphs: string[];
+  steps: { text: string; link: { label: string; href: string } }[];
+};
+
 /** Emails a notification to its recipient. Callers check the recipient's
  * email preference first. */
 export async function queueNotificationEmail(
@@ -352,6 +373,9 @@ export async function queueNotificationEmail(
     title: string;
     body: string;
     href: string | null;
+    /** Replaces the body in the email with richer content: paragraphs and a
+     * list of next steps whose links are admin or site paths. */
+    email?: NotificationEmailContent;
   },
   clock: Clock,
 ): Promise<void> {
@@ -373,7 +397,11 @@ export async function queueNotificationEmail(
   const rendered = renderSchoolEmail({
     schoolName: school.name,
     lang: locale,
-    paragraphs: [input.body],
+    paragraphs: input.email?.paragraphs ?? [input.body],
+    steps: input.email?.steps.map((step) => ({
+      text: step.text,
+      link: { label: step.link.label, url: absoluteUrl(origin, step.link.href) },
+    })),
     button: input.href
       ? { label: t("emails.notification.button"), url: absoluteUrl(origin, input.href) }
       : undefined,

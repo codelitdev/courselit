@@ -272,6 +272,7 @@ type PublicOfferListItem = {
   featuredImage: MediaRef | null;
   currency: string;
   priceMinor: number | null;
+  onSale?: boolean;
   membersCount?: number;
 };
 
@@ -303,6 +304,7 @@ export async function listPublicHomeOffers(
       description: item.description ?? "",
       featuredImage: item.featuredImage ?? null,
       priceMinor: item.priceMinor,
+      ...(item.onSale === false ? { onSale: false } : {}),
       currency: item.currency,
       ...(item.membersCount !== undefined ? { membersCount: item.membersCount } : {}),
     });

@@ -23,6 +23,10 @@ export type AuthText = {
   ssoRequired: string;
   emailSignInDisabled: string;
   rateLimited: string;
+  /** "Too many attempts. Try again in N seconds." */
+  rateLimitedSeconds: (seconds: number) => string;
+  /** "Too many attempts. Try again in N minutes." */
+  rateLimitedMinutes: (minutes: number) => string;
   captchaFailed: string;
   sendCodeFailed: string;
   invalidCode: string;
@@ -40,6 +44,10 @@ export const ENGLISH_AUTH_TEXT: AuthText = {
   ssoRequired: SSO_REQUIRED_MESSAGE,
   emailSignInDisabled: "Email sign-in isn't available for this school.",
   rateLimited: "Please wait a moment before asking for another code.",
+  rateLimitedSeconds: (seconds) =>
+    `Too many attempts. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`,
+  rateLimitedMinutes: (minutes) =>
+    `Too many attempts. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`,
   captchaFailed: "We couldn't confirm you're not a robot. Please try again.",
   sendCodeFailed: "Unable to send a sign-in code.",
   invalidCode: "Invalid or expired code.",

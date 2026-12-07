@@ -451,6 +451,39 @@ async function loadCommunitySpace(db: AppDb, schoolId: string, publicId: string)
   return product ? null : row;
 }
 
+function spaceNameTaken(): Result<never> {
+  return {
+    ok: false,
+    error: createPlatformError("conflict", {
+      safeDetails: { reason: "space_name_taken" },
+    }),
+  };
+}
+
+/** Space names compare case- and whitespace-insensitively: "General" = " general ". */
+export function sameSpaceName(left: string, right: string): boolean {
+  return left.trim().replace(/\s+/g, " ").toLowerCase() ===
+    right.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/**
+ * Whether another community space in the school already uses this name.
+ * Course discussion spaces don't count: learners never see them side by side.
+ */
+async function communitySpaceNameTaken(
+  db: AppDb,
+  schoolId: string,
+  name: string,
+  exceptSpaceId?: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: schema.spaces.id, name: schema.spaces.name })
+    .from(schema.spaces)
+    .leftJoin(schema.products, eq(schema.products.discussionSpaceId, schema.spaces.id))
+    .where(and(eq(schema.spaces.schoolId, schoolId), isNull(schema.products.id)));
+  return rows.some((row) => row.id !== exceptSpaceId && sameSpaceName(row.name, name));
+}
+
 export async function createSpace(
   db: AppDb,
   context: AdminContext,
@@ -475,6 +508,9 @@ export async function createSpace(
   }
   const logo = input.logo?.trim() || DEFAULT_SPACE_ICON;
   if (!isSpaceIconName(logo)) return validation("invalid_logo");
+  // Every community starts with a "General" space; a second one with the same
+  // name shows members two identical spaces.
+  if (await communitySpaceNameTaken(db, schoolId, name)) return spaceNameTaken();
   const now = clock.now();
   const publicId = createPublicId("spc", clock);
   const slug = await uniqueSlug(db, schoolId, name, publicId);
@@ -573,6 +609,12 @@ export async function updateSpace(
     return validation("invalid_logo");
   }
   if (input.name !== undefined && !input.name.trim()) return validation("invalid_name");
+  if (
+    input.name !== undefined &&
+    (await communitySpaceNameTaken(db, schoolId, input.name, row.id))
+  ) {
+    return spaceNameTaken();
+  }
   const patch = {
     name: input.name?.trim() ?? row.name,
     description: input.description ?? row.description,

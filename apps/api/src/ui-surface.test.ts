@@ -416,9 +416,9 @@ describe("admin and learner surfaces", () => {
     expect(learnerCopy).toContain('"navHome": "Home"');
     expect(learnerSidebar).toContain("/dashboard/s/");
     expect(learnerSidebar).toContain('href: "/dashboard/products"');
-    expect(learnerDashboardLayout).toContain(
-      'headerTitle={isProducts ? t("layout.products") : t("layout.feed")}',
-    );
+    expect(learnerDashboardLayout).toContain('t("layout.products")');
+    expect(learnerDashboardLayout).toContain('tLayout("navHome")');
+    expect(learnerDashboardLayout).toContain('t("layout.feed")');
     expect(learnerDashboardLayout).not.toContain("PlatformTabNav");
     expect(learnerDashboardLayout).not.toContain('ariaLabel="Learner content"');
     expect(learnerFeed).toContain("/api/v1/learner/feed");

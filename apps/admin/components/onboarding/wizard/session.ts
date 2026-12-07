@@ -1,3 +1,9 @@
+import {
+  type OnboardingBilling,
+  planStepSettled,
+  schoolAlreadyLive,
+} from "@/lib/plan-picker";
+
 /** Remembers, per browser session, that the Resume dialog was already offered. */
 export const RESUME_PROMPTED_KEY = "courselit.onboarding.resume-prompted";
 
@@ -17,12 +23,63 @@ export function markResumePrompted(): void {
   }
 }
 
+/** Remembers which school's plan checkout started from the manage picker. */
+export const MANAGED_CHECKOUT_KEY = "courselit.onboarding.managed-checkout";
+
+export function markManagedCheckout(schoolId: string): void {
+  try {
+    window.sessionStorage.setItem(MANAGED_CHECKOUT_KEY, schoolId);
+  } catch {
+    // Without storage the return confirms the checkout like onboarding does.
+  }
+}
+
+/** Whether this school's checkout started from the manage picker; forgets it. */
+export function takeManagedCheckout(schoolId: string): boolean {
+  try {
+    const value = window.sessionStorage.getItem(MANAGED_CHECKOUT_KEY);
+    window.sessionStorage.removeItem(MANAGED_CHECKOUT_KEY);
+    return value === schoolId;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Whether to offer "Pick up where you left off?": only while setup is under
- * way, and never again once the owner has said so for this school.
+ * way, never again once the owner has said so for this school, and never for a
+ * school that is already live: one whose setup reached "You're live", or one
+ * that stopped on the plan step while online anyway, such as one on its trial
+ * (see `planStepSettled`, #1007).
  */
 export function shouldOfferResume(
-  onboarding: { status?: string; resumePromptHidden?: boolean } | null | undefined,
+  onboarding:
+    | {
+        status?: string;
+        step?: string;
+        resumePromptHidden?: boolean;
+        billing?: OnboardingBilling | null;
+      }
+    | null
+    | undefined,
+  schoolStatus?: string | null,
 ): boolean {
-  return onboarding?.status === "in_progress" && onboarding.resumePromptHidden !== true;
+  if (onboarding?.status !== "in_progress" || onboarding.resumePromptHidden === true) {
+    return false;
+  }
+  const step = onboarding.step ?? "";
+  if (
+    schoolAlreadyLive({
+      onboardingStatus: "in_progress",
+      onboardingStep: step,
+      schoolStatus,
+    })
+  ) {
+    return false;
+  }
+  return !planStepSettled({
+    onboardingStep: step,
+    billing: onboarding.billing,
+    schoolStatus,
+  });
 }

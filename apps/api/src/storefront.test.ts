@@ -4,11 +4,16 @@ import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
+import { MemoryPaymentProvider } from "./test-payment-provider.js";
 
 describe.serial("storefront plans", () => {
   it("supports plan shapes, one default, updates, and source archive rules", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-05T00:00:00.000Z"));
-    const runtime = await createPgliteRuntime({ clock });
+    const runtime = await createPgliteRuntime({
+      clock,
+      // Paid plans need a payment provider.
+      paymentProvider: new MemoryPaymentProvider(),
+    });
     const world = await seedWorld(runtime, clock);
     const headers = {
       cookie: world.owner.sessionCookie,

@@ -91,6 +91,7 @@ export const productTools: McpToolModule = (deps) => [
         parsed.productId,
         parsed,
         deps.clock,
+        deps.paymentProvider,
       );
       if (!result.ok) return { error: result.error };
       return result.value;

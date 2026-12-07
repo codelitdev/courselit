@@ -5,7 +5,7 @@ import type { PageData, WidgetInstance } from "@frontlit/page-builder/models";
 import { Section } from "@frontlit/page-builder/primitives";
 import type { PageBuilderLinkProps } from "@frontlit/page-builder/renderer";
 import { PageRenderer } from "@frontlit/page-builder/renderer";
-import NextLink from "next/link";
+import { IntentPrefetchLink } from "@/components/intent-prefetch-link";
 import {
   SchoolThemeContextProvider,
   useSchoolThemeMode,
@@ -15,14 +15,21 @@ import { resolveSchoolTheme } from "@/lib/site-theme";
 import { useLayoutWithCookieSettings } from "./cookie-settings-link";
 import { CourseLitBadgeStrip } from "./courselit-badge";
 import { usePageBuilderLabels } from "./frontlit-labels";
-import { useHeaderForVisitor } from "./use-header-account";
+import { salesProductToCheck } from "@/lib/sales-visitor";
+import {
+  layoutHasAccountEntry,
+  useHeaderForVisitor,
+  useSalesPageDataForVisitor,
+  useSignedInVisitor,
+} from "./use-header-account";
 
 registerCourseLitBlocks();
 
 export const LEARNER_THEME_MODE_KEY = "courselit-learner-theme-mode";
 
+/** Header, footer and block links prefetch on intent, not on sight. */
 function SiteLink(props: PageBuilderLinkProps) {
-  return <NextLink {...props} />;
+  return <IntentPrefetchLink {...props} />;
 }
 
 /** Wraps CourseLit-owned route content in the same themed page primitive used
@@ -51,7 +58,12 @@ export function SitePageRenderer({
   const theme = resolveSchoolTheme(themeId ?? null, themeStyle ?? null);
   const { mode, mounted, setMode } = useSchoolThemeMode();
   const nextTheme = mounted ? mode : "light";
-  const visitorLayout = useLayoutWithCookieSettings(useHeaderForVisitor(layout));
+  // Only browsers that signed in before check the session (see useSignedInVisitor).
+  const signedIn = useSignedInVisitor(
+    layoutHasAccountEntry(layout) || salesProductToCheck(pageData) !== null,
+  );
+  const visitorLayout = useLayoutWithCookieSettings(useHeaderForVisitor(layout, signedIn));
+  const visitorPageData = useSalesPageDataForVisitor(pageData, signedIn);
   // FrontLit's own blocks read their built-in text from `state.labels`.
   const labels = usePageBuilderLabels();
 
@@ -60,7 +72,7 @@ export function SitePageRenderer({
       <PageRenderer
         layout={visitorLayout}
         theme={theme}
-        pageData={pageData}
+        pageData={visitorPageData}
         dataSlots={dataSlots}
         nextTheme={nextTheme}
         onThemeModeChange={(mode) => {

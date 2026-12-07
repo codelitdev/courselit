@@ -4,7 +4,7 @@ description: Update a contact's name, subscription, sign-in access and tags, or 
 nav_order: 30
 ---
 
-Click a contact on the [Contacts](/docs/marketing/contacts) screen to open their page. The page title is the contact's name, with their email under it. Badges at the top right show whether they are a **Learner** or **Newsletter only**, and whether they are **Subscribed** or **Unsubscribed**.
+Click a contact on the [Contacts](/docs/marketing/contacts) screen to open their page. The page title is the contact's name, with their email under it. Badges at the top right show whether they are a **Learner** or **Newsletter only**, and whether they are **Subscribed** or **Not subscribed**.
 
 ## Contact details
 

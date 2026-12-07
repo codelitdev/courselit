@@ -12,11 +12,14 @@
   "everyProductIncluded": "Every product included",
   "joiningReasonDefault": "Why do you want to join this community?",
   "joiningReasonPlaceholder": "Enter your answer",
+  "paidApprovalNotice": "This community approves its members. After you pay, your request waits for approval; if it's declined, your payment is refunded.",
   "pleaseWait": "Please wait…",
   "requestToJoin": "Request to join",
   "joinForFree": "Join for free",
   "getForFree": "Get for free",
   "completePurchase": "Complete Purchase",
+  "marketingConsent": "Email me news and offers from {school}",
+  "marketingConsentWithoutSchool": "Email me news and offers",
   "orderSummary": "Order summary",
   "total": "Total",
   "coupon": {
@@ -61,15 +64,20 @@
   "status": {
     "thankYouPurchase": "Thank you for your purchase!",
     "thankYouOrder": "Thank you for your order!",
-    "orderNumber": "Your order number is: <b>{orderNumber}</b>",
+    "requestSent": "Request sent!",
+    "orderReference": "Order reference: {orderNumber}",
     "paid": "Payment verified successfully. Your access is ready.",
+    "paidAwaitingApproval": "Payment received. Your request to join is waiting for approval; we'll let you know once it's reviewed. If it's declined, your payment will be refunded.",
     "pending": "Payment not received yet. We’re waiting for confirmation from the payment provider.",
     "failed": "Payment verification failed. Please try again or contact the school.",
     "cancelled": "This payment was cancelled.",
     "refunded": "This payment was refunded, so access is no longer active.",
     "underReview": "This payment is under review. Please contact the school for help.",
     "checking": "Checking…",
-    "checkAgain": "Check status again"
+    "checkAgain": "Check status again",
+    "startLearning": "Start learning",
+    "openDownload": "Open your download",
+    "goToCommunity": "Go to the community"
   },
   "errors": {
     "sessionExpired": "This checkout session has expired.",
