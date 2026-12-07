@@ -67,6 +67,63 @@
   }
 }
 
+/* Notification preferences: a table of activity, App and Email from small
+ * screens up; on a phone each activity sits above its two switches, which
+ * then show their channel names. Plain CSS because page-builder's stylesheet
+ * emits `hidden` and `grid-cols-*` after the `sm:` utilities and wins. */
+.notification-preferences-head {
+  display: none;
+}
+.notification-preferences-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+}
+.notification-preferences-activity {
+  grid-column: 1 / -1;
+}
+.notification-preferences-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (min-width: 40rem) {
+  .notification-preferences-head,
+  .notification-preferences-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 6rem 6rem;
+    align-items: center;
+    gap: 1rem;
+  }
+  .notification-preferences-activity {
+    grid-column: auto;
+  }
+  .notification-preferences-cell {
+    justify-content: center;
+  }
+  .notification-preferences-channel {
+    display: none;
+  }
+}
+
+/* On a phone, a table in rich text (lessons, descriptions, blog posts) is
+ * as wide as its content and scrolls sideways when that is wider than the
+ * screen, instead of squeezing every column to a few letters. Unlayered, to
+ * override the text editor's fixed full-width tables; wider screens keep them. */
+@media (max-width: 40rem) {
+  .tiptap-renderer table {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    overflow-x: auto;
+    table-layout: auto;
+  }
+  .tiptap-renderer :is(th, td) {
+    overflow-wrap: break-word;
+  }
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -126,6 +183,18 @@
   }
   body {
     @apply bg-background text-foreground font-sans;
+    /* A long word or URL in a post, title or description wraps instead of
+     * widening its column past the screen (grid and flex items are only as
+     * narrow as their longest unbreakable word). Words still wrap at spaces
+     * first; buttons and other nowrap text are unaffected. */
+    overflow-wrap: anywhere;
+  }
+  /* Grid items are as wide as their widest content by default, so one code
+   * block or table in a lesson would widen every column up to the page past
+   * a phone's screen. Let them shrink to their track; wide content scrolls
+   * inside instead. */
+  .grid > * {
+    min-width: 0;
   }
 }
 

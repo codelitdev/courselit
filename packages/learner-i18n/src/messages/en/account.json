@@ -59,6 +59,13 @@
     "switchLabel": "{channel}: {activity}",
     "loadError": "Unable to load notification settings.",
     "saveError": "Unable to save notification setting.",
+    "pushTitle": "This device",
+    "pushLabel": "Push notifications on this device",
+    "pushBody": "Activities with App turned on also show up as notifications on this device, even when the site is closed.",
+    "pushUnsupported": "This browser doesn't support push notifications.",
+    "pushIosInstall": "On iPhone and iPad, add this site to your Home Screen first, then turn on notifications from there.",
+    "pushBlocked": "Notifications are blocked for this site. Allow them in your browser settings, then try again.",
+    "pushError": "Unable to change push notifications.",
     "types": {
       "communityPostCreated": "Space post created",
       "communityPostLiked": "Space post liked",

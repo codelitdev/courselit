@@ -1,7 +1,11 @@
 import { ogLocaleFor } from "@courselit/learner-i18n/locales";
 import type { Metadata } from "next";
 import type { PublicPage, PublicSettings } from "./courselit-public";
-import { siteLogoUrl as siteLogoUrlFor, siteTitle as siteTitleFor } from "./site-branding";
+import { appleTouchIconPath } from "./pwa";
+import {
+  siteLogoUrl as siteLogoUrlFor,
+  siteTitle as siteTitleFor,
+} from "./site-branding";
 
 function imageUrl(image: { url?: unknown } | null): string | undefined {
   return typeof image?.url === "string" && image.url.trim() ? image.url : undefined;
@@ -54,14 +58,12 @@ export function metadataForPublicPage(
   return {
     title: { absolute: title },
     description,
-    ...(settings?.canonicalHost
-      ? { alternates: { canonical: canonicalPath } }
-      : {}),
+    ...(settings?.canonicalHost ? { alternates: { canonical: canonicalPath } } : {}),
     robots,
     icons: {
       icon: siteLogoUrl,
       shortcut: siteLogoUrl,
-      apple: siteLogoUrl,
+      apple: appleTouchIconPath(settings),
     },
     openGraph: {
       title,

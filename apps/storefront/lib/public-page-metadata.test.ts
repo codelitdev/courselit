@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { metadataForPublicPage } from "./public-page-metadata";
+import { appleTouchIconPath } from "./pwa";
 
 describe("metadataForPublicPage", () => {
   it("formats homepage title as 'title | subtitle' and sets favicon icon", () => {
@@ -30,7 +31,7 @@ describe("metadataForPublicPage", () => {
     expect(metadata.icons).toEqual({
       icon: "https://example.com/logo.png",
       shortcut: "https://example.com/logo.png",
-      apple: "https://example.com/logo.png",
+      apple: appleTouchIconPath(settings),
     });
     expect(metadata.openGraph?.title).toBe("Anita School | Just a school");
     expect(metadata.openGraph?.description).toBe("Just a school");
@@ -67,7 +68,7 @@ describe("metadataForPublicPage", () => {
     expect(metadata.icons).toEqual({
       icon: "/icon.svg",
       shortcut: "/icon.svg",
-      apple: "/icon.svg",
+      apple: appleTouchIconPath(settings),
     });
     expect(metadata.openGraph?.images).toEqual([{ url: "/icon.svg" }]);
   });
@@ -191,8 +192,9 @@ describe("metadataForPublicPage", () => {
       theme: null,
       codeSnippets: [],
     };
-    expect(metadataForPublicPage(null, "Home", { ...base, locale: "pt-BR" }, true).openGraph)
-      .toMatchObject({ locale: "pt_BR" });
+    expect(
+      metadataForPublicPage(null, "Home", { ...base, locale: "pt-BR" }, true).openGraph,
+    ).toMatchObject({ locale: "pt_BR" });
     expect(metadataForPublicPage(null, "Home", base, true).openGraph).toMatchObject({
       locale: "en_US",
     });

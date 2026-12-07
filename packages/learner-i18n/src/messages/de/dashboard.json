@@ -88,5 +88,19 @@
     "previous": "Zurück",
     "next": "Weiter",
     "page": "Seite {page} von {total}"
+  },
+  "app": {
+    "installTitle": "Hol dir die App von {school}",
+    "installBody": "Füge sie deinem Startbildschirm hinzu, um mit einem Tipp weiterzumachen.",
+    "install": "App installieren",
+    "iosInstall": "Tippe auf „Teilen“ und dann auf „Zum Home-Bildschirm“.",
+    "notifyTitle": "Benachrichtigungen aktivieren",
+    "notifyBody": "Erhalte auf diesem Gerät eine Benachrichtigung, wenn es in deinen Spaces etwas Neues gibt.",
+    "notifyEnable": "Aktivieren",
+    "dismiss": "Nicht jetzt",
+    "error": "Benachrichtigungen konnten nicht aktiviert werden.",
+    "offlineTitle": "Du bist offline",
+    "offlineBody": "Prüfe deine Verbindung und versuche es erneut.",
+    "offlineRetry": "Erneut versuchen"
   }
 }

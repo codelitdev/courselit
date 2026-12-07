@@ -1,6 +1,11 @@
 import { CAPTCHA_ERROR_MESSAGE, captchaHeaders } from "@courselit/page-blocks/captcha";
-import { type AuthText, ENGLISH_AUTH_TEXT, SignInRefusedError } from "@/lib/login-methods";
+import {
+  type AuthText,
+  ENGLISH_AUTH_TEXT,
+  SignInRefusedError,
+} from "@/lib/login-methods";
 import { writeSignedInHint } from "@/lib/header-account";
+import { unsubscribeThisDevice } from "@/lib/pwa-client";
 import { learnerHeaders } from "@/lib/school";
 
 // Learners sign in to this school only. Email codes and Google both end in a
@@ -73,7 +78,9 @@ export async function verifyEmailCode(
     throw new Error(await errorMessage(response, text.invalidCode, text));
   }
   writeSignedInHint(true);
-  const body = (await response.json().catch(() => null)) as { needsName?: boolean } | null;
+  const body = (await response.json().catch(() => null)) as {
+    needsName?: boolean;
+  } | null;
   return { needsName: body?.needsName === true };
 }
 
@@ -106,6 +113,8 @@ export function signInWithSso(next: string) {
 /** End the school session on this site. */
 export async function signOutLearner() {
   writeSignedInHint(false);
+  // While still signed in: this browser stops getting the learner's pushes.
+  await unsubscribeThisDevice().catch(() => undefined);
   await fetch("/api/v1/learner/auth/sign-out", {
     method: "POST",
     credentials: "include",

@@ -59,6 +59,13 @@
     "switchLabel": "{channel}: {activity}",
     "loadError": "Benachrichtigungseinstellungen konnten nicht geladen werden.",
     "saveError": "Die Benachrichtigungseinstellung konnte nicht gespeichert werden.",
+    "pushTitle": "Dieses Gerät",
+    "pushLabel": "Push-Benachrichtigungen auf diesem Gerät",
+    "pushBody": "Aktivitäten, bei denen „App“ aktiv ist, erscheinen auch als Benachrichtigung auf diesem Gerät, selbst wenn die Seite geschlossen ist.",
+    "pushUnsupported": "Dieser Browser unterstützt keine Push-Benachrichtigungen.",
+    "pushIosInstall": "Füge diese Seite auf iPhone und iPad zuerst zum Home-Bildschirm hinzu und aktiviere die Benachrichtigungen dann dort.",
+    "pushBlocked": "Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in deinen Browsereinstellungen und versuche es erneut.",
+    "pushError": "Push-Benachrichtigungen konnten nicht geändert werden.",
     "types": {
       "communityPostCreated": "Neuer Beitrag in einem Bereich",
       "communityPostLiked": "Gefällt-mir für einen Beitrag",

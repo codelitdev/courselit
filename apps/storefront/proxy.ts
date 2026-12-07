@@ -1,5 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { isNegotiablePath, markdownSourcePath, prefersMarkdown } from "@frontlit/site-seo";
+import {
+  isNegotiablePath,
+  markdownSourcePath,
+  prefersMarkdown,
+} from "@frontlit/site-seo";
 import { DEV_SCHOOL_COOKIE, resolveSchoolForRequest } from "./lib/school-resolution";
 
 /** Route segment, under `/schools/[schoolId]`, of the Markdown handler
@@ -15,6 +19,9 @@ const NON_NEGOTIABLE_PATHS = [
   "/join",
   "/course",
   "/certificates",
+  "/pwa-offline",
+  "/pwa-icon",
+  "/manifest.webmanifest",
   `/${MARKDOWN_ROUTE}`,
 ];
 
@@ -43,7 +50,10 @@ export async function proxy(request: NextRequest) {
       '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>This site isn\'t available</title></head><body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;color:#374151"><p>This site isn\'t available.</p></body></html>',
       {
         status: 503,
-        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
       },
     );
   }
@@ -96,8 +106,9 @@ export const config = {
      * - api routes (/api/*)
      * - _next/static (static files)
      * - _next/image (image optimization files)
-     * - Static assets: icon.svg, courselit_backdrop_square.webp
+     * - Static assets: icon.svg, courselit_backdrop_square.webp, sw.js (the
+     *   service worker, the same for every school)
      */
-    "/((?!api|_next/static|_next/image|icon\\.svg|courselit_backdrop_square\\.webp).*)",
+    "/((?!api|_next/static|_next/image|icon\\.svg|courselit_backdrop_square\\.webp|sw\\.js).*)",
   ],
 };

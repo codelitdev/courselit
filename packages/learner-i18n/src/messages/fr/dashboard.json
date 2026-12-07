@@ -88,5 +88,19 @@
     "previous": "Précédent",
     "next": "Suivant",
     "page": "Page {page} sur {total}"
+  },
+  "app": {
+    "installTitle": "Obtenez l’application {school}",
+    "installBody": "Ajoutez-la à votre écran d’accueil pour revenir en un seul geste.",
+    "install": "Installer l’application",
+    "iosInstall": "Touchez le bouton Partager, puis « Sur l’écran d’accueil ».",
+    "notifyTitle": "Activez les notifications",
+    "notifyBody": "Recevez une notification sur cet appareil quand il y a du nouveau dans vos espaces.",
+    "notifyEnable": "Activer",
+    "dismiss": "Plus tard",
+    "error": "Impossible d’activer les notifications.",
+    "offlineTitle": "Vous êtes hors ligne",
+    "offlineBody": "Vérifiez votre connexion, puis réessayez.",
+    "offlineRetry": "Réessayer"
   }
 }

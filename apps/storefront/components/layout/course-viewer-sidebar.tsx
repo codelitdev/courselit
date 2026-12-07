@@ -199,8 +199,14 @@ export function CourseViewerSidebar({
       <SidebarMenuSubItem key={lesson.id}>
         <SidebarMenuSubButton asChild isActive={active}>
           <Link href={href}>
-            <BookOpen className="size-3.5" />
-            <LearnerText2 component="span">{lesson.title}</LearnerText2>
+            <BookOpen className="size-3.5 shrink-0" />
+            <LearnerText2
+              component="span"
+              className="min-w-0 flex-1 truncate"
+              title={lesson.title}
+            >
+              {lesson.title}
+            </LearnerText2>
             <LessonStatusIcon
               lesson={lesson}
               completedLessonIds={completedLessonIds}

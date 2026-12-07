@@ -8,6 +8,7 @@ import {
 } from "@codelitdev/platform";
 import { and, count, desc, eq, isNull, lt, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { pushLearnerNotification } from "./learner-push.js";
 import { publishNotification } from "./notification-stream.js";
 import { queueNotificationEmail } from "./school-emails.js";
 import type { AppDb } from "./types.js";
@@ -307,6 +308,19 @@ export async function createLearnerNotification(
     recipientId: targetAccountId(target),
     notification,
   });
+  // Push follows the in-app channel. Not awaited: a community post can notify
+  // every member, and the push services must not hold up the request.
+  void pushLearnerNotification(
+    db,
+    { schoolId: target.schoolId, schoolAccountId: row.schoolAccountId },
+    {
+      id: notification.id,
+      type: notification.type,
+      title: notification.title,
+      body: notification.body,
+      href: notification.href,
+    },
+  );
   return notification;
 }
 

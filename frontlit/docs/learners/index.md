@@ -90,6 +90,12 @@ How learners buy, review their orders and cancel subscriptions.
 
 </Card>
 
+<Card title="The school app and push notifications" href="/docs/learners/install-app" icon="Smartphone">
+
+Install your school's site on a phone or computer, and get notified about new activity.
+
+</Card>
+
 <Card title="Learner account" href="/docs/learners/account" icon="UserRound">
 
 Profile, photo, email preferences and notification settings.
