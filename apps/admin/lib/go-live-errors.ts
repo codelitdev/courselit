@@ -1,0 +1,10 @@
+/** Readable copy for the API's payment-readiness and go-live refusals. */
+export const GO_LIVE_REASON_MESSAGES: Readonly<Record<string, string>> = {
+  payment_provider_required:
+    "Connect a payment method in Payment settings before selling paid plans. Free plans work without it.",
+  download_files_required: "Add a file and make it live before going live.",
+};
+
+export function goLiveErrorMessage(reason: string | null | undefined): string | null {
+  return (reason && GO_LIVE_REASON_MESSAGES[reason]) || null;
+}

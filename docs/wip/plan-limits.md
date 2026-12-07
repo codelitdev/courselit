@@ -193,7 +193,7 @@ How callers treat each result:
   becomes `active` when its checkout succeeds.
   - A `pending_checkout` school that hasn't paid after 7 days is set to
     `deleted`. It holds no content, so nothing else is removed.
-  - These schools count toward the limit of 3 school creations per account
+  - These schools count toward the limit of 10 school creations per account
     per day.
 - Throwaway accounts on disposable email addresses can still get around
   this. That's accepted: a trial gives little, with no marketing email and
@@ -624,7 +624,7 @@ returns the standard rate-limit error. The caps on platform mail alert at
 | Community notification email per school | trial 500 a day, Pro 5,000, Business 25,000; after that, in-app only | S22 |
 | Learner uploads per school | at most 25% of `storage_bytes` in total (S24); refused once the school is above 90% of `storage_bytes` (S2) | S2, S24 |
 | Invites (team, product and community, counted together) | 50 per school per day; at most 200 pending | S6 |
-| School creation | 3 per account per day | S15 |
+| School creation | 10 per account per day (`SCHOOL_CREATIONS_PER_DAY`) | S15 |
 | Learner uploads | 20 per learner per hour, on top of the 100 MB budget | S2 |
 
 ### Storage

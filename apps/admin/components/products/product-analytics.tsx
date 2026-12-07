@@ -6,17 +6,23 @@ import { useEffect, useState } from "react";
 import { Resources } from "@/components/resources";
 import { CourseLitInlineLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
-import { type AnalyticsRange, formatMinorCurrency } from "@/lib/analytics";
+import {
+  type AnalyticsRange,
+  formatAxisCurrency,
+  formatGrowth,
+  formatMinorCurrency,
+  salesAxisTicks,
+} from "@/lib/analytics";
 import type { Product, School } from "./product-types";
 
-type Metric = { count: number; growth: number };
+type Metric = { count: number; growth: number | null };
 type Analytics = {
   productId: string;
   range: AnalyticsRange;
   currency: string;
   sales: {
     amountMinor: number;
-    growth: number;
+    growth: number | null;
     points: Array<{ date: string; amountMinor: number }>;
   };
   customers: Metric;
@@ -25,16 +31,11 @@ type Analytics = {
 };
 
 
-
-function formatGrowth(value: number) {
-  return `${value > 0 ? "+" : ""}${value}% from previous period`;
-}
-
 function MetricCard({
   title,
   icon: Icon,
   value,
-  growth,
+  comparison,
   loading,
   href,
 }: {
@@ -42,7 +43,7 @@ function MetricCard({
   icon: typeof DollarSign;
   value: string;
   /** Hidden when null: lifetime has no earlier period to compare with. */
-  growth: number | null;
+  comparison: string | null;
   loading: boolean;
   href?: string;
 }) {
@@ -57,8 +58,8 @@ function MetricCard({
       ) : (
         <>
           <p className="mt-3 text-2xl font-semibold">{value}</p>
-          {growth === null ? null : (
-            <p className="mt-1 text-xs text-muted-foreground">{formatGrowth(growth)}</p>
+          {comparison === null ? null : (
+            <p className="mt-1 text-xs text-muted-foreground">{comparison}</p>
           )}
         </>
       )}
@@ -82,10 +83,14 @@ function SalesChart({
   currency: string;
   loading: boolean;
 }) {
-  const max = Math.max(1, ...points.map((point) => point.amountMinor));
-  const gridY = [8, 30, 52, 74, 96];
-  const axisValues = gridY.map((_, index) =>
-    Math.round(max * (1 - index / (gridY.length - 1))),
+  // Highest tick first: the labels column reads top to bottom.
+  const axisValues = salesAxisTicks(
+    Math.max(0, ...points.map((point) => point.amountMinor)),
+    currency,
+  ).reverse();
+  const max = axisValues[0] || 1;
+  const gridY = axisValues.map((_, index) =>
+    axisValues.length === 1 ? 96 : 8 + (index / (axisValues.length - 1)) * 88,
   );
   const line = points
     .map((point, index) => {
@@ -114,7 +119,7 @@ function SalesChart({
               aria-hidden="true"
             >
               {gridY.map((y, index) => (
-                <span key={y}>{formatMinorCurrency(axisValues[index] ?? 0, currency)}</span>
+                <span key={y}>{formatAxisCurrency(axisValues[index] ?? 0, currency)}</span>
               ))}
             </div>
             <svg
@@ -255,14 +260,14 @@ export function ProductAnalytics({
           title="Sales"
           icon={DollarSign}
           value={salesValue}
-          growth={compare ? (data?.sales.growth ?? 0) : null}
+          comparison={compare && data ? formatGrowth(data.sales.growth) : null}
           loading={loading}
         />
         <MetricCard
           title="Customers"
           icon={Users}
           value={data?.customers.count.toLocaleString() ?? "—"}
-          growth={compare ? (data?.customers.growth ?? 0) : null}
+          comparison={compare && data ? formatGrowth(data.customers.growth) : null}
           loading={loading}
           href={`/products/${encodeURIComponent(productId)}/customers`}
         />
@@ -270,7 +275,9 @@ export function ProductAnalytics({
           title={completionTitle}
           icon={CompletionIcon}
           value={completionMetric?.count.toLocaleString() ?? "—"}
-          growth={compare ? (completionMetric?.growth ?? 0) : null}
+          comparison={
+            compare && completionMetric ? formatGrowth(completionMetric.growth) : null
+          }
           loading={loading}
         />
       </div>

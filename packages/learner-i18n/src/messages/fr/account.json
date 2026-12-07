@@ -73,7 +73,8 @@
       "communityCommentLiked": "J’aime sur un commentaire",
       "communityReply": "Nouvelle réponse dans un espace",
       "communityReplyLiked": "J’aime sur une réponse",
-      "communityMembershipGranted": "Accès à la communauté accordé"
+      "communityMembershipGranted": "Accès à la communauté accordé",
+      "communityMembershipRejected": "Demande d’adhésion à la communauté refusée"
     }
   },
   "purchases": {

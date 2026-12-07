@@ -59,11 +59,18 @@ describe("community in the school's language", () => {
     const description = leaveCommunityDescription(
       {
         name: "Makers",
-        billing: { kind: "subscription" },
-      } as Parameters<typeof leaveCommunityDescription>[0],
+        billing: {
+          kind: "subscription",
+          planName: "Mensile",
+          currentPeriodEnd: "2026-04-10T00:00:00.000Z",
+          accessEndsAt: null,
+        },
+      },
       t,
+      () => "10 aprile 2026",
     );
-    expect(description).toContain("Perderai subito l'accesso a Makers");
     expect(description).toContain("Il tuo abbonamento verrà annullato");
+    expect(description).toContain("Mantieni l'accesso a Makers");
+    expect(description).toContain("fino al 10 aprile 2026");
   });
 });

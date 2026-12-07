@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./test-learner-auth.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
@@ -451,7 +451,8 @@ describe.serial("learner memberships", () => {
       method: "POST",
       path: `/v1/learner/communities/${communityId}/checkout`,
       headers: { ...headers, "idempotency-key": "subscription-community-checkout" },
-      body: { planId },
+      // The community approves its members, so it asks why on paid plans too.
+      body: { planId, joiningReason: "I want the monthly calls" },
     });
     expect(await runtime.db.select().from(schema.communityInvoices)).toMatchObject([
       {
@@ -479,6 +480,24 @@ describe.serial("learner memberships", () => {
         rawBody: paid.rawBody,
       }),
     ).toMatchObject({ status: 200 });
+    // Paying doesn't skip approval; staff let the paid request in.
+    const [waiting] = await runtime.db
+      .select()
+      .from(schema.learnerMemberships)
+      .where(
+        and(
+          eq(schema.learnerMemberships.entityType, "community"),
+          eq(schema.learnerMemberships.status, "pending"),
+        ),
+      );
+    expect(
+      await dispatch(runtime, {
+        method: "PATCH",
+        path: `/v1/community-memberships/${waiting!.publicId}`,
+        headers: adminHeaders,
+        body: { status: "active" },
+      }),
+    ).toMatchObject({ status: 200 });
     expect(
       await dispatch(runtime, {
         method: "POST",
@@ -486,17 +505,38 @@ describe.serial("learner memberships", () => {
         headers,
         body: {},
       }),
-    ).toMatchObject({ status: 200, body: { left: true } });
+    ).toMatchObject({ status: 200, body: { left: false } });
+    // Leaving a subscription stops the renewal; the paid period continues.
+    expect(provider.cancellations).toEqual([
+      { id: "subscription-community-provider-sub", atPeriodEnd: true },
+    ]);
     const [learnerAccount] = await runtime.db
       .select({ id: schema.schoolAccounts.id })
       .from(schema.schoolAccounts)
       .where(eq(schema.schoolAccounts.email, "subscription-community@example.com"))
       .limit(1);
-    const rows = await runtime.db
-      .select()
-      .from(schema.learnerMemberships)
-      .where(eq(schema.learnerMemberships.schoolAccountId, learnerAccount!.id));
-    expect(rows.find((row) => row.entityType === "community")?.status).toBe("expired");
+    const communityStatus = async () =>
+      (
+        await runtime.db
+          .select()
+          .from(schema.learnerMemberships)
+          .where(eq(schema.learnerMemberships.schoolAccountId, learnerAccount!.id))
+      ).find((row) => row.entityType === "community")?.status;
+    expect(await communityStatus()).toBe("active");
+    // The provider ends the subscription when the paid period is over.
+    const ended = paymentEvent("subscription-community-ended", {
+      type: "subscription.cancelled",
+      data: { subscription_id: "subscription-community-provider-sub" },
+    });
+    expect(
+      await dispatch(runtime, {
+        method: "POST",
+        path: "/v1/storefront/webhooks/stripe",
+        headers: ended.headers,
+        rawBody: ended.rawBody,
+      }),
+    ).toMatchObject({ status: 200 });
+    expect(await communityStatus()).toBe("expired");
     expect((await runtime.db.select().from(schema.communitySubscriptions))[0]?.status).toBe("cancelled");
     await runtime.close();
   });

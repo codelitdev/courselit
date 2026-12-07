@@ -12,6 +12,8 @@ import {
   type ContactFilterSet,
   type ContactSegment,
   type CreateContactBody,
+  type ImportContactsBody,
+  type ImportContactsResult,
   type MediaRef,
   type UpdateContactBody,
   type UpdateContactMarketingBody,
@@ -23,7 +25,14 @@ import {
   cancelCommunitySubscriptionsAtProvider,
   markCommunitySubscriptionsCancelled,
 } from "./community-billing.js";
-import { fromSendLitFilter, toSendLitFilter } from "./contact-filters.js";
+import {
+  COURSELIT_IS_COMMUNITY_MEMBER_FIELD,
+  COURSELIT_PERMISSIONS_FIELD,
+  COURSELIT_PRODUCT_IDS_FIELD,
+  COURSELIT_SIGNED_UP_FIELD,
+  fromSendLitFilter,
+  toSendLitFilter,
+} from "./contact-filters.js";
 import * as schema from "./db/schema/index.js";
 import { normalizeEmail } from "./invitations.js";
 import {
@@ -46,6 +55,7 @@ import {
   getSendLitContact,
   getSendLitSegment,
   getSendLitTagReferences,
+  importSendLitContacts,
   listSendLitContactConsent,
   listSendLitContacts,
   listSendLitSegments,
@@ -55,6 +65,7 @@ import {
   type SendLitConfig,
   type SendLitConsentEvent,
   type SendLitContact,
+  type SendLitCustomFields,
   type SendLitDeleteTagResult,
   type SendLitRenameTagResult,
   type SendLitTagReferences,
@@ -330,6 +341,37 @@ function toContactDto(
       : null,
     marketing,
   };
+}
+
+/**
+ * A signed-in learner ticked the optional marketing box at checkout. Signing
+ * in already proved they own the address, so, like the email updates switch
+ * on their profile, no double opt-in confirmation is sent: the contact is
+ * subscribed with the consent they gave (source, wording, IP, browser). The
+ * change is queued so the mailing service never slows down or blocks a
+ * purchase. An unticked box is not a choice and changes nothing, so it never
+ * unsubscribes someone who opted in before.
+ */
+export async function recordCheckoutMarketingConsent(
+  db: AppDb,
+  input: {
+    schoolId: string;
+    schoolAccountId: string;
+    marketingConsent?: boolean;
+    consent: MarketingConsent;
+    clock: Clock;
+  },
+): Promise<{ queued: boolean }> {
+  if (input.marketingConsent !== true) return { queued: false };
+  await queueSendLitContactSync(db, {
+    schoolId: input.schoolId,
+    schoolAccountId: input.schoolAccountId,
+    subscribed: true,
+    consent: input.consent,
+    reason: "checkout.marketing_consent",
+    clock: input.clock,
+  });
+  return { queued: true };
 }
 
 /**
@@ -1006,6 +1048,235 @@ export async function createContact(
         tags: [],
       }),
       created: true,
+    },
+  };
+}
+
+/** CourseLit writes the `courselit.*` custom fields itself. */
+function withoutReservedFields(
+  customFields: ImportContactsBody["contacts"][number]["customFields"],
+): SendLitCustomFields | undefined {
+  if (!customFields) return undefined;
+  const kept = Object.fromEntries(
+    Object.entries(customFields).filter(([key]) => !key.startsWith("courselit.")),
+  );
+  return Object.keys(kept).length > 0 ? kept : undefined;
+}
+
+/**
+ * Imports up to 1000 contacts, e.g. one batch of a CSV file. The mailing
+ * service imports them first, so it decides subscription status, tags,
+ * consent and skipped rows; then CourseLit creates the missing school
+ * accounts and links each to its mailing contact. Contacts new to CourseLit
+ * get CourseLit's own custom fields in the same call, so no sync is needed.
+ */
+export async function importContacts(
+  db: AppDb,
+  ctx: AdminContactContext,
+  body: ImportContactsBody,
+  clock: Clock,
+  options: { config?: SendLitConfig } = {},
+): Promise<
+  { ok: true; value: ImportContactsResult } | { ok: false; error: PlatformError }
+> {
+  const schoolId = getSchoolId(ctx);
+  if (!schoolId) {
+    return { ok: false, error: createPlatformError("tenant_forbidden") };
+  }
+  const teamApiKey = await getSendLitTeamApiKey(db, schoolId);
+  const cfg = options.config ?? sendLitConfig();
+  if (!teamApiKey || !cfg.server) {
+    return {
+      ok: false,
+      error: createPlatformError("conflict", {
+        safeDetails: { reason: "email_not_ready" },
+      }),
+    };
+  }
+
+  const emails = [...new Set(body.contacts.map((row) => normalizeEmail(row.email)))];
+  const accounts = await db
+    .select()
+    .from(schema.schoolAccounts)
+    .where(
+      and(
+        eq(schema.schoolAccounts.schoolId, schoolId),
+        inArray(schema.schoolAccounts.email, emails),
+      ),
+    );
+  const accountByEmail = new Map(accounts.map((account) => [account.email, account]));
+
+  const now = clock.now();
+  const skipped: ImportContactsResult["skipped"] = [];
+  const rows: ImportContactsBody["contacts"] = [];
+  for (const row of body.contacts) {
+    const email = normalizeEmail(row.email);
+    const account = accountByEmail.get(email);
+    if (account?.status === "deletion_pending") {
+      skipped.push({
+        ...(row.row !== undefined && { row: row.row }),
+        email,
+        reason: "deletion_pending",
+      });
+      continue;
+    }
+    const customFields = withoutReservedFields(row.customFields);
+    rows.push({
+      ...row,
+      customFields: account
+        ? customFields
+        : {
+            ...customFields,
+            [COURSELIT_PRODUCT_IDS_FIELD]: [],
+            [COURSELIT_IS_COMMUNITY_MEMBER_FIELD]: "false",
+            [COURSELIT_PERMISSIONS_FIELD]: [],
+            [COURSELIT_SIGNED_UP_FIELD]: now.toISOString(),
+          },
+    });
+  }
+  if (rows.length === 0) {
+    return {
+      ok: true,
+      value: { created: 0, updated: 0, unchanged: 0, suppressed: 0, skipped },
+    };
+  }
+
+  let imported: Awaited<ReturnType<typeof importSendLitContacts>>;
+  try {
+    imported = await importSendLitContacts(
+      teamApiKey,
+      {
+        contacts: rows,
+        tags: body.tags,
+        pending: body.pending,
+        source: body.source,
+        consentConfirmed: body.consentConfirmed,
+        consent: { source: MarketingConsentSource.ADMIN_IMPORT },
+      },
+      { config: cfg },
+    );
+  } catch (err) {
+    if (err instanceof SendLitApiError && err.status === 400) {
+      return {
+        ok: false,
+        error: createPlatformError(
+          "validation_failed",
+          err.detail === "consent_confirmation_required"
+            ? { safeDetails: { reason: "consent_confirmation_required" } }
+            : undefined,
+        ),
+      };
+    }
+    return { ok: false, error: createPlatformError("internal_error") };
+  }
+
+  // The mailing service keeps the first row for an email and skips later
+  // duplicates, so the first row's name wins here too.
+  const nameByEmail = new Map<string, string | undefined>();
+  for (const row of rows) {
+    const email = normalizeEmail(row.email);
+    if (!nameByEmail.has(email)) nameByEmail.set(email, row.name?.trim() || undefined);
+  }
+  const newContacts = imported.contacts.filter(
+    (contact) => !accountByEmail.has(contact.email),
+  );
+  const created = await db.transaction(async (tx) => {
+    for (const contact of imported.contacts) {
+      const account = accountByEmail.get(contact.email);
+      if (account && account.sendlitContactId !== contact.contactId) {
+        await tx
+          .update(schema.schoolAccounts)
+          .set({
+            sendlitContactId: contact.contactId,
+            contactActivatedAt: account.contactActivatedAt ?? now,
+            updatedAt: now,
+          })
+          .where(eq(schema.schoolAccounts.id, account.id));
+      }
+    }
+    if (newContacts.length === 0) return [];
+
+    const newEmails = newContacts.map((contact) => contact.email);
+    const nameFor = (email: string) =>
+      nameByEmail.get(email) || email.split("@", 1)[0] || "Subscriber";
+    await tx
+      .insert(schema.user)
+      .values(
+        newEmails.map((email) => ({
+          id: uuidv7(clock),
+          name: nameFor(email),
+          email,
+          emailVerified: false,
+          createdAt: now,
+          updatedAt: now,
+        })),
+      )
+      .onConflictDoNothing({ target: schema.user.email });
+    const users = await tx
+      .select({ id: schema.user.id, email: schema.user.email })
+      .from(schema.user)
+      .where(inArray(schema.user.email, newEmails));
+    const userIdByEmail = new Map(users.map((user) => [user.email, user.id]));
+
+    return tx
+      .insert(schema.schoolAccounts)
+      .values(
+        newContacts.map((contact) => ({
+          id: uuidv7(clock),
+          publicId: createPublicId(CONTACT_PUBLIC_ID_PREFIX, clock),
+          schoolId,
+          userId: userIdByEmail.get(contact.email)!,
+          email: contact.email,
+          displayName: nameFor(contact.email),
+          bio: "",
+          avatar: null,
+          status: "active" as const,
+          learnerRegisteredAt: null,
+          contactActivatedAt: now,
+          sendlitContactId: contact.contactId,
+          createdAt: now,
+          updatedAt: now,
+        })),
+      )
+      .onConflictDoNothing()
+      .returning({
+        publicId: schema.schoolAccounts.publicId,
+        email: schema.schoolAccounts.email,
+      });
+  });
+
+  for (const account of created) {
+    await recordActivity(
+      db,
+      {
+        schoolId,
+        actorId: ctx.principalId,
+        type: ActivityType.USER_CREATED,
+        entityId: account.publicId,
+        metadata: { email: account.email, source: "import" },
+      },
+      clock,
+    );
+  }
+  await db.insert(schema.auditEvents).values({
+    id: uuidv7(clock),
+    schoolId,
+    actorId: ctx.principalId,
+    action: "contacts.imported",
+    resourceType: "contact",
+    resourceId: imported.importId,
+    requestId: ctx.requestId,
+    createdAt: now,
+  });
+
+  return {
+    ok: true,
+    value: {
+      created: imported.created,
+      updated: imported.updated,
+      unchanged: imported.unchanged,
+      suppressed: imported.suppressed,
+      skipped: [...skipped, ...imported.skipped],
     },
   };
 }

@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import type {
   CancelSubscriptionOptions,
+  CancelSubscriptionResult,
   NormalizedPaymentEvent,
   PaymentCheckoutInput,
   PaymentCheckoutResult,
   PaymentProvider,
+  RefundPaymentInput,
 } from "./payments.js";
 
 /** A deterministic Stripe-shaped test double for checkout lifecycle tests. */
@@ -25,15 +27,25 @@ export class MemoryPaymentProvider implements PaymentProvider {
 
   readonly cancellations: Array<{ id: string; atPeriodEnd: boolean }> = [];
 
+  /** What the provider reports as the end of a period-end cancellation. */
+  periodEnd: Date | null = null;
+
   async cancelSubscription(
     providerSubscriptionId: string,
     options: CancelSubscriptionOptions = {},
-  ): Promise<void> {
+  ): Promise<CancelSubscriptionResult> {
     this.cancelledSubscriptions.push(providerSubscriptionId);
     this.cancellations.push({
       id: providerSubscriptionId,
       atPeriodEnd: options.atPeriodEnd === true,
     });
+    return { endsAt: options.atPeriodEnd === true ? this.periodEnd : null };
+  }
+
+  readonly refunds: RefundPaymentInput[] = [];
+
+  async refundPayment(input: RefundPaymentInput): Promise<void> {
+    this.refunds.push(input);
   }
 
   async validateSubscription(): Promise<boolean> {

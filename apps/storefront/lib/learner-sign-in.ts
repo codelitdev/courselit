@@ -6,6 +6,7 @@ import {
 } from "@/lib/login-methods";
 import { writeSignedInHint } from "@/lib/header-account";
 import { unsubscribeThisDevice } from "@/lib/pwa-client";
+import { RateLimitedError, rateLimitedMessage, retryAfterSeconds } from "@/lib/rate-limit";
 import { learnerHeaders } from "@/lib/school";
 
 // Learners sign in to this school only. Email codes and Google both end in a
@@ -20,7 +21,7 @@ async function errorMessage(
   const body = (await response.json().catch(() => null)) as {
     code?: string;
     message?: string;
-    details?: { reason?: string };
+    details?: { reason?: string; retryAfterSeconds?: unknown };
   } | null;
   const reason = body?.details?.reason;
   if (reason === "captcha_required" || reason === "captcha_failed") {
@@ -32,8 +33,9 @@ async function errorMessage(
   if (reason === "sign_in_method_disabled") {
     throw new SignInRefusedError(reason, text.emailSignInDisabled);
   }
-  if (body?.code === "rate_limited") {
-    return text.rateLimited;
+  if (body?.code === "rate_limited" || response.status === 429) {
+    const seconds = retryAfterSeconds(response, body);
+    throw new RateLimitedError(rateLimitedMessage(text, seconds), seconds);
   }
   return fallback;
 }

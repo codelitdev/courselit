@@ -73,7 +73,8 @@
       "communityCommentLiked": "Mi piace a un commento",
       "communityReply": "Nuova risposta in uno spazio",
       "communityReplyLiked": "Mi piace a una risposta",
-      "communityMembershipGranted": "Accesso alla community concesso"
+      "communityMembershipGranted": "Accesso alla community concesso",
+      "communityMembershipRejected": "Richiesta di iscrizione alla community rifiutata"
     }
   },
   "purchases": {

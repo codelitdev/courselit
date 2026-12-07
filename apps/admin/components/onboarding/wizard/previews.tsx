@@ -24,8 +24,11 @@ import { useTranslations } from "use-intl";
 import { LearnerIntlPreview } from "@/components/learner-intl-preview";
 import { PreviewBrowser } from "@/components/ui/codelit/onboarding-shell";
 import {
+  homeHeadline,
+  isLeadMagnetOffer,
   isPaidOffer,
   offerDescription,
+  offerPriceLabel,
   offerSharePath,
   offerTitle,
   type WizardData,
@@ -168,7 +171,8 @@ function HomeBody({ data, schoolName: name }: { data: WizardData; schoolName: st
   const title = offerTitle(data);
   const desc = offerDescription(data);
   const cover = data.offer === "course" ? data.course.cover : null;
-  const tagline = data.brand.tagline.trim();
+  // The real Home hero: the tagline, else the name once there is an offer.
+  const headline = homeHeadline(data.brand.tagline, schoolName, Boolean(data.offer));
   const cta =
     data.offer === "course"
       ? t("startLearning")
@@ -191,15 +195,17 @@ function HomeBody({ data, schoolName: name }: { data: WizardData; schoolName: st
   return (
     <>
       <SiteHeader data={data} schoolName={schoolName} nav={nav} />
-      <div className="flex flex-col items-start gap-4 px-6 py-10">
-        <Header1 theme={theme}>{tagline || schoolName}</Header1>
-        {desc ? (
-          <Text1 theme={theme} className="text-muted-foreground">
-            {desc}
-          </Text1>
-        ) : null}
-        {cta ? <Button theme={theme}>{cta}</Button> : null}
-      </div>
+      {headline ? (
+        <div className="flex flex-col items-start gap-4 px-6 py-10">
+          <Header1 theme={theme}>{headline}</Header1>
+          {desc ? (
+            <Text1 theme={theme} className="text-muted-foreground">
+              {desc}
+            </Text1>
+          ) : null}
+          {cta ? <Button theme={theme}>{cta}</Button> : null}
+        </div>
+      ) : null}
       {title ? (
         <div className="flex flex-col gap-3 px-6 pb-8">
           <Header3 theme={theme}>{section}</Header3>
@@ -220,7 +226,7 @@ function HomeBody({ data, schoolName: name }: { data: WizardData; schoolName: st
               <div className="flex items-start justify-between gap-2">
                 <Header4 theme={theme}>{title}</Header4>
                 <Badge variant="secondary" theme={theme}>
-                  {isPaidOffer(data) ? t("priceLater") : t("free")}
+                  {isPaidOffer(data) ? (offerPriceLabel(data) ?? t("priceLater")) : t("free")}
                 </Badge>
               </div>
             </PageCardContent>
@@ -240,14 +246,7 @@ function HomeBody({ data, schoolName: name }: { data: WizardData; schoolName: st
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-5">
-        <span className="flex flex-col">
-          <Header4 theme={theme}>{schoolName}</Header4>
-          {tagline ? (
-            <Caption theme={theme} className="text-muted-foreground">
-              {tagline}
-            </Caption>
-          ) : null}
-        </span>
+        <Header4 theme={theme}>{schoolName}</Header4>
         <Caption theme={theme} className="text-muted-foreground">
           © {new Date().getFullYear()} {schoolName}
         </Caption>
@@ -339,7 +338,7 @@ function ProductBody({ data, schoolName: name }: { data: WizardData; schoolName:
         <PageCard theme={theme} className="h-fit">
           <PageCardContent theme={theme} className="flex flex-col gap-3">
             <Header3 theme={theme}>
-              {paid ? t("priceLater") : t("free")}
+              {paid ? (offerPriceLabel(data) ?? t("priceLater")) : t("free")}
             </Header3>
             <Button theme={theme}>{siteBuyCta(data, t)}</Button>
             {data.offer === "community" && data.community.join === "request" ? (
@@ -375,7 +374,10 @@ export function WirePreview({ data, fullUrl }: { data: WizardData; fullUrl: stri
       path: "/p/…",
       rows: ["File", "File"],
       block: true,
-      note: "Next: upload your files and set a price. About two minutes.",
+      // A free download for emails has no price.
+      note: isLeadMagnetOffer(data)
+        ? "Next: upload your files. About two minutes."
+        : "Next: upload your files and set a price. About two minutes.",
     },
   }[data.offer ?? "course"];
   return (

@@ -73,7 +73,8 @@
       "communityCommentLiked": "Gefällt-mir für einen Kommentar",
       "communityReply": "Neue Antwort in einem Bereich",
       "communityReplyLiked": "Gefällt-mir für eine Antwort",
-      "communityMembershipGranted": "Zugang zur Community erhalten"
+      "communityMembershipGranted": "Zugang zur Community erhalten",
+      "communityMembershipRejected": "Community-Mitgliedschaftsanfrage abgelehnt"
     }
   },
   "purchases": {

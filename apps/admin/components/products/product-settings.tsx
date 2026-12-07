@@ -386,6 +386,7 @@ export function ProductSettings({
         plans={plans}
         request={request}
         onChanged={setPlans}
+        resourceKind={product.kind === "download" ? "download" : "course"}
       >
         {hasPaidPlan && paymentsConnected === false ? (
           <Note

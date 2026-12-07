@@ -547,6 +547,11 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                       onChange={(event) => setStripeSecret(event.target.value)}
                     />
                   </div>
+                  <p className="text-xs text-muted-foreground">
+                    Stripe&apos;s payment page shows your Stripe account&apos;s public
+                    business name. Set it to your school&apos;s name in Stripe under
+                    Settings › Business › Public details.
+                  </p>
                 </>
               ) : null}
               {paymentMethod === "razorpay" ? (

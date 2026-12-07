@@ -22,7 +22,14 @@ Use the filter above the list to switch between **All**, **Waiting**, **Active**
 
 ## Approve or reject a request
 
-Requests appear only when **Who gets in** is set to **Only people I approve**, and only for free plans. Paid plans let people in as soon as they have paid. See [Community details](/docs/communities/details).
+Requests appear only when **Who gets in** is set to **Only people I approve**, on free and paid plans alike. See [Community details](/docs/communities/details).
+
+On a paid plan the learner pays first and then waits for you:
+
+- A request that has paid shows a **Paid** badge. Rejecting it refunds the payment in full through your payment provider and cancels any subscription; the button reads **Reject and refund**.
+- A request whose checkout was never finished shows **Payment not completed** and has no **Approve** button, so nobody gets in without paying. If the learner pays later, it turns into an ordinary paid request. You can still reject it, and nothing is refunded because nothing was paid.
+- If a learner pays after you rejected their request, the payment is refunded automatically and they stay rejected.
+- Learners can withdraw a request while it waits. A paid request they withdraw is refunded and its subscription cancelled.
 
 When there are waiting requests, a banner says how many people are waiting, with a **Show requests** button.
 

@@ -7,9 +7,10 @@ import { evaluateSchoolLifecycle, GRACE_DAYS, PENDING_CHECKOUT_DAYS } from "./sc
 import {
   normalizeTrialEmail,
   SCHOOL_CREATIONS_PER_DAY,
+  schoolCreationsPerDay,
   TRIAL_DAYS,
 } from "./school-trials.js";
-import { createSchool } from "./schools.js";
+import { createSchool, schoolCreationRefusal } from "./schools.js";
 import { seedWorld } from "./seed.js";
 import { ssoEnforcementApplies } from "./sign-in-policy.js";
 import { importSchool, removeImportedSchool, suspendSchool, unsuspendSchool } from "./staff.js";
@@ -124,9 +125,66 @@ describe("one trial per account", () => {
 
   it("limits how many schools one account creates in a day (S15)", async () => {
     const t = await setup();
+    expect(SCHOOL_CREATIONS_PER_DAY).toBe(10);
     for (let n = 0; n < SCHOOL_CREATIONS_PER_DAY; n += 1) await newSchool(t, `burst-${n}`);
-    await expect(newSchool(t, "one-too-many")).rejects.toThrow(/rate_limited/);
+    await expect(newSchool(t, "one-too-many")).rejects.toThrow(/school_creation_limit/);
     await t.runtime.close();
+  });
+
+  it("says when the next school can be created: when the oldest counted one leaves the day", async () => {
+    const t = await setup();
+    for (let n = 0; n < 3; n += 1) await newSchool(t, `wait-${n}`);
+    // The oldest of the three was created 20 hours ago, so 4 hours remain.
+    await t.runtime.db
+      .update(schema.schools)
+      .set({ createdAt: new Date(START.getTime() - 20 * 3_600_000) })
+      .where(eq(schema.schools.subdomain, "wait-0"));
+    const refused = await schoolCreationRefusal(t.runtime.db, t.world.owner.id, t.clock, 3);
+    expect(refused).toMatchObject({
+      code: "rate_limited",
+      safeDetails: {
+        reason: "school_creation_limit",
+        retryAfterSeconds: 4 * 3600,
+        limit: 3,
+        windowHours: 24,
+      },
+    });
+    expect(await schoolCreationRefusal(t.runtime.db, t.world.owner.id, t.clock, 4)).toBeNull();
+    await t.runtime.close();
+  });
+
+  it("answers a refused school creation with 429, Retry-After and the wait in details", async () => {
+    const t = await setup();
+    const previous = process.env.SCHOOL_CREATIONS_PER_DAY;
+    process.env.SCHOOL_CREATIONS_PER_DAY = "1";
+    try {
+      const create = (subdomain: string) =>
+        dispatch(t.runtime, {
+          method: "POST",
+          path: "/v1/schools",
+          headers: { cookie: t.world.owner.sessionCookie },
+          body: { name: `School ${subdomain}`, subdomain },
+        });
+      expect((await create("first-of-day")).status).toBe(201);
+      const refused = await create("second-of-day");
+      expect(refused.status).toBe(429);
+      expect(refused.headers).toEqual({ "Retry-After": String(24 * 3600) });
+      expect(refused.body).toMatchObject({
+        code: "rate_limited",
+        details: { reason: "school_creation_limit", retryAfterSeconds: 24 * 3600, limit: 1 },
+      });
+    } finally {
+      if (previous === undefined) delete process.env.SCHOOL_CREATIONS_PER_DAY;
+      else process.env.SCHOOL_CREATIONS_PER_DAY = previous;
+      await t.runtime.close();
+    }
+  });
+
+  it("reads the daily school creation limit from SCHOOL_CREATIONS_PER_DAY", () => {
+    expect(schoolCreationsPerDay(undefined)).toBe(SCHOOL_CREATIONS_PER_DAY);
+    expect(schoolCreationsPerDay("25")).toBe(25);
+    expect(schoolCreationsPerDay("0")).toBe(SCHOOL_CREATIONS_PER_DAY);
+    expect(schoolCreationsPerDay("lots")).toBe(SCHOOL_CREATIONS_PER_DAY);
   });
 
   it("leaves internal callers (imports, tests) with an active school and no trial", async () => {

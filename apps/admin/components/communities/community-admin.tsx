@@ -1,5 +1,6 @@
 "use client";
 
+import { goLiveErrorMessage } from "@/lib/go-live-errors";
 import {
   ExternalLink,
   Flag,
@@ -40,6 +41,7 @@ import { CommunityMembers } from "./community-members";
 import { CommunityReports } from "./community-reports";
 import { CommunitySpaces } from "./community-spaces";
 import { CommunityNotSetUp, CommunitySetup } from "./community-setup";
+import { isCommunitySetUp } from "@/lib/community-setup";
 import {
   type Community,
   communityPagePath,
@@ -67,6 +69,11 @@ function communityApiErrorMessage(error: ApiError | null, fallback: string) {
   if (error?.details?.reason === "community_offline") {
     return "Make the community live before inviting people.";
   }
+  if (error?.details?.reason === "refund_failed") {
+    return "The payment provider couldn't refund this payment, so the request is still waiting. Try again, or check your payment settings.";
+  }
+  const goLive = goLiveErrorMessage(error?.details?.reason);
+  if (goLive) return goLive;
   return inviteErrorMessage(error, fallback);
 }
 
@@ -218,7 +225,6 @@ export function CommunityAdmin() {
     community?.salesPage?.pageId && canEditWebsite
       ? `/pages/${encodeURIComponent(community.salesPage.pageId)}/edit?redirectTo=${encodeURIComponent("/community")}&resourceType=community&resourceId=${encodeURIComponent(community.id)}`
       : null;
-  const hasActivePlans = plans.some((plan) => plan.status === "active");
 
   async function copyAddress() {
     if (!salesPageUrl) return;
@@ -275,7 +281,7 @@ export function CommunityAdmin() {
         />
       );
     }
-    if (!community.enabled && !hasActivePlans) {
+    if (!isCommunitySetUp(community, plans)) {
       return (
         <CommunityNotSetUp
           school={school}

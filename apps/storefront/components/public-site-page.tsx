@@ -21,7 +21,9 @@ import {
   getSettings,
   listPublicHomeOffers,
   listPublicArticles,
+  listPublicProducts,
 } from "@/lib/courselit-public";
+import { catalogProducts } from "@/lib/catalog-products";
 
 export type PublicSystemRoute =
   | "blog"
@@ -260,7 +262,11 @@ export async function PublicSitePage({
       />
     );
   } else if (providedSystemContent === undefined && systemRoute === "products") {
-    systemContent = <PublicProductsCatalog />;
+    systemContent = (
+      <PublicProductsCatalog
+        initialProducts={catalogProducts(await listPublicProducts(schoolId))}
+      />
+    );
   } else if (providedSystemContent === undefined && systemRoute === "communities") {
     systemContent = <PublicCommunitiesCatalog />;
   }

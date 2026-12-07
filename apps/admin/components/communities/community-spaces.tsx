@@ -28,6 +28,7 @@ import {
 import { Switch } from "@/components/ui/codelit/switch";
 import { formatMoney } from "@courselit/api-contract/money";
 import { hasSchoolPermission } from "@/lib/school-permissions";
+import { spaceErrorMessage } from "@/lib/space-errors";
 import { cn } from "@/lib/utils";
 import { SpaceIconPicker, spaceIconFor } from "./space-icon-picker";
 
@@ -194,9 +195,10 @@ export function CommunitySpaces() {
       });
       const body = (await response.json().catch(() => null)) as T & {
         message?: string;
+        details?: { reason?: string };
       };
       if (!response.ok) {
-        throw new Error(body?.message || "The request could not be completed.");
+        throw new Error(spaceErrorMessage(body));
       }
       return body;
     },

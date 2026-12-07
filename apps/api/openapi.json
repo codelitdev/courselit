@@ -361,6 +361,12 @@
                                 "type": "string",
                                 "nullable": true
                               },
+                              "paymentReceived": {
+                                "type": "boolean"
+                              },
+                              "awaitingPayment": {
+                                "type": "boolean"
+                              },
                               "createdAt": {
                                 "type": "string"
                               },
@@ -804,6 +810,12 @@
                         "subscriptionMethod": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
                         },
                         "createdAt": {
                           "type": "string"
@@ -1303,6 +1315,12 @@
                         "subscriptionMethod": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
                         },
                         "createdAt": {
                           "type": "string"
@@ -1846,6 +1864,12 @@
                         "subscriptionMethod": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
                         },
                         "createdAt": {
                           "type": "string"
@@ -2877,6 +2901,12 @@
                           "type": "string",
                           "nullable": true
                         },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
+                        },
                         "createdAt": {
                           "type": "string"
                         },
@@ -3458,6 +3488,12 @@
                           "type": "string",
                           "nullable": true
                         },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
+                        },
                         "createdAt": {
                           "type": "string"
                         },
@@ -3913,6 +3949,12 @@
                             "type": "string",
                             "nullable": true
                           },
+                          "paymentReceived": {
+                            "type": "boolean"
+                          },
+                          "awaitingPayment": {
+                            "type": "boolean"
+                          },
                           "createdAt": {
                             "type": "string"
                           },
@@ -4266,6 +4308,12 @@
                     "subscriptionMethod": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "paymentReceived": {
+                      "type": "boolean"
+                    },
+                    "awaitingPayment": {
+                      "type": "boolean"
                     },
                     "createdAt": {
                       "type": "string"
@@ -4670,6 +4718,12 @@
                     "subscriptionMethod": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "paymentReceived": {
+                      "type": "boolean"
+                    },
+                    "awaitingPayment": {
+                      "type": "boolean"
                     },
                     "createdAt": {
                       "type": "string"
@@ -11275,6 +11329,12 @@
                                 "type": "string",
                                 "nullable": true
                               },
+                              "paymentReceived": {
+                                "type": "boolean"
+                              },
+                              "awaitingPayment": {
+                                "type": "boolean"
+                              },
                               "createdAt": {
                                 "type": "string"
                               },
@@ -11316,11 +11376,21 @@
                               },
                               "planName": {
                                 "type": "string"
+                              },
+                              "currentPeriodEnd": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "accessEndsAt": {
+                                "type": "string",
+                                "nullable": true
                               }
                             },
                             "required": [
                               "kind",
-                              "planName"
+                              "planName",
+                              "currentPeriodEnd",
+                              "accessEndsAt"
                             ],
                             "nullable": true
                           },
@@ -12211,6 +12281,62 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
           }
         },
         "operationId": "createSpace",
@@ -13017,6 +13143,62 @@
           },
           "404": {
             "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
             "content": {
               "application/json": {
                 "schema": {
@@ -15809,6 +15991,12 @@
                         "subscriptionMethod": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
                         },
                         "createdAt": {
                           "type": "string"
@@ -22311,7 +22499,8 @@
                               "community_comment_liked",
                               "community_reply",
                               "community_reply_liked",
-                              "community_membership_granted"
+                              "community_membership_granted",
+                              "community_membership_rejected"
                             ]
                           },
                           "appEnabled": {
@@ -22416,7 +22605,8 @@
                 "community_comment_liked",
                 "community_reply",
                 "community_reply_liked",
-                "community_membership_granted"
+                "community_membership_granted",
+                "community_membership_rejected"
               ]
             }
           }
@@ -22460,7 +22650,8 @@
                         "community_comment_liked",
                         "community_reply",
                         "community_reply_liked",
-                        "community_membership_granted"
+                        "community_membership_granted",
+                        "community_membership_rejected"
                       ]
                     },
                     "appEnabled": {
@@ -24338,10 +24529,15 @@
                   "properties": {
                     "left": {
                       "type": "boolean"
+                    },
+                    "accessEndsAt": {
+                      "type": "string",
+                      "nullable": true
                     }
                   },
                   "required": [
-                    "left"
+                    "left",
+                    "accessEndsAt"
                   ]
                 }
               }
@@ -26517,6 +26713,9 @@
                             "type": "integer",
                             "minimum": 0,
                             "nullable": true
+                          },
+                          "onSale": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -26537,7 +26736,8 @@
                           "createdAt",
                           "updatedAt",
                           "currency",
-                          "priceMinor"
+                          "priceMinor",
+                          "onSale"
                         ]
                       }
                     },
@@ -27705,6 +27905,12 @@
                                 "type": "string",
                                 "nullable": true
                               },
+                              "paymentReceived": {
+                                "type": "boolean"
+                              },
+                              "awaitingPayment": {
+                                "type": "boolean"
+                              },
                               "createdAt": {
                                 "type": "string"
                               },
@@ -28115,6 +28321,12 @@
                         "subscriptionMethod": {
                           "type": "string",
                           "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
                         },
                         "createdAt": {
                           "type": "string"
@@ -31271,6 +31483,487 @@
           }
         },
         "operationId": "createContact",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      }
+    },
+    "/v1/contacts/import": {
+      "post": {
+        "tags": [
+          "Contacts & Marketing"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contacts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "email": {
+                          "type": "string",
+                          "maxLength": 320
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "tags": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "maxItems": 100
+                        },
+                        "status": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "optedInAt": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "customFields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "oneOf": [
+                              {
+                                "oneOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "array",
+                                "items": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "row": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "email"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 1000
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "maxItems": 20
+                  },
+                  "pending": {
+                    "type": "string",
+                    "enum": [
+                      "skip",
+                      "unsubscribed"
+                    ]
+                  },
+                  "source": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "consentConfirmed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "contacts"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "created": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "updated": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "unchanged": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "suppressed": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "skipped": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "integer"
+                          },
+                          "email": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "invalid_email",
+                              "duplicate",
+                              "pending_confirmation",
+                              "unknown_status",
+                              "plan_limit_reached",
+                              "deletion_pending"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "email",
+                          "reason"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "created",
+                    "updated",
+                    "unchanged",
+                    "suppressed",
+                    "skipped"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "importContacts",
         "security": [
           {
             "apiKey": []
@@ -48179,7 +48872,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         },
                         "points": {
                           "type": "array",
@@ -48215,7 +48909,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         }
                       },
                       "required": [
@@ -48231,7 +48926,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         }
                       },
                       "required": [
@@ -48247,7 +48943,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         }
                       },
                       "required": [
@@ -50163,7 +50860,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         },
                         "points": {
                           "type": "array",
@@ -50199,7 +50897,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         }
                       },
                       "required": [
@@ -50215,7 +50914,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         }
                       },
                       "required": [
@@ -50231,7 +50931,8 @@
                           "minimum": 0
                         },
                         "growth": {
-                          "type": "number"
+                          "type": "number",
+                          "nullable": true
                         }
                       },
                       "required": [
@@ -65901,6 +66602,13 @@
                   "joiningReason": {
                     "type": "string",
                     "maxLength": 2000
+                  },
+                  "marketingConsent": {
+                    "type": "boolean"
+                  },
+                  "consentWording": {
+                    "type": "string",
+                    "maxLength": 2000
                   }
                 }
               }
@@ -70460,6 +71168,62 @@
           },
           "409": {
             "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
             "content": {
               "application/json": {
                 "schema": {
@@ -95810,6 +96574,12 @@
                           "type": "string",
                           "nullable": true
                         },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
+                        },
                         "createdAt": {
                           "type": "string"
                         },
@@ -96072,7 +96842,8 @@
                               "community_comment_liked",
                               "community_reply",
                               "community_reply_liked",
-                              "community_membership_granted"
+                              "community_membership_granted",
+                              "community_membership_rejected"
                             ]
                           },
                           "appEnabled": {
@@ -96269,7 +97040,8 @@
                         "community_comment_liked",
                         "community_reply",
                         "community_reply_liked",
-                        "community_membership_granted"
+                        "community_membership_granted",
+                        "community_membership_rejected"
                       ]
                     },
                     "appEnabled": {

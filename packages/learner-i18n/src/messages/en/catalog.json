@@ -3,6 +3,7 @@
   "digitalDownload": "Digital download",
   "community": "Community",
   "freeAccess": "Free access",
+  "notOnSale": "Not on sale yet",
   "membersCount": "{count, plural, one {# member} other {# members}}",
   "pleaseWait": "Please wait…",
   "startCheckoutFailed": "Unable to start checkout.",

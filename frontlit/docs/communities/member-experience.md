@@ -14,7 +14,10 @@ Learners reach your community through its sales page at your school's `/join` ad
 
 - On a free plan that lets everyone in, they are members right away.
 - On a free plan that needs your approval, they answer your question and click **Request to join**, and then wait. They see "Your request to join" followed by the community name "is waiting for approval. We'll let you know." on their dashboard until you decide.
-- On a paid plan they pay and become members once the payment is confirmed.
+- On a paid plan that lets everyone in, they pay and become members once the payment is confirmed.
+- On a paid plan that needs your approval, they answer your question, pay, and then wait for you like a free request. Rejecting the request refunds them.
+
+While a request waits, the dashboard also shows **Withdraw request**. Withdrawing asks for confirmation and takes the request back; the learner can ask again later. If they already paid, the dialog says the payment will be refunded in full, the button reads **Withdraw and refund**, and the subscription is cancelled so they aren't charged again.
 
 See [Checkout and purchases](/docs/learners/purchases) for the checkout page. Invited people skip all of this and join immediately, see [Manage members](/docs/communities/manage-members).
 
@@ -63,7 +66,13 @@ When someone posts, comments, replies or reacts, members are notified in the app
 
 ## Leaving
 
-On the Home page, the community's name has a menu with **Leave community**. Leaving ends access right away to the community, its spaces and any products that were included with the membership. If the member pays by subscription or installments, the billing is cancelled at the same time and the dialog says so: "Access ends now, not at the end of your current billing period." The button then reads **Leave and cancel billing**.
+On the Home page, the community's name has a menu with **Leave community**.
+
+- **Subscription**: leaving stops the renewal at your payment provider, and the member keeps access until the end of the period they have paid for. The dialog says until when, and afterwards the Home page shows "Your membership ends on" that date. When the period ends, the membership expires and access to the community, its spaces and any included products ends.
+- **Installments**: the remaining installments are cancelled and access ends right away. The button reads **Leave and cancel billing**.
+- **Free or one-time payment**: access ends right away. Nothing is refunded.
+
+Paying members get an email from your school confirming that they left, and when a subscriber's access ends. You and everyone who manages the community get a notification, in the app and by email, according to the **Paying members leaving the community** setting on your notification settings page. Free members leaving don't notify anyone.
 
 Team members of your school stay in the community and do not see the leave option.
 

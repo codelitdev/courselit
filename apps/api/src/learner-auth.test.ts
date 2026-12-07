@@ -212,7 +212,26 @@ describe.serial("learner authentication", () => {
       clock,
       deliver,
     );
-    expect(again.ok).toBe(false);
+    expect(again).toMatchObject({
+      ok: false,
+      error: {
+        code: "rate_limited",
+        safeDetails: { reason: "sign_in_code_cooldown", retryAfterSeconds: 30 },
+      },
+    });
+    // Over HTTP the wait is also the standard Retry-After header.
+    const againOverHttp = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/learner/auth/email-code",
+      headers: { "x-school-id": world.schoolA.publicId },
+      body: { email },
+    });
+    expect(againOverHttp.status).toBe(429);
+    expect(againOverHttp.headers).toEqual({ "Retry-After": "30" });
+    expect(againOverHttp.body).toMatchObject({
+      code: "rate_limited",
+      details: { reason: "sign_in_code_cooldown", retryAfterSeconds: 30 },
+    });
 
     // The code only works for the school it was sent for.
     const otherSchool = await dispatch(runtime, {

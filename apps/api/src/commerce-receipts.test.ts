@@ -6,7 +6,13 @@ import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { processNextSystemEmailJob } from "./integration-provisioning.js";
 import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
-import type { SendSchoolEmailPayload } from "./school-emails.js";
+import { enrolmentAlertText, milestoneAlertText } from "./purchase-notifications.js";
+import {
+  adminSiteUrl,
+  renderSchoolEmail,
+  type SendSchoolEmailPayload,
+} from "./school-emails.js";
+import { addLiveDownloadFile } from "./test-download-files.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
 import type { SystemMailMessage } from "./system-mail.js";
 import { dispatch } from "./test-learner-auth.js";
@@ -63,6 +69,9 @@ async function setUp(
     body: { name: "Free access", kind: "free", amountMinor: 0 },
   });
   expect(freePlan.status).toBe(201);
+  if (options.kind === "download") {
+    await addLiveDownloadFile(runtime.db, clock, productId);
+  }
   const published = await dispatch(runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,
@@ -215,6 +224,44 @@ async function saleNotifications(runtime: Runtime, email: string) {
         eq(schema.schoolAccounts.email, email),
       ),
     );
+}
+
+/** Marks the school's first sale as celebrated, so a test sees the usual sale
+ * alert for its first purchase. */
+async function firstSaleCelebrated(setup: Setup) {
+  await setup.runtime.db.insert(schema.paymentNotifications).values({
+    id: uuidv7(setup.clock),
+    schoolId: setup.world.schoolA.id,
+    paymentPublicId: `milestone:first_sale:${setup.world.schoolA.id}`,
+    createdAt: setup.clock.now(),
+  });
+}
+
+async function ownerNotifications(setup: Setup, type: string) {
+  return setup.runtime.db
+    .select({
+      title: schema.notifications.title,
+      body: schema.notifications.body,
+      href: schema.notifications.href,
+    })
+    .from(schema.notifications)
+    .innerJoin(
+      schema.schoolAccounts,
+      eq(schema.schoolAccounts.id, schema.notifications.schoolAccountId),
+    )
+    .where(
+      and(
+        eq(schema.schoolAccounts.email, setup.world.owner.email),
+        eq(schema.notifications.type, type),
+      ),
+    );
+}
+
+async function ownerEmails(setup: Setup, subject: string) {
+  return (await emailJobs(setup.runtime)).filter(
+    (job) =>
+      job.payload.to === setup.world.owner.email && job.payload.subject === subject,
+  );
 }
 
 describe.serial("commerce: buying again keeps existing access", () => {
@@ -396,6 +443,7 @@ describe.serial("commerce: receipts", () => {
 
   it("sends a short receipt for a renewal, without another sale alert", async () => {
     const setup = await setUp();
+    await firstSaleCelebrated(setup);
     const learner = await signUp(setup.runtime, setup.world, "renewal@example.com");
     const checkoutId = await buy(setup, learner, "pay_installment_1");
     const second = await webhook(
@@ -438,6 +486,7 @@ describe.serial("commerce: receipts", () => {
       },
     });
     expect(plan.status).toBe(201);
+    await firstSaleCelebrated(setup);
     const learner = await signUp(setup.runtime, setup.world, "joiner@example.com");
     const started = await dispatch(setup.runtime, {
       method: "POST",
@@ -555,6 +604,7 @@ describe.serial("commerce: sale alerts", () => {
       .update(schema.memberships)
       .set({ permissions: ["products:read"] })
       .where(eq(schema.memberships.isOwner, false));
+    await firstSaleCelebrated(setup);
     const learner = await signUp(setup.runtime, setup.world, "first-sale@example.com");
     await buy(setup, learner, "pay_first_sale");
     expect(await saleNotifications(setup.runtime, setup.world.owner.email)).toEqual([
@@ -596,6 +646,285 @@ describe.serial("commerce: sale alerts", () => {
     ).toHaveLength(1);
     // The buyer still gets their receipt.
     expect(await receiptsTo(setup.runtime, "second-sale@example.com")).toHaveLength(1);
+    await setup.runtime.close();
+  });
+});
+
+describe("enrolment and milestone alert text", () => {
+  const community = {
+    resourceType: "community" as const,
+    resourceId: "com_1",
+    title: "Makers",
+    planName: "Free",
+  };
+
+  it("calls a free community join the first member, with next steps", () => {
+    const alert = milestoneAlertText("first_learner", community, "Ada", "$0.00");
+    expect(alert.title).toBe("Your first member: Makers");
+    expect(alert.body).toStartWith(
+      "Congratulations on your first member! Ada joined Makers (Free).",
+    );
+    expect(alert.email.steps.map((step) => step.link)).toEqual([
+      { label: "See your members", href: "/community/memberships" },
+      { label: "Create a sequence", href: "/marketing/sequences" },
+    ]);
+  });
+
+  it("names the amount of a first paid community join", () => {
+    const alert = milestoneAlertText(
+      "first_sale",
+      { ...community, planName: "Monthly" },
+      "Ada",
+      "$40.00",
+    );
+    expect(alert.title).toBe("Your first sale: Makers");
+    expect(alert.email.paragraphs[0]).toBe(
+      "Congratulations on your first sale! Ada joined Makers (Monthly) for $40.00.",
+    );
+  });
+
+  it("describes a free product enrolment", () => {
+    expect(enrolmentAlertText({ title: "Intro", planName: "Free" }, "Ada")).toEqual({
+      title: "New enrolment: Intro",
+      body: "Ada enrolled in Intro for free.",
+    });
+    expect(enrolmentAlertText({ title: "Intro", planName: "Scholarship" }, "Ada").body).toBe(
+      "Ada enrolled in Intro (Scholarship) for free.",
+    );
+  });
+
+  it("lists next steps in the email with escaped text and links", () => {
+    const rendered = renderSchoolEmail({
+      schoolName: "School <A>",
+      paragraphs: ["Hello"],
+      steps: [{ text: "Ask <Ada>", link: { label: "Go", url: "https://a.test/x?y=1&z=2" } }],
+    });
+    expect(rendered.html).toContain(
+      '<li style="margin:0 0 8px;font-size:16px;line-height:1.6;color:#111827">Ask &lt;Ada&gt; <a href="https://a.test/x?y=1&amp;z=2"',
+    );
+    expect(rendered.text).toContain("- Ask <Ada> Go: https://a.test/x?y=1&z=2");
+  });
+});
+
+describe.serial("commerce: enrolment alerts and milestones", () => {
+  it("celebrates the first paid sale once, then sends the usual sale alerts", async () => {
+    const setup = await setUp();
+    const first = await signUp(setup.runtime, setup.world, "first-buyer@example.com");
+    const checkoutId = await buy(setup, first, "pay_first");
+    // A redelivered webhook celebrates nothing twice.
+    await webhook(setup.runtime, "evt-pay_first-again", paid(checkoutId, "pay_first"));
+
+    const celebrations = await ownerNotifications(setup, "first_sale");
+    expect(celebrations).toEqual([
+      {
+        title: "Your first sale: Paid course",
+        body: expect.stringContaining(
+          "Congratulations on your first sale! first-buyer bought Paid course (Lifetime) for $25.00.",
+        ),
+        href: `/products/${setup.productId}/customers`,
+      },
+    ]);
+    expect(celebrations[0]!.body).toContain("testimonial");
+    expect(celebrations[0]!.body).toContain("welcome sequence");
+    // It stands in for the usual alert, and a paid purchase is no free enrolment.
+    expect(await ownerNotifications(setup, "new_sale")).toHaveLength(0);
+    expect(await ownerNotifications(setup, "new_enrolment")).toHaveLength(0);
+    expect(await ownerNotifications(setup, "first_learner")).toHaveLength(0);
+
+    const emails = await ownerEmails(setup, "Your first sale: Paid course | School A");
+    expect(emails).toHaveLength(1);
+    const email = emails[0]!.payload;
+    expect(email.text).toContain("Here's what to do next:");
+    expect(email.text).toContain(
+      `See your customers: ${adminSiteUrl()}/products/${setup.productId}/customers`,
+    );
+    expect(email.text).toContain(
+      `Create a sequence: ${adminSiteUrl()}/marketing/sequences`,
+    );
+    expect(email.html).toContain(`href="${adminSiteUrl()}/marketing/sequences"`);
+
+    const second = await signUp(setup.runtime, setup.world, "second-buyer@example.com");
+    await buy(setup, second, "pay_second");
+    expect(await ownerNotifications(setup, "first_sale")).toHaveLength(1);
+    expect(await ownerNotifications(setup, "new_sale")).toEqual([
+      expect.objectContaining({ title: "New sale: Paid course" }),
+    ]);
+
+    // A free enrolment after paying customers isn't the first learner.
+    const free = await signUp(setup.runtime, setup.world, "later-free@example.com");
+    expect((await checkout(setup.runtime, free, setup.freePlanId)).status).toBe(201);
+    expect(await ownerNotifications(setup, "first_learner")).toHaveLength(0);
+    expect(await ownerNotifications(setup, "new_enrolment")).toHaveLength(1);
+    await setup.runtime.close();
+  });
+
+  it("doesn't celebrate in a school that sold before milestones existed", async () => {
+    const setup = await setUp();
+    const first = await signUp(setup.runtime, setup.world, "old-buyer@example.com");
+    await buy(setup, first, "pay_old");
+    // As if the sale happened before the celebration was recorded.
+    await setup.runtime.db.delete(schema.notifications);
+    await setup.runtime.db
+      .delete(schema.paymentNotifications)
+      .where(
+        eq(
+          schema.paymentNotifications.paymentPublicId,
+          `milestone:first_sale:${setup.world.schoolA.id}`,
+        ),
+      );
+    const next = await signUp(setup.runtime, setup.world, "new-buyer@example.com");
+    await buy(setup, next, "pay_new");
+    expect(await ownerNotifications(setup, "first_sale")).toHaveLength(0);
+    expect(await ownerNotifications(setup, "new_sale")).toHaveLength(1);
+    await setup.runtime.close();
+  });
+
+  it("celebrates the first learner, then alerts on free enrolments as preferences allow", async () => {
+    const setup = await setUp();
+    const first = await signUp(setup.runtime, setup.world, "first-free@example.com");
+    expect((await checkout(setup.runtime, first, setup.freePlanId)).status).toBe(201);
+    expect(await ownerNotifications(setup, "first_learner")).toEqual([
+      {
+        title: "Your first learner: Paid course",
+        body: expect.stringContaining(
+          "Congratulations on your first learner! first-free enrolled in Paid course (Free access).",
+        ),
+        href: `/products/${setup.productId}/customers`,
+      },
+    ]);
+    expect(await ownerNotifications(setup, "new_enrolment")).toHaveLength(0);
+    expect(
+      await ownerEmails(setup, "Your first learner: Paid course | School A"),
+    ).toHaveLength(1);
+
+    const second = await signUp(setup.runtime, setup.world, "second-free@example.com");
+    expect((await checkout(setup.runtime, second, setup.freePlanId)).status).toBe(201);
+    expect(await ownerNotifications(setup, "first_learner")).toHaveLength(1);
+    expect(await ownerNotifications(setup, "new_enrolment")).toEqual([
+      {
+        title: "New enrolment: Paid course",
+        body: "second-free enrolled in Paid course for free.",
+        href: `/products/${setup.productId}/customers`,
+      },
+    ]);
+    expect(
+      await ownerEmails(setup, "New enrolment: Paid course | School A"),
+    ).toHaveLength(1);
+    // Free enrolments are no sales.
+    expect(await ownerNotifications(setup, "new_sale")).toHaveLength(0);
+    expect(await ownerNotifications(setup, "first_sale")).toHaveLength(0);
+
+    const preferences = await dispatch(setup.runtime, {
+      method: "GET",
+      path: "/v1/notification-preferences",
+      headers: setup.adminHeaders,
+    });
+    expect((preferences.body as { items: unknown[] }).items).toContainEqual({
+      type: "new_enrolment",
+      appEnabled: true,
+      emailEnabled: true,
+    });
+    const off = await dispatch(setup.runtime, {
+      method: "PATCH",
+      path: "/v1/notification-preferences/new_enrolment",
+      headers: setup.adminHeaders,
+      body: { appEnabled: false, emailEnabled: false },
+    });
+    expect(off.status).toBe(200);
+    const third = await signUp(setup.runtime, setup.world, "third-free@example.com");
+    expect((await checkout(setup.runtime, third, setup.freePlanId)).status).toBe(201);
+    expect(await ownerNotifications(setup, "new_enrolment")).toHaveLength(1);
+    expect(
+      await ownerEmails(setup, "New enrolment: Paid course | School A"),
+    ).toHaveLength(1);
+    // The learner still gets their confirmation.
+    expect(await receiptsTo(setup.runtime, "third-free@example.com")).toHaveLength(1);
+    await setup.runtime.close();
+  });
+
+  it("doesn't call a free enrolment the first learner when someone already has access", async () => {
+    const setup = await setUp();
+    const granted = await signUp(setup.runtime, setup.world, "granted@example.com");
+    const [account] = await setup.runtime.db
+      .select({ id: schema.schoolAccounts.id })
+      .from(schema.schoolAccounts)
+      .where(eq(schema.schoolAccounts.email, "granted@example.com"));
+    expect(granted.cookie).toBeTruthy();
+    const now = setup.clock.now();
+    await setup.runtime.db.insert(schema.learnerMemberships).values({
+      id: uuidv7(setup.clock),
+      publicId: `mem_granted`,
+      schoolId: setup.world.schoolA.id,
+      schoolAccountId: account!.id,
+      entityType: "product",
+      entityId: setup.productId,
+      status: "active",
+      createdAt: new Date(now.getTime() - 60_000),
+      updatedAt: now,
+    });
+    const learner = await signUp(setup.runtime, setup.world, "not-first@example.com");
+    expect((await checkout(setup.runtime, learner, setup.freePlanId)).status).toBe(201);
+    expect(await ownerNotifications(setup, "first_learner")).toHaveLength(0);
+    expect(await ownerNotifications(setup, "new_enrolment")).toHaveLength(1);
+    await setup.runtime.close();
+  });
+
+  it("still asks staff to approve a first sale that is a paid join request", async () => {
+    const setup = await setUp();
+    const [community] = await setup.runtime.db
+      .select()
+      .from(schema.communities)
+      .where(eq(schema.communities.schoolId, setup.world.schoolA.id));
+    await setup.runtime.db
+      .update(schema.communities)
+      .set({ enabled: true, autoAcceptMembers: false })
+      .where(eq(schema.communities.id, community!.id));
+    const plan = await dispatch(setup.runtime, {
+      method: "POST",
+      path: `/v1/communities/${community!.publicId}/plans`,
+      headers: setup.adminHeaders,
+      body: {
+        name: "Members",
+        kind: "one_time",
+        type: "onetime",
+        amountMinor: 4000,
+        providerProductId: "community-once",
+      },
+    });
+    expect(plan.status).toBe(201);
+    const learner = await signUp(setup.runtime, setup.world, "requester@example.com");
+    const started = await dispatch(setup.runtime, {
+      method: "POST",
+      path: `/v1/learner/communities/${community!.publicId}/checkout`,
+      headers: { ...learner, "idempotency-key": "community-request" },
+      body: {
+        planId: (plan.body as { id: string }).id,
+        returnUrl: RETURN_URL,
+        joiningReason: "I'd like to join",
+      },
+    });
+    expect(started.status).toBe(201);
+    const event = {
+      type: "payment.succeeded",
+      data: {
+        payment_id: "pay_request",
+        amount: 4000,
+        currency: "USD",
+        metadata: {
+          courselit_community_checkout_id: (started.body as { id: string }).id,
+        },
+      },
+    };
+    expect((await webhook(setup.runtime, "evt-request", event)).status).toBe(200);
+    expect(await ownerNotifications(setup, "first_sale")).toEqual([
+      expect.objectContaining({
+        title: `Your first sale: ${community!.name}`,
+        href: "/community/memberships",
+      }),
+    ]);
+    expect(await ownerNotifications(setup, "new_sale")).toEqual([
+      expect.objectContaining({ title: `New paid join request: ${community!.name}` }),
+    ]);
     await setup.runtime.close();
   });
 });
