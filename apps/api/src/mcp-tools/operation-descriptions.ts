@@ -71,6 +71,8 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
 
   // Contacts and segments
   createContact: "Adds a contact (a person on the school's mailing list) by email.",
+  importContacts:
+    "Imports up to 1000 contacts at once, e.g. rows from another platform's CSV export. Matches existing contacts by email and only ever makes a subscription stricter. Importing anyone as subscribed needs consentConfirmed: true, which means the user confirmed these people agreed to marketing email; ask them first.",
   filterPreviewContacts:
     "Counts and previews the contacts that match a set of filters without saving a segment. Use it to check a filter before create_contact_segment.",
   createContactSegment:

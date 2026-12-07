@@ -93,6 +93,7 @@ import {
   updateContactMarketingBodySchema,
   exportContactDataBodySchema,
   createContactBodySchema,
+  importContactsBodySchema,
   updateContactSegmentBodySchema,
   createMailSequenceBodySchema,
   createMailSequenceEmailBodySchema,
@@ -239,6 +240,7 @@ import {
   updateContact,
   updateContactMarketing,
   createContact,
+  importContacts,
   updateContactSegment,
 } from "./contacts.js";
 import {
@@ -4519,6 +4521,31 @@ export async function dispatch(
             status: result.value.created ? 201 : 200,
             body: result.value.contact,
           }
+        : errorResponse(result.error);
+    }
+
+    if (request.method === "POST" && path === "/v1/contacts/import") {
+      if (!context.permissions.has("contacts:write")) {
+        return errorResponse(createPlatformError("forbidden"));
+      }
+      const parsed = importContactsBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
+      const result = await importContacts(
+        deps.db,
+        {
+          schoolId: context.tenantId,
+          publicSchoolId: school.value.publicId,
+          principalId: context.principalId,
+          requestId: context.requestId,
+          permissions: context.permissions,
+        },
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
         : errorResponse(result.error);
     }
 
