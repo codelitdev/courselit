@@ -2,6 +2,7 @@
 
 import type { CourseLitPermission } from "@courselit/api-contract/team-permissions";
 import {
+  BadgeDollarSign,
   Box,
   Contact,
   Globe,
@@ -11,7 +12,6 @@ import {
   MessageCircleHeart,
   Settings,
   Target,
-  TicketPercent,
 } from "lucide-react";
 import { type NavItem, NavMain } from "@/components/layout/nav-main";
 import { type CurrentAccount, NavUser } from "@/components/layout/nav-user";
@@ -46,10 +46,16 @@ const CREATE_NAV: PermissionedNavItem[] = [
     requiredPermission: "communities:read",
   },
   {
-    href: "/discount-codes",
-    label: "Discount codes",
-    icon: TicketPercent,
-    requiredPermission: "commerce:read",
+    href: "#",
+    label: "Sales",
+    icon: BadgeDollarSign,
+    items: [
+      {
+        href: "/sales/discount-codes",
+        label: "Discount codes",
+        requiredPermission: "commerce:read",
+      },
+    ],
   },
   {
     href: "/contacts",

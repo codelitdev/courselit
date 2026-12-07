@@ -17,7 +17,10 @@ type School = {
 };
 
 export default function DiscountCodesPage() {
-  useSetBreadcrumb([{ label: "Discount codes" }]);
+  useSetBreadcrumb([
+    { label: "Sales", href: "/sales/discount-codes" },
+    { label: "Discount codes" },
+  ]);
   const [school, setSchool] = useState<School | null>(null);
   const [error, setError] = useState<string | null>(null);
 

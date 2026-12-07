@@ -1,12 +1,12 @@
 ---
 title: Discount codes
 description: Create codes that take a percentage or a fixed amount off your plans, share a link that applies one at checkout, and see how much each code has sold.
-nav_order: 95
+nav_order: 20
 ---
 
 A **discount code**, such as `LAUNCH20`, takes money off a paid plan at checkout. Learners type it in the order summary, or follow a link that applies it for them. CourseLit works out the discounted price and sends it to your payment provider, so learners always pay what the checkout showed.
 
-You manage codes on the **Discount codes** page in the sidebar.
+You manage codes under **Sales → Discount codes** in the sidebar.
 
 ## Create a code
 

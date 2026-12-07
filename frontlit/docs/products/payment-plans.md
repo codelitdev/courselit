@@ -25,7 +25,7 @@ Free plans work without any setup. To add a **One time**, **Subscription** or **
 
 Learner payments go to your own payment account, not through CourseLit.
 
-To sell a paid plan for less for a while, for a launch or a sale, create a [discount code](/docs/marketing/discount-codes) instead of changing the plan's price.
+To sell a paid plan for less for a while, for a launch or a sale, create a [discount code](/docs/sales/discount-codes) instead of changing the plan's price.
 
 ## Add a plan
 
