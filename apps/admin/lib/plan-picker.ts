@@ -32,6 +32,24 @@ export function schoolAlreadyLive(input: {
   return input.onboardingStatus === "complete" || input.onboardingStep === "live";
 }
 
+/**
+ * Whether a setup left on the plan step (e.g. "Finish later") has nothing left
+ * to do there because the school is online anyway, such as one on its trial
+ * or one whose plan was bought from Billing and plan. The plan step only puts
+ * a school online, so resuming it would wrongly say "Pick a plan to go live"
+ * and "Not live yet" (#1007). Without the billing state it stays unfinished.
+ * This settles resuming only: a return from the onboarding checkout still
+ * goes live (see `resolveSetupEntry`).
+ */
+export function planStepSettled(input: {
+  onboardingStep: string;
+  billing: OnboardingBilling | null | undefined;
+  schoolStatus?: string | null;
+}): boolean {
+  if (input.onboardingStep !== "plan" || !input.billing) return false;
+  return schoolGoesLive({ billing: input.billing, schoolStatus: input.schoolStatus });
+}
+
 export type SetupEntry =
   /** Leave the wizard for the dashboard. */
   | { kind: "dashboard" }
@@ -56,6 +74,10 @@ export function resolveSetupEntry(input: {
   billingRequired: boolean;
   alreadyLive: boolean;
   onboardingStatus: "in_progress" | "complete";
+  /** The setup stopped on the plan step of a school that is online anyway. */
+  planSettled?: boolean;
+  /** This browser started the checkout from the plan-only (manage) picker. */
+  managedCheckout?: boolean;
   choosePlan: boolean;
   checkoutReturn: boolean;
 }): SetupEntry {
@@ -67,9 +89,20 @@ export function resolveSetupEntry(input: {
     if (input.onboardingStatus === "complete") return { kind: "dashboard" };
     return { kind: "resume" };
   }
-  if (input.checkoutReturn) return { kind: "checkout-return" };
-  if (input.choosePlan && input.billingRequired) return { kind: "plan", mode: "onboarding" };
+  if (input.checkoutReturn) {
+    // A paid onboarding checkout also leaves the plan step settled, so only a
+    // checkout started from the manage picker skips going live.
+    return input.planSettled && input.managedCheckout
+      ? { kind: "billing" }
+      : { kind: "checkout-return" };
+  }
+  if (input.choosePlan && input.billingRequired) {
+    // A school that is online anyway only picks or changes its plan (#1007).
+    return { kind: "plan", mode: input.planSettled ? "manage" : "onboarding" };
+  }
   if (input.onboardingStatus === "complete") return { kind: "dashboard" };
+  // Nothing is left on the plan step of a school that is online (#1007).
+  if (input.planSettled) return { kind: "dashboard" };
   return { kind: "resume" };
 }
 

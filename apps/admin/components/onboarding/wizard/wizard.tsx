@@ -92,7 +92,12 @@ import {
   UsesPreview,
   WirePreview,
 } from "./previews";
-import { markResumePrompted, shouldOfferResume } from "./session";
+import {
+  markManagedCheckout,
+  markResumePrompted,
+  shouldOfferResume,
+  takeManagedCheckout,
+} from "./session";
 import { coursePreviewPath } from "@/lib/product-publishing";
 import {
   afterBrandStep,
@@ -102,6 +107,7 @@ import {
   type PlanPickerMode,
   planPickerCopy,
   planPricesAvailable,
+  planStepSettled,
   resolveSetupEntry,
   schoolAlreadyLive,
   schoolGoesLive,
@@ -397,6 +403,12 @@ export function SetupWizard({
             schoolStatus: existing.status,
           }),
           onboardingStatus: onboarding.status,
+          planSettled: planStepSettled({
+            onboardingStep: onboarding.step,
+            billing: onboarding.billing,
+            schoolStatus: existing.status,
+          }),
+          managedCheckout: checkoutReturn && takeManagedCheckout(existing.id),
           choosePlan: Boolean(choosePlan),
           checkoutReturn,
         });
@@ -461,7 +473,8 @@ export function SetupWizard({
         } else {
           setStep(target);
           setResumeStep(target);
-          if (resume && shouldOfferResume(onboarding)) setShowResume(true);
+          if (resume && shouldOfferResume(onboarding, existing.status))
+            setShowResume(true);
         }
         setBooting(false);
         hydrated.current = true;
@@ -875,6 +888,7 @@ export function SetupWizard({
     setPlanMode("checkout");
     try {
       await persist("plan").catch(() => undefined);
+      if (manageRef.current) markManagedCheckout(current.id);
       const { checkoutUrl } = await startBillingCheckout(current.id, {
         plan: data.plan.plan,
         interval: data.plan.interval,
