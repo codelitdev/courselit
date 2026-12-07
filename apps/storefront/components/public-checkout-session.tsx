@@ -602,7 +602,8 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   }
 
   async function continueCheckout() {
-    if (!learner || !session || !selectedPlan) return;
+    // Wait for a code being applied or removed, so the price is final.
+    if (!learner || !session || !selectedPlan || couponBusy) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -894,6 +895,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
               !learner ||
               !selectedPlan ||
               busy ||
+              couponBusy ||
               session.checkoutStatus === "pending" ||
               (needsJoiningReason && !joiningReason.trim())
             }

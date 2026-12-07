@@ -60,7 +60,7 @@ One-time plans have a single payment, so the discount always applies to it.
 ### Add limits (optional)
 
 - **Starts** and **Ends**: the code only works between these times.
-- **Total uses**: how many purchases can use the code.
+- **Total uses**: how many purchases can use the code. A use counts once the purchase is paid, so a checkout someone abandons doesn't use one up. If several learners are paying with the code's last use at the same moment, each of them still gets the discount, so the count can go slightly over the limit.
 - **Uses per learner**: how many times one learner can use it.
 
 Leave a field empty for no limit, then select **Create code**.

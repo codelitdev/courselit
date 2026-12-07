@@ -326,6 +326,9 @@ export async function checkCoupon(
   ) {
     return { ok: false, reason: "coupon_not_applicable" };
   }
+  // Uses count once paid, so an abandoned checkout never holds one. The
+  // flip side: learners paying with the last use at the same moment all
+  // get the discount, since their gateway payments can't be turned away.
   if (
     coupon.maxRedemptions !== null &&
     (await redemptionCount(db, coupon.id)) >= coupon.maxRedemptions

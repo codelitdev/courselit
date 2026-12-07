@@ -1198,6 +1198,9 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   "updateCookieConsentSettings",
   "updateSchoolPaymentSettings",
   "updateSchoolLoginMethods",
+  // Discount codes change what learners pay, down to nothing.
+  "createCoupon",
+  "updateCoupon",
 ]);
 
 /**
