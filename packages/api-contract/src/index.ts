@@ -2553,16 +2553,23 @@ export const certificateSchema = z.object({
   issuedAt: z.string(),
   revokedAt: z.string().nullable(),
 });
-export const certificateVerificationSchema = certificateSchema.extend({
-  schoolName: z.string(),
-  title: z.string(),
-  subtitle: z.string(),
-  description: z.string(),
-  signatureName: z.string(),
-  signatureDesignation: z.string().nullable(),
-  signatureImageUrl: z.string().url().nullable(),
-  logoUrl: z.string().url().nullable(),
-});
+export const certificateVerificationSchema = certificateSchema
+  .omit({
+    schoolId: true,
+    productId: true,
+    learnerId: true,
+    revokedAt: true,
+  })
+  .extend({
+    schoolName: z.string(),
+    title: z.string(),
+    subtitle: z.string(),
+    description: z.string(),
+    signatureName: z.string(),
+    signatureDesignation: z.string().nullable(),
+    signatureImageUrl: z.string().url().nullable(),
+    logoUrl: z.string().url().nullable(),
+  });
 
 /** Every public route names its school in the path; the API never selects a
  * school from the request host. */

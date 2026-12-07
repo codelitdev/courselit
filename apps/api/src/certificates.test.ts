@@ -276,7 +276,8 @@ describe.serial("certificates", () => {
     expect(verified.body).toMatchObject({
       id: certificateId,
       verificationId,
-      schoolId: world.schoolA.publicId,
+      learnerName: "Course Learner",
+      productTitle: "Completion course",
       schoolName: "School A",
       title: "Course completion",
       subtitle: "This certifies that",
@@ -284,6 +285,10 @@ describe.serial("certificates", () => {
       signatureName: "Anita Simpson",
     });
     expect(verified.body).not.toHaveProperty("email");
+    expect(verified.body).not.toHaveProperty("learnerId");
+    expect(verified.body).not.toHaveProperty("schoolId");
+    expect(verified.body).not.toHaveProperty("productId");
+    expect(verified.body).not.toHaveProperty("revokedAt");
 
     const blankTemplate = await dispatch(runtime, {
       method: "PUT",

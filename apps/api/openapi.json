@@ -67875,15 +67875,6 @@
                     "verificationId": {
                       "type": "string"
                     },
-                    "schoolId": {
-                      "type": "string"
-                    },
-                    "productId": {
-                      "type": "string"
-                    },
-                    "learnerId": {
-                      "type": "string"
-                    },
                     "learnerName": {
                       "type": "string"
                     },
@@ -67892,10 +67883,6 @@
                     },
                     "issuedAt": {
                       "type": "string"
-                    },
-                    "revokedAt": {
-                      "type": "string",
-                      "nullable": true
                     },
                     "schoolName": {
                       "type": "string"
@@ -67930,13 +67917,9 @@
                   "required": [
                     "id",
                     "verificationId",
-                    "schoolId",
-                    "productId",
-                    "learnerId",
                     "learnerName",
                     "productTitle",
                     "issuedAt",
-                    "revokedAt",
                     "schoolName",
                     "title",
                     "subtitle",

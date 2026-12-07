@@ -19,7 +19,6 @@ import {
 type Certificate = {
   id: string;
   verificationId: string;
-  schoolId: string;
   schoolName: string;
   learnerName: string;
   productTitle: string;

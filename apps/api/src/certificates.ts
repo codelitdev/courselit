@@ -40,7 +40,10 @@ export type CertificateDto = {
   revokedAt: string | null;
 };
 
-export type CertificateVerificationDto = CertificateDto & {
+export type CertificateVerificationDto = Omit<
+  CertificateDto,
+  "schoolId" | "productId" | "learnerId" | "revokedAt"
+> & {
   schoolName: string;
   title: string;
   subtitle: string;
@@ -737,7 +740,11 @@ export async function verifyCertificate(
     mediaRows.map((item) => [item.media.publicId, item.media.canonicalUrl]),
   );
   return {
-    ...certificateToDto(row.certificate, row.product, row.learner, row.school.publicId),
+    id: row.certificate.publicId,
+    verificationId: row.certificate.verificationId,
+    learnerName: row.learner.displayName,
+    productTitle: row.product.title,
+    issuedAt: serializeDate(row.certificate.issuedAt),
     schoolName: row.school.name,
     title: template.title || "Certificate of Completion",
     subtitle: template.subtitle || "This certificate is awarded to",
