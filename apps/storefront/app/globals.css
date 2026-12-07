@@ -34,9 +34,12 @@
  * The storefront always has the school theme on :root, so take every token
  * the theme defines from there. It sets no --primary-soft,
  * --destructive-foreground or --radius, so the editor keeps its own for
- * those. */
+ * those. Its dark palette uses a more specific selector, so match it too:
+ * otherwise a dark school theme gets the editor's navy instead. */
 .tiptap-editor,
-.bubble-menu {
+.bubble-menu,
+.te-insert-menu,
+:is(.tiptap-editor, .bubble-menu, .te-insert-menu):is(.dark, .dark *) {
   --background: inherit;
   --foreground: inherit;
   --card: inherit;
@@ -64,6 +67,18 @@
 @media (min-width: 40rem) {
   .newsletter-signup-fields {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+}
+
+/* The learner dashboard's content sits 16px from a phone's edge, in line
+ * with its header and popovers, and 24px from small screens up. Plain CSS
+ * because page-builder's stylesheet emits padding utilities after `sm:`. */
+.learner-shell-content {
+  padding: 1rem;
+}
+@media (min-width: 40rem) {
+  .learner-shell-content {
+    padding: 1.5rem;
   }
 }
 
