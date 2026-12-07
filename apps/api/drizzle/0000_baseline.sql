@@ -692,18 +692,6 @@ CREATE TABLE "school_trials" (
 	CONSTRAINT "school_trials_end_reason_check" CHECK ("school_trials"."end_reason" IS NULL OR "school_trials"."end_reason" IN ('purchased', 'expired'))
 );
 --> statement-breakpoint
-CREATE TABLE "learner_push_subscriptions" (
-	"id" uuid PRIMARY KEY NOT NULL,
-	"school_id" uuid NOT NULL,
-	"school_account_id" uuid NOT NULL,
-	"endpoint" text NOT NULL,
-	"p256dh" text NOT NULL,
-	"auth" text NOT NULL,
-	"user_agent" text,
-	"created_at" timestamp with time zone NOT NULL,
-	"updated_at" timestamp with time zone NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE "learner_notification_preferences" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"school_id" uuid NOT NULL,
@@ -1636,8 +1624,6 @@ ALTER TABLE "migration_mappings" ADD CONSTRAINT "migration_mappings_school_id_sc
 ALTER TABLE "migration_mappings" ADD CONSTRAINT "migration_mappings_run_id_migration_runs_id_fk" FOREIGN KEY ("run_id") REFERENCES "public"."migration_runs"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "migration_rejections" ADD CONSTRAINT "migration_rejections_run_id_migration_runs_id_fk" FOREIGN KEY ("run_id") REFERENCES "public"."migration_runs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "media_upload_reservations" ADD CONSTRAINT "media_upload_reservations_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "learner_push_subscriptions" ADD CONSTRAINT "learner_push_subscriptions_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "learner_push_subscriptions" ADD CONSTRAINT "learner_push_subscriptions_school_account_id_school_accounts_id_fk" FOREIGN KEY ("school_account_id") REFERENCES "public"."school_accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "learner_notification_preferences" ADD CONSTRAINT "learner_notification_preferences_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "learner_notification_preferences" ADD CONSTRAINT "learner_notification_preferences_school_account_id_school_accounts_id_fk" FOREIGN KEY ("school_account_id") REFERENCES "public"."school_accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -1793,8 +1779,6 @@ CREATE INDEX "platform_audit_events_school_idx" ON "platform_audit_events" USING
 CREATE UNIQUE INDEX "school_trials_user_uidx" ON "school_trials" USING btree ("user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "school_trials_email_uidx" ON "school_trials" USING btree ("normalized_email");--> statement-breakpoint
 CREATE INDEX "school_trials_school_idx" ON "school_trials" USING btree ("school_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "learner_push_subscriptions_endpoint_uidx" ON "learner_push_subscriptions" USING btree ("school_id","endpoint");--> statement-breakpoint
-CREATE INDEX "learner_push_subscriptions_account_idx" ON "learner_push_subscriptions" USING btree ("school_id","school_account_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "learner_notification_preferences_type_uidx" ON "learner_notification_preferences" USING btree ("school_id","school_account_id","type");--> statement-breakpoint
 CREATE INDEX "notifications_feed_idx" ON "notifications" USING btree ("school_id","school_account_id","created_at","id");--> statement-breakpoint
 CREATE UNIQUE INDEX "staff_notification_preferences_type_uidx" ON "staff_notification_preferences" USING btree ("school_id","membership_id","type");--> statement-breakpoint
