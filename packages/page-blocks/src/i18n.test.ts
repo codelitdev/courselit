@@ -64,6 +64,15 @@ describe("block wording in the school's language", () => {
       buyOptionCopy({ plan: plan({}), source: "product" }, { leadMagnet: true }, es)
         .cta,
     ).toBe("Obtener gratis");
+    expect(
+      buyOptionCopy(
+        { plan: plan({}), source: "product" },
+        { leadMagnet: true, schoolName: "Acme" },
+        es,
+      ).finePrint,
+    ).toBe(
+      "Te lo enviaremos por correo, junto con novedades ocasionales de Acme. Puedes darte de baja cuando quieras.",
+    );
   });
 
   it("words community plans in German with plural forms", () => {

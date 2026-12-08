@@ -33,11 +33,35 @@ export function buyOptions(
   return { options, initial };
 }
 
+/** What a visitor agrees to by claiming a lead magnet: the download by email
+ * and the school's marketing emails. Names the school when it has a name. */
+export function leadMagnetConsentNotice(
+  schoolName: string | null | undefined,
+  text: BlocksText = englishBlocksText(),
+): string {
+  const school = schoolName?.trim();
+  return school
+    ? text.t("leadMagnetConsent", { school })
+    : text.t("leadMagnetConsentWithoutSchool");
+}
+
+/** The consent wording kept with a lead-magnet signup: the offer's title and
+ * the notice the visitor saw under the button. */
+export function leadMagnetConsentWording(
+  title: string | null | undefined,
+  notice: string,
+) {
+  return [title, notice]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(" — ");
+}
+
 /** Wording for one way to buy, in the language of `text` (English by
  * default). Button captions match main: "Buy now" and "Get for free". */
 export function buyOptionCopy(
   { plan, source }: BuyOption,
-  { leadMagnet }: { leadMagnet: boolean },
+  { leadMagnet, schoolName }: { leadMagnet: boolean; schoolName?: string | null },
   text: BlocksText = englishBlocksText(),
 ): BuyOptionCopy {
   const { t } = text;
@@ -64,7 +88,8 @@ export function buyOptionCopy(
             unit: "",
             detail: plan.description || t("weEmailItToYou"),
             cta: t("getForFree"),
-            finePrint: t("leadMagnetFinePrint"),
+            // Claiming it subscribes the visitor, so the small print says so.
+            finePrint: leadMagnetConsentNotice(schoolName, text),
           }
         : {
             price: t("free"),
@@ -104,7 +129,8 @@ function unitFor(plan: CourseLitPlan, { t }: BlocksText) {
   if (plan.type === "subscription") {
     return plan.billingInterval === "year" ? t("unitPerYear") : t("unitPerMonth");
   }
-  if (plan.type === "emi") return t("unitInstallments", { count: plan.installmentCount ?? 0 });
+  if (plan.type === "emi")
+    return t("unitInstallments", { count: plan.installmentCount ?? 0 });
   return "";
 }
 
