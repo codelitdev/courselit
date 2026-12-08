@@ -7,6 +7,7 @@ import {
   uuidv7,
 } from "@codelitdev/platform";
 import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { insertMainCheckoutItem } from "./checkout-items.js";
 import {
   processCommunityPaymentEvent,
   startLearnerCommunityCheckout,
@@ -1039,6 +1040,11 @@ export async function startLearnerCheckout(
     }
     throw caught;
   }
+  await insertMainCheckoutItem(
+    db,
+    { checkout: "storefront", attempt: row, productId: selected.product.id, pricing },
+    clock,
+  );
   const membership = await upsertLearnerMembership(
     db,
     {

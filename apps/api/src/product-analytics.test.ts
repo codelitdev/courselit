@@ -315,6 +315,20 @@ describe.serial("product analytics", () => {
       updatedAt: eventDate,
       completedAt: eventDate,
     });
+    await runtime.db.insert(schema.checkoutItems).values({
+      id: uuidv7(clock),
+      publicId: createPublicId("cki", clock),
+      schoolId: world.schoolA.id,
+      storefrontCheckoutId: checkoutId,
+      role: "main",
+      entityType: "product",
+      productId: product.id,
+      planId,
+      currency: "INR",
+      listAmountMinor: 1250,
+      amountMinor: 1250,
+      createdAt: eventDate,
+    });
     await runtime.db.insert(schema.storefrontPayments).values({
       id: uuidv7(clock),
       publicId: createPublicId("pay", clock),

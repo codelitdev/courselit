@@ -8,6 +8,7 @@ import {
 } from "@codelitdev/platform";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { ActivityType, recordActivity } from "./activities.js";
+import { insertMainCheckoutItem } from "./checkout-items.js";
 import { refundAndStopCommunityMembershipBilling } from "./community-billing.js";
 import { communityPlanToDto } from "./community-plans.js";
 import {
@@ -764,6 +765,11 @@ export async function startLearnerCommunityCheckout(
     }
     throw caught;
   }
+  await insertMainCheckoutItem(
+    db,
+    { checkout: "community", attempt: row, communityId: selected.community.id, pricing },
+    clock,
+  );
   const learnerMembership = await stageCommunityMembership(
     db,
     context,

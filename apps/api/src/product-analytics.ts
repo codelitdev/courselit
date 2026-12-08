@@ -1,8 +1,8 @@
-import { and, eq, gte, isNotNull, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull } from "drizzle-orm";
 import { createPlatformError, type Clock, type PlatformError } from "@codelitdev/platform";
 import * as schema from "./db/schema/index.js";
 import type { CourseLitPermission } from "./permissions.js";
-import { netAmount } from "./revenue.js";
+import { productSales } from "./checkout-items.js";
 import type { AppDb } from "./types.js";
 
 import {
@@ -102,27 +102,13 @@ export async function getProductAnalytics(
     pointCount,
   } = analyticsWindow(range, now, school[0]?.createdAt ?? now);
 
-  const salesRows = await db
-    .select({
-      amountMinor: schema.storefrontPayments.amountMinor,
-      refundedAmountMinor: schema.storefrontPayments.refundedAmountMinor,
-      date: schema.storefrontPayments.occurredAt,
-    })
-    .from(schema.storefrontPayments)
-    .innerJoin(
-      schema.storefrontCheckoutAttempts,
-      eq(schema.storefrontCheckoutAttempts.id, schema.storefrontPayments.checkoutId),
-    )
-    .where(
-      and(
-        eq(schema.storefrontCheckoutAttempts.schoolId, ctx.tenantId),
-        eq(schema.storefrontCheckoutAttempts.productId, product.id),
-        eq(schema.storefrontPayments.status, "succeeded"),
-        // Only money in the school's currency adds up to its sales figure.
-        eq(sql`upper(${schema.storefrontPayments.currency})`, currency),
-        gte(schema.storefrontPayments.occurredAt, previousStart),
-      ),
-    );
+  const salesRows = await productSales(db, {
+    schoolId: ctx.tenantId,
+    productIds: [product.id],
+    // Only money in the school's currency adds up to its sales figure.
+    currency,
+    from: previousStart,
+  });
   const customerRows = await productCustomerRows(db, {
     schoolId: ctx.tenantId,
     productPublicId: product.publicId,
@@ -201,7 +187,7 @@ export async function getProductAnalytics(
       range,
       currency,
       sales: salesMetric(
-        salesRows.map((row) => ({ date: row.date, value: netAmount(row) })),
+        salesRows.map((row) => ({ date: row.date, value: row.amountMinor })),
         currentPeriodStart,
         previousStart,
         pointCount,

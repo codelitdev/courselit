@@ -1,6 +1,7 @@
 export * from "./activities.js";
 export * from "./auth.generated.js";
 export * from "./catalog.js";
+export * from "./checkout-items.js";
 export * from "./communities.js";
 export * from "./community-commerce.js";
 export * from "./community-subscriptions.js";

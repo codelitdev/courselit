@@ -324,6 +324,20 @@ describe.serial("product listing", () => {
         updatedAt: clock.now(),
         completedAt: clock.now(),
       });
+      await runtime.db.insert(schema.checkoutItems).values({
+        id: uuidv7(clock),
+        publicId: createPublicId("cki", clock),
+        schoolId: world.schoolA.id,
+        storefrontCheckoutId: checkoutId,
+        role: "main",
+        entityType: "product",
+        productId: note!.id,
+        planId,
+        currency: "USD",
+        listAmountMinor: amountMinor,
+        amountMinor,
+        createdAt: clock.now(),
+      });
       await runtime.db.insert(schema.storefrontPayments).values({
         id: uuidv7(clock),
         publicId: createPublicId("pay", clock),

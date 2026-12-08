@@ -19,9 +19,9 @@ import {
   isNotNull,
   lt,
   or,
-  sql,
 } from "drizzle-orm";
 import { ProductEvent, trackProductEvent } from "./product-events.js";
+import { productSales } from "./checkout-items.js";
 import * as schema from "./db/schema/index.js";
 import {
   deleteUnreferencedMedia,
@@ -214,41 +214,22 @@ export async function listProducts(
             ),
           )
           .groupBy(schema.learnerMemberships.entityId),
-    productIds.length === 0
-      ? Promise.resolve([])
-      : db
-          .select({
-            productId: schema.storefrontCheckoutAttempts.productId,
-            // Net of partial refunds; full refunds are no longer succeeded.
-            amountMinor: sql<string>`coalesce(sum(${schema.storefrontPayments.amountMinor} - ${schema.storefrontPayments.refundedAmountMinor}), 0)`,
-          })
-          .from(schema.storefrontPayments)
-          .innerJoin(
-            schema.storefrontCheckoutAttempts,
-            eq(
-              schema.storefrontCheckoutAttempts.id,
-              schema.storefrontPayments.checkoutId,
-            ),
-          )
-          .where(
-            and(
-              eq(schema.storefrontCheckoutAttempts.schoolId, ctx.tenantId!),
-              inArray(schema.storefrontCheckoutAttempts.productId, productIds),
-              eq(schema.storefrontPayments.status, "succeeded"),
-              // Only money in the school's currency adds up to its sales.
-              eq(sql`upper(${schema.storefrontPayments.currency})`, currency),
-            ),
-          )
-          .groupBy(schema.storefrontCheckoutAttempts.productId),
+    // Net of partial refunds; full refunds are no longer succeeded. Only
+    // money in the school's currency adds up to its sales.
+    productSales(db, { schoolId: ctx.tenantId!, productIds, currency }),
   ]);
   const customersByProduct = new Map(
     customerRows.map((row) => [row.productId, Number(row.count)]),
   );
   // Revenue, like main's product card: what succeeded payments brought in.
   // Free sign-ups are payments of 0, so they don't count as sales.
-  const salesByProduct = new Map(
-    salesRows.map((row) => [row.productId, Number(row.amountMinor)]),
-  );
+  const salesByProduct = new Map<string, number>();
+  for (const sale of salesRows) {
+    salesByProduct.set(
+      sale.productId,
+      (salesByProduct.get(sale.productId) ?? 0) + sale.amountMinor,
+    );
+  }
   return {
     ok: true,
     value: await Promise.all(
