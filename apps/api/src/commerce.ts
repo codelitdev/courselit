@@ -448,6 +448,8 @@ export async function createCheckoutSession(
     checkoutId: null,
     communityCheckoutId: null,
     couponId: null,
+    orderBumpOfferId: null,
+    orderBumpShownAt: null,
     status: "open",
     expiresAt: new Date(now.getTime() + 30 * 60 * 1000),
     createdAt: now,

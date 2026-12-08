@@ -6,6 +6,11 @@ import { UNAVAILABLE_PAGE_BLOCKS } from "./page-blocks.js";
 import { COURSELIT_PERMISSIONS } from "./team-permissions.js";
 
 export * from "./learner-avatar.js";
+export * from "./order-bump.js";
+import {
+  ORDER_BUMP_DESCRIPTION_MAX_LENGTH,
+  ORDER_BUMP_HEADLINE_MAX_LENGTH,
+} from "./order-bump.js";
 export * from "./page-blocks.js";
 export * from "./payment-webhooks.js";
 export * from "./safe-redirect.js";
@@ -224,6 +229,68 @@ export const upsertProductCertificateTemplateBodySchema = z.object({
   logoId: z.string().min(1).nullable(),
 });
 
+/** Why an order bump can't be shown at checkout right now. */
+export const orderBumpUnavailableReasonSchema = z.enum([
+  // The plan it is on is no longer a one-time plan, or is archived.
+  "plan_not_eligible",
+  // The add-on product is a draft or has no active one-time plan.
+  "add_on_unavailable",
+  // The community now asks staff to approve new members.
+  "community_requires_approval",
+]);
+
+/**
+ * An add-on offered at checkout for a plan: another product the learner can
+ * tick to buy in the same payment.
+ */
+export const planOrderBumpSchema = z.object({
+  id: z.string(),
+  addOnProductId: z.string(),
+  addOnProductTitle: z.string(),
+  /** The add-on product's active one-time plan, sold through this offer. */
+  addOnPlanId: z.string().nullable(),
+  /** The add-on plan's own price. */
+  listAmountMinor: z.number().int().nonnegative().nullable(),
+  /** Replaces the add-on plan's price inside this offer; null keeps it. */
+  specialAmountMinor: z.number().int().positive().nullable(),
+  /** What the learner pays for the add-on: the lower of the two prices. */
+  amountMinor: z.number().int().nonnegative().nullable(),
+  /** The creator's headline; null shows a translated default. */
+  headline: z.string().nullable(),
+  description: z.string().nullable(),
+  enabled: z.boolean(),
+  /** False when the offer can't be shown, whether or not it is enabled. */
+  available: z.boolean(),
+  unavailableReason: orderBumpUnavailableReasonSchema.nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type PlanOrderBump = z.infer<typeof planOrderBumpSchema>;
+
+export const setPlanOrderBumpBodySchema = z
+  .object({
+    /** The product offered: its ID or slug. */
+    addOnProductId: z.string().trim().min(1),
+    specialAmountMinor: z.number().int().positive().nullable().default(null),
+    headline: z
+      .string()
+      .trim()
+      .max(ORDER_BUMP_HEADLINE_MAX_LENGTH)
+      .nullable()
+      .default(null)
+      .transform((value) => value || null),
+    description: z
+      .string()
+      .trim()
+      .max(ORDER_BUMP_DESCRIPTION_MAX_LENGTH)
+      .nullable()
+      .default(null)
+      .transform((value) => value || null),
+    enabled: z.boolean().default(true),
+  })
+  .strict();
+export type SetPlanOrderBumpBody = z.infer<typeof setPlanOrderBumpBodySchema>;
+
 export const storefrontPlanSchema = z.object({
   id: z.string(),
   schoolId: z.string(),
@@ -256,6 +323,11 @@ export const storefrontPlanSchema = z.object({
   installmentCount: z.number().int().min(2).nullable(),
   status: z.enum(["active", "archived"]),
   isDefault: z.boolean(),
+  /**
+   * The add-on offered at checkout for this plan. Only staff plan lists
+   * include it; other responses leave it out.
+   */
+  orderBump: planOrderBumpSchema.nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -4726,6 +4798,33 @@ export const contract = c.router({
       409: platformErrorSchema,
     },
   },
+  setPlanOrderBump: {
+    method: "PUT",
+    path: "/v1/plans/:planId/order-bump",
+    pathParams: z.object({ planId: z.string() }),
+    body: setPlanOrderBumpBodySchema,
+    responses: {
+      200: planOrderBumpSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+    summary: "Offer an add-on at checkout for a product plan",
+  },
+  removePlanOrderBump: {
+    method: "DELETE",
+    path: "/v1/plans/:planId/order-bump",
+    pathParams: z.object({ planId: z.string() }),
+    responses: {
+      200: z.object({ id: z.string() }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+    summary: "Stop offering an add-on at checkout for a product plan",
+  },
   archivePlan: {
     method: "POST",
     path: "/v1/plans/:planId/archive",
@@ -4864,6 +4963,33 @@ export const contract = c.router({
       404: platformErrorSchema,
       409: platformErrorSchema,
     },
+  },
+  setCommunityPlanOrderBump: {
+    method: "PUT",
+    path: "/v1/community-plans/:planId/order-bump",
+    pathParams: z.object({ planId: z.string() }),
+    body: setPlanOrderBumpBodySchema,
+    responses: {
+      200: planOrderBumpSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+    summary: "Offer an add-on at checkout for a community plan",
+  },
+  removeCommunityPlanOrderBump: {
+    method: "DELETE",
+    path: "/v1/community-plans/:planId/order-bump",
+    pathParams: z.object({ planId: z.string() }),
+    responses: {
+      200: z.object({ id: z.string() }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+    summary: "Stop offering an add-on at checkout for a community plan",
   },
   getProduct: {
     method: "GET",

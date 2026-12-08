@@ -15,6 +15,7 @@ import {
   purchasablePlans,
   schoolAcceptsPayments,
 } from "./payment-readiness.js";
+import { withOrderBumps } from "./checkout-offers.js";
 import type { PaymentProvider } from "./payments.js";
 import type { CourseLitPermission } from "./permissions.js";
 import type { AppDb } from "./types.js";
@@ -93,7 +94,7 @@ function forbidden(): { ok: false; error: PlatformError } {
   return { ok: false, error: createPlatformError("forbidden") };
 }
 
-function normalizeSchoolCurrency(value: string | null | undefined): string {
+export function normalizeSchoolCurrency(value: string | null | undefined): string {
   const currency = value?.trim().toUpperCase();
   return currency && /^[A-Z]{3}$/.test(currency) ? currency : "USD";
 }
@@ -521,8 +522,12 @@ export async function listPlans(
     .orderBy(asc(schema.storefrontPlans.createdAt));
   return {
     ok: true,
-    value: rows.map((row) =>
-      planToDto(row, publicSchoolId, product.publicId, currency),
+    value: await withOrderBumps(
+      db,
+      ctx.tenantId!,
+      rows,
+      rows.map((row) => planToDto(row, publicSchoolId, product.publicId, currency)),
+      currency,
     ),
   };
 }

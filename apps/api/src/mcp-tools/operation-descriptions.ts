@@ -128,6 +128,10 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   setDefaultPlan: "Makes a plan the one shown first on a product's checkout.",
   archivePlan:
     "Stops selling a product plan. Existing customers keep access. Confirm with the user first.",
+  setPlanOrderBump:
+    "Offers another product as a one-click add-on at checkout for a one-time product plan (an order bump), replacing any existing offer on that plan. The add-on is sold through its own active one-time plan, at that plan's price or at specialAmountMinor if lower. headline and description are shown to learners as written, in the school's language; leave headline null for a translated default. Learners who already own the add-on don't see it. Confirm with the user first.",
+  removePlanOrderBump:
+    "Stops offering the add-on at checkout for a product plan. Past purchases are unaffected. Confirm with the user first.",
   listCommunityPlans:
     "Lists a community's pricing plans, including archived ones. A plan with includesAllProducts true gives members every published product, including ones published later; otherwise includedProducts lists the product IDs it gives.",
   createCommunityPlan:
@@ -138,6 +142,10 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Makes a plan the one shown first on a community's checkout.",
   archiveCommunityPlan:
     "Stops selling a community plan. Existing members keep access. Confirm with the user first.",
+  setCommunityPlanOrderBump:
+    "Offers a product as a one-click add-on at checkout for a one-time community plan (an order bump), replacing any existing offer on that plan. Only for communities that accept members automatically. The add-on is sold through its own active one-time plan, at that plan's price or at specialAmountMinor if lower. headline and description are shown to learners as written, in the school's language; leave headline null for a translated default. Confirm with the user first.",
+  removeCommunityPlanOrderBump:
+    "Stops offering the add-on at checkout for a community plan. Past purchases are unaffected. Confirm with the user first.",
 
   // Customers
   listProductCustomers: "Lists the customers enrolled in a product.",

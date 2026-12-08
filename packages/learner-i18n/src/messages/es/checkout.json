@@ -22,6 +22,9 @@
   "marketingConsentWithoutSchool": "Quiero recibir novedades y ofertas por correo electrónico",
   "orderSummary": "Resumen del pedido",
   "total": "Total",
+  "orderBump": {
+    "defaultHeadline": "Añade {product} a tu pedido"
+  },
   "coupon": {
     "label": "Código de descuento",
     "placeholder": "Introduce el código",

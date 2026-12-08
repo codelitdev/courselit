@@ -1182,6 +1182,9 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   "grantLearnerMembership",
   "archivePlan",
   "archiveCommunityPlan",
+  // An order bump sells a product at a price of its own, like a discount code.
+  "setPlanOrderBump",
+  "setCommunityPlanOrderBump",
   // Changing a plan's included products grants or revokes existing members' access.
   "updateCommunityPlan",
   // Rejecting or removing a member ends their access and their billing, and

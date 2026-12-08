@@ -234,6 +234,13 @@ export const storefrontCheckoutSessions = pgTable(
     communityCheckoutId: uuid("community_checkout_id"),
     /** The discount code the learner applied, checked again when they pay. */
     couponId: uuid("coupon_id").references(() => coupons.id, { onDelete: "set null" }),
+    /**
+     * The order bump offer while the learner has it ticked. Not a foreign
+     * key: an offer deleted meanwhile is simply no longer offered.
+     */
+    orderBumpOfferId: uuid("order_bump_offer_id"),
+    /** When the session first showed an order bump, for its take rate. */
+    orderBumpShownAt: timestamp("order_bump_shown_at", { withTimezone: true }),
     status: text("status")
       .$type<"open" | "completed" | "expired">()
       .notNull()

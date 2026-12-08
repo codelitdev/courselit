@@ -382,6 +382,10 @@ export function ProductSettings({
         planPath={(planId) => `/api/v1/plans/${encodeURIComponent(planId)}`}
         defaultPath={(planId) => `/api/v1/plans/${encodeURIComponent(planId)}/default`}
         archivePath={(planId) => `/api/v1/plans/${encodeURIComponent(planId)}/archive`}
+        orderBumpPath={(planId) =>
+          `/api/v1/plans/${encodeURIComponent(planId)}/order-bump`
+        }
+        excludeProductId={productId}
         school={school}
         plans={plans}
         request={request}

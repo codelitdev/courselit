@@ -8,6 +8,7 @@ import {
 } from "@codelitdev/platform";
 import type { MediaRef } from "@courselit/api-contract";
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
+import { withOrderBumps } from "./checkout-offers.js";
 import * as schema from "./db/schema/index.js";
 import {
   isPaidPlanKind,
@@ -226,15 +227,17 @@ export async function listCommunityPlans(
       ),
     )
     .orderBy(asc(schema.storefrontPlans.createdAt));
+  const currency = normalizeCurrency(school.currency);
   return {
     ok: true,
-    value: rows.map((row) =>
-      communityPlanToDto(
-        row,
-        schoolPublicId,
-        community.publicId,
-        normalizeCurrency(school.currency),
+    value: await withOrderBumps(
+      db,
+      context.tenantId!,
+      rows,
+      rows.map((row) =>
+        communityPlanToDto(row, schoolPublicId, community.publicId, currency),
       ),
+      currency,
     ),
   };
 }

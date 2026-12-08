@@ -1,6 +1,7 @@
 "use client";
 
 import { goLiveErrorMessage } from "@/lib/go-live-errors";
+import { orderBumpErrorMessage } from "@/lib/order-bump";
 import {
   ExternalLink,
   Flag,
@@ -74,6 +75,8 @@ function communityApiErrorMessage(error: ApiError | null, fallback: string) {
   }
   const goLive = goLiveErrorMessage(error?.details?.reason);
   if (goLive) return goLive;
+  const orderBump = orderBumpErrorMessage(error?.details?.reason);
+  if (orderBump) return orderBump;
   return inviteErrorMessage(error, fallback);
 }
 

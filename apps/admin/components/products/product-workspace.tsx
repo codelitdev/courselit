@@ -1,6 +1,7 @@
 "use client";
 
 import { GO_LIVE_REASON_MESSAGES } from "@/lib/go-live-errors";
+import { ORDER_BUMP_REASON_MESSAGES } from "@/lib/order-bump";
 import {
   BookOpen,
   Copy,
@@ -80,6 +81,7 @@ type ApiError = {
 const REASON_MESSAGES: Record<string, string> = {
   ...INVITE_LIMIT_COPY,
   ...GO_LIVE_REASON_MESSAGES,
+  ...ORDER_BUMP_REASON_MESSAGES,
   payment_plan_required: "Add a payment plan before going live.",
   section_not_empty: "This section has lessons. Delete them before proceeding.",
   download_last_section: "A digital download must keep at least one section.",

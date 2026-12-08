@@ -22,6 +22,9 @@
   "marketingConsentWithoutSchool": "Voglio ricevere via email novità e offerte",
   "orderSummary": "Riepilogo dell’ordine",
   "total": "Totale",
+  "orderBump": {
+    "defaultHeadline": "Aggiungi {product} al tuo ordine"
+  },
   "coupon": {
     "label": "Codice sconto",
     "placeholder": "Inserisci il codice",

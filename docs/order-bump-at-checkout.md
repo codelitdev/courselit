@@ -2,7 +2,7 @@
 
 ## Document Control
 
-- Status: Ready for implementation
+- Status: In progress (Phases 1 and 2 done)
 - Last updated: December 8, 2026
 - Issue: [#841](https://github.com/codelitdev/courselit/issues/841)
 - Related: [#426](https://github.com/codelitdev/courselit/issues/426) (post-purchase upsells on the payment-success page)
@@ -73,7 +73,7 @@ This plan adds checkout line items. Order bumps are the first feature that uses 
   - the add-on product is unpublished, or has no active one-time plan;
   - the main plan stops being `one_time`;
   - the community starts requiring approval.
-- The admin app edits the offer from the plan list. For products that's the "Pricing" section (`PaymentPlanList` in `apps/admin/components/products/product-settings.tsx`). For communities it's `apps/admin/components/communities/community-details.tsx`. Both use `payment-plan-list.tsx` and `payment-plan-dialog.tsx`, so one component change covers both.
+- The admin app edits the offer from the plan list. For products that's the "Pricing" section (`PaymentPlanList` in `apps/admin/components/products/product-settings.tsx`). For communities it's `apps/admin/components/communities/community-details.tsx`. Both use `payment-plan-list.tsx`: each eligible plan (or one that already has an offer) gets an "Order bump" button that opens `order-bump-dialog.tsx`, so one component change covers both. The offer has its own dialog rather than a section in `payment-plan-dialog.tsx`, because it saves through its own operations.
 - Under each plan that has an offer, the plan list shows a small line with the add-on's title and the price the learner pays, for example "Order bump: Workbook, $19".
 
 ### Learner: checkout
@@ -175,7 +175,7 @@ New operations (contract in `packages/api-contract/src/index.ts`):
 
 Read shapes:
 
-- `storefrontPlanSchema` and `communityPaymentPlanSchema` gain `orderBump: { addOnProductId, addOnPlanId, specialAmountMinor, headline, description, enabled, available } | null`. `available` is false when the offer can't be shown, which lets the admin UI show its warning.
+- `storefrontPlanSchema` (used for product and community plans) gains an optional `orderBump` (`planOrderBumpSchema`): `{ id, addOnProductId, addOnProductTitle, addOnPlanId, listAmountMinor, specialAmountMinor, amountMinor, headline, description, enabled, available, unavailableReason, createdAt, updatedAt } | null`. `available` is false when the offer can't be shown, and `unavailableReason` (`plan_not_eligible`, `add_on_unavailable`, `community_requires_approval`) lets the admin UI explain why. It is filled on the staff plan lists only; public plan reads leave it out, because learners get the offer through the checkout session.
 - `storefrontCheckoutSessionSchema` gains:
   - `orderBump: { headline, description, product { id, title, imageUrl }, listAmountMinor, amountMinor, selected } | null`;
   - `items: [{ kind: "main" | "add_on", title, planName, amountMinor, discountAmountMinor }]`.
@@ -189,7 +189,7 @@ Separate operations, not a new field on `updatePlan`, because:
 
 The staff operations look up the plan and the add-on product scoped to the caller's school.
 
-Setting or removing an offer writes an `audit_events` row (actor, plan, add-on, old and new price), as plan changes already do in `storefront.ts`.
+Setting or removing an offer writes an `audit_events` row (`checkout_offer.set` or `checkout_offer.removed`, with the actor and the offer), as plan changes already do in `storefront.ts`. `audit_events` has no metadata column, so the old and new price aren't recorded; the offer's current state is on the plan.
 
 Every new tool needs an entry in `apps/api/src/mcp-tools/operation-descriptions.ts`, a policy in `apps/api/src/auth/operation-policy.ts`, an entry in `MCP_HIGH_IMPACT_OPERATIONS` where marked above, and a regenerated `apps/api/openapi.json`.
 
@@ -276,7 +276,7 @@ Each phase ships on its own and leaves checkout working.
    - contacts, data export and erasure work per person or per checkout, not per product.
 5. Tests in `checkout-items.test.ts`: the split helper, main items on new product and community checkouts (including a coupon), product sales split across a main item and an add-on (product and community checkouts, refunds, other currencies), and the backfill run twice.
 
-### Phase 2: Offer configuration
+### Phase 2: Offer configuration — done
 
 1. `checkout_offers` schema and migration, plus `checkout_items.offer_id` and the two session columns.
 2. Contract operations, policies, dispatch wiring, MCP descriptions, high-impact entries, and regenerated OpenAPI.
@@ -284,7 +284,8 @@ Each phase ships on its own and leaves checkout working.
    - validation (same school, add-on ≠ main product, add-on has an active one-time plan, special price within range, main plan is `one_time`, community auto-accepts members);
    - an audit event on set and remove;
    - `orderBump` on the plan read shapes, with `available` computed.
-4. Admin: an "Order bump" section in `payment-plan-dialog.tsx` with a product picker, price, headline (with the default as placeholder), description and the enabled toggle, plus the summary line and warning in `payment-plan-list.tsx`.
+4. Admin: `order-bump-dialog.tsx`, opened from the plan row in `payment-plan-list.tsx`, with a product picker (live courses and downloads other than the plan's own product), special price, headline (with the default in the school's language as placeholder), description, the enabled toggle and Remove. The plan row shows the summary line, "(off)" when paused and "(not shown)" when unavailable. Shared helpers and refusal copy live in `apps/admin/lib/order-bump.ts`; the length limits come from `@courselit/api-contract/order-bump`, a subpath the admin can import values from.
+   - `checkout.orderBump.defaultHeadline` was added to the six learner catalogues in this phase, for that placeholder.
 5. Tests:
    - `checkout-offers.test.ts`: each validation rule, including an add-on from another school (refused) and an approval-only community (refused), and `available` turning false when the add-on is unpublished or the community starts requiring approval;
    - `operation-permissions.test.ts`, `mcp-api.test.ts`, `openapi.test.ts`.

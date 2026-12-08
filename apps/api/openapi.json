@@ -24837,6 +24837,86 @@
                           "isDefault": {
                             "type": "boolean"
                           },
+                          "orderBump": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "addOnProductId": {
+                                "type": "string"
+                              },
+                              "addOnProductTitle": {
+                                "type": "string"
+                              },
+                              "addOnPlanId": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "listAmountMinor": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "nullable": true
+                              },
+                              "specialAmountMinor": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "exclusiveMinimum": 0,
+                                "nullable": true
+                              },
+                              "amountMinor": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "nullable": true
+                              },
+                              "headline": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "description": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "enabled": {
+                                "type": "boolean"
+                              },
+                              "available": {
+                                "type": "boolean"
+                              },
+                              "unavailableReason": {
+                                "type": "string",
+                                "enum": [
+                                  "plan_not_eligible",
+                                  "add_on_unavailable",
+                                  "community_requires_approval"
+                                ],
+                                "nullable": true
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "updatedAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "addOnProductId",
+                              "addOnProductTitle",
+                              "addOnPlanId",
+                              "listAmountMinor",
+                              "specialAmountMinor",
+                              "amountMinor",
+                              "headline",
+                              "description",
+                              "enabled",
+                              "available",
+                              "unavailableReason",
+                              "createdAt",
+                              "updatedAt"
+                            ],
+                            "nullable": true
+                          },
                           "createdAt": {
                             "type": "string"
                           },
@@ -29651,6 +29731,86 @@
                           },
                           "isDefault": {
                             "type": "boolean"
+                          },
+                          "orderBump": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "addOnProductId": {
+                                "type": "string"
+                              },
+                              "addOnProductTitle": {
+                                "type": "string"
+                              },
+                              "addOnPlanId": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "listAmountMinor": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "nullable": true
+                              },
+                              "specialAmountMinor": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "exclusiveMinimum": 0,
+                                "nullable": true
+                              },
+                              "amountMinor": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "nullable": true
+                              },
+                              "headline": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "description": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "enabled": {
+                                "type": "boolean"
+                              },
+                              "available": {
+                                "type": "boolean"
+                              },
+                              "unavailableReason": {
+                                "type": "string",
+                                "enum": [
+                                  "plan_not_eligible",
+                                  "add_on_unavailable",
+                                  "community_requires_approval"
+                                ],
+                                "nullable": true
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "updatedAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "addOnProductId",
+                              "addOnProductTitle",
+                              "addOnPlanId",
+                              "listAmountMinor",
+                              "specialAmountMinor",
+                              "amountMinor",
+                              "headline",
+                              "description",
+                              "enabled",
+                              "available",
+                              "unavailableReason",
+                              "createdAt",
+                              "updatedAt"
+                            ],
+                            "nullable": true
                           },
                           "createdAt": {
                             "type": "string"
@@ -44381,6 +44541,86 @@
                           "isDefault": {
                             "type": "boolean"
                           },
+                          "orderBump": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "addOnProductId": {
+                                "type": "string"
+                              },
+                              "addOnProductTitle": {
+                                "type": "string"
+                              },
+                              "addOnPlanId": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "listAmountMinor": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "nullable": true
+                              },
+                              "specialAmountMinor": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "exclusiveMinimum": 0,
+                                "nullable": true
+                              },
+                              "amountMinor": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "nullable": true
+                              },
+                              "headline": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "description": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "enabled": {
+                                "type": "boolean"
+                              },
+                              "available": {
+                                "type": "boolean"
+                              },
+                              "unavailableReason": {
+                                "type": "string",
+                                "enum": [
+                                  "plan_not_eligible",
+                                  "add_on_unavailable",
+                                  "community_requires_approval"
+                                ],
+                                "nullable": true
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "updatedAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "addOnProductId",
+                              "addOnProductTitle",
+                              "addOnPlanId",
+                              "listAmountMinor",
+                              "specialAmountMinor",
+                              "amountMinor",
+                              "headline",
+                              "description",
+                              "enabled",
+                              "available",
+                              "unavailableReason",
+                              "createdAt",
+                              "updatedAt"
+                            ],
+                            "nullable": true
+                          },
                           "createdAt": {
                             "type": "string"
                           },
@@ -44824,6 +45064,86 @@
                     },
                     "isDefault": {
                       "type": "boolean"
+                    },
+                    "orderBump": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "addOnProductId": {
+                          "type": "string"
+                        },
+                        "addOnProductTitle": {
+                          "type": "string"
+                        },
+                        "addOnPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "listAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "specialAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "exclusiveMinimum": 0,
+                          "nullable": true
+                        },
+                        "amountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "headline": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "unavailableReason": {
+                          "type": "string",
+                          "enum": [
+                            "plan_not_eligible",
+                            "add_on_unavailable",
+                            "community_requires_approval"
+                          ],
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "addOnProductId",
+                        "addOnProductTitle",
+                        "addOnPlanId",
+                        "listAmountMinor",
+                        "specialAmountMinor",
+                        "amountMinor",
+                        "headline",
+                        "description",
+                        "enabled",
+                        "available",
+                        "unavailableReason",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "nullable": true
                     },
                     "createdAt": {
                       "type": "string"
@@ -45287,6 +45607,86 @@
                           "isDefault": {
                             "type": "boolean"
                           },
+                          "orderBump": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "addOnProductId": {
+                                "type": "string"
+                              },
+                              "addOnProductTitle": {
+                                "type": "string"
+                              },
+                              "addOnPlanId": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "listAmountMinor": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "nullable": true
+                              },
+                              "specialAmountMinor": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "exclusiveMinimum": 0,
+                                "nullable": true
+                              },
+                              "amountMinor": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "nullable": true
+                              },
+                              "headline": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "description": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "enabled": {
+                                "type": "boolean"
+                              },
+                              "available": {
+                                "type": "boolean"
+                              },
+                              "unavailableReason": {
+                                "type": "string",
+                                "enum": [
+                                  "plan_not_eligible",
+                                  "add_on_unavailable",
+                                  "community_requires_approval"
+                                ],
+                                "nullable": true
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "updatedAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "addOnProductId",
+                              "addOnProductTitle",
+                              "addOnPlanId",
+                              "listAmountMinor",
+                              "specialAmountMinor",
+                              "amountMinor",
+                              "headline",
+                              "description",
+                              "enabled",
+                              "available",
+                              "unavailableReason",
+                              "createdAt",
+                              "updatedAt"
+                            ],
+                            "nullable": true
+                          },
                           "createdAt": {
                             "type": "string"
                           },
@@ -45663,6 +46063,86 @@
                     },
                     "isDefault": {
                       "type": "boolean"
+                    },
+                    "orderBump": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "addOnProductId": {
+                          "type": "string"
+                        },
+                        "addOnProductTitle": {
+                          "type": "string"
+                        },
+                        "addOnPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "listAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "specialAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "exclusiveMinimum": 0,
+                          "nullable": true
+                        },
+                        "amountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "headline": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "unavailableReason": {
+                          "type": "string",
+                          "enum": [
+                            "plan_not_eligible",
+                            "add_on_unavailable",
+                            "community_requires_approval"
+                          ],
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "addOnProductId",
+                        "addOnProductTitle",
+                        "addOnPlanId",
+                        "listAmountMinor",
+                        "specialAmountMinor",
+                        "amountMinor",
+                        "headline",
+                        "description",
+                        "enabled",
+                        "available",
+                        "unavailableReason",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "nullable": true
                     },
                     "createdAt": {
                       "type": "string"
@@ -46123,6 +46603,86 @@
                     "isDefault": {
                       "type": "boolean"
                     },
+                    "orderBump": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "addOnProductId": {
+                          "type": "string"
+                        },
+                        "addOnProductTitle": {
+                          "type": "string"
+                        },
+                        "addOnPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "listAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "specialAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "exclusiveMinimum": 0,
+                          "nullable": true
+                        },
+                        "amountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "headline": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "unavailableReason": {
+                          "type": "string",
+                          "enum": [
+                            "plan_not_eligible",
+                            "add_on_unavailable",
+                            "community_requires_approval"
+                          ],
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "addOnProductId",
+                        "addOnProductTitle",
+                        "addOnPlanId",
+                        "listAmountMinor",
+                        "specialAmountMinor",
+                        "amountMinor",
+                        "headline",
+                        "description",
+                        "enabled",
+                        "available",
+                        "unavailableReason",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "nullable": true
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -46395,6 +46955,657 @@
         ]
       }
     },
+    "/v1/plans/{planId}/order-bump": {
+      "put": {
+        "summary": "Offer an add-on at checkout for a product plan",
+        "tags": [
+          "Products & Courses"
+        ],
+        "parameters": [
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "addOnProductId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "specialAmountMinor": {
+                    "default": null,
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": 0,
+                    "nullable": true
+                  },
+                  "headline": {
+                    "default": null,
+                    "type": "string",
+                    "maxLength": 80,
+                    "nullable": true
+                  },
+                  "description": {
+                    "default": null,
+                    "type": "string",
+                    "maxLength": 280,
+                    "nullable": true
+                  },
+                  "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "addOnProductId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "addOnProductId": {
+                      "type": "string"
+                    },
+                    "addOnProductTitle": {
+                      "type": "string"
+                    },
+                    "addOnPlanId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "listAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "specialAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": 0,
+                      "nullable": true
+                    },
+                    "amountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "headline": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "description": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "unavailableReason": {
+                      "type": "string",
+                      "enum": [
+                        "plan_not_eligible",
+                        "add_on_unavailable",
+                        "community_requires_approval"
+                      ],
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "addOnProductId",
+                    "addOnProductTitle",
+                    "addOnPlanId",
+                    "listAmountMinor",
+                    "specialAmountMinor",
+                    "amountMinor",
+                    "headline",
+                    "description",
+                    "enabled",
+                    "available",
+                    "unavailableReason",
+                    "createdAt",
+                    "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "setPlanOrderBump",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Stop offering an add-on at checkout for a product plan",
+        "tags": [
+          "Products & Courses"
+        ],
+        "parameters": [
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "removePlanOrderBump",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      }
+    },
     "/v1/plans/{planId}/archive": {
       "post": {
         "tags": [
@@ -46525,6 +47736,86 @@
                     },
                     "isDefault": {
                       "type": "boolean"
+                    },
+                    "orderBump": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "addOnProductId": {
+                          "type": "string"
+                        },
+                        "addOnProductTitle": {
+                          "type": "string"
+                        },
+                        "addOnPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "listAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "specialAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "exclusiveMinimum": 0,
+                          "nullable": true
+                        },
+                        "amountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "headline": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "unavailableReason": {
+                          "type": "string",
+                          "enum": [
+                            "plan_not_eligible",
+                            "add_on_unavailable",
+                            "community_requires_approval"
+                          ],
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "addOnProductId",
+                        "addOnProductTitle",
+                        "addOnPlanId",
+                        "listAmountMinor",
+                        "specialAmountMinor",
+                        "amountMinor",
+                        "headline",
+                        "description",
+                        "enabled",
+                        "available",
+                        "unavailableReason",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "nullable": true
                     },
                     "createdAt": {
                       "type": "string"
@@ -48799,6 +50090,86 @@
                           "isDefault": {
                             "type": "boolean"
                           },
+                          "orderBump": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "addOnProductId": {
+                                "type": "string"
+                              },
+                              "addOnProductTitle": {
+                                "type": "string"
+                              },
+                              "addOnPlanId": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "listAmountMinor": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "nullable": true
+                              },
+                              "specialAmountMinor": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "exclusiveMinimum": 0,
+                                "nullable": true
+                              },
+                              "amountMinor": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "nullable": true
+                              },
+                              "headline": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "description": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "enabled": {
+                                "type": "boolean"
+                              },
+                              "available": {
+                                "type": "boolean"
+                              },
+                              "unavailableReason": {
+                                "type": "string",
+                                "enum": [
+                                  "plan_not_eligible",
+                                  "add_on_unavailable",
+                                  "community_requires_approval"
+                                ],
+                                "nullable": true
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "updatedAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "addOnProductId",
+                              "addOnProductTitle",
+                              "addOnPlanId",
+                              "listAmountMinor",
+                              "specialAmountMinor",
+                              "amountMinor",
+                              "headline",
+                              "description",
+                              "enabled",
+                              "available",
+                              "unavailableReason",
+                              "createdAt",
+                              "updatedAt"
+                            ],
+                            "nullable": true
+                          },
                           "createdAt": {
                             "type": "string"
                           },
@@ -49242,6 +50613,86 @@
                     },
                     "isDefault": {
                       "type": "boolean"
+                    },
+                    "orderBump": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "addOnProductId": {
+                          "type": "string"
+                        },
+                        "addOnProductTitle": {
+                          "type": "string"
+                        },
+                        "addOnPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "listAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "specialAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "exclusiveMinimum": 0,
+                          "nullable": true
+                        },
+                        "amountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "headline": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "unavailableReason": {
+                          "type": "string",
+                          "enum": [
+                            "plan_not_eligible",
+                            "add_on_unavailable",
+                            "community_requires_approval"
+                          ],
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "addOnProductId",
+                        "addOnProductTitle",
+                        "addOnPlanId",
+                        "listAmountMinor",
+                        "specialAmountMinor",
+                        "amountMinor",
+                        "headline",
+                        "description",
+                        "enabled",
+                        "available",
+                        "unavailableReason",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "nullable": true
                     },
                     "createdAt": {
                       "type": "string"
@@ -49789,6 +51240,86 @@
                     "isDefault": {
                       "type": "boolean"
                     },
+                    "orderBump": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "addOnProductId": {
+                          "type": "string"
+                        },
+                        "addOnProductTitle": {
+                          "type": "string"
+                        },
+                        "addOnPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "listAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "specialAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "exclusiveMinimum": 0,
+                          "nullable": true
+                        },
+                        "amountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "headline": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "unavailableReason": {
+                          "type": "string",
+                          "enum": [
+                            "plan_not_eligible",
+                            "add_on_unavailable",
+                            "community_requires_approval"
+                          ],
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "addOnProductId",
+                        "addOnProductTitle",
+                        "addOnPlanId",
+                        "listAmountMinor",
+                        "specialAmountMinor",
+                        "amountMinor",
+                        "headline",
+                        "description",
+                        "enabled",
+                        "available",
+                        "unavailableReason",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "nullable": true
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -50248,6 +51779,86 @@
                     "isDefault": {
                       "type": "boolean"
                     },
+                    "orderBump": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "addOnProductId": {
+                          "type": "string"
+                        },
+                        "addOnProductTitle": {
+                          "type": "string"
+                        },
+                        "addOnPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "listAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "specialAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "exclusiveMinimum": 0,
+                          "nullable": true
+                        },
+                        "amountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "headline": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "unavailableReason": {
+                          "type": "string",
+                          "enum": [
+                            "plan_not_eligible",
+                            "add_on_unavailable",
+                            "community_requires_approval"
+                          ],
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "addOnProductId",
+                        "addOnProductTitle",
+                        "addOnPlanId",
+                        "listAmountMinor",
+                        "specialAmountMinor",
+                        "amountMinor",
+                        "headline",
+                        "description",
+                        "enabled",
+                        "available",
+                        "unavailableReason",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "nullable": true
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -50651,6 +52262,86 @@
                     "isDefault": {
                       "type": "boolean"
                     },
+                    "orderBump": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "addOnProductId": {
+                          "type": "string"
+                        },
+                        "addOnProductTitle": {
+                          "type": "string"
+                        },
+                        "addOnPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "listAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "specialAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "exclusiveMinimum": 0,
+                          "nullable": true
+                        },
+                        "amountMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "nullable": true
+                        },
+                        "headline": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "unavailableReason": {
+                          "type": "string",
+                          "enum": [
+                            "plan_not_eligible",
+                            "add_on_unavailable",
+                            "community_requires_approval"
+                          ],
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "addOnProductId",
+                        "addOnProductTitle",
+                        "addOnPlanId",
+                        "listAmountMinor",
+                        "specialAmountMinor",
+                        "amountMinor",
+                        "headline",
+                        "description",
+                        "enabled",
+                        "available",
+                        "unavailableReason",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "nullable": true
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -50916,6 +52607,657 @@
           }
         },
         "operationId": "archiveCommunityPlan",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      }
+    },
+    "/v1/community-plans/{planId}/order-bump": {
+      "put": {
+        "summary": "Offer an add-on at checkout for a community plan",
+        "tags": [
+          "Communities"
+        ],
+        "parameters": [
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "addOnProductId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "specialAmountMinor": {
+                    "default": null,
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": 0,
+                    "nullable": true
+                  },
+                  "headline": {
+                    "default": null,
+                    "type": "string",
+                    "maxLength": 80,
+                    "nullable": true
+                  },
+                  "description": {
+                    "default": null,
+                    "type": "string",
+                    "maxLength": 280,
+                    "nullable": true
+                  },
+                  "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "addOnProductId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "addOnProductId": {
+                      "type": "string"
+                    },
+                    "addOnProductTitle": {
+                      "type": "string"
+                    },
+                    "addOnPlanId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "listAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "specialAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "exclusiveMinimum": 0,
+                      "nullable": true
+                    },
+                    "amountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "headline": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "description": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "unavailableReason": {
+                      "type": "string",
+                      "enum": [
+                        "plan_not_eligible",
+                        "add_on_unavailable",
+                        "community_requires_approval"
+                      ],
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "addOnProductId",
+                    "addOnProductTitle",
+                    "addOnPlanId",
+                    "listAmountMinor",
+                    "specialAmountMinor",
+                    "amountMinor",
+                    "headline",
+                    "description",
+                    "enabled",
+                    "available",
+                    "unavailableReason",
+                    "createdAt",
+                    "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "setCommunityPlanOrderBump",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Stop offering an add-on at checkout for a community plan",
+        "tags": [
+          "Communities"
+        ],
+        "parameters": [
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "removeCommunityPlanOrderBump",
         "security": [
           {
             "apiKey": []

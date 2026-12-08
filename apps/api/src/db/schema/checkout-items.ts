@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   integer,
@@ -14,6 +15,45 @@ import { communityCheckoutAttempts } from "./community-commerce.js";
 import { products } from "./products.js";
 import { schools } from "./schools.js";
 import { storefrontCheckoutAttempts, storefrontPlans } from "./storefront.js";
+
+/**
+ * An add-on a creator offers at checkout for one plan: another product, at
+ * its own price or a special one, with the creator's headline and
+ * description. Which plan of the add-on product is sold is decided when
+ * checkout is priced (its active one-time plan), so replacing that plan
+ * keeps the offer working.
+ */
+export const checkoutOffers = pgTable(
+  "checkout_offers",
+  {
+    id: uuid("id").primaryKey(),
+    publicId: text("public_id").notNull().unique(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    sourcePlanId: uuid("source_plan_id")
+      .notNull()
+      .unique()
+      .references(() => storefrontPlans.id, { onDelete: "cascade" }),
+    addOnProductId: uuid("add_on_product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    /** Replaces the add-on plan's price inside this offer; null keeps it. */
+    specialAmountMinor: integer("special_amount_minor"),
+    /** School content, in the school's language; null shows the default. */
+    headline: text("headline"),
+    description: text("description"),
+    enabled: boolean("enabled").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    specialAmountCheck: check(
+      "checkout_offers_special_amount_check",
+      sql`${table.specialAmountMinor} IS NULL OR ${table.specialAmountMinor} > 0`,
+    ),
+  }),
+);
 
 /**
  * One line of a product or community checkout: the main item the learner
@@ -49,6 +89,10 @@ export const checkoutItems = pgTable(
     planId: uuid("plan_id")
       .notNull()
       .references(() => storefrontPlans.id, { onDelete: "restrict" }),
+    /** The offer an add-on item was sold through. */
+    offerId: uuid("offer_id").references(() => checkoutOffers.id, {
+      onDelete: "set null",
+    }),
     /** The add-on's own membership; the main item's stays on the attempt. */
     membershipId: uuid("membership_id"),
     currency: text("currency").notNull(),

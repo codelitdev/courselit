@@ -22,6 +22,9 @@
   "marketingConsentWithoutSchool": "Email me news and offers",
   "orderSummary": "Order summary",
   "total": "Total",
+  "orderBump": {
+    "defaultHeadline": "Add {product} to your order"
+  },
   "coupon": {
     "label": "Discount code",
     "placeholder": "Enter code",
