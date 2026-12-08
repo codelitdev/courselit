@@ -276,7 +276,6 @@ describe.serial("certificates", () => {
     expect(verified.body).toMatchObject({
       id: certificateId,
       verificationId,
-      schoolId: world.schoolA.publicId,
       schoolName: "School A",
       title: "Course completion",
       subtitle: "This certifies that",
@@ -284,6 +283,10 @@ describe.serial("certificates", () => {
       signatureName: "Anita Simpson",
     });
     expect(verified.body).not.toHaveProperty("email");
+    // Anyone with the link can read this, so internal IDs stay out (#1024).
+    for (const internalField of ["schoolId", "productId", "learnerId", "revokedAt"]) {
+      expect(verified.body).not.toHaveProperty(internalField);
+    }
 
     const blankTemplate = await dispatch(runtime, {
       method: "PUT",
