@@ -4,6 +4,8 @@ import {
   canHaveOrderBump,
   defaultOrderBumpHeadline,
   orderBumpErrorMessage,
+  orderBumpTakeRateDetail,
+  orderBumpTakeRateText,
   orderBumpSummary,
   orderBumpUnavailableText,
 } from "./order-bump";
@@ -76,6 +78,27 @@ describe("order bump helpers", () => {
     );
     expect(defaultOrderBumpHeadline("xx", "Workbook")).toBe(
       "Add Workbook to your order",
+    );
+  });
+});
+
+describe("order bump take rate", () => {
+  it("shows a whole percentage, or a dash when never shown", () => {
+    expect(orderBumpTakeRateText(0.25)).toBe("25%");
+    expect(orderBumpTakeRateText(1 / 3)).toBe("33%");
+    expect(orderBumpTakeRateText(0)).toBe("0%");
+    expect(orderBumpTakeRateText(null)).toBe("—");
+  });
+
+  it("explains the counts behind it", () => {
+    expect(orderBumpTakeRateDetail({ shown: 12, taken: 3 })).toBe(
+      "3 of 12 checkouts that showed it",
+    );
+    expect(orderBumpTakeRateDetail({ shown: 1, taken: 1 })).toBe(
+      "1 of 1 checkout that showed it",
+    );
+    expect(orderBumpTakeRateDetail({ shown: 0, taken: 0 })).toBe(
+      "Not shown at checkout in this period",
     );
   });
 });

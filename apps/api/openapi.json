@@ -56016,6 +56016,49 @@
                         "count",
                         "growth"
                       ]
+                    },
+                    "orderBump": {
+                      "type": "object",
+                      "properties": {
+                        "shown": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "taken": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "takeRate": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "nullable": true
+                        },
+                        "revenue": {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "growth": {
+                              "type": "number",
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "amountMinor",
+                            "growth"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "shown",
+                        "taken",
+                        "takeRate",
+                        "revenue"
+                      ],
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -56025,7 +56068,8 @@
                     "sales",
                     "customers",
                     "completions",
-                    "downloads"
+                    "downloads",
+                    "orderBump"
                   ]
                 }
               }

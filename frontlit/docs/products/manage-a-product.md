@@ -39,6 +39,7 @@ Once live, Overview shows numbers for a period you choose (**1 day**, **1 week**
 - **Sales**, with a chart.
 - **Customers**, which links to the [customer list](/docs/products/customers).
 - **People who completed the course** for a course, or **Downloads** for a digital download.
+- **Order bump take rate** and **Order bump revenue**, when a plan of the product has an [order bump](/docs/products/payment-plans#offer-an-add-on-at-checkout-order-bump). See [How an order bump is doing](/docs/products/payment-plans#how-an-order-bump-is-doing).
 
 If a course still has draft lessons, a notice offers **Review drafts**. The optional checklist items remain under **Make it better** until you finish them.
 

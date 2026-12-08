@@ -137,6 +137,15 @@ The offer appears under the plans on the checkout page, unticked. Ticking it add
 
 After paying, the learner gets access to both products, and the receipt and their **Purchases** page list both items.
 
+### How an order bump is doing
+
+Once a plan has an offer, the product's **Overview** shows two more figures for the period you choose:
+
+- **Order bump take rate**: the share of checkouts that showed the offer and ended in a paid order that includes the add-on, with the counts underneath, for example "3 of 12 checkouts that showed it". A checkout counts once, however often the learner reloads it.
+- **Order bump revenue**: what learners paid for the add-on, less refunds. A fully refunded order no longer counts as taken.
+
+The product's own **Sales** figure counts only its share of each order, so the add-on's price isn't credited to it. The add-on's share appears in the add-on product's **Sales**.
+
 ### Discount codes and refunds
 
 - A [discount code](/docs/sales/discount-codes) applies only to the plan being bought, never to the add-on.

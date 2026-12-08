@@ -197,3 +197,123 @@ export async function productSales(
   }
   return sales;
 }
+
+/**
+ * Audit action recorded the first time a checkout session shows an order
+ * bump. Sessions are deleted after they expire; this record stays.
+ */
+export const ORDER_BUMP_SHOWN_ACTION = "checkout.order_bump_shown";
+
+/** What a product's order bump did: offers shown, add-ons bought, money taken. */
+export type OrderBumpActivity = {
+  /** The product has an order bump on one of its plans right now. */
+  offered: boolean;
+  /** When checkout sessions for the product first showed the offer. */
+  shown: Date[];
+  /** Paid add-ons bought with the product: the add-on's share of each payment. */
+  taken: { date: Date; amountMinor: number }[];
+};
+
+/**
+ * Order bump activity for checkouts of one product (the main item), from
+ * `from` on. Only product checkouts count: community plans carry their own
+ * offers. Money is the add-on's share of each succeeded payment in
+ * `currency`, less partial refunds, as in `productSales`.
+ */
+export async function productOrderBumpActivity(
+  db: AppDb,
+  input: { schoolId: string; productId: string; productPublicId: string; currency: string; from: Date },
+): Promise<OrderBumpActivity> {
+  const currency = input.currency.toUpperCase();
+  const [offers, sessions, payments] = await Promise.all([
+    db
+      .select({ id: schema.checkoutOffers.id })
+      .from(schema.checkoutOffers)
+      .innerJoin(
+        schema.storefrontPlans,
+        eq(schema.storefrontPlans.id, schema.checkoutOffers.sourcePlanId),
+      )
+      .where(
+        and(
+          eq(schema.checkoutOffers.schoolId, input.schoolId),
+          eq(schema.storefrontPlans.entityType, "product"),
+          eq(schema.storefrontPlans.entityId, input.productPublicId),
+        ),
+      )
+      .limit(1),
+    db
+      .select({ shownAt: schema.auditEvents.createdAt })
+      .from(schema.auditEvents)
+      .where(
+        and(
+          eq(schema.auditEvents.schoolId, input.schoolId),
+          eq(schema.auditEvents.action, ORDER_BUMP_SHOWN_ACTION),
+          eq(schema.auditEvents.resourceType, "product"),
+          eq(schema.auditEvents.resourceId, input.productPublicId),
+          gte(schema.auditEvents.createdAt, input.from),
+        ),
+      ),
+    db
+      .select({
+        checkoutId: schema.storefrontPayments.checkoutId,
+        amountMinor: schema.storefrontPayments.amountMinor,
+        refundedAmountMinor: schema.storefrontPayments.refundedAmountMinor,
+        date: schema.storefrontPayments.occurredAt,
+      })
+      .from(schema.storefrontPayments)
+      .innerJoin(
+        schema.storefrontCheckoutAttempts,
+        eq(schema.storefrontCheckoutAttempts.id, schema.storefrontPayments.checkoutId),
+      )
+      .where(
+        and(
+          eq(schema.storefrontCheckoutAttempts.schoolId, input.schoolId),
+          eq(schema.storefrontCheckoutAttempts.productId, input.productId),
+          inArray(
+            schema.storefrontCheckoutAttempts.id,
+            db
+              .select({ id: schema.checkoutItems.storefrontCheckoutId })
+              .from(schema.checkoutItems)
+              .where(
+                and(
+                  eq(schema.checkoutItems.schoolId, input.schoolId),
+                  eq(schema.checkoutItems.role, "add_on"),
+                ),
+              ),
+          ),
+          eq(schema.storefrontPayments.status, "succeeded"),
+          eq(sql`upper(${schema.storefrontPayments.currency})`, currency),
+          gte(schema.storefrontPayments.occurredAt, input.from),
+        ),
+      ),
+  ]);
+  const checkoutIds = [...new Set(payments.map((row) => row.checkoutId))];
+  const items =
+    checkoutIds.length === 0
+      ? []
+      : await db
+          .select()
+          .from(schema.checkoutItems)
+          .where(inArray(schema.checkoutItems.storefrontCheckoutId, checkoutIds));
+  const itemsByCheckout = new Map<string, CheckoutItemRow[]>();
+  for (const item of items) {
+    const list = itemsByCheckout.get(item.storefrontCheckoutId!) ?? [];
+    list.push(item);
+    itemsByCheckout.set(item.storefrontCheckoutId!, list);
+  }
+  const taken: OrderBumpActivity["taken"] = [];
+  for (const payment of payments) {
+    const list = (itemsByCheckout.get(payment.checkoutId) ?? []).sort((a, b) =>
+      a.role === b.role ? 0 : a.role === "main" ? -1 : 1,
+    );
+    const addOn = splitAmountByItems(netAmount(payment), list).find(
+      (part) => part.item.role === "add_on",
+    );
+    if (addOn) taken.push({ date: payment.date, amountMinor: addOn.amountMinor });
+  }
+  return {
+    offered: offers.length > 0,
+    shown: sessions.map((row) => row.shownAt),
+    taken,
+  };
+}

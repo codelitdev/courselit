@@ -1,6 +1,6 @@
 "use client";
 
-import { DollarSign, Download, GraduationCap, Users } from "lucide-react";
+import { DollarSign, Download, GraduationCap, PackagePlus, Percent, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Resources } from "@/components/resources";
@@ -13,6 +13,7 @@ import {
   formatMinorCurrency,
   salesAxisTicks,
 } from "@/lib/analytics";
+import { orderBumpTakeRateDetail, orderBumpTakeRateText } from "@/lib/order-bump";
 import type { Product, School } from "./product-types";
 
 type Metric = { count: number; growth: number | null };
@@ -28,6 +29,13 @@ type Analytics = {
   customers: Metric;
   completions: Metric;
   downloads: Metric;
+  /** Null when the product has no order bump and no order bump activity. */
+  orderBump: {
+    shown: number;
+    taken: number;
+    takeRate: number | null;
+    revenue: { amountMinor: number; growth: number | null };
+  } | null;
 };
 
 
@@ -281,6 +289,24 @@ export function ProductAnalytics({
           loading={loading}
         />
       </div>
+      {data?.orderBump ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <MetricCard
+            title="Order bump take rate"
+            icon={Percent}
+            value={orderBumpTakeRateText(data.orderBump.takeRate)}
+            comparison={orderBumpTakeRateDetail(data.orderBump)}
+            loading={loading}
+          />
+          <MetricCard
+            title="Order bump revenue"
+            icon={PackagePlus}
+            value={formatMinorCurrency(data.orderBump.revenue.amountMinor, currency)}
+            comparison={compare ? formatGrowth(data.orderBump.revenue.growth) : null}
+            loading={loading}
+          />
+        </div>
+      ) : null}
       <SalesChart points={points} currency={currency} loading={loading} />
       <Resources
         links={[

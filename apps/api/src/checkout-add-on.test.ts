@@ -6,6 +6,8 @@ import {
   paymentProviderFromSettings,
   stripeCheckoutSessionParams,
 } from "./payments.js";
+import { listAuditEvents } from "./audit-log.js";
+import { orderBumpMetric } from "./product-analytics.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
@@ -420,6 +422,81 @@ describe.serial("order bump at checkout", () => {
     expect((await membership(env, buyer.accountId, workbook.productId))?.status).toBe("expired");
   });
 
+  it("reports the take rate and the add-on's revenue on the product's analytics", async () => {
+    const env = await setUp();
+    const { course, workbook } = await courseWithBump(env);
+    // Two learners see the offer and leave; one buys with the add-on.
+    await openSession(env, course);
+    await openSession(env, course);
+    const { checkout } = await buyWithBump(env, course);
+    const paid = await paymentEvent(env, "evt-analytics-paid", "payment.succeeded", {
+      payment_id: "pi_analytics",
+      amount: 6900,
+      metadata: { courselit_checkout_id: checkout.id },
+    });
+    expect(paid.status).toBe(200);
+
+    // Checkout deletes expired sessions; the offers they showed still count.
+    await env.runtime.db.delete(schema.storefrontCheckoutSessions);
+
+    const analytics = async (productId: string) => {
+      const response = await dispatch(env.runtime, {
+        method: "GET",
+        path: `/v1/products/${productId}/analytics?range=7d`,
+        headers: env.admin,
+      });
+      expect(response.status).toBe(200);
+      return response.body as {
+        sales: { amountMinor: number };
+        orderBump: {
+          shown: number;
+          taken: number;
+          takeRate: number | null;
+          revenue: { amountMinor: number };
+        } | null;
+      };
+    };
+    const main = await analytics(course.productId);
+    expect(main.orderBump).toMatchObject({
+      shown: 3,
+      taken: 1,
+      revenue: { amountMinor: 1900 },
+    });
+    expect(main.orderBump!.takeRate).toBeCloseTo(1 / 3);
+    // The course's own sales leave out the add-on's share.
+    expect(main.sales.amountMinor).toBe(5000);
+
+    // The school's audit log leaves these analytics records out.
+    const recorded = await env.runtime.db
+      .select({ action: schema.auditEvents.action })
+      .from(schema.auditEvents)
+      .where(eq(schema.auditEvents.action, "checkout.order_bump_shown"));
+    expect(recorded).toHaveLength(3);
+    const log = await listAuditEvents(env.runtime.db, {
+      schoolId: env.world.schoolA.id,
+      limit: 100,
+      includeBilling: true,
+    });
+    expect(log.ok).toBe(true);
+    const actions = log.ok ? log.value.items.map((event) => event.action) : [];
+    expect(actions.length).toBeGreaterThan(0);
+    expect(actions).not.toContain("checkout.order_bump_shown");
+
+    // The add-on product has no offer of its own.
+    expect((await analytics(workbook.productId)).orderBump).toBeNull();
+
+    // A refunded order bump no longer counts.
+    await paymentEvent(env, "evt-analytics-refund", "payment.refunded", {
+      payment_id: "pi_analytics",
+    });
+    expect((await analytics(course.productId)).orderBump).toMatchObject({
+      shown: 3,
+      taken: 0,
+      takeRate: 0,
+      revenue: { amountMinor: 0 },
+    });
+  });
+
   it("takes the add-on back when the payment fails", async () => {
     const env = await setUp();
     const { course, workbook } = await courseWithBump(env);
@@ -617,5 +694,55 @@ describe("order bump gateway requests", () => {
     })!;
     await razorpay.createCheckout(input);
     expect(bodies[0]).toMatchObject({ amount: 6900, currency: "USD" });
+  });
+});
+
+describe("order bump analytics figures", () => {
+  const currentStart = new Date("2026-04-08T00:00:00.000Z");
+  const previousStart = new Date("2026-04-01T00:00:00.000Z");
+  const day = (date: string) => new Date(`${date}T12:00:00.000Z`);
+
+  it("is left out for a product without an offer or activity", () => {
+    expect(orderBumpMetric({ offered: false, shown: [], taken: [] }, currentStart, previousStart)).toBeNull();
+    expect(
+      orderBumpMetric(
+        { offered: false, shown: [day("2026-03-20")], taken: [] },
+        currentStart,
+        previousStart,
+      ),
+    ).toBeNull();
+  });
+
+  it("keeps a removed offer's figures while it had activity", () => {
+    expect(
+      orderBumpMetric(
+        { offered: false, shown: [day("2026-04-02")], taken: [] },
+        currentStart,
+        previousStart,
+      ),
+    ).toEqual({ shown: 0, taken: 0, takeRate: null, revenue: { amountMinor: 0, growth: 0 } });
+  });
+
+  it("caps the rate at 100% and compares revenue with the previous period", () => {
+    // Shown last week, bought this week, twice.
+    const metric = orderBumpMetric(
+      {
+        offered: true,
+        shown: [day("2026-04-03"), day("2026-04-09")],
+        taken: [
+          { date: day("2026-04-09"), amountMinor: 1900 },
+          { date: day("2026-04-10"), amountMinor: 1900 },
+          { date: day("2026-04-02"), amountMinor: 1900 },
+        ],
+      },
+      currentStart,
+      previousStart,
+    );
+    expect(metric).toEqual({
+      shown: 1,
+      taken: 2,
+      takeRate: 1,
+      revenue: { amountMinor: 3800, growth: 100 },
+    });
   });
 });

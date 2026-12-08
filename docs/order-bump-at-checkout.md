@@ -301,7 +301,11 @@ What shipped differs from the plan below in these ways:
 - **Status view.** It names the add-on ("You also have access to …") instead of linking to it: once bought, the session no longer carries the add-on's product.
 - **Activity.** A paid add-on records its own `PURCHASED` activity for the add-on product.
 - **Stripe.** A 100% coupon on the main item plus the add-on sends a $0.00 main line; Stripe accepts it (checked with a real test payment).
-- **Not built yet:** the take-rate and order bump revenue numbers on product analytics. `order_bump_shown_at` is recorded, so they can be added without a migration.
+- **Take rate and revenue** (`getProductAnalytics` → `orderBump`, shown as two cards on the product overview when the product has an offer or had activity in the period):
+  - **Shown** is counted from a `checkout.order_bump_shown` audit event written the first time a session shows the offer, not from `order_bump_shown_at`: checkout deletes expired sessions, which would have shrunk the denominator over time. The school's audit log leaves these events out.
+  - **Taken** counts succeeded product-checkout payments that include an add-on item; **revenue** is the add-on's share of them, split like `productSales`. A full refund removes both.
+  - The rate is capped at 100%, since a learner can see the offer in one period and pay in the next.
+  - Only product checkouts count; community plans with an offer have no analytics page of their own yet.
 
 
 1. **Pricing.** A new `priceCheckoutItems(mainPlan, addOn | null, coupon)` wraps `priceCheckout` (`coupons.ts`, ~126). It applies the coupon to the main item only, adds the add-on, and returns totals plus per-item amounts. `free` is computed from the total, and `subtotalAmountMinor` covers both items. The attempt stores the total and per-item amounts when checkout starts. `acceptedPaymentAmounts` (~158) keeps checking against the stored `attempt.amountMinor`, never against a re-price from the live offer. Otherwise a creator changing the special price while a learner is on the Stripe page would make a correct payment fail the check, and the learner would pay without getting access.

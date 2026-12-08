@@ -23,7 +23,7 @@ import {
   type StagedAddOn,
   unstageAddOn,
 } from "./checkout-add-on.js";
-import { insertMainCheckoutItem } from "./checkout-items.js";
+import { insertMainCheckoutItem, ORDER_BUMP_SHOWN_ACTION } from "./checkout-items.js";
 import {
   processCommunityPaymentEvent,
   startLearnerCommunityCheckout,
@@ -429,7 +429,7 @@ async function sessionView(
       : null;
   if (bump && options.markShown && !row.session.orderBumpShownAt) {
     const now = clock.now();
-    await db
+    const marked = await db
       .update(schema.storefrontCheckoutSessions)
       .set({ orderBumpShownAt: now })
       .where(
@@ -437,7 +437,23 @@ async function sessionView(
           eq(schema.storefrontCheckoutSessions.id, row.session.id),
           isNull(schema.storefrontCheckoutSessions.orderBumpShownAt),
         ),
-      );
+      )
+      .returning({ id: schema.storefrontCheckoutSessions.id });
+    const resourceId = row.product?.publicId ?? row.community?.publicId;
+    if (marked.length > 0 && resourceId) {
+      // Sessions are deleted once they expire, so the take rate counts
+      // offers shown from this lasting record instead.
+      await db.insert(schema.auditEvents).values({
+        id: uuidv7(clock),
+        schoolId: row.session.schoolId,
+        actorId: options.viewerId ?? row.session.schoolAccountId ?? "anonymous",
+        action: ORDER_BUMP_SHOWN_ACTION,
+        resourceType: row.session.entityType,
+        resourceId,
+        requestId: row.session.publicId,
+        createdAt: now,
+      });
+    }
   }
   return checkoutSessionToDto(row, { bump, startedItems });
 }

@@ -383,6 +383,25 @@ export const productAnalyticsSchema = z.object({
   customers: productAnalyticsMetricSchema,
   completions: productAnalyticsMetricSchema,
   downloads: productAnalyticsMetricSchema,
+  /**
+   * The order bump on this product's plans, for the period. Null when the
+   * product has no offer and no order bump activity.
+   */
+  orderBump: z
+    .object({
+      /** Checkout sessions that showed the offer. */
+      shown: z.number().int().nonnegative(),
+      /** Paid checkouts that included the add-on. */
+      taken: z.number().int().nonnegative(),
+      /** taken ÷ shown, from 0 to 1; null when the offer wasn't shown. */
+      takeRate: z.number().min(0).max(1).nullable(),
+      /** The add-on's share of those payments, less partial refunds. */
+      revenue: z.object({
+        amountMinor: z.number().int().nonnegative(),
+        growth: analyticsGrowthSchema,
+      }),
+    })
+    .nullable(),
 });
 
 export const productCustomerSchema = z.object({

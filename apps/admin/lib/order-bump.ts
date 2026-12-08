@@ -66,3 +66,22 @@ export function defaultOrderBumpHeadline(
     product: productTitle,
   });
 }
+
+/** The take rate as a whole percentage, or a dash when the offer wasn't shown. */
+export function orderBumpTakeRateText(takeRate: number | null): string {
+  return takeRate === null ? "—" : `${Math.round(takeRate * 100)}%`;
+}
+
+/** The counts behind the take rate, under the figure. */
+export function orderBumpTakeRateDetail({
+  shown,
+  taken,
+}: {
+  shown: number;
+  taken: number;
+}): string {
+  if (shown === 0) return "Not shown at checkout in this period";
+  return `${taken.toLocaleString()} of ${shown.toLocaleString()} ${
+    shown === 1 ? "checkout" : "checkouts"
+  } that showed it`;
+}
