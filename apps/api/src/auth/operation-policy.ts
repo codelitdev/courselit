@@ -403,6 +403,8 @@ export const OPERATION_POLICIES = {
   getCheckoutSession: publicOp(),
   applyCheckoutSessionCoupon: publicOp(),
   removeCheckoutSessionCoupon: publicOp(),
+  setCheckoutSessionOrderBump: publicOp(),
+  removeCheckoutSessionOrderBump: publicOp(),
   listPublicProducts: publicOp(),
   listPublicCommunities: publicOp(),
   getPublicCommunity: publicOp(),

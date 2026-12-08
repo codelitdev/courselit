@@ -23,7 +23,12 @@
   "orderSummary": "Order summary",
   "total": "Total",
   "orderBump": {
-    "defaultHeadline": "Add {product} to your order"
+    "defaultHeadline": "Add {product} to your order",
+    "specialPrice": "Special price",
+    "addOnLine": "Add-on",
+    "alreadyOwned": "You already own {product}, so we took it off your order.",
+    "unavailable": "{product} is no longer offered, so we took it off your order.",
+    "toggleFailed": "We couldn't update your order. Try again."
   },
   "coupon": {
     "label": "Discount code",
@@ -80,7 +85,9 @@
     "checkAgain": "Check status again",
     "startLearning": "Start learning",
     "openDownload": "Open your download",
-    "goToCommunity": "Go to the community"
+    "goToCommunity": "Go to the community",
+    "addOnIncluded": "You also have access to {product}. Find it in your dashboard.",
+    "addOnInOrder": "This order also includes {product}."
   },
   "errors": {
     "sessionExpired": "This checkout session has expired.",

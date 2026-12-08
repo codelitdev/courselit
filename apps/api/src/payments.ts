@@ -63,6 +63,11 @@ export type PaymentCheckoutInput = {
    * Discounts on every payment arrive as a lower `amountMinor` instead.
    */
   discount?: { code: string; amountOffMinor: number; payments: number };
+  /**
+   * The extra product the learner ticked at checkout, charged once on top of
+   * `paymentPlan.amountMinor`. Only one-time plans carry one.
+   */
+  addOn?: { title: string; amountMinor: number };
   product: { id: string; title: string };
   /**
    * The selling school's name. Hosted pages that allow it show it, since
@@ -286,6 +291,20 @@ export function stripeCheckoutSessionParams(
     // Stripe rejects an empty description, so leave it out without a name.
     ...(schoolName
       ? { "line_items[0][price_data][product_data][description]": schoolName }
+      : {}),
+    ...(input.addOn && !recurring
+      ? {
+          "line_items[1][quantity]": 1,
+          "line_items[1][price_data][currency]": input.currency.toLowerCase(),
+          "line_items[1][price_data][unit_amount]": toStripeAmount(
+            input.addOn.amountMinor,
+            input.currency,
+          ),
+          "line_items[1][price_data][product_data][name]": input.addOn.title,
+          ...(schoolName
+            ? { "line_items[1][price_data][product_data][description]": schoolName }
+            : {}),
+        }
       : {}),
     ...(recurring
       ? {
@@ -683,7 +702,12 @@ class RazorpayPayment implements PaymentProvider {
     if (input.paymentPlan.kind === "one_time") {
       const order = await this.request("/orders", {
         method: "POST",
-        body: JSON.stringify({ amount: input.paymentPlan.amountMinor, currency: input.currency.toUpperCase(), notes }),
+        // One order for everything: the plan and, when ticked, the add-on.
+        body: JSON.stringify({
+          amount: input.paymentPlan.amountMinor + (input.addOn?.amountMinor ?? 0),
+          currency: input.currency.toUpperCase(),
+          notes,
+        }),
       });
       const orderId = required(order.id, "razorpay_order_id");
       return {

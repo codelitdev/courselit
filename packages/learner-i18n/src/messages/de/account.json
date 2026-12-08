@@ -106,7 +106,10 @@
       "failed": "Fehlgeschlagen"
     },
     "manageMembership": "Mitgliedschaft verwalten",
-    "manageSubscription": "Abo verwalten"
+    "manageSubscription": "Abo verwalten",
+    "itemsLabel": "Artikel in dieser Bestellung",
+    "itemLine": "{title}: {amount}",
+    "addOnItemLine": "{title} (Zusatzprodukt): {amount}"
   },
   "dataPrivacy": {
     "eyebrow": "Datenschutz",

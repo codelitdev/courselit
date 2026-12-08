@@ -6,6 +6,7 @@ import {
   uuidv7,
 } from "@codelitdev/platform";
 import { and, eq, gt, inArray, ne, or } from "drizzle-orm";
+import { revokeAddOn } from "./checkout-add-on.js";
 import * as schema from "./db/schema/index.js";
 import { getPaymentProvider, type PaymentProvider } from "./payments.js";
 import type { AppDb } from "./types.js";
@@ -348,6 +349,13 @@ export async function refundCommunityPaymentsAtProvider(
         .update(schema.communityCheckoutAttempts)
         .set({ status: "refunded", updatedAt: now })
         .where(eq(schema.communityCheckoutAttempts.id, checkout.id));
+      // The whole payment went back, so the add-on bought with it goes too.
+      await revokeAddOn(
+        tx as unknown as AppDb,
+        { checkout: "community", attemptId: checkout.id },
+        "expired",
+        clock,
+      );
       await tx.insert(schema.auditEvents).values({
         id: uuidv7(clock),
         schoolId: input.schoolId,

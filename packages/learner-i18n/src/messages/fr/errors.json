@@ -22,6 +22,8 @@
     "provider_unavailable": "Les paiements sont indisponibles pour le moment. Réessayez plus tard.",
     "lesson_locked": "Cette leçon n’est pas encore disponible.",
     "too_large": "Ce fichier est trop volumineux.",
-    "upload_not_allowed": "Ce fichier ne peut pas être importé."
+    "upload_not_allowed": "Ce fichier ne peut pas être importé.",
+    "order_bump_already_owned": "Vous possédez déjà l'option. Nous l'avons retirée de votre commande.",
+    "order_bump_unavailable": "L'option n'est plus proposée. Nous l'avons retirée de votre commande."
   }
 }

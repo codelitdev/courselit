@@ -184,6 +184,8 @@ import {
   getLearnerCheckout,
   receivePaymentWebhook,
   removeCheckoutSessionCoupon,
+  removeCheckoutSessionOrderBump,
+  setCheckoutSessionOrderBump,
   startCheckoutSession,
   startLearnerCheckout,
 } from "./commerce.js";
@@ -1252,6 +1254,20 @@ export async function dispatch(
           );
           return respond(result, (value) => value);
         }
+        if ((routeMatch = /^\/checkout-sessions\/([^/]+)\/order-bump$/.exec(route))) {
+          const bumpIp = request.headers[CLIENT_IP_HEADER];
+          const result = await setCheckoutSessionOrderBump(
+            deps.db,
+            {
+              schoolId: school.id,
+              sessionPublicId: segment(1),
+              learnerId: learner?.learner.id,
+              clientIp: (Array.isArray(bumpIp) ? bumpIp[0] : bumpIp) ?? null,
+            },
+            deps.clock,
+          );
+          return respond(result);
+        }
         if ((routeMatch = /^\/checkout-sessions\/([^/]+)\/coupon$/.exec(route))) {
           const parsed = applyCheckoutCouponBodySchema.safeParse(request.body ?? {});
           if (!parsed.success) {
@@ -1292,11 +1308,24 @@ export async function dispatch(
                   planPublicId: parsed.data.planId,
                 },
             deps.clock,
+            learner?.learner.id,
           );
           return respond(result, (value) => value, 201);
         }
       }
       if (request.method === "DELETE") {
+        if ((routeMatch = /^\/checkout-sessions\/([^/]+)\/order-bump$/.exec(route))) {
+          const result = await removeCheckoutSessionOrderBump(
+            deps.db,
+            {
+              schoolId: school.id,
+              sessionPublicId: segment(1),
+              learnerId: learner?.learner.id,
+            },
+            deps.clock,
+          );
+          return respond(result);
+        }
         if ((routeMatch = /^\/checkout-sessions\/([^/]+)\/coupon$/.exec(route))) {
           const result = await removeCheckoutSessionCoupon(
             deps.db,

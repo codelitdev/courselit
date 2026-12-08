@@ -1113,6 +1113,28 @@ const mcpParityOverrides = [
     },
   },
   {
+    capability: "storefront.checkoutSession.orderBump.set",
+    rest: { operationId: "setCheckoutSessionOrderBump" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "A learner ticks the offered extra product on their own checkout in the browser; schools manage offers through the plan order bump tools.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
+    capability: "storefront.checkoutSession.orderBump.remove",
+    rest: { operationId: "removeCheckoutSessionOrderBump" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "A learner unticks the offered extra product on their own checkout in the browser; schools manage offers through the plan order bump tools.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
     capability: "learner.checkoutSession.start",
     rest: { operationId: "startLearnerCheckoutSession" },
     parity: "exempt",

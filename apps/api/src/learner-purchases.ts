@@ -2,6 +2,7 @@ import { serializeDate } from "@codelitdev/platform";
 import type { learnerPurchaseSchema } from "@courselit/api-contract";
 import { and, desc, eq } from "drizzle-orm";
 import type { z } from "zod";
+import { checkoutItemLinesFor } from "./checkout-add-on.js";
 import * as schema from "./db/schema/index.js";
 import type { AppDb } from "./types.js";
 
@@ -88,6 +89,18 @@ export async function listLearnerPurchases(
     .orderBy(desc(schema.communityPayments.occurredAt))
     .limit(MAX_PURCHASES);
 
+  const [productLines, communityLines] = await Promise.all([
+    checkoutItemLinesFor(
+      db,
+      "storefront",
+      [...new Set(products.map((row) => row.attempt.id))],
+    ),
+    checkoutItemLinesFor(
+      db,
+      "community",
+      [...new Set(communities.map((row) => row.attempt.id))],
+    ),
+  ]);
   const items: Array<LearnerPurchaseDto & { sortAt: number }> = [
     ...products.map((row) => ({
       id: row.invoice.publicId,
@@ -98,6 +111,7 @@ export async function listLearnerPurchases(
       title: row.product.title,
       productKind: row.product.kind,
       productSlug: row.product.slug,
+      items: productLines.get(row.attempt.id) ?? [],
       planName: row.plan.name,
       planKind: row.plan.kind,
       amountMinor: row.payment.amountMinor,
@@ -118,6 +132,7 @@ export async function listLearnerPurchases(
       title: row.community.name,
       productKind: null,
       productSlug: null,
+      items: communityLines.get(row.attempt.id) ?? [],
       planName: row.plan.name,
       planKind: row.plan.kind,
       amountMinor: row.payment.amountMinor,

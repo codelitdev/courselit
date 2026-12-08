@@ -156,6 +156,17 @@ export const learnerProductSchema = productSchema.extend({
   subscription: productSubscriptionSchema.nullable(),
 });
 
+/** One line of a checkout: the plan being bought, or the ticked add-on. */
+export const checkoutItemLineSchema = z.object({
+  kind: z.enum(["main", "add_on"]),
+  title: z.string(),
+  planName: z.string(),
+  /** The price before any discount code. */
+  amountMinor: z.number().int().nonnegative(),
+  /** Taken off this line by the discount code; only the main line has one. */
+  discountAmountMinor: z.number().int().nonnegative(),
+});
+
 /** One payment a learner made to this school, for a product or community. */
 export const learnerPurchaseSchema = z.object({
   /** Invoice id. */
@@ -168,6 +179,11 @@ export const learnerPurchaseSchema = z.object({
   title: z.string(),
   productKind: z.enum(["course", "download"]).nullable(),
   productSlug: z.string().nullable(),
+  /**
+   * What the order was made of: the plan, then any add-on bought with it,
+   * each with its own price.
+   */
+  items: z.array(checkoutItemLineSchema),
   planName: z.string(),
   planKind: z.enum(["free", "one_time", "subscription", "installment"]),
   amountMinor: z.number().int().nonnegative(),
@@ -779,6 +795,29 @@ export const createCheckoutSessionBodySchema = z
       });
     }
   });
+/**
+ * The one extra product a checkout offers next to the plan being bought. The
+ * headline and description are the school's own words, shown as written.
+ */
+export const checkoutSessionOrderBumpSchema = z.object({
+  id: z.string(),
+  headline: z.string().nullable(),
+  description: z.string().nullable(),
+  product: z.object({
+    id: z.string(),
+    title: z.string(),
+    kind: z.enum(["course", "download"]),
+    featuredImage: mediaRefSchema.nullable(),
+  }),
+  /** The add-on's own one-time price. */
+  listAmountMinor: z.number().int().nonnegative(),
+  /** What the learner pays for it; below the list price when on offer. */
+  amountMinor: z.number().int().nonnegative(),
+  /** The learner ticked it. */
+  selected: z.boolean(),
+});
+
+
 export const storefrontCheckoutSessionSchema = z.object({
   id: z.string(),
   resourceType: z.enum(["product", "community"]),
@@ -793,9 +832,12 @@ export const storefrontCheckoutSessionSchema = z.object({
   planDescription: z.string(),
   planType: z.enum(["free", "onetime", "emi", "subscription"]),
   currency: z.string(),
-  /** What the learner pays now: the first payment, after the discount code. */
+  /**
+   * What the learner pays now: the first payment, after the discount code,
+   * including the add-on when it is ticked.
+   */
   amountMinor: z.number().int().nonnegative(),
-  /** The plan's price before the discount code. */
+  /** The price before the discount code, including a ticked add-on. */
   subtotalAmountMinor: z.number().int().nonnegative(),
   /** Taken off by the discount code; 0 without one. */
   discountAmountMinor: z.number().int().nonnegative(),
@@ -814,6 +856,13 @@ export const storefrontCheckoutSessionSchema = z.object({
     .enum(["pending", "paid", "failed", "cancelled", "refunded", "disputed"])
     .nullable(),
   expiresAt: z.string(),
+  /**
+   * The extra product offered at this checkout. Null when the plan has no
+   * offer that can be shown, or the signed-in learner already owns it.
+   */
+  orderBump: checkoutSessionOrderBumpSchema.nullable(),
+  /** What the total is made of: the plan, then the add-on when ticked. */
+  items: z.array(checkoutItemLineSchema),
 });
 export const startCheckoutSessionBodySchema = z.object({
   returnUrl: z.string().url().optional(),
@@ -4271,6 +4320,32 @@ export const contract = c.router({
       404: platformErrorSchema,
     },
     summary: "Remove the discount code from a checkout session",
+  },
+  setCheckoutSessionOrderBump: {
+    method: "POST",
+    path: "/v1/public/:schoolId/checkout-sessions/:sessionId/order-bump",
+    pathParams: publicSchoolPathParams.extend({ sessionId: z.string() }),
+    body: z.object({}).strict(),
+    responses: {
+      200: storefrontCheckoutSessionSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+      429: platformErrorSchema,
+    },
+    summary: "Add the offered extra product to a checkout session and return the new price",
+  },
+  removeCheckoutSessionOrderBump: {
+    method: "DELETE",
+    path: "/v1/public/:schoolId/checkout-sessions/:sessionId/order-bump",
+    pathParams: publicSchoolPathParams.extend({ sessionId: z.string() }),
+    responses: {
+      200: storefrontCheckoutSessionSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+    summary: "Take the offered extra product off a checkout session",
   },
   listPublicCommunities: {
     method: "GET",

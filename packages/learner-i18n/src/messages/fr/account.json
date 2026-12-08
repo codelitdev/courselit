@@ -106,7 +106,10 @@
       "failed": "Échoué"
     },
     "manageMembership": "Gérer l’adhésion",
-    "manageSubscription": "Gérer l’abonnement"
+    "manageSubscription": "Gérer l’abonnement",
+    "itemsLabel": "Articles de cette commande",
+    "itemLine": "{title} : {amount}",
+    "addOnItemLine": "{title} (option) : {amount}"
   },
   "dataPrivacy": {
     "eyebrow": "Confidentialité",

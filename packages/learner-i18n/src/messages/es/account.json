@@ -106,7 +106,10 @@
       "failed": "Fallido"
     },
     "manageMembership": "Gestionar membresía",
-    "manageSubscription": "Gestionar suscripción"
+    "manageSubscription": "Gestionar suscripción",
+    "itemsLabel": "Artículos de este pedido",
+    "itemLine": "{title}: {amount}",
+    "addOnItemLine": "{title} (complemento): {amount}"
   },
   "dataPrivacy": {
     "eyebrow": "Privacidad",

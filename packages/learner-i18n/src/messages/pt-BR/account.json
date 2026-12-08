@@ -106,7 +106,10 @@
       "failed": "Falhou"
     },
     "manageMembership": "Gerenciar assinatura da comunidade",
-    "manageSubscription": "Gerenciar assinatura"
+    "manageSubscription": "Gerenciar assinatura",
+    "itemsLabel": "Itens deste pedido",
+    "itemLine": "{title}: {amount}",
+    "addOnItemLine": "{title} (complemento): {amount}"
   },
   "dataPrivacy": {
     "eyebrow": "Privacidade",

@@ -25,6 +25,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { CheckoutCouponField } from "@/components/checkout-coupon-field";
 import { CheckoutLoginForm } from "@/components/checkout-login-form";
+import { CheckoutOrderBump } from "@/components/checkout-order-bump";
 import { checkoutRenderState, checkoutSubmitLabel } from "@/lib/checkout-render-state";
 import { thankYouAction, thankYouResourceName } from "@/lib/checkout-thank-you";
 import { CourseLitLoading } from "@/components/course-lit-loader";
@@ -47,6 +48,13 @@ import {
   forgetsLinkCoupon,
   readCouponCookie,
 } from "@/lib/checkout-coupon";
+import {
+  type CheckoutItemLine,
+  type CheckoutOrderBump as OrderBumpOffer,
+  orderBumpErrorReason,
+  summaryItemLines,
+  visibleOrderBump,
+} from "@/lib/checkout-order-bump";
 import { openRazorpayCheckout, type RazorpayCheckoutData } from "@/lib/razorpay";
 import { learnerHeaders } from "@/lib/school";
 import { useSchoolBrand, useSchoolThemeStyle } from "@/lib/school-theme-context";
@@ -88,6 +96,10 @@ type CheckoutSession = {
     | "disputed"
     | null;
   expiresAt: string;
+  /** One add-on the learner can tick, priced by the API. */
+  orderBump: OrderBumpOffer | null;
+  /** What the order holds: the plan, and the add-on when ticked. */
+  items: CheckoutItemLine[];
 };
 
 type Product = {
@@ -206,6 +218,7 @@ function CheckoutStatusView({
   const status = session.checkoutStatus ?? "pending";
   const isPaid = status === "paid";
   const isPending = status === "pending";
+  const addOn = session.items.find((item) => item.kind === "add_on") ?? null;
   // Paid, but the community approves its members: nothing to open yet.
   const awaitingApproval = checkoutAwaitsApproval({
     resourceType: session.resourceType,
@@ -253,6 +266,11 @@ function CheckoutStatusView({
       >
         {message}
       </Text2>
+      {addOn ? (
+        <Text2 theme={theme} className="text-muted-foreground">
+          {t(isPaid ? "addOnIncluded" : "addOnInOrder", { product: addOn.title })}
+        </Text2>
+      ) : null}
       {error ? (
         <Text2 theme={theme} className="text-destructive">
           {error}
@@ -358,6 +376,9 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   // The code the learner asked for, kept across plan changes even while it
   // doesn't apply to the chosen plan.
   const wantedCoupon = useRef<string | null>(null);
+  const tBump = useTranslations("checkout.orderBump");
+  const [bumpBusy, setBumpBusy] = useState(false);
+  const [bumpError, setBumpError] = useState<string | null>(null);
 
   const loadSession = useCallback(async (checkoutSessionId: string) => {
     const response = await fetch(
@@ -594,6 +615,51 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     }
   }
 
+  // Ticking the add-on (or not) asks the API for the new total.
+  async function toggleOrderBump(selected: boolean) {
+    if (!session) return;
+    setBumpBusy(true);
+    setBumpError(null);
+    setNotice(null);
+    try {
+      const response = await fetch(
+        publicApiPath(
+          schoolId,
+          `/checkout-sessions/${encodeURIComponent(session.id)}/order-bump`,
+        ),
+        selected
+          ? {
+              method: "POST",
+              credentials: "include",
+              headers: learnerHeaders({ "content-type": "application/json" }),
+              body: "{}",
+            }
+          : { method: "DELETE", credentials: "include", headers: learnerHeaders() },
+      );
+      const body = (await response.json().catch(() => null)) as unknown;
+      if (!response.ok) {
+        const reason = orderBumpErrorReason(body);
+        if (reason) {
+          // The offer went away; the refreshed session no longer shows it.
+          await loadSession(session.id).catch(() => {});
+          setNotice(
+            tBump(reason === "order_bump_already_owned" ? "alreadyOwned" : "unavailable", {
+              product: session.orderBump?.product.title ?? "",
+            }),
+          );
+          return;
+        }
+        setBumpError(tBump("toggleFailed"));
+        return;
+      }
+      setSession(body as CheckoutSession);
+    } catch {
+      setBumpError(tBump("toggleFailed"));
+    } finally {
+      setBumpBusy(false);
+    }
+  }
+
   // Carry the learner's code to a newly chosen plan, or apply one a shared
   // link left behind (see lib/checkout-coupon.ts).
   useEffect(() => {
@@ -653,7 +719,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
 
   async function continueCheckout() {
     // Wait for a code being applied or removed, so the price is final.
-    if (!learner || !session || !selectedPlan || couponBusy) return;
+    if (!learner || !session || !selectedPlan || couponBusy || bumpBusy) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -687,6 +753,27 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         const couponReason = couponErrorReason(body);
         if (couponReason) {
           setCouponError(tCoupon(`errors.${couponReason}`));
+          return;
+        }
+        const bumpReason = orderBumpErrorReason(body);
+        if (bumpReason) {
+          // Take the add-on off the order so the learner can pay for the rest
+          // at the price shown.
+          const offerTitle = activeSession.orderBump?.product.title ?? "";
+          const cleared = await fetch(
+            publicApiPath(
+              schoolId,
+              `/checkout-sessions/${encodeURIComponent(activeSession.id)}/order-bump`,
+            ),
+            { method: "DELETE", credentials: "include", headers: learnerHeaders() },
+          );
+          if (cleared.ok) setSession((await cleared.json()) as CheckoutSession);
+          else await loadSession(activeSession.id).catch(() => {});
+          setNotice(
+            tBump(bumpReason === "order_bump_already_owned" ? "alreadyOwned" : "unavailable", {
+              product: offerTitle,
+            }),
+          );
           return;
         }
         if (body?.details?.reason === "already_member") {
@@ -771,6 +858,8 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     resourceType: session.resourceType,
     autoAcceptMembers: product?.autoAcceptMembers,
   });
+  const orderBump = visibleOrderBump(session, { sessionMatchesPlan });
+  const itemLines = sessionMatchesPlan ? summaryItemLines(session) : [];
 
   const submitLabel = checkoutSubmitLabel({
     busy,
@@ -864,7 +953,12 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
               loginMethods={loginMethods}
               ssoDisplayName={ssoDisplayName}
               googleProviderId={googleProviderId}
-              onComplete={setLearner}
+              onComplete={(signedIn) => {
+                setLearner(signedIn);
+                // Prices and the add-on offer depend on who is buying: an
+                // add-on the learner already owns isn't offered.
+                void loadSession(session.id).catch(() => {});
+              }}
             />
           )}
           {legalPages.terms ? (
@@ -947,6 +1041,17 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
             </div>
           )}
 
+          {orderBump ? (
+            <CheckoutOrderBump
+              bump={orderBump}
+              currency={session.currency}
+              busy={bumpBusy}
+              disabled={!learner || busy || couponBusy}
+              error={bumpError}
+              onToggle={(selected) => void toggleOrderBump(selected)}
+            />
+          ) : null}
+
           {needsJoiningReason ? (
             <LearnerLabel htmlFor="joining-reason" className="flex flex-col gap-3">
               {product?.joiningReasonText || t("joiningReasonDefault")}
@@ -994,6 +1099,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
               !submitLabel ||
               busy ||
               couponBusy ||
+              bumpBusy ||
               session.checkoutStatus === "pending" ||
               (needsJoiningReason && !joiningReason.trim())
             }
@@ -1034,13 +1140,32 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
                 </Caption>
               </div>
             </div>
+            {itemLines.length ? (
+              <ul className="flex flex-col gap-2 border-t border-border pt-4">
+                {itemLines.map((line) => (
+                  <li key={line.kind} className="flex justify-between gap-4">
+                    <span className="flex min-w-0 flex-col">
+                      <Text2 theme={theme} component="span" className="truncate">
+                        {line.title}
+                      </Text2>
+                      <Caption theme={theme}>
+                        {line.kind === "add_on" ? tBump("addOnLine") : line.planName}
+                      </Caption>
+                    </span>
+                    <Text2 theme={theme} component="span">
+                      {formatPrice(line.amountMinor, session.currency, { text: priceText })}
+                    </Text2>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             {session.planType !== "free" && sessionMatchesPlan ? (
               <div className="border-t border-border pt-4">
                 <CheckoutCouponField
                   appliedCode={session.coupon?.code ?? null}
                   busy={couponBusy}
                   error={couponError}
-                  disabled={busy}
+                  disabled={busy || bumpBusy}
                   onApply={(code) => void applyCoupon(code, session)}
                   onRemove={() => void removeCoupon()}
                 />

@@ -23,7 +23,12 @@
   "orderSummary": "Bestellübersicht",
   "total": "Gesamt",
   "orderBump": {
-    "defaultHeadline": "Füge {product} zu deiner Bestellung hinzu"
+    "defaultHeadline": "Füge {product} zu deiner Bestellung hinzu",
+    "specialPrice": "Sonderpreis",
+    "addOnLine": "Zusatzprodukt",
+    "alreadyOwned": "Du besitzt {product} bereits, daher haben wir es aus deiner Bestellung entfernt.",
+    "unavailable": "{product} wird nicht mehr angeboten, daher haben wir es aus deiner Bestellung entfernt.",
+    "toggleFailed": "Wir konnten deine Bestellung nicht aktualisieren. Versuche es erneut."
   },
   "coupon": {
     "label": "Rabattcode",
@@ -80,7 +85,9 @@
     "checkAgain": "Status erneut prüfen",
     "startLearning": "Loslernen",
     "openDownload": "Download öffnen",
-    "goToCommunity": "Zur Community"
+    "goToCommunity": "Zur Community",
+    "addOnIncluded": "Du hast außerdem Zugang zu {product}. Du findest es in deinem Dashboard.",
+    "addOnInOrder": "Diese Bestellung enthält außerdem {product}."
   },
   "errors": {
     "sessionExpired": "Dieser Bestellvorgang ist abgelaufen.",

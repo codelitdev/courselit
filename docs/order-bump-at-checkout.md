@@ -2,7 +2,7 @@
 
 ## Document Control
 
-- Status: In progress (Phases 1 and 2 done)
+- Status: In progress (Phases 1 to 3 done)
 - Last updated: December 8, 2026
 - Issue: [#841](https://github.com/codelitdev/courselit/issues/841)
 - Related: [#426](https://github.com/codelitdev/courselit/issues/426) (post-purchase upsells on the payment-success page)
@@ -290,7 +290,19 @@ Each phase ships on its own and leaves checkout working.
    - `checkout-offers.test.ts`: each validation rule, including an add-on from another school (refused) and an approval-only community (refused), and `available` turning false when the add-on is unpublished or the community starts requiring approval;
    - `operation-permissions.test.ts`, `mcp-api.test.ts`, `openapi.test.ts`.
 
-### Phase 3: Checkout with an add-on
+### Phase 3: Checkout with an add-on — done
+
+What shipped differs from the plan below in these ways:
+
+- **Layout.** The offer card sits under the plan list, above the button, not under the order summary. The summary lists one line per item once the add-on is ticked.
+- **Messages.** The headline is the checkbox's label, so there is no separate `checkboxLabel`; `specialPrice` is a badge next to the struck-through list price. The receipt names both items (`subjectPaidWithAddOn`, `paidBodyWithAddOn`, `itemWithAmount`) instead of a plural count, since there are only ever two. `toggleFailed`, `status.addOnIncluded`/`addOnInOrder` and the purchase history lines (`account.purchases.itemLine`, `addOnItemLine`) were added too.
+- **Who is buying.** `createCheckoutSession` now takes the signed-in learner, like `getCheckoutSession`, so an owner never sees the offer.
+- **Refused start.** On `order_bump_already_owned` or `order_bump_unavailable` the storefront takes the add-on off the session (`DELETE …/order-bump`) and shows the note; the learner then pays for the main item at the price shown.
+- **Status view.** It names the add-on ("You also have access to …") instead of linking to it: once bought, the session no longer carries the add-on's product.
+- **Activity.** A paid add-on records its own `PURCHASED` activity for the add-on product.
+- **Stripe.** A 100% coupon on the main item plus the add-on sends a $0.00 main line; Stripe accepts it (checked with a real test payment).
+- **Not built yet:** the take-rate and order bump revenue numbers on product analytics. `order_bump_shown_at` is recorded, so they can be added without a migration.
+
 
 1. **Pricing.** A new `priceCheckoutItems(mainPlan, addOn | null, coupon)` wraps `priceCheckout` (`coupons.ts`, ~126). It applies the coupon to the main item only, adds the add-on, and returns totals plus per-item amounts. `free` is computed from the total, and `subtotalAmountMinor` covers both items. The attempt stores the total and per-item amounts when checkout starts. `acceptedPaymentAmounts` (~158) keeps checking against the stored `attempt.amountMinor`, never against a re-price from the live offer. Otherwise a creator changing the special price while a learner is on the Stripe page would make a correct payment fail the check, and the learner would pay without getting access.
 2. **Session.**

@@ -23,7 +23,12 @@
   "orderSummary": "Resumo do pedido",
   "total": "Total",
   "orderBump": {
-    "defaultHeadline": "Adicione {product} ao seu pedido"
+    "defaultHeadline": "Adicione {product} ao seu pedido",
+    "specialPrice": "Preço especial",
+    "addOnLine": "Complemento",
+    "alreadyOwned": "Você já tem {product}, então o removemos do seu pedido.",
+    "unavailable": "{product} não está mais disponível, então o removemos do seu pedido.",
+    "toggleFailed": "Não foi possível atualizar seu pedido. Tente novamente."
   },
   "coupon": {
     "label": "Código de desconto",
@@ -80,7 +85,9 @@
     "checkAgain": "Verificar status novamente",
     "startLearning": "Começar a aprender",
     "openDownload": "Abrir seu download",
-    "goToCommunity": "Ir para a comunidade"
+    "goToCommunity": "Ir para a comunidade",
+    "addOnIncluded": "Você também tem acesso a {product}. Encontre-o no seu painel.",
+    "addOnInOrder": "Este pedido também inclui {product}."
   },
   "errors": {
     "sessionExpired": "Esta sessão de pagamento expirou.",

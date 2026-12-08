@@ -22,6 +22,8 @@
     "provider_unavailable": "Os pagamentos estão indisponíveis no momento. Tente mais tarde.",
     "lesson_locked": "Esta aula ainda não está disponível.",
     "too_large": "Este arquivo é grande demais.",
-    "upload_not_allowed": "Não é possível enviar este arquivo."
+    "upload_not_allowed": "Não é possível enviar este arquivo.",
+    "order_bump_already_owned": "Você já tem o complemento. Nós o removemos do seu pedido.",
+    "order_bump_unavailable": "O complemento não está mais disponível. Nós o removemos do seu pedido."
   }
 }
