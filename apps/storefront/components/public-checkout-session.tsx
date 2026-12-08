@@ -9,6 +9,7 @@ import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { formatPlanPrice, formatPrice, isFreePlan } from "@/lib/price";
 import { publicApiPath, useLegalPages, useSchoolId } from "@/components/school-context";
 import type { MediaRef } from "@courselit/api-contract";
+import { formatMoney } from "@courselit/api-contract/money";
 import {
   Button,
   Caption,
@@ -22,6 +23,7 @@ import { Package } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
+import { CheckoutCouponField } from "@/components/checkout-coupon-field";
 import { CheckoutLoginForm } from "@/components/checkout-login-form";
 import { checkoutRenderState, checkoutSubmitLabel } from "@/lib/checkout-render-state";
 import { thankYouAction, thankYouResourceName } from "@/lib/checkout-thank-you";
@@ -38,6 +40,13 @@ import {
   LearnerSkeleton,
   LearnerTextarea,
 } from "@/components/themed-page-builder";
+import {
+  clearCouponCookie,
+  couponErrorReason,
+  couponToApply,
+  forgetsLinkCoupon,
+  readCouponCookie,
+} from "@/lib/checkout-coupon";
 import { openRazorpayCheckout, type RazorpayCheckoutData } from "@/lib/razorpay";
 import { learnerHeaders } from "@/lib/school";
 import { useSchoolBrand, useSchoolThemeStyle } from "@/lib/school-theme-context";
@@ -56,7 +65,16 @@ type CheckoutSession = {
   planDescription: string;
   planType: "free" | "onetime" | "emi" | "subscription";
   currency: string;
+  /** The first payment, after the discount code. */
   amountMinor: number;
+  subtotalAmountMinor: number;
+  discountAmountMinor: number;
+  laterAmountMinor: number | null;
+  coupon: {
+    code: string;
+    duration: "once" | "repeating" | "forever";
+    durationPayments: number | null;
+  } | null;
   billingInterval: "month" | "year" | null;
   installmentCount: number | null;
   status: "open" | "completed" | "expired";
@@ -332,6 +350,14 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   const [marketingConsent, setMarketingConsent] = useState(false);
   const marketingConsentText = marketingConsentLabel(t, useSchoolBrand().title);
   const [membershipStatus, setMembershipStatus] = useState<MembershipStatus>(null);
+  const tCoupon = useTranslations("checkout.coupon");
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  // Checkout sessions a code was already tried on (see couponToApply).
+  const couponTried = useRef<Set<string>>(new Set());
+  // The code the learner asked for, kept across plan changes even while it
+  // doesn't apply to the chosen plan.
+  const wantedCoupon = useRef<string | null>(null);
 
   const loadSession = useCallback(async (checkoutSessionId: string) => {
     const response = await fetch(
@@ -503,6 +529,85 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     }
   }, [errorText, loadSession, sessionId, t]);
 
+  const applyCoupon = useCallback(
+    async (
+      code: string,
+      target: CheckoutSession,
+      options: { fromLink?: boolean } = {},
+    ) => {
+      wantedCoupon.current = code;
+      setCouponBusy(true);
+      setCouponError(null);
+      try {
+        const response = await fetch(
+          publicApiPath(
+            schoolId,
+            `/checkout-sessions/${encodeURIComponent(target.id)}/coupon`,
+          ),
+          {
+            method: "POST",
+            credentials: "include",
+            headers: learnerHeaders({ "content-type": "application/json" }),
+            body: JSON.stringify({ code }),
+          },
+        );
+        const body = (await response.json().catch(() => null)) as unknown;
+        if (!response.ok) {
+          const reason = couponErrorReason(body);
+          // A code from a link that doesn't fit this checkout stays out of
+          // the way of the next one.
+          if (options.fromLink && forgetsLinkCoupon(reason)) clearCouponCookie();
+          setCouponError(
+            reason ? tCoupon(`errors.${reason}`) : tCoupon("errors.generic"),
+          );
+          return;
+        }
+        setSession(body as CheckoutSession);
+      } catch {
+        setCouponError(tCoupon("errors.generic"));
+      } finally {
+        setCouponBusy(false);
+      }
+    },
+    [schoolId, tCoupon],
+  );
+
+  async function removeCoupon() {
+    if (!session) return;
+    wantedCoupon.current = null;
+    setCouponBusy(true);
+    setCouponError(null);
+    clearCouponCookie();
+    try {
+      const response = await fetch(
+        publicApiPath(
+          schoolId,
+          `/checkout-sessions/${encodeURIComponent(session.id)}/coupon`,
+        ),
+        { method: "DELETE", credentials: "include", headers: learnerHeaders() },
+      );
+      if (response.ok) setSession((await response.json()) as CheckoutSession);
+    } catch {
+      setCouponError(tCoupon("errors.generic"));
+    } finally {
+      setCouponBusy(false);
+    }
+  }
+
+  // Carry the learner's code to a newly chosen plan, or apply one a shared
+  // link left behind (see lib/checkout-coupon.ts).
+  useEffect(() => {
+    if (!session) return;
+    const next = couponToApply({
+      session,
+      wantedCode: wantedCoupon.current,
+      linkCode: readCouponCookie(document.cookie),
+      tried: couponTried.current,
+    });
+    couponTried.current.add(session.id);
+    if (next) void applyCoupon(next.code, session, { fromLink: next.fromLink });
+  }, [applyCoupon, session]);
+
   async function createSessionForPlan(plan: Plan) {
     if (!session) throw new Error(t("errors.unavailable"));
     const response = await fetch(publicApiPath(schoolId, "/checkout-sessions"), {
@@ -518,8 +623,10 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     });
     if (!response.ok) throw new Error(t("errors.selectPlanFailed"));
     const nextSession = (await response.json()) as CheckoutSession;
+    // The learner's code follows them to the new plan, where it applies.
     setSession(nextSession);
     setSelectedPlanId(nextSession.planId);
+    setCouponError(null);
     window.history.replaceState(
       null,
       "",
@@ -545,7 +652,8 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   }
 
   async function continueCheckout() {
-    if (!learner || !session || !selectedPlan) return;
+    // Wait for a code being applied or removed, so the price is final.
+    if (!learner || !session || !selectedPlan || couponBusy) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -576,6 +684,11 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         const body = (await response.json().catch(() => null)) as {
           details?: { reason?: string };
         } | null;
+        const couponReason = couponErrorReason(body);
+        if (couponReason) {
+          setCouponError(tCoupon(`errors.${couponReason}`));
+          return;
+        }
         if (body?.details?.reason === "already_member") {
           setMembershipStatus("active");
           return;
@@ -593,6 +706,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         throw new Error(t("errors.startFailed"));
       }
       const checkout = (await response.json()) as StartedCheckout;
+      if (activeSession.coupon) clearCouponCookie();
       if (checkout.checkoutUrl) {
         window.location.assign(checkout.checkoutUrl);
         return;
@@ -644,6 +758,15 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   // Before the plans load, the session's own plan says whether it is free.
   const knownPlan = selectedPlan ?? fallbackPlan(session);
   const freePlan = isFreePlan(knownPlan);
+  const sessionMatchesPlan = !selectedPlan || session.planId === selectedPlan.id;
+  // A paid plan a discount code makes free for good is taken without payment.
+  const freeCheckout =
+    freePlan ||
+    (sessionMatchesPlan &&
+      session.planType !== "free" &&
+      session.amountMinor === 0 &&
+      session.laterAmountMinor === null);
+  const recurring = session.planType === "subscription" || session.planType === "emi";
   const needsJoiningReason = asksJoiningReason({
     resourceType: session.resourceType,
     autoAcceptMembers: product?.autoAcceptMembers,
@@ -653,7 +776,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     busy,
     resourceType: session.resourceType,
     plansLoaded,
-    freePlan,
+    freePlan: freeCheckout,
     needsJoiningReason,
   });
 
@@ -870,6 +993,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
               !selectedPlan ||
               !submitLabel ||
               busy ||
+              couponBusy ||
               session.checkoutStatus === "pending" ||
               (needsJoiningReason && !joiningReason.trim())
             }
@@ -910,6 +1034,43 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
                 </Caption>
               </div>
             </div>
+            {session.planType !== "free" && sessionMatchesPlan ? (
+              <div className="border-t border-border pt-4">
+                <CheckoutCouponField
+                  appliedCode={session.coupon?.code ?? null}
+                  busy={couponBusy}
+                  error={couponError}
+                  disabled={busy}
+                  onApply={(code) => void applyCoupon(code, session)}
+                  onRemove={() => void removeCoupon()}
+                />
+              </div>
+            ) : null}
+            {sessionMatchesPlan && session.discountAmountMinor > 0 ? (
+              <div className="flex flex-col gap-2 border-t border-border pt-4">
+                <div className="flex justify-between gap-4">
+                  <Text2 theme={theme} component="span">
+                    {tCoupon("subtotal")}
+                  </Text2>
+                  <Text2 theme={theme} component="span">
+                    {formatPrice(session.subtotalAmountMinor, session.currency, {
+                      text: priceText,
+                    })}
+                  </Text2>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <Text2 theme={theme} component="span">
+                    {tCoupon("discount", { code: session.coupon?.code ?? "" })}
+                  </Text2>
+                  <Text2 theme={theme} component="span">
+                    −
+                    {formatMoney(session.discountAmountMinor, session.currency, {
+                      locale: priceText.locale,
+                    })}
+                  </Text2>
+                </div>
+              </div>
+            ) : null}
             <div className="flex items-end justify-between gap-4 border-t border-border pt-4">
               <div className="flex flex-col gap-1">
                 <Text2 theme={theme} component="span" className="font-semibold">
@@ -920,13 +1081,35 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
                 </Caption>
               </div>
               <Text2 theme={theme} component="span" className="text-lg font-semibold">
-                {selectedPlan
+                {selectedPlan && !sessionMatchesPlan
                   ? formatPrice(selectedPlan.amountMinor, selectedPlan.currency, {
                       text: priceText,
                     })
                   : formatPrice(session.amountMinor, session.currency, { text: priceText })}
               </Text2>
             </div>
+            {sessionMatchesPlan &&
+            recurring &&
+            session.coupon &&
+            session.discountAmountMinor > 0 ? (
+              <Caption theme={theme}>
+                {session.laterAmountMinor === null
+                  ? tCoupon("durationForever")
+                  : session.coupon.duration === "repeating" &&
+                      session.coupon.durationPayments
+                    ? tCoupon("durationRepeating", {
+                        count: session.coupon.durationPayments,
+                      })
+                    : tCoupon("durationOnce")}{" "}
+                {session.laterAmountMinor !== null
+                  ? tCoupon("laterPayments", {
+                      price: formatPrice(session.laterAmountMinor, session.currency, {
+                        text: priceText,
+                      }),
+                    })
+                  : null}
+              </Caption>
+            ) : null}
           </PageCardContent>
         </PageCard>
       </aside>

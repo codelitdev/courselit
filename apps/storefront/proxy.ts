@@ -4,6 +4,11 @@ import {
   markdownSourcePath,
   prefersMarkdown,
 } from "@frontlit/site-seo";
+import {
+  COUPON_COOKIE,
+  COUPON_COOKIE_MAX_AGE_SECONDS,
+  couponFromParam,
+} from "./lib/checkout-coupon";
 import { DEV_SCHOOL_COOKIE, resolveSchoolForRequest } from "./lib/school-resolution";
 
 /** Route segment, under `/schools/[schoolId]`, of the Markdown handler
@@ -64,6 +69,24 @@ export async function proxy(request: NextRequest) {
   }
 
   const { schoolId } = resolution;
+
+  // A shared discount link (`?coupon=CODE` on any page) is remembered for
+  // checkout, which applies it. `/checkout?coupon=CODE` without a checkout
+  // in progress has nothing to show, so it opens the home page.
+  const coupon = couponFromParam(request.nextUrl.searchParams.get("coupon"));
+  if (
+    coupon &&
+    pathname === "/checkout" &&
+    !request.nextUrl.searchParams.has("session")
+  ) {
+    const home = request.nextUrl.clone();
+    home.pathname = "/";
+    home.search = "";
+    const redirect = NextResponse.redirect(home);
+    rememberCoupon(redirect, coupon);
+    return redirect;
+  }
+
   const rewriteUrl = request.nextUrl.clone();
   rewriteUrl.pathname = `/schools/${schoolId}${pathname}`;
 
@@ -85,6 +108,7 @@ export async function proxy(request: NextRequest) {
   const response = NextResponse.rewrite(rewriteUrl, { request: { headers } });
   response.headers.set("x-school-id", schoolId);
   if (markdownByAccept) response.headers.set("Vary", "Accept");
+  if (coupon) rememberCoupon(response, coupon);
   if (resolution.persistDevSchool) {
     // Local development only: remember `?school=` for later navigations on
     // the bare loopback host (the cookie is host-only).
@@ -95,6 +119,15 @@ export async function proxy(request: NextRequest) {
     });
   }
   return response;
+}
+
+/** Readable by checkout's script, which applies the code. */
+function rememberCoupon(response: NextResponse, coupon: string) {
+  response.cookies.set(COUPON_COOKIE, coupon, {
+    path: "/",
+    sameSite: "lax",
+    maxAge: COUPON_COOKIE_MAX_AGE_SECONDS,
+  });
 }
 
 export default proxy;

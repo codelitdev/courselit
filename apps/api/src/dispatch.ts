@@ -15,6 +15,9 @@ import {
   contract,
   normalizeCourseLitPermissions,
   addCommunityCategoryBodySchema,
+  applyCheckoutCouponBodySchema,
+  createCouponBodySchema,
+  updateCouponBodySchema,
   auditEventListQuerySchema,
   authorizeMediaUploadBodySchema,
   communityListQuerySchema,
@@ -174,10 +177,12 @@ import {
 } from "./certificates.js";
 import { hasCodeSnippets } from "./code-snippets.js";
 import {
+  applyCheckoutSessionCoupon,
   createCheckoutSession,
   getCheckoutSession,
   getLearnerCheckout,
   receivePaymentWebhook,
+  removeCheckoutSessionCoupon,
   startCheckoutSession,
   startLearnerCheckout,
 } from "./commerce.js";
@@ -522,6 +527,13 @@ import {
   isSchoolOwnerAccount,
   storefrontPlanFlags,
 } from "./storefront-plan.js";
+import {
+  createCoupon,
+  deleteCoupon,
+  getCoupon,
+  listCoupons,
+  updateCoupon,
+} from "./coupons.js";
 
 export type { DispatchDeps };
 
@@ -1238,6 +1250,26 @@ export async function dispatch(
           );
           return respond(result, (value) => value);
         }
+        if ((routeMatch = /^\/checkout-sessions\/([^/]+)\/coupon$/.exec(route))) {
+          const parsed = applyCheckoutCouponBodySchema.safeParse(request.body ?? {});
+          if (!parsed.success) {
+            return errorResponse(createPlatformError("validation_failed"));
+          }
+          const couponIp = request.headers[CLIENT_IP_HEADER];
+          const result = await applyCheckoutSessionCoupon(
+            deps.db,
+            {
+              schoolId: school.id,
+              sessionPublicId: segment(1),
+              code: parsed.data.code,
+              learnerId: learner?.learner.id,
+              clientIp: (Array.isArray(couponIp) ? couponIp[0] : couponIp) ?? null,
+            },
+            deps.clock,
+            deps.paymentProvider,
+          );
+          return respond(result);
+        }
         if (route === "/checkout-sessions") {
           const parsed = createCheckoutSessionBodySchema.safeParse(request.body ?? {});
           if (!parsed.success) {
@@ -1260,6 +1292,20 @@ export async function dispatch(
             deps.clock,
           );
           return respond(result, (value) => value, 201);
+        }
+      }
+      if (request.method === "DELETE") {
+        if ((routeMatch = /^\/checkout-sessions\/([^/]+)\/coupon$/.exec(route))) {
+          const result = await removeCheckoutSessionCoupon(
+            deps.db,
+            {
+              schoolId: school.id,
+              sessionPublicId: segment(1),
+              learnerId: learner?.learner.id,
+            },
+            deps.clock,
+          );
+          return respond(result);
         }
       }
       return errorResponse(createPlatformError("not_found"));
@@ -2120,6 +2166,7 @@ export async function dispatch(
             planPublicId: parsed.data.planId,
             joiningReason: parsed.data.joiningReason,
             idempotencyKey,
+            couponCode: parsed.data.couponCode,
             returnUrl:
               parsed.data.returnUrl ??
               `${deps.auth.webOrigin.replace(/\/$/, "")}/community/checkout/complete`,
@@ -2516,7 +2563,12 @@ export async function dispatch(
             learnerName: learnerAuth.value.learner.name,
             requestId,
           },
-          { planPublicId: parsed.data.planId, idempotencyKey, returnUrl },
+          {
+            planPublicId: parsed.data.planId,
+            idempotencyKey,
+            returnUrl,
+            couponCode: parsed.data.couponCode,
+          },
           deps.clock,
           deps.paymentProvider,
         );
@@ -5037,6 +5089,55 @@ export async function dispatch(
           },
           tag,
         );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+    }
+
+    if (path === "/v1/coupons" && request.method === "GET") {
+      const result = await listCoupons(deps.db, context, deps.clock);
+      return result.ok
+        ? { status: 200, body: { items: result.value } }
+        : errorResponse(result.error);
+    }
+    if (path === "/v1/coupons" && request.method === "POST") {
+      const parsed = createCouponBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
+      const result = await createCoupon(deps.db, context, parsed.data, deps.clock);
+      return result.ok
+        ? { status: 201, body: result.value }
+        : errorResponse(result.error);
+    }
+    const couponMatch = /^\/v1\/coupons\/([^/]+)$/.exec(path);
+    if (couponMatch) {
+      const couponId = decodeURIComponent(couponMatch[1]!);
+      if (request.method === "GET") {
+        const result = await getCoupon(deps.db, context, couponId, deps.clock);
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "PATCH") {
+        const parsed = updateCouponBodySchema.safeParse(request.body ?? {});
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await updateCoupon(
+          deps.db,
+          context,
+          couponId,
+          parsed.data,
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "DELETE") {
+        const result = await deleteCoupon(deps.db, context, couponId, deps.clock);
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);

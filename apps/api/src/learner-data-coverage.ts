@@ -43,6 +43,9 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   community_payments: { section: ["payments", "refunds"] },
   community_invoices: { section: "invoices" },
   community_subscriptions: { section: "subscriptions" },
+  // A use of a discount code: the code and what it took off are on the order.
+  coupon_redemptions: { section: "orders" },
+  coupons: { excluded: STAFF_CONTENT },
 
   // Learning
   lesson_progress: { section: "lessonProgress" },

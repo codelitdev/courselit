@@ -244,6 +244,13 @@ export const OPERATION_POLICIES = {
   updatePlan: schoolOp(["products:write"]),
   archivePlan: schoolOp(["products:write"]),
   setDefaultPlan: schoolOp(["products:write"]),
+
+  // Discount codes
+  listCoupons: schoolOp(["commerce:read"]),
+  getCoupon: schoolOp(["commerce:read"]),
+  createCoupon: schoolOp(["commerce:manage"]),
+  updateCoupon: schoolOp(["commerce:manage"]),
+  deleteCoupon: schoolOp(["commerce:manage"]),
   readPreviewProduct: schoolOp(["products:read"]),
   getPreviewLessonMedia: schoolOp(["products:read"]),
   getPreviewLessonMediaItem: schoolOp(["products:read"]),
@@ -390,6 +397,8 @@ export const OPERATION_POLICIES = {
   signUpForLeadMagnet: publicOp(),
   createCheckoutSession: publicOp(),
   getCheckoutSession: publicOp(),
+  applyCheckoutSessionCoupon: publicOp(),
+  removeCheckoutSessionCoupon: publicOp(),
   listPublicProducts: publicOp(),
   listPublicCommunities: publicOp(),
   getPublicCommunity: publicOp(),

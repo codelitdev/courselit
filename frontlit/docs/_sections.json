@@ -27,6 +27,11 @@
       "order": 40
     },
     {
+      "folder": "sales",
+      "name": "Sales",
+      "order": 45
+    },
+    {
       "folder": "website",
       "name": "Website and blog",
       "order": 50

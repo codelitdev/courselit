@@ -13,6 +13,19 @@ import {
   type CommunityCheckoutDto,
 } from "./community-commerce.js";
 import { ActivityType, recordActivity } from "./activities.js";
+import {
+  acceptedPaymentAmounts,
+  type CouponRow,
+  checkoutCouponDto,
+  checkoutDiscountValues,
+  couponRefused,
+  gatewayPricing,
+  paymentDiscount,
+  priceCheckout,
+  priceCheckoutWithCode,
+  recordCouponRedemption,
+  resolveCheckoutCoupon,
+} from "./coupons.js";
 import * as schema from "./db/schema/index.js";
 import {
   getConfiguredPaymentProvider,
@@ -29,8 +42,9 @@ import {
   unstageLearnerMembership,
 } from "./learner-memberships.js";
 import { notifyCheckoutRefused, notifyPaymentSucceeded } from "./purchase-notifications.js";
+import { assertRateLimit } from "./rate-limit.js";
 import { nextRefundedAmount } from "./revenue.js";
-import { amountMinorForPlan, sourceTypeForKind } from "./storefront.js";
+import { sourceTypeForKind } from "./storefront.js";
 import type { AppDb } from "./types.js";
 import { reportError } from "./telemetry.js";
 
@@ -51,6 +65,9 @@ export type StorefrontCheckoutDto = {
   status: CheckoutStatus;
   currency: string;
   amountMinor: number;
+  couponCode: string | null;
+  subtotalAmountMinor: number;
+  discountAmountMinor: number;
   checkoutUrl: string | null;
   checkoutData: PaymentCheckoutResult["checkoutData"];
   createdAt: string;
@@ -86,6 +103,10 @@ export type StorefrontCheckoutSessionDto = {
   planType: "free" | "onetime" | "emi" | "subscription";
   currency: string;
   amountMinor: number;
+  subtotalAmountMinor: number;
+  discountAmountMinor: number;
+  laterAmountMinor: number | null;
+  coupon: ReturnType<typeof checkoutCouponDto>;
   billingInterval: "month" | "year" | null;
   installmentCount: number | null;
   status: "open" | "completed" | "expired";
@@ -120,6 +141,9 @@ function checkoutToDto(
     status: row.status,
     currency: row.currency,
     amountMinor: row.amountMinor,
+    couponCode: row.couponCode,
+    subtotalAmountMinor: row.subtotalAmountMinor ?? row.amountMinor,
+    discountAmountMinor: row.discountAmountMinor,
     checkoutUrl: row.providerCheckoutUrl,
     checkoutData,
     createdAt: serializeDate(row.createdAt),
@@ -243,6 +267,7 @@ async function loadCheckoutSession(
       school: schema.schools,
       attempt: schema.storefrontCheckoutAttempts,
       communityAttempt: schema.communityCheckoutAttempts,
+      coupon: schema.coupons,
     })
     .from(schema.storefrontCheckoutSessions)
     .innerJoin(
@@ -281,6 +306,10 @@ async function loadCheckoutSession(
         schema.storefrontCheckoutSessions.communityCheckoutId,
       ),
     )
+    .leftJoin(
+      schema.coupons,
+      eq(schema.coupons.id, schema.storefrontCheckoutSessions.couponId),
+    )
     .where(and(...conditions))
     .limit(1);
   return rows[0] ?? null;
@@ -294,8 +323,17 @@ function checkoutSessionToDto(row: {
   school: typeof schema.schools.$inferSelect;
   attempt: CheckoutRow | null;
   communityAttempt: typeof schema.communityCheckoutAttempts.$inferSelect | null;
+  coupon: CouponRow | null;
 }): StorefrontCheckoutSessionDto {
   const isProduct = row.session.entityType === "product";
+  // A started checkout shows what it was priced at; an open one, the plan
+  // with the code applied now.
+  const started = row.attempt ?? row.communityAttempt;
+  const pricing = priceCheckout(
+    row.plan,
+    row.school.currency.toUpperCase(),
+    row.coupon,
+  );
   const resource = isProduct ? row.product : row.community;
   if (!resource) {
     throw new Error("checkout_session_resource_missing");
@@ -314,7 +352,19 @@ function checkoutSessionToDto(row: {
     planDescription: row.plan.description,
     planType: sourceTypeForKind(row.plan.kind),
     currency: row.school.currency.toUpperCase(),
-    amountMinor: amountMinorForPlan(row.plan, row.school.currency),
+    amountMinor: started ? started.amountMinor : pricing.amountMinor,
+    subtotalAmountMinor: started
+      ? (started.subtotalAmountMinor ?? started.amountMinor)
+      : pricing.subtotalAmountMinor,
+    discountAmountMinor: started
+      ? started.discountAmountMinor
+      : pricing.discountAmountMinor,
+    laterAmountMinor: started
+      ? started.couponCode && started.discountedPayments !== null
+        ? started.subtotalAmountMinor
+        : null
+      : pricing.laterAmountMinor,
+    coupon: started && !started.couponCode ? null : checkoutCouponDto(row.coupon),
     billingInterval: row.plan.billingInterval,
     installmentCount: row.plan.installmentCount,
     status: row.session.status,
@@ -396,6 +446,7 @@ export async function createCheckoutSession(
     schoolAccountId: null,
     checkoutId: null,
     communityCheckoutId: null,
+    couponId: null,
     status: "open",
     expiresAt: new Date(now.getTime() + 30 * 60 * 1000),
     createdAt: now,
@@ -412,6 +463,7 @@ export async function createCheckoutSession(
       school: selected.school,
       attempt: null,
       communityAttempt: null,
+      coupon: null,
     }),
   };
 }
@@ -439,6 +491,113 @@ export async function getCheckoutSession(
     return error("not_found");
   }
   return { ok: true, value: checkoutSessionToDto(row) };
+}
+
+const COUPON_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+const COUPON_ATTEMPT_LIMIT = 30;
+
+/**
+ * Apply a discount code to an open checkout session. The price is worked out
+ * here, from the plan; the learner's own limit is checked when they are known
+ * (now if signed in, and again when they pay). Attempts are rate limited per
+ * address so codes can't be guessed.
+ */
+export async function applyCheckoutSessionCoupon(
+  db: AppDb,
+  input: {
+    schoolId: string;
+    sessionPublicId: string;
+    code: string;
+    learnerId?: string;
+    clientIp: string | null;
+  },
+  clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
+): Promise<
+  | { ok: true; value: StorefrontCheckoutSessionDto }
+  | { ok: false; error: PlatformError }
+> {
+  const row = await loadCheckoutSession(
+    db,
+    input.schoolId,
+    input.sessionPublicId,
+    input.learnerId,
+  );
+  if (!row) return error("not_found");
+  if (
+    checkoutSessionExpired(row.session, clock) &&
+    row.session.status !== "completed"
+  ) {
+    await expireCheckoutSession(db, row.session, clock);
+    return error("not_found");
+  }
+  if (row.session.status !== "open" || row.attempt || row.communityAttempt) {
+    return error("conflict", { reason: "checkout_session_started" });
+  }
+  const limited = await assertRateLimit(
+    db,
+    {
+      schoolId: input.schoolId,
+      userId: input.clientIp || input.learnerId || "unknown",
+      scope: "checkout_coupon",
+      action: "apply",
+      subjectId: input.schoolId,
+      windowMs: COUPON_ATTEMPT_WINDOW_MS,
+      limit: COUPON_ATTEMPT_LIMIT,
+    },
+    clock,
+  );
+  if (!limited.ok) return limited;
+  const provider =
+    row.plan.kind === "free"
+      ? null
+      : await getPaymentProvider(db, input.schoolId, paymentProviderOverride);
+  const resolved = await resolveCheckoutCoupon(
+    db,
+    {
+      schoolId: input.schoolId,
+      code: input.code,
+      plan: row.plan,
+      currency: row.school.currency.toUpperCase(),
+      schoolAccountId: input.learnerId ?? row.session.schoolAccountId,
+      provider: provider?.name ?? null,
+    },
+    clock,
+  );
+  if (!resolved.ok) return couponRefused(resolved.reason);
+  await db
+    .update(schema.storefrontCheckoutSessions)
+    .set({ couponId: resolved.coupon.id, updatedAt: clock.now() })
+    .where(eq(schema.storefrontCheckoutSessions.id, row.session.id));
+  return {
+    ok: true,
+    value: checkoutSessionToDto({ ...row, coupon: resolved.coupon }),
+  };
+}
+
+export async function removeCheckoutSessionCoupon(
+  db: AppDb,
+  input: { schoolId: string; sessionPublicId: string; learnerId?: string },
+  clock: Clock,
+): Promise<
+  | { ok: true; value: StorefrontCheckoutSessionDto }
+  | { ok: false; error: PlatformError }
+> {
+  const row = await loadCheckoutSession(
+    db,
+    input.schoolId,
+    input.sessionPublicId,
+    input.learnerId,
+  );
+  if (!row) return error("not_found");
+  if (row.session.status !== "open" || row.attempt || row.communityAttempt) {
+    return error("conflict", { reason: "checkout_session_started" });
+  }
+  await db
+    .update(schema.storefrontCheckoutSessions)
+    .set({ couponId: null, updatedAt: clock.now() })
+    .where(eq(schema.storefrontCheckoutSessions.id, row.session.id));
+  return { ok: true, value: checkoutSessionToDto({ ...row, coupon: null }) };
 }
 
 export async function startCheckoutSession(
@@ -499,6 +658,7 @@ export async function startCheckoutSession(
               joiningReason: input.joiningReason ?? "",
               idempotencyKey: `session:${row.session.publicId}`,
               returnUrl: input.returnUrl,
+              couponCode: row.coupon?.code,
             },
             clock,
             paymentProvider,
@@ -511,6 +671,7 @@ export async function startCheckoutSession(
             planPublicId: row.plan.publicId,
             idempotencyKey: `session:${row.session.publicId}`,
             returnUrl: input.returnUrl,
+            couponCode: row.coupon?.code,
           },
           clock,
           paymentProvider,
@@ -647,6 +808,7 @@ async function fulfillFreeCheckout(
       clock,
     );
     const providerPaymentId = `free_${current.publicId}`;
+    const discount = paymentDiscount(current, current.amountMinor);
     const payment = {
       id: uuidv7(clock),
       publicId: createPublicId("pay", clock),
@@ -657,6 +819,7 @@ async function fulfillFreeCheckout(
       status: "succeeded" as const,
       currency: current.currency,
       amountMinor: current.amountMinor,
+      ...discount,
       occurredAt: now,
       createdAt: now,
       updatedAt: now,
@@ -672,10 +835,27 @@ async function fulfillFreeCheckout(
       status: "paid",
       currency: current.currency,
       amountMinor: current.amountMinor,
+      ...discount,
       issuedAt: now,
       createdAt: now,
       updatedAt: now,
     });
+    // A fully discounted purchase is granted here, so this is where its
+    // code is used.
+    await recordCouponRedemption(
+      tx as unknown as AppDb,
+      {
+        schoolId: current.schoolId,
+        couponId: current.couponId,
+        schoolAccountId: current.schoolAccountId,
+        entityType: "product",
+        checkoutPublicId: current.publicId,
+        currency: current.currency,
+        amountMinor: current.amountMinor,
+        discountAmountMinor: discount.discountAmountMinor,
+      },
+      clock,
+    );
     await tx
       .update(schema.storefrontCheckoutAttempts)
       .set({ status: "paid", updatedAt: now, completedAt: now })
@@ -702,7 +882,12 @@ async function fulfillFreeCheckout(
 export async function startLearnerCheckout(
   db: AppDb,
   context: CheckoutContext,
-  input: { planPublicId: string; idempotencyKey: string; returnUrl: string },
+  input: {
+    planPublicId: string;
+    idempotencyKey: string;
+    returnUrl: string;
+    couponCode?: string | null;
+  },
   clock: Clock,
   paymentProviderOverride?: PaymentProvider,
 ): Promise<
@@ -761,10 +946,13 @@ export async function startLearnerCheckout(
   }
   const selected = await loadCheckoutPlan(db, context.schoolId, input.planPublicId);
   if (!selected) return error("not_found");
-  const paymentProvider = selected.plan.kind === "free"
-    ? null
-    : await getPaymentProvider(db, context.schoolId, paymentProviderOverride);
-  if (selected.plan.kind !== "free" && !paymentProvider) {
+  const paymentProvider =
+    selected.plan.kind === "free"
+      ? null
+      : await getPaymentProvider(db, context.schoolId, paymentProviderOverride);
+  // Without a gateway only a fully discounted purchase can go ahead; that is
+  // known once the code is checked below.
+  if (selected.plan.kind !== "free" && !paymentProvider && !input.couponCode?.trim()) {
     return error("conflict", { reason: "provider_unavailable" });
   }
   const existingMembership = await findLearnerMembership(db, {
@@ -804,8 +992,25 @@ export async function startLearnerCheckout(
     // Access that came with a community plan counts too.
     return error("conflict", { reason: "already_member" });
   }
-  const now = clock.now();
   const accountId = context.schoolAccountId ?? context.learnerId!;
+  const priced = await priceCheckoutWithCode(
+    db,
+    {
+      schoolId: context.schoolId,
+      plan: selected.plan,
+      currency: selected.school.currency.toUpperCase(),
+      couponCode: input.couponCode,
+      schoolAccountId: accountId,
+      provider: paymentProvider?.name ?? null,
+    },
+    clock,
+  );
+  if (!priced.ok) return priced;
+  const pricing = priced.value;
+  if (!pricing.free && !paymentProvider) {
+    return error("conflict", { reason: "provider_unavailable" });
+  }
+  const now = clock.now();
   const row = {
     id: uuidv7(clock),
     publicId: createPublicId("chk", clock),
@@ -813,15 +1018,14 @@ export async function startLearnerCheckout(
     schoolAccountId: accountId,
     productId: selected.product.id,
     planId: selected.plan.id,
-    provider: selected.plan.kind === "free"
-      ? ("free" as const)
-      : paymentProvider!.name,
+    provider: pricing.free ? ("free" as const) : paymentProvider!.name,
     idempotencyKey,
     providerCheckoutId: null,
     providerCheckoutUrl: null,
     status: "pending" as const,
     currency: selected.school.currency.toUpperCase(),
-    amountMinor: amountMinorForPlan(selected.plan, selected.school.currency),
+    amountMinor: pricing.amountMinor,
+    ...checkoutDiscountValues(pricing),
     createdAt: now,
     updatedAt: now,
     completedAt: null,
@@ -856,7 +1060,7 @@ export async function startLearnerCheckout(
     .set({ membershipId: membership.id, updatedAt: clock.now() })
     .where(eq(schema.storefrontCheckoutAttempts.id, row.id));
   const linkedRow = { ...row, membershipId: membership.id };
-  if (selected.plan.kind === "free") {
+  if (pricing.free) {
     const paid = await fulfillFreeCheckout(
       db,
       linkedRow,
@@ -881,15 +1085,17 @@ export async function startLearnerCheckout(
     };
   }
   let checkout: PaymentCheckoutResult;
+  const charge = gatewayPricing(pricing);
   try {
     checkout = await paymentProvider!.createCheckout({
       paymentPlan: {
         kind: selected.plan.kind,
-        amountMinor: amountMinorForPlan(selected.plan, selected.school.currency),
+        amountMinor: charge.amountMinor,
         billingInterval: selected.plan.billingInterval,
         installmentCount: selected.plan.installmentCount,
         providerProductId: selected.plan.providerProductId,
       },
+      ...(charge.discount ? { discount: charge.discount } : {}),
       product: { id: selected.product.publicId, title: selected.product.title },
       schoolName: selected.school.name,
       customer: { email: context.learnerEmail, name: context.learnerName },
@@ -946,6 +1152,8 @@ export async function startLearnerCheckout(
     status: "pending",
     currency: row.currency,
     amountMinor: row.amountMinor,
+    couponCode: row.couponCode,
+    discountAmountMinor: row.discountAmountMinor,
     issuedAt: updatedAt,
     createdAt: updatedAt,
     updatedAt,
@@ -1167,11 +1375,12 @@ async function processPaymentEvent(
     const currency = stringValue(data.currency ?? data.billing_currency)?.toUpperCase();
     if (amount === null || !currency) throw new Error("payment_amount_missing");
     if (
-      amount !== eventCheckout.attempt.amountMinor ||
+      !acceptedPaymentAmounts(eventCheckout.attempt).includes(amount) ||
       currency !== eventCheckout.attempt.currency
     ) {
       throw new Error("payment_amount_mismatch");
     }
+    const discount = paymentDiscount(eventCheckout.attempt, amount);
     const now = clock.now();
     await db.transaction(async (tx) => {
       const current = (
@@ -1256,6 +1465,7 @@ async function processPaymentEvent(
           currency,
           refundedAmountMinor: 0,
           amountMinor: amount,
+          ...discount,
           occurredAt: new Date(
             stringValue(data.created_at ?? data.timestamp) ?? now.toISOString(),
           ),
@@ -1296,6 +1506,7 @@ async function processPaymentEvent(
             status: "paid",
             currency,
             amountMinor: amount,
+            ...discount,
             updatedAt: now,
           })
           .where(eq(schema.storefrontInvoices.id, invoice.id));
@@ -1310,10 +1521,29 @@ async function processPaymentEvent(
           status: "paid",
           currency,
           amountMinor: amount,
+          ...discount,
           issuedAt: now,
           createdAt: now,
           updatedAt: now,
         });
+      }
+      if (isNewPayment) {
+        // The code is used only once a payment succeeds; renewals of the
+        // same purchase count nothing more.
+        await recordCouponRedemption(
+          tx as unknown as AppDb,
+          {
+            schoolId: current.schoolId,
+            couponId: current.couponId,
+            schoolAccountId: current.schoolAccountId,
+            entityType: "product",
+            checkoutPublicId: current.publicId,
+            currency,
+            amountMinor: amount,
+            discountAmountMinor: discount.discountAmountMinor,
+          },
+          clock,
+        );
       }
       if (current.status !== "paid") {
         await tx

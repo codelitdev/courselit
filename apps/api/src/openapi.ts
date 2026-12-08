@@ -52,7 +52,7 @@ const openApiTags = [
   {
     name: "Storefront & Payments",
     description:
-      "Sales pages, storefront checkout, payment settings, and payment provider webhooks.",
+      "Sales pages, storefront checkout, discount codes, payment settings, and payment provider webhooks.",
   },
   {
     name: "Public Website",
@@ -119,6 +119,7 @@ function tagForPath(path: string | undefined): OpenApiTag {
   if (
     isPathOrChild(path, "/v1/storefront") ||
     isPathOrChild(path, "/v1/sales-pages") ||
+    isPathOrChild(path, "/v1/coupons") ||
     path === "/v1/school/payment-settings"
   ) {
     return "Storefront & Payments";

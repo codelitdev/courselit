@@ -25089,6 +25089,11 @@
                   "returnUrl": {
                     "type": "string",
                     "format": "uri"
+                  },
+                  "couponCode": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
                   }
                 },
                 "required": [
@@ -25144,6 +25149,18 @@
                       "type": "integer",
                       "minimum": 0
                     },
+                    "couponCode": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "subtotalAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "discountAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
                     "checkoutUrl": {
                       "type": "string",
                       "nullable": true
@@ -25195,6 +25212,9 @@
                     "status",
                     "currency",
                     "amountMinor",
+                    "couponCode",
+                    "subtotalAmountMinor",
+                    "discountAmountMinor",
                     "checkoutUrl",
                     "checkoutData",
                     "createdAt",
@@ -25550,6 +25570,18 @@
                       "type": "integer",
                       "minimum": 0
                     },
+                    "couponCode": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "subtotalAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "discountAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
                     "checkoutUrl": {
                       "type": "string",
                       "nullable": true
@@ -25601,6 +25633,9 @@
                     "status",
                     "currency",
                     "amountMinor",
+                    "couponCode",
+                    "subtotalAmountMinor",
+                    "discountAmountMinor",
                     "checkoutUrl",
                     "checkoutData",
                     "createdAt",
@@ -27135,6 +27170,63 @@
                       "type": "integer",
                       "minimum": 0
                     },
+                    "subtotalAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "discountAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "laterAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "coupon": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "discountType": {
+                          "type": "string",
+                          "enum": [
+                            "percent",
+                            "fixed"
+                          ]
+                        },
+                        "percentOff": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "amountOffMinor": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "duration": {
+                          "type": "string",
+                          "enum": [
+                            "once",
+                            "repeating",
+                            "forever"
+                          ]
+                        },
+                        "durationPayments": {
+                          "type": "integer",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "discountType",
+                        "percentOff",
+                        "amountOffMinor",
+                        "duration",
+                        "durationPayments"
+                      ],
+                      "nullable": true
+                    },
                     "billingInterval": {
                       "type": "string",
                       "enum": [
@@ -27190,6 +27282,10 @@
                     "planType",
                     "currency",
                     "amountMinor",
+                    "subtotalAmountMinor",
+                    "discountAmountMinor",
+                    "laterAmountMinor",
+                    "coupon",
                     "billingInterval",
                     "installmentCount",
                     "status",
@@ -27469,6 +27565,63 @@
                       "type": "integer",
                       "minimum": 0
                     },
+                    "subtotalAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "discountAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "laterAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "coupon": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "discountType": {
+                          "type": "string",
+                          "enum": [
+                            "percent",
+                            "fixed"
+                          ]
+                        },
+                        "percentOff": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "amountOffMinor": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "duration": {
+                          "type": "string",
+                          "enum": [
+                            "once",
+                            "repeating",
+                            "forever"
+                          ]
+                        },
+                        "durationPayments": {
+                          "type": "integer",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "discountType",
+                        "percentOff",
+                        "amountOffMinor",
+                        "duration",
+                        "durationPayments"
+                      ],
+                      "nullable": true
+                    },
                     "billingInterval": {
                       "type": "string",
                       "enum": [
@@ -27524,6 +27677,10 @@
                     "planType",
                     "currency",
                     "amountMinor",
+                    "subtotalAmountMinor",
+                    "discountAmountMinor",
+                    "laterAmountMinor",
+                    "coupon",
                     "billingInterval",
                     "installmentCount",
                     "status",
@@ -27649,6 +27806,872 @@
           }
         },
         "operationId": "getCheckoutSession",
+        "security": []
+      }
+    },
+    "/v1/public/{schoolId}/checkout-sessions/{sessionId}/coupon": {
+      "post": {
+        "summary": "Apply a discount code to a checkout session and return the new price",
+        "tags": [
+          "Storefront & Payments"
+        ],
+        "parameters": [
+          {
+            "name": "schoolId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "product",
+                        "community"
+                      ]
+                    },
+                    "resourceId": {
+                      "type": "string"
+                    },
+                    "productId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "communityId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "planId": {
+                      "type": "string"
+                    },
+                    "productTitle": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "productKind": {
+                      "type": "string",
+                      "enum": [
+                        "course",
+                        "download"
+                      ],
+                      "nullable": true
+                    },
+                    "communityName": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "planName": {
+                      "type": "string"
+                    },
+                    "planDescription": {
+                      "type": "string"
+                    },
+                    "planType": {
+                      "type": "string",
+                      "enum": [
+                        "free",
+                        "onetime",
+                        "emi",
+                        "subscription"
+                      ]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "amountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "subtotalAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "discountAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "laterAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "coupon": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "discountType": {
+                          "type": "string",
+                          "enum": [
+                            "percent",
+                            "fixed"
+                          ]
+                        },
+                        "percentOff": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "amountOffMinor": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "duration": {
+                          "type": "string",
+                          "enum": [
+                            "once",
+                            "repeating",
+                            "forever"
+                          ]
+                        },
+                        "durationPayments": {
+                          "type": "integer",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "discountType",
+                        "percentOff",
+                        "amountOffMinor",
+                        "duration",
+                        "durationPayments"
+                      ],
+                      "nullable": true
+                    },
+                    "billingInterval": {
+                      "type": "string",
+                      "enum": [
+                        "month",
+                        "year"
+                      ],
+                      "nullable": true
+                    },
+                    "installmentCount": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "completed",
+                        "expired"
+                      ]
+                    },
+                    "checkoutId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "checkoutStatus": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "paid",
+                        "failed",
+                        "cancelled",
+                        "refunded",
+                        "disputed"
+                      ],
+                      "nullable": true
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "resourceType",
+                    "resourceId",
+                    "productId",
+                    "communityId",
+                    "planId",
+                    "productTitle",
+                    "productKind",
+                    "communityName",
+                    "planName",
+                    "planDescription",
+                    "planType",
+                    "currency",
+                    "amountMinor",
+                    "subtotalAmountMinor",
+                    "discountAmountMinor",
+                    "laterAmountMinor",
+                    "coupon",
+                    "billingInterval",
+                    "installmentCount",
+                    "status",
+                    "checkoutId",
+                    "checkoutStatus",
+                    "expiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "applyCheckoutSessionCoupon",
+        "security": []
+      },
+      "delete": {
+        "summary": "Remove the discount code from a checkout session",
+        "tags": [
+          "Storefront & Payments"
+        ],
+        "parameters": [
+          {
+            "name": "schoolId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "resourceType": {
+                      "type": "string",
+                      "enum": [
+                        "product",
+                        "community"
+                      ]
+                    },
+                    "resourceId": {
+                      "type": "string"
+                    },
+                    "productId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "communityId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "planId": {
+                      "type": "string"
+                    },
+                    "productTitle": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "productKind": {
+                      "type": "string",
+                      "enum": [
+                        "course",
+                        "download"
+                      ],
+                      "nullable": true
+                    },
+                    "communityName": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "planName": {
+                      "type": "string"
+                    },
+                    "planDescription": {
+                      "type": "string"
+                    },
+                    "planType": {
+                      "type": "string",
+                      "enum": [
+                        "free",
+                        "onetime",
+                        "emi",
+                        "subscription"
+                      ]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "amountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "subtotalAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "discountAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "laterAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "coupon": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "discountType": {
+                          "type": "string",
+                          "enum": [
+                            "percent",
+                            "fixed"
+                          ]
+                        },
+                        "percentOff": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "amountOffMinor": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "duration": {
+                          "type": "string",
+                          "enum": [
+                            "once",
+                            "repeating",
+                            "forever"
+                          ]
+                        },
+                        "durationPayments": {
+                          "type": "integer",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "discountType",
+                        "percentOff",
+                        "amountOffMinor",
+                        "duration",
+                        "durationPayments"
+                      ],
+                      "nullable": true
+                    },
+                    "billingInterval": {
+                      "type": "string",
+                      "enum": [
+                        "month",
+                        "year"
+                      ],
+                      "nullable": true
+                    },
+                    "installmentCount": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "completed",
+                        "expired"
+                      ]
+                    },
+                    "checkoutId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "checkoutStatus": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "paid",
+                        "failed",
+                        "cancelled",
+                        "refunded",
+                        "disputed"
+                      ],
+                      "nullable": true
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "resourceType",
+                    "resourceId",
+                    "productId",
+                    "communityId",
+                    "planId",
+                    "productTitle",
+                    "productKind",
+                    "communityName",
+                    "planName",
+                    "planDescription",
+                    "planType",
+                    "currency",
+                    "amountMinor",
+                    "subtotalAmountMinor",
+                    "discountAmountMinor",
+                    "laterAmountMinor",
+                    "coupon",
+                    "billingInterval",
+                    "installmentCount",
+                    "status",
+                    "checkoutId",
+                    "checkoutStatus",
+                    "expiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "removeCheckoutSessionCoupon",
         "security": []
       }
     },
@@ -45709,6 +46732,1942 @@
           }
         },
         "operationId": "archivePlan",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      }
+    },
+    "/v1/coupons": {
+      "get": {
+        "summary": "List the school's discount codes with their redemptions and revenue",
+        "tags": [
+          "Storefront & Payments"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "discountType": {
+                            "type": "string",
+                            "enum": [
+                              "percent",
+                              "fixed"
+                            ]
+                          },
+                          "percentOff": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "amountOffMinor": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "currency": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "appliesTo": {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "selected"
+                            ]
+                          },
+                          "productIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "communityIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "planIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "endsAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "maxRedemptions": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "maxRedemptionsPerCustomer": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "duration": {
+                            "type": "string",
+                            "enum": [
+                              "once",
+                              "repeating",
+                              "forever"
+                            ]
+                          },
+                          "durationPayments": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "active",
+                              "disabled"
+                            ]
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "active",
+                              "scheduled",
+                              "expired",
+                              "used_up",
+                              "disabled"
+                            ]
+                          },
+                          "redemptions": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "revenueMinor": {
+                            "type": "integer"
+                          },
+                          "discountGivenMinor": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "code",
+                          "discountType",
+                          "percentOff",
+                          "amountOffMinor",
+                          "currency",
+                          "appliesTo",
+                          "productIds",
+                          "communityIds",
+                          "planIds",
+                          "startsAt",
+                          "endsAt",
+                          "maxRedemptions",
+                          "maxRedemptionsPerCustomer",
+                          "duration",
+                          "durationPayments",
+                          "status",
+                          "state",
+                          "redemptions",
+                          "revenueMinor",
+                          "discountGivenMinor",
+                          "createdAt",
+                          "updatedAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "listCoupons",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Create a discount code",
+        "tags": [
+          "Storefront & Payments"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 40,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "discountType": {
+                    "type": "string",
+                    "enum": [
+                      "percent",
+                      "fixed"
+                    ]
+                  },
+                  "percentOff": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "nullable": true
+                  },
+                  "amountOffMinor": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": 0,
+                    "nullable": true
+                  },
+                  "appliesTo": {
+                    "default": "all",
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "selected"
+                    ]
+                  },
+                  "productIds": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 200
+                  },
+                  "communityIds": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 200
+                  },
+                  "planIds": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 200
+                  },
+                  "startsAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true
+                  },
+                  "endsAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true
+                  },
+                  "maxRedemptions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000000,
+                    "nullable": true
+                  },
+                  "maxRedemptionsPerCustomer": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000,
+                    "nullable": true
+                  },
+                  "duration": {
+                    "default": "once",
+                    "type": "string",
+                    "enum": [
+                      "once",
+                      "repeating",
+                      "forever"
+                    ]
+                  },
+                  "durationPayments": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 120,
+                    "nullable": true
+                  },
+                  "status": {
+                    "default": "active",
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "disabled"
+                    ]
+                  }
+                },
+                "required": [
+                  "code",
+                  "discountType"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "201",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "discountType": {
+                      "type": "string",
+                      "enum": [
+                        "percent",
+                        "fixed"
+                      ]
+                    },
+                    "percentOff": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "amountOffMinor": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "currency": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "appliesTo": {
+                      "type": "string",
+                      "enum": [
+                        "all",
+                        "selected"
+                      ]
+                    },
+                    "productIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "communityIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "startsAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "endsAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "maxRedemptions": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "maxRedemptionsPerCustomer": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "duration": {
+                      "type": "string",
+                      "enum": [
+                        "once",
+                        "repeating",
+                        "forever"
+                      ]
+                    },
+                    "durationPayments": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "disabled"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "scheduled",
+                        "expired",
+                        "used_up",
+                        "disabled"
+                      ]
+                    },
+                    "redemptions": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "revenueMinor": {
+                      "type": "integer"
+                    },
+                    "discountGivenMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "code",
+                    "discountType",
+                    "percentOff",
+                    "amountOffMinor",
+                    "currency",
+                    "appliesTo",
+                    "productIds",
+                    "communityIds",
+                    "planIds",
+                    "startsAt",
+                    "endsAt",
+                    "maxRedemptions",
+                    "maxRedemptionsPerCustomer",
+                    "duration",
+                    "durationPayments",
+                    "status",
+                    "state",
+                    "redemptions",
+                    "revenueMinor",
+                    "discountGivenMinor",
+                    "createdAt",
+                    "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "createCoupon",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      }
+    },
+    "/v1/coupons/{couponId}": {
+      "get": {
+        "summary": "Get a discount code with its redemptions and revenue",
+        "tags": [
+          "Storefront & Payments"
+        ],
+        "parameters": [
+          {
+            "name": "couponId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "discountType": {
+                      "type": "string",
+                      "enum": [
+                        "percent",
+                        "fixed"
+                      ]
+                    },
+                    "percentOff": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "amountOffMinor": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "currency": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "appliesTo": {
+                      "type": "string",
+                      "enum": [
+                        "all",
+                        "selected"
+                      ]
+                    },
+                    "productIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "communityIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "startsAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "endsAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "maxRedemptions": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "maxRedemptionsPerCustomer": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "duration": {
+                      "type": "string",
+                      "enum": [
+                        "once",
+                        "repeating",
+                        "forever"
+                      ]
+                    },
+                    "durationPayments": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "disabled"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "scheduled",
+                        "expired",
+                        "used_up",
+                        "disabled"
+                      ]
+                    },
+                    "redemptions": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "revenueMinor": {
+                      "type": "integer"
+                    },
+                    "discountGivenMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "code",
+                    "discountType",
+                    "percentOff",
+                    "amountOffMinor",
+                    "currency",
+                    "appliesTo",
+                    "productIds",
+                    "communityIds",
+                    "planIds",
+                    "startsAt",
+                    "endsAt",
+                    "maxRedemptions",
+                    "maxRedemptionsPerCustomer",
+                    "duration",
+                    "durationPayments",
+                    "status",
+                    "state",
+                    "redemptions",
+                    "revenueMinor",
+                    "discountGivenMinor",
+                    "createdAt",
+                    "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getCoupon",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Change a discount code",
+        "tags": [
+          "Storefront & Payments"
+        ],
+        "parameters": [
+          {
+            "name": "couponId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 40,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "discountType": {
+                    "type": "string",
+                    "enum": [
+                      "percent",
+                      "fixed"
+                    ]
+                  },
+                  "percentOff": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "nullable": true
+                  },
+                  "amountOffMinor": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": 0,
+                    "nullable": true
+                  },
+                  "appliesTo": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "selected"
+                    ]
+                  },
+                  "productIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 200
+                  },
+                  "communityIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 200
+                  },
+                  "planIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 200
+                  },
+                  "startsAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true
+                  },
+                  "endsAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true
+                  },
+                  "maxRedemptions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000000,
+                    "nullable": true
+                  },
+                  "maxRedemptionsPerCustomer": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000,
+                    "nullable": true
+                  },
+                  "duration": {
+                    "type": "string",
+                    "enum": [
+                      "once",
+                      "repeating",
+                      "forever"
+                    ]
+                  },
+                  "durationPayments": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 120,
+                    "nullable": true
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "disabled"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "discountType": {
+                      "type": "string",
+                      "enum": [
+                        "percent",
+                        "fixed"
+                      ]
+                    },
+                    "percentOff": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "amountOffMinor": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "currency": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "appliesTo": {
+                      "type": "string",
+                      "enum": [
+                        "all",
+                        "selected"
+                      ]
+                    },
+                    "productIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "communityIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "planIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "startsAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "endsAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "maxRedemptions": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "maxRedemptionsPerCustomer": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "duration": {
+                      "type": "string",
+                      "enum": [
+                        "once",
+                        "repeating",
+                        "forever"
+                      ]
+                    },
+                    "durationPayments": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "disabled"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "scheduled",
+                        "expired",
+                        "used_up",
+                        "disabled"
+                      ]
+                    },
+                    "redemptions": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "revenueMinor": {
+                      "type": "integer"
+                    },
+                    "discountGivenMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "code",
+                    "discountType",
+                    "percentOff",
+                    "amountOffMinor",
+                    "currency",
+                    "appliesTo",
+                    "productIds",
+                    "communityIds",
+                    "planIds",
+                    "startsAt",
+                    "endsAt",
+                    "maxRedemptions",
+                    "maxRedemptionsPerCustomer",
+                    "duration",
+                    "durationPayments",
+                    "status",
+                    "state",
+                    "redemptions",
+                    "revenueMinor",
+                    "discountGivenMinor",
+                    "createdAt",
+                    "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "updateCoupon",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Delete a discount code",
+        "tags": [
+          "Storefront & Payments"
+        ],
+        "parameters": [
+          {
+            "name": "couponId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteCoupon",
         "security": [
           {
             "apiKey": []
@@ -66068,6 +69027,11 @@
                   "returnUrl": {
                     "type": "string",
                     "format": "uri"
+                  },
+                  "couponCode": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
                   }
                 },
                 "required": [
@@ -66123,108 +69087,15 @@
                       "type": "integer",
                       "minimum": 0
                     },
-                    "checkoutUrl": {
+                    "couponCode": {
                       "type": "string",
                       "nullable": true
                     },
-                    "checkoutData": {
-                      "type": "object",
-                      "properties": {
-                        "provider": {
-                          "type": "string",
-                          "enum": [
-                            "stripe",
-                            "razorpay"
-                          ]
-                        },
-                        "publicKey": {
-                          "type": "string"
-                        },
-                        "orderId": {
-                          "type": "string"
-                        },
-                        "subscriptionId": {
-                          "type": "string"
-                        },
-                        "customerEmail": {
-                          "type": "string"
-                        },
-                        "customerName": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "provider"
-                      ],
-                      "nullable": true
+                    "subtotalAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
                     },
-                    "createdAt": {
-                      "type": "string"
-                    },
-                    "updatedAt": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "schoolId",
-                    "productId",
-                    "planId",
-                    "provider",
-                    "status",
-                    "currency",
-                    "amountMinor",
-                    "checkoutUrl",
-                    "checkoutData",
-                    "createdAt",
-                    "updatedAt"
-                  ]
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "201",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "schoolId": {
-                      "type": "string"
-                    },
-                    "productId": {
-                      "type": "string"
-                    },
-                    "planId": {
-                      "type": "string"
-                    },
-                    "provider": {
-                      "type": "string",
-                      "enum": [
-                        "free",
-                        "stripe",
-                        "razorpay"
-                      ]
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "pending",
-                        "paid",
-                        "failed",
-                        "cancelled",
-                        "refunded",
-                        "disputed"
-                      ]
-                    },
-                    "currency": {
-                      "type": "string"
-                    },
-                    "amountMinor": {
+                    "discountAmountMinor": {
                       "type": "integer",
                       "minimum": 0
                     },
@@ -66279,6 +69150,129 @@
                     "status",
                     "currency",
                     "amountMinor",
+                    "couponCode",
+                    "subtotalAmountMinor",
+                    "discountAmountMinor",
+                    "checkoutUrl",
+                    "checkoutData",
+                    "createdAt",
+                    "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "201",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "schoolId": {
+                      "type": "string"
+                    },
+                    "productId": {
+                      "type": "string"
+                    },
+                    "planId": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "type": "string",
+                      "enum": [
+                        "free",
+                        "stripe",
+                        "razorpay"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "paid",
+                        "failed",
+                        "cancelled",
+                        "refunded",
+                        "disputed"
+                      ]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "amountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "couponCode": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "subtotalAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "discountAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "checkoutUrl": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "checkoutData": {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "stripe",
+                            "razorpay"
+                          ]
+                        },
+                        "publicKey": {
+                          "type": "string"
+                        },
+                        "orderId": {
+                          "type": "string"
+                        },
+                        "subscriptionId": {
+                          "type": "string"
+                        },
+                        "customerEmail": {
+                          "type": "string"
+                        },
+                        "customerName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "provider"
+                      ],
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "schoolId",
+                    "productId",
+                    "planId",
+                    "provider",
+                    "status",
+                    "currency",
+                    "amountMinor",
+                    "couponCode",
+                    "subtotalAmountMinor",
+                    "discountAmountMinor",
                     "checkoutUrl",
                     "checkoutData",
                     "createdAt",
@@ -66663,6 +69657,18 @@
                           "type": "integer",
                           "minimum": 0
                         },
+                        "couponCode": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subtotalAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "discountAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
                         "checkoutUrl": {
                           "type": "string",
                           "nullable": true
@@ -66714,6 +69720,9 @@
                         "status",
                         "currency",
                         "amountMinor",
+                        "couponCode",
+                        "subtotalAmountMinor",
+                        "discountAmountMinor",
                         "checkoutUrl",
                         "checkoutData",
                         "createdAt",
@@ -66758,6 +69767,18 @@
                           "type": "string"
                         },
                         "amountMinor": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "couponCode": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subtotalAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "discountAmountMinor": {
                           "type": "integer",
                           "minimum": 0
                         },
@@ -66812,6 +69833,9 @@
                         "status",
                         "currency",
                         "amountMinor",
+                        "couponCode",
+                        "subtotalAmountMinor",
+                        "discountAmountMinor",
                         "checkoutUrl",
                         "checkoutData",
                         "createdAt",
@@ -66870,6 +69894,18 @@
                           "type": "integer",
                           "minimum": 0
                         },
+                        "couponCode": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subtotalAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "discountAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
                         "checkoutUrl": {
                           "type": "string",
                           "nullable": true
@@ -66921,6 +69957,9 @@
                         "status",
                         "currency",
                         "amountMinor",
+                        "couponCode",
+                        "subtotalAmountMinor",
+                        "discountAmountMinor",
                         "checkoutUrl",
                         "checkoutData",
                         "createdAt",
@@ -66965,6 +70004,18 @@
                           "type": "string"
                         },
                         "amountMinor": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "couponCode": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subtotalAmountMinor": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "discountAmountMinor": {
                           "type": "integer",
                           "minimum": 0
                         },
@@ -67019,6 +70070,9 @@
                         "status",
                         "currency",
                         "amountMinor",
+                        "couponCode",
+                        "subtotalAmountMinor",
+                        "discountAmountMinor",
                         "checkoutUrl",
                         "checkoutData",
                         "createdAt",
@@ -67376,6 +70430,18 @@
                       "type": "integer",
                       "minimum": 0
                     },
+                    "couponCode": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "subtotalAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "discountAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
                     "checkoutUrl": {
                       "type": "string",
                       "nullable": true
@@ -67427,6 +70493,9 @@
                     "status",
                     "currency",
                     "amountMinor",
+                    "couponCode",
+                    "subtotalAmountMinor",
+                    "discountAmountMinor",
                     "checkoutUrl",
                     "checkoutData",
                     "createdAt",
@@ -68707,6 +71776,14 @@
                             "type": "integer",
                             "minimum": 0
                           },
+                          "couponCode": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "discountAmountMinor": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
                           "currency": {
                             "type": "string"
                           },
@@ -68736,6 +71813,8 @@
                           "planKind",
                           "amountMinor",
                           "refundedAmountMinor",
+                          "couponCode",
+                          "discountAmountMinor",
                           "currency",
                           "status",
                           "purchasedAt"
@@ -103257,7 +106336,7 @@
     },
     {
       "name": "Storefront & Payments",
-      "description": "Sales pages, storefront checkout, payment settings, and payment provider webhooks."
+      "description": "Sales pages, storefront checkout, discount codes, payment settings, and payment provider webhooks."
     },
     {
       "name": "Public Website",

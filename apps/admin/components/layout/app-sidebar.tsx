@@ -1,6 +1,8 @@
 "use client";
 
+import type { CourseLitPermission } from "@courselit/api-contract/team-permissions";
 import {
+  BadgeDollarSign,
   Box,
   Contact,
   Globe,
@@ -11,11 +13,10 @@ import {
   Settings,
   Target,
 } from "lucide-react";
-import type { CourseLitPermission } from "@courselit/api-contract/team-permissions";
 import { type NavItem, NavMain } from "@/components/layout/nav-main";
 import { type CurrentAccount, NavUser } from "@/components/layout/nav-user";
-import { OnboardingNavItem } from "@/components/onboarding/checklist/onboarding-nav-item";
 import { type School, TeamSwitcher } from "@/components/layout/team-switcher";
+import { OnboardingNavItem } from "@/components/onboarding/checklist/onboarding-nav-item";
 import {
   Sidebar,
   SidebarContent,
@@ -49,6 +50,18 @@ const CREATE_NAV: PermissionedNavItem[] = [
     label: "Contacts",
     icon: Contact,
     requiredPermission: "contacts:read",
+  },
+  {
+    href: "#",
+    label: "Sales",
+    icon: BadgeDollarSign,
+    items: [
+      {
+        href: "/sales/discount-codes",
+        label: "Discount codes",
+        requiredPermission: "commerce:read",
+      },
+    ],
   },
   {
     href: "#",
