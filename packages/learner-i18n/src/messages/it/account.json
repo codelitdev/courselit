@@ -59,6 +59,13 @@
     "switchLabel": "{channel}: {activity}",
     "loadError": "Impossibile caricare le impostazioni di notifica.",
     "saveError": "Impossibile salvare l’impostazione di notifica.",
+    "pushTitle": "Questo dispositivo",
+    "pushLabel": "Notifiche push su questo dispositivo",
+    "pushBody": "Le attività con App attivo compaiono anche come notifiche su questo dispositivo, anche quando il sito è chiuso.",
+    "pushUnsupported": "Questo browser non supporta le notifiche push.",
+    "pushIosInstall": "Su iPhone e iPad, aggiungi prima questo sito alla schermata Home, poi attiva le notifiche da lì.",
+    "pushBlocked": "Le notifiche sono bloccate per questo sito. Consentile nelle impostazioni del browser e riprova.",
+    "pushError": "Impossibile modificare le notifiche push.",
     "types": {
       "communityPostCreated": "Nuovo post in uno spazio",
       "communityPostLiked": "Mi piace a un post",

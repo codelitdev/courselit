@@ -88,5 +88,19 @@
     "previous": "Anterior",
     "next": "Siguiente",
     "page": "Página {page} de {total}"
+  },
+  "app": {
+    "installTitle": "Descarga la app de {school}",
+    "installBody": "Agrégala a tu pantalla de inicio para volver con un solo toque.",
+    "install": "Instalar app",
+    "iosInstall": "Toca el botón Compartir y luego “Agregar a inicio”.",
+    "notifyTitle": "Activa las notificaciones",
+    "notifyBody": "Recibe una notificación en este dispositivo cuando haya actividad nueva en tus espacios.",
+    "notifyEnable": "Activar",
+    "dismiss": "Ahora no",
+    "error": "No se pudieron activar las notificaciones.",
+    "offlineTitle": "Estás sin conexión",
+    "offlineBody": "Revisa tu conexión y vuelve a intentarlo.",
+    "offlineRetry": "Reintentar"
   }
 }

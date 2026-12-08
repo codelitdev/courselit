@@ -96,6 +96,10 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
     excluded:
       "Credentials owned by the school; the creator column is attribution only. Never exported, because of the key digests.",
   },
+  learner_push_subscriptions: {
+    excluded:
+      "A browser's push notification address and the keys notifications to it are encrypted with. Device credentials, never exported; removed with the account.",
+  },
   school_auth_tickets: { excluded: SECRET },
   school_login_codes: { excluded: SECRET },
   session: { excluded: SECRET },

@@ -88,5 +88,19 @@
     "previous": "Previous",
     "next": "Next",
     "page": "Page {page} of {total}"
+  },
+  "app": {
+    "installTitle": "Get the {school} app",
+    "installBody": "Add it to your home screen to jump back in with one tap.",
+    "install": "Install app",
+    "iosInstall": "Tap the Share button, then “Add to Home Screen”.",
+    "notifyTitle": "Turn on notifications",
+    "notifyBody": "Get a notification on this device when there is new activity in your spaces.",
+    "notifyEnable": "Turn on",
+    "dismiss": "Not now",
+    "error": "Unable to turn on notifications.",
+    "offlineTitle": "You're offline",
+    "offlineBody": "Check your connection, then try again.",
+    "offlineRetry": "Try again"
   }
 }

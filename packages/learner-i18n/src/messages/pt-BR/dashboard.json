@@ -88,5 +88,19 @@
     "previous": "Anterior",
     "next": "Próxima",
     "page": "Página {page} de {total}"
+  },
+  "app": {
+    "installTitle": "Baixe o app de {school}",
+    "installBody": "Adicione à sua tela de início para voltar com um toque.",
+    "install": "Instalar app",
+    "iosInstall": "Toque no botão Compartilhar e depois em “Adicionar à Tela de Início”.",
+    "notifyTitle": "Ative as notificações",
+    "notifyBody": "Receba uma notificação neste dispositivo quando houver novidades nos seus espaços.",
+    "notifyEnable": "Ativar",
+    "dismiss": "Agora não",
+    "error": "Não foi possível ativar as notificações.",
+    "offlineTitle": "Você está off-line",
+    "offlineBody": "Verifique sua conexão e tente de novo.",
+    "offlineRetry": "Tentar de novo"
   }
 }

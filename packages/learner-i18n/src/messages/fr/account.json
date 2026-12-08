@@ -59,6 +59,13 @@
     "switchLabel": "{channel} : {activity}",
     "loadError": "Impossible de charger les paramètres de notification.",
     "saveError": "Impossible d’enregistrer le paramètre de notification.",
+    "pushTitle": "Cet appareil",
+    "pushLabel": "Notifications push sur cet appareil",
+    "pushBody": "Les activités pour lesquelles App est activé s’affichent aussi en notification sur cet appareil, même quand le site est fermé.",
+    "pushUnsupported": "Ce navigateur ne prend pas en charge les notifications push.",
+    "pushIosInstall": "Sur iPhone et iPad, ajoutez d’abord ce site à votre écran d’accueil, puis activez les notifications depuis celui-ci.",
+    "pushBlocked": "Les notifications sont bloquées pour ce site. Autorisez-les dans les réglages de votre navigateur, puis réessayez.",
+    "pushError": "Impossible de modifier les notifications push.",
     "types": {
       "communityPostCreated": "Nouvelle publication dans un espace",
       "communityPostLiked": "J’aime sur une publication",

@@ -51,9 +51,11 @@ On the **Notifications** tab, a table lists activities with an **App** and an **
 
 **App** notifications appear under the bell icon in the dashboard header.
 
+Below the table, the **This device** card has a **Push notifications on this device** switch. With it on, the activities whose **App** switch is on also arrive as system notifications on that phone or computer. See [The school app and push notifications](/docs/learners/install-app).
+
 ## Signing out
 
-**Log out** in the sidebar menu ends the learner's session on that device.
+**Log out** in the sidebar menu ends the learner's session on that device and turns off push notifications there.
 
 ## What learners cannot change
 

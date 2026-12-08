@@ -2118,6 +2118,22 @@ export const updateNotificationPreferenceBodySchema = z.object({
   emailEnabled: z.boolean(),
 });
 
+/** Web Push for the storefront app. `publicKey` is the VAPID application server key. */
+export const learnerPushConfigSchema = z.object({
+  enabled: z.boolean(),
+  publicKey: z.string().nullable(),
+});
+export const learnerPushSubscriptionBodySchema = z.object({
+  endpoint: z.string().url().max(2048),
+  keys: z.object({
+    p256dh: z.string().min(1).max(256),
+    auth: z.string().min(1).max(128),
+  }),
+});
+export const removeLearnerPushSubscriptionBodySchema = z.object({
+  endpoint: z.string().max(2048),
+});
+
 export const communityReportContentSchema = z.object({
   id: z.string(),
   content: z.string(),
@@ -3942,6 +3958,39 @@ export const contract = c.router({
     body: z.object({}).default({}),
     responses: {
       200: z.object({ updated: z.boolean() }),
+      401: platformErrorSchema,
+    },
+  },
+  getLearnerPushConfig: {
+    method: "GET",
+    path: "/v1/learner/push-subscriptions/config",
+    summary: "Whether push notifications are available, and the key to subscribe with",
+    responses: {
+      200: learnerPushConfigSchema,
+      401: platformErrorSchema,
+    },
+  },
+  createLearnerPushSubscription: {
+    method: "POST",
+    path: "/v1/learner/push-subscriptions",
+    summary:
+      "Send the signed-in learner's notifications to this browser as push notifications",
+    body: learnerPushSubscriptionBodySchema,
+    responses: {
+      201: z.object({ subscribed: z.literal(true) }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  removeLearnerPushSubscription: {
+    method: "POST",
+    path: "/v1/learner/push-subscriptions/remove",
+    summary: "Stop push notifications to this browser",
+    body: removeLearnerPushSubscriptionBodySchema,
+    responses: {
+      200: z.object({ subscribed: z.literal(false) }),
+      400: platformErrorSchema,
       401: platformErrorSchema,
     },
   },
