@@ -292,8 +292,9 @@ export default function CoursePage() {
       completedLessonIds={completed}
     >
       <div className="grid gap-7">
-        <header className="flex items-start justify-between gap-4">
-          <div>
+        <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          {/* The title takes the row on a phone; the links wrap below it. */}
+          <div className="min-w-[min(100%,20rem)] flex-1">
             <LearnerText2 className="text-muted-foreground">
               {product?.kind === "download" ? t("overview.digitalDownload") : t("overview.course")}
             </LearnerText2>
@@ -304,14 +305,14 @@ export default function CoursePage() {
           </div>
           <Link
             href="/dashboard/products"
-            className="text-sm font-medium hover:underline text-primary"
+            className="shrink-0 text-sm font-medium hover:underline text-primary"
           >
             {t("backToDashboard")}
           </Link>
           {(previewToken || me) && product?.discussionSpaceId ? (
             <Link
               href={`/dashboard/s/${encodeURIComponent(product.discussionSpaceId)}`}
-              className="text-sm font-medium text-primary hover:underline"
+              className="shrink-0 text-sm font-medium text-primary hover:underline"
             >
               {t("overview.openDiscussions")}
             </Link>

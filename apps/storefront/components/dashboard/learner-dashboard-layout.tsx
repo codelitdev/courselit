@@ -5,6 +5,7 @@ import { useTranslations } from "use-intl";
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import { useLearnerSession } from "@/components/communities/learner-community";
 import { LearnerShell } from "@/components/layout/learner-shell";
+import { LearnerAppPrompt } from "@/components/pwa/learner-app-prompt";
 
 export function LearnerDashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -57,6 +58,7 @@ function LearnerDashboardContent({
     >
       <main className="grid gap-7">
         {checking ? <CourseLitLoading label={t("layout.loading")} /> : null}
+        {!checking && learner && isHome ? <LearnerAppPrompt /> : null}
         {!checking && learner ? children : null}
       </main>
     </LearnerShell>

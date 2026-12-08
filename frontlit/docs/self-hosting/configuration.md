@@ -75,6 +75,8 @@ In the email service, give the organization a default email provider and turn on
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Turn on Cloudflare Turnstile on sign-in and public forms. Set both. |
 | `UNSPLASH_ACCESS_KEY` | Turn on the Unsplash image search in the media picker |
 | `GIPHY_API_KEY` | Turn on GIF search in community posts |
+| `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY` | Turn on [push notifications](/docs/learners/install-app#push-notifications) for learners. Generate the pair once with `bunx web-push generate-vapid-keys` and keep it: a new pair breaks every existing push subscription, and learners must turn push on again. |
+| `WEB_PUSH_VAPID_SUBJECT` | A `mailto:` address or `https:` URL that push services can use to contact you about your server's pushes. Defaults to `mailto:support@courselit.app`; set your own. |
 
 ### Limits and logging
 

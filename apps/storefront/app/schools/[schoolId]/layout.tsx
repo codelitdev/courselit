@@ -17,7 +17,9 @@ import { LearnerTooltipProvider } from "../../../components/themed-page-builder"
 import { cookieConsentActive } from "../../../lib/cookie-consent";
 import { getPageBySlug, getSettings } from "../../../lib/courselit-public";
 import { getSchoolLocale } from "../../../lib/i18n";
+import { appleTouchIconPath, pwaColors, pwaShortName } from "../../../lib/pwa";
 import { siteLogoAlt, siteLogoUrl, siteTitle } from "../../../lib/site-branding";
+import { ServiceWorkerRegistrar } from "../../../components/pwa/service-worker-registrar";
 
 // This is the storefront's root layout, so `<html lang>` is the school's
 // language. Bundled (Google Fonts, Latin subset) so builds never fetch fonts
@@ -74,11 +76,28 @@ export async function generateMetadata({
     icons: {
       icon: logoUrl,
       shortcut: logoUrl,
-      apple: logoUrl,
+      apple: appleTouchIconPath(settings),
+    },
+    // The school's installable app (lib/pwa.ts).
+    manifest: "/manifest.webmanifest",
+    appleWebApp: {
+      capable: true,
+      title: pwaShortName(title),
+      statusBarStyle: "default",
     },
     // Pages that set their own openGraph add the locale too (metadataForPublicPage).
     openGraph: { locale: ogLocaleFor(settings?.locale) },
   };
+}
+
+export async function generateViewport({
+  params,
+}: {
+  params: Promise<{ schoolId: string }>;
+}) {
+  const { schoolId } = await params;
+  const settings = await getSettings(schoolId);
+  return { themeColor: pwaColors(settings).background };
 }
 
 function StorefrontProviders({
@@ -182,6 +201,7 @@ export default async function SchoolLayout({
             </Suspense>
           </LearnerIntlProvider>
         </SchoolProvider>
+        <ServiceWorkerRegistrar />
       </body>
     </html>
   );

@@ -17,7 +17,11 @@ import {
 } from "@/lib/courselit-public";
 import { getStorefrontTranslator } from "@/lib/i18n";
 import { metadataForPublicPage } from "@/lib/public-page-metadata";
-import { siteLogoUrl as siteLogoUrlFor, siteTitle as siteTitleFor } from "@/lib/site-branding";
+import { appleTouchIconPath } from "@/lib/pwa";
+import {
+  siteLogoUrl as siteLogoUrlFor,
+  siteTitle as siteTitleFor,
+} from "@/lib/site-branding";
 import { homeJsonLd, productJsonLd } from "@/lib/structured-data";
 
 interface Props {
@@ -57,7 +61,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       icons: {
         icon: siteLogoUrl,
         shortcut: siteLogoUrl,
-        apple: siteLogoUrl,
+        apple: appleTouchIconPath(settings),
       },
     };
   }
@@ -96,7 +100,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       icons: {
         icon: siteLogoUrl,
         shortcut: siteLogoUrl,
-        apple: siteLogoUrl,
+        apple: appleTouchIconPath(settings),
       },
     };
   }
@@ -127,7 +131,6 @@ export default async function PublicSiteCatchAllPage({ params }: Props) {
       </>
     );
   }
-
 
   const product = await getPublicProductDetail(schoolId, pageSlug);
   if (product) {

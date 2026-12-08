@@ -73,6 +73,8 @@ import {
   newsletterSubscribeBodySchema,
   notificationListQuerySchema,
   notificationPreferenceTypeSchema,
+  learnerPushSubscriptionBodySchema,
+  removeLearnerPushSubscriptionBodySchema,
   orderSpacesBodySchema,
   processScormPackageBodySchema,
   productAnalyticsRangeSchema,
@@ -355,6 +357,11 @@ import {
   markLearnerNotificationRead,
   updateLearnerNotificationPreference,
 } from "./notifications.js";
+import {
+  deleteLearnerPushSubscription,
+  getLearnerPushConfig,
+  saveLearnerPushSubscription,
+} from "./learner-push.js";
 import { createOpenApiDocument } from "./openapi.js";
 import { COURSELIT_PERMISSIONS, type CourseLitPermission } from "./permissions.js";
 import { createPreviewGrant, readPreviewProduct } from "./preview.js";
@@ -691,8 +698,9 @@ export async function dispatch(
         : errorResponse(createPlatformError("not_found"));
     }
 
-    const paymentWebhookMatch =
-      /^\/v1\/storefront\/webhooks\/(stripe|razorpay)$/.exec(path);
+    const paymentWebhookMatch = /^\/v1\/storefront\/webhooks\/(stripe|razorpay)$/.exec(
+      path,
+    );
     if (request.method === "POST" && paymentWebhookMatch) {
       if (!request.rawBody) {
         return errorResponse(
@@ -1773,6 +1781,54 @@ export async function dispatch(
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
+      }
+      if (
+        request.method === "GET" &&
+        path === "/v1/learner/push-subscriptions/config"
+      ) {
+        return { status: 200, body: getLearnerPushConfig() };
+      }
+      if (request.method === "POST" && path === "/v1/learner/push-subscriptions") {
+        const parsed = learnerPushSubscriptionBodySchema.safeParse(request.body ?? {});
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const userAgent = request.headers["user-agent"];
+        const result = await saveLearnerPushSubscription(
+          deps.db,
+          {
+            schoolId: learnerAuth.value.school.id,
+            learnerId: learnerAuth.value.learner.id,
+          },
+          {
+            ...parsed.data,
+            userAgent: typeof userAgent === "string" ? userAgent : null,
+          },
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 201, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (
+        request.method === "POST" &&
+        path === "/v1/learner/push-subscriptions/remove"
+      ) {
+        const parsed = removeLearnerPushSubscriptionBodySchema.safeParse(
+          request.body ?? {},
+        );
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await deleteLearnerPushSubscription(
+          deps.db,
+          {
+            schoolId: learnerAuth.value.school.id,
+            learnerId: learnerAuth.value.learner.id,
+          },
+          parsed.data.endpoint,
+        );
+        return { status: 200, body: result };
       }
       if (request.method === "POST" && path === "/v1/learner/notifications/read-all") {
         const result = await markAllLearnerNotificationsRead(

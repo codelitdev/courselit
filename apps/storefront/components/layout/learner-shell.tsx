@@ -114,7 +114,7 @@ export function LearnerShell({
             ) : null}
           </div>
         </header>
-        <div className="flex-1 p-6 overflow-auto">{children}</div>
+        <div className="learner-shell-content flex-1 overflow-auto">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );

@@ -59,6 +59,13 @@
     "switchLabel": "{channel}: {activity}",
     "loadError": "Não foi possível carregar as configurações de notificação.",
     "saveError": "Não foi possível salvar a configuração de notificação.",
+    "pushTitle": "Este dispositivo",
+    "pushLabel": "Notificações push neste dispositivo",
+    "pushBody": "Atividades com App ativado também aparecem como notificações neste dispositivo, mesmo com o site fechado.",
+    "pushUnsupported": "Este navegador não é compatível com notificações push.",
+    "pushIosInstall": "No iPhone e no iPad, adicione este site à Tela de Início primeiro e depois ative as notificações por lá.",
+    "pushBlocked": "As notificações estão bloqueadas para este site. Permita-as nas configurações do navegador e tente de novo.",
+    "pushError": "Não foi possível alterar as notificações push.",
     "types": {
       "communityPostCreated": "Nova publicação em um espaço",
       "communityPostLiked": "Curtida em uma publicação",

@@ -86,3 +86,37 @@ export const staffNotificationPreferences = pgTable(
     ),
   }),
 );
+
+/**
+ * A learner's Web Push subscription: one per browser or installed app. The
+ * endpoint is the push service URL the browser handed out; p256dh and auth
+ * are the keys notifications are encrypted with.
+ */
+export const learnerPushSubscriptions = pgTable(
+  "learner_push_subscriptions",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    schoolAccountId: uuid("school_account_id")
+      .notNull()
+      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    endpoint: uniqueIndex("learner_push_subscriptions_endpoint_uidx").on(
+      table.schoolId,
+      table.endpoint,
+    ),
+    account: index("learner_push_subscriptions_account_idx").on(
+      table.schoolId,
+      table.schoolAccountId,
+    ),
+  }),
+);

@@ -12,6 +12,7 @@ import {
   useLearnerSession,
 } from "@/components/communities/learner-community";
 import { LearnerShell } from "@/components/layout/learner-shell";
+import { PushDeviceCard } from "@/components/pwa/push-device-card";
 import {
   LearnerHeader1,
   LearnerHeader2,
@@ -69,9 +70,7 @@ export function LearnerNotifications() {
       })
       .catch((caught) => {
         if (active) {
-          setError(
-            errorText(caught, t("notifications.loadError")),
-          );
+          setError(errorText(caught, t("notifications.loadError")));
         }
       })
       .finally(() => {
@@ -127,9 +126,7 @@ export function LearnerNotifications() {
           preference.type === type ? previousPreference : preference,
         ),
       );
-      setError(
-        errorText(caught, t("notifications.saveError")),
-      );
+      setError(errorText(caught, t("notifications.saveError")));
     } finally {
       setUpdatingPreferenceTypes((current) => current.filter((item) => item !== type));
     }
@@ -169,72 +166,74 @@ export function LearnerNotifications() {
             {preferencesLoading ? (
               <CourseLitLoading label={t("notifications.loadingPreferences")} />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[520px]">
-                  <thead>
-                    <tr className="border-b border-border">
-                      <th className="pb-3 pr-4 text-left">
-                        <LearnerText2 className="font-medium">
-                          {t("notifications.activity")}
+              /* Three columns from small screens up; on a phone each activity
+               * stacks above its switches, which show their channel names.
+               * Each switch's label names its activity and channel, so the
+               * column headings are only visual. */
+              <div>
+                <div
+                  aria-hidden
+                  className="notification-preferences-head border-b border-border pb-3"
+                >
+                  <LearnerText2 className="font-medium">
+                    {t("notifications.activity")}
+                  </LearnerText2>
+                  {preferenceChannels.map((channel) => (
+                    <LearnerText2 className="text-center font-medium" key={channel.key}>
+                      {t(`notifications.${channel.label}`)}
+                    </LearnerText2>
+                  ))}
+                </div>
+                <ul>
+                  {preferences.map((preference) => {
+                    const isUpdating = updatingPreferenceTypes.includes(
+                      preference.type,
+                    );
+                    return (
+                      <li
+                        className="notification-preferences-row border-b border-border py-3 last:border-b-0"
+                        key={preference.type}
+                      >
+                        <LearnerText2 className="notification-preferences-activity">
+                          {preferenceTitle(preference.type)}
                         </LearnerText2>
-                      </th>
-                      {preferenceChannels.map((channel) => (
-                        <th className="w-24 pb-3 text-center" key={channel.key}>
-                          <LearnerText2 className="font-medium">
-                            {t(`notifications.${channel.label}`)}
-                          </LearnerText2>
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {preferences.map((preference) => {
-                      const isUpdating = updatingPreferenceTypes.includes(
-                        preference.type,
-                      );
-                      return (
-                        <tr
-                          className="border-b border-border last:border-b-0"
-                          key={preference.type}
-                        >
-                          <td className="py-3 pr-4">
-                            <LearnerText2>
-                              {preferenceTitle(preference.type)}
-                            </LearnerText2>
-                          </td>
-                          {preferenceChannels.map((channel) => (
-                            <td
-                              className="w-24 py-3"
-                              key={`${preference.type}-${channel.key}`}
+                        {preferenceChannels.map((channel) => (
+                          <div
+                            className="notification-preferences-cell"
+                            key={`${preference.type}-${channel.key}`}
+                          >
+                            <LearnerSwitch
+                              aria-label={t("notifications.switchLabel", {
+                                channel: t(`notifications.${channel.label}`),
+                                activity: preferenceTitle(preference.type),
+                              })}
+                              checked={preference[channel.key]}
+                              disabled={isUpdating}
+                              onCheckedChange={(value) =>
+                                void updatePreference(
+                                  preference.type,
+                                  channel.key,
+                                  value,
+                                )
+                              }
+                            />
+                            <LearnerText2
+                              aria-hidden
+                              className="notification-preferences-channel"
                             >
-                              <div className="flex justify-center">
-                                <LearnerSwitch
-                                  aria-label={t("notifications.switchLabel", {
-                                    channel: t(`notifications.${channel.label}`),
-                                    activity: preferenceTitle(preference.type),
-                                  })}
-                                  checked={preference[channel.key]}
-                                  disabled={isUpdating}
-                                  onCheckedChange={(value) =>
-                                    void updatePreference(
-                                      preference.type,
-                                      channel.key,
-                                      value,
-                                    )
-                                  }
-                                />
-                              </div>
-                            </td>
-                          ))}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                              {t(`notifications.${channel.label}`)}
+                            </LearnerText2>
+                          </div>
+                        ))}
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             )}
           </PageCardContent>
         </PageCard>
+        <PushDeviceCard />
       </main>
     </LearnerShell>
   );
