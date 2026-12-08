@@ -1,6 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import type { CourseLitPlan } from "../shared/types";
-import { buyOptionCopy, buyOptions } from "./plan-copy";
+import {
+  buyOptionCopy,
+  buyOptions,
+  leadMagnetConsentNotice,
+  leadMagnetConsentWording,
+} from "./plan-copy";
 
 const plan = (overrides: Partial<CourseLitPlan>): CourseLitPlan => ({
   id: "pln_1",
@@ -24,14 +29,19 @@ describe("product buy options", () => {
     const products = [plan({ id: "a" }), plan({ id: "b", isDefault: true })];
     expect(buyOptions(products, []).initial?.plan.id).toBe("b");
     expect(buyOptions([plan({ id: "a" })], []).initial?.plan.id).toBe("a");
-    expect(buyOptions([], [plan({ id: "c", isDefault: true })]).initial?.plan.id).toBe("c");
+    expect(buyOptions([], [plan({ id: "c", isDefault: true })]).initial?.plan.id).toBe(
+      "c",
+    );
     expect(buyOptions([], []).initial).toBeUndefined();
   });
 });
 
 describe("product plan wording", () => {
-  const copy = (p: CourseLitPlan, source: "product" | "community" = "product", leadMagnet = false) =>
-    buyOptionCopy({ plan: p, source }, { leadMagnet });
+  const copy = (
+    p: CourseLitPlan,
+    source: "product" | "community" = "product",
+    leadMagnet = false,
+  ) => buyOptionCopy({ plan: p, source }, { leadMagnet });
 
   it("uses main's button captions", () => {
     expect(copy(plan({})).cta).toBe("Get for free");
@@ -47,8 +57,10 @@ describe("product plan wording", () => {
       "Comes with the community and every product",
     );
     expect(
-      copy(plan({ includesAllProducts: true, description: "Our best plan" }), "community")
-        .detail,
+      copy(
+        plan({ includesAllProducts: true, description: "Our best plan" }),
+        "community",
+      ).detail,
     ).toBe("Our best plan");
   });
 
@@ -65,7 +77,9 @@ describe("product plan wording", () => {
       unit: "/ month",
       finePrint: "$4 a month until you cancel · Secure checkout",
     });
-    expect(copy(plan({ type: "emi", amountMinor: 2550, installmentCount: 3 }))).toMatchObject({
+    expect(
+      copy(plan({ type: "emi", amountMinor: 2550, installmentCount: 3 })),
+    ).toMatchObject({
       price: "$25.50",
       unit: "× 3",
       finePrint: "3 monthly payments of $25.50 · Secure checkout",
@@ -78,5 +92,43 @@ describe("product plan wording", () => {
     );
     expect(copy(plan({})).detail).toBe("Full access, no card needed");
     expect(copy(plan({}), "product", true).detail).toBe("We email it to you");
+  });
+});
+
+describe("lead magnet consent", () => {
+  const free = plan({});
+
+  it("tells the visitor that claiming it subscribes them, naming the school", () => {
+    const copy = buyOptionCopy(
+      { plan: free, source: "product" },
+      { leadMagnet: true, schoolName: "  Acme Academy " },
+    );
+    expect(copy.finePrint).toBe(
+      "We'll email it to you, along with occasional updates from Acme Academy. Unsubscribe any time.",
+    );
+  });
+
+  it("still says so when the school has no name", () => {
+    expect(leadMagnetConsentNotice("  ")).toBe(
+      "We'll email it to you, along with occasional updates from us. Unsubscribe any time.",
+    );
+    expect(leadMagnetConsentNotice(null)).toBe(leadMagnetConsentNotice(undefined));
+  });
+
+  it("keeps the plain free-plan small print when it isn't a lead magnet", () => {
+    expect(
+      buyOptionCopy(
+        { plan: free, source: "product" },
+        { leadMagnet: false, schoolName: "Acme" },
+      ).finePrint,
+    ).toBe("No card needed");
+  });
+
+  it("stores the offer title with the notice the visitor saw", () => {
+    const notice = leadMagnetConsentNotice("Acme");
+    expect(leadMagnetConsentWording(" Free checklist ", notice)).toBe(
+      `Free checklist — ${notice}`,
+    );
+    expect(leadMagnetConsentWording("", notice)).toBe(notice);
   });
 });

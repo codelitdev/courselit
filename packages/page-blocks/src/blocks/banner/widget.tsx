@@ -36,7 +36,12 @@ import { useBlocksText } from "../../i18n";
 import { imageAspectRatioClass } from "../_shared/image-aspect-ratio";
 import { textSide } from "../_shared/text-side";
 import { PRODUCT_IMAGE_ASPECT_RATIO } from "./constants";
-import { type BuyOption, buyOptionCopy, buyOptions } from "./plan-copy";
+import {
+  type BuyOption,
+  buyOptionCopy,
+  buyOptions,
+  leadMagnetConsentWording,
+} from "./plan-copy";
 
 function resourceForBanner(
   data: NonNullable<ReturnType<typeof salesData>>,
@@ -109,7 +114,10 @@ export default function BannerWidget({
   );
   const selected =
     options.find((option) => optionKey(option) === selectedKey) ?? initial;
-  const selectedCopy = selected ? buyOptionCopy(selected, { leadMagnet }, text) : null;
+  const schoolName = typeof pageData.siteTitle === "string" ? pageData.siteTitle : null;
+  const selectedCopy = selected
+    ? buyOptionCopy(selected, { leadMagnet, schoolName }, text)
+    : null;
   const claimsByEmail =
     leadMagnet && selected?.source === "product" && selected.plan.type === "free";
   // Like main, the block's button caption replaces the default checkout label.
@@ -133,11 +141,11 @@ export default function BannerWidget({
         body: JSON.stringify({
           productId: resource?.id,
           email: email.trim(),
-          // What the visitor agreed to by claiming it, kept with their consent record.
-          consentWording: [title, buttonCaption || selectedCopy?.cta]
-            .map((part) => part?.trim())
-            .filter(Boolean)
-            .join(" — "),
+          // The notice they saw under the button, kept with their consent record.
+          consentWording: leadMagnetConsentWording(
+            title,
+            selectedCopy?.finePrint ?? "",
+          ),
         }),
       });
       if (!response.ok) {
@@ -291,7 +299,7 @@ export default function BannerWidget({
             >
               {options.map((option) => {
                 const key = optionKey(option);
-                const copy = buyOptionCopy(option, { leadMagnet }, text);
+                const copy = buyOptionCopy(option, { leadMagnet, schoolName }, text);
                 const inputId = `product-plan-${option.source}-${option.plan.id}`;
                 const on = key === optionKey(selected);
                 return (
