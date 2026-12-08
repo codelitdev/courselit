@@ -2858,16 +2858,26 @@ export const certificateSchema = z.object({
   issuedAt: z.string(),
   revokedAt: z.string().nullable(),
 });
-export const certificateVerificationSchema = certificateSchema.extend({
-  schoolName: z.string(),
-  title: z.string(),
-  subtitle: z.string(),
-  description: z.string(),
-  signatureName: z.string(),
-  signatureDesignation: z.string().nullable(),
-  signatureImageUrl: z.string().url().nullable(),
-  logoUrl: z.string().url().nullable(),
-});
+/** Public verification view: only what a verifier needs. Internal IDs of the
+ * school, product and learner stay out because anyone with the link can read it. */
+export const certificateVerificationSchema = certificateSchema
+  .pick({
+    id: true,
+    verificationId: true,
+    learnerName: true,
+    productTitle: true,
+    issuedAt: true,
+  })
+  .extend({
+    schoolName: z.string(),
+    title: z.string(),
+    subtitle: z.string(),
+    description: z.string(),
+    signatureName: z.string(),
+    signatureDesignation: z.string().nullable(),
+    signatureImageUrl: z.string().url().nullable(),
+    logoUrl: z.string().url().nullable(),
+  });
 
 /** Every public route names its school in the path; the API never selects a
  * school from the request host. */
