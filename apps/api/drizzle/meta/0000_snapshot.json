@@ -4405,37 +4405,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "coupon_id": {
-          "name": "coupon_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "coupon_code": {
-          "name": "coupon_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "subtotal_amount_minor": {
-          "name": "subtotal_amount_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "discount_amount_minor": {
-          "name": "discount_amount_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "discounted_payments": {
-          "name": "discounted_payments",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4546,19 +4515,6 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
-        },
-        "community_checkout_attempts_coupon_id_coupons_id_fk": {
-          "name": "community_checkout_attempts_coupon_id_coupons_id_fk",
-          "tableFrom": "community_checkout_attempts",
-          "tableTo": "coupons",
-          "columnsFrom": [
-            "coupon_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4632,19 +4588,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
-        },
-        "coupon_code": {
-          "name": "coupon_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "discount_amount_minor": {
-          "name": "discount_amount_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "issued_at": {
           "name": "issued_at",
@@ -4794,19 +4737,6 @@
         },
         "refunded_amount_minor": {
           "name": "refunded_amount_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "coupon_code": {
-          "name": "coupon_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "discount_amount_minor": {
-          "name": "discount_amount_minor",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -5221,387 +5151,6 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.coupon_redemptions": {
-      "name": "coupon_redemptions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "school_id": {
-          "name": "school_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "coupon_id": {
-          "name": "coupon_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "school_account_id": {
-          "name": "school_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "entity_type": {
-          "name": "entity_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "checkout_public_id": {
-          "name": "checkout_public_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "currency": {
-          "name": "currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount_minor": {
-          "name": "amount_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "discount_amount_minor": {
-          "name": "discount_amount_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "coupon_redemptions_coupon_idx": {
-          "name": "coupon_redemptions_coupon_idx",
-          "columns": [
-            {
-              "expression": "coupon_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "school_account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "coupon_redemptions_school_id_schools_id_fk": {
-          "name": "coupon_redemptions_school_id_schools_id_fk",
-          "tableFrom": "coupon_redemptions",
-          "tableTo": "schools",
-          "columnsFrom": [
-            "school_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "coupon_redemptions_coupon_id_coupons_id_fk": {
-          "name": "coupon_redemptions_coupon_id_coupons_id_fk",
-          "tableFrom": "coupon_redemptions",
-          "tableTo": "coupons",
-          "columnsFrom": [
-            "coupon_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "coupon_redemptions_school_account_id_school_accounts_id_fk": {
-          "name": "coupon_redemptions_school_account_id_school_accounts_id_fk",
-          "tableFrom": "coupon_redemptions",
-          "tableTo": "school_accounts",
-          "columnsFrom": [
-            "school_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "coupon_redemptions_checkout_public_id_unique": {
-          "name": "coupon_redemptions_checkout_public_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "checkout_public_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "coupon_redemptions_entity_type_check": {
-          "name": "coupon_redemptions_entity_type_check",
-          "value": "\"coupon_redemptions\".\"entity_type\" IN ('product', 'community')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.coupons": {
-      "name": "coupons",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "public_id": {
-          "name": "public_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "school_id": {
-          "name": "school_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "discount_type": {
-          "name": "discount_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "percent_off": {
-          "name": "percent_off",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "amount_off_minor": {
-          "name": "amount_off_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "currency": {
-          "name": "currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "applies_to": {
-          "name": "applies_to",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'all'"
-        },
-        "product_ids": {
-          "name": "product_ids",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "community_ids": {
-          "name": "community_ids",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "plan_ids": {
-          "name": "plan_ids",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "starts_at": {
-          "name": "starts_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ends_at": {
-          "name": "ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "max_redemptions": {
-          "name": "max_redemptions",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "max_redemptions_per_customer": {
-          "name": "max_redemptions_per_customer",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "duration": {
-          "name": "duration",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'once'"
-        },
-        "duration_payments": {
-          "name": "duration_payments",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'active'"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "coupons_school_code_uidx": {
-          "name": "coupons_school_code_uidx",
-          "columns": [
-            {
-              "expression": "school_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "code",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "coupons_school_id_schools_id_fk": {
-          "name": "coupons_school_id_schools_id_fk",
-          "tableFrom": "coupons",
-          "tableTo": "schools",
-          "columnsFrom": [
-            "school_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "coupons_created_by_user_id_fk": {
-          "name": "coupons_created_by_user_id_fk",
-          "tableFrom": "coupons",
-          "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "coupons_public_id_unique": {
-          "name": "coupons_public_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "public_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "coupons_discount_type_check": {
-          "name": "coupons_discount_type_check",
-          "value": "(\"coupons\".\"discount_type\" = 'percent' AND \"coupons\".\"percent_off\" BETWEEN 1 AND 100 AND \"coupons\".\"amount_off_minor\" IS NULL)\n        OR (\"coupons\".\"discount_type\" = 'fixed' AND \"coupons\".\"amount_off_minor\" > 0 AND \"coupons\".\"currency\" IS NOT NULL AND \"coupons\".\"percent_off\" IS NULL)"
-        },
-        "coupons_applies_to_check": {
-          "name": "coupons_applies_to_check",
-          "value": "\"coupons\".\"applies_to\" IN ('all', 'selected')"
-        },
-        "coupons_duration_check": {
-          "name": "coupons_duration_check",
-          "value": "(\"coupons\".\"duration\" IN ('once', 'forever') AND \"coupons\".\"duration_payments\" IS NULL)\n        OR (\"coupons\".\"duration\" = 'repeating' AND \"coupons\".\"duration_payments\" >= 2)"
-        },
-        "coupons_status_check": {
-          "name": "coupons_status_check",
-          "value": "\"coupons\".\"status\" IN ('active', 'disabled')"
-        },
-        "coupons_limits_check": {
-          "name": "coupons_limits_check",
-          "value": "(\"coupons\".\"max_redemptions\" IS NULL OR \"coupons\".\"max_redemptions\" > 0)\n        AND (\"coupons\".\"max_redemptions_per_customer\" IS NULL OR \"coupons\".\"max_redemptions_per_customer\" > 0)"
-        },
-        "coupons_window_check": {
-          "name": "coupons_window_check",
-          "value": "\"coupons\".\"starts_at\" IS NULL OR \"coupons\".\"ends_at\" IS NULL OR \"coupons\".\"ends_at\" > \"coupons\".\"starts_at\""
-        }
-      },
       "isRLSEnabled": false
     },
     "public.integration_outbox_jobs": {
@@ -10947,37 +10496,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "coupon_id": {
-          "name": "coupon_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "coupon_code": {
-          "name": "coupon_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "subtotal_amount_minor": {
-          "name": "subtotal_amount_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "discount_amount_minor": {
-          "name": "discount_amount_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "discounted_payments": {
-          "name": "discounted_payments",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -11088,19 +10606,6 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
-        },
-        "storefront_checkout_attempts_coupon_id_coupons_id_fk": {
-          "name": "storefront_checkout_attempts_coupon_id_coupons_id_fk",
-          "tableFrom": "storefront_checkout_attempts",
-          "tableTo": "coupons",
-          "columnsFrom": [
-            "coupon_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -11177,12 +10682,6 @@
         },
         "community_checkout_id": {
           "name": "community_checkout_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "coupon_id": {
-          "name": "coupon_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -11314,19 +10813,6 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
-        },
-        "storefront_checkout_sessions_coupon_id_coupons_id_fk": {
-          "name": "storefront_checkout_sessions_coupon_id_coupons_id_fk",
-          "tableFrom": "storefront_checkout_sessions",
-          "tableTo": "coupons",
-          "columnsFrom": [
-            "coupon_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -11405,19 +10891,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
-        },
-        "coupon_code": {
-          "name": "coupon_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "discount_amount_minor": {
-          "name": "discount_amount_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "pdf_url": {
           "name": "pdf_url",
@@ -11583,19 +11056,6 @@
         },
         "refunded_amount_minor": {
           "name": "refunded_amount_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "coupon_code": {
-          "name": "coupon_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "discount_amount_minor": {
-          "name": "discount_amount_minor",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

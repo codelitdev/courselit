@@ -15,6 +15,13 @@
       "when": 1796642546667,
       "tag": "0001_learner_push_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796703231220,
+      "tag": "0002_discount_codes",
+      "breakpoints": true
     }
   ]
 }
