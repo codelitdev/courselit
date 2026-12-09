@@ -83,6 +83,12 @@ export const storefrontPlans = pgTable(
     installmentCount: integer("installment_count"),
     status: text("status").$type<"active" | "archived">().notNull().default("active"),
     isDefault: boolean("is_default").notNull().default(false),
+    /**
+     * Community plans only: the creator badged this plan "Recommended" on the
+     * join page. Unlike `isDefault` (the plan shown first, set automatically
+     * on the first plan), it is only ever set by the creator.
+     */
+    recommended: boolean("recommended").notNull().default(false),
     createdBy: text("created_by")
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),

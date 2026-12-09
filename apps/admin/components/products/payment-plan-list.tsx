@@ -218,6 +218,11 @@ export function PaymentPlanList({
                         Shown first
                       </span>
                     ) : null}
+                    {plan.recommended ? (
+                      <span className="rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--primary-ink)]">
+                        Recommended
+                      </span>
+                    ) : null}
                     {includedProductsSummary(plan) ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
                         <Package className="size-3" /> {includedProductsSummary(plan)}

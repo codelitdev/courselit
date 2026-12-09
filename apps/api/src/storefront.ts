@@ -644,6 +644,7 @@ export async function createPlan(
         providerProductId: input.providerProductId?.trim() || null,
         status: "active" as const,
         isDefault: defaults.length === 0,
+        recommended: false,
         createdBy: ctx.principalId,
         createdAt: now,
         updatedAt: now,

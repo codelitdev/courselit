@@ -1,0 +1,1 @@
+ALTER TABLE "storefront_plans" ADD COLUMN "recommended" boolean DEFAULT false NOT NULL;

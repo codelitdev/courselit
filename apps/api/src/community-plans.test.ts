@@ -260,4 +260,164 @@ describe.serial("community payment plans", () => {
 
     await runtime.close();
   });
+
+  it("lists the community spaces each public plan opens and badges only the plan the creator picks", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-05T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({
+      clock,
+      paymentProvider: new MemoryPaymentProvider(),
+    });
+    const world = await seedWorld(runtime, clock);
+    const headers = {
+      cookie: world.owner.sessionCookie,
+      "x-school-id": world.schoolA.publicId,
+    };
+    const [community] = await runtime.db
+      .select()
+      .from(schema.communities)
+      .where(eq(schema.communities.schoolId, world.schoolA.id));
+    const plansPath = `/v1/communities/${community!.publicId}/plans`;
+    const createPlan = async (body: Record<string, unknown>) => {
+      const response = await dispatch(runtime, {
+        method: "POST",
+        path: plansPath,
+        headers,
+        body,
+      });
+      expect(response.status).toBe(201);
+      return response.body as { id: string; isDefault: boolean; recommended: boolean };
+    };
+
+    // The first plan is shown first, but nobody asked to recommend it.
+    const free = await createPlan({ name: "Free", type: "free" });
+    expect(free).toMatchObject({ isDefault: true, recommended: false });
+    const monthly = await createPlan({
+      name: "Pro monthly",
+      type: "subscription",
+      subscriptionMonthlyAmount: 10,
+    });
+    const yearly = await createPlan({
+      name: "Pro yearly",
+      type: "subscription",
+      subscriptionYearlyAmount: 100,
+      recommended: true,
+    });
+    expect(yearly.recommended).toBe(true);
+
+    // The provisioned General space is open to every member.
+    const spaces = await dispatch(runtime, {
+      method: "GET",
+      path: "/v1/spaces",
+      headers,
+    });
+    expect(spaces.status).toBe(200);
+    const general = (
+      spaces.body as { items: Array<{ id: string; name: string; slug: string }> }
+    ).items.find((space) => space.name === "General");
+    expect(general).toBeDefined();
+    const lounge = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/spaces",
+      headers,
+      body: {
+        name: "Pro lounge",
+        unlocks: [
+          {
+            entityType: "community",
+            entityId: community!.publicId,
+            planIds: [monthly.id, yearly.id],
+          },
+        ],
+      },
+    });
+    expect(lounge.status).toBe(201);
+    const loungeId = (lounge.body as { id: string }).id;
+
+    // A course's discussion stays out, even when a community unlock points at it.
+    const now = clock.now();
+    const [courseSpace] = await runtime.db
+      .insert(schema.spaces)
+      .values({
+        id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        publicId: "spc_course_discussion",
+        schoolId: world.schoolA.id,
+        name: "Course discussion",
+        slug: "course-discussion",
+        position: 99,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+    await runtime.db
+      .update(schema.products)
+      .set({ discussionSpaceId: courseSpace!.id })
+      .where(eq(schema.products.publicId, world.noteA.publicId));
+    await runtime.db.insert(schema.spaceUnlocks).values({
+      id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      schoolId: world.schoolA.id,
+      spaceId: courseSpace!.id,
+      entityType: "community",
+      entityId: community!.publicId,
+      createdAt: now,
+    });
+
+    type PublicPlan = {
+      id: string;
+      recommended: boolean;
+      unlockedSpaces: Array<{ id: string; name: string; slug: string }>;
+    };
+    const listPublic = async () => {
+      const response = await dispatch(runtime, {
+        method: "GET",
+        path: `/v1/public/${world.schoolA.publicId}/communities/${community!.publicId}/plans`,
+        headers: {},
+      });
+      expect(response.status).toBe(200);
+      return (response.body as { items: PublicPlan[] }).items;
+    };
+    const byId = (items: PublicPlan[], id: string) =>
+      items.find((item) => item.id === id)!;
+
+    let items = await listPublic();
+    expect(byId(items, free.id).unlockedSpaces).toEqual([
+      { id: general!.id, name: "General", slug: general!.slug },
+    ]);
+    for (const plan of [monthly, yearly]) {
+      expect(byId(items, plan.id).unlockedSpaces.map((space) => space.id)).toEqual([
+        general!.id,
+        loungeId,
+      ]);
+    }
+    expect(items.map((item) => [item.id, item.recommended])).toEqual([
+      [free.id, false],
+      [monthly.id, false],
+      [yearly.id, true],
+    ]);
+
+    // Recommending another plan moves the badge; only one plan has it.
+    const moved = await dispatch(runtime, {
+      method: "PATCH",
+      path: `/v1/community-plans/${monthly.id}`,
+      headers,
+      body: { recommended: true },
+    });
+    expect(moved.status).toBe(200);
+    expect(moved.body).toMatchObject({ recommended: true });
+    items = await listPublic();
+    expect(items.filter((item) => item.recommended).map((item) => item.id)).toEqual([
+      monthly.id,
+    ]);
+
+    const cleared = await dispatch(runtime, {
+      method: "PATCH",
+      path: `/v1/community-plans/${monthly.id}`,
+      headers,
+      body: { recommended: false },
+    });
+    expect(cleared.status).toBe(200);
+    items = await listPublic();
+    expect(items.some((item) => item.recommended)).toBe(false);
+
+    await runtime.close();
+  });
 });

@@ -135,11 +135,11 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   listCommunityPlans:
     "Lists a community's pricing plans, including archived ones. A plan with includesAllProducts true gives members every published product, including ones published later; otherwise includedProducts lists the product IDs it gives.",
   createCommunityPlan:
-    "Creates a pricing plan for a community: free, one-time or subscription. Set includesAllProducts to give members every published product, now and later, or pass the product IDs in includedProducts to give only those (empty gives none). includedProducts is ignored when includesAllProducts is true.",
+    "Creates a pricing plan for a community: free, one-time or subscription. Set includesAllProducts to give members every published product, now and later, or pass the product IDs in includedProducts to give only those (empty gives none). includedProducts is ignored when includesAllProducts is true. Set recommended to badge it \"Recommended\" on the join page (taking the badge off any other plan).",
   updateCommunityPlan:
-    "Changes a community plan's name, price, terms or included products (includesAllProducts, or the includedProducts list). Changing the included products grants or removes those products for the plan's current members. Confirm with the user first.",
+    "Changes a community plan's name, price, terms or included products (includesAllProducts, or the includedProducts list), or whether it is badged recommended on the join page (one plan at most). Changing the included products grants or removes those products for the plan's current members. Confirm with the user first.",
   setDefaultCommunityPlan:
-    "Makes a plan the one shown first on a community's checkout.",
+    "Makes a plan the one shown first on a community's checkout. It does not badge the plan recommended; use recommended on update_community_plan for that.",
   archiveCommunityPlan:
     "Stops selling a community plan. Existing members keep access. Confirm with the user first.",
   setCommunityPlanOrderBump:

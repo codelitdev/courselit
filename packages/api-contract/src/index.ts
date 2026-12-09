@@ -514,16 +514,17 @@ const storefrontPlanInputFields = {
   installmentCount: z.number().int().min(2).max(60).nullable().optional(),
   providerProductId: z.string().trim().min(1).max(200).nullable().optional(),
 } as const;
+function requirePlanType(value: { kind?: unknown; type?: unknown }, ctx: z.RefinementCtx) {
+  if (!value.kind && !value.type) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["type"] });
+  }
+}
 export const createStorefrontPlanBodySchema = z
   .object({
     ...storefrontPlanInputFields,
   })
   .strict()
-  .superRefine((value, ctx) => {
-    if (!value.kind && !value.type) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["type"] });
-    }
-  });
+  .superRefine(requirePlanType);
 export const updateStorefrontPlanBodySchema = z
   .object({
     name: z.string().trim().min(1).max(200).optional(),
@@ -546,7 +547,15 @@ export const updateStorefrontPlanBodySchema = z
 
 export const communityPaymentPlanSchema = storefrontPlanSchema
   .omit({ productId: true })
-  .extend({ communityId: z.string() });
+  .extend({
+    communityId: z.string(),
+    /**
+     * The creator badged this plan "Recommended" on the join page. At most one
+     * active plan of a community has it. Unrelated to `isDefault`, which only
+     * puts a plan first (and is set on the first plan automatically).
+     */
+    recommended: z.boolean(),
+  });
 /**
  * Public-safe summary of a product included with a community plan. Only
  * published products are listed, so drafts never leak to storefront visitors.
@@ -558,11 +567,34 @@ export const publicIncludedProductSchema = z.object({
   title: z.string(),
   featuredImage: mediaRefSchema.nullable(),
 });
+/** A community space a plan gives access to, as storefront visitors see it. */
+export const publicUnlockedSpaceSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+});
 export const publicCommunityPaymentPlanSchema = communityPaymentPlanSchema.extend({
   includedProductSummaries: z.array(publicIncludedProductSchema),
+  /**
+   * The community spaces the plan opens: those unlocked for this plan, plus
+   * those unlocked for every member of the community. Course discussion
+   * spaces are left out.
+   */
+  unlockedSpaces: z.array(publicUnlockedSpaceSchema),
 });
-export const createCommunityPaymentPlanBodySchema = createStorefrontPlanBodySchema;
-export const updateCommunityPaymentPlanBodySchema = updateStorefrontPlanBodySchema;
+const recommendedPlanField = {
+  /** Badge the plan "Recommended" on the join page; clears it on the others. */
+  recommended: z.boolean().optional(),
+} as const;
+export const createCommunityPaymentPlanBodySchema = z
+  .object({
+    ...storefrontPlanInputFields,
+    ...recommendedPlanField,
+  })
+  .strict()
+  .superRefine(requirePlanType);
+export const updateCommunityPaymentPlanBodySchema =
+  updateStorefrontPlanBodySchema.extend(recommendedPlanField);
 
 /** A discount code as learners type it: letters, digits, `-` and `_`. */
 export const COUPON_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;

@@ -172,7 +172,7 @@ export function SalesPagePreview({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2 text-sm font-medium">
                       <span className="truncate">{plan.name}</span>
-                      {plan.isDefault && visiblePlans.length > 1 ? (
+                      {plan.recommended && visiblePlans.length > 1 ? (
                         <span className="rounded-full bg-[var(--primary-soft)] px-1.5 py-0.5 text-[10px] font-medium text-primary">
                           Recommended
                         </span>

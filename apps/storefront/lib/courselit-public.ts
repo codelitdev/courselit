@@ -199,10 +199,16 @@ export interface PublicCommunityPlan {
   billingInterval: "month" | "year" | null;
   installmentCount: number | null;
   isDefault: boolean;
+  /** The creator badged this plan "Recommended" on the join page. */
+  recommended?: boolean;
   /** Every published product comes with this plan, including later ones. */
   includesAllProducts?: boolean;
   /** Products this plan unlocks besides the community, when not all of them. */
   includedProducts?: string[];
+  /** The published products in `includedProducts`, with their titles. */
+  includedProductSummaries?: Array<{ id: string; title: string }>;
+  /** The community spaces this plan opens. */
+  unlockedSpaces?: Array<{ id: string; name: string; slug: string }>;
 }
 
 export function getPublicProduct(

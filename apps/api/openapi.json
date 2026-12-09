@@ -24926,6 +24926,9 @@
                           },
                           "communityId": {
                             "type": "string"
+                          },
+                          "recommended": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -24951,7 +24954,8 @@
                           "isDefault",
                           "createdAt",
                           "updatedAt",
-                          "communityId"
+                          "communityId",
+                          "recommended"
                         ]
                       }
                     }
@@ -31587,6 +31591,9 @@
                           "communityId": {
                             "type": "string"
                           },
+                          "recommended": {
+                            "type": "boolean"
+                          },
                           "includedProductSummaries": {
                             "type": "array",
                             "items": {
@@ -31669,6 +31676,28 @@
                                 "featuredImage"
                               ]
                             }
+                          },
+                          "unlockedSpaces": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "slug": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "slug"
+                              ]
+                            }
                           }
                         },
                         "required": [
@@ -31695,7 +31724,9 @@
                           "createdAt",
                           "updatedAt",
                           "communityId",
-                          "includedProductSummaries"
+                          "recommended",
+                          "includedProductSummaries",
+                          "unlockedSpaces"
                         ]
                       }
                     }
@@ -51952,6 +51983,9 @@
                           },
                           "communityId": {
                             "type": "string"
+                          },
+                          "recommended": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -51977,7 +52011,8 @@
                           "isDefault",
                           "createdAt",
                           "updatedAt",
-                          "communityId"
+                          "communityId",
+                          "recommended"
                         ]
                       }
                     }
@@ -52277,6 +52312,9 @@
                     "minLength": 1,
                     "maxLength": 200,
                     "nullable": true
+                  },
+                  "recommended": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -52477,6 +52515,9 @@
                     },
                     "communityId": {
                       "type": "string"
+                    },
+                    "recommended": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -52502,7 +52543,8 @@
                     "isDefault",
                     "createdAt",
                     "updatedAt",
-                    "communityId"
+                    "communityId",
+                    "recommended"
                   ]
                 }
               }
@@ -52907,6 +52949,9 @@
                     "minLength": 1,
                     "maxLength": 200,
                     "nullable": true
+                  },
+                  "recommended": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -53104,6 +53149,9 @@
                     },
                     "communityId": {
                       "type": "string"
+                    },
+                    "recommended": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -53129,7 +53177,8 @@
                     "isDefault",
                     "createdAt",
                     "updatedAt",
-                    "communityId"
+                    "communityId",
+                    "recommended"
                   ]
                 }
               }
@@ -53644,6 +53693,9 @@
                     },
                     "communityId": {
                       "type": "string"
+                    },
+                    "recommended": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -53669,7 +53721,8 @@
                     "isDefault",
                     "createdAt",
                     "updatedAt",
-                    "communityId"
+                    "communityId",
+                    "recommended"
                   ]
                 }
               }
@@ -54128,6 +54181,9 @@
                     },
                     "communityId": {
                       "type": "string"
+                    },
+                    "recommended": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -54153,7 +54209,8 @@
                     "isDefault",
                     "createdAt",
                     "updatedAt",
-                    "communityId"
+                    "communityId",
+                    "recommended"
                   ]
                 }
               }

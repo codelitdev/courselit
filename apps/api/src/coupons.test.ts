@@ -41,6 +41,7 @@ function plan(overrides: Partial<PlanRow>): PlanRow {
     installmentCount: null,
     status: "active",
     isDefault: true,
+    recommended: false,
     createdBy: "user",
     createdAt: new Date(0),
     updatedAt: new Date(0),

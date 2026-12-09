@@ -1,6 +1,6 @@
 "use client";
 
-import { DollarSign, Info, Package, Save } from "lucide-react";
+import { BadgeCheck, DollarSign, Info, Package, Save } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { hasConfiguredPaymentProvider } from "@courselit/api-contract/payment-readiness";
 import { Button } from "@/components/ui/codelit/button";
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/codelit/dialog";
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
+import { Switch } from "@/components/ui/codelit/switch";
 import {
   Select,
   SelectContent,
@@ -179,6 +180,7 @@ export function PaymentPlanDialog({
   const [includedMode, setIncludedMode] = useState<IncludedProductsMode>("selected");
   const [products, setProducts] = useState<IncludableProduct[]>([]);
   const [productsLoading, setProductsLoading] = useState(false);
+  const [recommended, setRecommended] = useState(false);
   const showIncludedProducts = entityLabel === "community";
 
   useEffect(() => {
@@ -191,6 +193,7 @@ export function PaymentPlanDialog({
     setAmount(initialAmount(plan, school.currency || "USD"));
     setInterval(plan?.billingInterval ?? "month");
     setInstallments(String(plan?.installmentCount ?? 3));
+    setRecommended(plan?.recommended ?? false);
     setError(null);
   }, [open, plan, initialKind, school.currency]);
 
@@ -312,7 +315,7 @@ export function PaymentPlanDialog({
         kind === "subscription" ? interval : null,
       installmentCount: kind === "installment" ? parsedInstallments : null,
       ...(showIncludedProducts
-        ? includedProductsBody(includedMode, includedProducts)
+        ? { ...includedProductsBody(includedMode, includedProducts), recommended }
         : {}),
     };
 
@@ -595,6 +598,28 @@ export function PaymentPlanDialog({
                   </p>
                 </div>
               ) : null}
+            </section>
+          ) : null}
+
+          {showIncludedProducts ? (
+            <section className="flex items-start justify-between gap-4 border-t pt-6">
+              <div className="space-y-1">
+                <Label
+                  htmlFor="payment-plan-recommended"
+                  className="flex items-center gap-2 font-medium"
+                >
+                  <BadgeCheck className="size-4 text-primary" /> Recommended
+                </Label>
+                <p className="text-sm text-muted-foreground">
+                  Badge this plan &ldquo;Recommended&rdquo; on the join page. Only one plan
+                  can have it.
+                </p>
+              </div>
+              <Switch
+                id="payment-plan-recommended"
+                checked={recommended}
+                onCheckedChange={setRecommended}
+              />
             </section>
           ) : null}
 

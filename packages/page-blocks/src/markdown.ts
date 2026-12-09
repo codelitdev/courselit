@@ -11,6 +11,7 @@ import {
   DEFAULT_NEWSLETTER_TITLE,
   NEWSLETTER_SIGNUP_BLOCK,
 } from "./blocks/newsletter-signup/constants";
+import { planUnlocks } from "./blocks/shared/plan-comparison";
 import type { CourseLitPlan } from "./blocks/shared/types";
 import {
   descriptionContent,
@@ -70,7 +71,12 @@ function plansMarkdown(plans: CourseLitPlan[], heading = "## Pricing"): string {
   if (plans.length === 0) return "";
   const lines = plans.map((plan) => {
     const detail = text(plan.description);
-    return `- **${plan.name}**: ${planPrice(plan)}${detail ? ` (${detail})` : ""}`;
+    const unlocks = planUnlocks(plan).map((unlock) =>
+      unlock.kind === "all-products" ? "every course and download" : unlock.name,
+    );
+    return `- **${plan.name}**: ${planPrice(plan)}${detail ? ` (${detail})` : ""}${
+      unlocks.length ? `. Includes: ${unlocks.join(", ")}` : ""
+    }`;
   });
   return [heading, lines.join("\n")].join("\n\n");
 }

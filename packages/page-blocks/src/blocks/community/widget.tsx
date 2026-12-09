@@ -19,6 +19,9 @@ import { TextRenderer } from "@frontlit/text-editor";
 import { Lock, MessagesSquare, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { planCopy } from "./plan-copy";
+import { PlanUnlockList } from "./plan-unlocks";
+import { yearlySavings } from "../shared/plan-comparison";
+import { formatMoney } from "@courselit/api-contract/money";
 import {
   descriptionContent,
   publicApiPath,
@@ -97,6 +100,22 @@ export default function CommunityWidget({
     (a, b) => Number(Boolean(b.isDefault)) - Number(Boolean(a.isDefault)),
   );
   const selected = plans.find((plan) => plan.id === selectedPlanId) ?? plans[0];
+  const savings = yearlySavings(plans);
+  const savingBadge = (plan: (typeof plans)[number]) => {
+    const saving = savings.get(plan.id);
+    if (!saving) return null;
+    return (
+      <Badge theme={resolvedTheme} variant="secondary">
+        {t("yearlySaving", {
+          amount: formatMoney(saving.amountMinor, plan.currency, {
+            compact: true,
+            locale: text.locale,
+          }),
+          percent: saving.percent,
+        })}
+      </Badge>
+    );
+  };
   const selectedCopy = selected ? planCopy(selected, needsApproval, text) : null;
   const member = membershipStatus === "active";
   const waiting = membershipStatus === "pending";
@@ -158,19 +177,21 @@ export default function CommunityWidget({
               <Label theme={resolvedTheme} key={plan.id} htmlFor={inputId} className="block w-full cursor-pointer">
                 <PageCard
                   theme={resolvedTheme}
-                  className={`flex items-center gap-4 px-5 py-4 transition-shadow ${plan.id === selected?.id ? "ring-2 ring-current/20" : ""}`}
+                  className={`flex items-start gap-4 px-5 py-4 transition-shadow ${plan.id === selected?.id ? "ring-2 ring-current/20" : ""}`}
                 >
-                  <RadioGroupItem theme={resolvedTheme} id={inputId} value={plan.id} />
+                  <RadioGroupItem theme={resolvedTheme} id={inputId} value={plan.id} className="mt-1" />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Header4 theme={resolvedTheme}>{plan.name}</Header4>
-                      {plan.isDefault ? (
+                      {plan.recommended ? (
                         <Badge theme={resolvedTheme} variant="secondary">
                           {t("recommended")}
                         </Badge>
                       ) : null}
+                      {savingBadge(plan)}
                     </div>
                     <Text2 theme={resolvedTheme}>{details.detail}</Text2>
+                    <PlanUnlockList plan={plan} theme={resolvedTheme} />
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1 text-right">
                     <Header4 theme={resolvedTheme}>{details.price}</Header4>
@@ -186,6 +207,7 @@ export default function CommunityWidget({
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <Header4 theme={resolvedTheme}>{selected.name}</Header4>
             <Text2 theme={resolvedTheme}>{selectedCopy.detail}</Text2>
+            <PlanUnlockList plan={selected} theme={resolvedTheme} />
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1 text-right">
             <Header4 theme={resolvedTheme}>{selectedCopy.price}</Header4>
