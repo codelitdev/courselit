@@ -1155,6 +1155,18 @@ describe.serial("school spaces and included products", () => {
         (space) => space.name,
       );
       expect(names.filter((name) => name.toLowerCase() === "general")).toHaveLength(1);
+
+      // A double submit creates one space, not "Ideas" and "ideas-2" (#1040).
+      const submits = await Promise.all(
+        [0, 1, 2].map(() => call("POST", "/v1/spaces", { name: "Ideas" })),
+      );
+      expect(submits.map((response) => response.status).sort()).toEqual([201, 409, 409]);
+      const afterDoubleSubmit = await call("GET", "/v1/spaces");
+      expect(
+        (afterDoubleSubmit.body as { items: Array<{ name: string }> }).items.filter(
+          (space) => space.name === "Ideas",
+        ),
+      ).toHaveLength(1);
     } finally {
       await runtime.close();
     }

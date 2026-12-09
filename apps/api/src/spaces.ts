@@ -470,6 +470,11 @@ export function sameSpaceName(left: string, right: string): boolean {
  * Whether another community space in the school already uses this name.
  * Course discussion spaces don't count: learners never see them side by side.
  */
+/** Serializes space creation and renames in a school, so name checks can't race. */
+async function lockSchoolSpaces(tx: AppDb, schoolId: string) {
+  await tx.execute(sql`SELECT id FROM schools WHERE id = ${schoolId} FOR UPDATE`);
+}
+
 async function communitySpaceNameTaken(
   db: AppDb,
   schoolId: string,
@@ -508,45 +513,49 @@ export async function createSpace(
   }
   const logo = input.logo?.trim() || DEFAULT_SPACE_ICON;
   if (!isSpaceIconName(logo)) return validation("invalid_logo");
-  // Every community starts with a "General" space; a second one with the same
-  // name shows members two identical spaces.
-  if (await communitySpaceNameTaken(db, schoolId, name)) return spaceNameTaken();
-  const now = clock.now();
-  const publicId = createPublicId("spc", clock);
-  const slug = await uniqueSlug(db, schoolId, name, publicId);
-  const [max] = await db
-    .select({ position: sql<number>`coalesce(max(${schema.spaces.position}), 0)` })
-    .from(schema.spaces)
-    .where(eq(schema.spaces.schoolId, schoolId));
-  const row = {
-    id: uuidv7(clock),
-    publicId,
-    schoolId,
-    name,
-    slug,
-    description: input.description ?? "",
-    logo,
-    featuredImage: input.featuredImage ?? null,
-    follow: input.follow ?? false,
-    whoCanPost,
-    position: (max?.position ?? 0) + 1,
-    createdAt: now,
-    updatedAt: now,
-  };
-  await db.insert(schema.spaces).values(row);
-  const unlocks = await replaceUnlocks(
-    db,
-    schoolId,
-    row.id,
-    input.unlocks ?? [],
-    clock,
-  );
-  if (!unlocks.ok) {
-    await db.delete(schema.spaces).where(eq(schema.spaces.id, row.id));
-    return unlocks;
-  }
-  const loaded = await loadUnlocks(db, [row.id]);
-  return { ok: true, value: toDto(row, loaded.get(row.id) ?? []) };
+  return db.transaction(async (tx) => {
+    // Every community starts with a "General" space; a second one with the same
+    // name shows members two identical spaces. The lock makes a double submit
+    // wait for the first insert, so it sees the name as taken (#1040).
+    await lockSchoolSpaces(tx, schoolId);
+    if (await communitySpaceNameTaken(tx, schoolId, name)) return spaceNameTaken();
+    const now = clock.now();
+    const publicId = createPublicId("spc", clock);
+    const slug = await uniqueSlug(tx, schoolId, name, publicId);
+    const [max] = await tx
+      .select({ position: sql<number>`coalesce(max(${schema.spaces.position}), 0)` })
+      .from(schema.spaces)
+      .where(eq(schema.spaces.schoolId, schoolId));
+    const row = {
+      id: uuidv7(clock),
+      publicId,
+      schoolId,
+      name,
+      slug,
+      description: input.description ?? "",
+      logo,
+      featuredImage: input.featuredImage ?? null,
+      follow: input.follow ?? false,
+      whoCanPost,
+      position: (max?.position ?? 0) + 1,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await tx.insert(schema.spaces).values(row);
+    const unlocks = await replaceUnlocks(
+      tx,
+      schoolId,
+      row.id,
+      input.unlocks ?? [],
+      clock,
+    );
+    if (!unlocks.ok) {
+      await tx.delete(schema.spaces).where(eq(schema.spaces.id, row.id));
+      return unlocks;
+    }
+    const loaded = await loadUnlocks(tx, [row.id]);
+    return { ok: true, value: toDto(row, loaded.get(row.id) ?? []) };
+  });
 }
 
 async function loadSpace(db: AppDb, schoolId: string, publicId: string) {
@@ -609,12 +618,6 @@ export async function updateSpace(
     return validation("invalid_logo");
   }
   if (input.name !== undefined && !input.name.trim()) return validation("invalid_name");
-  if (
-    input.name !== undefined &&
-    (await communitySpaceNameTaken(db, schoolId, input.name, row.id))
-  ) {
-    return spaceNameTaken();
-  }
   const patch = {
     name: input.name?.trim() ?? row.name,
     description: input.description ?? row.description,
@@ -625,7 +628,18 @@ export async function updateSpace(
     whoCanPost: input.whoCanPost ?? row.whoCanPost,
     updatedAt: clock.now(),
   };
-  await db.update(schema.spaces).set(patch).where(eq(schema.spaces.id, row.id));
+  const renamed = await db.transaction(async (tx) => {
+    await lockSchoolSpaces(tx, schoolId);
+    if (
+      input.name !== undefined &&
+      (await communitySpaceNameTaken(tx, schoolId, input.name, row.id))
+    ) {
+      return false;
+    }
+    await tx.update(schema.spaces).set(patch).where(eq(schema.spaces.id, row.id));
+    return true;
+  });
+  if (!renamed) return spaceNameTaken();
   if (input.unlocks) {
     const unlocks = await replaceUnlocks(db, schoolId, row.id, input.unlocks, clock);
     if (!unlocks.ok) return unlocks;
