@@ -243,6 +243,8 @@ export const OPERATION_POLICIES = {
   createPlan: schoolOp(["products:write"]),
   updatePlan: schoolOp(["products:write"]),
   archivePlan: schoolOp(["products:write"]),
+  setPlanOrderBump: schoolOp(["products:write"]),
+  removePlanOrderBump: schoolOp(["products:write"]),
   setDefaultPlan: schoolOp(["products:write"]),
 
   // Discount codes
@@ -314,6 +316,8 @@ export const OPERATION_POLICIES = {
   createCommunityPlan: schoolOp(["communities:write"]),
   updateCommunityPlan: schoolOp(["communities:write"]),
   archiveCommunityPlan: schoolOp(["communities:write"]),
+  setCommunityPlanOrderBump: schoolOp(["communities:write"]),
+  removeCommunityPlanOrderBump: schoolOp(["communities:write"]),
   setDefaultCommunityPlan: schoolOp(["communities:write"]),
   listSpaces: schoolOp(["communities:read"]),
   createSpace: schoolOp(["communities:write"]),
@@ -399,6 +403,8 @@ export const OPERATION_POLICIES = {
   getCheckoutSession: publicOp(),
   applyCheckoutSessionCoupon: publicOp(),
   removeCheckoutSessionCoupon: publicOp(),
+  setCheckoutSessionOrderBump: publicOp(),
+  removeCheckoutSessionOrderBump: publicOp(),
   listPublicProducts: publicOp(),
   listPublicCommunities: publicOp(),
   getPublicCommunity: publicOp(),

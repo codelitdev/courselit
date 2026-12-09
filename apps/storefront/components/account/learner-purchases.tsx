@@ -3,6 +3,7 @@
 import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { formatPrice } from "@/lib/price";
 import type { learnerPurchaseSchema } from "@courselit/api-contract";
+import { formatMoney } from "@courselit/api-contract/money";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
@@ -60,6 +61,25 @@ function PurchaseCard({ purchase }: { purchase: Purchase }) {
               kind: t(`planKinds.${PLAN_KIND_KEYS[purchase.planKind]}`),
             })}
           </LearnerText2>
+          {purchase.items.length > 1 ? (
+            <ul className="grid gap-0.5" aria-label={t("itemsLabel")}>
+              {purchase.items.map((item) => (
+                <li key={`${item.kind}-${item.title}`}>
+                  <LearnerText2 component="span" className="text-muted-foreground">
+                    {t(item.kind === "add_on" ? "addOnItemLine" : "itemLine", {
+                      title: item.title,
+                      // A discounted item reads $0.00, not "Free".
+                      amount: formatMoney(
+                        item.amountMinor - item.discountAmountMinor,
+                        purchase.currency,
+                        { locale: text.locale },
+                      ),
+                    })}
+                  </LearnerText2>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <LearnerText2 className="text-muted-foreground">
             {t("dateAndOrder", {
               date: format.dateTime(new Date(purchase.purchasedAt), { dateStyle: "long" }),

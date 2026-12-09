@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Package, Plus, Star } from "lucide-react";
+import { Archive, Package, PackagePlus, Plus, Star } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/codelit/button";
 import {
@@ -15,6 +15,12 @@ import { cn } from "@/lib/utils";
 import { PaymentPlanDialog, type PlanRequest } from "./payment-plan-dialog";
 import { formatMoney } from "@courselit/api-contract/money";
 import { includedProductsSummary } from "./included-products";
+import { OrderBumpDialog } from "./order-bump-dialog";
+import {
+  canHaveOrderBump,
+  orderBumpSummary,
+  orderBumpUnavailableText,
+} from "@/lib/order-bump";
 import type { School, StorefrontPlan } from "./product-types";
 import type { PlanResourceKind } from "@/lib/plan-name-placeholder";
 
@@ -52,6 +58,8 @@ export function PaymentPlanList({
   planPath,
   defaultPath,
   archivePath,
+  orderBumpPath,
+  excludeProductId,
   school,
   plans,
   request,
@@ -70,6 +78,10 @@ export function PaymentPlanList({
   planPath: (planId: string) => string;
   defaultPath: (planId: string) => string;
   archivePath: (planId: string) => string;
+  /** Where a plan's order bump is set; without it plans have no order bumps. */
+  orderBumpPath?: (planId: string) => string;
+  /** The product the plans sell, which can't be offered as its own add-on. */
+  excludeProductId?: string;
   school: School;
   plans: StorefrontPlan[];
   request: PlanRequest;
@@ -89,6 +101,7 @@ export function PaymentPlanList({
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<StorefrontPlan | null>(null);
   const [archivePlan, setArchivePlan] = useState<StorefrontPlan | null>(null);
+  const [bumpPlan, setBumpPlan] = useState<StorefrontPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -210,8 +223,28 @@ export function PaymentPlanList({
                         <Package className="size-3" /> {includedProductsSummary(plan)}
                       </span>
                     ) : null}
+                    {orderBumpPath && plan.orderBump ? (
+                      <OrderBumpPill plan={plan} currency={currency} />
+                    ) : null}
                   </span>
                 </button>
+                {orderBumpPath && (canHaveOrderBump(plan) || plan.orderBump) ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className={cn(
+                      "w-8 px-0",
+                      plan.orderBump ? "text-primary" : "text-muted-foreground",
+                    )}
+                    title="Order bump: offer another product at checkout"
+                    aria-label={`Order bump for ${plan.name}`}
+                    onClick={() => setBumpPlan(plan)}
+                    disabled={busy}
+                  >
+                    <PackagePlus />
+                  </Button>
+                ) : null}
                 <Button
                   type="button"
                   variant="ghost"
@@ -286,6 +319,19 @@ export function PaymentPlanList({
         resourceKind={resourceKind}
       />
 
+      {orderBumpPath ? (
+        <OrderBumpDialog
+          plan={bumpPlan}
+          open={Boolean(bumpPlan)}
+          orderBumpPath={orderBumpPath}
+          school={school}
+          request={request}
+          excludeProductId={excludeProductId}
+          onOpenChange={(open) => !open && setBumpPlan(null)}
+          onSaved={reload}
+        />
+      ) : null}
+
       <Dialog
         open={Boolean(archivePlan)}
         onOpenChange={(open) => !open && setArchivePlan(null)}
@@ -318,5 +364,25 @@ export function PaymentPlanList({
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+function OrderBumpPill({ plan, currency }: { plan: StorefrontPlan; currency: string }) {
+  if (!plan.orderBump) return null;
+  const { label, state } = orderBumpSummary(plan.orderBump, currency);
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+        state === "live"
+          ? "bg-[var(--primary-soft)] text-[var(--primary-ink)]"
+          : "bg-muted",
+        state === "unavailable" && "text-destructive",
+      )}
+      title={orderBumpUnavailableText(plan.orderBump.unavailableReason) ?? undefined}
+    >
+      <PackagePlus className="size-3" /> Order bump: {label}
+      {state === "paused" ? " (off)" : state === "unavailable" ? " (not shown)" : ""}
+    </span>
   );
 }

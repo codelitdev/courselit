@@ -6,7 +6,25 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, or } from "drizzle-orm";
+import {
+  activateAddOn,
+  addOnAmountMinor,
+  type CheckoutItemLine,
+  type CheckoutSessionOrderBump,
+  checkoutItemLines,
+  hasActiveProductAccess,
+  orderBumpForStart,
+  revokeAddOn,
+  type SellableOrderBump,
+  sellableOrderBump,
+  sessionOrderBump,
+  sessionOrderBumpDto,
+  stageAddOn,
+  type StagedAddOn,
+  unstageAddOn,
+} from "./checkout-add-on.js";
+import { insertMainCheckoutItem, ORDER_BUMP_SHOWN_ACTION } from "./checkout-items.js";
 import {
   processCommunityPaymentEvent,
   startLearnerCommunityCheckout,
@@ -25,6 +43,7 @@ import {
   priceCheckoutWithCode,
   recordCouponRedemption,
   resolveCheckoutCoupon,
+  withAddOn,
 } from "./coupons.js";
 import * as schema from "./db/schema/index.js";
 import {
@@ -113,6 +132,8 @@ export type StorefrontCheckoutSessionDto = {
   checkoutId: string | null;
   checkoutStatus: CheckoutStatus | null;
   expiresAt: string;
+  orderBump: CheckoutSessionOrderBump | null;
+  items: CheckoutItemLine[];
 };
 
 function error(
@@ -149,30 +170,6 @@ function checkoutToDto(
     createdAt: serializeDate(row.createdAt),
     updatedAt: serializeDate(row.updatedAt),
   } satisfies StorefrontCheckoutDto;
-}
-
-/** Whether the learner can already open the product, directly or through a
- * community plan that includes it. */
-async function hasActiveProductAccess(
-  db: AppDb,
-  schoolId: string,
-  schoolAccountId: string,
-  productPublicId: string,
-): Promise<boolean> {
-  const rows = await db
-    .select({ id: schema.learnerMemberships.id })
-    .from(schema.learnerMemberships)
-    .where(
-      and(
-        eq(schema.learnerMemberships.schoolId, schoolId),
-        eq(schema.learnerMemberships.schoolAccountId, schoolAccountId),
-        eq(schema.learnerMemberships.entityType, "product"),
-        eq(schema.learnerMemberships.entityId, productPublicId),
-        eq(schema.learnerMemberships.status, "active"),
-      ),
-    )
-    .limit(1);
-  return rows.length > 0;
 }
 
 async function loadCheckoutPlan(db: AppDb, schoolId: string, planPublicId: string) {
@@ -315,7 +312,7 @@ async function loadCheckoutSession(
   return rows[0] ?? null;
 }
 
-function checkoutSessionToDto(row: {
+type CheckoutSessionView = {
   session: CheckoutSessionRow;
   plan: typeof schema.storefrontPlans.$inferSelect;
   product: typeof schema.products.$inferSelect | null;
@@ -324,20 +321,50 @@ function checkoutSessionToDto(row: {
   attempt: CheckoutRow | null;
   communityAttempt: typeof schema.communityCheckoutAttempts.$inferSelect | null;
   coupon: CouponRow | null;
-}): StorefrontCheckoutSessionDto {
+};
+
+function checkoutSessionToDto(
+  row: CheckoutSessionView,
+  extras: {
+    /** The offer this session shows, if any. */
+    bump: SellableOrderBump | null;
+    /** A started checkout's recorded lines. */
+    startedItems: CheckoutItemLine[] | null;
+  },
+): StorefrontCheckoutSessionDto {
   const isProduct = row.session.entityType === "product";
   // A started checkout shows what it was priced at; an open one, the plan
-  // with the code applied now.
+  // with the code applied now and the add-on if ticked.
   const started = row.attempt ?? row.communityAttempt;
-  const pricing = priceCheckout(
-    row.plan,
-    row.school.currency.toUpperCase(),
-    row.coupon,
-  );
+  const selected =
+    extras.bump !== null && row.session.orderBumpOfferId === extras.bump.offer.id;
+  const main = priceCheckout(row.plan, row.school.currency.toUpperCase(), row.coupon);
+  const pricing = withAddOn(main, selected ? extras.bump!.amountMinor : null);
   const resource = isProduct ? row.product : row.community;
   if (!resource) {
     throw new Error("checkout_session_resource_missing");
   }
+  const title = (isProduct ? row.product?.title : row.community?.name) ?? "";
+  const openItems: CheckoutItemLine[] = [
+    {
+      kind: "main",
+      title,
+      planName: row.plan.name,
+      amountMinor: main.subtotalAmountMinor,
+      discountAmountMinor: main.discountAmountMinor,
+    },
+    ...(selected
+      ? [
+          {
+            kind: "add_on" as const,
+            title: extras.bump!.addOnProduct.title,
+            planName: extras.bump!.addOnPlan.name,
+            amountMinor: extras.bump!.amountMinor,
+            discountAmountMinor: 0,
+          },
+        ]
+      : []),
+  ];
   return {
     id: row.session.publicId,
     resourceType: row.session.entityType,
@@ -371,7 +398,92 @@ function checkoutSessionToDto(row: {
     checkoutId: row.attempt?.publicId ?? row.communityAttempt?.publicId ?? null,
     checkoutStatus: row.attempt?.status ?? row.communityAttempt?.status ?? null,
     expiresAt: serializeDate(row.session.expiresAt),
+    orderBump: extras.bump ? sessionOrderBumpDto(extras.bump, selected) : null,
+    items: started && extras.startedItems?.length ? extras.startedItems : openItems,
   };
+}
+
+/** How long a checkout session stays open. */
+const CHECKOUT_SESSION_TTL_MS = 30 * 60 * 1000;
+
+/**
+ * A checkout session as the learner sees it. `viewerId` is the signed-in
+ * learner, if any: an offer for a product they already have isn't shown.
+ * `markShown` records the first time the offer was shown, for its take rate.
+ */
+async function sessionView(
+  db: AppDb,
+  row: CheckoutSessionView,
+  options: { viewerId?: string | null; markShown?: boolean },
+  clock: Clock,
+): Promise<StorefrontCheckoutSessionDto> {
+  const bump = await sessionOrderBump(db, {
+    schoolId: row.session.schoolId,
+    plan: row.plan,
+    currency: row.school.currency.toUpperCase(),
+    schoolAccountId: options.viewerId ?? row.session.schoolAccountId,
+  });
+  const startedItems = row.attempt
+    ? await checkoutItemLines(db, { checkout: "storefront", attemptId: row.attempt.id })
+    : row.communityAttempt
+      ? await checkoutItemLines(db, {
+          checkout: "community",
+          attemptId: row.communityAttempt.id,
+        })
+      : null;
+  if (bump && options.markShown && !row.session.orderBumpShownAt) {
+    const now = clock.now();
+    const marked = await db
+      .update(schema.storefrontCheckoutSessions)
+      .set({ orderBumpShownAt: now })
+      .where(
+        and(
+          eq(schema.storefrontCheckoutSessions.id, row.session.id),
+          isNull(schema.storefrontCheckoutSessions.orderBumpShownAt),
+        ),
+      )
+      .returning({ id: schema.storefrontCheckoutSessions.id });
+    const resourceId = row.product?.publicId ?? row.community?.publicId;
+    const actorId = options.viewerId ?? row.session.schoolAccountId ?? null;
+    // Switching plans at checkout opens a new session. A learner who was
+    // shown this checkout's offer minutes ago is the same view, not another.
+    const seenRecently =
+      marked.length > 0 && resourceId && actorId
+        ? (
+            await db
+              .select({ id: schema.auditEvents.id })
+              .from(schema.auditEvents)
+              .where(
+                and(
+                  eq(schema.auditEvents.schoolId, row.session.schoolId),
+                  eq(schema.auditEvents.action, ORDER_BUMP_SHOWN_ACTION),
+                  eq(schema.auditEvents.actorId, actorId),
+                  eq(schema.auditEvents.resourceId, resourceId),
+                  gte(
+                    schema.auditEvents.createdAt,
+                    new Date(now.getTime() - CHECKOUT_SESSION_TTL_MS),
+                  ),
+                ),
+              )
+              .limit(1)
+          ).length > 0
+        : false;
+    if (marked.length > 0 && resourceId && !seenRecently) {
+      // Sessions are deleted once they expire, so the take rate counts
+      // offers shown from this lasting record instead.
+      await db.insert(schema.auditEvents).values({
+        id: uuidv7(clock),
+        schoolId: row.session.schoolId,
+        actorId: actorId ?? "anonymous",
+        action: ORDER_BUMP_SHOWN_ACTION,
+        resourceType: row.session.entityType,
+        resourceId,
+        requestId: row.session.publicId,
+        createdAt: now,
+      });
+    }
+  }
+  return checkoutSessionToDto(row, { bump, startedItems });
 }
 
 function checkoutSessionExpired(row: CheckoutSessionRow, clock: Clock): boolean {
@@ -393,6 +505,8 @@ export async function createCheckoutSession(
     | { resourceType: "product"; resourcePublicId: string; planPublicId: string }
     | { resourceType: "community"; resourcePublicId: string; planPublicId: string },
   clock: Clock,
+  /** The signed-in learner, if any. */
+  viewerId?: string,
 ): Promise<
   | { ok: true; value: StorefrontCheckoutSessionDto }
   | { ok: false; error: PlatformError }
@@ -447,24 +561,31 @@ export async function createCheckoutSession(
     checkoutId: null,
     communityCheckoutId: null,
     couponId: null,
+    orderBumpOfferId: null,
+    orderBumpShownAt: null,
     status: "open",
-    expiresAt: new Date(now.getTime() + 30 * 60 * 1000),
+    expiresAt: new Date(now.getTime() + CHECKOUT_SESSION_TTL_MS),
     createdAt: now,
     updatedAt: now,
   };
   await db.insert(schema.storefrontCheckoutSessions).values(session);
   return {
     ok: true,
-    value: checkoutSessionToDto({
-      session,
-      plan: selected.plan,
-      product: productSelected?.product ?? null,
-      community: communitySelected?.community ?? null,
-      school: selected.school,
-      attempt: null,
-      communityAttempt: null,
-      coupon: null,
-    }),
+    value: await sessionView(
+      db,
+      {
+        session,
+        plan: selected.plan,
+        product: productSelected?.product ?? null,
+        community: communitySelected?.community ?? null,
+        school: selected.school,
+        attempt: null,
+        communityAttempt: null,
+        coupon: null,
+      },
+      { viewerId, markShown: true },
+      clock,
+    ),
   };
 }
 
@@ -490,7 +611,10 @@ export async function getCheckoutSession(
     await expireCheckoutSession(db, row.session, clock);
     return error("not_found");
   }
-  return { ok: true, value: checkoutSessionToDto(row) };
+  return {
+    ok: true,
+    value: await sessionView(db, row, { viewerId: input.learnerId, markShown: true }, clock),
+  };
 }
 
 const COUPON_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
@@ -571,7 +695,12 @@ export async function applyCheckoutSessionCoupon(
     .where(eq(schema.storefrontCheckoutSessions.id, row.session.id));
   return {
     ok: true,
-    value: checkoutSessionToDto({ ...row, coupon: resolved.coupon }),
+    value: await sessionView(
+      db,
+      { ...row, coupon: resolved.coupon },
+      { viewerId: input.learnerId },
+      clock,
+    ),
   };
 }
 
@@ -597,7 +726,126 @@ export async function removeCheckoutSessionCoupon(
     .update(schema.storefrontCheckoutSessions)
     .set({ couponId: null, updatedAt: clock.now() })
     .where(eq(schema.storefrontCheckoutSessions.id, row.session.id));
-  return { ok: true, value: checkoutSessionToDto({ ...row, coupon: null }) };
+  return {
+    ok: true,
+    value: await sessionView(db, { ...row, coupon: null }, { viewerId: input.learnerId }, clock),
+  };
+}
+
+const ORDER_BUMP_TOGGLE_WINDOW_MS = 15 * 60 * 1000;
+const ORDER_BUMP_TOGGLE_LIMIT = 60;
+
+/**
+ * Tick or untick the offered add-on on an open checkout session and return
+ * the new price. Like a discount code, it can't change once payment has
+ * started: the learner would otherwise be sent to a provider page priced
+ * without it.
+ */
+async function toggleCheckoutSessionOrderBump(
+  db: AppDb,
+  input: {
+    schoolId: string;
+    sessionPublicId: string;
+    learnerId?: string;
+    clientIp: string | null;
+    selected: boolean;
+  },
+  clock: Clock,
+): Promise<
+  | { ok: true; value: StorefrontCheckoutSessionDto }
+  | { ok: false; error: PlatformError }
+> {
+  const row = await loadCheckoutSession(
+    db,
+    input.schoolId,
+    input.sessionPublicId,
+    input.learnerId,
+  );
+  if (!row) return error("not_found");
+  if (
+    checkoutSessionExpired(row.session, clock) &&
+    row.session.status !== "completed"
+  ) {
+    await expireCheckoutSession(db, row.session, clock);
+    return error("not_found");
+  }
+  if (row.session.status !== "open" || row.attempt || row.communityAttempt) {
+    return error("conflict", { reason: "checkout_session_started" });
+  }
+  let offerId: string | null = null;
+  if (input.selected) {
+    const limited = await assertRateLimit(
+      db,
+      {
+        schoolId: input.schoolId,
+        userId: input.clientIp || input.learnerId || "unknown",
+        scope: "checkout_order_bump",
+        action: "set",
+        subjectId: input.schoolId,
+        windowMs: ORDER_BUMP_TOGGLE_WINDOW_MS,
+        limit: ORDER_BUMP_TOGGLE_LIMIT,
+      },
+      clock,
+    );
+    if (!limited.ok) return limited;
+    const currency = row.school.currency.toUpperCase();
+    const viewerId = input.learnerId ?? row.session.schoolAccountId;
+    const bump = await sessionOrderBump(db, {
+      schoolId: input.schoolId,
+      plan: row.plan,
+      currency,
+      schoolAccountId: viewerId,
+    });
+    if (!bump) {
+      const sellable = await sellableOrderBump(db, {
+        schoolId: input.schoolId,
+        plan: row.plan,
+        currency,
+      });
+      return error("conflict", {
+        reason: sellable ? "order_bump_already_owned" : "order_bump_unavailable",
+      });
+    }
+    offerId = bump.offer.id;
+  }
+  await db
+    .update(schema.storefrontCheckoutSessions)
+    .set({ orderBumpOfferId: offerId, updatedAt: clock.now() })
+    .where(eq(schema.storefrontCheckoutSessions.id, row.session.id));
+  return {
+    ok: true,
+    value: await sessionView(
+      db,
+      { ...row, session: { ...row.session, orderBumpOfferId: offerId } },
+      { viewerId: input.learnerId },
+      clock,
+    ),
+  };
+}
+
+export function setCheckoutSessionOrderBump(
+  db: AppDb,
+  input: {
+    schoolId: string;
+    sessionPublicId: string;
+    learnerId?: string;
+    clientIp: string | null;
+  },
+  clock: Clock,
+) {
+  return toggleCheckoutSessionOrderBump(db, { ...input, selected: true }, clock);
+}
+
+export function removeCheckoutSessionOrderBump(
+  db: AppDb,
+  input: { schoolId: string; sessionPublicId: string; learnerId?: string },
+  clock: Clock,
+) {
+  return toggleCheckoutSessionOrderBump(
+    db,
+    { ...input, clientIp: null, selected: false },
+    clock,
+  );
 }
 
 export async function startCheckoutSession(
@@ -659,6 +907,7 @@ export async function startCheckoutSession(
               idempotencyKey: `session:${row.session.publicId}`,
               returnUrl: input.returnUrl,
               couponCode: row.coupon?.code,
+              orderBumpOfferId: row.session.orderBumpOfferId,
             },
             clock,
             paymentProvider,
@@ -672,6 +921,7 @@ export async function startCheckoutSession(
             idempotencyKey: `session:${row.session.publicId}`,
             returnUrl: input.returnUrl,
             couponCode: row.coupon?.code,
+            orderBumpOfferId: row.session.orderBumpOfferId,
           },
           clock,
           paymentProvider,
@@ -794,6 +1044,17 @@ async function fulfillFreeCheckout(
       .update(schema.storefrontCheckoutAttempts)
       .set({ membershipId: membership.id, updatedAt: now })
       .where(eq(schema.storefrontCheckoutAttempts.id, current.id));
+    await activateAddOn(
+      tx as unknown as AppDb,
+      {
+        ref: { checkout: "storefront", attemptId: current.id },
+        schoolId: context.schoolId,
+        schoolAccountId: current.schoolAccountId,
+        attemptPublicId: current.publicId,
+        recordPurchase: true,
+      },
+      clock,
+    );
     // A free product is an enrolment (paid ones record a purchase), so it
     // counts in the school's overview like any other enrolment.
     await recordActivity(
@@ -887,6 +1148,8 @@ export async function startLearnerCheckout(
     idempotencyKey: string;
     returnUrl: string;
     couponCode?: string | null;
+    /** The offer the learner ticked on their checkout session. */
+    orderBumpOfferId?: string | null;
   },
   clock: Clock,
   paymentProviderOverride?: PaymentProvider,
@@ -1006,7 +1269,16 @@ export async function startLearnerCheckout(
     clock,
   );
   if (!priced.ok) return priced;
-  const pricing = priced.value;
+  const bumpChoice = await orderBumpForStart(db, {
+    schoolId: context.schoolId,
+    plan: selected.plan,
+    currency: selected.school.currency.toUpperCase(),
+    offerId: input.orderBumpOfferId,
+    schoolAccountId: accountId,
+  });
+  if (!bumpChoice.ok) return error("conflict", { reason: bumpChoice.reason });
+  const bump = bumpChoice.value;
+  const pricing = withAddOn(priced.value, bump?.amountMinor ?? null);
   if (!pricing.free && !paymentProvider) {
     return error("conflict", { reason: "provider_unavailable" });
   }
@@ -1039,6 +1311,16 @@ export async function startLearnerCheckout(
     }
     throw caught;
   }
+  await insertMainCheckoutItem(
+    db,
+    {
+      checkout: "storefront",
+      attempt: row,
+      productId: selected.product.id,
+      pricing: pricing.main,
+    },
+    clock,
+  );
   const membership = await upsertLearnerMembership(
     db,
     {
@@ -1060,6 +1342,18 @@ export async function startLearnerCheckout(
     .set({ membershipId: membership.id, updatedAt: clock.now() })
     .where(eq(schema.storefrontCheckoutAttempts.id, row.id));
   const linkedRow = { ...row, membershipId: membership.id };
+  const stagedAddOn: StagedAddOn | null = bump
+    ? await stageAddOn(
+        db,
+        {
+          ref: { checkout: "storefront", attemptId: row.id },
+          attempt: row,
+          schoolAccountId: accountId,
+          bump,
+        },
+        clock,
+      )
+    : null;
   if (pricing.free) {
     const paid = await fulfillFreeCheckout(
       db,
@@ -1085,7 +1379,7 @@ export async function startLearnerCheckout(
     };
   }
   let checkout: PaymentCheckoutResult;
-  const charge = gatewayPricing(pricing);
+  const charge = gatewayPricing(pricing.main);
   try {
     checkout = await paymentProvider!.createCheckout({
       paymentPlan: {
@@ -1096,6 +1390,9 @@ export async function startLearnerCheckout(
         providerProductId: selected.plan.providerProductId,
       },
       ...(charge.discount ? { discount: charge.discount } : {}),
+      ...(bump
+        ? { addOn: { title: bump.addOnProduct.title, amountMinor: bump.amountMinor } }
+        : {}),
       product: { id: selected.product.publicId, title: selected.product.title },
       schoolName: selected.school.name,
       customer: { email: context.learnerEmail, name: context.learnerName },
@@ -1108,6 +1405,7 @@ export async function startLearnerCheckout(
         courselit_learner_id: context.learnerPublicId,
         courselit_product_id: selected.product.publicId,
         courselit_plan_id: selected.plan.publicId,
+        ...(bump ? { courselit_add_on_product_id: bump.addOnProduct.publicId } : {}),
       },
     });
   } catch (thrown) {
@@ -1122,6 +1420,7 @@ export async function startLearnerCheckout(
     });
     await markCheckoutFailed(db, row.id, clock);
     await unstageLearnerMembership(db, membership.id, existingMembership);
+    await unstageAddOn(db, stagedAddOn);
     await notifyCheckoutRefused(
       db,
       {
@@ -1355,7 +1654,10 @@ async function revokeStorefrontAccess(
   options?: { cancelSubscription?: boolean; paymentProvider?: PaymentProvider | null },
 ) {
   if (!attempt.membershipId) return;
-  await revokeLearnerMembership(tx, attempt.membershipId, status, clock, options);
+  await revokeLearnerMembership(tx, attempt.membershipId, status, clock, {
+    ...options,
+    ownedBy: attempt.publicId,
+  });
 }
 
 async function processPaymentEvent(
@@ -1448,6 +1750,17 @@ async function processPaymentEvent(
           .set({ membershipId: membership.id, updatedAt: now })
           .where(eq(schema.storefrontCheckoutAttempts.id, current.id));
       }
+      await activateAddOn(
+        tx as unknown as AppDb,
+        {
+          ref: { checkout: "storefront", attemptId: current.id },
+          schoolId: current.schoolId,
+          schoolAccountId: current.schoolAccountId,
+          attemptPublicId: current.publicId,
+          recordPurchase: isNewPayment,
+        },
+        clock,
+      );
       if (!payment) {
         payment = {
           id: uuidv7(clock),
@@ -1562,7 +1875,12 @@ async function processPaymentEvent(
           type: ActivityType.PURCHASED,
           entityId: eventCheckout.product.publicId,
           metadata: {
-            amountMinor: amount,
+            // The add-on is recorded as its own purchase.
+            amountMinor: Math.max(
+              0,
+              amount -
+                (await addOnAmountMinor(tx as unknown as AppDb, { checkout: "storefront", attemptId: current.id })),
+            ),
             currency,
             purchaseId: current.publicId,
           },
@@ -1697,8 +2015,15 @@ async function processPaymentEvent(
           current.membershipId,
           "payment_failed",
           clock,
+          { ownedBy: current.publicId },
         );
       }
+      await revokeAddOn(
+        tx as unknown as AppDb,
+        { checkout: "storefront", attemptId: current.id, attemptPublicId: current.publicId },
+        "payment_failed",
+        clock,
+      );
     });
     return "processed";
   }
@@ -1781,6 +2106,12 @@ async function processPaymentEvent(
         clock,
         "expired",
         { paymentProvider, cancelSubscription },
+      );
+      await revokeAddOn(
+        tx as unknown as AppDb,
+        { checkout: "storefront", attemptId: current.id, attemptPublicId: current.publicId },
+        "expired",
+        clock,
       );
     });
     return "processed";

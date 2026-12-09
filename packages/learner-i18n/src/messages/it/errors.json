@@ -22,6 +22,8 @@
     "provider_unavailable": "I pagamenti non sono disponibili al momento. Riprova più tardi.",
     "lesson_locked": "Questa lezione non è ancora disponibile.",
     "too_large": "Questo file è troppo grande.",
-    "upload_not_allowed": "Questo file non può essere caricato."
+    "upload_not_allowed": "Questo file non può essere caricato.",
+    "order_bump_already_owned": "Possiedi già l'aggiunta. L'abbiamo tolta dal tuo ordine.",
+    "order_bump_unavailable": "L'aggiunta non è più disponibile. L'abbiamo tolta dal tuo ordine."
   }
 }

@@ -22,6 +22,14 @@
   "marketingConsentWithoutSchool": "Recevoir par e-mail les actualités et offres",
   "orderSummary": "Récapitulatif de la commande",
   "total": "Total",
+  "orderBump": {
+    "defaultHeadline": "Ajoutez {product} à votre commande",
+    "specialPrice": "Prix spécial",
+    "addOnLine": "Option",
+    "alreadyOwned": "Vous possédez déjà {product}, nous l'avons donc retiré de votre commande.",
+    "unavailable": "{product} n'est plus proposé, nous l'avons donc retiré de votre commande.",
+    "toggleFailed": "Impossible de mettre à jour votre commande. Réessayez."
+  },
   "coupon": {
     "label": "Code de réduction",
     "placeholder": "Saisissez le code",
@@ -77,7 +85,9 @@
     "checkAgain": "Vérifier à nouveau le statut",
     "startLearning": "Commencer à apprendre",
     "openDownload": "Ouvrir votre téléchargement",
-    "goToCommunity": "Accéder à la communauté"
+    "goToCommunity": "Accéder à la communauté",
+    "addOnIncluded": "Vous avez aussi accès à {product}. Retrouvez-le dans votre tableau de bord.",
+    "addOnInOrder": "Cette commande comprend aussi {product}."
   },
   "errors": {
     "sessionExpired": "Cette session de paiement a expiré.",

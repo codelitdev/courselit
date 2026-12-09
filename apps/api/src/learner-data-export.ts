@@ -11,6 +11,7 @@ import type {
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { strToU8, zipSync } from "fflate";
 import { ActivityType } from "./activity-types.js";
+import { checkoutItemLinesFor } from "./checkout-add-on.js";
 import { getSendLitTeamApiKey } from "./contacts.js";
 import { learnerCookieConsents } from "./cookie-consent.js";
 import * as schema from "./db/schema/index.js";
@@ -324,6 +325,24 @@ async function purchaseSections(c: Collector) {
 
   const productCheckoutIds = productOrders.map((o) => o.attempt.id);
   const communityCheckoutIds = communityOrders.map((o) => o.attempt.id);
+  // What each order bought: the plan, and an add-on when the learner took one.
+  const [productLines, communityLines] = await Promise.all([
+    checkoutItemLinesFor(db, "storefront", productCheckoutIds),
+    checkoutItemLinesFor(db, "community", communityCheckoutIds),
+  ]);
+  const orderItems: Row[] = orders.flatMap((o) =>
+    (
+      (o.kind === "product" ? productLines : communityLines).get(o.attempt.id) ?? []
+    ).map((line) => ({
+      orderId: o.attempt.publicId,
+      kind: line.kind,
+      title: line.title,
+      plan: line.planName,
+      currency: o.attempt.currency,
+      amountMinor: line.amountMinor,
+      discountAmountMinor: line.discountAmountMinor,
+    })),
+  );
   const payments: Row[] = [];
   const invoices: Row[] = [];
   const subscriptions: Row[] = [];
@@ -488,6 +507,7 @@ async function purchaseSections(c: Collector) {
 
   return {
     orders: orderRows,
+    orderItems,
     payments,
     invoices,
     subscriptions,
@@ -1378,6 +1398,7 @@ export async function collectLearnerData(
   const sections: ContactDataExport["sections"] = {
     memberships: membership.rows,
     orders: purchases.orders,
+    orderItems: purchases.orderItems,
     payments: purchases.payments,
     invoices: purchases.invoices,
     subscriptions: purchases.subscriptions,

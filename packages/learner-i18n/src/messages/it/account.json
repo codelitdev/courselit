@@ -106,7 +106,10 @@
       "failed": "Non riuscito"
     },
     "manageMembership": "Gestisci l’iscrizione",
-    "manageSubscription": "Gestisci l’abbonamento"
+    "manageSubscription": "Gestisci l’abbonamento",
+    "itemsLabel": "Articoli di questo ordine",
+    "itemLine": "{title}: {amount}",
+    "addOnItemLine": "{title} (aggiunta): {amount}"
   },
   "dataPrivacy": {
     "eyebrow": "Privacy",

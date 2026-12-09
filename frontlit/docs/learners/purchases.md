@@ -13,7 +13,8 @@ A learner starts checkout from a product page with **Buy now**, or from your com
 - **Personal Information**: the signed-in learner's email and name. A learner who is not signed in uses the same sign-in form described in [Learner sign-in](/docs/learners/sign-in), so they can sign in without leaving checkout.
 - **Select Your Plan**: each plan with its name, description, price and the products it includes.
 - A question for the learner, only on free community plans where you approve members yourself.
-- An **Order summary** with the item, the plan and the **Total**.
+- An offer to add another product, when the plan has an [order bump](/docs/products/payment-plans#offer-an-add-on-at-checkout-order-bump). Ticking it adds the product to the order.
+- An **Order summary** with the item, the plan and the **Total**. With an add-on ticked, it lists both items.
 
 The button at the bottom depends on the plan:
 
@@ -70,7 +71,7 @@ You can also cancel a customer's subscription yourself, or remove access, from t
 
 Refunds are made with your payment provider, not in CourseLit. CourseLit learns about them from the provider and updates the learner's account:
 
-- A full refund or a dispute marks the purchase **Refunded** or **Disputed** and ends access. The membership becomes **Expired**.
+- A full refund or a dispute marks the purchase **Refunded** or **Disputed** and ends access, including to an add-on bought in the same order. The membership becomes **Expired**.
 - A partial refund keeps access and shows the refunded amount on the purchase.
 - A failed recurring payment sets the membership to **Payment failed**, and the learner has no access until a payment succeeds.
 

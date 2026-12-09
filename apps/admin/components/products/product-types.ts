@@ -1,4 +1,4 @@
-import type { MediaRef } from "@courselit/api-contract";
+import type { MediaRef, PlanOrderBump } from "@courselit/api-contract";
 import type { CourseLitPermission } from "@courselit/api-contract/team-permissions";
 
 export type ProductKind = "course" | "download";
@@ -101,6 +101,8 @@ export type StorefrontPlan = {
   installmentCount: number | null;
   status: "active" | "archived";
   isDefault: boolean;
+  /** The add-on offered at checkout; only staff plan lists include it. */
+  orderBump?: PlanOrderBump | null;
 };
 
 export type School = {
@@ -110,6 +112,8 @@ export type School = {
   storefrontHost?: string | null;
   storefrontOrigin?: string | null;
   currency: string;
+  /** The language learners see, for previews of default copy. */
+  locale?: string;
   hideCourseLitBranding?: boolean;
   permissions?: readonly CourseLitPermission[] | readonly string[];
   selected?: boolean;

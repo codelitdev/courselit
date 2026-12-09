@@ -8,12 +8,23 @@ import {
 } from "@codelitdev/platform";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { ActivityType, recordActivity } from "./activities.js";
+import {
+  activateAddOn,
+  addOnAmountMinor,
+  orderBumpForStart,
+  revokeAddOn,
+  stageAddOn,
+  type StagedAddOn,
+  unstageAddOn,
+} from "./checkout-add-on.js";
+import { insertMainCheckoutItem } from "./checkout-items.js";
 import { refundAndStopCommunityMembershipBilling } from "./community-billing.js";
 import { communityPlanToDto } from "./community-plans.js";
 import {
   acceptedPaymentAmounts,
   checkoutDiscountValues,
   gatewayPricing,
+  withAddOn,
   paymentDiscount,
   priceCheckoutWithCode,
   recordCouponRedemption,
@@ -505,6 +516,17 @@ async function fulfillFreeCheckout(
       .update(schema.communityCheckoutAttempts)
       .set({ membershipId: learnerMembership.id, updatedAt: now })
       .where(eq(schema.communityCheckoutAttempts.id, current.id));
+    await activateAddOn(
+      tx as unknown as AppDb,
+      {
+        ref: { checkout: "community", attemptId: current.id },
+        schoolId: current.schoolId,
+        schoolAccountId: current.schoolAccountId,
+        attemptPublicId: current.publicId,
+        recordPurchase: true,
+      },
+      clock,
+    );
     const discount = paymentDiscount(current, current.amountMinor);
     const payment = {
       id: uuidv7(clock),
@@ -578,6 +600,8 @@ export async function startLearnerCommunityCheckout(
     idempotencyKey: string;
     returnUrl: string;
     couponCode?: string | null;
+    /** The offer the learner ticked on their checkout session. */
+    orderBumpOfferId?: string | null;
   },
   clock: Clock,
   paymentProviderOverride?: PaymentProvider,
@@ -732,7 +756,17 @@ export async function startLearnerCommunityCheckout(
     clock,
   );
   if (!priced.ok) return priced;
-  const pricing = priced.value;
+  const accountId = context.schoolAccountId ?? context.learnerId;
+  const bumpChoice = await orderBumpForStart(db, {
+    schoolId: context.schoolId,
+    plan: selected.plan,
+    currency: selected.school.currency.toUpperCase(),
+    offerId: input.orderBumpOfferId,
+    schoolAccountId: accountId,
+  });
+  if (!bumpChoice.ok) return error("conflict", { reason: bumpChoice.reason });
+  const bump = bumpChoice.value;
+  const pricing = withAddOn(priced.value, bump?.amountMinor ?? null);
   if (!pricing.free && !paymentProvider) {
     return error("conflict", { reason: "provider_unavailable" });
   }
@@ -741,7 +775,7 @@ export async function startLearnerCommunityCheckout(
     id: uuidv7(clock),
     publicId: createPublicId("chk", clock),
     schoolId: context.schoolId,
-    schoolAccountId: context.schoolAccountId ?? context.learnerId,
+    schoolAccountId: accountId,
     communityId: selected.community.id,
     planId: selected.plan.id,
     provider: pricing.free ? ("free" as const) : paymentProvider!.name,
@@ -764,6 +798,16 @@ export async function startLearnerCommunityCheckout(
     }
     throw caught;
   }
+  await insertMainCheckoutItem(
+    db,
+    {
+      checkout: "community",
+      attempt: row,
+      communityId: selected.community.id,
+      pricing: pricing.main,
+    },
+    clock,
+  );
   const learnerMembership = await stageCommunityMembership(
     db,
     context,
@@ -778,6 +822,18 @@ export async function startLearnerCommunityCheckout(
     .set({ membershipId: learnerMembership.id, updatedAt: clock.now() })
     .where(eq(schema.communityCheckoutAttempts.id, row.id));
   const linkedRow = { ...row, membershipId: learnerMembership.id };
+  const stagedAddOn: StagedAddOn | null = bump
+    ? await stageAddOn(
+        db,
+        {
+          ref: { checkout: "community", attemptId: row.id },
+          attempt: row,
+          schoolAccountId: accountId,
+          bump,
+        },
+        clock,
+      )
+    : null;
   if (pricing.free) {
     const paid = await fulfillFreeCheckout(
       db,
@@ -803,10 +859,13 @@ export async function startLearnerCommunityCheckout(
     };
   }
   let checkout: PaymentCheckoutResult;
-  const charge = gatewayPricing(pricing);
+  const charge = gatewayPricing(pricing.main);
   try {
     checkout = await paymentProvider!.createCheckout({
       ...(charge.discount ? { discount: charge.discount } : {}),
+      ...(bump
+        ? { addOn: { title: bump.addOnProduct.title, amountMinor: bump.amountMinor } }
+        : {}),
       paymentPlan: {
         kind: selected.plan.kind,
         amountMinor: charge.amountMinor,
@@ -827,6 +886,7 @@ export async function startLearnerCommunityCheckout(
         courselit_learner_id: context.learnerPublicId,
         courselit_community_id: selected.community.publicId,
         courselit_community_plan_id: selected.plan.publicId,
+        ...(bump ? { courselit_add_on_product_id: bump.addOnProduct.publicId } : {}),
       },
     });
   } catch (thrown) {
@@ -844,6 +904,7 @@ export async function startLearnerCommunityCheckout(
       .set({ status: "failed", updatedAt: clock.now(), completedAt: clock.now() })
       .where(eq(schema.communityCheckoutAttempts.id, row.id));
     await unstageLearnerMembership(db, learnerMembership.id, existingLearnerMembership);
+    await unstageAddOn(db, stagedAddOn);
     await notifyCheckoutRefused(
       db,
       {
@@ -1113,7 +1174,12 @@ async function revokeCommunityAccess(
   status: "expired" | "payment_failed",
   options?: { cancelSubscription?: boolean; paymentProvider?: PaymentProvider | null },
 ) {
-  if (attempt.membershipId) {
+  // A later checkout for the same community now owns the membership: this
+  // one's failure, refund or dispute leaves that access alone.
+  const owned = attempt.membershipId
+    ? (await membershipSessionId(tx, attempt.membershipId)) === attempt.publicId
+    : true;
+  if (attempt.membershipId && owned) {
     // A join request still waiting for staff stays a request when a payment
     // fails: marking it `payment_failed` would read as a member staff had
     // let in, and a recovered payment would then let it in unapproved.
@@ -1124,8 +1190,14 @@ async function revokeCommunityAccess(
       await revokeLearnerMembership(tx, attempt.membershipId, status, clock, options);
     }
   }
+  await revokeAddOn(
+    tx,
+    { checkout: "community", attemptId: attempt.id, attemptPublicId: attempt.publicId },
+    status,
+    clock,
+  );
   // An erased learner has no included-product access left to revoke.
-  if (attempt.schoolAccountId) {
+  if (owned && attempt.schoolAccountId) {
     await revokeIncludedProductAccess(
       tx,
       attempt.schoolId,
@@ -1136,6 +1208,15 @@ async function revokeCommunityAccess(
       options,
     );
   }
+}
+
+async function membershipSessionId(db: AppDb, membershipId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ sessionId: schema.learnerMemberships.sessionId })
+    .from(schema.learnerMemberships)
+    .where(eq(schema.learnerMemberships.id, membershipId))
+    .limit(1);
+  return row?.sessionId ?? null;
 }
 
 async function membershipStatus(
@@ -1443,6 +1524,20 @@ export async function processCommunityPaymentEvent(
             .set({ membershipId: learnerMembership.id, updatedAt: now })
             .where(eq(schema.communityCheckoutAttempts.id, current.id));
         }
+        // A rejected learner is refunded below, which takes the add-on back.
+        if (learnerMembership && learnerMembership.status !== "rejected") {
+          await activateAddOn(
+            tx as unknown as AppDb,
+            {
+              ref: { checkout: "community", attemptId: current.id },
+              schoolId: current.schoolId,
+              schoolAccountId: current.schoolAccountId,
+              attemptPublicId: current.publicId,
+              recordPurchase: isNewPayment,
+            },
+            clock,
+          );
+        }
         if (!payment) {
           payment = {
             id: uuidv7(clock),
@@ -1563,7 +1658,12 @@ export async function processCommunityPaymentEvent(
             type: ActivityType.PURCHASED,
             entityId: eventCheckout.community.publicId,
             metadata: {
-              amountMinor: amount,
+              // The add-on is recorded as its own purchase.
+              amountMinor: Math.max(
+                0,
+                amount -
+                  (await addOnAmountMinor(tx as unknown as AppDb, { checkout: "community", attemptId: current.id })),
+              ),
               currency,
               purchaseId: current.publicId,
             },

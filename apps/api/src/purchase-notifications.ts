@@ -2,6 +2,7 @@ import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { formatMoney } from "@courselit/api-contract/money";
 import { createLearnerTranslator } from "@courselit/learner-i18n";
 import { and, count, eq, gt, lte, ne, notExists, notInArray } from "drizzle-orm";
+import { type CheckoutItemLine, type CheckoutRef, checkoutItemLines } from "./checkout-add-on.js";
 import * as schema from "./db/schema/index.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import { createAdminNotification } from "./notifications.js";
@@ -55,7 +56,27 @@ type Purchase = {
   resourceId: string;
   title: string;
   planName: string;
+  /** The plan's own line and the add-on the learner ticked, if they did. */
+  lines: { main: CheckoutItemLine; addOn: CheckoutItemLine | null };
 };
+
+async function purchaseLines(
+  tx: AppDb,
+  ref: CheckoutRef,
+  fallback: { title: string; planName: string; amountMinor: number },
+): Promise<Purchase["lines"]> {
+  const lines = await checkoutItemLines(tx, ref);
+  return {
+    main: lines.find((line) => line.kind === "main") ?? {
+      kind: "main",
+      title: fallback.title,
+      planName: fallback.planName,
+      amountMinor: fallback.amountMinor,
+      discountAmountMinor: 0,
+    },
+    addOn: lines.find((line) => line.kind === "add_on") ?? null,
+  };
+}
 
 /** Claims the payment so its receipt and sale alert go out exactly once, no
  * matter how often the provider redelivers the webhook. */
@@ -74,7 +95,7 @@ type AlertedPurchase = Pick<
   | "resourceId"
   | "title"
   | "planName"
->;
+> & { lines?: Purchase["lines"] };
 
 async function claimPayment(
   tx: AppDb,
@@ -162,6 +183,11 @@ async function claimProductPayment(
     resourceId: row.product.publicId,
     title: row.product.title,
     planName: row.plan.name,
+    lines: await purchaseLines(
+      tx,
+      { checkout: "storefront", attemptId: row.attempt.id },
+      { title: row.product.title, planName: row.plan.name, amountMinor: payment.amountMinor },
+    ),
   };
 }
 
@@ -232,6 +258,11 @@ async function claimCommunityPayment(
     resourceId: row.community.publicId,
     title: row.community.name,
     planName: row.plan.name,
+    lines: await purchaseLines(
+      tx,
+      { checkout: "community", attemptId: row.attempt.id },
+      { title: row.community.name, planName: row.plan.name, amountMinor: payment.amountMinor },
+    ),
   };
 }
 
@@ -255,8 +286,20 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
     ? t("emails.receipt.free")
     : formatMoney(purchase.amountMinor, purchase.currency, { locale });
   const item = purchase.title;
+  // An add-on comes with the first payment only; renewals list the plan.
+  const addOn = purchase.renewal ? null : purchase.lines.addOn;
+  const lineAmount = (line: CheckoutItemLine) =>
+    formatMoney(line.amountMinor - line.discountAmountMinor, purchase.currency, { locale });
   const details = [
-    t("emails.receipt.item", { item, plan: purchase.planName }),
+    ...(addOn
+      ? [purchase.lines.main, addOn].map((line) =>
+          t("emails.receipt.itemWithAmount", {
+            item: line.title,
+            plan: line.planName,
+            amount: lineAmount(line),
+          }),
+        )
+      : [t("emails.receipt.item", { item, plan: purchase.planName })]),
     t("emails.receipt.amount", { amount }),
     t("emails.receipt.date", {
       date: format.dateTime(purchase.occurredAt, { dateStyle: "long", timeZone: "UTC" }),
@@ -291,7 +334,13 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
         paragraphs: [
           free
             ? t("emails.receipt.freeBody", { item })
-            : t("emails.receipt.paidBody", { item, school: purchase.schoolName }),
+            : addOn
+              ? t("emails.receipt.paidBodyWithAddOn", {
+                  item,
+                  addOn: addOn.title,
+                  school: purchase.schoolName,
+                })
+              : t("emails.receipt.paidBody", { item, school: purchase.schoolName }),
           ...details,
         ],
         button: {
@@ -315,7 +364,9 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
         ? t("emails.receipt.subjectRenewal", { item })
         : free
           ? t("emails.receipt.subjectFree", { item })
-          : t("emails.receipt.subjectPaid", { item }),
+          : addOn
+            ? t("emails.receipt.subjectPaidWithAddOn", { item, addOn: addOn.title })
+            : t("emails.receipt.subjectPaid", { item }),
       ...rendered,
       idempotencyKey: `receipt:${purchase.paymentPublicId}`,
     },
@@ -409,7 +460,9 @@ export function enrolmentAlertText(
  */
 export function milestoneAlertText(
   milestone: "first_sale" | "first_learner",
-  purchase: Pick<Purchase, "resourceType" | "resourceId" | "title" | "planName">,
+  purchase: Pick<Purchase, "resourceType" | "resourceId" | "title" | "planName"> & {
+    lines?: Purchase["lines"];
+  },
   who: string,
   amount: string,
 ): {
@@ -418,11 +471,14 @@ export function milestoneAlertText(
   email: NotificationEmailContent;
 } {
   const community = purchase.resourceType === "community";
+  const addOn = purchase.lines?.addOn;
   const intro =
     milestone === "first_sale"
       ? `Congratulations on your first sale! ${who} ${
           community ? "joined" : "bought"
-        } ${purchase.title} (${purchase.planName}) for ${amount}.`
+        } ${purchase.title} (${purchase.planName})${
+          addOn ? ` and added ${addOn.title}, for ${amount} in total.` : ` for ${amount}.`
+        }`
       : `Congratulations on your first ${community ? "member" : "learner"}! ${who} ${
           community ? "joined" : "enrolled in"
         } ${purchase.title} (${purchase.planName}).`;
@@ -603,14 +659,19 @@ async function createPurchaseAlerts(
  * approves its members is a request, not a new member, until staff act on it.
  */
 export function saleAlertText(
-  purchase: Pick<Purchase, "resourceType" | "title" | "planName" | "awaitingApproval">,
+  purchase: Pick<Purchase, "resourceType" | "title" | "planName" | "awaitingApproval"> & {
+    lines?: Purchase["lines"];
+  },
   who: string,
   amount: string,
 ): { title: string; body: string } {
+  const addOn = purchase.lines?.addOn;
   if (purchase.resourceType === "product") {
     return {
       title: `New sale: ${purchase.title}`,
-      body: `${who} bought ${purchase.title} (${purchase.planName}) for ${amount}.`,
+      body: addOn
+        ? `${who} bought ${purchase.title} (${purchase.planName}) and added ${addOn.title}, for ${amount} in total.`
+        : `${who} bought ${purchase.title} (${purchase.planName}) for ${amount}.`,
     };
   }
   if (purchase.awaitingApproval) {
@@ -621,7 +682,9 @@ export function saleAlertText(
   }
   return {
     title: `New paid member: ${purchase.title}`,
-    body: `${who} joined ${purchase.title} on the ${purchase.planName} plan for ${amount}.`,
+    body: addOn
+      ? `${who} joined ${purchase.title} on the ${purchase.planName} plan and added ${addOn.title}, for ${amount} in total.`
+      : `${who} joined ${purchase.title} on the ${purchase.planName} plan for ${amount}.`,
   };
 }
 

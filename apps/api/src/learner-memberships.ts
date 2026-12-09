@@ -227,8 +227,15 @@ export async function revokeLearnerMembership(
   options: MembershipWriteOptions & {
     cancelSubscription?: boolean;
     paymentProvider?: PaymentProvider | null;
+    /**
+     * Revoke only while this checkout (its public id) still owns the
+     * membership. A learner can have several checkouts for one product: a
+     * late failure, refund or dispute on one must not take away access a
+     * later checkout paid for.
+     */
+    ownedBy?: string;
   } = {},
-): Promise<void> {
+): Promise<boolean> {
   const membership = (
     await db
       .select()
@@ -236,7 +243,10 @@ export async function revokeLearnerMembership(
       .where(eq(schema.learnerMemberships.id, membershipId))
       .limit(1)
   )[0];
-  if (!membership) return;
+  if (!membership) return false;
+  if (options.ownedBy !== undefined && membership.sessionId !== options.ownedBy) {
+    return false;
+  }
 
   if (options.cancelSubscription !== false && membership.subscriptionId) {
     const paymentProvider =
@@ -261,7 +271,7 @@ export async function revokeLearnerMembership(
     .update(schema.learnerMemberships)
     .set({ status, updatedAt: now })
     .where(eq(schema.learnerMemberships.parentMembershipId, membershipId));
-  if (options.silent) return;
+  if (options.silent) return true;
   for (const row of [membership, ...children]) {
     await queueMembershipEvents(db, {
       membership: row,
@@ -270,4 +280,5 @@ export async function revokeLearnerMembership(
       clock,
     });
   }
+  return true;
 }

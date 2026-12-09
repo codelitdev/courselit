@@ -154,6 +154,36 @@ export function priceCheckout(
   };
 }
 
+/** A checkout's price with its add-on, and the plan's own price within it. */
+export type CheckoutItemsPricing = CheckoutPricing & {
+  /** The plan being bought, with the code applied to it. */
+  main: CheckoutPricing;
+  /** The ticked add-on's offer price; 0 without one. */
+  addOnAmountMinor: number;
+};
+
+/**
+ * Add a ticked add-on to the plan's price. A discount code applies to the
+ * plan only; the add-on is charged at its offer price. Add-ons go with
+ * one-time plans only, so there is one payment and no later price.
+ */
+export function withAddOn(
+  main: CheckoutPricing,
+  addOnAmountMinor: number | null,
+): CheckoutItemsPricing {
+  const addOn = addOnAmountMinor ?? 0;
+  if (addOn === 0) return { ...main, main, addOnAmountMinor: 0 };
+  return {
+    ...main,
+    subtotalAmountMinor: main.subtotalAmountMinor + addOn,
+    amountMinor: main.amountMinor + addOn,
+    // Free means nothing is charged at all, so the total decides it.
+    free: false,
+    main,
+    addOnAmountMinor: addOn,
+  };
+}
+
 /** The payment amounts a webhook may report for a discounted checkout. */
 export function acceptedPaymentAmounts(attempt: {
   amountMinor: number;

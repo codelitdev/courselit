@@ -81,6 +81,77 @@ Select a plan's name to edit it. To retire a plan, select the archive icon and c
 
 You cannot archive the default plan. Make another plan the default first. Archived plans are not shown in the list, and a plan is never deleted so your payment history stays intact.
 
+## Offer an add-on at checkout (order bump)
+
+An **order bump** offers one more product at checkout. Learners tick a box to add it, and pay for both in one payment. For example, offer a workbook download to everyone buying the course.
+
+Order bumps work on **One time** plans. Each plan can carry one offer.
+
+<Steps>
+
+<Step>
+
+### Open the offer
+
+On the **Settings** tab, in **Payment plans**, select the order bump icon on a one-time plan. The **Order bump** dialog opens.
+
+</Step>
+
+<Step>
+
+### Pick the product to offer
+
+In **Product to offer**, pick a live course or download other than this product. The product needs an active one-time plan: that plan's price is what learners pay, unless you set a special price.
+
+</Step>
+
+<Step>
+
+### Set the price and the pitch (optional)
+
+- **Special price**: a lower price for buyers of this plan. Leave it empty to charge the product's own one-time price. It can't be higher than that price. At checkout, the usual price is struck through next to the special one.
+- **Headline**: the text next to the checkbox. Left empty, learners see "Add *product* to your order", in your school's language.
+- **Description**: a sentence or two on why it's worth adding.
+
+Learners see your headline and description exactly as you write them, so write them in your school's language.
+
+</Step>
+
+<Step>
+
+### Save
+
+Keep **Show this offer at checkout** on and select **Save**. The plan row shows **Order bump:** with the offered product and its price.
+
+</Step>
+
+</Steps>
+
+To pause the offer, turn off **Show this offer at checkout**. The plan row marks it **(off)**. To delete it, open the dialog and select **Remove**.
+
+The plan row marks an offer **(not shown)** when learners can't see it right now, for example because the offered product was taken offline or has no one-time plan left. Hover over it to see why.
+
+### What learners see
+
+The offer appears under the plans on the checkout page, unticked. Ticking it adds a line for the product to the order summary and updates the total. Learners who already have access to the offered product don't see the offer.
+
+After paying, the learner gets access to both products, and the receipt and their **Purchases** page list both items.
+
+### How an order bump is doing
+
+Once a plan has an offer, the product's **Overview** shows two more figures for the period you choose:
+
+- **Order bump take rate**: the share of checkouts that showed the offer and ended in a paid order that includes the add-on, with the counts underneath, for example "3 of 12 checkouts that showed it". A checkout counts once, however often the learner reloads it.
+- **Order bump revenue**: what learners paid for the add-on, less refunds. A fully refunded order no longer counts as taken.
+
+The product's own **Sales** figure counts only its share of each order, so the add-on's price isn't credited to it. The add-on's share appears in the add-on product's **Sales**.
+
+### Discount codes and refunds
+
+- A [discount code](/docs/sales/discount-codes) applies only to the plan being bought, never to the add-on.
+- A full refund or a dispute of the payment ends access to both products. A partial refund keeps access to both.
+- To take back only the add-on, refund its amount in your payment provider's dashboard, then remove the learner's access to the add-on product from its [customers](/docs/products/customers) list.
+
 ## What learners see
 
 On the sales page, learners see the price of the plan shown first, and a button: **Start learning for free** for a free plan, or **Buy now** for a paid one. When there are several plans, they can switch between them by name before they continue to checkout.

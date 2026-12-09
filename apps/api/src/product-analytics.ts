@@ -1,8 +1,8 @@
-import { and, eq, gte, isNotNull, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull } from "drizzle-orm";
 import { createPlatformError, type Clock, type PlatformError } from "@codelitdev/platform";
 import * as schema from "./db/schema/index.js";
 import type { CourseLitPermission } from "./permissions.js";
-import { netAmount } from "./revenue.js";
+import { type OrderBumpActivity, productOrderBumpActivity, productSales } from "./checkout-items.js";
 import type { AppDb } from "./types.js";
 
 import {
@@ -52,6 +52,42 @@ function salesMetric(
   };
 }
 
+/**
+ * The order bump's figures for the period: how often checkout showed the
+ * offer, how many learners bought the add-on with the product, and the
+ * add-on's share of those payments. Null for a product that has no offer and
+ * no order bump activity in either period.
+ */
+export function orderBumpMetric(
+  activity: OrderBumpActivity,
+  currentStart: Date,
+  previousStart: Date,
+) {
+  const inWindow = (date: Date) => date >= previousStart;
+  if (
+    !activity.offered &&
+    !activity.shown.some(inWindow) &&
+    !activity.taken.some((row) => inWindow(row.date))
+  ) {
+    return null;
+  }
+  const shown = activity.shown.filter((date) => date >= currentStart).length;
+  const taken = activity.taken.filter((row) => row.date >= currentStart).length;
+  const revenue = periodMetric(
+    activity.taken.map((row) => ({ date: row.date, value: row.amountMinor })),
+    currentStart,
+    previousStart,
+  );
+  return {
+    shown,
+    taken,
+    // A learner can see the offer in one period and pay in the next, so the
+    // rate is capped at 100%.
+    takeRate: shown === 0 ? null : Math.min(taken / shown, 1),
+    revenue: { amountMinor: revenue.count, growth: revenue.growth },
+  };
+}
+
 export async function getProductAnalytics(
   db: AppDb,
   ctx: Context,
@@ -69,6 +105,7 @@ export async function getProductAnalytics(
         customers: { count: number; growth: number | null };
         completions: { count: number; growth: number | null };
         downloads: { count: number; growth: number | null };
+        orderBump: ReturnType<typeof orderBumpMetric>;
       };
     }
   | { ok: false; error: PlatformError }
@@ -102,27 +139,20 @@ export async function getProductAnalytics(
     pointCount,
   } = analyticsWindow(range, now, school[0]?.createdAt ?? now);
 
-  const salesRows = await db
-    .select({
-      amountMinor: schema.storefrontPayments.amountMinor,
-      refundedAmountMinor: schema.storefrontPayments.refundedAmountMinor,
-      date: schema.storefrontPayments.occurredAt,
-    })
-    .from(schema.storefrontPayments)
-    .innerJoin(
-      schema.storefrontCheckoutAttempts,
-      eq(schema.storefrontCheckoutAttempts.id, schema.storefrontPayments.checkoutId),
-    )
-    .where(
-      and(
-        eq(schema.storefrontCheckoutAttempts.schoolId, ctx.tenantId),
-        eq(schema.storefrontCheckoutAttempts.productId, product.id),
-        eq(schema.storefrontPayments.status, "succeeded"),
-        // Only money in the school's currency adds up to its sales figure.
-        eq(sql`upper(${schema.storefrontPayments.currency})`, currency),
-        gte(schema.storefrontPayments.occurredAt, previousStart),
-      ),
-    );
+  const salesRows = await productSales(db, {
+    schoolId: ctx.tenantId,
+    productIds: [product.id],
+    // Only money in the school's currency adds up to its sales figure.
+    currency,
+    from: previousStart,
+  });
+  const orderBumpActivity = await productOrderBumpActivity(db, {
+    schoolId: ctx.tenantId,
+    productId: product.id,
+    productPublicId: product.publicId,
+    currency,
+    from: previousStart,
+  });
   const customerRows = await productCustomerRows(db, {
     schoolId: ctx.tenantId,
     productPublicId: product.publicId,
@@ -201,7 +231,7 @@ export async function getProductAnalytics(
       range,
       currency,
       sales: salesMetric(
-        salesRows.map((row) => ({ date: row.date, value: netAmount(row) })),
+        salesRows.map((row) => ({ date: row.date, value: row.amountMinor })),
         currentPeriodStart,
         previousStart,
         pointCount,
@@ -209,6 +239,7 @@ export async function getProductAnalytics(
       customers: distinctPeopleMetric(customerRows, currentPeriodStart, previousStart),
       completions: periodMetric(completionEvents, currentPeriodStart, previousStart),
       downloads: periodMetric(downloadEvents, currentPeriodStart, previousStart),
+      orderBump: orderBumpMetric(orderBumpActivity, currentPeriodStart, previousStart),
     },
   };
 }

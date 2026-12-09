@@ -62,6 +62,17 @@ This document provides a comprehensive overview of the payment lifecycle for mem
     - The membership remains or transitions to `ACTIVE`.
     - **EMI-specific check**: If the number of `PAID` invoices matches the payment plan’s installments, the subscription is automatically canceled. The membership remains `ACTIVE`.
 
+### 3. **Checkout Items and Order Bumps**
+
+- Every checkout attempt records its items in `checkout_items`: one `main` item (the plan being bought) and, when the learner ticked the plan's order bump, one `add_on` item. See [order-bump-at-checkout.md](./order-bump-at-checkout.md).
+- The attempt keeps describing the main item (`productId`/`communityId`, `planId`, `membershipId`); its `amountMinor` is the total charged for all items. The main item's `membership_id` is null because its membership stays on the attempt; the add-on item's `membership_id` points to the add-on's membership.
+- **At start**: the add-on gets its own `PENDING` product membership (`paymentPlanId` = the add-on's one-time plan, `isIncludedInPlan = false`), staged next to the main one. If the gateway refuses the checkout, it is put back the way it was.
+- **On payment**: every item's membership becomes `ACTIVE` in the same transaction, on the product path, the community path and both free paths.
+- **Payment failed or cancelled**: the add-on membership becomes `PAYMENT_FAILED`, like the main one.
+- **Full refund or dispute**: every item's membership becomes `EXPIRED`. This also covers refunds CourseLit starts for the whole payment, such as rejecting or removing a paid community member.
+- **Partial refund**: every membership stays `ACTIVE`. Reports split the refund across items by their share of the payment.
+- To take back only the add-on, the creator refunds its amount in the gateway dashboard and removes access to the add-on product.
+
 ## Diagrams
 
 ### Payment flow

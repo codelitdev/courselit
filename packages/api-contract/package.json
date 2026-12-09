@@ -59,6 +59,10 @@
     "./payment-readiness": {
       "types": "./src/payment-readiness.ts",
       "import": "./src/payment-readiness.ts"
+    },
+    "./order-bump": {
+      "types": "./src/order-bump.ts",
+      "import": "./src/order-bump.ts"
     }
   },
   "scripts": {

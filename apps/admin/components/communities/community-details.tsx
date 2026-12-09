@@ -317,6 +317,9 @@ export function CommunityDetails({
           archivePath={(planId) =>
             `/api/v1/community-plans/${encodeURIComponent(planId)}/archive`
           }
+          orderBumpPath={(planId) =>
+            `/api/v1/community-plans/${encodeURIComponent(planId)}/order-bump`
+          }
           school={school}
           plans={plans}
           request={request}

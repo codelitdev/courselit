@@ -57,6 +57,14 @@ Click the archive button on a plan. In the **Archive this payment plan?** dialog
 
 </Callout>
 
+## Offer an add-on at checkout
+
+A one-time community plan can carry an **order bump**: one more course or download that learners can tick at checkout and pay for together with the plan. It's set up the same way as on a product plan; see [Offer an add-on at checkout](/docs/products/payment-plans#offer-an-add-on-at-checkout-order-bump).
+
+Order bumps on communities need **Who gets in** to let everyone in automatically. If the community approves its members, the offer isn't shown.
+
+Offer a product the plan doesn't already include. Members get included products for free, so a plan can't sell one of them as an add-on. If you later add the offered product to the plan's included products, the offer stops showing.
+
 ## Plans and approval
 
 A plan decides how people pay. Whether they get in straight away or wait for your approval is a community setting, **Who gets in**, see [Community details](/docs/communities/details):

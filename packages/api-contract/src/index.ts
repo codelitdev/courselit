@@ -6,6 +6,11 @@ import { UNAVAILABLE_PAGE_BLOCKS } from "./page-blocks.js";
 import { COURSELIT_PERMISSIONS } from "./team-permissions.js";
 
 export * from "./learner-avatar.js";
+export * from "./order-bump.js";
+import {
+  ORDER_BUMP_DESCRIPTION_MAX_LENGTH,
+  ORDER_BUMP_HEADLINE_MAX_LENGTH,
+} from "./order-bump.js";
 export * from "./page-blocks.js";
 export * from "./payment-webhooks.js";
 export * from "./safe-redirect.js";
@@ -151,6 +156,17 @@ export const learnerProductSchema = productSchema.extend({
   subscription: productSubscriptionSchema.nullable(),
 });
 
+/** One line of a checkout: the plan being bought, or the ticked add-on. */
+export const checkoutItemLineSchema = z.object({
+  kind: z.enum(["main", "add_on"]),
+  title: z.string(),
+  planName: z.string(),
+  /** The price before any discount code. */
+  amountMinor: z.number().int().nonnegative(),
+  /** Taken off this line by the discount code; only the main line has one. */
+  discountAmountMinor: z.number().int().nonnegative(),
+});
+
 /** One payment a learner made to this school, for a product or community. */
 export const learnerPurchaseSchema = z.object({
   /** Invoice id. */
@@ -163,6 +179,11 @@ export const learnerPurchaseSchema = z.object({
   title: z.string(),
   productKind: z.enum(["course", "download"]).nullable(),
   productSlug: z.string().nullable(),
+  /**
+   * What the order was made of: the plan, then any add-on bought with it,
+   * each with its own price.
+   */
+  items: z.array(checkoutItemLineSchema),
   planName: z.string(),
   planKind: z.enum(["free", "one_time", "subscription", "installment"]),
   amountMinor: z.number().int().nonnegative(),
@@ -224,6 +245,70 @@ export const upsertProductCertificateTemplateBodySchema = z.object({
   logoId: z.string().min(1).nullable(),
 });
 
+/** Why an order bump can't be shown at checkout right now. */
+export const orderBumpUnavailableReasonSchema = z.enum([
+  // The plan it is on is no longer a one-time plan, or is archived.
+  "plan_not_eligible",
+  // The add-on product is a draft or has no active one-time plan.
+  "add_on_unavailable",
+  // The community now asks staff to approve new members.
+  "community_requires_approval",
+  // The plan already gives the add-on product, so it would be sold twice.
+  "add_on_included",
+]);
+
+/**
+ * An add-on offered at checkout for a plan: another product the learner can
+ * tick to buy in the same payment.
+ */
+export const planOrderBumpSchema = z.object({
+  id: z.string(),
+  addOnProductId: z.string(),
+  addOnProductTitle: z.string(),
+  /** The add-on product's active one-time plan, sold through this offer. */
+  addOnPlanId: z.string().nullable(),
+  /** The add-on plan's own price. */
+  listAmountMinor: z.number().int().nonnegative().nullable(),
+  /** Replaces the add-on plan's price inside this offer; null keeps it. */
+  specialAmountMinor: z.number().int().positive().nullable(),
+  /** What the learner pays for the add-on: the lower of the two prices. */
+  amountMinor: z.number().int().nonnegative().nullable(),
+  /** The creator's headline; null shows a translated default. */
+  headline: z.string().nullable(),
+  description: z.string().nullable(),
+  enabled: z.boolean(),
+  /** False when the offer can't be shown, whether or not it is enabled. */
+  available: z.boolean(),
+  unavailableReason: orderBumpUnavailableReasonSchema.nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type PlanOrderBump = z.infer<typeof planOrderBumpSchema>;
+
+export const setPlanOrderBumpBodySchema = z
+  .object({
+    /** The product offered: its ID or slug. */
+    addOnProductId: z.string().trim().min(1),
+    specialAmountMinor: z.number().int().positive().nullable().default(null),
+    headline: z
+      .string()
+      .trim()
+      .max(ORDER_BUMP_HEADLINE_MAX_LENGTH)
+      .nullable()
+      .default(null)
+      .transform((value) => value || null),
+    description: z
+      .string()
+      .trim()
+      .max(ORDER_BUMP_DESCRIPTION_MAX_LENGTH)
+      .nullable()
+      .default(null)
+      .transform((value) => value || null),
+    enabled: z.boolean().default(true),
+  })
+  .strict();
+export type SetPlanOrderBumpBody = z.infer<typeof setPlanOrderBumpBodySchema>;
+
 export const storefrontPlanSchema = z.object({
   id: z.string(),
   schoolId: z.string(),
@@ -256,6 +341,11 @@ export const storefrontPlanSchema = z.object({
   installmentCount: z.number().int().min(2).nullable(),
   status: z.enum(["active", "archived"]),
   isDefault: z.boolean(),
+  /**
+   * The add-on offered at checkout for this plan. Only staff plan lists
+   * include it; other responses leave it out.
+   */
+  orderBump: planOrderBumpSchema.nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -295,6 +385,25 @@ export const productAnalyticsSchema = z.object({
   customers: productAnalyticsMetricSchema,
   completions: productAnalyticsMetricSchema,
   downloads: productAnalyticsMetricSchema,
+  /**
+   * The order bump on this product's plans, for the period. Null when the
+   * product has no offer and no order bump activity.
+   */
+  orderBump: z
+    .object({
+      /** Checkout sessions that showed the offer. */
+      shown: z.number().int().nonnegative(),
+      /** Paid checkouts that included the add-on. */
+      taken: z.number().int().nonnegative(),
+      /** taken ÷ shown, from 0 to 1; null when the offer wasn't shown. */
+      takeRate: z.number().min(0).max(1).nullable(),
+      /** The add-on's share of those payments, less partial refunds. */
+      revenue: z.object({
+        amountMinor: z.number().int().nonnegative(),
+        growth: analyticsGrowthSchema,
+      }),
+    })
+    .nullable(),
 });
 
 export const productCustomerSchema = z.object({
@@ -707,6 +816,29 @@ export const createCheckoutSessionBodySchema = z
       });
     }
   });
+/**
+ * The one extra product a checkout offers next to the plan being bought. The
+ * headline and description are the school's own words, shown as written.
+ */
+export const checkoutSessionOrderBumpSchema = z.object({
+  id: z.string(),
+  headline: z.string().nullable(),
+  description: z.string().nullable(),
+  product: z.object({
+    id: z.string(),
+    title: z.string(),
+    kind: z.enum(["course", "download"]),
+    featuredImage: mediaRefSchema.nullable(),
+  }),
+  /** The add-on's own one-time price. */
+  listAmountMinor: z.number().int().nonnegative(),
+  /** What the learner pays for it; below the list price when on offer. */
+  amountMinor: z.number().int().nonnegative(),
+  /** The learner ticked it. */
+  selected: z.boolean(),
+});
+
+
 export const storefrontCheckoutSessionSchema = z.object({
   id: z.string(),
   resourceType: z.enum(["product", "community"]),
@@ -721,9 +853,12 @@ export const storefrontCheckoutSessionSchema = z.object({
   planDescription: z.string(),
   planType: z.enum(["free", "onetime", "emi", "subscription"]),
   currency: z.string(),
-  /** What the learner pays now: the first payment, after the discount code. */
+  /**
+   * What the learner pays now: the first payment, after the discount code,
+   * including the add-on when it is ticked.
+   */
   amountMinor: z.number().int().nonnegative(),
-  /** The plan's price before the discount code. */
+  /** The price before the discount code, including a ticked add-on. */
   subtotalAmountMinor: z.number().int().nonnegative(),
   /** Taken off by the discount code; 0 without one. */
   discountAmountMinor: z.number().int().nonnegative(),
@@ -742,6 +877,13 @@ export const storefrontCheckoutSessionSchema = z.object({
     .enum(["pending", "paid", "failed", "cancelled", "refunded", "disputed"])
     .nullable(),
   expiresAt: z.string(),
+  /**
+   * The extra product offered at this checkout. Null when the plan has no
+   * offer that can be shown, or the signed-in learner already owns it.
+   */
+  orderBump: checkoutSessionOrderBumpSchema.nullable(),
+  /** What the total is made of: the plan, then the add-on when ticked. */
+  items: z.array(checkoutItemLineSchema),
 });
 export const startCheckoutSessionBodySchema = z.object({
   returnUrl: z.string().url().optional(),
@@ -4200,6 +4342,32 @@ export const contract = c.router({
     },
     summary: "Remove the discount code from a checkout session",
   },
+  setCheckoutSessionOrderBump: {
+    method: "POST",
+    path: "/v1/public/:schoolId/checkout-sessions/:sessionId/order-bump",
+    pathParams: publicSchoolPathParams.extend({ sessionId: z.string() }),
+    body: z.object({}).strict(),
+    responses: {
+      200: storefrontCheckoutSessionSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+      429: platformErrorSchema,
+    },
+    summary: "Add the offered extra product to a checkout session and return the new price",
+  },
+  removeCheckoutSessionOrderBump: {
+    method: "DELETE",
+    path: "/v1/public/:schoolId/checkout-sessions/:sessionId/order-bump",
+    pathParams: publicSchoolPathParams.extend({ sessionId: z.string() }),
+    responses: {
+      200: storefrontCheckoutSessionSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+    summary: "Take the offered extra product off a checkout session",
+  },
   listPublicCommunities: {
     method: "GET",
     path: "/v1/public/:schoolId/communities",
@@ -4726,6 +4894,33 @@ export const contract = c.router({
       409: platformErrorSchema,
     },
   },
+  setPlanOrderBump: {
+    method: "PUT",
+    path: "/v1/plans/:planId/order-bump",
+    pathParams: z.object({ planId: z.string() }),
+    body: setPlanOrderBumpBodySchema,
+    responses: {
+      200: planOrderBumpSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+    summary: "Offer an add-on at checkout for a product plan",
+  },
+  removePlanOrderBump: {
+    method: "DELETE",
+    path: "/v1/plans/:planId/order-bump",
+    pathParams: z.object({ planId: z.string() }),
+    responses: {
+      200: z.object({ id: z.string() }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+    summary: "Stop offering an add-on at checkout for a product plan",
+  },
   archivePlan: {
     method: "POST",
     path: "/v1/plans/:planId/archive",
@@ -4864,6 +5059,33 @@ export const contract = c.router({
       404: platformErrorSchema,
       409: platformErrorSchema,
     },
+  },
+  setCommunityPlanOrderBump: {
+    method: "PUT",
+    path: "/v1/community-plans/:planId/order-bump",
+    pathParams: z.object({ planId: z.string() }),
+    body: setPlanOrderBumpBodySchema,
+    responses: {
+      200: planOrderBumpSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+    summary: "Offer an add-on at checkout for a community plan",
+  },
+  removeCommunityPlanOrderBump: {
+    method: "DELETE",
+    path: "/v1/community-plans/:planId/order-bump",
+    pathParams: z.object({ planId: z.string() }),
+    responses: {
+      200: z.object({ id: z.string() }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+    summary: "Stop offering an add-on at checkout for a community plan",
   },
   getProduct: {
     method: "GET",

@@ -9,6 +9,7 @@ The **Sales** menu in the sidebar holds the tools that change what learners pay 
 ## What you can do
 
 - Offer **discount codes** that take a percentage or a fixed amount off your plans, at checkout or through a shareable link, and see how much each code has sold.
+- Offer an **order bump**: one more product learners can add at checkout with a single tick, and see how often they take it. You set it up on a one-time plan; see [Offer an add-on at checkout](/docs/products/payment-plans#offer-an-add-on-at-checkout-order-bump).
 
 ## Who can use Sales
 
@@ -26,6 +27,12 @@ See [Permissions](/docs/settings/permissions) for how permissions work.
 <Card title="Discount codes" href="/docs/sales/discount-codes">
 
 Take money off your plans with codes and shareable links.
+
+</Card>
+
+<Card title="Order bumps" href="/docs/products/payment-plans#offer-an-add-on-at-checkout-order-bump">
+
+Offer one more product at checkout, and track its take rate.
 
 </Card>
 

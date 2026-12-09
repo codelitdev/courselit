@@ -85,6 +85,8 @@ If a code can't be used, the field explains why: the code doesn't exist, hasn't 
 
 A code that takes the whole price off gives the learner access straight away, without a payment.
 
+When the learner also adds an [order bump](/docs/products/payment-plans#offer-an-add-on-at-checkout-order-bump), the code discounts only the plan, not the add-on. A code that takes the whole price off the plan still leaves the add-on to pay for, so the learner goes through payment for it.
+
 ## Codes and payment providers
 
 | | Stripe | Razorpay |

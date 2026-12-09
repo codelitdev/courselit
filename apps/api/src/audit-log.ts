@@ -1,5 +1,6 @@
 import { createPlatformError, type PlatformError } from "@codelitdev/platform";
-import { and, desc, eq, inArray, lt, notLike, or, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, ne, notLike, or, type SQL } from "drizzle-orm";
+import { ORDER_BUMP_SHOWN_ACTION } from "./checkout-items.js";
 import * as schema from "./db/schema/index.js";
 import type { AppDb } from "./types.js";
 
@@ -39,7 +40,11 @@ export async function listAuditEvents(
   | { ok: true; value: { items: AuditEventDto[]; nextCursor: string | null } }
   | { ok: false; error: PlatformError }
 > {
-  const conditions: SQL[] = [eq(schema.auditEvents.schoolId, input.schoolId)];
+  const conditions: SQL[] = [
+    eq(schema.auditEvents.schoolId, input.schoolId),
+    // Kept for analytics only: one per checkout that showed an order bump.
+    ne(schema.auditEvents.action, ORDER_BUMP_SHOWN_ACTION),
+  ];
   if (!input.includeBilling)
     conditions.push(notLike(schema.auditEvents.action, "billing.%"));
   if (input.cursor) {

@@ -127,6 +127,7 @@ import {
   updateSectionDripEmailBodySchema,
   updateSpaceBodySchema,
   updateStorefrontPlanBodySchema,
+  setPlanOrderBumpBodySchema,
   upsertProductCertificateTemplateBodySchema,
   verifySchoolHostBodySchema,
 } from "@courselit/api-contract";
@@ -183,6 +184,8 @@ import {
   getLearnerCheckout,
   receivePaymentWebhook,
   removeCheckoutSessionCoupon,
+  removeCheckoutSessionOrderBump,
+  setCheckoutSessionOrderBump,
   startCheckoutSession,
   startLearnerCheckout,
 } from "./commerce.js";
@@ -227,6 +230,7 @@ import {
   setDefaultCommunityPlan,
   updateCommunityPlan,
 } from "./community-plans.js";
+import { removePlanOrderBump, setPlanOrderBump } from "./checkout-offers.js";
 import {
   createContactSegment,
   deleteContact,
@@ -1250,6 +1254,20 @@ export async function dispatch(
           );
           return respond(result, (value) => value);
         }
+        if ((routeMatch = /^\/checkout-sessions\/([^/]+)\/order-bump$/.exec(route))) {
+          const bumpIp = request.headers[CLIENT_IP_HEADER];
+          const result = await setCheckoutSessionOrderBump(
+            deps.db,
+            {
+              schoolId: school.id,
+              sessionPublicId: segment(1),
+              learnerId: learner?.learner.id,
+              clientIp: (Array.isArray(bumpIp) ? bumpIp[0] : bumpIp) ?? null,
+            },
+            deps.clock,
+          );
+          return respond(result);
+        }
         if ((routeMatch = /^\/checkout-sessions\/([^/]+)\/coupon$/.exec(route))) {
           const parsed = applyCheckoutCouponBodySchema.safeParse(request.body ?? {});
           if (!parsed.success) {
@@ -1290,11 +1308,24 @@ export async function dispatch(
                   planPublicId: parsed.data.planId,
                 },
             deps.clock,
+            learner?.learner.id,
           );
           return respond(result, (value) => value, 201);
         }
       }
       if (request.method === "DELETE") {
+        if ((routeMatch = /^\/checkout-sessions\/([^/]+)\/order-bump$/.exec(route))) {
+          const result = await removeCheckoutSessionOrderBump(
+            deps.db,
+            {
+              schoolId: school.id,
+              sessionPublicId: segment(1),
+              learnerId: learner?.learner.id,
+            },
+            deps.clock,
+          );
+          return respond(result);
+        }
         if ((routeMatch = /^\/checkout-sessions\/([^/]+)\/coupon$/.exec(route))) {
           const result = await removeCheckoutSessionCoupon(
             deps.db,
@@ -4579,6 +4610,34 @@ export async function dispatch(
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
     }
+    const communityPlanOrderBumpMatch = /^\/v1\/community-plans\/([^/]+)\/order-bump$/.exec(path);
+    if (communityPlanOrderBumpMatch && (request.method === "PUT" || request.method === "DELETE")) {
+      const planPublicId = decodeURIComponent(communityPlanOrderBumpMatch[1]!);
+      if (request.method === "DELETE") {
+        const result = await removePlanOrderBump(
+          deps.db,
+          context,
+          { entity: "community", planPublicId },
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      const parsed = setPlanOrderBumpBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
+      const result = await setPlanOrderBump(
+        deps.db,
+        context,
+        { entity: "community", planPublicId, body: parsed.data },
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
     const communityPlanActionMatch =
       /^\/v1\/community-plans\/([^/]+)\/(default|archive)$/.exec(path);
     if (request.method === "POST" && communityPlanActionMatch) {
@@ -5188,6 +5247,34 @@ export async function dispatch(
         parsed.data,
         deps.clock,
         deps.paymentProvider,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const planOrderBumpMatch = /^\/v1\/plans\/([^/]+)\/order-bump$/.exec(path);
+    if (planOrderBumpMatch && (request.method === "PUT" || request.method === "DELETE")) {
+      const planPublicId = decodeURIComponent(planOrderBumpMatch[1]!);
+      if (request.method === "DELETE") {
+        const result = await removePlanOrderBump(
+          deps.db,
+          context,
+          { entity: "product", planPublicId },
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      const parsed = setPlanOrderBumpBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
+      const result = await setPlanOrderBump(
+        deps.db,
+        context,
+        { entity: "product", planPublicId, body: parsed.data },
+        deps.clock,
       );
       return result.ok
         ? { status: 200, body: result.value }

@@ -94,23 +94,68 @@ export async function productCustomerRows(
   // Erasing a learner deletes their memberships but keeps what they paid for
   // tax law, detached from them. Each such purchase is still a customer, so
   // the owner's numbers don't change when a learner asks to be forgotten.
-  const erasedBuyers = await db
-    .select({
-      checkoutId: schema.storefrontCheckoutAttempts.id,
-      completedAt: schema.storefrontCheckoutAttempts.completedAt,
-    })
-    .from(schema.storefrontCheckoutAttempts)
-    .innerJoin(schema.products, eq(schema.products.id, schema.storefrontCheckoutAttempts.productId))
-    .where(
-      and(
-        eq(schema.storefrontCheckoutAttempts.schoolId, input.schoolId),
-        input.productPublicId ? eq(schema.products.publicId, input.productPublicId) : undefined,
-        isNull(schema.storefrontCheckoutAttempts.schoolAccountId),
-        eq(schema.storefrontCheckoutAttempts.status, "paid"),
-        isNotNull(schema.storefrontCheckoutAttempts.completedAt),
-        gte(schema.storefrontCheckoutAttempts.completedAt, input.from),
+  // A product can be the item a learner came for or an add-on to another
+  // product's or a community's checkout, so look through checkout items.
+  const productFilter = input.productPublicId
+    ? eq(schema.products.publicId, input.productPublicId)
+    : undefined;
+  const [storefrontBuyers, communityBuyers] = await Promise.all([
+    db
+      .selectDistinct({
+        checkoutId: schema.storefrontCheckoutAttempts.id,
+        completedAt: schema.storefrontCheckoutAttempts.completedAt,
+      })
+      .from(schema.checkoutItems)
+      .innerJoin(
+        schema.storefrontCheckoutAttempts,
+        eq(
+          schema.storefrontCheckoutAttempts.id,
+          schema.checkoutItems.storefrontCheckoutId,
+        ),
+      )
+      .innerJoin(
+        schema.products,
+        eq(schema.products.id, schema.checkoutItems.productId),
+      )
+      .where(
+        and(
+          eq(schema.storefrontCheckoutAttempts.schoolId, input.schoolId),
+          productFilter,
+          isNull(schema.storefrontCheckoutAttempts.schoolAccountId),
+          eq(schema.storefrontCheckoutAttempts.status, "paid"),
+          isNotNull(schema.storefrontCheckoutAttempts.completedAt),
+          gte(schema.storefrontCheckoutAttempts.completedAt, input.from),
+        ),
       ),
-    );
+    db
+      .selectDistinct({
+        checkoutId: schema.communityCheckoutAttempts.id,
+        completedAt: schema.communityCheckoutAttempts.completedAt,
+      })
+      .from(schema.checkoutItems)
+      .innerJoin(
+        schema.communityCheckoutAttempts,
+        eq(
+          schema.communityCheckoutAttempts.id,
+          schema.checkoutItems.communityCheckoutId,
+        ),
+      )
+      .innerJoin(
+        schema.products,
+        eq(schema.products.id, schema.checkoutItems.productId),
+      )
+      .where(
+        and(
+          eq(schema.communityCheckoutAttempts.schoolId, input.schoolId),
+          productFilter,
+          isNull(schema.communityCheckoutAttempts.schoolAccountId),
+          eq(schema.communityCheckoutAttempts.status, "paid"),
+          isNotNull(schema.communityCheckoutAttempts.completedAt),
+          gte(schema.communityCheckoutAttempts.completedAt, input.from),
+        ),
+      ),
+  ]);
+  const erasedBuyers = [...storefrontBuyers, ...communityBuyers];
   return [
     ...members,
     ...erasedBuyers.map((row) => ({

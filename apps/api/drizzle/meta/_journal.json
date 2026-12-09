@@ -22,6 +22,20 @@
       "when": 1796703231220,
       "tag": "0002_discount_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796735429571,
+      "tag": "0003_checkout_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796738909963,
+      "tag": "0004_checkout_offers",
+      "breakpoints": true
     }
   ]
 }

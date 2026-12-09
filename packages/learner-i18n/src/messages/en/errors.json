@@ -22,6 +22,8 @@
     "provider_unavailable": "Payments are unavailable right now. Try again later.",
     "lesson_locked": "This lesson isn't available yet.",
     "too_large": "This file is too large.",
-    "upload_not_allowed": "This file can't be uploaded."
+    "upload_not_allowed": "This file can't be uploaded.",
+    "order_bump_already_owned": "You already own the add-on. We took it off your order.",
+    "order_bump_unavailable": "The add-on is no longer offered. We took it off your order."
   }
 }
