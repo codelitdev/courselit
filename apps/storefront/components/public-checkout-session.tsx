@@ -921,7 +921,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   if (error) return <Text2 theme={theme}>{error}</Text2>;
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl items-start gap-x-8 gap-y-10 md:grid-cols-[minmax(0,1fr)_22.5rem]">
+    <div className="grid w-full items-start gap-x-8 gap-y-10 md:grid-cols-[minmax(0,1fr)_22.5rem]">
       <main className="flex min-w-0 flex-col gap-9">
         <Header1 theme={theme}>{t("title")}</Header1>
 
