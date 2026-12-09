@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { createMediaLitClientFromEnv, HttpMediaLitClient } from "./media-lit-client.js";
+import { LEARNER_MEDIA_PROCESSING, STAFF_MEDIA_PROCESSING } from "./media.js";
 
 const originalFetch = globalThis.fetch;
 
@@ -71,11 +72,15 @@ function client() {
 
 function recordCalls(
   handle: (url: string) => Response,
-): Array<{ url: string; method: string }> {
-  const calls: Array<{ url: string; method: string }> = [];
+): Array<{ url: string; method: string; body?: unknown }> {
+  const calls: Array<{ url: string; method: string; body?: unknown }> = [];
   globalThis.fetch = (async (input, init) => {
     const url = String(input);
-    calls.push({ url, method: init?.method ?? "GET" });
+    calls.push({
+      url,
+      method: init?.method ?? "GET",
+      ...(typeof init?.body === "string" ? { body: JSON.parse(init.body) } : {}),
+    });
     return handle(url);
   }) as typeof fetch;
   return calls;
@@ -144,6 +149,7 @@ describe("MediaLit HTTP client", () => {
     const finalized = await mediaLit.finalizeUpload({
       schoolId: "school-internal-id",
       uploadId: mediaId,
+      processing: STAFF_MEDIA_PROCESSING,
     });
     expect(finalized).toEqual({
       mediaLitId: mediaId,
@@ -164,6 +170,7 @@ describe("MediaLit HTTP client", () => {
       await mediaLit.finalizeUpload({
         schoolId: "school-internal-id",
         uploadId: mediaId,
+        processing: STAFF_MEDIA_PROCESSING,
       }),
     ).toEqual(finalized);
 
@@ -191,6 +198,7 @@ describe("MediaLit HTTP client", () => {
     const asset = await client().finalizeUpload({
       schoolId: "school-internal-id",
       uploadId: mediaId,
+      processing: STAFF_MEDIA_PROCESSING,
     });
     expect(asset).toEqual({
       mediaLitId: mediaId,
@@ -220,11 +228,100 @@ describe("MediaLit HTTP client", () => {
     );
 
     await expect(
-      client().finalizeUpload({ schoolId: "school-internal-id", uploadId: mediaId }),
+      client().finalizeUpload({
+        schoolId: "school-internal-id",
+        uploadId: mediaId,
+        processing: STAFF_MEDIA_PROCESSING,
+      }),
     ).rejects.toThrow("medialit_request_failed_503");
     expect(calls).toEqual([
-      { url: `https://media.example/media/seal/${mediaId}`, method: "POST" },
+      {
+        url: `https://media.example/media/seal/${mediaId}`,
+        method: "POST",
+        body: { processing: STAFF_MEDIA_PROCESSING },
+      },
     ]);
+  });
+
+  it("seals with the processing CourseLit chose", async () => {
+    const calls = recordCalls(() => Response.json(sealedWebp));
+    await client().finalizeUpload({
+      schoolId: "school-internal-id",
+      uploadId: mediaId,
+      processing: LEARNER_MEDIA_PROCESSING,
+    });
+    expect(calls).toEqual([
+      {
+        url: `https://media.example/media/seal/${mediaId}`,
+        method: "POST",
+        body: { processing: { videoStreaming: "off", generateCaptions: false } },
+      },
+    ]);
+  });
+
+  it("maps a video's HLS, web MP4 and captions, and drops anything malformed", async () => {
+    // MediaLit v0.9's shape for a private video: derivative URLs are signed.
+    recordCalls(() =>
+      Response.json({
+        mediaId,
+        originalFileName: "talk.mov",
+        mimeType: "video/quicktime",
+        size: 4096,
+        access: "private",
+        file: `https://cdn.example/i/${mediaId}/main.mov?Signature=sig`,
+        thumbnail: `https://cdn.example/i/${mediaId}/thumb.webp?Signature=sig`,
+        group: "school-internal-id",
+        processing: { status: "ready" },
+        derivatives: {
+          thumbnail: { status: "ready", url: `https://cdn.example/i/${mediaId}/thumb.webp` },
+          hls: {
+            status: "ready",
+            url: `https://media.example/media/hls/${mediaId}/master.m3u8?token=t`,
+            mimeType: "application/vnd.apple.mpegurl",
+          },
+          mp4: { status: "failed", error: "source_too_long" },
+          captions: {
+            status: "ready",
+            url: `https://cdn.example/i/${mediaId}/captions.vtt?Signature=sig`,
+            language: "en",
+            files: { vtt: "…", text: "…", json: "…" },
+          },
+          preview: { status: "ready", url: "javascript:alert(1)" },
+        },
+      }),
+    );
+    const asset = await client().getAsset({
+      schoolId: "school-internal-id",
+      mediaLitId: mediaId,
+    });
+    expect(asset.derivatives).toEqual({
+      hls: {
+        status: "ready",
+        url: `https://media.example/media/hls/${mediaId}/master.m3u8?token=t`,
+      },
+      mp4: { status: "failed" },
+      captions: {
+        status: "ready",
+        url: `https://cdn.example/i/${mediaId}/captions.vtt?Signature=sig`,
+        language: "en",
+      },
+    });
+
+    // A `ready` derivative without a usable URL, or an unknown status, is left out.
+    recordCalls(() =>
+      Response.json({
+        ...unsealedPng,
+        derivatives: {
+          hls: { status: "ready", url: "javascript:alert(1)" },
+          mp4: { status: "done", url: "https://cdn.example/main.mp4" },
+          captions: { status: "queued" },
+        },
+      }),
+    );
+    expect(
+      (await client().getAsset({ schoolId: "school-internal-id", mediaLitId: mediaId }))
+        .derivatives,
+    ).toEqual({ captions: { status: "queued" } });
   });
 
   it("requires both production settings without revealing the API key", () => {

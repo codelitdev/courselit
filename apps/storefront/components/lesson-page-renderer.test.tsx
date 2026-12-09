@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { LearnerIntlTestProvider } from "./learner-intl-test-provider";
 import { LESSON_BLOCK_RENDERERS, LessonPageRenderer } from "./lesson-page-renderer";
 import { SchoolProvider } from "./school-context";
+import type { LessonMedia } from "@/lib/lesson-page";
 
 const quiz = {
   id: "qz_1",
@@ -58,7 +59,7 @@ function renderPage(
 
 function renderBlocks(
   content: Record<string, unknown>[],
-  media: Record<string, { url: string; name?: string }> = {},
+  media: Record<string, LessonMedia> = {},
   locale: LearnerLocale = "en",
 ) {
   return renderToStaticMarkup(
@@ -158,7 +159,8 @@ describe("lesson media and embed blocks", () => {
     );
     expect(html).toContain('src="https://cdn.example/i.png"');
     expect(html).toContain('alt="Chart"');
-    expect(html).toMatch(/<video[^>]*src="https:\/\/cdn.example\/v.mp4"/);
+    // The player picks HLS, the web MP4 or the original once it mounts.
+    expect(html).toMatch(/<video[^>]*controls/);
     expect(html).toContain("Walkthrough");
     expect(html).toMatch(/<audio[^>]*src="https:\/\/cdn.example\/a.mp3"/);
     expect(html).toMatch(/<object[^>]*data="https:\/\/cdn.example\/n.pdf"/);
@@ -167,6 +169,41 @@ describe("lesson media and embed blocks", () => {
       /<a[^>]*href="https:\/\/cdn.example\/s.key"[^>]*download="s.key"/,
     );
     expect(html).toContain("Slides");
+  });
+
+  test("play a video with MediaLit's poster and captions", () => {
+    const html = renderBlocks([{ type: "video", attrs: { media: "m_vid" } }], {
+      m_vid: {
+        url: "https://cdn.example/v.mov",
+        thumbnailUrl: "https://cdn.example/v.webp",
+        derivatives: {
+          hls: { status: "ready", url: "https://cdn.example/v/master.m3u8" },
+          captions: {
+            status: "ready",
+            url: "https://cdn.example/v.vtt",
+            language: "en",
+          },
+        },
+      },
+    });
+    expect(html).toMatch(/<video[^>]*poster="https:\/\/cdn.example\/v.webp"/);
+    // The captions file is on storage's origin, so the video reads it with CORS.
+    expect(html).toMatch(/<video[^>]*crossorigin="anonymous"/i);
+    expect(html).toMatch(
+      /<track kind="captions" src="https:\/\/cdn.example\/v.vtt" srcLang="en" label="English"/i,
+    );
+  });
+
+  test("show no captions track until captions are ready", () => {
+    const html = renderBlocks([{ type: "video", attrs: { media: "m_vid" } }], {
+      m_vid: {
+        url: "https://cdn.example/v.mov",
+        derivatives: { captions: { status: "processing" } },
+      },
+    });
+    expect(html).toMatch(/<video\b/);
+    expect(html).not.toContain("<track");
+    expect(html).not.toMatch(/crossorigin/i);
   });
 
   test("label unnamed files in the school's language", () => {
