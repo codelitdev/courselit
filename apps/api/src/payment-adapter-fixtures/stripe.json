@@ -1,0 +1,421 @@
+{
+  "trialStarted": {
+    "id": "evt_fixture_trial_started",
+    "object": "event",
+    "api_version": "2025-03-31.basil",
+    "created": 1765000000,
+    "livemode": false,
+    "type": "customer.subscription.created",
+    "data": {
+      "object": {
+        "id": "sub_fixture",
+        "object": "subscription",
+        "status": "trialing",
+        "customer": "cus_fixture",
+        "cancel_at_period_end": false,
+        "cancel_at": null,
+        "default_payment_method": "pm_fixture_card",
+        "trial_start": 1765000000,
+        "trial_end": 1765604800,
+        "items": {
+          "object": "list",
+          "data": [
+            {
+              "id": "si_fixture",
+              "object": "subscription_item",
+              "current_period_start": 1765000000,
+              "current_period_end": 1765604800,
+              "price": {
+                "id": "price_fixture",
+                "currency": "usd",
+                "unit_amount": 2500,
+                "recurring": {
+                  "interval": "month",
+                  "interval_count": 1
+                }
+              }
+            }
+          ]
+        },
+        "metadata": {
+          "courselit_checkout_id": "chk_fixture",
+          "courselit_school_id": "sch_fixture",
+          "courselit_trial_days": "7"
+        }
+      }
+    }
+  },
+  "trialStartedWithoutCard": {
+    "id": "evt_fixture_trial_started_no_card",
+    "object": "event",
+    "api_version": "2025-03-31.basil",
+    "created": 1765000000,
+    "livemode": false,
+    "type": "customer.subscription.created",
+    "data": {
+      "object": {
+        "id": "sub_fixture",
+        "object": "subscription",
+        "status": "trialing",
+        "customer": "cus_fixture",
+        "cancel_at_period_end": false,
+        "cancel_at": null,
+        "default_payment_method": null,
+        "trial_start": 1765000000,
+        "trial_end": 1765604800,
+        "items": {
+          "object": "list",
+          "data": [
+            {
+              "id": "si_fixture",
+              "object": "subscription_item",
+              "current_period_start": 1765000000,
+              "current_period_end": 1765604800,
+              "price": {
+                "id": "price_fixture",
+                "currency": "usd",
+                "unit_amount": 2500,
+                "recurring": {
+                  "interval": "month",
+                  "interval_count": 1
+                }
+              }
+            }
+          ]
+        },
+        "metadata": {
+          "courselit_checkout_id": "chk_fixture",
+          "courselit_school_id": "sch_fixture",
+          "courselit_trial_days": "7"
+        },
+        "trial_settings": {
+          "end_behavior": {
+            "missing_payment_method": "cancel"
+          }
+        }
+      }
+    }
+  },
+  "trialCheckoutCompleted": {
+    "id": "evt_fixture_trial_session",
+    "object": "event",
+    "api_version": "2025-03-31.basil",
+    "created": 1765000000,
+    "livemode": false,
+    "type": "checkout.session.completed",
+    "data": {
+      "object": {
+        "id": "cs_fixture",
+        "object": "checkout.session",
+        "mode": "subscription",
+        "status": "complete",
+        "payment_status": "paid",
+        "amount_subtotal": 0,
+        "amount_total": 0,
+        "currency": "usd",
+        "customer": "cus_fixture",
+        "subscription": "sub_fixture",
+        "invoice": "in_fixture_trial",
+        "metadata": {
+          "courselit_checkout_id": "chk_fixture",
+          "courselit_school_id": "sch_fixture",
+          "courselit_trial_days": "7"
+        }
+      }
+    }
+  },
+  "trialZeroInvoice": {
+    "id": "evt_fixture_trial_invoice",
+    "object": "event",
+    "api_version": "2025-03-31.basil",
+    "created": 1765000000,
+    "livemode": false,
+    "type": "invoice.paid",
+    "data": {
+      "object": {
+        "id": "in_fixture_trial",
+        "object": "invoice",
+        "status": "paid",
+        "billing_reason": "subscription_create",
+        "currency": "usd",
+        "customer": "cus_fixture",
+        "amount_due": 0,
+        "amount_paid": 0,
+        "total": 0,
+        "subtotal": 0,
+        "parent": {
+          "type": "subscription_details",
+          "subscription_details": {
+            "subscription": "sub_fixture",
+            "metadata": {
+              "courselit_checkout_id": "chk_fixture",
+              "courselit_school_id": "sch_fixture",
+              "courselit_trial_days": "7"
+            }
+          }
+        }
+      }
+    }
+  },
+  "trialZeroInvoiceAfterUpdate": {
+    "id": "evt_fixture_trial_invoice_update",
+    "object": "event",
+    "api_version": "2025-03-31.basil",
+    "created": 1765000000,
+    "livemode": false,
+    "type": "invoice.paid",
+    "data": {
+      "object": {
+        "id": "in_fixture_trial_update",
+        "object": "invoice",
+        "status": "paid",
+        "billing_reason": "subscription_update",
+        "currency": "usd",
+        "customer": "cus_fixture",
+        "amount_due": 0,
+        "amount_paid": 0,
+        "total": 0,
+        "subtotal": 0,
+        "parent": {
+          "type": "subscription_details",
+          "subscription_details": {
+            "subscription": "sub_fixture",
+            "metadata": {
+              "courselit_checkout_id": "chk_fixture",
+              "courselit_school_id": "sch_fixture",
+              "courselit_trial_days": "7"
+            }
+          }
+        }
+      }
+    }
+  },
+  "firstChargeAfterTrial": {
+    "id": "evt_fixture_first_charge",
+    "object": "event",
+    "api_version": "2025-03-31.basil",
+    "created": 1765000000,
+    "livemode": false,
+    "type": "invoice.paid",
+    "data": {
+      "object": {
+        "id": "in_fixture_first_charge",
+        "object": "invoice",
+        "status": "paid",
+        "billing_reason": "subscription_cycle",
+        "currency": "usd",
+        "customer": "cus_fixture",
+        "amount_due": 2500,
+        "amount_paid": 2500,
+        "total": 2500,
+        "subtotal": 2500,
+        "parent": {
+          "type": "subscription_details",
+          "subscription_details": {
+            "subscription": "sub_fixture",
+            "metadata": {
+              "courselit_checkout_id": "chk_fixture",
+              "courselit_school_id": "sch_fixture",
+              "courselit_trial_days": "7"
+            }
+          }
+        }
+      }
+    }
+  },
+  "trialCancelledWithoutCard": {
+    "id": "evt_fixture_trial_deleted",
+    "object": "event",
+    "api_version": "2025-03-31.basil",
+    "created": 1765000000,
+    "livemode": false,
+    "type": "customer.subscription.deleted",
+    "data": {
+      "object": {
+        "id": "sub_fixture",
+        "object": "subscription",
+        "status": "canceled",
+        "customer": "cus_fixture",
+        "cancel_at_period_end": false,
+        "cancel_at": null,
+        "default_payment_method": null,
+        "trial_start": null,
+        "trial_end": null,
+        "items": {
+          "object": "list",
+          "data": [
+            {
+              "id": "si_fixture",
+              "object": "subscription_item",
+              "current_period_start": 1765000000,
+              "current_period_end": 1767592000,
+              "price": {
+                "id": "price_fixture",
+                "currency": "usd",
+                "unit_amount": 2500,
+                "recurring": {
+                  "interval": "month",
+                  "interval_count": 1
+                }
+              }
+            }
+          ]
+        },
+        "metadata": {
+          "courselit_checkout_id": "chk_fixture",
+          "courselit_school_id": "sch_fixture",
+          "courselit_trial_days": "7"
+        }
+      }
+    }
+  },
+  "plainSubscriptionCreated": {
+    "id": "evt_fixture_plain_created",
+    "object": "event",
+    "api_version": "2025-03-31.basil",
+    "created": 1765000000,
+    "livemode": false,
+    "type": "customer.subscription.created",
+    "data": {
+      "object": {
+        "id": "sub_fixture",
+        "object": "subscription",
+        "status": "active",
+        "customer": "cus_fixture",
+        "cancel_at_period_end": false,
+        "cancel_at": null,
+        "default_payment_method": "pm_fixture_card",
+        "trial_start": null,
+        "trial_end": null,
+        "items": {
+          "object": "list",
+          "data": [
+            {
+              "id": "si_fixture",
+              "object": "subscription_item",
+              "current_period_start": 1765000000,
+              "current_period_end": 1767592000,
+              "price": {
+                "id": "price_fixture",
+                "currency": "usd",
+                "unit_amount": 2500,
+                "recurring": {
+                  "interval": "month",
+                  "interval_count": 1
+                }
+              }
+            }
+          ]
+        },
+        "metadata": {
+          "courselit_checkout_id": "chk_fixture",
+          "courselit_school_id": "sch_fixture"
+        }
+      }
+    }
+  },
+  "plainCheckoutCompleted": {
+    "id": "evt_fixture_plain_session",
+    "object": "event",
+    "api_version": "2025-03-31.basil",
+    "created": 1765000000,
+    "livemode": false,
+    "type": "checkout.session.completed",
+    "data": {
+      "object": {
+        "id": "cs_fixture_plain",
+        "object": "checkout.session",
+        "mode": "subscription",
+        "status": "complete",
+        "payment_status": "paid",
+        "amount_subtotal": 2500,
+        "amount_total": 2500,
+        "currency": "usd",
+        "customer": "cus_fixture",
+        "subscription": "sub_fixture",
+        "invoice": "in_fixture_plain",
+        "metadata": {
+          "courselit_checkout_id": "chk_fixture",
+          "courselit_school_id": "sch_fixture"
+        }
+      }
+    }
+  },
+  "plainTrialingSubscription": {
+    "id": "evt_fixture_plain_trialing",
+    "object": "event",
+    "api_version": "2025-03-31.basil",
+    "created": 1765000000,
+    "livemode": false,
+    "type": "customer.subscription.created",
+    "data": {
+      "object": {
+        "id": "sub_fixture",
+        "object": "subscription",
+        "status": "trialing",
+        "customer": "cus_fixture",
+        "cancel_at_period_end": false,
+        "cancel_at": null,
+        "default_payment_method": "pm_fixture_card",
+        "trial_start": 1765000000,
+        "trial_end": 1765604800,
+        "items": {
+          "object": "list",
+          "data": [
+            {
+              "id": "si_fixture",
+              "object": "subscription_item",
+              "current_period_start": 1765000000,
+              "current_period_end": 1765604800,
+              "price": {
+                "id": "price_fixture",
+                "currency": "usd",
+                "unit_amount": 2500,
+                "recurring": {
+                  "interval": "month",
+                  "interval_count": 1
+                }
+              }
+            }
+          ]
+        },
+        "metadata": {
+          "courselit_checkout_id": "chk_fixture",
+          "courselit_school_id": "sch_fixture"
+        }
+      }
+    }
+  },
+  "plainZeroCycleInvoice": {
+    "id": "evt_fixture_plain_zero_cycle",
+    "object": "event",
+    "api_version": "2025-03-31.basil",
+    "created": 1765000000,
+    "livemode": false,
+    "type": "invoice.paid",
+    "data": {
+      "object": {
+        "id": "in_fixture_plain_zero",
+        "object": "invoice",
+        "status": "paid",
+        "billing_reason": "subscription_cycle",
+        "currency": "usd",
+        "customer": "cus_fixture",
+        "amount_due": 0,
+        "amount_paid": 0,
+        "total": 0,
+        "subtotal": 0,
+        "parent": {
+          "type": "subscription_details",
+          "subscription_details": {
+            "subscription": "sub_fixture",
+            "metadata": {
+              "courselit_checkout_id": "chk_fixture",
+              "courselit_school_id": "sch_fixture"
+            }
+          }
+        }
+      }
+    }
+  }
+}

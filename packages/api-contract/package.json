@@ -60,6 +60,10 @@
       "types": "./src/payment-readiness.ts",
       "import": "./src/payment-readiness.ts"
     },
+    "./payment-trials": {
+      "types": "./src/payment-trials.ts",
+      "import": "./src/payment-trials.ts"
+    },
     "./order-bump": {
       "types": "./src/order-bump.ts",
       "import": "./src/order-bump.ts"

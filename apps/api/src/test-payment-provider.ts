@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { PAYMENT_TRIAL_CAPABILITIES, type TrialCapability } from "@courselit/api-contract";
 import type {
   CancelSubscriptionOptions,
   CancelSubscriptionResult,
@@ -12,6 +13,7 @@ import type {
 /** A deterministic Stripe-shaped test double for checkout lifecycle tests. */
 export class MemoryPaymentProvider implements PaymentProvider {
   readonly name = "stripe" as const;
+  trials: TrialCapability = PAYMENT_TRIAL_CAPABILITIES.stripe;
   readonly checkouts: PaymentCheckoutInput[] = [];
   readonly cancelledSubscriptions: string[] = [];
 

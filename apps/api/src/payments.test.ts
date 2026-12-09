@@ -361,3 +361,155 @@ describe("stripeCheckoutSessionParams", () => {
     expect("payment_intent_data[metadata][courselit_checkout_id]" in params).toBe(false);
   });
 });
+
+describe.serial("Razorpay cancel at period end", () => {
+  const provider = () =>
+    paymentProviderFromSettings({
+      provider: "razorpay",
+      razorpay: { keyId: "rzp_test", keySecret: "rzp_secret" },
+    })!;
+
+  async function withRazorpay(
+    reply: (method: string, url: string, body: Record<string, unknown>) => { status?: number; body: unknown },
+    run: (calls: Array<{ method: string; url: string; body: Record<string, unknown> }>) => Promise<void>,
+  ) {
+    const originalFetch = globalThis.fetch;
+    const calls: Array<{ method: string; url: string; body: Record<string, unknown> }> = [];
+    globalThis.fetch = (async (input, init) => {
+      const call = {
+        method: init?.method ?? "GET",
+        url: String(input),
+        body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {},
+      };
+      calls.push(call);
+      const { status = 200, body } = reply(call.method, call.url, call.body);
+      return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    try {
+      await run(calls);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  }
+
+  it("cancels at the cycle end with one call when a cycle is running", async () => {
+    await withRazorpay(
+      () => ({ body: { id: "sub_test", status: "active", current_end: 1775347200 } }),
+      async (calls) => {
+        const result = await provider().cancelSubscription!("sub_test", { atPeriodEnd: true });
+        expect(result).toEqual({ endsAt: new Date(1775347200 * 1000) });
+        expect(calls).toHaveLength(1);
+        expect(calls[0]!.body).toEqual({ cancel_at_cycle_end: 1 });
+      },
+    );
+  });
+
+  it("still fails when a cycle-end cancel is refused outside a trial", async () => {
+    await withRazorpay(
+      (method) =>
+        method === "GET"
+          ? { body: { id: "sub_test", status: "active" } }
+          : { status: 400, body: { error: { description: "refused" } } },
+      async (calls) => {
+        await expect(
+          provider().cancelSubscription!("sub_test", { atPeriodEnd: true }),
+        ).rejects.toThrow("razorpay_request_failed_400: refused");
+        // Never falls back to an immediate cancel of a paid cycle.
+        expect(calls.filter((call) => call.body.cancel_at_cycle_end === 0)).toHaveLength(0);
+      },
+    );
+  });
+
+  it("cancels immediately, with no end date, when no charge has happened yet", async () => {
+    await withRazorpay(
+      (method, _url, body) =>
+        method === "GET"
+          ? { body: { id: "sub_test", status: "authenticated", notes: { courselit_trial_days: "7" } } }
+          : body.cancel_at_cycle_end
+            ? { status: 400, body: { error: { description: "no billing cycle is going on" } } }
+            : { body: { id: "sub_test", status: "cancelled" } },
+      async (calls) => {
+        const result = await provider().cancelSubscription!("sub_test", { atPeriodEnd: true });
+        expect(result).toEqual({ endsAt: null });
+        expect(calls.map((call) => [call.method, call.body.cancel_at_cycle_end])).toEqual([
+          ["POST", 1],
+          ["GET", undefined],
+          ["POST", 0],
+        ]);
+      },
+    );
+  });
+
+  it("keeps the refusal for a subscription awaiting its first charge without a trial", async () => {
+    await withRazorpay(
+      (method) =>
+        method === "GET"
+          ? { body: { id: "sub_test", status: "authenticated", notes: { courselit_checkout_id: "chk" } } }
+          : { status: 400, body: { error: { description: "no billing cycle is going on" } } },
+      async (calls) => {
+        await expect(
+          provider().cancelSubscription!("sub_test", { atPeriodEnd: true }),
+        ).rejects.toThrow("no billing cycle is going on");
+        expect(calls.filter((call) => call.body.cancel_at_cycle_end === 0)).toHaveLength(0);
+      },
+    );
+  });
+
+  it("reports the cancel's own error when the subscription can't be looked up", async () => {
+    await withRazorpay(
+      (method) =>
+        method === "GET"
+          ? { status: 503, body: { error: { description: "down" } } }
+          : { status: 400, body: { error: { description: "refused" } } },
+      async () => {
+        await expect(
+          provider().cancelSubscription!("sub_test", { atPeriodEnd: true }),
+        ).rejects.toThrow("razorpay_request_failed_400: refused");
+      },
+    );
+  });
+
+  it("cancels immediately with one call when asked to", async () => {
+    await withRazorpay(
+      () => ({ body: { id: "sub_test", status: "cancelled" } }),
+      async (calls) => {
+        expect(await provider().cancelSubscription!("sub_test")).toEqual({ endsAt: null });
+        expect(calls).toHaveLength(1);
+        expect(calls[0]!.body).toEqual({ cancel_at_cycle_end: 0 });
+      },
+    );
+  });
+});
+
+describe.serial("Razorpay trial checkout", () => {
+  it("hands the trial marker to Checkout.js only for trial subscriptions", async () => {
+    const originalFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (async (input) =>
+        new Response(
+          JSON.stringify(String(input).endsWith("/plans") ? { id: "plan_test" } : { id: "sub_test" }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        )) as typeof fetch;
+      const provider = paymentProviderFromSettings({
+        provider: "razorpay",
+        razorpay: { keyId: "rzp_test", keySecret: "rzp_secret" },
+      })!;
+      const subscription = {
+        ...checkoutInput,
+        paymentPlan: { ...checkoutInput.paymentPlan, kind: "subscription" as const, billingInterval: "month" as const },
+      };
+      const trial = await provider.createCheckout({
+        ...subscription,
+        trial: { days: 7, requirePaymentMethod: true },
+      });
+      expect(trial.checkoutData?.notes).toEqual({
+        ...checkoutInput.metadata,
+        courselit_trial_days: "7",
+      });
+      const plain = await provider.createCheckout(subscription);
+      expect(plain.checkoutData?.notes).toBeUndefined();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});

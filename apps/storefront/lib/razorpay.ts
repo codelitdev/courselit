@@ -4,6 +4,8 @@ export type RazorpayCheckoutData = {
   subscriptionId?: string;
   customerEmail?: string;
   customerName?: string;
+  /** Attached to the learner's payment (a trial's authorisation, for one). */
+  notes?: Record<string, string>;
 };
 
 declare global {
@@ -15,6 +17,7 @@ declare global {
       name: string;
       description: string;
       prefill?: { name?: string; email?: string };
+      notes?: Record<string, string>;
       handler?: (response: unknown) => void;
       modal?: { ondismiss?: () => void };
     }) => { open(): void };
@@ -75,6 +78,7 @@ export async function openRazorpayCheckout(input: {
       name: input.name,
       description: input.description,
       prefill: { name: data.customerName, email: data.customerEmail },
+      ...(data.notes ? { notes: data.notes } : {}),
       handler: () => resolve(),
       modal: { ondismiss: () => resolve() },
     });

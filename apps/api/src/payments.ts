@@ -1,5 +1,11 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { resolveLearnerLocale } from "@courselit/learner-i18n";
+import {
+  PAYMENT_TRIAL_CAPABILITIES,
+  TRIAL_METADATA_KEY,
+  trialRefusal,
+  type TrialCapability,
+} from "@courselit/api-contract";
 import { paymentWebhookUrl } from "./payment-webhooks.js";
 import { decryptIntegrationSecret } from "./utils/integration-secrets.js";
 import type { AppDb } from "./types.js";
@@ -68,6 +74,14 @@ export type PaymentCheckoutInput = {
    * `paymentPlan.amountMinor`. Only one-time plans carry one.
    */
   addOn?: { title: string; amountMinor: number };
+  /**
+   * A free trial: the first charge is `days` days from now. Only subscription
+   * plans carry one, only when the provider's `trials` capability allows it,
+   * and never with `addOn`, nor with `discount` unless the provider declares
+   * `trialDiscounts`. The adapter adds `TRIAL_METADATA_KEY` to the metadata,
+   * and maps trial events only for checkouts that carry it.
+   */
+  trial?: { days: number; requirePaymentMethod: boolean };
   product: { id: string; title: string };
   /**
    * The selling school's name. Hosted pages that allow it show it, since
@@ -92,6 +106,12 @@ export type PaymentCheckoutResult = {
     subscriptionId?: string;
     customerEmail?: string;
     customerName?: string;
+    /**
+     * Notes the in-page checkout attaches to the learner's payment. A Razorpay
+     * trial sends CourseLit's trial marker, so the refundable authorisation
+     * payment's events can be told apart from charges.
+     */
+    notes?: Record<string, string>;
   } | null;
 };
 
@@ -124,8 +144,33 @@ export type CancelSubscriptionResult = {
   endsAt: Date | null;
 };
 
+/**
+ * A school's payment gateway, as learner commerce uses it. Adapters are
+ * stateless and map provider webhooks to normalised `payment.*` and
+ * `subscription.*` events.
+ *
+ * Free trials: `trials` says what the gateway can do. A gateway supports
+ * trials only if it meets the checklist in
+ * docs/trial-period-during-checkouts.md ("Evaluating a new gateway"):
+ *   1. start a subscription whose first charge is N days in the future;
+ *   2. collect or authorise a payment method at checkout (and say whether it
+ *      can skip that);
+ *   3. report a subscription created in a trial, every charge and charge
+ *      failure, and cancellation, each with the subscription id and
+ *      CourseLit's metadata;
+ *   4. cancel during the trial with no charge;
+ *   5. report the subscription's state, so `validateSubscription` can tell
+ *      "in trial" from "lapsed".
+ * For trial checkouts (metadata carries `TRIAL_METADATA_KEY`) an adapter
+ * reports `subscription.trial_started` with `trial_ends_at`, maps the trial
+ * checkout's own completion, $0 invoices and authorisation-only payments to
+ * `payment.ignored`, and reports the first real charge as `payment.succeeded`.
+ * A new gateway is done when it passes payment-adapter-contract.test.ts.
+ */
 export type PaymentProvider = {
   name: PaymentProviderName;
+  /** What the gateway can do for free trials (see the checklist above). */
+  trials: TrialCapability;
   createCheckout(input: PaymentCheckoutInput): Promise<PaymentCheckoutResult>;
   cancelSubscription?(
     providerSubscriptionId: string,
@@ -147,6 +192,32 @@ export type PaymentProvider = {
    */
   completeWebhookEvent?(event: NormalizedPaymentEvent): Promise<NormalizedPaymentEvent>;
 };
+
+/**
+ * The metadata a checkout sends to the provider: CourseLit's own, plus the
+ * trial marker for a trial checkout. Throws for a trial the provider can't
+ * honour, so a plan can never be sold with a trial the gateway would ignore.
+ */
+export function trialCheckoutMetadata(
+  input: PaymentCheckoutInput,
+  capability: TrialCapability,
+): Record<string, string> {
+  if (!input.trial) return input.metadata;
+  if (input.paymentPlan.kind !== "subscription") {
+    throw new Error("trial_requires_subscription_plan");
+  }
+  if (input.addOn) throw new Error("trial_with_add_on");
+  if (input.discount && !(capability.supported && capability.trialDiscounts)) {
+    throw new Error("trial_with_discount_unsupported");
+  }
+  const refusal = trialRefusal(capability, input.trial);
+  if (refusal) throw new Error(refusal);
+  return { ...input.metadata, [TRIAL_METADATA_KEY]: String(input.trial.days) };
+}
+
+function hasTrialMetadata(...sources: Record<string, unknown>[]): boolean {
+  return sources.some((source) => Boolean(stringValue(source[TRIAL_METADATA_KEY])));
+}
 
 function required(value: unknown, field: string): string {
   if (typeof value !== "string" || value.trim() === "") throw new Error(`${field}_required`);
@@ -268,6 +339,7 @@ export function stripeCheckoutSessionParams(
   const recurring =
     input.paymentPlan.kind === "subscription" || input.paymentPlan.kind === "installment";
   const schoolName = input.schoolName?.trim();
+  const metadata = trialCheckoutMetadata(input, PAYMENT_TRIAL_CAPABILITIES.stripe);
   return {
     mode: recurring ? "subscription" : "payment",
     success_url: input.returnUrl,
@@ -312,7 +384,7 @@ export function stripeCheckoutSessionParams(
           // Renewal invoices only carry the subscription's metadata, so
           // the checkout identifiers must live on the subscription too.
           ...Object.fromEntries(
-            Object.entries(input.metadata).map(([key, value]) => [
+            Object.entries(metadata).map(([key, value]) => [
               `subscription_data[metadata][${key}]`,
               value,
             ]),
@@ -320,20 +392,35 @@ export function stripeCheckoutSessionParams(
           ...(input.paymentPlan.installmentCount
             ? { "subscription_data[metadata][courselit_installment_count]": input.paymentPlan.installmentCount }
             : {}),
+          ...(input.trial
+            ? {
+                "subscription_data[trial_period_days]": input.trial.days,
+                // Without a card Stripe still starts the trial, and cancels
+                // the subscription at the trial end if none was added.
+                ...(input.trial.requirePaymentMethod
+                  ? {}
+                  : {
+                      payment_method_collection: "if_required",
+                      "subscription_data[trial_settings][end_behavior][missing_payment_method]":
+                        "cancel",
+                    }),
+              }
+            : {}),
         }
       : Object.fromEntries(
           // Refund and dispute events carry the charge, not the session.
-          Object.entries(input.metadata).map(([key, value]) => [
+          Object.entries(metadata).map(([key, value]) => [
             `payment_intent_data[metadata][${key}]`,
             value,
           ]),
         )),
-    ...Object.fromEntries(Object.entries(input.metadata).map(([key, value]) => [`metadata[${key}]`, value])),
+    ...Object.fromEntries(Object.entries(metadata).map(([key, value]) => [`metadata[${key}]`, value])),
   };
 }
 
 class StripePayment implements PaymentProvider {
   readonly name = "stripe" as const;
+  readonly trials: TrialCapability = PAYMENT_TRIAL_CAPABILITIES.stripe;
   constructor(private readonly settings: NonNullable<StoredPaymentSettings["stripe"]>) {}
 
   /**
@@ -382,6 +469,8 @@ class StripePayment implements PaymentProvider {
 
   async createCheckout(input: PaymentCheckoutInput): Promise<PaymentCheckoutResult> {
     const secretKey = required(this.settings.secretKey, "stripe_secret_key");
+    // Refuse a trial Stripe can't honour before creating anything there.
+    trialCheckoutMetadata(input, this.trials);
     const recurring =
       input.paymentPlan.kind === "subscription" ||
       input.paymentPlan.kind === "installment";
@@ -450,7 +539,7 @@ class StripePayment implements PaymentProvider {
       });
       if (!response.ok) return false;
       const body = objectValue(await response.json());
-      return body.status === "active";
+      return body.status === "active" || body.status === "trialing";
     } catch {
       return false;
     }
@@ -524,6 +613,7 @@ class StripePayment implements PaymentProvider {
     };
     const objectMetadata = metadata(object.metadata);
     const subscriptionMetadata = metadata(subscriptionDetails.metadata);
+    const trial = hasTrialMetadata(subscriptionMetadata, objectMetadata);
     const periodEnd = isSubscriptionObject ? stripePeriodEnd(object) : null;
     const cancelAt = isSubscriptionObject
       ? isoDate(object.cancel_at) ?? (object.cancel_at_period_end === true ? periodEnd : null)
@@ -559,10 +649,17 @@ class StripePayment implements PaymentProvider {
       invoice_id: isInvoiceObject ? stringValue(object.id) : stringValue(object.invoice),
       current_period_end: periodEnd,
       cancel_at: cancelAt,
+      trial_ends_at: isSubscriptionObject && trial ? isoDate(object.trial_end) : null,
+      payment_method_on_file: isSubscriptionObject && trial
+        ? Boolean(
+            stringValue(object.default_payment_method) ??
+              stringValue(objectValue(object.default_payment_method).id),
+          )
+        : null,
     };
     return {
       eventId: required(event.id ?? headers["stripe-event-id"], "stripe_event_id"),
-      eventType: stripeEventType(eventName, object),
+      eventType: stripeEventType(eventName, object, { trial, amount: stripeAmount }),
       data,
     };
   }
@@ -582,17 +679,35 @@ function stripePeriodEnd(subscription: Record<string, unknown>): string | null {
  * subscription, so the `invoice.paid` for that same first invoice
  * (`billing_reason: subscription_create`) is ignored and only renewals
  * (`subscription_cycle`, etc.) count from `invoice.paid`.
+ *
+ * A trial checkout (its metadata carries `TRIAL_METADATA_KEY`) is not a
+ * payment: Stripe completes its session as `paid` with a $0 total, and pays a
+ * $0 trial invoice. The trial's first real charge is a `subscription_cycle`
+ * invoice, reported like any renewal.
  */
-function stripeEventType(eventName: string, object: Record<string, unknown>): string {
+function stripeEventType(
+  eventName: string,
+  object: Record<string, unknown>,
+  context: { trial: boolean; amount: number | null } = { trial: false, amount: null },
+): string {
+  if (
+    eventName === "customer.subscription.created" &&
+    context.trial &&
+    object.status === "trialing"
+  ) {
+    return "subscription.trial_started";
+  }
   switch (eventName) {
     case "checkout.session.completed":
+      if (context.trial) return "payment.ignored";
       // Delayed payment methods complete the session before the money moves;
       // `async_payment_succeeded` follows once it does.
       return object.payment_status === "unpaid" ? "payment.processing" : "payment.succeeded";
     case "checkout.session.async_payment_succeeded":
       return "payment.succeeded";
     case "invoice.paid":
-      return object.billing_reason === "subscription_create"
+      return object.billing_reason === "subscription_create" ||
+        (context.trial && context.amount === 0)
         ? "payment.ignored"
         : "payment.succeeded";
     case "checkout.session.async_payment_failed":
@@ -638,6 +753,7 @@ function signedBodyKey(provider: string, rawBody: string): string {
 
 class RazorpayPayment implements PaymentProvider {
   readonly name = "razorpay" as const;
+  readonly trials: TrialCapability = PAYMENT_TRIAL_CAPABILITIES.razorpay;
   constructor(private readonly settings: NonNullable<StoredPaymentSettings["razorpay"]>) {}
 
   private async request(path: string, init: RequestInit): Promise<Record<string, unknown>> {
@@ -658,18 +774,38 @@ class RazorpayPayment implements PaymentProvider {
   /**
    * `cancel_at_cycle_end: 1` keeps the subscription active until the current
    * billing cycle ends; Razorpay sends `subscription.cancelled` at that point.
+   *
+   * A subscription still in its free trial (`authenticated`: no charge yet)
+   * has no billing cycle, and Razorpay refuses a cycle-end cancel. It is then
+   * cancelled at once, which charges nothing; CourseLit keeps access until the
+   * trial ends.
    */
   async cancelSubscription(
     providerSubscriptionId: string,
     options: CancelSubscriptionOptions = {},
   ): Promise<CancelSubscriptionResult> {
-    const subscription = await this.request(`/subscriptions/${encodeURIComponent(providerSubscriptionId)}/cancel`, {
-      method: "POST",
-      body: JSON.stringify({ cancel_at_cycle_end: options.atPeriodEnd ? 1 : 0 }),
-    });
-    return {
-      endsAt: options.atPeriodEnd ? dateOrNull(isoDate(subscription.current_end)) : null,
-    };
+    const path = `/subscriptions/${encodeURIComponent(providerSubscriptionId)}`;
+    const cancel = (atCycleEnd: boolean) =>
+      this.request(`${path}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({ cancel_at_cycle_end: atCycleEnd ? 1 : 0 }),
+      });
+    if (!options.atPeriodEnd) {
+      await cancel(false);
+      return { endsAt: null };
+    }
+    let subscription: Record<string, unknown>;
+    try {
+      subscription = await cancel(true);
+    } catch (caught) {
+      const current = await this.request(path, { method: "GET" }).catch(() => null);
+      const inTrial =
+        current?.status === "authenticated" && hasTrialMetadata(objectValue(current.notes));
+      if (!inTrial) throw caught;
+      await cancel(false);
+      return { endsAt: null };
+    }
+    return { endsAt: dateOrNull(isoDate(subscription.current_end)) };
   }
 
   async refundPayment(input: RefundPaymentInput): Promise<void> {
@@ -687,7 +823,9 @@ class RazorpayPayment implements PaymentProvider {
       const subscription = await this.request(`/subscriptions/${encodeURIComponent(providerSubscriptionId)}`, {
         method: "GET",
       });
-      return subscription.status === "active";
+      // `authenticated`: the learner authorised a payment method and the
+      // first charge is still ahead, as during a free trial.
+      return subscription.status === "active" || subscription.status === "authenticated";
     } catch {
       return false;
     }
@@ -698,7 +836,7 @@ class RazorpayPayment implements PaymentProvider {
     // A Razorpay subscription charges one plan amount every time; checkout
     // refuses codes that discount only some payments before this point.
     if (input.discount) throw new Error("razorpay_partial_discount_unsupported");
-    const notes = input.metadata;
+    const notes = trialCheckoutMetadata(input, this.trials);
     if (input.paymentPlan.kind === "one_time") {
       const order = await this.request("/orders", {
         method: "POST",
@@ -729,6 +867,11 @@ class RazorpayPayment implements PaymentProvider {
           input.paymentPlan.installmentCount ??
           (input.paymentPlan.billingInterval === "year" ? 10 : 120),
         customer_notify: 1,
+        // A trial is a subscription whose first charge is in the future. No
+        // upfront amount or addons: Razorpay would charge them now.
+        ...(input.trial
+          ? { start_at: Math.floor(Date.now() / 1000) + input.trial.days * 86_400 }
+          : {}),
         notes,
       }),
     });
@@ -736,7 +879,14 @@ class RazorpayPayment implements PaymentProvider {
     return {
       checkoutId: subscriptionId,
       checkoutUrl: null,
-      checkoutData: { provider: this.name, publicKey: keyId, subscriptionId, customerEmail: input.customer.email, customerName: input.customer.name },
+      checkoutData: {
+        provider: this.name,
+        publicKey: keyId,
+        subscriptionId,
+        customerEmail: input.customer.email,
+        customerName: input.customer.name,
+        ...(input.trial ? { notes } : {}),
+      },
     };
   }
 
@@ -756,6 +906,8 @@ class RazorpayPayment implements PaymentProvider {
     const refund = objectValue(objectValue(payload.refund).entity);
     const dispute = objectValue(objectValue(payload.dispute).entity);
     const hasSubscription = Object.keys(subscription).length > 0;
+    // The authorisation payment carries the notes Checkout.js attached to it.
+    const trial = hasTrialMetadata(notes, objectValue(payment.notes));
     const remainingCount = integerValue(subscription.remaining_count);
     const data: Record<string, unknown> = {
       ...source,
@@ -782,6 +934,10 @@ class RazorpayPayment implements PaymentProvider {
       // Razorpay ends a subscription itself after `total_count` charges.
       subscription_completed:
         subscription.status === "completed" || remainingCount === 0,
+      // Only a trial subscription's `start_at` is its trial end; it is set
+      // to the first charge, after the learner authorised a payment method.
+      trial_ends_at: hasSubscription && trial ? isoDate(subscription.start_at) : null,
+      payment_method_on_file: hasSubscription && trial ? true : null,
     };
     // Dedupe only on signed body fields: headers are outside the signature.
     const createdAt = integerValue(event.created_at);
@@ -796,7 +952,7 @@ class RazorpayPayment implements PaymentProvider {
         : signedBodyKey("razorpay", rawBody);
     return {
       eventId,
-      eventType: razorpayEventType(name, payment, refund),
+      eventType: razorpayEventType(name, payment, refund, { trial }),
       data,
     };
   }
@@ -807,13 +963,25 @@ class RazorpayPayment implements PaymentProvider {
  * fires once per charge including the first; `order.paid` fires for one-time
  * orders. `payment.captured` / `payment.authorized` are ignored so a charge is
  * never counted from two events with different ids.
+ *
+ * A trial checkout (notes carry `TRIAL_METADATA_KEY`) starts with
+ * `subscription.authenticated`, after the learner authorises ₹5 that Razorpay
+ * refunds at once. That authorisation has no invoice; its payment, failure
+ * and refund events are not charges. The first real charge is
+ * `subscription.charged`, as for any subscription.
  */
 function razorpayEventType(
   name: string,
   payment: Record<string, unknown>,
   refund: Record<string, unknown>,
+  context: { trial: boolean } = { trial: false },
 ): string {
+  const authorisationOnly =
+    context.trial && Object.keys(payment).length > 0 && !stringValue(payment.invoice_id);
+  if (authorisationOnly && name !== "subscription.authenticated") return "payment.ignored";
   switch (name) {
+    case "subscription.authenticated":
+      return context.trial ? "subscription.trial_started" : "payment.ignored";
     case "order.paid":
     case "subscription.charged":
       return "payment.succeeded";

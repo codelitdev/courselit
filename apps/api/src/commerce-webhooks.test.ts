@@ -632,6 +632,37 @@ describe.serial("payment webhooks: Stripe products", () => {
     await env.runtime.close();
   });
 
+  it("ignores trial events until commerce tracks trials", async () => {
+    // No plan offers a trial yet; a trial start must not be taken for an
+    // active, paid subscription, nor its $0 checkout for a payment.
+    const env = await setup("stripe");
+    const sale = await buyProduct(env, "subscription");
+    const metadata = { ...sale.metadata, courselit_trial_days: "7" };
+    const started = await env.deliver(
+      stripeEvent(
+        "customer.subscription.created",
+        stripeSubscription(metadata, "sub_trial", "trialing", {
+          trial_end: PERIOD_END_SECONDS,
+          default_payment_method: "pm_trial",
+        }),
+      ),
+    );
+    expect(started).toMatchObject({ status: 200, body: { status: "ignored" } });
+    const completed = await env.deliver(
+      stripeEvent(
+        "checkout.session.completed",
+        stripeSession(metadata, 0, { subscription: "sub_trial", invoice: "in_trial" }),
+      ),
+    );
+    expect(completed).toMatchObject({ status: 200, body: { status: "ignored" } });
+    const state = await productState(env, sale.productId);
+    expect(state.subscriptions).toHaveLength(0);
+    expect(state.payments).toHaveLength(0);
+    expect(state.paidInvoices).toHaveLength(0);
+    expect(state.membership?.status).not.toBe("active");
+    await env.runtime.close();
+  });
+
   it("ignores events signed for another school that point at this school's records", async () => {
     // Every school owner sets their own webhook secret, so a signed event only
     // proves it came from the school it names. That school must not reach
