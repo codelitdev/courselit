@@ -17,6 +17,7 @@
     "pinnedPost": "Pinned post",
     "reactions": "{count, plural, one {# reaction} other {# reactions}}",
     "replyToPost": "Reply to post",
+    "readMore": "Read more",
     "writeSomething": "Write something…",
     "welcomeBanner": "Welcome banner",
     "loading": "Loading feed…",

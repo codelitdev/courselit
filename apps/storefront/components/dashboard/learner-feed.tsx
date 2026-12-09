@@ -233,6 +233,62 @@ function PostContent({ value, className }: { value: string; className?: string }
   );
 }
 
+/**
+ * A post body in the feed, cut to about eight lines so a long devlog doesn't
+ * push the rest of the feed away. "Read more" opens the post (#1043).
+ */
+function ClampedPostContent({
+  value,
+  onReadMore,
+}: {
+  value: string;
+  onReadMore: () => void;
+}) {
+  const t = useTranslations("dashboard.feed");
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [clamped, setClamped] = useState(false);
+
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const measure = () => setClamped(body.scrollHeight > body.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    for (const child of Array.from(body.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, [value]);
+
+  return (
+    <div className="grid gap-3">
+      <div
+        ref={bodyRef}
+        className={`max-h-56 overflow-hidden ${
+          clamped
+            ? "[mask-image:linear-gradient(to_bottom,black_65%,transparent)]"
+            : ""
+        }`}
+      >
+        <PostContent value={value} />
+      </div>
+      {clamped ? (
+        <Button
+          type="button"
+          variant="link"
+          className="justify-self-start px-0"
+          onClick={(event) => {
+            event.stopPropagation();
+            onReadMore();
+          }}
+        >
+          {t("readMore")}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 function PostMedia({ post }: { post: FeedPost }) {
   return (
     <LearnerPostAttachments
@@ -388,7 +444,7 @@ function FeedPostCard({
         </div>
         <div className="grid gap-7">
           <LearnerHeader2>{post.title}</LearnerHeader2>
-          <PostContent value={post.content} />
+          <ClampedPostContent value={post.content} onReadMore={onOpen} />
           <PostMedia post={post} />
         </div>
         <div className="border-t pt-5">

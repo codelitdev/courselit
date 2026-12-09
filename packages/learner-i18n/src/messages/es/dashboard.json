@@ -17,6 +17,7 @@
     "pinnedPost": "Publicación fijada",
     "reactions": "{count, plural, one {# reacción} other {# reacciones}}",
     "replyToPost": "Responder a la publicación",
+    "readMore": "Leer más",
     "writeSomething": "Escribe algo…",
     "welcomeBanner": "Mensaje de bienvenida",
     "loading": "Cargando publicaciones…",
