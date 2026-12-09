@@ -331,18 +331,11 @@ function PostActionsMenu({
 function isOwnedByLearner(
   content: {
     authorId: string | null;
-    author: { id: string; email: string | null } | null;
+    author: { id: string } | null;
   },
   learner: Learner,
 ) {
-  if (content.authorId === learner.id || content.author?.id === learner.id) {
-    return true;
-  }
-
-  return Boolean(
-    content.author?.email &&
-      content.author.email.trim().toLowerCase() === learner.email.trim().toLowerCase(),
-  );
+  return content.authorId === learner.id || content.author?.id === learner.id;
 }
 
 /** A post's or comment's attachments, in the shared sideways-scrolling row. */

@@ -843,6 +843,7 @@ async function reportContentMap(
   db: AppDb,
   schoolId: string,
   reports: readonly CommunityReportRow[],
+  options: { includeEmail: boolean },
 ): Promise<Map<string, CommunityReportContentDto>> {
   const postIds = [
     ...new Set(
@@ -889,7 +890,7 @@ async function reportContentMap(
   const actors = await communityActorMap(db, [
     ...posts.map((post) => post.schoolAccountId),
     ...comments.map((comment) => comment.schoolAccountId),
-  ]);
+  ], { includeEmail: options.includeEmail });
   const [postAuthors, commentAuthors] = await Promise.all([
     learnerPublicIds(
       db,
@@ -1247,13 +1248,20 @@ async function learnerPublicIds(db: AppDb, ids: (string | null)[]) {
   return new Map(rows.map((row) => [row.id, row.publicId]));
 }
 
+/**
+ * Email is private: only the school's team sees it. Learner-facing responses
+ * (feed, posts, comments, a member's own report) get the public profile only.
+ */
+export function communityActorEmailVisible(viewer: CommunityViewer): boolean {
+  return viewer.kind === "admin";
+}
+
 async function communityActorMap(
   db: AppDb,
   accountIds: readonly (string | null)[],
-  _adminIds?: readonly (string | null)[],
+  options: { includeEmail: boolean },
 ): Promise<Map<string, CommunityActorDto>> {
-  const allIds = [...accountIds, ...(_adminIds ?? [])];
-  const internalIds = [...new Set(allIds.filter((id): id is string => Boolean(id)))];
+  const internalIds = [...new Set(accountIds.filter((id): id is string => Boolean(id)))];
   if (internalIds.length === 0) return new Map();
   const accounts = await db
     .select({
@@ -1289,7 +1297,7 @@ async function communityActorMap(
       id: isAdmin ? adminUserId! : row.publicId,
       kind: isAdmin ? "admin" : "learner",
       name: row.name,
-      email: row.email,
+      email: options.includeEmail ? row.email : null,
       imageUrl: row.avatar?.url ?? null,
     };
     actors.set(row.id, actor);
@@ -1652,6 +1660,7 @@ export async function listLearnerFeed(
   const actors = await communityActorMap(
     db,
     postRows.map((row) => row.schoolAccountId),
+    { includeEmail: false },
   );
   const media = await communityMediaMap(
     db,
@@ -3015,6 +3024,7 @@ export async function listMemberships(
   const actors = await communityActorMap(
     db,
     page.map((row) => row.membership.schoolAccountId),
+    { includeEmail: true },
   );
   const ownerRows = await db
     .select({ schoolAccountId: schema.memberships.schoolAccountId })
@@ -3158,7 +3168,9 @@ export async function inviteCommunityMember(
       clock,
     );
   }
-  const actors = await communityActorMap(db, [account.id]);
+  const actors = await communityActorMap(db, [account.id], {
+    includeEmail: true,
+  });
   return {
     ok: true,
     value: membershipToDto(
@@ -3376,7 +3388,9 @@ export async function updateMembership(
     paymentProviderOverride,
   );
   if (!cancelled.ok) return cancelled;
-  const actors = await communityActorMap(db, [existing.schoolAccountId]);
+  const actors = await communityActorMap(db, [existing.schoolAccountId], {
+    includeEmail: true,
+  });
   await db.transaction(async (tx) => {
     const txDb = tx as unknown as AppDb;
     await tx
@@ -3656,6 +3670,7 @@ export async function mapLearnerSpaceFeedPosts(
   const actors = await communityActorMap(
     db,
     postRows.map((row) => row.schoolAccountId),
+    { includeEmail: false },
   );
   const media = await communityMediaMap(
     db,
@@ -3801,6 +3816,7 @@ export async function listPosts(
   const actors = await communityActorMap(
     db,
     page.map((row) => row.schoolAccountId),
+    { includeEmail: communityActorEmailVisible(viewer) },
   );
   const media = await communityMediaMap(
     db,
@@ -3877,7 +3893,9 @@ export async function getPost(
       ),
       communityCommentCountMap(db, school.schoolId, [row.id]),
       communityPostSubscriptionSet(db, school.schoolId, [row.id], viewer),
-      communityActorMap(db, [row.schoolAccountId]),
+      communityActorMap(db, [row.schoolAccountId], {
+        includeEmail: communityActorEmailVisible(viewer),
+      }),
     ]);
 
   return {
@@ -4050,7 +4068,9 @@ export async function createPost(
     viewer,
   );
   const commentsCount = await communityCommentCountMap(db, school.schoolId, [row.id]);
-  const actors = await communityActorMap(db, [row.schoolAccountId]);
+  const actors = await communityActorMap(db, [row.schoolAccountId], {
+    includeEmail: communityActorEmailVisible(viewer),
+  });
   return {
     ok: true,
     value: postToDto(
@@ -4235,7 +4255,9 @@ export async function updatePost(
     [existing.id],
     viewer,
   );
-  const actors = await communityActorMap(db, [existing.schoolAccountId]);
+  const actors = await communityActorMap(db, [existing.schoolAccountId], {
+    includeEmail: communityActorEmailVisible(viewer),
+  });
   return {
     ok: true,
     value: postToDto(
@@ -4379,6 +4401,7 @@ export async function listComments(
   const actors = await communityActorMap(
     db,
     page.map((row) => row.schoolAccountId),
+    { includeEmail: communityActorEmailVisible(viewer) },
   );
   const media = await communityMediaMap(
     db,
@@ -4604,7 +4627,9 @@ export async function createComment(
     [row.id],
     viewer,
   );
-  const actors = await communityActorMap(db, [row.schoolAccountId]);
+  const actors = await communityActorMap(db, [row.schoolAccountId], {
+    includeEmail: communityActorEmailVisible(viewer),
+  });
   return {
     ok: true,
     value: commentToDto(
@@ -4687,7 +4712,9 @@ export async function updateComment(
     db,
     existing.schoolAccountId ? [existing.schoolAccountId] : [],
   );
-  const actors = await communityActorMap(db, [existing.schoolAccountId]);
+  const actors = await communityActorMap(db, [existing.schoolAccountId], {
+    includeEmail: communityActorEmailVisible(viewer),
+  });
   const reactions = await communityReactionMap(
     db,
     schoolId,
@@ -5037,9 +5064,12 @@ export async function createReport(
   }
   const content =
     (
-      await reportContentMap(db, school.schoolId, [
-        { contentType: input.contentType, contentId: entity.id },
-      ])
+      await reportContentMap(
+        db,
+        school.schoolId,
+        [{ contentType: input.contentType, contentId: entity.id }],
+        { includeEmail: false },
+      )
     ).get(`${input.contentType}:${entity.id}`) ?? null;
   return {
     ok: true,
@@ -5189,7 +5219,9 @@ async function reportsPage(
         : Promise.resolve(null),
     ),
   );
-  const contents = await reportContentMap(db, school.schoolId, page);
+  const contents = await reportContentMap(db, school.schoolId, page, {
+    includeEmail: true,
+  });
   return {
     ok: true,
     value: {
@@ -5320,7 +5352,9 @@ export async function updateReport(
     existing.schoolAccountId ? [existing.schoolAccountId] : [],
   );
   const content =
-    (await reportContentMap(db, schoolId, [existing])).get(
+    (
+      await reportContentMap(db, schoolId, [existing], { includeEmail: true })
+    ).get(
       `${existing.contentType}:${existing.contentId}`,
     ) ?? null;
   return {

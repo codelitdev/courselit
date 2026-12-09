@@ -436,6 +436,33 @@ describe.serial("school spaces and included products", () => {
       headers: productOnlyHeaders,
     });
     expect(productOnlyComments.status).toBe(200);
+    // Learners never see an author's email; the school's team does (#1038).
+    for (const item of feedBody.items as unknown as Array<{
+      author: { email: string | null } | null;
+    }>) {
+      expect(item.author).not.toBeNull();
+      expect(item.author!.email).toBeNull();
+    }
+    expect(
+      (postDetail.body as { author: { email: string | null } | null }).author?.email,
+    ).toBeNull();
+    type CommentList = { items: Array<{ author: { email: string | null } | null }> };
+    const adminComments = await dispatch(runtime, {
+      method: "GET",
+      path: `/v1/community-posts/${postedId}/comments`,
+      headers: adminHeaders,
+    });
+    expect(adminComments.status).toBe(200);
+    expect((adminComments.body as CommentList).items[0]?.author?.email).toBe(
+      "space-learner@example.com",
+    );
+    const learnerComments = await dispatch(runtime, {
+      method: "GET",
+      path: `/v1/learner/community-posts/${postedId}/comments`,
+      headers: learnerHeaders,
+    });
+    expect(learnerComments.status).toBe(200);
+    expect((learnerComments.body as CommentList).items[0]?.author?.email).toBeNull();
     const productOnlyComment = await dispatch(runtime, {
       method: "POST",
       path: `/v1/learner/community-posts/${productOnlyPostId}/comments`,
