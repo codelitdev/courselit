@@ -6,6 +6,7 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
+import { isUniqueViolation } from "./db/unique-violation.js";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { ActivityType, recordActivity } from "./activities.js";
 import {
@@ -793,7 +794,7 @@ export async function startLearnerCommunityCheckout(
   try {
     await db.insert(schema.communityCheckoutAttempts).values(row);
   } catch (caught) {
-    if (String(caught).includes("community_checkout_school_idempotency_uidx")) {
+    if (isUniqueViolation(caught, "community_checkout_school_idempotency_uidx")) {
       return error("conflict", { reason: "checkout_in_progress" });
     }
     throw caught;

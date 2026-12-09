@@ -685,6 +685,8 @@ export function LearnerCommunity({
     contentId: string;
   } | null>(null);
   const [reportReason, setReportReason] = useState("");
+  /** Posts and comments this learner reported, so Report isn't offered twice. */
+  const [reportedIds, setReportedIds] = useState<ReadonlySet<string>>(new Set());
   const [joinPlan, setJoinPlan] = useState<CommunityPlan | null>(null);
   const [joinDialogOpen, setJoinDialogOpen] = useState(false);
   const [joiningReason, setJoiningReason] = useState("");
@@ -1376,8 +1378,16 @@ export function LearnerCommunity({
       );
       setReportTarget(null);
       setReportReason("");
+      setReportedIds((current) => new Set(current).add(reportTarget.contentId));
       toast.success(t("toasts.reported"));
     } catch (caught) {
+      if (caught instanceof RequestError && caught.reason === "report_exists") {
+        setReportTarget(null);
+        setReportReason("");
+        setReportedIds((current) => new Set(current).add(reportTarget.contentId));
+        toast.info(errorText(caught));
+        return;
+      }
       setError(
         errorText(caught, t("errors.report")),
       );
@@ -1886,7 +1896,8 @@ export function LearnerCommunity({
                           {postId ? (
                             <PostActionsMenu
                               onReport={
-                                isOwnedByLearner(post, learner)
+                                isOwnedByLearner(post, learner) ||
+                                reportedIds.has(post.id)
                                   ? undefined
                                   : () => reportPost(post.id)
                               }
@@ -2095,7 +2106,8 @@ export function LearnerCommunity({
                                             : undefined
                                         }
                                         onReport={
-                                          !isOwnedByLearner(comment, learner)
+                                          !isOwnedByLearner(comment, learner) &&
+                                          !reportedIds.has(comment.id)
                                             ? () => reportComment(comment)
                                             : undefined
                                         }

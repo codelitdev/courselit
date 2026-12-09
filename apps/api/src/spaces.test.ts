@@ -913,6 +913,15 @@ describe.serial("school spaces and included products", () => {
       body: { contentType: "post", contentId: welcomeId, reason: "Off topic" },
     });
     expect(reported.status).toBe(201);
+    // Reporting it again is a conflict, not a server error (#1041).
+    const reportedAgain = await dispatch(runtime, {
+      method: "POST",
+      path: `/v1/learner/spaces/${courseRow!.publicId}/reports`,
+      headers: buyerHeaders,
+      body: { contentType: "post", contentId: welcomeId, reason: "Still off topic" },
+    });
+    expect(reportedAgain.status).toBe(409);
+    expect(reportedAgain.body).toMatchObject({ details: { reason: "report_exists" } });
 
     // The report is handled from the course, not from the community.
     const courseReports = await dispatch(runtime, {

@@ -1,4 +1,5 @@
 import { schoolLearnerTranslator } from "./learner-translator.js";
+import { isUniqueViolation } from "./db/unique-violation.js";
 import type { LearnerTranslator } from "@courselit/learner-i18n";
 import {
   type Clock,
@@ -5052,7 +5053,9 @@ export async function createReport(
   try {
     await db.insert(schema.communityReports).values(row);
   } catch (error) {
-    if (String(error).includes("community_reports_")) {
+    // Drizzle wraps the Postgres error, so its message names the query, not
+    // the index; check the wrapped error's code and constraint (#1041).
+    if (isUniqueViolation(error, "community_reports_account_uidx")) {
       return {
         ok: false,
         error: createPlatformError("conflict", {
