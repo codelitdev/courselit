@@ -1009,7 +1009,38 @@ export async function deleteProduct(
         ),
       )
       .limit(1);
-    if (financialHistory[0]) {
+    // A product sold as another checkout's add-on has history there too.
+    const soldAsAddOn = financialHistory[0]
+      ? []
+      : await tx
+          .select({ id: schema.checkoutItems.id })
+          .from(schema.checkoutItems)
+          .leftJoin(
+            schema.storefrontPayments,
+            eq(
+              schema.storefrontPayments.checkoutId,
+              schema.checkoutItems.storefrontCheckoutId,
+            ),
+          )
+          .leftJoin(
+            schema.communityPayments,
+            eq(
+              schema.communityPayments.checkoutId,
+              schema.checkoutItems.communityCheckoutId,
+            ),
+          )
+          .where(
+            and(
+              eq(schema.checkoutItems.schoolId, ctx.tenantId!),
+              eq(schema.checkoutItems.productId, row.id),
+              or(
+                isNotNull(schema.storefrontPayments.id),
+                isNotNull(schema.communityPayments.id),
+              ),
+            ),
+          )
+          .limit(1);
+    if (financialHistory[0] || soldAsAddOn[0]) {
       return {
         ok: false as const,
         error: createPlatformError("conflict", {

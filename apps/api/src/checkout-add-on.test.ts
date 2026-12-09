@@ -167,6 +167,31 @@ function untick(env: Env, sessionId: string, headers: Record<string, string> = {
   });
 }
 
+async function createCode(env: Env, body: Record<string, unknown>) {
+  const created = await dispatch(env.runtime, {
+    method: "POST",
+    path: "/v1/coupons",
+    headers: env.admin,
+    body,
+  });
+  expect(created.status).toBe(201);
+  return created.body as { id: string };
+}
+
+function applyCode(
+  env: Env,
+  sessionId: string,
+  code: string,
+  headers: Record<string, string> = {},
+) {
+  return dispatch(env.runtime, {
+    method: "POST",
+    path: `${sessionsPath(env)}/${sessionId}/coupon`,
+    headers,
+    body: { code },
+  });
+}
+
 function start(env: Env, sessionId: string, headers: Record<string, string>) {
   return dispatch(env.runtime, {
     method: "POST",
@@ -382,6 +407,12 @@ describe.serial("order bump at checkout", () => {
     expect(purchases.map((row) => row.entityId).sort()).toEqual(
       [course.productId, workbook.productId].sort(),
     );
+    // Each purchase records its own share, so together they make the payment.
+    expect(
+      Object.fromEntries(
+        purchases.map((row) => [row.entityId, (row.metadata as { amountMinor: number }).amountMinor]),
+      ),
+    ).toEqual({ [course.productId]: 5000, [workbook.productId]: 1900 });
 
     // One receipt listing both items; one sale alert naming the add-on.
     const receipts = (await env.runtime.db.select().from(schema.integrationOutboxJobs))
@@ -494,6 +525,202 @@ describe.serial("order bump at checkout", () => {
       taken: 0,
       takeRate: 0,
       revenue: { amountMinor: 0 },
+    });
+  });
+
+  it("caps a fixed discount at the plan's price, never the add-on's", async () => {
+    const env = await setUp();
+    const { course } = await courseWithBump(env);
+    await createCode(env, { code: "TENOFF", discountType: "fixed", amountOffMinor: 1000 });
+    await createCode(env, { code: "SIXTYOFF", discountType: "fixed", amountOffMinor: 6000 });
+
+    const session = await openSession(env, course);
+    await tick(env, session.id);
+    expect((await applyCode(env, session.id, "TENOFF")).body).toMatchObject({
+      subtotalAmountMinor: 6900,
+      discountAmountMinor: 1000,
+      amountMinor: 5900,
+    });
+
+    // $60 off a $50 plan takes $50 off; the $19 add-on is still charged.
+    const buyer = await learner(env);
+    const big = await openSession(env, course);
+    await tick(env, big.id, buyer.headers);
+    const applied = (await applyCode(env, big.id, "SIXTYOFF", buyer.headers)).body as Session;
+    expect(applied).toMatchObject({ discountAmountMinor: 5000, amountMinor: 1900 });
+    expect(applied.items).toEqual([
+      expect.objectContaining({ kind: "main", amountMinor: 5000, discountAmountMinor: 5000 }),
+      expect.objectContaining({ kind: "add_on", amountMinor: 1900, discountAmountMinor: 0 }),
+    ]);
+    const started = await start(env, big.id, buyer.headers);
+    expect(started.status).toBe(201);
+    expect(started.body).toMatchObject({ provider: "stripe", amountMinor: 1900 });
+    const sent = env.provider.checkouts.at(-1)!;
+    expect(sent.paymentPlan.amountMinor).toBe(0);
+    expect(sent.addOn).toEqual({ title: "Workbook", amountMinor: 1900 });
+  });
+
+  it("checks a code against the plan being bought, not the add-on", async () => {
+    const env = await setUp();
+    const { course, workbook } = await courseWithBump(env);
+    const other = await product(env, "Other course", 3000);
+    await createCode(env, {
+      code: "WORKBOOK",
+      discountType: "percent",
+      percentOff: 50,
+      appliesTo: "selected",
+      productIds: [workbook.productId],
+    });
+    await createCode(env, {
+      code: "COURSEPLAN",
+      discountType: "percent",
+      percentOff: 50,
+      appliesTo: "selected",
+      planIds: [course.planId],
+    });
+    await createCode(env, {
+      code: "OTHERPLAN",
+      discountType: "percent",
+      percentOff: 50,
+      appliesTo: "selected",
+      planIds: [other.planId],
+    });
+
+    const session = await openSession(env, course);
+    await tick(env, session.id);
+    for (const code of ["WORKBOOK", "OTHERPLAN"]) {
+      const refused = await applyCode(env, session.id, code);
+      expect(refused.status).toBe(409);
+      expect(refused.body).toMatchObject({ details: { reason: "coupon_not_applicable" } });
+    }
+    expect(((await getSession(env, session.id)).body as Session).amountMinor).toBe(6900);
+    expect((await applyCode(env, session.id, "COURSEPLAN")).body).toMatchObject({
+      discountAmountMinor: 2500,
+      amountMinor: 4400,
+    });
+  });
+
+  it("keeps the price right when the code or the add-on changes in any order", async () => {
+    const env = await setUp();
+    const { course } = await courseWithBump(env);
+    await createCode(env, { code: "HALF", discountType: "percent", percentOff: 50 });
+    await createCode(env, { code: "ALL", discountType: "percent", percentOff: 100 });
+
+    const session = await openSession(env, course);
+    const amount = async () =>
+      ((await getSession(env, session.id)).body as Session).amountMinor;
+    await tick(env, session.id);
+    await applyCode(env, session.id, "HALF");
+    expect(await amount()).toBe(4400);
+    await untick(env, session.id);
+    expect(await amount()).toBe(2500);
+    await tick(env, session.id);
+    expect(await amount()).toBe(4400);
+    const removed = await dispatch(env.runtime, {
+      method: "DELETE",
+      path: `${sessionsPath(env)}/${session.id}/coupon`,
+      headers: {},
+    });
+    expect(removed.status).toBe(200);
+    expect(await amount()).toBe(6900);
+
+    // A plan made free by the code is granted without a payment once the
+    // add-on is unticked, and goes to the gateway while it is ticked.
+    const buyer = await learner(env);
+    const free = await openSession(env, course);
+    await applyCode(env, free.id, "ALL", buyer.headers);
+    await tick(env, free.id, buyer.headers);
+    expect(((await getSession(env, free.id, buyer.headers)).body as Session).amountMinor).toBe(
+      1900,
+    );
+    await untick(env, free.id, buyer.headers);
+    const checkouts = env.provider.checkouts.length;
+    const granted = await start(env, free.id, buyer.headers);
+    expect(granted.status).toBe(201);
+    expect(granted.body).toMatchObject({ provider: "free", status: "paid", amountMinor: 0 });
+    expect(env.provider.checkouts).toHaveLength(checkouts);
+  });
+
+  it("counts a purchase with an add-on as one use of a code", async () => {
+    const env = await setUp();
+    const { course } = await courseWithBump(env);
+    const second = await product(env, "Second course", 3000);
+    const created = await createCode(env, {
+      code: "ONCE",
+      discountType: "percent",
+      percentOff: 20,
+      maxRedemptions: 2,
+      maxRedemptionsPerCustomer: 1,
+    });
+
+    const buyer = await learner(env);
+    const session = await openSession(env, course);
+    await tick(env, session.id, buyer.headers);
+    await applyCode(env, session.id, "ONCE", buyer.headers);
+    const started = await start(env, session.id, buyer.headers);
+    expect(started.body).toMatchObject({ amountMinor: 5900, discountAmountMinor: 1000 });
+    const checkoutId = (started.body as { id: string }).id;
+    expect(
+      (
+        await paymentEvent(env, "evt-once", "payment.succeeded", {
+          payment_id: "pi_once",
+          amount: 5900,
+          metadata: { courselit_checkout_id: checkoutId },
+        })
+      ).status,
+    ).toBe(200);
+    const [payment] = await env.runtime.db
+      .select()
+      .from(schema.storefrontPayments)
+      .where(eq(schema.storefrontPayments.providerPaymentId, "pi_once"));
+    expect(payment).toMatchObject({ couponCode: "ONCE", discountAmountMinor: 1000 });
+    const stats = await dispatch(env.runtime, {
+      method: "GET",
+      path: `/v1/coupons/${created.id}`,
+      headers: env.admin,
+    });
+    expect(stats.body).toMatchObject({
+      redemptions: 1,
+      revenueMinor: 5900,
+      discountGivenMinor: 1000,
+      state: "active",
+    });
+
+    // The same learner can't use it again, add-on or not.
+    const again = await openSession(env, second);
+    expect((await applyCode(env, again.id, "ONCE")).status).toBe(200);
+    const refused = await start(env, again.id, buyer.headers);
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({
+      details: { reason: "coupon_customer_limit_reached" },
+    });
+  });
+
+  it("splits a partial refund across the plan and the add-on in analytics", async () => {
+    const env = await setUp();
+    const { course, workbook } = await courseWithBump(env);
+    const { buyer, checkout } = await buyWithBump(env, course);
+    await paymentEvent(env, "evt-split-paid", "payment.succeeded", {
+      payment_id: "pi_split",
+      amount: 6900,
+      metadata: { courselit_checkout_id: checkout.id },
+    });
+    // $6.90 back: a tenth of the payment, so a tenth of each item.
+    await paymentEvent(env, "evt-split-partial", "payment.partially_refunded", {
+      payment_id: "pi_split",
+      refunded_amount: 690,
+    });
+    expect((await membership(env, buyer.accountId, course.productId))?.status).toBe("active");
+    expect((await membership(env, buyer.accountId, workbook.productId))?.status).toBe("active");
+
+    const response = await dispatch(env.runtime, {
+      method: "GET",
+      path: `/v1/products/${course.productId}/analytics?range=7d`,
+      headers: env.admin,
+    });
+    expect(response.body).toMatchObject({
+      sales: { amountMinor: 4500 },
+      orderBump: { taken: 1, revenue: { amountMinor: 1710 } },
     });
   });
 
@@ -640,6 +867,145 @@ describe.serial("order bump at checkout", () => {
     expect((await membership(env, buyer.accountId, workbook.productId))?.status).toBe(
       "expired",
     );
+  });
+
+  it("won't sell a product the community plan already includes", async () => {
+    const env = await setUp();
+    const workbook = await product(env, "Workbook", 2500);
+    const [community] = await env.runtime.db
+      .select()
+      .from(schema.communities)
+      .where(eq(schema.communities.schoolId, env.world.schoolA.id));
+    await env.runtime.db
+      .update(schema.communities)
+      .set({ enabled: true, autoAcceptMembers: true })
+      .where(eq(schema.communities.id, community!.id));
+    const communityPlan = async (body: Record<string, unknown>) => {
+      const created = await dispatch(env.runtime, {
+        method: "POST",
+        path: `/v1/communities/${community!.publicId}/plans`,
+        headers: env.admin,
+        body: { name: "Lifetime", type: "onetime", oneTimeAmount: 30, ...body },
+      });
+      expect(created.status).toBe(201);
+      return (created.body as { id: string }).id;
+    };
+    const setBump = (planId: string) =>
+      dispatch(env.runtime, {
+        method: "PUT",
+        path: `/v1/community-plans/${planId}/order-bump`,
+        headers: env.admin,
+        body: { addOnProductId: workbook.productId },
+      });
+
+    for (const body of [{ includedProducts: [workbook.productId] }, { includesAllProducts: true }]) {
+      const refused = await setBump(await communityPlan(body));
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({ details: { reason: "order_bump_add_on_included" } });
+    }
+
+    // The plan starts including the product after the offer was set up.
+    const planId = await communityPlan({});
+    expect((await setBump(planId)).status).toBe(200);
+    const updated = await dispatch(env.runtime, {
+      method: "PATCH",
+      path: `/v1/community-plans/${planId}`,
+      headers: env.admin,
+      body: { includedProducts: [workbook.productId] },
+    });
+    expect(updated.status).toBe(200);
+    const opened = await dispatch(env.runtime, {
+      method: "POST",
+      path: sessionsPath(env),
+      headers: {},
+      body: { communityId: community!.publicId, planId },
+    });
+    expect((opened.body as Session).orderBump).toBeNull();
+  });
+
+  it("counts the offer once while a learner switches plans", async () => {
+    const env = await setUp();
+    const { course } = await courseWithBump(env);
+    const other = await dispatch(env.runtime, {
+      method: "POST",
+      path: `/v1/products/${course.productId}/plans`,
+      headers: env.admin,
+      body: {
+        name: "Monthly",
+        kind: "subscription",
+        amountMinor: 1000,
+        billingInterval: "month",
+        providerProductId: "pdt_monthly",
+      },
+    });
+    expect(other.status).toBe(201);
+    const otherPlan = { productId: course.productId, planId: (other.body as { id: string }).id };
+    const shownCount = async () =>
+      (
+        await env.runtime.db
+          .select({ id: schema.auditEvents.id })
+          .from(schema.auditEvents)
+          .where(eq(schema.auditEvents.action, "checkout.order_bump_shown"))
+      ).length;
+
+    const first = await learner(env);
+    await openSession(env, course, first.headers);
+    await openSession(env, otherPlan, first.headers);
+    await openSession(env, course, first.headers);
+    expect(await shownCount()).toBe(1);
+    // Someone else, and visitors who haven't signed in, each count.
+    await openSession(env, course, (await learner(env)).headers);
+    await openSession(env, course);
+    await openSession(env, course);
+    expect(await shownCount()).toBe(4);
+  });
+
+  it("keeps a product sold only as an add-on from being deleted", async () => {
+    const env = await setUp();
+    const { course, workbook } = await courseWithBump(env);
+    const { checkout } = await buyWithBump(env, course);
+    await paymentEvent(env, "evt-delete-guard", "payment.succeeded", {
+      payment_id: "pi_delete_guard",
+      amount: 6900,
+      metadata: { courselit_checkout_id: checkout.id },
+    });
+    const deletion = await dispatch(env.runtime, {
+      method: "DELETE",
+      path: `/v1/products/${workbook.productId}`,
+      headers: env.admin,
+    });
+    expect(deletion.status).toBe(409);
+    expect(deletion.body).toMatchObject({ details: { reason: "product_financial_history" } });
+    expect((await itemsOf(env, checkout.id)).items).toHaveLength(2);
+  });
+
+  it("lists every item of an order in the learner's data export", async () => {
+    const env = await setUp();
+    const { course } = await courseWithBump(env);
+    const { buyer, checkout } = await buyWithBump(env, course);
+    await paymentEvent(env, "evt-export", "payment.succeeded", {
+      payment_id: "pi_export",
+      amount: 6900,
+      metadata: { courselit_checkout_id: checkout.id },
+    });
+    const [account] = await env.runtime.db
+      .select({ publicId: schema.schoolAccounts.publicId })
+      .from(schema.schoolAccounts)
+      .where(eq(schema.schoolAccounts.id, buyer.accountId));
+    const exported = await dispatch(env.runtime, {
+      method: "POST",
+      path: `/v1/contacts/${account!.publicId}/data-export`,
+      headers: env.admin,
+      body: { format: "json" },
+    });
+    expect(exported.status).toBe(200);
+    const sections = (
+      exported.body as { data: { sections: Record<string, Array<Record<string, unknown>>> } }
+    ).data.sections;
+    expect(sections.orderItems).toEqual([
+      expect.objectContaining({ orderId: checkout.id, kind: "main", title: "Course", amountMinor: 5000 }),
+      expect.objectContaining({ orderId: checkout.id, kind: "add_on", title: "Workbook", amountMinor: 1900 }),
+    ]);
   });
 });
 

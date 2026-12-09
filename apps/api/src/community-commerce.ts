@@ -10,6 +10,7 @@ import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { ActivityType, recordActivity } from "./activities.js";
 import {
   activateAddOn,
+  addOnAmountMinor,
   orderBumpForStart,
   revokeAddOn,
   stageAddOn,
@@ -1643,7 +1644,12 @@ export async function processCommunityPaymentEvent(
             type: ActivityType.PURCHASED,
             entityId: eventCheckout.community.publicId,
             metadata: {
-              amountMinor: amount,
+              // The add-on is recorded as its own purchase.
+              amountMinor: Math.max(
+                0,
+                amount -
+                  (await addOnAmountMinor(tx as unknown as AppDb, { checkout: "community", attemptId: current.id })),
+              ),
               currency,
               purchaseId: current.publicId,
             },

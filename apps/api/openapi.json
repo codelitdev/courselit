@@ -24888,7 +24888,8 @@
                                 "enum": [
                                   "plan_not_eligible",
                                   "add_on_unavailable",
-                                  "community_requires_approval"
+                                  "community_requires_approval",
+                                  "add_on_included"
                                 ],
                                 "nullable": true
                               },
@@ -31547,7 +31548,8 @@
                                 "enum": [
                                   "plan_not_eligible",
                                   "add_on_unavailable",
-                                  "community_requires_approval"
+                                  "community_requires_approval",
+                                  "add_on_included"
                                 ],
                                 "nullable": true
                               },
@@ -46356,7 +46358,8 @@
                                 "enum": [
                                   "plan_not_eligible",
                                   "add_on_unavailable",
-                                  "community_requires_approval"
+                                  "community_requires_approval",
+                                  "add_on_included"
                                 ],
                                 "nullable": true
                               },
@@ -46880,7 +46883,8 @@
                           "enum": [
                             "plan_not_eligible",
                             "add_on_unavailable",
-                            "community_requires_approval"
+                            "community_requires_approval",
+                            "add_on_included"
                           ],
                           "nullable": true
                         },
@@ -47422,7 +47426,8 @@
                                 "enum": [
                                   "plan_not_eligible",
                                   "add_on_unavailable",
-                                  "community_requires_approval"
+                                  "community_requires_approval",
+                                  "add_on_included"
                                 ],
                                 "nullable": true
                               },
@@ -47879,7 +47884,8 @@
                           "enum": [
                             "plan_not_eligible",
                             "add_on_unavailable",
-                            "community_requires_approval"
+                            "community_requires_approval",
+                            "add_on_included"
                           ],
                           "nullable": true
                         },
@@ -48418,7 +48424,8 @@
                           "enum": [
                             "plan_not_eligible",
                             "add_on_unavailable",
-                            "community_requires_approval"
+                            "community_requires_approval",
+                            "add_on_included"
                           ],
                           "nullable": true
                         },
@@ -48834,7 +48841,8 @@
                       "enum": [
                         "plan_not_eligible",
                         "add_on_unavailable",
-                        "community_requires_approval"
+                        "community_requires_approval",
+                        "add_on_included"
                       ],
                       "nullable": true
                     },
@@ -49552,7 +49560,8 @@
                           "enum": [
                             "plan_not_eligible",
                             "add_on_unavailable",
-                            "community_requires_approval"
+                            "community_requires_approval",
+                            "add_on_included"
                           ],
                           "nullable": true
                         },
@@ -51905,7 +51914,8 @@
                                 "enum": [
                                   "plan_not_eligible",
                                   "add_on_unavailable",
-                                  "community_requires_approval"
+                                  "community_requires_approval",
+                                  "add_on_included"
                                 ],
                                 "nullable": true
                               },
@@ -52429,7 +52439,8 @@
                           "enum": [
                             "plan_not_eligible",
                             "add_on_unavailable",
-                            "community_requires_approval"
+                            "community_requires_approval",
+                            "add_on_included"
                           ],
                           "nullable": true
                         },
@@ -53055,7 +53066,8 @@
                           "enum": [
                             "plan_not_eligible",
                             "add_on_unavailable",
-                            "community_requires_approval"
+                            "community_requires_approval",
+                            "add_on_included"
                           ],
                           "nullable": true
                         },
@@ -53594,7 +53606,8 @@
                           "enum": [
                             "plan_not_eligible",
                             "add_on_unavailable",
-                            "community_requires_approval"
+                            "community_requires_approval",
+                            "add_on_included"
                           ],
                           "nullable": true
                         },
@@ -54077,7 +54090,8 @@
                           "enum": [
                             "plan_not_eligible",
                             "add_on_unavailable",
-                            "community_requires_approval"
+                            "community_requires_approval",
+                            "add_on_included"
                           ],
                           "nullable": true
                         },
@@ -54496,7 +54510,8 @@
                       "enum": [
                         "plan_not_eligible",
                         "add_on_unavailable",
-                        "community_requires_approval"
+                        "community_requires_approval",
+                        "add_on_included"
                       ],
                       "nullable": true
                     },

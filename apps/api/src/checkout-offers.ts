@@ -54,6 +54,11 @@ function writePermission(entity: PlanEntity) {
   return entity === "product" ? "products:write" : "communities:write";
 }
 
+/** Whether buying `plan` already gives the learner the product. */
+function planIncludesProduct(plan: PlanRow, productPublicId: string): boolean {
+  return plan.includesAllProducts || plan.includedProducts.includes(productPublicId);
+}
+
 /** A main plan can carry an offer only while it is an active one-time plan. */
 function planEligible(plan: PlanRow): boolean {
   return plan.kind === "one_time" && plan.status === "active";
@@ -165,7 +170,9 @@ export async function resolveOrderBumps(
         ? "add_on_unavailable"
         : plan.entityType === "community" && needApproval.has(plan.entityId)
           ? "community_requires_approval"
-          : null;
+          : planIncludesProduct(plan, addOnProduct.publicId)
+            ? "add_on_included"
+            : null;
     resolved.set(plan.id, {
       offer,
       addOnProduct,
@@ -277,6 +284,9 @@ export async function setPlanOrderBump(
   if (!addOnProduct) return invalid("order_bump_add_on_not_found");
   if (input.entity === "product" && addOnProduct.publicId === plan.entityId) {
     return invalid("order_bump_same_product");
+  }
+  if (planIncludesProduct(plan, addOnProduct.publicId)) {
+    return invalid("order_bump_add_on_included");
   }
   const addOnPlan =
     addOnProduct.status === "published"

@@ -9,6 +9,8 @@ export const ORDER_BUMP_REASON_MESSAGES: Readonly<Record<string, string>> = {
     "Order bumps need the community to accept members automatically.",
   order_bump_add_on_not_found: "Pick a product to offer.",
   order_bump_same_product: "Offer a different product than the one being bought.",
+  order_bump_add_on_included:
+    "This plan already includes that product. Offer one it doesn't include.",
   order_bump_add_on_unavailable:
     "That product needs to be live with a one-time plan before you can offer it.",
   order_bump_special_price_too_high:
@@ -49,6 +51,8 @@ export function orderBumpUnavailableText(
       return "Not shown: the offered product isn't live or has no one-time plan.";
     case "community_requires_approval":
       return "Not shown: the community approves new members.";
+    case "add_on_included":
+      return "Not shown: this plan already includes the offered product.";
     default:
       return null;
   }

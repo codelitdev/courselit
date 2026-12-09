@@ -6,9 +6,10 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, or } from "drizzle-orm";
 import {
   activateAddOn,
+  addOnAmountMinor,
   type CheckoutItemLine,
   type CheckoutSessionOrderBump,
   checkoutItemLines,
@@ -402,6 +403,9 @@ function checkoutSessionToDto(
   };
 }
 
+/** How long a checkout session stays open. */
+const CHECKOUT_SESSION_TTL_MS = 30 * 60 * 1000;
+
 /**
  * A checkout session as the learner sees it. `viewerId` is the signed-in
  * learner, if any: an offer for a product they already have isn't shown.
@@ -440,13 +444,37 @@ async function sessionView(
       )
       .returning({ id: schema.storefrontCheckoutSessions.id });
     const resourceId = row.product?.publicId ?? row.community?.publicId;
-    if (marked.length > 0 && resourceId) {
+    const actorId = options.viewerId ?? row.session.schoolAccountId ?? null;
+    // Switching plans at checkout opens a new session. A learner who was
+    // shown this checkout's offer minutes ago is the same view, not another.
+    const seenRecently =
+      marked.length > 0 && resourceId && actorId
+        ? (
+            await db
+              .select({ id: schema.auditEvents.id })
+              .from(schema.auditEvents)
+              .where(
+                and(
+                  eq(schema.auditEvents.schoolId, row.session.schoolId),
+                  eq(schema.auditEvents.action, ORDER_BUMP_SHOWN_ACTION),
+                  eq(schema.auditEvents.actorId, actorId),
+                  eq(schema.auditEvents.resourceId, resourceId),
+                  gte(
+                    schema.auditEvents.createdAt,
+                    new Date(now.getTime() - CHECKOUT_SESSION_TTL_MS),
+                  ),
+                ),
+              )
+              .limit(1)
+          ).length > 0
+        : false;
+    if (marked.length > 0 && resourceId && !seenRecently) {
       // Sessions are deleted once they expire, so the take rate counts
       // offers shown from this lasting record instead.
       await db.insert(schema.auditEvents).values({
         id: uuidv7(clock),
         schoolId: row.session.schoolId,
-        actorId: options.viewerId ?? row.session.schoolAccountId ?? "anonymous",
+        actorId: actorId ?? "anonymous",
         action: ORDER_BUMP_SHOWN_ACTION,
         resourceType: row.session.entityType,
         resourceId,
@@ -536,7 +564,7 @@ export async function createCheckoutSession(
     orderBumpOfferId: null,
     orderBumpShownAt: null,
     status: "open",
-    expiresAt: new Date(now.getTime() + 30 * 60 * 1000),
+    expiresAt: new Date(now.getTime() + CHECKOUT_SESSION_TTL_MS),
     createdAt: now,
     updatedAt: now,
   };
@@ -1844,7 +1872,12 @@ async function processPaymentEvent(
           type: ActivityType.PURCHASED,
           entityId: eventCheckout.product.publicId,
           metadata: {
-            amountMinor: amount,
+            // The add-on is recorded as its own purchase.
+            amountMinor: Math.max(
+              0,
+              amount -
+                (await addOnAmountMinor(tx as unknown as AppDb, { checkout: "storefront", attemptId: current.id })),
+            ),
             currency,
             purchaseId: current.publicId,
           },

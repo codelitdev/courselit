@@ -267,6 +267,15 @@ async function addOnItem(db: AppDb, ref: CheckoutRef) {
 }
 
 /**
+ * What the learner paid for the checkout's add-on, or 0 without one. A
+ * payment covers every item, so the plan's own share is the rest.
+ */
+export async function addOnAmountMinor(db: AppDb, ref: CheckoutRef): Promise<number> {
+  const found = await addOnItem(db, ref);
+  return found ? found.item.amountMinor - found.item.discountAmountMinor : 0;
+}
+
+/**
  * Give the learner the add-on once its checkout is paid. Safe to repeat:
  * a retried webhook finds the membership already active.
  */

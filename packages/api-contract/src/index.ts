@@ -253,6 +253,8 @@ export const orderBumpUnavailableReasonSchema = z.enum([
   "add_on_unavailable",
   // The community now asks staff to approve new members.
   "community_requires_approval",
+  // The plan already gives the add-on product, so it would be sold twice.
+  "add_on_included",
 ]);
 
 /**
