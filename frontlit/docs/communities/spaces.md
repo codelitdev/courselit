@@ -33,6 +33,8 @@ Each space shows:
 
 3. Click **Save**.
 
+To post in a space where only admins post, such as an announcements space, post from your learner dashboard as a team member, or call `POST /v1/spaces/{spaceId}/posts` (the `create_space_post` tool for AI assistants). This needs the `communities:moderate` permission, or `products:write` for a course's discussion space. The space's followers are notified.
+
 ## Control who can access a space
 
 Set **Access** to **Selected plans or products** to open a space only to part of your audience. Two kinds of rule are available. You pick at least one.

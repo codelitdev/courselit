@@ -327,6 +327,12 @@ export const OPERATION_POLICIES = {
   updateSpace: schoolOp(["communities:write"]),
   orderSpaces: schoolOp(["communities:write"]),
   deleteSpace: schoolOp(["communities:write"]),
+  // A community space takes communities:moderate; a course's discussion
+  // space takes products:write. The domain decides which applies.
+  createSpacePost: {
+    ...schoolOp([]),
+    anyPermissions: ["communities:moderate", "products:write"],
+  },
 
   // Storefront & Website admin
   getSalesPage: schoolOp(["storefront:read"]),

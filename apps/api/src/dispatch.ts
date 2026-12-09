@@ -476,6 +476,7 @@ import {
   createLearnerSpacePost,
   createLearnerSpaceReport,
   createSpace,
+  createSpacePost,
   deleteSpace,
   followSpace,
   getAdminSpace,
@@ -4110,6 +4111,27 @@ export async function dispatch(
       );
       return result.ok
         ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const spacePostsMatch = /^\/v1\/spaces\/([^/]+)\/posts$/.exec(path);
+    if (request.method === "POST" && spacePostsMatch) {
+      const parsed = createSpacePostBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await createSpacePost(
+        deps.db,
+        context,
+        {
+          schoolId: school.value.schoolId,
+          schoolPublicId: school.value.publicId,
+          schoolAccountId: school.value.schoolAccountId,
+        },
+        decodeURIComponent(spacePostsMatch[1]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 201, body: result.value }
         : errorResponse(result.error);
     }
     const spaceMatch = /^\/v1\/spaces\/([^/]+)$/.exec(path);

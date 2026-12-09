@@ -17,8 +17,10 @@ import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import {
   communityGifUrls,
   type CommunityLearnerViewer,
+  type CommunityPostDto,
   communityVideoUrls,
   createReport,
+  getWrittenPost,
   type LearnerSpaceFeedPostDto,
   listReports,
   mapLearnerSpaceFeedPosts,
@@ -41,6 +43,7 @@ import {
   moderatesSpace,
   spaceOwnership,
 } from "./space-access.js";
+import type { SignInMethod } from "./sign-in-policy.js";
 import type { AppDb } from "./types.js";
 import { ensureSalesPage } from "./website.js";
 
@@ -843,42 +846,41 @@ export async function unfollowSpace(
   return { ok: true, value: { followed: false } };
 }
 
-export async function createLearnerSpacePost(
+type SpacePostInput = {
+  title: string;
+  content: string;
+  mediaIds?: readonly string[];
+  gifUrls?: readonly string[];
+  videoUrls?: readonly string[];
+};
+
+type SpacePostAuthor = {
+  schoolId: string;
+  schoolAccountId: string;
+  kind: "learner" | "admin";
+  authenticationMethod: SignInMethod;
+};
+
+/** Saves a post in a space, with its media, and tells staff and followers. */
+async function insertSpacePost(
   db: AppDb,
-  viewer: CommunityLearnerViewer,
-  spacePublicId: string,
-  input: {
-    title: string;
-    content: string;
-    mediaIds?: readonly string[];
-    gifUrls?: readonly string[];
-    videoUrls?: readonly string[];
-  },
+  author: SpacePostAuthor,
+  space: typeof schema.spaces.$inferSelect,
+  input: SpacePostInput,
   clock: Clock,
 ): Promise<Result<{ id: string; spaceId: string; title: string; content: string }>> {
-  const space = await loadSpace(db, viewer.schoolId, spacePublicId);
-  if (!space) return notFound();
-  const accessible = await accessibleSpaceIds(db, viewer.schoolId, viewer.learnerId, viewer.authenticationMethod);
-  if (!accessible.has(space.id)) return notFound();
-  const mayPost = await learnerPostingRule(
-    db,
-    viewer.schoolId,
-    viewer.learnerId,
-    viewer.authenticationMethod,
-  );
-  if (!mayPost(space)) return forbidden();
   const title = input.title.trim();
   if (!title) return validation("invalid_title");
-  const community = await schoolCommunity(db, viewer.schoolId);
+  const community = await schoolCommunity(db, author.schoolId);
   if (!community) return notFound();
   const now = clock.now();
   const row = {
     id: uuidv7(clock),
     publicId: createPublicId("pst", clock),
-    schoolId: viewer.schoolId,
+    schoolId: author.schoolId,
     communityId: community.id,
     spaceId: space.id,
-    schoolAccountId: viewer.learnerId,
+    schoolAccountId: author.schoolAccountId,
     title,
     content: input.content,
     category: space.name,
@@ -893,14 +895,14 @@ export async function createLearnerSpacePost(
   await db.insert(schema.communityPosts).values(row);
   const richTextMediaIds = await mediaIdsForRichTextContent(
     db,
-    viewer.schoolId,
+    author.schoolId,
     input.content,
   );
   const mediaIds = [...new Set([...(input.mediaIds ?? []), ...richTextMediaIds])];
   if (mediaIds.length > 0) {
     const references = await reconcileMediaReferencesInTransaction(
       db,
-      viewer.schoolId,
+      author.schoolId,
       mediaIds,
       "community_content",
       row.id,
@@ -919,32 +921,111 @@ export async function createLearnerSpacePost(
       return references;
     }
   }
-  await notifySpacePost(db, viewer, space, row.publicId, clock);
+  await notifySpacePost(db, author, space, row.publicId, clock);
   return {
     ok: true,
     value: { id: row.publicId, spaceId: space.publicId, title, content: input.content },
   };
 }
 
+export async function createLearnerSpacePost(
+  db: AppDb,
+  viewer: CommunityLearnerViewer,
+  spacePublicId: string,
+  input: SpacePostInput,
+  clock: Clock,
+): Promise<Result<{ id: string; spaceId: string; title: string; content: string }>> {
+  const space = await loadSpace(db, viewer.schoolId, spacePublicId);
+  if (!space) return notFound();
+  const accessible = await accessibleSpaceIds(db, viewer.schoolId, viewer.learnerId, viewer.authenticationMethod);
+  if (!accessible.has(space.id)) return notFound();
+  const mayPost = await learnerPostingRule(
+    db,
+    viewer.schoolId,
+    viewer.learnerId,
+    viewer.authenticationMethod,
+  );
+  if (!mayPost(space)) return forbidden();
+  return insertSpacePost(
+    db,
+    {
+      schoolId: viewer.schoolId,
+      schoolAccountId: viewer.learnerId,
+      kind: "learner",
+      authenticationMethod: viewer.authenticationMethod,
+    },
+    space,
+    input,
+    clock,
+  );
+}
+
+/**
+ * A team member posts in a space as themselves (an API key posts as the team
+ * member who created it), whoever the space lets post: this is how a school
+ * announces something in an admin-only space. A community space takes
+ * `communities:moderate`; a course's discussion space takes `products:write`,
+ * as with moderating it.
+ */
+export async function createSpacePost(
+  db: AppDb,
+  context: AdminContext,
+  author: { schoolId: string; schoolPublicId: string; schoolAccountId: string },
+  spacePublicId: string,
+  input: SpacePostInput,
+  clock: Clock,
+): Promise<Result<CommunityPostDto>> {
+  const space = await loadSpace(db, author.schoolId, spacePublicId);
+  if (!space) return notFound();
+  const ownership = await spaceOwnership(db, author.schoolId);
+  const permission: CourseLitPermission = ownership.productSpaces.has(space.id)
+    ? "products:write"
+    : "communities:moderate";
+  if (!context.permissions.has(permission)) return forbidden();
+  const created = await insertSpacePost(
+    db,
+    {
+      schoolId: author.schoolId,
+      schoolAccountId: author.schoolAccountId,
+      kind: "admin",
+      // Team credentials are never SSO sessions, which carry no team powers.
+      authenticationMethod: "email",
+    },
+    space,
+    input,
+    clock,
+  );
+  if (!created.ok) return created;
+  return getWrittenPost(
+    db,
+    { kind: "admin", context },
+    { schoolId: author.schoolId, publicId: author.schoolPublicId },
+    created.value.id,
+  );
+}
+
 /** Tells staff and the space's followers about a new post. */
 async function notifySpacePost(
   db: AppDb,
-  viewer: CommunityLearnerViewer,
+  author: SpacePostAuthor,
   space: { id: string; publicId: string; name: string },
   postPublicId: string,
   clock: Clock,
 ) {
   const href = `/dashboard/s/${encodeURIComponent(space.publicId)}/${encodeURIComponent(postPublicId)}`;
   // The admin app has no post view, so staff go to the post on the school site.
-  const siteUrl = await schoolSiteUrl(db, viewer.schoolId);
+  const siteUrl = await schoolSiteUrl(db, author.schoolId);
   await createSchoolAdminNotifications(
     db,
-    viewer.schoolId,
+    author.schoolId,
     {
-      excludeSchoolAccountId: viewer.learnerId,
+      excludeSchoolAccountId: author.schoolAccountId,
       type: "community_post_created",
       title: "New space post",
-      body: `A learner posted in “${space.name}”.`,
+      body:
+        author.kind === "admin"
+          ? `A team member posted in “${space.name}”.`
+          : `A learner posted in “${space.name}”.`,
       href: siteUrl ? `${siteUrl}${href}` : null,
     },
     clock,
@@ -953,15 +1034,15 @@ async function notifySpacePost(
     .select({ schoolAccountId: schema.spaceFollowers.schoolAccountId })
     .from(schema.spaceFollowers)
     .where(eq(schema.spaceFollowers.spaceId, space.id));
-  const { t } = await schoolLearnerTranslator(db, viewer.schoolId);
+  const { t } = await schoolLearnerTranslator(db, author.schoolId);
   for (const { schoolAccountId } of followers) {
-    if (schoolAccountId === viewer.learnerId) continue;
+    if (schoolAccountId === author.schoolAccountId) continue;
     // Following outlives access; only notify people who can still read it.
-    const accessible = await accessibleSpaceIds(db, viewer.schoolId, schoolAccountId, viewer.authenticationMethod);
+    const accessible = await accessibleSpaceIds(db, author.schoolId, schoolAccountId, author.authenticationMethod);
     if (!accessible.has(space.id)) continue;
     await createLearnerNotification(
       db,
-      { schoolId: viewer.schoolId, schoolAccountId },
+      { schoolId: author.schoolId, schoolAccountId },
       {
         type: "community_post_created",
         title: t("emails.learnerNotifications.newSpacePostTitle"),

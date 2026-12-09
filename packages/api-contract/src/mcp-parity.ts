@@ -1235,6 +1235,8 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   // Discount codes change what learners pay, down to nothing.
   "createCoupon",
   "updateCoupon",
+  // Notifies, and may email, everyone following the space.
+  "createSpacePost",
 ]);
 
 /**
@@ -1248,6 +1250,7 @@ export const MCP_OPEN_WORLD_OPERATIONS: ReadonlySet<string> = new Set([
   "sendMailSequenceTestEmail",
   "grantLearnerMembership",
   "inviteCommunityMember",
+  "createSpacePost",
   "searchUnsplash",
 ]);
 

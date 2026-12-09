@@ -2222,6 +2222,8 @@ export const communityPostSchema = z.object({
   title: z.string(),
   content: z.string(),
   category: z.string(),
+  /** The space the post is in. */
+  spaceId: z.string().nullable(),
   media: z.array(communityMediaSchema),
   gifUrls: z.array(z.string().url()),
   /** YouTube embed links. */
@@ -3886,6 +3888,19 @@ export const contract = c.router({
     body: deleteSpaceBodySchema,
     responses: {
       200: z.object({ id: z.string() }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  createSpacePost: {
+    method: "POST",
+    path: "/v1/spaces/:spaceId/posts",
+    pathParams: z.object({ spaceId: z.string() }),
+    body: createSpacePostBodySchema,
+    responses: {
+      201: communityPostSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,

@@ -13,11 +13,11 @@ A call without the permission it needs fails with `403` and the code `forbidden`
 | Permission | Lets the caller |
 | --- | --- |
 | `products:read` | Read products, sections, lessons, payment plans, customers and customer progress |
-| `products:write` | Create and update products, sections, lessons and payment plans, publish or unpublish a product, cancel a customer's subscription and remove a customer's access |
+| `products:write` | Create and update products, sections, lessons and payment plans, publish or unpublish a product, post in a course's discussion space, cancel a customer's subscription and remove a customer's access |
 | `products:delete` | Delete products |
 | `communities:read` | Read communities, spaces, members, posts, comments and community plans |
 | `communities:write` | Create and change communities, spaces, plans, posts and comments |
-| `communities:moderate` | Change membership roles and statuses, delete posts and comments, and handle reports |
+| `communities:moderate` | Change membership roles and statuses, post in any community space (including ones where only admins post), delete posts and comments, and handle reports |
 | `storefront:read` | Read website pages, blog posts, branding, themes and sales pages |
 | `storefront:write` | Create and edit website pages, blog posts, branding and themes, and discard drafts |
 | `storefront:publish` | Publish and unpublish pages and blog posts, and delete them |

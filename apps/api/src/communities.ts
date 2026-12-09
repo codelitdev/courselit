@@ -203,6 +203,8 @@ export type CommunityPostDto = {
   title: string;
   content: string;
   category: string;
+  /** The space the post is in. */
+  spaceId: string | null;
   media: CommunityMediaDto[];
   gifUrls: string[];
   videoUrls: string[];
@@ -765,6 +767,20 @@ export function communityVideoUrls(value: unknown): string[] {
   ].slice(0, 10);
 }
 
+/** Internal space id → public id, for the posts' `spaceId`. */
+async function spacePublicIdMap(
+  db: AppDb,
+  rows: ReadonlyArray<{ spaceId: string | null }>,
+): Promise<Map<string, string>> {
+  const ids = [...new Set(rows.flatMap((row) => (row.spaceId ? [row.spaceId] : [])))];
+  if (ids.length === 0) return new Map();
+  const spaces = await db
+    .select({ id: schema.spaces.id, publicId: schema.spaces.publicId })
+    .from(schema.spaces)
+    .where(inArray(schema.spaces.id, ids));
+  return new Map(spaces.map((space) => [space.id, space.publicId]));
+}
+
 function postToDto(
   row: typeof schema.communityPosts.$inferSelect,
   learnerPublicId?: string | null,
@@ -774,6 +790,7 @@ function postToDto(
   commentsCount = 0,
   subscribed = false,
   author: CommunityActorDto | null = null,
+  spacePublicIds: ReadonlyMap<string, string> = new Map(),
 ): CommunityPostDto {
   return {
     id: row.publicId,
@@ -784,6 +801,7 @@ function postToDto(
     title: row.title,
     content: row.content,
     category: row.category,
+    spaceId: row.spaceId ? (spacePublicIds.get(row.spaceId) ?? null) : null,
     media,
     gifUrls: communityGifUrls(row.gifUrls),
     videoUrls: communityVideoUrls(row.videoUrls),
@@ -1718,6 +1736,10 @@ export async function listLearnerFeed(
     }),
   );
   const reactions = new Map(reactionMaps);
+  const spaceIds = await spacePublicIdMap(
+    db,
+    page.map((row) => row.post),
+  );
 
   return {
     ok: true,
@@ -1735,6 +1757,7 @@ export async function listLearnerFeed(
           commentsCount.get(row.post.id) ?? 0,
           subscriptions.has(row.post.id),
           author,
+          spaceIds,
         );
         return {
           ...post,
@@ -4155,6 +4178,7 @@ export async function mapLearnerSpaceFeedPosts(
       commentsCount.get(row.post.id) ?? 0,
       subscriptions.has(row.post.id),
       author,
+      new Map([[row.space.id, row.space.publicId]]),
     );
     return [
       {
@@ -4274,6 +4298,7 @@ export async function listPosts(
     page.map((row) => row.id),
     viewer,
   );
+  const spaceIds = await spacePublicIdMap(db, page);
   return {
     ok: true,
     value: {
@@ -4287,6 +4312,7 @@ export async function listPosts(
           commentsCount.get(row.id) ?? 0,
           subscriptions.has(row.id),
           row.schoolAccountId ? (actors.get(row.schoolAccountId) ?? null) : null,
+          spaceIds,
         ),
       ),
       nextCursor:
@@ -4310,7 +4336,31 @@ export async function getPost(
   ) {
     return forbidden();
   }
+  return { ok: true, value: await postDto(db, viewer, school, row) };
+}
 
+/**
+ * The post a caller has just written, without checking that they may read
+ * the community: a course manager posts in the course's discussion space
+ * without `communities:read`.
+ */
+export async function getWrittenPost(
+  db: AppDb,
+  viewer: CommunityViewer,
+  school: { schoolId: string; publicId: string },
+  postPublicId: string,
+): Promise<Result<CommunityPostDto>> {
+  const row = await loadPost(db, school.schoolId, postPublicId);
+  if (!row || row.deletedAt) return notFound();
+  return { ok: true, value: await postDto(db, viewer, school, row) };
+}
+
+async function postDto(
+  db: AppDb,
+  viewer: CommunityViewer,
+  school: { schoolId: string; publicId: string },
+  row: typeof schema.communityPosts.$inferSelect,
+): Promise<CommunityPostDto> {
   const [learnerIds, media, reactions, commentsCount, subscriptions, actors] =
     await Promise.all([
       learnerPublicIds(db, row.schoolAccountId ? [row.schoolAccountId] : []),
@@ -4330,19 +4380,17 @@ export async function getPost(
       }),
     ]);
 
-  return {
-    ok: true,
-    value: postToDto(
-      row,
-      row.schoolAccountId ? (learnerIds.get(row.schoolAccountId) ?? null) : null,
-      (await publicCommunityId(db, row.communityId)) ?? undefined,
-      media.get(row.id) ?? [],
-      reactions.get(row.id) ?? [],
-      commentsCount.get(row.id) ?? 0,
-      subscriptions.has(row.id),
-      row.schoolAccountId ? (actors.get(row.schoolAccountId) ?? null) : null,
-    ),
-  };
+  return postToDto(
+    row,
+    row.schoolAccountId ? (learnerIds.get(row.schoolAccountId) ?? null) : null,
+    (await publicCommunityId(db, row.communityId)) ?? undefined,
+    media.get(row.id) ?? [],
+    reactions.get(row.id) ?? [],
+    commentsCount.get(row.id) ?? 0,
+    subscriptions.has(row.id),
+    row.schoolAccountId ? (actors.get(row.schoolAccountId) ?? null) : null,
+    await spacePublicIdMap(db, [row]),
+  );
 }
 
 export async function createPost(
@@ -4706,6 +4754,7 @@ export async function updatePost(
       commentsCount.get(existing.id) ?? 0,
       subscriptions.has(existing.id),
       existing.schoolAccountId ? (actors.get(existing.schoolAccountId) ?? null) : null,
+      await spacePublicIdMap(db, [existing]),
     ),
   };
 }

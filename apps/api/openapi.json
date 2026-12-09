@@ -6193,6 +6193,10 @@
                           "category": {
                             "type": "string"
                           },
+                          "spaceId": {
+                            "type": "string",
+                            "nullable": true
+                          },
                           "media": {
                             "type": "array",
                             "items": {
@@ -6316,6 +6320,7 @@
                           "title",
                           "content",
                           "category",
+                          "spaceId",
                           "media",
                           "gifUrls",
                           "videoUrls",
@@ -6720,6 +6725,10 @@
                     "category": {
                       "type": "string"
                     },
+                    "spaceId": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "media": {
                       "type": "array",
                       "items": {
@@ -6843,6 +6852,7 @@
                     "title",
                     "content",
                     "category",
+                    "spaceId",
                     "media",
                     "gifUrls",
                     "videoUrls",
@@ -7237,6 +7247,10 @@
                     "category": {
                       "type": "string"
                     },
+                    "spaceId": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "media": {
                       "type": "array",
                       "items": {
@@ -7360,6 +7374,7 @@
                     "title",
                     "content",
                     "category",
+                    "spaceId",
                     "media",
                     "gifUrls",
                     "videoUrls",
@@ -15025,6 +15040,522 @@
         ]
       }
     },
+    "/v1/spaces/{spaceId}/posts": {
+      "post": {
+        "tags": [
+          "Communities"
+        ],
+        "parameters": [
+          {
+            "name": "spaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "content": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "mediaIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 10
+                  },
+                  "gifUrls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 2000,
+                      "format": "uri"
+                    },
+                    "maxItems": 10
+                  },
+                  "videoUrls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    "maxItems": 10
+                  }
+                },
+                "required": [
+                  "title",
+                  "content"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "201",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "communityId": {
+                      "type": "string"
+                    },
+                    "authorId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "authorKind": {
+                      "type": "string",
+                      "enum": [
+                        "learner",
+                        "admin"
+                      ],
+                      "nullable": true
+                    },
+                    "author": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "learner",
+                            "admin"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email",
+                          "nullable": true
+                        },
+                        "imageUrl": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "name",
+                        "email",
+                        "imageUrl"
+                      ],
+                      "nullable": true
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "content": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string"
+                    },
+                    "spaceId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "media": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "image",
+                              "video",
+                              "pdf"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          "thumbnailUrl": {
+                            "type": "string",
+                            "format": "uri",
+                            "nullable": true
+                          },
+                          "fileName": {
+                            "type": "string"
+                          },
+                          "mimeType": {
+                            "type": "string"
+                          },
+                          "byteSize": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "exclusiveMinimum": 0
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "title",
+                          "url",
+                          "thumbnailUrl",
+                          "fileName",
+                          "mimeType",
+                          "byteSize"
+                        ]
+                      }
+                    },
+                    "gifUrls": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uri"
+                      }
+                    },
+                    "videoUrls": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uri"
+                      }
+                    },
+                    "reactions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "emoji": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "active": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "emoji",
+                          "count",
+                          "active"
+                        ]
+                      }
+                    },
+                    "commentsCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "subscribed": {
+                      "type": "boolean"
+                    },
+                    "pinned": {
+                      "type": "boolean"
+                    },
+                    "editedAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "deletedAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "communityId",
+                    "authorId",
+                    "authorKind",
+                    "author",
+                    "title",
+                    "content",
+                    "category",
+                    "spaceId",
+                    "media",
+                    "gifUrls",
+                    "videoUrls",
+                    "reactions",
+                    "commentsCount",
+                    "subscribed",
+                    "pinned",
+                    "editedAt",
+                    "deletedAt",
+                    "createdAt",
+                    "updatedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "createSpacePost",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      }
+    },
     "/v1/learner/spaces": {
       "get": {
         "tags": [
@@ -15982,6 +16513,10 @@
                     "category": {
                       "type": "string"
                     },
+                    "spaceId": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "media": {
                       "type": "array",
                       "items": {
@@ -16207,6 +16742,7 @@
                     "title",
                     "content",
                     "category",
+                    "spaceId",
                     "media",
                     "gifUrls",
                     "videoUrls",
@@ -16515,6 +17051,10 @@
                           "category": {
                             "type": "string"
                           },
+                          "spaceId": {
+                            "type": "string",
+                            "nullable": true
+                          },
                           "media": {
                             "type": "array",
                             "items": {
@@ -16740,6 +17280,7 @@
                           "title",
                           "content",
                           "category",
+                          "spaceId",
                           "media",
                           "gifUrls",
                           "videoUrls",
@@ -17483,6 +18024,10 @@
                           "category": {
                             "type": "string"
                           },
+                          "spaceId": {
+                            "type": "string",
+                            "nullable": true
+                          },
                           "media": {
                             "type": "array",
                             "items": {
@@ -17606,6 +18151,7 @@
                           "title",
                           "content",
                           "category",
+                          "spaceId",
                           "media",
                           "gifUrls",
                           "videoUrls",
@@ -18003,6 +18549,10 @@
                     "category": {
                       "type": "string"
                     },
+                    "spaceId": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "media": {
                       "type": "array",
                       "items": {
@@ -18126,6 +18676,7 @@
                     "title",
                     "content",
                     "category",
+                    "spaceId",
                     "media",
                     "gifUrls",
                     "videoUrls",
@@ -18456,6 +19007,10 @@
                     "category": {
                       "type": "string"
                     },
+                    "spaceId": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "media": {
                       "type": "array",
                       "items": {
@@ -18579,6 +19134,7 @@
                     "title",
                     "content",
                     "category",
+                    "spaceId",
                     "media",
                     "gifUrls",
                     "videoUrls",

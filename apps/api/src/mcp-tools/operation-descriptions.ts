@@ -64,6 +64,8 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Sets the display order of the school's spaces. Pass every spaceId in the order wanted.",
   deleteSpace:
     "Permanently deletes a space and its posts. Confirm with the user first.",
+  createSpacePost:
+    "Publishes a post in a space as the connected user, including a space where only admins can post (for announcements). Takes a spaceId from list_spaces, or a course's discussionSpaceId from get_product. The space's followers are notified and may be emailed. Confirm with the user first.",
 
   // Sales pages and analytics
   getSalesPage:
