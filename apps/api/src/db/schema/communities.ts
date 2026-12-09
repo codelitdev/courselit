@@ -26,7 +26,6 @@ export const communities = pgTable(
     description: text("description").notNull().default(""),
     banner: text("banner").notNull().default(""),
     featuredImage: jsonb("featured_image").$type<MediaRef | null>(),
-    categories: text("categories").notNull().default('["General"]'),
     autoAcceptMembers: boolean("auto_accept_members").notNull().default(true),
     joiningReasonText: text("joining_reason_text").notNull().default(""),
     // Like main, a community stays hidden from learners until it is enabled.
@@ -65,7 +64,6 @@ export const communityPosts = pgTable(
     }),
     title: text("title").notNull(),
     content: text("content").notNull().default(""),
-    category: text("category").notNull().default("General"),
     spaceId: uuid("space_id"),
     /** External GIF links picked from GIF search; never media-library items. */
     gifUrls: jsonb("gif_urls").$type<string[]>().notNull().default([]),

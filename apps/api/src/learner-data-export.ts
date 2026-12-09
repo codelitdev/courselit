@@ -717,6 +717,22 @@ async function communitySections(c: Collector) {
     .orderBy(asc(schema.communityPosts.createdAt))
     .limit(LIMIT);
   const ownPosts = capped(c, "communityPosts", posts);
+  const postSpaceIds = [
+    ...new Set(ownPosts.flatMap((p) => (p.spaceId ? [p.spaceId] : []))),
+  ];
+  const postSpaces = new Map(
+    (postSpaceIds.length > 0
+      ? await db
+          .select({
+            id: schema.spaces.id,
+            publicId: schema.spaces.publicId,
+            name: schema.spaces.name,
+          })
+          .from(schema.spaces)
+          .where(inArray(schema.spaces.id, postSpaceIds))
+      : []
+    ).map((space) => [space.id, space]),
+  );
   const comments = await db
     .select({ row: schema.communityComments, postId: schema.communityPosts.publicId })
     .from(schema.communityComments)
@@ -757,7 +773,8 @@ async function communitySections(c: Collector) {
     communityId: communityPublicId.get(p.communityId) ?? null,
     title: p.title,
     content: p.content,
-    category: p.category,
+    spaceId: p.spaceId ? (postSpaces.get(p.spaceId)?.publicId ?? null) : null,
+    spaceName: p.spaceId ? (postSpaces.get(p.spaceId)?.name ?? null) : null,
     gifUrls: p.gifUrls,
     videoUrls: p.videoUrls,
     createdAt: iso(p.createdAt),

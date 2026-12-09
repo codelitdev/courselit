@@ -229,11 +229,31 @@ describe.serial("legacy community migration", () => {
         .where(eq(schema.communities.publicId, "legacy-community-1"))
     )[0]!;
     expect(community).toMatchObject({ schoolId: school.id, slug: "creators" });
-    expect(JSON.parse(community.categories)).toEqual(["General", "Questions"]);
+    // Main's discussion categories become spaces open to the community's members,
+    // and each post lands in its category's space.
+    const spaces = await runtime.db
+      .select({ id: schema.spaces.id, name: schema.spaces.name })
+      .from(schema.spaces)
+      .innerJoin(schema.spaceUnlocks, eq(schema.spaceUnlocks.spaceId, schema.spaces.id))
+      .where(
+        and(
+          eq(schema.spaces.schoolId, school.id),
+          eq(schema.spaceUnlocks.entityType, "community"),
+          eq(schema.spaceUnlocks.entityId, "legacy-community-1"),
+        ),
+      );
+    expect(spaces.map((space) => space.name).sort()).toEqual(["General", "Questions"]);
+    const spaceIdByName = new Map(spaces.map((space) => [space.name, space.id]));
     const [questionPost] = await runtime.db
       .select()
       .from(schema.communityPosts)
       .where(eq(schema.communityPosts.publicId, "legacy-community-post-2"));
+    expect(questionPost?.spaceId).toBe(spaceIdByName.get("Questions")!);
+    const [welcomePost] = await runtime.db
+      .select({ spaceId: schema.communityPosts.spaceId })
+      .from(schema.communityPosts)
+      .where(eq(schema.communityPosts.publicId, "legacy-community-post-1"));
+    expect(welcomePost?.spaceId).toBe(spaceIdByName.get("General")!);
     expect(questionPost?.gifUrls).toEqual([
       "https://media1.giphy.com/media/legacy/200.gif",
     ]);

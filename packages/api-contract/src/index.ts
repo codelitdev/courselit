@@ -2067,7 +2067,6 @@ export const communitySchema = z.object({
   slug: z.string(),
   description: z.string(),
   banner: z.string(),
-  categories: z.array(z.string()),
   autoAcceptMembers: z.boolean(),
   joiningReasonText: z.string(),
   enabled: z.boolean(),
@@ -2118,7 +2117,6 @@ export const createCommunityBodySchema = z.object({
     .optional(),
   description: z.string().max(20_000).default(""),
   banner: z.string().max(20_000).default(""),
-  categories: z.array(z.string().trim().min(1).max(100)).min(1).default(["General"]),
   autoAcceptMembers: z.boolean().default(true),
   joiningReasonText: z.string().max(500).default(""),
 });
@@ -2134,19 +2132,10 @@ export const updateCommunityBodySchema = z.object({
     .optional(),
   description: z.string().max(20_000).optional(),
   banner: z.string().max(20_000).optional(),
-  categories: z.array(z.string().trim().min(1).max(100)).min(1).optional(),
   autoAcceptMembers: z.boolean().optional(),
   joiningReasonText: z.string().max(500).optional(),
   enabled: z.boolean().optional(),
   featuredImage: mediaRefSchema.nullable().optional(),
-});
-
-export const addCommunityCategoryBodySchema = z.object({
-  category: z.string().trim().min(1).max(100),
-});
-
-export const deleteCommunityCategoryBodySchema = z.object({
-  migrateToCategory: z.string().trim().min(1).max(100).nullable().optional(),
 });
 
 export const communityMediaSchema = z.object({
@@ -2221,7 +2210,6 @@ export const communityPostSchema = z.object({
   author: communityActorSchema.nullable(),
   title: z.string(),
   content: z.string(),
-  category: z.string(),
   /** The space the post is in. */
   spaceId: z.string().nullable(),
   media: z.array(communityMediaSchema),
@@ -2359,7 +2347,6 @@ export const communityReportSchema = z.object({
 export const communityListQuerySchema = z.object({
   cursor: z.string().max(500).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(25),
-  category: z.string().trim().min(1).max(100).optional(),
   spaceId: z.string().trim().min(1).max(100).optional(),
 });
 
@@ -2478,20 +2465,14 @@ export const communityStatusQuerySchema = communityListQuerySchema.extend({
   status: z.enum(["pending", "accepted", "rejected"]).optional(),
 });
 
-export const createCommunityPostBodySchema = z.object({
-  title: z.string().trim().min(1).max(300),
-  content: z.string().trim().min(1).max(COMMUNITY_CONTENT_MAX_LENGTH),
-  category: z.string().trim().min(1).max(100).default("General"),
+export const updateCommunityPostBodySchema = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  content: z.string().trim().min(1).max(COMMUNITY_CONTENT_MAX_LENGTH).optional(),
   mediaIds: communityMediaIdsSchema,
   gifUrls: communityGifUrlsSchema,
   videoUrls: communityVideoUrlsSchema,
+  pinned: z.boolean().optional(),
 });
-
-export const updateCommunityPostBodySchema = createCommunityPostBodySchema
-  .partial()
-  .extend({
-    pinned: z.boolean().optional(),
-  });
 
 export const createCommunityCommentBodySchema = z.object({
   content: z.string().trim().min(1).max(COMMUNITY_CONTENT_MAX_LENGTH),
@@ -3516,33 +3497,6 @@ export const contract = c.router({
       409: platformErrorSchema,
     },
   },
-  addCommunityCategory: {
-    method: "POST",
-    path: "/v1/communities/:communityId/categories",
-    pathParams: z.object({ communityId: z.string() }),
-    body: addCommunityCategoryBodySchema,
-    responses: {
-      200: communitySchema,
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-      409: platformErrorSchema,
-    },
-  },
-  deleteCommunityCategory: {
-    method: "DELETE",
-    path: "/v1/communities/:communityId/categories/:category",
-    pathParams: z.object({ communityId: z.string(), category: z.string() }),
-    body: deleteCommunityCategoryBodySchema,
-    responses: {
-      200: communitySchema,
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-    },
-  },
   deleteCommunity: {
     method: "DELETE",
     path: "/v1/communities/:communityId",
@@ -3631,19 +3585,6 @@ export const contract = c.router({
         items: z.array(communityPostSchema),
         nextCursor: z.string().nullable(),
       }),
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-    },
-  },
-  createCommunityPost: {
-    method: "POST",
-    path: "/v1/communities/:communityId/posts",
-    pathParams: z.object({ communityId: z.string() }),
-    body: createCommunityPostBodySchema,
-    responses: {
-      201: communityPostSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
@@ -3985,35 +3926,6 @@ export const contract = c.router({
     pathParams: z.object({ communityId: z.string() }),
     responses: {
       200: communitySchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-    },
-  },
-  listLearnerCommunityPosts: {
-    method: "GET",
-    path: "/v1/learner/communities/:communityId/posts",
-    pathParams: z.object({ communityId: z.string() }),
-    query: communityListQuerySchema,
-    responses: {
-      200: z.object({
-        items: z.array(communityPostSchema),
-        nextCursor: z.string().nullable(),
-      }),
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-    },
-  },
-  createLearnerCommunityPost: {
-    method: "POST",
-    path: "/v1/learner/communities/:communityId/posts",
-    pathParams: z.object({ communityId: z.string() }),
-    body: createCommunityPostBodySchema,
-    responses: {
-      201: communityPostSchema,
-      400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,

@@ -1376,4 +1376,76 @@ describe.serial("school spaces and included products", () => {
       await runtime.close();
     }
   });
+
+  it("models discussions with spaces only, without legacy categories (#1053)", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-04T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({
+      clock,
+      paymentProvider: new MemoryPaymentProvider(),
+    });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const headers = {
+        cookie: world.owner.sessionCookie,
+        "x-school-id": world.schoolA.publicId,
+      };
+      const call = (method: string, path: string, body?: unknown) =>
+        dispatch(runtime, { method, path, headers, body });
+
+      const community = await call("GET", "/v1/community");
+      expect(community.status).toBe(200);
+      expect(community.body).not.toHaveProperty("categories");
+      const communityId = (community.body as { id: string }).id;
+      // The category and community-post operations are gone, so no route answers.
+      const removed = [
+        ["POST", `/v1/communities/${communityId}/categories`, { category: "Q&A" }],
+        ["DELETE", `/v1/communities/${communityId}/categories/General`, {}],
+        [
+          "POST",
+          `/v1/communities/${communityId}/posts`,
+          { title: "Hello", content: "World", category: "General" },
+        ],
+      ] as const;
+      for (const [method, path, body] of removed) {
+        const response = await call(method, path, body);
+        expect(response.status).toBeGreaterThanOrEqual(400);
+      }
+
+      const spaces = (await call("GET", "/v1/spaces")).body as {
+        items: Array<{ id: string; name: string }>;
+      };
+      const generalId = spaces.items.find((space) => space.name === "General")!.id;
+      const ideas = await call("POST", "/v1/spaces", { name: "Ideas" });
+      expect(ideas.status).toBe(201);
+      const ideasId = (ideas.body as { id: string }).id;
+      const inGeneral = await call("POST", `/v1/spaces/${generalId}/posts`, {
+        title: "In General",
+        content: "Hello",
+      });
+      expect(inGeneral.status).toBe(201);
+      expect(inGeneral.body).not.toHaveProperty("category");
+      const inIdeas = await call("POST", `/v1/spaces/${ideasId}/posts`, {
+        title: "In Ideas",
+        content: "Hello",
+      });
+      expect(inIdeas.status).toBe(201);
+
+      const listed = await call("GET", `/v1/communities/${communityId}/posts?spaceId=${ideasId}`);
+      expect(listed.status).toBe(200);
+      expect(
+        (listed.body as { items: Array<{ title: string; spaceId: string }> }).items.map(
+          (post) => [post.title, post.spaceId],
+        ),
+      ).toEqual([["In Ideas", ideasId]]);
+      const all = await call("GET", `/v1/communities/${communityId}/posts`);
+      expect((all.body as { items: unknown[] }).items).toHaveLength(2);
+      const unknownSpace = await call(
+        "GET",
+        `/v1/communities/${communityId}/posts?spaceId=spc_missing`,
+      );
+      expect(unknownSpace.status).toBe(404);
+    } finally {
+      await runtime.close();
+    }
+  });
 });

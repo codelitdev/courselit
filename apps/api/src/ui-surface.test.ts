@@ -446,7 +446,8 @@ describe("admin and learner surfaces", () => {
     expect(learnerSpacePost).not.toContain("communityId");
     expect(learnerCommunityComponent).toContain("/api/v1/learner/communities");
     expect(learnerCommunityComponent).toContain("/api/v1/learner/community-posts/");
-    expect(learnerCommunityComponent).toContain("<LearnerPostComposerDialog");
+    // New posts are written from the feed, into a space; this view shows one post.
+    expect(learnerCommunityComponent).not.toContain("<LearnerPostComposerDialog");
     expect(learnerCopy).toContain("Posting…");
     expect(learnerCopy).toContain("Post");
     expect(learnerCopy).toContain("Add a comment");
@@ -466,17 +467,14 @@ describe("admin and learner surfaces", () => {
     expect(learnerCommunityComponent).toContain("commentsCount");
     expect(learnerCopy).toContain("Load more posts");
     expect(learnerCopy).toContain("Load more comments");
-    expect(learnerCopy).toContain("Discussion categories");
-    expect(learnerCommunityComponent).toContain("activeCategory");
+    expect(learnerCopy).not.toContain("Discussion categories");
+    expect(learnerCommunityComponent).not.toContain("category");
     expect(learnerCommunityComponent).toContain("requestedPostId");
     expect(learnerCommunityComponent).toContain("displayedPosts");
-    expect(learnerCommunityComponent).toContain("community?.postsCount");
-    expect(learnerCommunityComponent).toContain("postId?: string");
+    expect(learnerCommunityComponent).toContain("postId: string");
     expect(learnerCommunityComponent).toContain("LearnerSpacePost");
     expect(learnerCommunityComponent).toContain("/api/v1/learner/spaces/");
-    expect(learnerCommunityComponent).toContain("community.banner");
     expect(learnerCommunityComponent).toContain("communityDescriptionHasContent");
-    expect(learnerCopy).toContain("Welcome banner");
     expect(learnerCommunityComponent).toContain("TextRenderer");
     expect(learnerCommunityComponent).toContain("LearnerRichTextEditor");
     expect(learnerCopy).toContain("Share something with the community…");

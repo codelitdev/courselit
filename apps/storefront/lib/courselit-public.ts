@@ -179,7 +179,6 @@ export interface PublicCommunitySummary {
 
 export interface PublicCommunityDetail extends PublicCommunitySummary {
   banner: string;
-  categories: string[];
   autoAcceptMembers: boolean;
   joiningReasonText: string;
   featuredImage: MediaRef | null;

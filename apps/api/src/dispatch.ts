@@ -14,7 +14,6 @@ import {
   activityRangeSchema,
   contract,
   normalizeCourseLitPermissions,
-  addCommunityCategoryBodySchema,
   applyCheckoutCouponBodySchema,
   createCouponBodySchema,
   updateCouponBodySchema,
@@ -29,7 +28,6 @@ import {
   createCheckoutSessionBodySchema,
   createCommunityCommentBodySchema,
   createCommunityPaymentPlanBodySchema,
-  createCommunityPostBodySchema,
   createCommunityReportBodySchema,
   createContactSegmentBodySchema,
   renameContactTagBodySchema,
@@ -51,7 +49,6 @@ import {
   createSpaceBodySchema,
   createSpacePostBodySchema,
   createStorefrontPlanBodySchema,
-  deleteCommunityCategoryBodySchema,
   deleteSpaceBodySchema,
   evaluateQuizBodySchema,
   filterPreviewBodySchema,
@@ -192,13 +189,10 @@ import {
   startLearnerCheckout,
 } from "./commerce.js";
 import {
-  addCommunityCategory,
   createComment,
-  createPost,
   createReport,
   deleteComment,
   deleteCommunity,
-  deleteCommunityCategory,
   deletePost,
   getCommunity,
   getPost,
@@ -2246,43 +2240,6 @@ export async function dispatch(
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
       }
-      const learnerCommunityPostsMatch =
-        /^\/v1\/learner\/communities\/([^/]+)\/posts$/.exec(path);
-      if (learnerCommunityPostsMatch && request.method === "GET") {
-        const parsed = communityListQuerySchema.safeParse({
-          cursor: query.get("cursor") ?? undefined,
-          limit: query.get("limit") ?? undefined,
-          category: query.get("category") ?? undefined,
-        });
-        if (!parsed.success)
-          return errorResponse(createPlatformError("validation_failed"));
-        const result = await listPosts(
-          deps.db,
-          learnerCommunityViewer,
-          learnerCommunitySchool,
-          decodeURIComponent(learnerCommunityPostsMatch[1]!),
-          parsed.data,
-        );
-        return result.ok
-          ? { status: 200, body: result.value }
-          : errorResponse(result.error);
-      }
-      if (learnerCommunityPostsMatch && request.method === "POST") {
-        const parsed = createCommunityPostBodySchema.safeParse(request.body ?? {});
-        if (!parsed.success)
-          return errorResponse(createPlatformError("validation_failed"));
-        const result = await createPost(
-          deps.db,
-          learnerCommunityViewer,
-          learnerCommunitySchool,
-          decodeURIComponent(learnerCommunityPostsMatch[1]!),
-          parsed.data,
-          deps.clock,
-        );
-        return result.ok
-          ? { status: 201, body: result.value }
-          : errorResponse(result.error);
-      }
       const learnerCommunityPostMatch =
         /^\/v1\/learner\/community-posts\/([^/]+)$/.exec(path);
       if (learnerCommunityPostMatch && request.method === "GET") {
@@ -4239,44 +4196,6 @@ export async function dispatch(
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
     }
-    const communityCategoriesMatch = /^\/v1\/communities\/([^/]+)\/categories$/.exec(
-      path,
-    );
-    if (request.method === "POST" && communityCategoriesMatch) {
-      const parsed = addCommunityCategoryBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success)
-        return errorResponse(createPlatformError("validation_failed"));
-      const result = await addCommunityCategory(
-        deps.db,
-        context,
-        school.value.publicId,
-        decodeURIComponent(communityCategoriesMatch[1]!),
-        parsed.data.category,
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 200, body: result.value }
-        : errorResponse(result.error);
-    }
-    const communityCategoryMatch =
-      /^\/v1\/communities\/([^/]+)\/categories\/([^/]+)$/.exec(path);
-    if (request.method === "DELETE" && communityCategoryMatch) {
-      const parsed = deleteCommunityCategoryBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success)
-        return errorResponse(createPlatformError("validation_failed"));
-      const result = await deleteCommunityCategory(
-        deps.db,
-        context,
-        school.value.publicId,
-        decodeURIComponent(communityCategoryMatch[1]!),
-        decodeURIComponent(communityCategoryMatch[2]!),
-        parsed.data.migrateToCategory,
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 200, body: result.value }
-        : errorResponse(result.error);
-    }
     if (request.method === "DELETE" && communityMatch) {
       const result = await deleteCommunity(
         deps.db,
@@ -4313,7 +4232,6 @@ export async function dispatch(
       const parsed = communityMembershipListQuerySchema.safeParse({
         cursor: query.get("cursor") ?? undefined,
         limit: query.get("limit") ?? undefined,
-        category: query.get("category") ?? undefined,
         status: query.get("status") ?? undefined,
         search: query.get("search") ?? undefined,
       });
@@ -4392,6 +4310,7 @@ export async function dispatch(
       const parsed = communityListQuerySchema.safeParse({
         cursor: query.get("cursor") ?? undefined,
         limit: query.get("limit") ?? undefined,
+        spaceId: query.get("spaceId") ?? undefined,
       });
       if (!parsed.success)
         return errorResponse(createPlatformError("validation_failed"));
@@ -4404,22 +4323,6 @@ export async function dispatch(
       );
       return result.ok
         ? { status: 200, body: result.value }
-        : errorResponse(result.error);
-    }
-    if (communityPostsMatch && request.method === "POST") {
-      const parsed = createCommunityPostBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success)
-        return errorResponse(createPlatformError("validation_failed"));
-      const result = await createPost(
-        deps.db,
-        adminCommunityViewer,
-        communitySchool,
-        decodeURIComponent(communityPostsMatch[1]!),
-        parsed.data,
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 201, body: result.value }
         : errorResponse(result.error);
     }
     const communityPostMatch = /^\/v1\/community-posts\/([^/]+)$/.exec(path);

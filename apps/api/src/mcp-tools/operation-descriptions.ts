@@ -11,16 +11,13 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   listCommunities: "Lists the school's communities.",
   createCommunity: "Creates a community.",
   getCommunity:
-    "Reads one community by communityId (from list_communities), including its settings and categories.",
+    "Reads one community by communityId (from list_communities), including its settings.",
   getSchoolCommunity:
     "Reads the school's main community, if it has one, without needing its id.",
   updateCommunity:
     "Changes a community's name, description, privacy or other settings.",
   deleteCommunity:
     "Permanently deletes a community and everything in it: posts, comments and memberships. Confirm with the user first.",
-  addCommunityCategory: "Adds a discussion category to a community.",
-  deleteCommunityCategory:
-    "Removes a discussion category from a community. Confirm with the user first.",
   listCommunityMembers:
     "Lists a community's members with their roles, membership status, last seen time, posts count and total paid. Filter by status, or search by name or email.",
   exportCommunityMembers:
@@ -31,9 +28,9 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Invites a person to a community by email. They receive an invitation.",
   updateCommunityMembership:
     "Changes a member's role or status in a community: approve or reject a join request, ban or restore a member. A request on a paid plan can't be approved until its payment arrives (payment_not_received). Rejecting a paid join request refunds its payment; rejecting or removing a member cancels their community billing. Needs the membershipId from list_community_members.",
-  listCommunityPosts: "Lists the posts in a community, newest first.",
-  createCommunityPost: "Publishes a post in a community as the connected user.",
-  updateCommunityPost: "Edits a community post's title, body or category.",
+  listCommunityPosts:
+    "Lists the posts in a community, pinned first and then newest first. Pass a spaceId (from list_spaces) to list one space's posts, newest first.",
+  updateCommunityPost: "Edits a community post's title or body, or pins it.",
   deleteCommunityPost:
     "Permanently deletes a community post and its comments. Confirm with the user first.",
   listCommunityComments: "Lists the comments on a community post.",

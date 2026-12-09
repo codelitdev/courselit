@@ -214,18 +214,22 @@ export function CommunityHomePreview({
   schoolName,
   address,
   community,
+  spaces,
   banner,
   posts,
   device,
 }: {
   schoolName: string;
   address: string;
-  community: Pick<Community, "name" | "categories">;
+  community: Pick<Community, "name">;
+  /** The community's spaces, in order. */
+  spaces: Array<{ id: string; name: string }>;
   banner: string;
   posts: Post[];
   device: "desktop" | "mobile";
 }) {
   const shownPosts = posts.slice(0, 2);
+  const spaceNames = new Map(spaces.map((space) => [space.id, space.name]));
   const bannerText = communityPlainText(banner);
   const mobile = device === "mobile";
 
@@ -253,11 +257,11 @@ export function CommunityHomePreview({
               <Package className="size-3.5" /> Products
             </span>
             <p className="px-2 pt-3 text-xs text-muted-foreground">Spaces</p>
-            {(community.categories.length > 0 ? community.categories : ["General"])
+            {(spaces.length > 0 ? spaces : [{ id: "general", name: "General" }])
               .slice(0, 4)
-              .map((category) => (
-                <span key={category} className="flex items-center gap-2 px-2 py-1.5">
-                  <MessagesSquare className="size-3.5" /> {category}
+              .map((space) => (
+                <span key={space.id} className="flex items-center gap-2 px-2 py-1.5">
+                  <MessagesSquare className="size-3.5" /> {space.name}
                 </span>
               ))}
           </aside>
@@ -294,7 +298,10 @@ export function CommunityHomePreview({
                       {post.author?.name ?? "Learner"}
                     </span>
                     <span className="text-muted-foreground">
-                      {relativeDay(post.createdAt)} · {post.category}
+                      {relativeDay(post.createdAt)}
+                      {spaceNames.get(post.spaceId ?? "")
+                        ? ` · ${spaceNames.get(post.spaceId ?? "")}`
+                        : null}
                     </span>
                   </span>
                 </div>

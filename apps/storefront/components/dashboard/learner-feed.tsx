@@ -88,7 +88,6 @@ const feedPostSchema = z.object({
   author: actorSchema.nullable().optional(),
   title: z.string(),
   content: z.string(),
-  category: z.string().optional(),
   media: z
     .array(
       z.object({
@@ -407,7 +406,7 @@ function FeedPostCard({
         }),
       }
     : null;
-  const spaceName = postSpace?.name ?? post.category ?? t("spaceFallbackName");
+  const spaceName = postSpace?.name ?? t("spaceFallbackName");
 
   return (
     <LearnerCard

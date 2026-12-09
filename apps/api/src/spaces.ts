@@ -171,7 +171,6 @@ export async function provisionSchoolCommunity(
     description: "",
     banner: "",
     featuredImage: null,
-    categories: '["General"]',
     autoAcceptMembers: true,
     joiningReasonText: "",
     deletedAt: null,
@@ -490,6 +489,74 @@ async function communitySpaceNameTaken(
     .leftJoin(schema.products, eq(schema.products.discussionSpaceId, schema.spaces.id))
     .where(and(eq(schema.spaces.schoolId, schoolId), isNull(schema.products.id)));
   return rows.some((row) => row.id !== exceptSpaceId && sameSpaceName(row.name, name));
+}
+
+/**
+ * The community space with this name, created if the school has none, open to
+ * the community's members. Imports use it to put a legacy discussion
+ * category's posts in a space of the same name.
+ */
+export async function ensureCommunitySpace(
+  db: AppDb,
+  schoolId: string,
+  communityPublicId: string,
+  rawName: string,
+  clock: Clock,
+): Promise<string> {
+  const name = rawName.trim().replace(/\s+/g, " ").slice(0, 100) || "General";
+  const rows = await db
+    .select({ id: schema.spaces.id, name: schema.spaces.name })
+    .from(schema.spaces)
+    .leftJoin(schema.products, eq(schema.products.discussionSpaceId, schema.spaces.id))
+    .where(and(eq(schema.spaces.schoolId, schoolId), isNull(schema.products.id)))
+    .orderBy(asc(schema.spaces.position), asc(schema.spaces.id));
+  let spaceId = rows.find((row) => sameSpaceName(row.name, name))?.id;
+  const now = clock.now();
+  if (!spaceId) {
+    const publicId = createPublicId("spc", clock);
+    const [max] = await db
+      .select({ position: sql<number>`coalesce(max(${schema.spaces.position}), 0)` })
+      .from(schema.spaces)
+      .where(eq(schema.spaces.schoolId, schoolId));
+    spaceId = uuidv7(clock);
+    await db.insert(schema.spaces).values({
+      id: spaceId,
+      publicId,
+      schoolId,
+      name,
+      slug: await uniqueSlug(db, schoolId, name, publicId),
+      description: "",
+      logo: DEFAULT_SPACE_ICON,
+      featuredImage: null,
+      follow: true,
+      whoCanPost: "members",
+      position: (max?.position ?? 0) + 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+  const [unlock] = await db
+    .select({ id: schema.spaceUnlocks.id })
+    .from(schema.spaceUnlocks)
+    .where(
+      and(
+        eq(schema.spaceUnlocks.spaceId, spaceId),
+        eq(schema.spaceUnlocks.entityType, "community"),
+        eq(schema.spaceUnlocks.entityId, communityPublicId),
+      ),
+    )
+    .limit(1);
+  if (!unlock) {
+    await db.insert(schema.spaceUnlocks).values({
+      id: uuidv7(clock),
+      schoolId,
+      spaceId,
+      entityType: "community",
+      entityId: communityPublicId,
+      createdAt: now,
+    });
+  }
+  return spaceId;
 }
 
 export async function createSpace(
@@ -883,7 +950,6 @@ async function insertSpacePost(
     schoolAccountId: author.schoolAccountId,
     title,
     content: input.content,
-    category: space.name,
     gifUrls: communityGifUrls(input.gifUrls ?? []),
     videoUrls: communityVideoUrls(input.videoUrls ?? []),
     pinned: false,

@@ -70,7 +70,7 @@ Filters are plain query parameters, and they combine with pagination.
 | List contacts | `segmentId` | Only the contacts in a saved segment |
 | List contacts | `filter` | A URL-encoded JSON filter set, the same shape a segment stores |
 | List a product's customers | `q` | Case-insensitive match on email or name |
-| List communities and their content | `category`, `spaceId` | Narrow by discussion category or space |
+| List community posts | `spaceId` | Only the posts in one space |
 | List community members and reports | `status` | Narrow by status |
 | List email sequences and templates | `search`, `limit` | Search by name, and cap the number of items |
 

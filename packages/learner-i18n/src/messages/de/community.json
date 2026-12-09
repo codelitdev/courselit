@@ -97,11 +97,6 @@
   },
   "feed": {
     "writeSomething": "Schreib etwas…",
-    "selectCategory": "Kategorie auswählen",
-    "categories": "Diskussionskategorien",
-    "allCategories": "Alle",
-    "fewerCategories": "Weniger",
-    "moreCategories": "Mehr…",
     "welcomeBanner": "Willkommensbanner",
     "discussionsLabel": "Community-Diskussionen",
     "discussions": "Diskussionen",

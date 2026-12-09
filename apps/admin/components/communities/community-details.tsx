@@ -60,6 +60,7 @@ export function CommunityDetails({
   const [joiningReasonText, setJoiningReasonText] = useState(community.joiningReasonText);
   const [editorKey, setEditorKey] = useState(0);
   const [posts, setPosts] = useState<Post[]>([]);
+  const [spaces, setSpaces] = useState<Array<{ id: string; name: string }>>([]);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   /** The card or control being saved, so only its buttons wait. */
   const [saving, setSaving] = useState<
@@ -73,6 +74,11 @@ export function CommunityDetails({
     )
       .then((body) => {
         if (active) setPosts(body.items ?? []);
+      })
+      .catch(() => {});
+    void request<{ items?: Array<{ id: string; name: string }> }>("/api/v1/spaces")
+      .then((body) => {
+        if (active) setSpaces(body.items ?? []);
       })
       .catch(() => {});
     return () => {
@@ -371,7 +377,8 @@ export function CommunityDetails({
         <CommunityHomePreview
           schoolName={school.name}
           address={address.replace(/\/join$/, "/dashboard")}
-          community={{ name, categories: community.categories }}
+          community={{ name }}
+          spaces={spaces}
           banner={bannerOn ? banner : ""}
           posts={posts}
           device={device}

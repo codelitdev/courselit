@@ -97,11 +97,6 @@
   },
   "feed": {
     "writeSomething": "Write something…",
-    "selectCategory": "Select a category",
-    "categories": "Discussion categories",
-    "allCategories": "All",
-    "fewerCategories": "Less",
-    "moreCategories": "More…",
     "welcomeBanner": "Welcome banner",
     "discussionsLabel": "Community discussions",
     "discussions": "Discussions",

@@ -43,6 +43,13 @@
       "when": 1796816977283,
       "tag": "0005_community_plan_recommended",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796819237592,
+      "tag": "0006_drop_community_categories",
+      "breakpoints": true
     }
   ]
 }

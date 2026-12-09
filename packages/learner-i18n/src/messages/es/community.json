@@ -97,11 +97,6 @@
   },
   "feed": {
     "writeSomething": "Escribe algo…",
-    "selectCategory": "Selecciona una categoría",
-    "categories": "Categorías de conversación",
-    "allCategories": "Todas",
-    "fewerCategories": "Menos",
-    "moreCategories": "Más…",
     "welcomeBanner": "Mensaje de bienvenida",
     "discussionsLabel": "Conversaciones de la comunidad",
     "discussions": "Conversaciones",

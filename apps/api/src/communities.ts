@@ -128,7 +128,6 @@ export type CommunityDto = {
   slug: string;
   description: string;
   banner: string;
-  categories: string[];
   autoAcceptMembers: boolean;
   joiningReasonText: string;
   enabled: boolean;
@@ -202,7 +201,6 @@ export type CommunityPostDto = {
   author: CommunityActorDto | null;
   title: string;
   content: string;
-  category: string;
   /** The space the post is in. */
   spaceId: string | null;
   media: CommunityMediaDto[];
@@ -328,21 +326,6 @@ function adminCan(context: AdminContext, permission: CourseLitPermission): boole
 
 function communityContext(context: AdminContext): { schoolId: string } | null {
   return context.tenantId ? { schoolId: context.tenantId } : null;
-}
-
-function parseCategories(value: string): string[] {
-  try {
-    const parsed = JSON.parse(value) as unknown;
-    if (Array.isArray(parsed)) {
-      const categories = parsed.filter(
-        (item): item is string => typeof item === "string" && item.trim().length > 0,
-      );
-      if (categories.length > 0) return categories;
-    }
-  } catch {
-    // Keep malformed legacy values usable rather than failing the whole community read.
-  }
-  return ["General"];
 }
 
 function communityContentHasText(value: string): boolean {
@@ -533,7 +516,6 @@ function communityToDto(
     slug: row.slug,
     description: row.description,
     banner: row.banner,
-    categories: parseCategories(row.categories),
     autoAcceptMembers: row.autoAcceptMembers,
     joiningReasonText: row.joiningReasonText,
     enabled: row.enabled,
@@ -800,7 +782,6 @@ function postToDto(
     author,
     title: row.title,
     content: row.content,
-    category: row.category,
     spaceId: row.spaceId ? (spacePublicIds.get(row.spaceId) ?? null) : null,
     media,
     gifUrls: communityGifUrls(row.gifUrls),
@@ -1913,7 +1894,6 @@ export async function createCommunity(
     slug?: string;
     description: string;
     banner: string;
-    categories: string[];
     autoAcceptMembers: boolean;
     joiningReasonText: string;
   },
@@ -1922,8 +1902,7 @@ export async function createCommunity(
   const school = communityContext(context);
   if (!school || !adminCan(context, "communities:write")) return forbidden();
   const name = input.name.trim();
-  const categories = input.categories.map((item) => item.trim()).filter(Boolean);
-  if (!name || name.length > 200 || categories.length === 0) {
+  if (!name || name.length > 200) {
     return { ok: false, error: createPlatformError("validation_failed") };
   }
   const publicId = createPublicId("com", clock);
@@ -1954,7 +1933,6 @@ export async function createCommunity(
         description: input.description,
         banner: input.banner,
         featuredImage: null,
-        categories: JSON.stringify(categories),
         autoAcceptMembers: input.autoAcceptMembers,
         joiningReasonText: input.joiningReasonText,
         enabled: false,
@@ -2125,7 +2103,6 @@ export async function updateCommunity(
     slug?: string;
     description?: string;
     banner?: string;
-    categories?: string[];
     autoAcceptMembers?: boolean;
     joiningReasonText?: string;
     enabled?: boolean;
@@ -2138,11 +2115,7 @@ export async function updateCommunity(
   if (!school || !adminCan(context, "communities:write")) return forbidden();
   const existing = await loadCommunity(db, school.schoolId, publicId);
   if (!existing) return notFound();
-  const categories = input.categories?.map((item) => item.trim()).filter(Boolean);
   if (input.name !== undefined && !input.name.trim()) {
-    return { ok: false, error: createPlatformError("validation_failed") };
-  }
-  if (categories && categories.length === 0) {
     return { ok: false, error: createPlatformError("validation_failed") };
   }
   // Like main, learners need a default plan to join through before the
@@ -2198,7 +2171,6 @@ export async function updateCommunity(
         description: input.description ?? existing.description,
         banner: input.banner ?? existing.banner,
         featuredImage: existing.featuredImage,
-        categories: categories ? JSON.stringify(categories) : existing.categories,
         autoAcceptMembers: input.autoAcceptMembers ?? existing.autoAcceptMembers,
         joiningReasonText: input.joiningReasonText ?? existing.joiningReasonText,
         enabled: input.enabled ?? existing.enabled,
@@ -2360,182 +2332,6 @@ export async function updateCommunity(
     }
     throw error;
   }
-}
-
-export async function addCommunityCategory(
-  db: AppDb,
-  context: AdminContext,
-  publicSchoolId: string,
-  publicId: string,
-  category: string,
-  clock: Clock,
-): Promise<Result<CommunityDto>> {
-  const school = communityContext(context);
-  if (!school || !adminCan(context, "communities:write")) return forbidden();
-  const existing = await loadCommunity(db, school.schoolId, publicId);
-  if (!existing) return notFound();
-  const normalizedCategory = category.trim();
-  if (!normalizedCategory || normalizedCategory.length > 100) {
-    return { ok: false, error: createPlatformError("validation_failed") };
-  }
-  const categories = parseCategories(existing.categories);
-  if (categories.includes(normalizedCategory)) {
-    return {
-      ok: false,
-      error: createPlatformError("conflict", {
-        safeDetails: { reason: "category_exists" },
-      }),
-    };
-  }
-
-  const now = clock.now();
-  const next = {
-    categories: JSON.stringify([...categories, normalizedCategory]),
-    updatedAt: now,
-  };
-  await db
-    .update(schema.communities)
-    .set(next)
-    .where(eq(schema.communities.id, existing.id));
-  await db.insert(schema.auditEvents).values({
-    id: uuidv7(clock),
-    schoolId: school.schoolId,
-    actorId: context.principalId,
-    action: "community.category_added",
-    resourceType: "community",
-    resourceId: publicId,
-    requestId: context.requestId,
-    createdAt: now,
-  });
-  const membersCount = await activeCommunityMemberCount(
-    db,
-    school.schoolId,
-    existing.id,
-  );
-  const postsCount = await communityPostCount(db, school.schoolId, existing.id);
-  return {
-    ok: true,
-    value: communityToDto(
-      { ...existing, ...next },
-      publicSchoolId,
-      null,
-      await communityFeaturedImageFor(db, school.schoolId, existing.id),
-      membersCount,
-      postsCount,
-    ),
-  };
-}
-
-export async function deleteCommunityCategory(
-  db: AppDb,
-  context: AdminContext,
-  publicSchoolId: string,
-  publicId: string,
-  category: string,
-  migrateToCategory: string | null | undefined,
-  clock: Clock,
-): Promise<Result<CommunityDto>> {
-  const school = communityContext(context);
-  if (!school || !adminCan(context, "communities:write")) return forbidden();
-  const existing = await loadCommunity(db, school.schoolId, publicId);
-  if (!existing) return notFound();
-
-  const normalizedCategory = category.trim();
-  const categories = parseCategories(existing.categories);
-  if (!categories.includes(normalizedCategory)) return notFound();
-  if (categories.length === 1) {
-    return {
-      ok: false,
-      error: createPlatformError("validation_failed", {
-        safeDetails: { reason: "community_requires_one_category" },
-      }),
-    };
-  }
-
-  const normalizedMigration = migrateToCategory?.trim() || null;
-  if (
-    normalizedMigration &&
-    (normalizedMigration === normalizedCategory ||
-      !categories.includes(normalizedMigration))
-  ) {
-    return {
-      ok: false,
-      error: createPlatformError("validation_failed", {
-        safeDetails: { reason: "invalid_category_migration_target" },
-      }),
-    };
-  }
-
-  const [{ postCount }] = await db
-    .select({ postCount: count(schema.communityPosts.id) })
-    .from(schema.communityPosts)
-    .where(
-      and(
-        eq(schema.communityPosts.schoolId, school.schoolId),
-        eq(schema.communityPosts.communityId, existing.id),
-        eq(schema.communityPosts.category, normalizedCategory),
-      ),
-    );
-  if (Number(postCount) > 0 && !normalizedMigration) {
-    return {
-      ok: false,
-      error: createPlatformError("validation_failed", {
-        safeDetails: { reason: "category_migration_required" },
-      }),
-    };
-  }
-
-  const now = clock.now();
-  const nextCategories = categories.filter((item) => item !== normalizedCategory);
-  const next = {
-    categories: JSON.stringify(nextCategories),
-    updatedAt: now,
-  };
-  await db.transaction(async (tx) => {
-    if (normalizedMigration) {
-      await tx
-        .update(schema.communityPosts)
-        .set({ category: normalizedMigration, updatedAt: now })
-        .where(
-          and(
-            eq(schema.communityPosts.schoolId, school.schoolId),
-            eq(schema.communityPosts.communityId, existing.id),
-            eq(schema.communityPosts.category, normalizedCategory),
-          ),
-        );
-    }
-    await tx
-      .update(schema.communities)
-      .set(next)
-      .where(eq(schema.communities.id, existing.id));
-    await tx.insert(schema.auditEvents).values({
-      id: uuidv7(clock),
-      schoolId: school.schoolId,
-      actorId: context.principalId,
-      action: "community.category_deleted",
-      resourceType: "community",
-      resourceId: publicId,
-      requestId: context.requestId,
-      createdAt: now,
-    });
-  });
-  const membersCount = await activeCommunityMemberCount(
-    db,
-    school.schoolId,
-    existing.id,
-  );
-  const postsCount = await communityPostCount(db, school.schoolId, existing.id);
-  return {
-    ok: true,
-    value: communityToDto(
-      { ...existing, ...next },
-      publicSchoolId,
-      null,
-      await communityFeaturedImageFor(db, school.schoolId, existing.id),
-      membersCount,
-      postsCount,
-    ),
-  };
 }
 
 export async function deleteCommunity(
@@ -4216,13 +4012,13 @@ export async function listPosts(
   viewer: CommunityViewer,
   school: { schoolId: string; publicId: string },
   communityPublicId: string,
-  options: { cursor?: string; limit: number; category?: string },
+  options: { cursor?: string; limit: number; spaceId?: string },
 ): Promise<Result<{ items: CommunityPostDto[]; nextCursor: string | null }>> {
   const community = await loadCommunity(db, school.schoolId, communityPublicId);
   if (!community) return notFound();
   if (!(await canReadCommunity(db, school.schoolId, community.id, viewer)))
     return forbidden();
-  const showPinnedFirst = !options.category || options.category === "All";
+  const showPinnedFirst = !options.spaceId;
   const cursor = decodeCommunityPostCursor(options.cursor);
   if (options.cursor && !cursor) {
     return { ok: false, error: createPlatformError("validation_failed") };
@@ -4232,8 +4028,19 @@ export async function listPosts(
     eq(schema.communityPosts.communityId, community.id),
     isNull(schema.communityPosts.deletedAt),
   ];
-  if (options.category && options.category !== "All") {
-    conditions.push(eq(schema.communityPosts.category, options.category));
+  if (options.spaceId) {
+    const [space] = await db
+      .select({ id: schema.spaces.id })
+      .from(schema.spaces)
+      .where(
+        and(
+          eq(schema.spaces.schoolId, school.schoolId),
+          eq(schema.spaces.publicId, options.spaceId),
+        ),
+      )
+      .limit(1);
+    if (!space) return notFound();
+    conditions.push(eq(schema.communityPosts.spaceId, space.id));
   }
   if (cursor) {
     const withinDateOrder = or(
@@ -4393,179 +4200,6 @@ async function postDto(
   );
 }
 
-export async function createPost(
-  db: AppDb,
-  viewer: CommunityViewer,
-  school: { schoolId: string; publicId: string },
-  communityPublicId: string,
-  input: {
-    title: string;
-    content: string;
-    category: string;
-    mediaIds?: readonly string[];
-    gifUrls?: readonly string[];
-    videoUrls?: readonly string[];
-  },
-  clock: Clock,
-): Promise<Result<CommunityPostDto>> {
-  if (viewer.kind === "admin") return forbidden();
-  const community = await loadCommunity(db, school.schoolId, communityPublicId);
-  if (!community) return notFound();
-  if (!(await canWriteCommunity(db, school.schoolId, community.id, viewer)))
-    return forbidden();
-  const title = input.title.trim();
-  if (!title || title.length > 300 || !communityContentHasText(input.content)) {
-    return { ok: false, error: createPlatformError("validation_failed") };
-  }
-  const category = input.category.trim() || "General";
-  if (!parseCategories(community.categories).includes(category)) {
-    return {
-      ok: false,
-      error: createPlatformError("validation_failed", {
-        safeDetails: { reason: "invalid_category" },
-      }),
-    };
-  }
-  const identity: Identity = {
-    kind: "learner",
-    id: viewer.learnerId,
-    publicId: viewer.learnerPublicId,
-  };
-  const now = clock.now();
-  const row = {
-    id: uuidv7(clock),
-    publicId: createPublicId("pst", clock),
-    schoolId: school.schoolId,
-    communityId: community.id,
-    ...identityColumns(identity),
-    title,
-    content: input.content,
-    category,
-    gifUrls: communityGifUrls(input.gifUrls ?? []),
-    videoUrls: communityVideoUrls(input.videoUrls ?? []),
-    pinned: false,
-    spaceId: null,
-    editedAt: null,
-    deletedAt: null,
-    createdAt: now,
-    updatedAt: now,
-  };
-  await db.insert(schema.communityPosts).values(row);
-  await db.insert(schema.communityPostSubscribers).values({
-    id: uuidv7(clock),
-    schoolId: school.schoolId,
-    communityId: community.id,
-    postId: row.id,
-    schoolAccountId: viewer.learnerId,
-  });
-  const richTextMediaIds = await mediaIdsForRichTextContent(
-    db,
-    school.schoolId,
-    input.content,
-  );
-  const mediaIds = [...new Set([...(input.mediaIds ?? []), ...richTextMediaIds])];
-  if (mediaIds.length > 0) {
-    const references = await reconcileCommunityMedia(
-      db,
-      school.schoolId,
-      mediaIds,
-      row.id,
-      row.publicId,
-      clock,
-    );
-    if (!references.ok) {
-      await db
-        .delete(schema.communityPosts)
-        .where(eq(schema.communityPosts.id, row.id));
-      return references;
-    }
-  }
-  await recordActivity(
-    db,
-    {
-      schoolId: school.schoolId,
-      actorId: viewer.learnerId,
-      type: ActivityType.COMMUNITY_POST_CREATED,
-      entityId: row.publicId,
-      metadata: { communityId: community.publicId },
-    },
-    clock,
-  );
-  await createSchoolAdminNotifications(
-    db,
-    school.schoolId,
-    {
-      excludeSchoolAccountId: viewer.learnerId,
-      type: "community_post_created",
-      title: "New space post",
-      body: `A learner posted in “${community.name}”.`,
-      href: await staffPostHref(db, school.schoolId, row.publicId),
-    },
-    clock,
-  );
-  const activeMembers = await db
-    .select({ schoolAccountId: schema.learnerMemberships.schoolAccountId })
-    .from(schema.learnerMemberships)
-    .where(
-      and(
-        eq(schema.learnerMemberships.schoolId, school.schoolId),
-        eq(schema.learnerMemberships.entityType, "community"),
-        eq(schema.learnerMemberships.entityId, community.publicId),
-        eq(schema.learnerMemberships.status, "active"),
-        eq(schema.learnerMemberships.isIncludedInPlan, false),
-      ),
-    );
-  const learnerPostUrl = await learnerPostHref(db, school.schoolId, row.publicId);
-  const { t } = await schoolLearnerTranslator(db, school.schoolId);
-  await Promise.all(
-    activeMembers
-      .map((member) => member.schoolAccountId)
-      .filter((accountId): accountId is string => accountId !== null)
-      .filter((accountId) => accountId !== viewer.learnerId)
-      .map((schoolAccountId) =>
-        createLearnerNotification(
-          db,
-          { schoolId: school.schoolId, schoolAccountId },
-          {
-            type: "community_post_created",
-            title: t("emails.learnerNotifications.newSpacePostTitle"),
-            body: t("emails.learnerNotifications.newSpacePostBody", {
-              space: community.name,
-            }),
-            href: learnerPostUrl,
-          },
-          clock,
-        ),
-      ),
-  );
-  const media = await communityMediaMap(db, school.schoolId, [row.id]);
-  const reactions = await communityReactionMap(
-    db,
-    school.schoolId,
-    community.id,
-    "post",
-    [row.id],
-    viewer,
-  );
-  const commentsCount = await communityCommentCountMap(db, school.schoolId, [row.id]);
-  const actors = await communityActorMap(db, [row.schoolAccountId], {
-    includeEmail: communityActorEmailVisible(viewer),
-  });
-  return {
-    ok: true,
-    value: postToDto(
-      row,
-      identity.publicId ?? null,
-      community.publicId,
-      media.get(row.id) ?? [],
-      reactions.get(row.id) ?? [],
-      commentsCount.get(row.id) ?? 0,
-      true,
-      actors.get(row.schoolAccountId) ?? null,
-    ),
-  };
-}
-
 async function authorCanChange(
   viewer: CommunityViewer,
   schoolAccountId: string | null,
@@ -4583,7 +4217,6 @@ export async function updatePost(
   input: {
     title?: string;
     content?: string;
-    category?: string;
     pinned?: boolean;
     mediaIds?: readonly string[];
     gifUrls?: readonly string[];
@@ -4607,7 +4240,6 @@ export async function updatePost(
   const changesContent =
     input.title !== undefined ||
     input.content !== undefined ||
-    input.category !== undefined ||
     input.mediaIds !== undefined ||
     input.gifUrls !== undefined ||
     input.videoUrls !== undefined;
@@ -4632,10 +4264,6 @@ export async function updatePost(
   const next = {
     title: input.title?.trim() ?? existing.title,
     content: input.content ?? existing.content,
-    // A space post's category is its space's name and doesn't change.
-    category: existing.spaceId
-      ? existing.category
-      : input.category?.trim() || existing.category,
     pinned: input.pinned ?? existing.pinned,
     gifUrls:
       input.gifUrls === undefined
@@ -4660,17 +4288,6 @@ export async function updatePost(
     )
     .limit(1);
   if (!community[0]) return notFound();
-  if (
-    !existing.spaceId &&
-    !parseCategories(community[0].categories).includes(next.category)
-  ) {
-    return {
-      ok: false,
-      error: createPlatformError("validation_failed", {
-        safeDetails: { reason: "invalid_category" },
-      }),
-    };
-  }
   if (!next.title || !communityContentHasText(next.content))
     return { ok: false, error: createPlatformError("validation_failed") };
   const mediaBefore =

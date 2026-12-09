@@ -3,6 +3,7 @@ import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import { communityGifUrls, communityVideoUrls } from "../communities.js";
 import * as schema from "../db/schema/index.js";
+import { ensureCommunitySpace } from "../spaces.js";
 import { majorToMinor } from "@courselit/api-contract/money";
 import type { AppDb } from "../types.js";
 
@@ -737,7 +738,6 @@ export async function importLegacyCommunities(
         slug,
         description: contentValue(record.description),
         banner: contentValue(record.banner),
-        categories: JSON.stringify(stringArray(record.categories).length > 0 ? stringArray(record.categories) : ["General"]),
         autoAcceptMembers: booleanValue(record.autoAcceptMembers, true),
         joiningReasonText: stringValue(record.joiningReasonText) ?? "",
         deletedAt: deleted ? timestamps.updatedAt : null,
@@ -746,6 +746,11 @@ export async function importLegacyCommunities(
         updatedAt: timestamps.updatedAt,
       });
       await addMapping(db, { clock: input.clock, runId, sourceSystem, sourceCollection: COLLECTIONS.communities, sourceId, targetTable: "communities", targetId, schoolId });
+      // Main's discussion categories become spaces open to the community's members.
+      const categories = stringArray(record.categories);
+      for (const category of deleted ? [] : categories.length > 0 ? categories : ["General"]) {
+        await ensureCommunitySpace(db, schoolId, sourceId, category, input.clock);
+      }
       counts.imported += 1;
       counts.communitiesImported += 1;
     }
@@ -968,7 +973,7 @@ export async function importLegacyCommunities(
       if (await mappingStatus(COLLECTIONS.posts, sourceId, "communityPosts")) continue;
       const communityId = await communityTarget(record, COLLECTIONS.posts, sourceId);
       if (!communityId) continue;
-      const community = await db.select({ schoolId: schema.communities.schoolId }).from(schema.communities).where(eq(schema.communities.id, communityId)).limit(1);
+      const community = await db.select({ schoolId: schema.communities.schoolId, publicId: schema.communities.publicId }).from(schema.communities).where(eq(schema.communities.id, communityId)).limit(1);
       const communityRow = community[0];
       const timestamps = normalizeTimestamps(record, now);
       const identity = communityRow ? await resolveIdentity(db, sourceSystem, record, communityRow.schoolId) : { schoolAccountId: null };
@@ -984,6 +989,8 @@ export async function importLegacyCommunities(
       const mediaRefs = await communityMedia(record, sourceId, communityRow.schoolId);
       if (mediaRefs === null) continue;
       if (!addReady()) continue;
+      // A post goes in the space named after its category on main.
+      const spaceId = await ensureCommunitySpace(db, communityRow.schoolId, communityRow.publicId, stringValue(record.category) ?? "General", input.clock);
       await db.insert(schema.communityPosts).values({
         id: targetId,
         publicId: sourceId,
@@ -992,7 +999,7 @@ export async function importLegacyCommunities(
         schoolAccountId: identity.schoolAccountId!,
         title: stringValue(record.title) ?? "",
         content: contentValue(record.content),
-        category: stringValue(record.category) ?? "General",
+        spaceId,
         gifUrls: legacyGifUrls(record),
         videoUrls: legacyVideoUrls(record),
         pinned: booleanValue(record.pinned, false),

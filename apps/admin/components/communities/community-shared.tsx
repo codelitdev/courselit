@@ -38,7 +38,6 @@ export type Community = {
   slug: string;
   description: string;
   banner: string;
-  categories: string[];
   autoAcceptMembers: boolean;
   joiningReasonText: string;
   enabled: boolean;
@@ -85,7 +84,8 @@ export type Post = {
   authorKind: "learner" | "admin" | null;
   title: string;
   content: string;
-  category: string;
+  /** The space the post is in. */
+  spaceId: string | null;
   pinned: boolean;
   createdAt: string;
 };
