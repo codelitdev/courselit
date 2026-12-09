@@ -63,6 +63,8 @@ A one-time community plan can carry an **order bump**: one more course or downlo
 
 Order bumps on communities need **Who gets in** to let everyone in automatically. If the community approves its members, the offer isn't shown.
 
+Offer a product the plan doesn't already include. Members get included products for free, so a plan can't sell one of them as an add-on. If you later add the offered product to the plan's included products, the offer stops showing.
+
 ## Plans and approval
 
 A plan decides how people pay. Whether they get in straight away or wait for your approval is a community setting, **Who gets in**, see [Community details](/docs/communities/details):
