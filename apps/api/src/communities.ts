@@ -45,6 +45,7 @@ import {
   refundCommunityPaymentsAtProvider,
 } from "./community-billing.js";
 import { notifyCommunityMemberLeft } from "./community-leave-notifications.js";
+import { notifyCommunityContentReported } from "./community-report-notifications.js";
 import { ensureLearnerAccountByEmail } from "./learners.js";
 import { queueCommunityInviteEmail } from "./school-emails.js";
 import { queueMembershipEvents, schoolSiteUrl } from "./membership-events.js";
@@ -4786,6 +4787,7 @@ async function entityForCommunity(
           parentId: null,
           deletedAt: row.deletedAt,
           authorId: row.schoolAccountId,
+          postId: row.id,
           postPublicId: row.publicId,
         }
       : null;
@@ -4816,6 +4818,7 @@ async function entityForCommunity(
     parentId: row.parentCommentId,
     deletedAt: row.deletedAt,
     authorId: row.schoolAccountId,
+    postId: row.postId,
     postPublicId: await publicContentId(db, "post", row.postId),
   };
 }
@@ -5065,6 +5068,18 @@ export async function createReport(
     }
     throw error;
   }
+  await notifyCommunityContentReported(
+    db,
+    {
+      schoolId: school.schoolId,
+      communityName: community.name,
+      reporterAccountId: viewer.learnerId,
+      contentType: input.contentType,
+      postId: entity.postId,
+      reason: row.reason,
+    },
+    clock,
+  );
   const content =
     (
       await reportContentMap(

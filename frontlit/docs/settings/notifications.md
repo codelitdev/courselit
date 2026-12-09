@@ -37,6 +37,7 @@ The table has a row for each kind of activity, with an **In app** switch and an 
 | New community posts | Someone posts in a community. |
 | New comments | Someone comments in a community. |
 | New replies | Someone replies to a comment. |
+| Reported posts, comments and replies | A member reports a post, comment or reply. A report in the community goes to the owner and to team members with `communities:moderate`, and links to the community's **Reports** tab. A report in a course discussion goes to the owner and to team members with `products:write`, and links to the course's discussion settings. The member who reported it isn't notified. See [Moderate reported content](/docs/communities/moderation). |
 | Community membership requests | Someone asks to join a community that needs approval. |
 | New community members | Someone joins a community. |
 | New sales | A learner buys something from your school. |

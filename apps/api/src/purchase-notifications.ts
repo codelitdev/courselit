@@ -6,7 +6,7 @@ import { type CheckoutItemLine, type CheckoutRef, checkoutItemLines } from "./ch
 import * as schema from "./db/schema/index.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import { createAdminNotification } from "./notifications.js";
-import { parsePermissions } from "./permissions.js";
+import { type CourseLitPermission, parsePermissions } from "./permissions.js";
 import {
   type NotificationEmailContent,
   queueSchoolEmail,
@@ -380,8 +380,19 @@ export async function staffAlertRecipients(
   schoolId: string,
   resourceType: "product" | "community",
 ): Promise<string[]> {
-  const permission =
-    resourceType === "product" ? "products:write" : "communities:write";
+  return staffWithPermission(
+    tx,
+    schoolId,
+    resourceType === "product" ? "products:write" : "communities:write",
+  );
+}
+
+/** The school's owners and the team members holding `permission`. */
+export async function staffWithPermission(
+  tx: AppDb,
+  schoolId: string,
+  permission: CourseLitPermission,
+): Promise<string[]> {
   const members = await tx
     .select({
       schoolAccountId: schema.memberships.schoolAccountId,

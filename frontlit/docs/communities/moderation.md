@@ -8,6 +8,8 @@ Members can report any post, comment or reply written by someone else. Reports c
 
 A number on the tab shows how many reports are waiting for review. You need the `communities:moderate` permission to see the tab.
 
+When a member reports something, you and everyone with `communities:moderate` get a notification, in the app and by email, according to the **Reported posts, comments and replies** setting on your [notification settings](/docs/settings/notifications) page.
+
 ## Review a report
 
 The tab lists reports with a filter above them:

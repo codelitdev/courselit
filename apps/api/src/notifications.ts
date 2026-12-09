@@ -30,6 +30,7 @@ export const STAFF_NOTIFICATION_TYPES = [
   "community_post_created",
   "community_comment",
   "community_reply",
+  "community_content_reported",
   "community_membership_requested",
   "community_joined",
   "new_sale",

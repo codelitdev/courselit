@@ -22,6 +22,7 @@ const TYPE_LABELS: Record<string, string> = {
   community_post_created: "New community posts",
   community_comment: "New comments",
   community_reply: "New replies",
+  community_content_reported: "Reported posts, comments and replies",
   community_membership_requested: "Community membership requests",
   community_joined: "New community members",
   new_sale: "New sales",
