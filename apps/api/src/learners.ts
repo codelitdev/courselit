@@ -23,7 +23,7 @@ import { queueAccessGrantedEmail, queueLeadMagnetEmail } from "./school-emails.j
 import { type LearnerProfileFields, readLearnerProfile } from "./learner-profile.js";
 import { type SendLitConfig, sendLitConfig } from "./sendlit-client.js";
 import { type MarketingConsent, MarketingConsentSource } from "./marketing-consent.js";
-import type { MediaLitClient } from "./media.js";
+import type { MediaLitAsset, MediaLitClient, MediaLitDerivatives } from "./media.js";
 import { type ProductDto, productFeaturedImageFor } from "./products.js";
 import { productSubscriptionsForMemberships } from "./product-subscriptions.js";
 import { loadSchoolByPublicId } from "./schools.js";
@@ -118,6 +118,9 @@ export type LearnerLessonMediaDto = {
   fileName: string;
   mimeType: string;
   byteSize: number;
+  /** HLS, the web MP4 and captions, for video and audio, as MediaLit reports
+   * them now. Their URLs expire like `url` for private files. */
+  derivatives?: MediaLitDerivatives;
 };
 
 export type LearnerProductDto = ProductDto & {
@@ -327,38 +330,46 @@ export async function getLearnerLessonMedia(
     return { ok: false, error: createPlatformError("not_found") };
   }
 
-  try {
-    const privateAsset =
-      media.accessPolicy === "private"
-        ? await client.getAsset({
-            schoolId: input.schoolId,
-            mediaLitId: media.mediaLitId,
-          })
-        : null;
-    const asset = privateAsset ?? {
-      canonicalUrl: media.canonicalUrl,
-      thumbnailUrl: media.thumbnailUrl,
-      fileName: media.fileName,
-      mimeType: media.mimeType,
-      byteSize: media.byteSize,
-    };
-    if (privateAsset && privateAsset.group !== input.schoolId) {
-      return { ok: false, error: createPlatformError("internal_error") };
+  // Private files need fresh signed URLs. Videos and audio are read live too,
+  // because their HLS, MP4 and captions appear after the upload; a public one
+  // that can't be read live still plays from its stored URL.
+  const live = media.accessPolicy === "private" || media.kind === "video" || media.kind === "audio";
+  let liveAsset: MediaLitAsset | null = null;
+  if (live) {
+    try {
+      liveAsset = await client.getAsset({
+        schoolId: input.schoolId,
+        mediaLitId: media.mediaLitId,
+      });
+    } catch {
+      if (media.accessPolicy === "private") {
+        return { ok: false, error: createPlatformError("internal_error") };
+      }
     }
-    return {
-      ok: true,
-      value: {
-        id: media.publicId,
-        url: asset.canonicalUrl,
-        thumbnailUrl: asset.thumbnailUrl,
-        fileName: asset.fileName,
-        mimeType: asset.mimeType,
-        byteSize: asset.byteSize,
-      },
-    };
-  } catch {
+  }
+  if (liveAsset && liveAsset.group !== input.schoolId) {
     return { ok: false, error: createPlatformError("internal_error") };
   }
+  const asset = liveAsset ?? {
+    canonicalUrl: media.canonicalUrl,
+    thumbnailUrl: media.thumbnailUrl,
+    fileName: media.fileName,
+    mimeType: media.mimeType,
+    byteSize: media.byteSize,
+  };
+  const derivatives = liveAsset?.derivatives;
+  return {
+    ok: true,
+    value: {
+      id: media.publicId,
+      url: asset.canonicalUrl,
+      thumbnailUrl: asset.thumbnailUrl,
+      fileName: asset.fileName,
+      mimeType: asset.mimeType,
+      byteSize: asset.byteSize,
+      ...(derivatives ? { derivatives } : {}),
+    },
+  };
 }
 
 export async function listLearnerProducts(

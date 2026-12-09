@@ -113,6 +113,22 @@ export function normalizeMediaRef(input: unknown): MediaRef | null {
   };
 }
 
+/** A version of a file that MediaLit makes after the seal. */
+export type MediaLitDerivative = {
+  status: "queued" | "processing" | "ready" | "failed";
+  /** Set once it is `ready`; signed and expiring for private files. */
+  url?: string;
+  /** Captions only: the spoken language, as an ISO 639-1 code. */
+  language?: string;
+};
+
+/** The versions players use: HLS, the web MP4 and WebVTT captions. */
+export type MediaLitDerivatives = {
+  hls?: MediaLitDerivative;
+  mp4?: MediaLitDerivative;
+  captions?: MediaLitDerivative;
+};
+
 export type MediaLitAsset = {
   mediaLitId: string;
   group: string;
@@ -123,6 +139,33 @@ export type MediaLitAsset = {
   byteSize: number;
   width: number | null;
   height: number | null;
+  /** What MediaLit made of a video or audio file so far, when it reports it. */
+  derivatives?: MediaLitDerivatives;
+};
+
+/** What MediaLit makes from a sealed video or audio file, set per seal. */
+export type MediaLitProcessing = {
+  videoStreaming: "hls" | "mp4" | "off";
+  generateCaptions: boolean;
+};
+
+/**
+ * School content, which staff upload, streams with HLS and gets captions.
+ * Every school shares one MediaLit app, so CourseLit decides on each seal
+ * rather than leaving it to the app's settings.
+ */
+export const STAFF_MEDIA_PROCESSING: MediaLitProcessing = {
+  videoStreaming: "hls",
+  generateCaptions: true,
+};
+
+/**
+ * Learners' own uploads (avatars, community posts) are played as uploaded,
+ * so they use no processing minutes.
+ */
+export const LEARNER_MEDIA_PROCESSING: MediaLitProcessing = {
+  videoStreaming: "off",
+  generateCaptions: false,
 };
 
 export type MediaLitClient = {
@@ -151,7 +194,11 @@ export type MediaLitClient = {
   inspectUpload(input: { schoolId: string; uploadId: string }): Promise<MediaLitAsset>;
   /** Deletes an upload that won't be kept. Only after `inspectUpload` matched the group. */
   discardUpload(input: { schoolId: string; uploadId: string }): Promise<void>;
-  finalizeUpload(input: { schoolId: string; uploadId: string }): Promise<MediaLitAsset>;
+  finalizeUpload(input: {
+    schoolId: string;
+    uploadId: string;
+    processing: MediaLitProcessing;
+  }): Promise<MediaLitAsset>;
   getAsset(input: { schoolId: string; mediaLitId: string }): Promise<MediaLitAsset>;
   deleteAsset(input: { schoolId: string; mediaLitId: string }): Promise<void>;
 };
@@ -190,6 +237,7 @@ export class MemoryMediaLitClient implements MediaLitClient {
     }
   >();
   private readonly assets = new Map<string, MediaLitAsset>();
+  private readonly processing = new Map<string, MediaLitProcessing>();
 
   async authorizeUpload(input: {
     schoolId: string;
@@ -236,7 +284,11 @@ export class MemoryMediaLitClient implements MediaLitClient {
     this.uploads.delete(input.uploadId);
   }
 
-  async finalizeUpload(input: { schoolId: string; uploadId: string }) {
+  async finalizeUpload(input: {
+    schoolId: string;
+    uploadId: string;
+    processing: MediaLitProcessing;
+  }) {
     const upload = this.uploads.get(input.uploadId);
     if (
       !upload ||
@@ -265,6 +317,7 @@ export class MemoryMediaLitClient implements MediaLitClient {
       height: null,
     };
     this.assets.set(mediaLitId, asset);
+    this.processing.set(mediaLitId, input.processing);
     return asset;
   }
 
@@ -279,6 +332,18 @@ export class MemoryMediaLitClient implements MediaLitClient {
   async deleteAsset(input: { schoolId: string; mediaLitId: string }) {
     void input.schoolId;
     this.assets.delete(input.mediaLitId);
+  }
+
+  /** The processing an asset was sealed with, for tests. */
+  processingFor(mediaLitId: string): MediaLitProcessing | undefined {
+    return this.processing.get(mediaLitId);
+  }
+
+  /** Models MediaLit finishing (or failing) derivatives, for tests. */
+  setDerivatives(mediaLitId: string, derivatives: MediaLitDerivatives): void {
+    const asset = this.assets.get(mediaLitId);
+    if (!asset) throw new Error("media_asset_not_found");
+    this.assets.set(mediaLitId, { ...asset, derivatives });
   }
 
   /** How many sealed assets it holds, for tests. */
@@ -744,6 +809,10 @@ async function inspectAdmitSeal(
     asset = await client.finalizeUpload({
       schoolId: input.schoolId,
       uploadId: input.uploadId,
+      processing:
+        input.uploader.kind === "staff"
+          ? STAFF_MEDIA_PROCESSING
+          : LEARNER_MEDIA_PROCESSING,
     });
   } catch {
     await gate.release(admitted.holdId);

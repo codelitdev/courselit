@@ -1932,6 +1932,14 @@ export const learnerProductDetailSchema = productSchema.extend({
   lessons: z.array(learnerLessonSchema),
 });
 
+/** A version of a lesson's video or audio made after upload; `url` is set once `ready`. */
+export const lessonMediaDerivativeSchema = z.object({
+  status: z.enum(["queued", "processing", "ready", "failed"]),
+  url: z.string().url().optional(),
+  /** Captions only: the spoken language, as an ISO 639-1 code. */
+  language: z.string().optional(),
+});
+
 export const learnerLessonMediaSchema = z.object({
   id: z.string(),
   url: z.string().url(),
@@ -1939,6 +1947,18 @@ export const learnerLessonMediaSchema = z.object({
   fileName: z.string(),
   mimeType: z.string(),
   byteSize: z.number().int().positive(),
+  /**
+   * For video and audio: the HLS stream, the MP4 optimized for the web and
+   * WebVTT captions, as far as they are made. Private files' URLs expire,
+   * like `url`.
+   */
+  derivatives: z
+    .object({
+      hls: lessonMediaDerivativeSchema.optional(),
+      mp4: lessonMediaDerivativeSchema.optional(),
+      captions: lessonMediaDerivativeSchema.optional(),
+    })
+    .optional(),
 });
 
 export const scormRuntimeStateSchema = z.record(z.string(), z.unknown());

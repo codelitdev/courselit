@@ -1,4 +1,16 @@
 import type { ResolvedMedia, ResolveMedia } from "@frontlit/text-editor/renderer";
+import type { PlayableMedia } from "@medialit/react";
+
+/**
+ * One of a lesson's media items: what the renderer resolves, plus the poster
+ * and the versions MediaLit made (HLS, web MP4, captions) for its player.
+ */
+export type LessonMedia = Exclude<ResolvedMedia, string> & {
+  thumbnailUrl?: string;
+  derivatives?: NonNullable<PlayableMedia["derivatives"]>;
+};
+
+const PLAYER_DERIVATIVES = ["hls", "mp4", "captions"] as const;
 
 type ObjectNode = {
   type?: unknown;
@@ -75,25 +87,60 @@ export function lessonMediaItemPath(input: {
     : `/api/v1/public/${encodeURIComponent(input.schoolId)}${lesson}`;
 }
 
-/** A media read response as the renderer's resolved media, or null when it isn't usable. */
-export function readLessonMedia(body: unknown): Exclude<ResolvedMedia, string> | null {
-  if (!isObject(body) || typeof body.url !== "string") return null;
+function isHttpUrl(value: unknown): value is string {
+  if (typeof value !== "string") return false;
   try {
-    const url = new URL(body.url);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
   } catch {
-    return null;
+    return false;
   }
+}
+
+/** The player's derivatives from a media response, keeping only well-formed
+ * ones with http(s) URLs. */
+function readDerivatives(value: unknown): LessonMedia["derivatives"] {
+  if (!isObject(value)) return undefined;
+  const derivatives: NonNullable<LessonMedia["derivatives"]> = {};
+  for (const name of PLAYER_DERIVATIVES) {
+    const derivative = value[name];
+    if (!isObject(derivative) || typeof derivative.status !== "string") continue;
+    derivatives[name] = {
+      status: derivative.status,
+      ...(isHttpUrl(derivative.url) ? { url: derivative.url } : {}),
+      ...(typeof derivative.language === "string"
+        ? { language: derivative.language }
+        : {}),
+    };
+  }
+  return Object.keys(derivatives).length > 0 ? derivatives : undefined;
+}
+
+/** A media read response as a lesson media item, or null when it isn't usable. */
+export function readLessonMedia(body: unknown): LessonMedia | null {
+  if (!isObject(body) || !isHttpUrl(body.url)) return null;
+  const derivatives = readDerivatives(body.derivatives);
   return {
     url: body.url,
     name: typeof body.fileName === "string" ? body.fileName : undefined,
     mimeType: typeof body.mimeType === "string" ? body.mimeType : undefined,
+    ...(isHttpUrl(body.thumbnailUrl) ? { thumbnailUrl: body.thumbnailUrl } : {}),
+    ...(derivatives ? { derivatives } : {}),
+  };
+}
+
+/** What `MediaLitVideo` plays for a lesson video. */
+export function playableLessonMedia(media: LessonMedia): PlayableMedia {
+  return {
+    file: media.url,
+    thumbnail: media.thumbnailUrl,
+    derivatives: media.derivatives,
   };
 }
 
 /** The renderer's synchronous lookup over the media fetched so far. */
 export function lessonMediaResolver(
-  media: ReadonlyMap<string, Exclude<ResolvedMedia, string>>,
+  media: ReadonlyMap<string, LessonMedia>,
 ): ResolveMedia {
   return (id) => media.get(id) ?? null;
 }
@@ -112,7 +159,7 @@ export async function fetchLessonMedia(
     headers: (extra?: Record<string, string>) => HeadersInit;
   },
   fetcher: typeof fetch = fetch,
-): Promise<Map<string, Exclude<ResolvedMedia, string>>> {
+): Promise<Map<string, LessonMedia>> {
   const preview = Boolean(input.previewToken);
   const entries = await Promise.all(
     input.mediaIds.map(async (mediaId) => {
