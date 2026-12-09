@@ -1,14 +1,23 @@
 "use client";
 
-import { Check, Clock, Copy, Lock, UserPlus } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { formatMoney } from "@courselit/api-contract/money";
+import { Check, Clock, Copy, Download, Lock, Search, UserPlus } from "lucide-react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { CourseLitLoading, CourseLitLoadingIcon } from "@/components/loading";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/codelit/button";
+import { Checkbox } from "@/components/ui/codelit/checkbox";
 import {
+  type BulkMemberAction,
+  bulkActionTargets,
+  bulkRejectDialogCopy,
+  bulkResultNotice,
   canApproveRequest,
+  canSelectMember,
+  formatTotalPaid,
   paymentMethodLabel,
   rejectDialogCopy,
+  saveCsvFile,
   shortSubscriptionId,
 } from "@/lib/community-members";
 import {
@@ -120,6 +129,15 @@ export function CommunityMembers({
     removing: boolean;
   } | null>(null);
   const [reason, setReason] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkReject, setBulkReject] = useState<{
+    action: "reject" | "remove";
+    ids: string[];
+  } | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -171,15 +189,103 @@ export function CommunityMembers({
       const body = await request<{ items?: Membership[]; nextCursor?: string | null }>(
         communityPagePath(membersPath, cursor, {
           status: filter === "all" ? undefined : filter,
+          search: search || undefined,
         }),
       );
       setMembers((items) =>
         cursor ? [...items, ...(body.items ?? [])] : (body.items ?? []),
       );
       setNextCursor(body.nextCursor ?? null);
+      if (!cursor) setSelectedIds(new Set());
     },
-    [filter, membersPath, request],
+    [filter, membersPath, request, search],
   );
+
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSearch(searchInput.trim());
+  }
+
+  async function exportMembers() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const params = new URLSearchParams();
+      if (filter !== "all") params.set("status", filter);
+      if (search) params.set("search", search);
+      const query = params.toString();
+      const file = await request<{
+        fileName: string;
+        csv: string;
+        rowCount: number;
+        truncated: boolean;
+      }>(`${membersPath}/export${query ? `?${query}` : ""}`);
+      saveCsvFile(file.fileName, file.csv);
+      setNotice(
+        file.truncated
+          ? `Exported the first ${file.rowCount.toLocaleString()} members.`
+          : `Exported ${file.rowCount.toLocaleString()} ${file.rowCount === 1 ? "member" : "members"}.`,
+      );
+    } catch (caught) {
+      setError(errorMessage(caught, "Unable to export members."));
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const selectableMembers = members.filter(canSelectMember);
+  const allSelected =
+    selectableMembers.length > 0 &&
+    selectableMembers.every((member) => selectedIds.has(member.id));
+  const bulkTargets = bulkActionTargets(members, selectedIds);
+
+  function toggleSelected(id: string, checked: boolean) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  async function runBulk(action: BulkMemberAction, ids: string[], rejectionReason?: string) {
+    if (bulkBusy || ids.length === 0) return false;
+    setBulkBusy(true);
+    try {
+      const result = await request<{
+        results: Array<{ ok: boolean; error?: { message?: string } }>;
+        succeeded: number;
+        failed: number;
+      }>(`${membersPath}/bulk`, {
+        method: "POST",
+        body: JSON.stringify({ action, membershipIds: ids, rejectionReason }),
+      });
+      const notice = bulkResultNotice(action, result);
+      if (result.failed > 0) {
+        const firstError = result.results.find((item) => !item.ok)?.error?.message;
+        setError(firstError ? `${notice} ${firstError}` : notice);
+      } else {
+        setNotice(notice);
+      }
+      onPendingChanged();
+      await load();
+      return true;
+    } catch (caught) {
+      setError(errorMessage(caught, "Unable to update the members."));
+      return false;
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function confirmBulkReject() {
+    if (!bulkReject || !reason.trim()) return;
+    const done = await runBulk(bulkReject.action, bulkReject.ids, reason.trim());
+    if (done) {
+      setBulkReject(null);
+      setReason("");
+    }
+  }
 
   useEffect(() => {
     setLoading(true);
@@ -227,10 +333,12 @@ export function CommunityMembers({
     }
   }
 
-  const rejectCopy = rejectDialogCopy({
-    removing: toReject?.removing ?? false,
-    paymentReceived: toReject?.member.paymentReceived,
-  });
+  const rejectCopy = bulkReject
+    ? bulkRejectDialogCopy(bulkReject.action, bulkReject.ids.length)
+    : rejectDialogCopy({
+        removing: toReject?.removing ?? false,
+        paymentReceived: toReject?.member.paymentReceived,
+      });
 
   async function confirmReject() {
     if (!toReject || !reason.trim()) return;
@@ -280,41 +388,137 @@ export function CommunityMembers({
             { value: "rejected", label: "Rejected" },
           ]}
         />
-        <Button
-          type="button"
-          onClick={openInvite}
-          disabled={!community.enabled || activePlans.length === 0}
-          title={
-            community.enabled
-              ? undefined
-              : "Make the community live before inviting people."
-          }
-        >
-          <UserPlus /> Invite
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={exporting}
+            onClick={() => void exportMembers()}
+          >
+            {exporting ? <CourseLitLoadingIcon size={14} /> : <Download />} Export CSV
+          </Button>
+          <Button
+            type="button"
+            onClick={openInvite}
+            disabled={!community.enabled || activePlans.length === 0}
+            title={
+              community.enabled
+                ? undefined
+                : "Make the community live before inviting people."
+            }
+          >
+            <UserPlus /> Invite
+          </Button>
+        </div>
       </div>
+      <form className="flex max-w-xl gap-2" onSubmit={submitSearch}>
+        <Input
+          aria-label="Search members"
+          placeholder="Search by name or email…"
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+        />
+        <Button type="submit" variant="outline">
+          <Search className="size-4" />
+          Search
+        </Button>
+      </form>
+      {selectedIds.size > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/40 px-4 py-2 text-sm">
+          <span className="font-medium">{selectedIds.size} selected</span>
+          <div className="flex flex-wrap gap-1">
+            {bulkTargets.approve.length > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={bulkBusy}
+                onClick={() => void runBulk("approve", bulkTargets.approve)}
+              >
+                <Check /> Approve ({bulkTargets.approve.length})
+              </Button>
+            ) : null}
+            {bulkTargets.reject.length > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={bulkBusy}
+                onClick={() => {
+                  setReason("");
+                  setBulkReject({ action: "reject", ids: bulkTargets.reject });
+                }}
+              >
+                Reject ({bulkTargets.reject.length})
+              </Button>
+            ) : null}
+            {bulkTargets.remove.length > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={bulkBusy}
+                onClick={() => {
+                  setReason("");
+                  setBulkReject({ action: "remove", ids: bulkTargets.remove });
+                }}
+              >
+                Remove ({bulkTargets.remove.length})
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={bulkBusy}
+              onClick={() => setSelectedIds(new Set())}
+            >
+              Clear
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {loading ? (
         <div className="rounded-xl border bg-card p-12 text-center">
           <CourseLitLoading />
         </div>
       ) : members.length === 0 ? (
         <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-          {filter === "pending"
-            ? "Nobody is waiting to join."
-            : filter === "rejected"
-              ? "No rejected members."
-              : "No members yet. Share your sales page to invite learners."}
+          {search
+            ? "No members match your search."
+            : filter === "pending"
+              ? "Nobody is waiting to join."
+              : filter === "rejected"
+                ? "No rejected members."
+                : "No members yet. Share your sales page to invite learners."}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-left text-sm">
             <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
               <tr>
+                <th className="w-10 px-4 py-3">
+                  <Checkbox
+                    aria-label="Select all members"
+                    checked={allSelected}
+                    disabled={selectableMembers.length === 0}
+                    onCheckedChange={(checked) =>
+                      setSelectedIds(
+                        checked === true
+                          ? new Set(selectableMembers.map((member) => member.id))
+                          : new Set(),
+                      )
+                    }
+                  />
+                </th>
                 <th className="px-4 py-3 font-medium">Member</th>
                 <th className="px-4 py-3 font-medium">Plan</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Role</th>
                 <th className="px-4 py-3 font-medium">Joined</th>
+                <th className="px-4 py-3 font-medium">Last seen</th>
+                <th className="px-4 py-3 text-right font-medium">Posts</th>
+                <th className="px-4 py-3 text-right font-medium">Total paid</th>
                 <th className="px-4 py-3">
                   <span className="sr-only">Actions</span>
                 </th>
@@ -334,6 +538,18 @@ export function CommunityMembers({
                         : "border-b last:border-0"
                     }
                   >
+                    <td className="px-4 py-3 align-top">
+                      {canSelectMember(member) ? (
+                        <Checkbox
+                          className="mt-2.5"
+                          aria-label={`Select ${name}`}
+                          checked={selectedIds.has(member.id)}
+                          onCheckedChange={(checked) =>
+                            toggleSelected(member.id, checked === true)
+                          }
+                        />
+                      ) : null}
+                    </td>
                     <td className="px-4 py-3 align-top">
                       <div className="flex items-center gap-3">
                         <Avatar className="size-9">
@@ -428,6 +644,17 @@ export function CommunityMembers({
                     <td className="px-4 py-3 text-muted-foreground">
                       {relativeDay(member.createdAt)}
                     </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {member.lastSeenAt ? relativeDay(member.lastSeenAt) : "—"}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {member.postsCount ?? 0}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {formatTotalPaid(member.totalPaid, (amountMinor, currency) =>
+                        formatMoney(amountMinor, currency),
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-right">
                       {member.role === "owner" ? null : member.status === "pending" ? (
                         <div className="flex justify-end gap-1">
@@ -512,9 +739,12 @@ export function CommunityMembers({
         </div>
       ) : null}
       <Dialog
-        open={Boolean(toReject)}
+        open={Boolean(toReject || bulkReject)}
         onOpenChange={(open) => {
-          if (!open) setToReject(null);
+          if (!open) {
+            setToReject(null);
+            setBulkReject(null);
+          }
         }}
       >
         <DialogContent>
@@ -529,14 +759,21 @@ export function CommunityMembers({
             aria-label="Reason"
           />
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setToReject(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setToReject(null);
+                setBulkReject(null);
+              }}
+            >
               Cancel
             </Button>
             <Button
               type="button"
               variant="destructive"
-              disabled={!reason.trim() || busyId !== null}
-              onClick={() => void confirmReject()}
+              disabled={!reason.trim() || busyId !== null || bulkBusy}
+              onClick={() => void (bulkReject ? confirmBulkReject() : confirmReject())}
             >
               {rejectCopy.confirm}
             </Button>

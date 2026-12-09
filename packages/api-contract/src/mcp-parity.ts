@@ -1212,6 +1212,7 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   // Rejecting or removing a member ends their access and their billing, and
   // rejecting a paid join request refunds the payment.
   "updateCommunityMembership",
+  "bulkUpdateCommunityMembers",
   "publishSchoolWebsitePage",
   "publishSchoolWebsiteBlog",
   "unpublishSchoolWebsiteBlog",

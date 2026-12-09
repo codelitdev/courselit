@@ -22,7 +22,11 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   deleteCommunityCategory:
     "Removes a discussion category from a community. Confirm with the user first.",
   listCommunityMembers:
-    "Lists a community's members with their roles and membership status.",
+    "Lists a community's members with their roles, membership status, last seen time, posts count and total paid. Filter by status, or search by name or email.",
+  exportCommunityMembers:
+    "Exports a community's members as CSV text (name, email, status, role, plan, joined, last seen, posts, total paid), with the same status and search filters as list_community_members. Holds up to 10,000 members; truncated says when there were more.",
+  bulkUpdateCommunityMembers:
+    "Approves, rejects or removes up to 100 community members at once, each exactly as update_community_membership would, and returns a result per member. approve and reject apply to waiting join requests, remove to active members; reject and remove need a rejectionReason, which learners are told. Rejecting paid requests refunds them; removing members cancels their community billing. Confirm with the user first.",
   inviteCommunityMember:
     "Invites a person to a community by email. They receive an invitation.",
   updateCommunityMembership:

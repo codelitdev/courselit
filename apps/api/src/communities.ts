@@ -8,9 +8,19 @@ import {
   type PlatformError,
   type PlatformRequestContext,
   serializeDate,
+  toPublicHttpError,
   uuidv7,
 } from "@codelitdev/platform";
-import { isAllowedGifUrl, type MediaRef, youtubeEmbedUrl } from "@courselit/api-contract";
+import {
+  type BulkUpdateCommunityMembersBody,
+  type BulkUpdateCommunityMembersResult,
+  type CommunityMembersExport,
+  isAllowedGifUrl,
+  type MediaRef,
+  youtubeEmbedUrl,
+} from "@courselit/api-contract";
+import { currencyExponent, minorToMajor } from "@courselit/api-contract/money";
+import { csvCell } from "./csv.js";
 import {
   and,
   asc,
@@ -18,12 +28,15 @@ import {
   desc,
   eq,
   gt,
+  ilike,
   inArray,
   isNull,
   lt,
+  max,
   or,
   sql,
   type SQL,
+  sum,
 } from "drizzle-orm";
 import { ActivityType, recordActivity } from "./activities.js";
 import {
@@ -171,6 +184,12 @@ export type CommunityMembershipDto = {
    * paid. It can't be approved until the payment arrives.
    */
   awaitingPayment?: boolean;
+  /** Admin member list only: last sign-in, post or comment, whichever is later. */
+  lastSeenAt?: string | null;
+  /** Admin member list only: the member's posts in this community. */
+  postsCount?: number;
+  /** Admin member list only: paid for this community, net of refunds, per currency. */
+  totalPaid?: Array<{ currency: string; amountMinor: number }>;
   createdAt: string;
   updatedAt: string;
 };
@@ -2962,39 +2981,246 @@ export async function communityRequestsAwaitingPayment(
   );
 }
 
-export async function listMemberships(
-  db: AppDb,
-  context: AdminContext,
+type CommunityMemberFilters = {
+  status?: "active" | "payment_failed" | "expired" | "pending" | "rejected" | "paused";
+  search?: string;
+};
+
+/** The admin member list's filters, as conditions on learner memberships. */
+function communityMemberConditions(
+  schoolId: string,
   communityPublicId: string,
-  options: {
-    cursor?: string;
-    limit: number;
-    status?:
-      | "active"
-      | "payment_failed"
-      | "expired"
-      | "pending"
-      | "rejected"
-      | "paused";
-  },
-): Promise<Result<{ items: CommunityMembershipDto[]; nextCursor: string | null }>> {
-  const school = communityContext(context);
-  if (!school || !adminCan(context, "communities:read")) return forbidden();
-  const community = await loadCommunity(db, school.schoolId, communityPublicId);
-  if (!community) return notFound();
-  const cursor = decodeCursor(options.cursor);
-  if (options.cursor && !cursor) {
-    return { ok: false, error: createPlatformError("validation_failed") };
-  }
-  const conditions = [
-    eq(schema.learnerMemberships.schoolId, school.schoolId),
+  filters: CommunityMemberFilters,
+): SQL[] {
+  const conditions: SQL[] = [
+    eq(schema.learnerMemberships.schoolId, schoolId),
     eq(schema.learnerMemberships.entityType, "community"),
-    eq(schema.learnerMemberships.entityId, community.publicId),
+    eq(schema.learnerMemberships.entityId, communityPublicId),
     eq(schema.learnerMemberships.isIncludedInPlan, false),
   ];
-  if (options.status) {
-    conditions.push(eq(schema.learnerMemberships.status, options.status));
+  if (filters.status) {
+    conditions.push(eq(schema.learnerMemberships.status, filters.status));
   }
+  const search = filters.search?.trim();
+  if (search) {
+    const term = `%${search.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_")}%`;
+    conditions.push(
+      or(
+        ilike(schema.schoolAccounts.displayName, term),
+        ilike(schema.schoolAccounts.email, term),
+      )!,
+    );
+  }
+  return conditions;
+}
+
+type CommunityMemberStats = {
+  lastSeenAt: Date | null;
+  postsCount: number;
+  totalPaid: Array<{ currency: string; amountMinor: number }>;
+};
+
+function laterDate(a: Date | null | undefined, b: Date | null | undefined): Date | null {
+  if (!a) return b ?? null;
+  if (!b) return a;
+  return a > b ? a : b;
+}
+
+/**
+ * Per member of one community: when they were last seen (their last sign-in
+ * to the school, or their latest post or comment here, whichever is later),
+ * how many posts they have here, and what they have paid for the community,
+ * net of refunds. Everything is read from existing records; nothing extra is
+ * written when members browse.
+ */
+export async function communityMemberStats(
+  db: AppDb,
+  schoolId: string,
+  communityId: string,
+  schoolAccountIds: readonly string[],
+): Promise<Map<string, CommunityMemberStats>> {
+  const ids = [...new Set(schoolAccountIds)];
+  const stats = new Map<string, CommunityMemberStats>();
+  if (ids.length === 0) return stats;
+  for (const id of ids) stats.set(id, { lastSeenAt: null, postsCount: 0, totalPaid: [] });
+  const [accounts, posts, comments, payments] = await Promise.all([
+    db
+      .select({
+        id: schema.schoolAccounts.id,
+        lastActiveAt: schema.schoolAccounts.lastActiveAt,
+      })
+      .from(schema.schoolAccounts)
+      .where(
+        and(
+          eq(schema.schoolAccounts.schoolId, schoolId),
+          inArray(schema.schoolAccounts.id, ids),
+        ),
+      ),
+    db
+      .select({
+        schoolAccountId: schema.communityPosts.schoolAccountId,
+        posts: count(),
+        latest: max(schema.communityPosts.createdAt),
+      })
+      .from(schema.communityPosts)
+      .where(
+        and(
+          eq(schema.communityPosts.schoolId, schoolId),
+          eq(schema.communityPosts.communityId, communityId),
+          inArray(schema.communityPosts.schoolAccountId, ids),
+          isNull(schema.communityPosts.deletedAt),
+        ),
+      )
+      .groupBy(schema.communityPosts.schoolAccountId),
+    db
+      .select({
+        schoolAccountId: schema.communityComments.schoolAccountId,
+        latest: max(schema.communityComments.createdAt),
+      })
+      .from(schema.communityComments)
+      .where(
+        and(
+          eq(schema.communityComments.schoolId, schoolId),
+          eq(schema.communityComments.communityId, communityId),
+          inArray(schema.communityComments.schoolAccountId, ids),
+        ),
+      )
+      .groupBy(schema.communityComments.schoolAccountId),
+    db
+      .select({
+        schoolAccountId: schema.communityCheckoutAttempts.schoolAccountId,
+        currency: schema.communityPayments.currency,
+        paid: sum(
+          sql`${schema.communityPayments.amountMinor} - ${schema.communityPayments.refundedAmountMinor}`,
+        ),
+      })
+      .from(schema.communityPayments)
+      .innerJoin(
+        schema.communityCheckoutAttempts,
+        eq(schema.communityCheckoutAttempts.id, schema.communityPayments.checkoutId),
+      )
+      .where(
+        and(
+          eq(schema.communityCheckoutAttempts.schoolId, schoolId),
+          eq(schema.communityCheckoutAttempts.communityId, communityId),
+          inArray(schema.communityCheckoutAttempts.schoolAccountId, ids),
+          inArray(schema.communityPayments.status, ["succeeded", "refunded"]),
+        ),
+      )
+      .groupBy(
+        schema.communityCheckoutAttempts.schoolAccountId,
+        schema.communityPayments.currency,
+      ),
+  ]);
+  for (const account of accounts) {
+    stats.get(account.id)!.lastSeenAt = account.lastActiveAt;
+  }
+  for (const row of posts) {
+    const entry = row.schoolAccountId ? stats.get(row.schoolAccountId) : undefined;
+    if (!entry) continue;
+    entry.postsCount = Number(row.posts);
+    entry.lastSeenAt = laterDate(entry.lastSeenAt, toDate(row.latest));
+  }
+  for (const row of comments) {
+    const entry = row.schoolAccountId ? stats.get(row.schoolAccountId) : undefined;
+    if (!entry) continue;
+    entry.lastSeenAt = laterDate(entry.lastSeenAt, toDate(row.latest));
+  }
+  for (const row of payments) {
+    const entry = row.schoolAccountId ? stats.get(row.schoolAccountId) : undefined;
+    const amountMinor = Number(row.paid ?? 0);
+    if (!entry || amountMinor <= 0) continue;
+    entry.totalPaid.push({ currency: row.currency, amountMinor });
+  }
+  for (const entry of stats.values()) {
+    entry.totalPaid.sort((a, b) => a.currency.localeCompare(b.currency));
+  }
+  return stats;
+}
+
+/** `max()` of a timestamp comes back as a Date or, on some drivers, a string. */
+function toDate(value: Date | string | null | undefined): Date | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+type CommunityMemberRow = {
+  membership: typeof schema.learnerMemberships.$inferSelect;
+  learnerPublicId: string | null;
+};
+
+/** Admin member-list entries, with billing, activity and payment details. */
+async function adminCommunityMemberDtos(
+  db: AppDb,
+  schoolId: string,
+  community: { id: string; publicId: string },
+  rows: CommunityMemberRow[],
+): Promise<CommunityMembershipDto[]> {
+  if (rows.length === 0) return [];
+  const accountIds = rows.map((row) => row.membership.schoolAccountId);
+  const actors = await communityActorMap(db, accountIds, { includeEmail: true });
+  const ownerRows = await db
+    .select({ schoolAccountId: schema.memberships.schoolAccountId })
+    .from(schema.memberships)
+    .where(
+      and(
+        eq(schema.memberships.schoolId, schoolId),
+        eq(schema.memberships.isOwner, true),
+        inArray(schema.memberships.schoolAccountId, accountIds),
+      ),
+    );
+  const ownerIds = new Set(ownerRows.map((row) => row.schoolAccountId));
+  const pending = rows
+    .filter((row) => row.membership.status === "pending")
+    .map((row) => row.membership);
+  const paidRequestIds = await paidCommunityRequestIds(
+    db,
+    schoolId,
+    pending.map((membership) => membership.id),
+  );
+  const awaitingPaymentIds = await communityRequestsAwaitingPayment(
+    db,
+    schoolId,
+    pending,
+    paidRequestIds,
+  );
+  const stats = await communityMemberStats(db, schoolId, community.id, accountIds);
+  // Admins see each member's subscription, as on main; learner-facing
+  // membership responses leave it out.
+  return rows.map((row) => {
+    const memberStats = stats.get(row.membership.schoolAccountId);
+    return {
+      ...membershipToDto(
+        row.membership,
+        row.learnerPublicId,
+        community.publicId,
+        row.membership.schoolAccountId
+          ? (actors.get(row.membership.schoolAccountId) ?? null)
+          : null,
+        ownerIds.has(row.membership.schoolAccountId),
+      ),
+      subscriptionId: row.membership.subscriptionId,
+      subscriptionMethod: row.membership.subscriptionMethod,
+      paymentReceived: paidRequestIds.has(row.membership.id),
+      awaitingPayment: awaitingPaymentIds.has(row.membership.id),
+      lastSeenAt: memberStats?.lastSeenAt?.toISOString() ?? null,
+      postsCount: memberStats?.postsCount ?? 0,
+      totalPaid: memberStats?.totalPaid ?? [],
+    };
+  });
+}
+
+/** One page of a community's members, oldest first, with the list's filters. */
+async function communityMemberPage(
+  db: AppDb,
+  schoolId: string,
+  communityPublicId: string,
+  filters: CommunityMemberFilters,
+  cursor: { date: Date; id: string } | null,
+  limit: number,
+) {
+  const conditions = communityMemberConditions(schoolId, communityPublicId, filters);
   if (cursor) {
     conditions.push(
       or(
@@ -3017,71 +3243,275 @@ export async function listMemberships(
       eq(schema.schoolAccounts.id, schema.learnerMemberships.schoolAccountId),
     )
     .where(and(...conditions))
-    .orderBy(
-      asc(schema.learnerMemberships.createdAt),
-      asc(schema.learnerMemberships.id),
-    )
-    .limit(options.limit + 1);
-  const page = rows.slice(0, options.limit);
-  const actors = await communityActorMap(
-    db,
-    page.map((row) => row.membership.schoolAccountId),
-    { includeEmail: true },
-  );
-  const ownerRows = await db
-    .select({ schoolAccountId: schema.memberships.schoolAccountId })
-    .from(schema.memberships)
-    .where(
-      and(
-        eq(schema.memberships.schoolId, school.schoolId),
-        eq(schema.memberships.isOwner, true),
-        inArray(
-          schema.memberships.schoolAccountId,
-          page.map((row) => row.membership.schoolAccountId),
-        ),
-      ),
-    );
-  const ownerIds = new Set(ownerRows.map((row) => row.schoolAccountId));
-  const paidRequestIds = await paidCommunityRequestIds(
-    db,
-    school.schoolId,
-    page
-      .filter((row) => row.membership.status === "pending")
-      .map((row) => row.membership.id),
-  );
-  const awaitingPaymentIds = await communityRequestsAwaitingPayment(
+    .orderBy(asc(schema.learnerMemberships.createdAt), asc(schema.learnerMemberships.id))
+    .limit(limit + 1);
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    page,
+    next:
+      rows.length > limit && last
+        ? { date: last.membership.createdAt, id: last.membership.id }
+        : null,
+  };
+}
+
+export async function listMemberships(
+  db: AppDb,
+  context: AdminContext,
+  communityPublicId: string,
+  options: CommunityMemberFilters & {
+    cursor?: string;
+    limit: number;
+  },
+): Promise<Result<{ items: CommunityMembershipDto[]; nextCursor: string | null }>> {
+  const school = communityContext(context);
+  if (!school || !adminCan(context, "communities:read")) return forbidden();
+  const community = await loadCommunity(db, school.schoolId, communityPublicId);
+  if (!community) return notFound();
+  const cursor = decodeCursor(options.cursor);
+  if (options.cursor && !cursor) {
+    return { ok: false, error: createPlatformError("validation_failed") };
+  }
+  const { page, next } = await communityMemberPage(
     db,
     school.schoolId,
-    page
-      .filter((row) => row.membership.status === "pending")
-      .map((row) => row.membership),
-    paidRequestIds,
+    community.publicId,
+    options,
+    cursor,
+    options.limit,
   );
   return {
     ok: true,
     value: {
-      // Admins see each member's subscription, as on main; learner-facing
-      // membership responses leave it out.
-      items: page.map((row) => ({
-        ...membershipToDto(
-          row.membership,
-          row.learnerPublicId,
-          communityPublicId,
-          row.membership.schoolAccountId
-            ? (actors.get(row.membership.schoolAccountId) ?? null)
-            : null,
-          ownerIds.has(row.membership.schoolAccountId),
-        ),
-        subscriptionId: row.membership.subscriptionId,
-        subscriptionMethod: row.membership.subscriptionMethod,
-        paymentReceived: paidRequestIds.has(row.membership.id),
-        awaitingPayment: awaitingPaymentIds.has(row.membership.id),
-      })),
-      nextCursor:
-        rows.length > options.limit && page.at(-1)
-          ? encodeCursor(page.at(-1)!.membership.createdAt, page.at(-1)!.membership.id)
-          : null,
+      items: await adminCommunityMemberDtos(db, school.schoolId, community, page),
+      nextCursor: next ? encodeCursor(next.date, next.id) : null,
     },
+  };
+}
+
+/** The most members one export holds. */
+export const COMMUNITY_MEMBERS_EXPORT_LIMIT = 10_000;
+const COMMUNITY_MEMBERS_EXPORT_PAGE = 500;
+
+const MEMBER_STATUS_LABELS: Record<CommunityMembershipDto["status"], string> = {
+  active: "Active",
+  pending: "Waiting",
+  rejected: "Rejected",
+  payment_failed: "Payment failed",
+  expired: "Expired",
+  paused: "Paused",
+};
+
+/** "USD 10.50; EUR 5.00": what a member paid, for a spreadsheet. */
+export function formatMemberTotalPaid(
+  totalPaid: ReadonlyArray<{ currency: string; amountMinor: number }>,
+): string {
+  return totalPaid
+    .map(
+      (entry) =>
+        `${entry.currency.toUpperCase()} ${minorToMajor(entry.amountMinor, entry.currency).toFixed(currencyExponent(entry.currency))}`,
+    )
+    .join("; ");
+}
+
+export const COMMUNITY_MEMBERS_CSV_COLUMNS = [
+  "Name",
+  "Email",
+  "Status",
+  "Role",
+  "Plan",
+  "Joined",
+  "Last seen",
+  "Posts",
+  "Total paid",
+] as const;
+
+/** The member list's rows as they appear in the CSV export. */
+export function communityMembersCsv(
+  members: ReadonlyArray<CommunityMembershipDto>,
+  planNames: ReadonlyMap<string, string>,
+): string {
+  // The header row is written even when nobody matches.
+  const lines = [COMMUNITY_MEMBERS_CSV_COLUMNS.map(csvCell).join(",")];
+  for (const member of members) {
+    lines.push(
+      [
+        member.member?.name ?? "",
+        member.member?.email ?? "",
+        MEMBER_STATUS_LABELS[member.status] ?? member.status,
+        member.role,
+        member.paymentPlanId ? (planNames.get(member.paymentPlanId) ?? "Archived plan") : "",
+        member.createdAt,
+        member.lastSeenAt ?? "",
+        member.postsCount ?? 0,
+        formatMemberTotalPaid(member.totalPaid ?? []),
+      ]
+        .map(csvCell)
+        .join(","),
+    );
+  }
+  return `${lines.join("\r\n")}\r\n`;
+}
+
+/**
+ * The community's member list, with the list's status and search filters, as
+ * one CSV file of up to {@link COMMUNITY_MEMBERS_EXPORT_LIMIT} members.
+ */
+export async function exportCommunityMembers(
+  db: AppDb,
+  context: AdminContext,
+  communityPublicId: string,
+  filters: CommunityMemberFilters,
+  clock: Clock,
+): Promise<Result<CommunityMembersExport>> {
+  const school = communityContext(context);
+  if (!school || !adminCan(context, "communities:read")) return forbidden();
+  const community = await loadCommunity(db, school.schoolId, communityPublicId);
+  if (!community) return notFound();
+  const members: CommunityMembershipDto[] = [];
+  let cursor: { date: Date; id: string } | null = null;
+  let truncated = false;
+  for (;;) {
+    const remaining = COMMUNITY_MEMBERS_EXPORT_LIMIT - members.length;
+    const { page, next } = await communityMemberPage(
+      db,
+      school.schoolId,
+      community.publicId,
+      filters,
+      cursor,
+      Math.min(COMMUNITY_MEMBERS_EXPORT_PAGE, remaining),
+    );
+    members.push(...(await adminCommunityMemberDtos(db, school.schoolId, community, page)));
+    if (!next) break;
+    if (members.length >= COMMUNITY_MEMBERS_EXPORT_LIMIT) {
+      truncated = true;
+      break;
+    }
+    cursor = next;
+  }
+  const plans = await db
+    .select({ publicId: schema.storefrontPlans.publicId, name: schema.storefrontPlans.name })
+    .from(schema.storefrontPlans)
+    .where(
+      and(
+        eq(schema.storefrontPlans.schoolId, school.schoolId),
+        eq(schema.storefrontPlans.entityType, "community"),
+        eq(schema.storefrontPlans.entityId, community.publicId),
+      ),
+    );
+  const planNames = new Map(plans.map((plan) => [plan.publicId, plan.name]));
+  const date = clock.now().toISOString().slice(0, 10);
+  const slug = community.slug || community.publicId;
+  return {
+    ok: true,
+    value: {
+      fileName: `${slug}-members-${date}.csv`,
+      contentType: "text/csv",
+      csv: communityMembersCsv(members, planNames),
+      rowCount: members.length,
+      truncated,
+    },
+  };
+}
+
+const BULK_ACTION_FROM_STATUS = {
+  approve: "pending",
+  reject: "pending",
+  remove: "active",
+} as const;
+
+/**
+ * Approves, rejects or removes several members of one community. Each member
+ * goes through {@link updateMembership}, exactly as a single change would, so
+ * refunds, cancelled billing, emails and notifications are the same. One
+ * member failing doesn't stop the others; each gets its own result.
+ */
+export async function bulkUpdateCommunityMembers(
+  db: AppDb,
+  context: AdminContext,
+  communityPublicId: string,
+  input: BulkUpdateCommunityMembersBody,
+  clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
+): Promise<Result<BulkUpdateCommunityMembersResult>> {
+  const school = communityContext(context);
+  if (!school || !adminCan(context, "communities:moderate")) return forbidden();
+  const community = await loadCommunity(db, school.schoolId, communityPublicId);
+  if (!community) return notFound();
+  const rejectionReason = input.rejectionReason?.trim() || null;
+  if (input.action !== "approve" && !rejectionReason) {
+    return {
+      ok: false,
+      error: createPlatformError("validation_failed", {
+        safeDetails: { reason: "membership_rejection_reason_required" },
+      }),
+    };
+  }
+  const membershipIds = [...new Set(input.membershipIds)];
+  const existing = await db
+    .select({
+      publicId: schema.learnerMemberships.publicId,
+      status: schema.learnerMemberships.status,
+    })
+    .from(schema.learnerMemberships)
+    .where(
+      and(
+        eq(schema.learnerMemberships.schoolId, school.schoolId),
+        eq(schema.learnerMemberships.entityType, "community"),
+        eq(schema.learnerMemberships.entityId, community.publicId),
+        eq(schema.learnerMemberships.isIncludedInPlan, false),
+        inArray(schema.learnerMemberships.publicId, membershipIds),
+      ),
+    );
+  const statuses = new Map(existing.map((row) => [row.publicId, row.status]));
+  const fromStatus = BULK_ACTION_FROM_STATUS[input.action];
+  const results: BulkUpdateCommunityMembersResult["results"] = [];
+  for (const membershipId of membershipIds) {
+    const status = statuses.get(membershipId);
+    if (!status) {
+      results.push({
+        membershipId,
+        ok: false,
+        error: toPublicHttpError(createPlatformError("not_found")).body,
+      });
+      continue;
+    }
+    if (status !== fromStatus) {
+      results.push({
+        membershipId,
+        ok: false,
+        error: toPublicHttpError(
+          createPlatformError("conflict", {
+            safeDetails: {
+              reason:
+                fromStatus === "pending" ? "membership_not_pending" : "membership_not_active",
+            },
+          }),
+        ).body,
+      });
+      continue;
+    }
+    const updated = await updateMembership(
+      db,
+      context,
+      membershipId,
+      input.action === "approve"
+        ? { status: "active", rejectionReason: null }
+        : { status: "rejected", rejectionReason },
+      clock,
+      paymentProviderOverride,
+    );
+    results.push(
+      updated.ok
+        ? { membershipId, ok: true, membership: updated.value }
+        : { membershipId, ok: false, error: toPublicHttpError(updated.error).body },
+    );
+  }
+  const succeeded = results.filter((result) => result.ok).length;
+  return {
+    ok: true,
+    value: { results, succeeded, failed: results.length - succeeded },
   };
 }
 

@@ -289,6 +289,8 @@ export const OPERATION_POLICIES = {
   updateCommunity: schoolOp(["communities:write"]),
   deleteCommunity: schoolOp(["communities:write"]),
   listCommunityMembers: schoolOp(["communities:read"]),
+  exportCommunityMembers: schoolOp(["communities:read"]),
+  bulkUpdateCommunityMembers: schoolOp(["communities:moderate"]),
   inviteCommunityMember: schoolOp(["communities:write"]),
   updateCommunityMembership: schoolOp(["communities:moderate"]),
   addCommunityCategory: schoolOp(["communities:write"]),

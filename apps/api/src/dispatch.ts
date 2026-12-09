@@ -90,6 +90,8 @@ import {
   updateCommunityBodySchema,
   updateCommunityCommentBodySchema,
   inviteCommunityMemberBodySchema,
+  bulkUpdateCommunityMembersBodySchema,
+  communityMembersExportQuerySchema,
   updateCommunityMembershipBodySchema,
   updateCommunityPaymentPlanBodySchema,
   updateCommunityPostBodySchema,
@@ -202,6 +204,8 @@ import {
   getPost,
   getPublicCommunity,
   inviteCommunityMember,
+  bulkUpdateCommunityMembers,
+  exportCommunityMembers,
   leaveCommunity,
   listLearnerCommunities,
   listComments,
@@ -4289,6 +4293,7 @@ export async function dispatch(
         limit: query.get("limit") ?? undefined,
         category: query.get("category") ?? undefined,
         status: query.get("status") ?? undefined,
+        search: query.get("search") ?? undefined,
       });
       if (!parsed.success)
         return errorResponse(createPlatformError("validation_failed"));
@@ -4297,6 +4302,45 @@ export async function dispatch(
         context,
         decodeURIComponent(communityMembersMatch[1]!),
         parsed.data,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityMembersExportMatch =
+      /^\/v1\/communities\/([^/]+)\/members\/export$/.exec(path);
+    if (request.method === "GET" && communityMembersExportMatch) {
+      const parsed = communityMembersExportQuerySchema.safeParse({
+        status: query.get("status") ?? undefined,
+        search: query.get("search") ?? undefined,
+      });
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await exportCommunityMembers(
+        deps.db,
+        context,
+        decodeURIComponent(communityMembersExportMatch[1]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityMembersBulkMatch = /^\/v1\/communities\/([^/]+)\/members\/bulk$/.exec(
+      path,
+    );
+    if (request.method === "POST" && communityMembersBulkMatch) {
+      const parsed = bulkUpdateCommunityMembersBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await bulkUpdateCommunityMembers(
+        deps.db,
+        context,
+        decodeURIComponent(communityMembersBulkMatch[1]!),
+        parsed.data,
+        deps.clock,
+        deps.paymentProvider,
       );
       return result.ok
         ? { status: 200, body: result.value }

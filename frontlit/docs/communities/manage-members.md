@@ -10,7 +10,7 @@ A number on the tab shows how many join requests are waiting for you. When there
 
 ## Read the member list
 
-Use the filter above the list to switch between **All**, **Waiting**, **Active** and **Rejected** members. **Load more members** shows the next page.
+Use the filter above the list to switch between **All**, **Waiting**, **Active** and **Rejected** members. To find someone, type part of their name or email in the search box and click **Search**; the search works together with the filter. **Load more members** shows the next page.
 
 | Column | What it shows |
 | --- | --- |
@@ -19,6 +19,23 @@ Use the filter above the list to switch between **All**, **Waiting**, **Active**
 | Status | **Active**, **Waiting**, **Rejected**, **Payment failed**, **Expired** or **Paused**. See [Membership statuses](/docs/learners/membership-status). |
 | Role | **Owner**, **Moderator** or **Member**. |
 | Joined | How long ago they joined. |
+| Last seen | When they last signed in to your school, or last posted or commented in the community, whichever is later. |
+| Posts | How many posts they have in the community, not counting deleted ones. |
+| Total paid | What they have paid for the community, minus refunds. |
+
+## Export the member list
+
+Click **Export CSV** to download the list as a spreadsheet file with each member's name, email, status, role, plan, joined date, last seen, posts and total paid. The export uses the filter and search you have applied, and holds up to 10,000 members.
+
+## Act on several members at once
+
+Tick the box next to each member you want, or the box in the header to pick everyone on the page. A bar above the list shows how many are selected and what you can do with them:
+
+- **Approve** lets in the selected waiting requests. Requests whose payment is not completed are skipped.
+- **Reject** turns down the selected waiting requests. Paid requests are refunded.
+- **Remove** takes the selected active members out, and cancels their community subscriptions.
+
+**Reject** and **Remove** ask for one reason, which is shared with everyone you selected. Each member is handled exactly as if you had acted on them alone. If some cannot be changed, the others still are, and a message says how many failed.
 
 ## Approve or reject a request
 

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import {
+  bulkActionTargets,
+  bulkRejectDialogCopy,
+  bulkResultNotice,
   canApproveRequest,
+  canSelectMember,
+  formatTotalPaid,
   paymentMethodLabel,
   rejectDialogCopy,
   shortSubscriptionId,
@@ -45,5 +50,64 @@ describe("canApproveRequest", () => {
   it("approves paid and free requests", () => {
     expect(canApproveRequest({ awaitingPayment: false })).toBe(true);
     expect(canApproveRequest({})).toBe(true);
+  });
+});
+
+describe("bulk member actions", () => {
+  const members = [
+    { id: "a", status: "pending", role: "member" },
+    { id: "b", status: "pending", role: "member", awaitingPayment: true },
+    { id: "c", status: "active", role: "moderator" },
+    { id: "d", status: "active", role: "owner" },
+    { id: "e", status: "rejected", role: "member" },
+  ];
+
+  it("never selects the owner or members who are neither waiting nor active", () => {
+    expect(members.filter(canSelectMember).map((member) => member.id)).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+  });
+
+  it("sends each action only the selected members it applies to", () => {
+    expect(bulkActionTargets(members, new Set(["a", "b", "c", "d", "e"]))).toEqual({
+      approve: ["a"],
+      reject: ["a", "b"],
+      remove: ["c"],
+    });
+    expect(bulkActionTargets(members, new Set(["c"]))).toEqual({
+      approve: [],
+      reject: [],
+      remove: ["c"],
+    });
+  });
+
+  it("counts people in the confirmation and the result", () => {
+    expect(bulkRejectDialogCopy("remove", 1).title).toBe("Remove 1 person?");
+    expect(bulkRejectDialogCopy("reject", 3).title).toBe("Reject 3 people?");
+    expect(bulkRejectDialogCopy("reject", 3).description).toContain("refunded");
+    expect(bulkResultNotice("approve", { succeeded: 3, failed: 0 })).toBe("3 approved.");
+    expect(bulkResultNotice("remove", { succeeded: 2, failed: 1 })).toBe(
+      "2 removed. 1 couldn't be changed.",
+    );
+  });
+});
+
+describe("formatTotalPaid", () => {
+  const format = (amountMinor: number, currency: string) => `${currency}${amountMinor}`;
+
+  it("joins each currency and shows a dash for nothing paid", () => {
+    expect(formatTotalPaid(undefined, format)).toBe("—");
+    expect(formatTotalPaid([], format)).toBe("—");
+    expect(
+      formatTotalPaid(
+        [
+          { currency: "EUR", amountMinor: 500 },
+          { currency: "USD", amountMinor: 1000 },
+        ],
+        format,
+      ),
+    ).toBe("EUR500 + USD1000");
   });
 });

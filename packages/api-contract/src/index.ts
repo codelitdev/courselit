@@ -2042,6 +2042,20 @@ export const communityMembershipSchema = z.object({
    * arrived. It can't be approved (`payment_not_received`) until it is paid.
    */
   awaitingPayment: z.boolean().optional(),
+  /**
+   * Admin member list only: when the member was last seen, the later of their
+   * last sign-in to the school and their latest post or comment here.
+   */
+  lastSeenAt: z.string().nullable().optional(),
+  /** Admin member list only: the member's posts in this community. */
+  postsCount: z.number().int().nonnegative().optional(),
+  /**
+   * Admin member list only: what the member has paid for this community, net
+   * of refunds, one entry per currency.
+   */
+  totalPaid: z
+    .array(z.object({ currency: z.string(), amountMinor: z.number().int() }))
+    .optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -2401,7 +2415,62 @@ export const communityMembershipListQuerySchema = communityListQuerySchema.exten
   status: z
     .enum(["active", "payment_failed", "expired", "pending", "rejected", "paused"])
     .optional(),
+  /** Matches the member's name or email, ignoring case. */
+  search: z.string().trim().max(200).optional(),
 });
+
+export const communityMembersExportQuerySchema = z.object({
+  status: communityMembershipListQuerySchema.shape.status,
+  search: communityMembershipListQuerySchema.shape.search,
+});
+
+/** The community's member list as a CSV file, with the list's filters applied. */
+export const communityMembersExportSchema = z.object({
+  fileName: z.string(),
+  contentType: z.literal("text/csv"),
+  /** The CSV text: one header row, then one row per member. */
+  csv: z.string(),
+  rowCount: z.number().int().nonnegative(),
+  /** True when the list had more members than one export holds. */
+  truncated: z.boolean(),
+});
+export type CommunityMembersExport = z.infer<typeof communityMembersExportSchema>;
+
+export const COMMUNITY_MEMBERS_BULK_LIMIT = 100;
+
+/**
+ * One decision for several members at once. `approve` lets waiting people in,
+ * `reject` turns down waiting people, `remove` takes active members out.
+ * Rejecting and removing need a reason, which the learners are told.
+ */
+export const bulkUpdateCommunityMembersBodySchema = z.object({
+  action: z.enum(["approve", "reject", "remove"]),
+  membershipIds: z
+    .array(z.string().min(1).max(100))
+    .min(1)
+    .max(COMMUNITY_MEMBERS_BULK_LIMIT),
+  rejectionReason: z.string().trim().max(2_000).optional(),
+});
+export type BulkUpdateCommunityMembersBody = z.infer<
+  typeof bulkUpdateCommunityMembersBodySchema
+>;
+
+export const bulkUpdateCommunityMembersResultSchema = z.object({
+  /** One result per requested membership, in the order asked. */
+  results: z.array(
+    z.object({
+      membershipId: z.string(),
+      ok: z.boolean(),
+      membership: communityMembershipSchema.optional(),
+      error: platformErrorSchema.optional(),
+    }),
+  ),
+  succeeded: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+});
+export type BulkUpdateCommunityMembersResult = z.infer<
+  typeof bulkUpdateCommunityMembersResultSchema
+>;
 
 export const communityStatusQuerySchema = communityListQuerySchema.extend({
   status: z.enum(["pending", "accepted", "rejected"]).optional(),
@@ -3493,6 +3562,32 @@ export const contract = c.router({
         items: z.array(communityMembershipSchema),
         nextCursor: z.string().nullable(),
       }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  exportCommunityMembers: {
+    method: "GET",
+    path: "/v1/communities/:communityId/members/export",
+    pathParams: z.object({ communityId: z.string() }),
+    query: communityMembersExportQuerySchema,
+    responses: {
+      200: communityMembersExportSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  bulkUpdateCommunityMembers: {
+    method: "POST",
+    path: "/v1/communities/:communityId/members/bulk",
+    pathParams: z.object({ communityId: z.string() }),
+    body: bulkUpdateCommunityMembersBodySchema,
+    responses: {
+      200: bulkUpdateCommunityMembersResultSchema,
+      400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,

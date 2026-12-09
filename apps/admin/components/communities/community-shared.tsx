@@ -70,6 +70,11 @@ export type Membership = {
    * approved until the payment arrives.
    */
   awaitingPayment?: boolean;
+  /** Last sign-in, post or comment, whichever is later. */
+  lastSeenAt?: string | null;
+  postsCount?: number;
+  /** Paid for this community, net of refunds, per currency. */
+  totalPaid?: Array<{ currency: string; amountMinor: number }>;
   createdAt: string;
   updatedAt: string;
 };
