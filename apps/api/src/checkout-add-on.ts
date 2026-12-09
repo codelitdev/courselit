@@ -145,8 +145,9 @@ export function sessionOrderBumpDto(
  * The add-on to charge when payment starts, if the learner ticked one. It
  * must still be the offer they ticked and still be sellable, and the learner
  * must not own its product by now (they may have signed in after ticking).
- * The amount is never changed silently: a refusal sends them back to
- * checkout to see the new total.
+ * It is charged at the offer's current price, like the plan itself: if the
+ * creator changed the price meanwhile, the provider's payment page shows the
+ * new total before the learner pays.
  */
 export async function orderBumpForStart(
   db: AppDb,
@@ -338,14 +339,16 @@ export async function activateAddOn(
  */
 export async function revokeAddOn(
   db: AppDb,
-  ref: CheckoutRef,
+  ref: CheckoutRef & { attemptPublicId: string },
   status: "expired" | "payment_failed" | "rejected",
   clock: Clock,
 ): Promise<void> {
   const found = await addOnItem(db, ref);
   if (!found?.item.membershipId) return;
+  // Another checkout may have staged or paid for the same product since.
   await revokeLearnerMembership(db, found.item.membershipId, status, clock, {
     cancelSubscription: false,
+    ownedBy: ref.attemptPublicId,
   });
 }
 

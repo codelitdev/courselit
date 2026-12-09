@@ -352,7 +352,7 @@ export async function refundCommunityPaymentsAtProvider(
       // The whole payment went back, so the add-on bought with it goes too.
       await revokeAddOn(
         tx as unknown as AppDb,
-        { checkout: "community", attemptId: checkout.id },
+        { checkout: "community", attemptId: checkout.id, attemptPublicId: checkout.publicId },
         "expired",
         clock,
       );

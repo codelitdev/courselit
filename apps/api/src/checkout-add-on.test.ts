@@ -737,6 +737,38 @@ describe.serial("order bump at checkout", () => {
     );
   });
 
+  it("keeps paid access when another open checkout for the same items fails", async () => {
+    for (const paidFirst of [true, false]) {
+      const env = await setUp();
+      const { course, workbook } = await courseWithBump(env);
+      const buyer = await learner(env);
+      const started: string[] = [];
+      let amount = 0;
+      for (let i = 0; i < 2; i += 1) {
+        const session = await openSession(env, course, buyer.headers);
+        expect((await tick(env, session.id, buyer.headers)).status).toBe(200);
+        const response = await start(env, session.id, buyer.headers);
+        expect(response.status).toBe(201);
+        const body = response.body as { id: string; amountMinor: number };
+        started.push(body.id);
+        amount = body.amountMinor;
+      }
+      // Either the first or the second checkout pays; the other then fails.
+      const [paid, failed] = paidFirst ? started : [started[1]!, started[0]!];
+      await paymentEvent(env, `evt-paid-${paidFirst}`, "payment.succeeded", {
+        payment_id: `pi_paid_${paidFirst}`,
+        amount,
+        metadata: { courselit_checkout_id: paid },
+      });
+      await paymentEvent(env, `evt-failed-${paidFirst}`, "payment.failed", {
+        payment_id: `pi_failed_${paidFirst}`,
+        metadata: { courselit_checkout_id: failed },
+      });
+      expect((await membership(env, buyer.accountId, course.productId))?.status).toBe("active");
+      expect((await membership(env, buyer.accountId, workbook.productId))?.status).toBe("active");
+    }
+  });
+
   it("hides the offer from a learner who owns the add-on and refuses it at payment", async () => {
     const env = await setUp();
     const { course, workbook } = await courseWithBump(env);

@@ -1174,7 +1174,12 @@ async function revokeCommunityAccess(
   status: "expired" | "payment_failed",
   options?: { cancelSubscription?: boolean; paymentProvider?: PaymentProvider | null },
 ) {
-  if (attempt.membershipId) {
+  // A later checkout for the same community now owns the membership: this
+  // one's failure, refund or dispute leaves that access alone.
+  const owned = attempt.membershipId
+    ? (await membershipSessionId(tx, attempt.membershipId)) === attempt.publicId
+    : true;
+  if (attempt.membershipId && owned) {
     // A join request still waiting for staff stays a request when a payment
     // fails: marking it `payment_failed` would read as a member staff had
     // let in, and a recovered payment would then let it in unapproved.
@@ -1187,12 +1192,12 @@ async function revokeCommunityAccess(
   }
   await revokeAddOn(
     tx,
-    { checkout: "community", attemptId: attempt.id },
+    { checkout: "community", attemptId: attempt.id, attemptPublicId: attempt.publicId },
     status,
     clock,
   );
   // An erased learner has no included-product access left to revoke.
-  if (attempt.schoolAccountId) {
+  if (owned && attempt.schoolAccountId) {
     await revokeIncludedProductAccess(
       tx,
       attempt.schoolId,
@@ -1203,6 +1208,15 @@ async function revokeCommunityAccess(
       options,
     );
   }
+}
+
+async function membershipSessionId(db: AppDb, membershipId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ sessionId: schema.learnerMemberships.sessionId })
+    .from(schema.learnerMemberships)
+    .where(eq(schema.learnerMemberships.id, membershipId))
+    .limit(1);
+  return row?.sessionId ?? null;
 }
 
 async function membershipStatus(

@@ -1654,7 +1654,10 @@ async function revokeStorefrontAccess(
   options?: { cancelSubscription?: boolean; paymentProvider?: PaymentProvider | null },
 ) {
   if (!attempt.membershipId) return;
-  await revokeLearnerMembership(tx, attempt.membershipId, status, clock, options);
+  await revokeLearnerMembership(tx, attempt.membershipId, status, clock, {
+    ...options,
+    ownedBy: attempt.publicId,
+  });
 }
 
 async function processPaymentEvent(
@@ -2012,11 +2015,12 @@ async function processPaymentEvent(
           current.membershipId,
           "payment_failed",
           clock,
+          { ownedBy: current.publicId },
         );
       }
       await revokeAddOn(
         tx as unknown as AppDb,
-        { checkout: "storefront", attemptId: current.id },
+        { checkout: "storefront", attemptId: current.id, attemptPublicId: current.publicId },
         "payment_failed",
         clock,
       );
@@ -2105,7 +2109,7 @@ async function processPaymentEvent(
       );
       await revokeAddOn(
         tx as unknown as AppDb,
-        { checkout: "storefront", attemptId: current.id },
+        { checkout: "storefront", attemptId: current.id, attemptPublicId: current.publicId },
         "expired",
         clock,
       );
