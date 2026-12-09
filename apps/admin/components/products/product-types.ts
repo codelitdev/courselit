@@ -27,6 +27,8 @@ export type Product = {
   leadMagnet: boolean;
   certificate: boolean;
   discussions: boolean;
+  /** Public id of the course's discussion space, once discussions were turned on. */
+  discussionSpaceId?: string | null;
   kind: ProductKind;
   status: ProductStatus;
   slug: string;

@@ -1,12 +1,11 @@
 "use client";
 
-import { GO_LIVE_REASON_MESSAGES } from "@/lib/go-live-errors";
-import { ORDER_BUMP_REASON_MESSAGES } from "@/lib/order-bump";
 import {
   BookOpen,
   Copy,
   Files,
   LayoutDashboard,
+  MessagesSquare,
   MoreHorizontal,
   Settings,
 } from "lucide-react";
@@ -44,6 +43,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/codelit/select";
+import { ANALYTICS_RANGES, type AnalyticsRange } from "@/lib/analytics";
+import { GO_LIVE_REASON_MESSAGES } from "@/lib/go-live-errors";
+import { INVITE_LIMIT_COPY } from "@/lib/invite-errors";
+import { ORDER_BUMP_REASON_MESSAGES } from "@/lib/order-bump";
 import {
   canGoLive,
   coursePreviewPath,
@@ -52,9 +55,9 @@ import {
   PHASE_LABEL,
   type ProductPhase,
   plural,
+  productDiscussionPath,
   productPhase,
 } from "@/lib/product-publishing";
-import { ANALYTICS_RANGES, type AnalyticsRange } from "@/lib/analytics";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 import { storefrontUrl } from "@/lib/storefront-url";
 import { cn } from "@/lib/utils";
@@ -62,7 +65,6 @@ import { ProductContent } from "./product-content";
 import { ProductOverview } from "./product-overview";
 import { ProductSettings } from "./product-settings";
 import type { Lesson, Product, School, Section, StorefrontPlan } from "./product-types";
-import { INVITE_LIMIT_COPY } from "@/lib/invite-errors";
 
 export type ProductWorkspaceView = "overview" | "content" | "manage";
 
@@ -446,6 +448,11 @@ export function ProductWorkspace({
   });
   const readyToLaunch = canGoLive(steps);
   const urlLabel = displayUrl(salesPageUrl);
+  const showPeriod = view === "overview" && phase !== "draft";
+  const discussionPath = productDiscussionPath(product);
+  const discussionUrl = discussionPath
+    ? storefrontUrl(discussionPath, school.storefrontOrigin)
+    : null;
   const subLine = isDownload
     ? `Digital download · ${counts.live} of ${plural(counts.total, "file")} live${product.leadMagnet ? " · Lead magnet" : ""}`
     : `Course · ${counts.live} of ${plural(counts.total, "lesson")} live`;
@@ -481,8 +488,8 @@ export function ProductWorkspace({
           </StatusBanner>
         ) : null}
 
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0 space-y-2">
+        <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
               <h1
                 className="min-w-0 truncate text-[28px] font-bold leading-tight tracking-tight"
@@ -510,24 +517,7 @@ export function ProductWorkspace({
               <span>{subLine}</span>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {view === "overview" && phase !== "draft" ? (
-              <Select
-                value={analyticsRange}
-                onValueChange={(value) => setAnalyticsRange(value as AnalyticsRange)}
-              >
-                <SelectTrigger className="w-[140px]" aria-label="Period">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ANALYTICS_RANGES.map((range) => (
-                    <SelectItem key={range.value} value={range.value}>
-                      {range.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : null}
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             {!isDownload && canWriteProducts ? (
               <Button
                 type="button"
@@ -536,6 +526,13 @@ export function ProductWorkspace({
                 onClick={() => void createPreview()}
               >
                 {previewing ? "Opening…" : "Preview"}
+              </Button>
+            ) : null}
+            {discussionUrl ? (
+              <Button asChild variant="outline">
+                <a href={discussionUrl} target="_blank" rel="noreferrer">
+                  <MessagesSquare /> Discussions
+                </a>
               </Button>
             ) : null}
             {salesPageEditorHref ? (
@@ -591,40 +588,61 @@ export function ProductWorkspace({
           </div>
         </header>
 
-        {canWriteProducts ? (
-          <nav
-            aria-label={isDownload ? "Download sections" : "Course sections"}
-            className="-mt-1 flex gap-1.5 overflow-x-auto"
-          >
-            {tabs.map((tab) => {
-              const active = tab.value === view;
-              const Icon = tab.icon;
-              return (
-                <Link
-                  key={tab.value}
-                  href={tab.href}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "inline-flex h-11 flex-none items-center gap-2 rounded-[var(--radius)] px-3.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                    active
-                      ? "bg-[var(--primary-soft)] font-semibold text-foreground"
-                      : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  <Icon className="size-[17px]" aria-hidden="true" />
-                  {tab.label}
-                  {tab.value === "content" && !isDownload && counts.drafts > 0 ? (
-                    <span
-                      className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground"
-                      aria-label={plural(counts.drafts, "draft")}
+        {canWriteProducts || showPeriod ? (
+          <div className="-mt-1 flex flex-wrap items-center justify-between gap-3">
+            {canWriteProducts ? (
+              <nav
+                aria-label={isDownload ? "Download sections" : "Course sections"}
+                className="flex min-w-0 gap-1.5 overflow-x-auto"
+              >
+                {tabs.map((tab) => {
+                  const active = tab.value === view;
+                  const Icon = tab.icon;
+                  return (
+                    <Link
+                      key={tab.value}
+                      href={tab.href}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "inline-flex h-11 flex-none items-center gap-2 rounded-[var(--radius)] px-3.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        active
+                          ? "bg-[var(--primary-soft)] font-semibold text-foreground"
+                          : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
+                      )}
                     >
-                      {counts.drafts}
-                    </span>
-                  ) : null}
-                </Link>
-              );
-            })}
-          </nav>
+                      <Icon className="size-[17px]" aria-hidden="true" />
+                      {tab.label}
+                      {tab.value === "content" && !isDownload && counts.drafts > 0 ? (
+                        <span
+                          className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground"
+                          aria-label={plural(counts.drafts, "draft")}
+                        >
+                          {counts.drafts}
+                        </span>
+                      ) : null}
+                    </Link>
+                  );
+                })}
+              </nav>
+            ) : null}
+            {showPeriod ? (
+              <Select
+                value={analyticsRange}
+                onValueChange={(value) => setAnalyticsRange(value as AnalyticsRange)}
+              >
+                <SelectTrigger className="ml-auto w-[140px]" aria-label="Period">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ANALYTICS_RANGES.map((range) => (
+                    <SelectItem key={range.value} value={range.value}>
+                      {range.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
+          </div>
         ) : null}
 
         {view === "overview" ? (
