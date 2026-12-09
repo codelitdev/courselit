@@ -2,7 +2,6 @@
   "$schema": "https://frontlit.app/schema/page.v1.json",
   "title": "Security",
   "description": "How CourseLit protects school and learner data: where it's stored, encryption, access control, backups, breach notification and how to report a vulnerability.",
-  "published": false,
   "layout": [
     {
       "name": "hero",
@@ -16,7 +15,7 @@
         "buttonAction": "",
         "secondaryButtonCaption": "",
         "secondaryButtonAction": "",
-        "smallPrint": "Last updated: [TODO: publication date]"
+        "smallPrint": "Last updated: 9 Dec, 2026"
       }
     },
     {
