@@ -450,6 +450,14 @@
             "href": "/privacy"
           },
           {
+            "label": "Data processing agreement",
+            "href": "/dpa"
+          },
+          {
+            "label": "Security",
+            "href": "/security"
+          },
+          {
             "label": "Refund policy",
             "href": "/refund-policy"
           }
