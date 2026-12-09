@@ -3,7 +3,7 @@
 ## Document Control
 
 - Status: Proposed
-- Last updated: December 9, 2026
+- Last updated: December 9, 2026 (provider behaviour checked against the Stripe and Razorpay docs)
 - Issue: [#637](https://github.com/codelitdev/courselit/issues/637)
 - Related: [#839](https://github.com/codelitdev/courselit/issues/839) (discount codes), [#841](https://github.com/codelitdev/courselit/issues/841) (order bumps, see `docs/order-bump-at-checkout.md`), [#984](https://github.com/codelitdev/courselit/issues/984) (paid community plans), [#989](https://github.com/codelitdev/courselit/issues/989) (analytics)
 - Workspaces: `apps/api`, `packages/api-contract`, `packages/learner-i18n`, `apps/admin`, `apps/storefront`, `frontlit/docs`
@@ -34,6 +34,7 @@ The work has two halves:
 - Extending or granting a trial for one learner.
 - Order bumps together with a trial. Add-ons only exist on one-time plans today (see `docs/order-bump-at-checkout.md`).
 - Trials on communities that require join approval (see [Decision 4](#4-no-trials-on-communities-that-require-approval)).
+- Combining a discount code with a trial (see [Decision 8](#8-no-discount-codes-with-a-trial-in-v1)).
 - Trial analytics beyond simple counts (later, with #989).
 
 ## Terminology
@@ -42,6 +43,7 @@ The work has two halves:
 | --- | --- |
 | Trial | The free period at the start of a subscription, `trialDays` long. |
 | Trialing | A subscription whose `trialEndsAt` is in the future and that hasn't converted. |
+| Unconverted trial | A subscription with `trialEndsAt` set and `trialConvertedAt` null, whether or not the trial end has passed. The first charge always comes after `trialEndsAt` (Stripe about an hour later, retries days later), so conversion is detected on unconverted trials, not on trialing ones. |
 | Conversion | The first successful charge after the trial. |
 | Trial usage | The record that a learner has used their trial for a product or community. |
 | Capability | What a gateway's adapter declares it can do for trials. |
@@ -60,7 +62,7 @@ Two new fields on subscription plans, in both plan APIs (`/v1/products/{id}/plan
 - In the plan editor, under the price: a "Free trial" toggle, then "Length (days)" and "Require a card to start the trial". The card option is hidden when the provider always needs a card, and the whole toggle is hidden when the provider doesn't support trials.
 - The plan card reads "7-day free trial, then $29/month".
 - Changing `trialDays` affects new sign-ups only, never learners already in a trial.
-- A trial on a plan of a community that requires approval is refused (409 `conflict`, reason `trial_needs_open_community`), and the admin explains why.
+- A trial on a plan of a community that requires approval is refused (409 `conflict`, reason `trial_needs_open_community`), and the admin explains why. If the community starts requiring approval after the plan has a trial, checkout drops the trial (as for a provider that can't honour it) and the admin shows a warning on the plan.
 - Turning on a school's first trial re-syncs its webhook endpoint so it receives the events trials need (see [Webhook events](#7-webhook-events)). If that fails, the save fails with the provider's reason, as saving payment settings does today.
 
 ### Learner: checkout
@@ -68,21 +70,27 @@ Two new fields on subscription plans, in both plan APIs (`/v1/products/{id}/plan
 - The plan picker and checkout show "Free for 7 days, then $29/month", the first charge date ("First charge on 16 Dec 2026") and "Cancel any time before then and you won't be charged".
 - The button reads **"Start free trial"** instead of "Complete purchase".
 - "Due today: 0" is a display value only. The checkout attempt's `amountMinor` stays the **post-trial price**, since that's what the conversion charge is checked against.
+- On Razorpay the learner authorises a ₹5 payment that Razorpay refunds straight away. Checkout says so ("A refundable ₹5 check confirms your payment method"). Razorpay only offers UPI when the plan's price is under its UPI limit (₹15,000), as for any subscription.
+- The learner pays the price shown when they started the trial, even if the creator changes the plan's price during the trial. This matches renewals today: the price is fixed per checkout (Stripe inline `price_data`, a Razorpay plan per checkout), and later price edits apply only to new sign-ups.
 - If the learner has already used their trial, checkout says "Your free trial has already been used" and charges the normal price straight away.
 - If the plan has a trial the school's current provider can't honour (for example after switching provider), the storefront doesn't advertise the trial and sells the plan without it. The admin shows a warning on the plan.
 
 ### One trial per learner
 
 - A learner gets one trial per **product** or per **community**, whatever the plan. A previous trial, or a previous paid direct membership of the same product or community, uses it up. Access that came only as included access (a product included in a community plan) doesn't count.
+- A learner is **not eligible** when either of these exists for the school, the learner's `school_account_id` and the product or community:
+  - a `learner_trial_usages` row whose status isn't `released`;
+  - a checkout attempt (`storefront_checkout_attempts.product_id` or `community_checkout_attempts.community_id`) with status `paid`, `refunded`, `disputed` or `trial_started`, on a plan whose `kind` isn't `free`.
+
+  Checkout attempts are the durable record: they're never deleted, while the membership row is reused and overwritten. Included access never has a checkout attempt of its own, so it doesn't count.
 - Checkout always needs a signed-in learner (`startLearnerCheckout`), so trials are matched by learner, not by email.
 - The public plan endpoint is anonymous, so it always advertises the trial. Whether the trial is still available is shown on the checkout session, and in the signed-in plan picker where the learner is known.
 - Erasing an account deletes its trial usages, so a person who erases their account and signs up again gets a new trial. That's accepted.
 
 ### Coupons
 
-- A coupon applies to the first paid invoice or invoices after the trial, never to the trial itself, and the checkout summary says so.
-- A coupon counts as used when the trial starts, so a trial can't hold a limited-use code forever. It's released if the trial ends unpaid.
-- If the provider can't start a discount at the first paid invoice (capability `trialDiscounts: false`), checkout refuses a coupon on a trial plan with a clear message.
+- In v1 a discount code can't be combined with a trial. When the learner's trial is available (`trialAvailable`), applying a code is refused with "This code can't be used with a free trial", and the learner can start the trial without it. A learner whose trial is used up pays the normal price, so they can use a code as usual. See [Decision 8](#8-no-discount-codes-with-a-trial-in-v1).
+- The `trialDiscounts` capability stays in the contract, so a provider can turn this on later without changing commerce code.
 
 ### Access during and after the trial
 
@@ -90,11 +98,11 @@ Two new fields on subscription plans, in both plan APIs (`/v1/products/{id}/plan
 | --- | --- |
 | Trial starts | Full access straight away, the same as a paid subscription. |
 | Trial converts | Nothing changes; a normal receipt. |
-| Learner cancels during the trial | Access continues until the trial ends, then stops. No charge. |
+| Learner cancels during the trial | Access continues until the trial ends, then stops. No charge. This applies to products (cancel subscription) and communities (leave community). |
 | Admin removes a trialing member | Access stops at once; the subscription is cancelled at once and never charged. |
-| First charge fails | The same as a failed renewal today. |
+| First charge fails | The same as a failed renewal: access stops while the provider retries, and comes back if a retry succeeds. |
 | Trial ends unpaid (no card, or cancelled) | Access stops; "your trial has ended" email with a link to subscribe. |
-| Learner reopens checkout during the trial | Access is kept; no second trial. |
+| Learner reopens checkout during the trial | Access is kept; no second trial. This includes a trial the learner has cancelled but whose end hasn't passed (on Razorpay the provider subscription is already cancelled by then). |
 
 ### Emails
 
@@ -111,7 +119,7 @@ Learner email copy is in the six learner catalogues in `packages/learner-i18n`, 
 ### Admin visibility
 
 - Customers and community Members tables: a "Trial" badge with the end date, and a filter for trialing members.
-- Sales overview: trials started, trials converted and the conversion rate. A trial never counts as revenue until it converts.
+- Sales overview: trials started, trials converted and the conversion rate, as new fields on the existing `getSchoolOverview` response (and per product on `getProductAnalytics`). A trial never counts as revenue until it converts.
 
 ### REST and MCP
 
@@ -119,8 +127,9 @@ Learner email copy is in the six learner catalogues in `packages/learner-i18n`, 
 - Membership, customer and subscription responses get `trialEndsAt`, `trialConvertedAt` and a derived `trialing` flag.
 - Public plan and checkout-session responses get `trialDays` and `firstChargeAt`, and the checkout session gets `trialAvailable`.
 - The admin can read the trial capability (for example on the payment settings response) so it can hide options.
+- The reminder email's cancel link goes to the learner's subscription management: `/dashboard/products#product-<id>` for products and `/dashboard` for communities.
 - Regenerate `apps/api/openapi.json`. New fields get MCP tool descriptions (REST and MCP parity).
-- `updateCommunityPlan` is already in `MCP_HIGH_IMPACT_OPERATIONS`; `updatePlan` isn't. See [Open questions](#open-questions).
+- `updatePlan` joins `MCP_HIGH_IMPACT_OPERATIONS` (`updateCommunityPlan` is already there): trial settings change what learners are charged and when, which AGENTS.md counts as high-impact.
 
 ## Payment Adapter Contract
 
@@ -144,11 +153,12 @@ type TrialCapability =
 
 - The data lives in `@courselit/api-contract`, keyed by provider name, next to `payment-readiness.ts`. `PaymentProvider` lives in `apps/api` and the admin can't import it.
 - Each adapter exposes it as `trials`, taken from that shared table. The API validates plans against it, and the admin reads it to hide options.
+- In v1 both Stripe and Razorpay declare `trialDiscounts: false`.
 
 ### 2. Checkout input
 
 - `PaymentCheckoutInput` gets an optional `trial: { days: number; requirePaymentMethod: boolean }`. It's set only for subscription plans, only when the capability allows it, and never together with `addOn`.
-- With a trial, `discount.payments` counts **paid** invoices after the trial, and the adapter must apply it that way.
+- `trial` and `discount` are never set together while `trialDiscounts` is false. When a provider turns it on, `discount.payments` counts **paid** invoices after the trial, and the adapter must apply it that way.
 - CourseLit computes `trialEndsAt`, and the adapter confirms it in `subscription.trial_started`. `PaymentCheckoutResult` doesn't change.
 
 ### 3. Normalised events
@@ -163,8 +173,10 @@ Adapters are stateless, because `parseWebhook` has no database access. They can'
 
 Every adapter must follow these rules:
 
-- **A trial checkout's own completion is not a payment.** Map it to `payment.ignored`. Today Stripe's `checkout.session.completed` with `payment_status: no_payment_required` maps to `payment.succeeded`, then fails the amount check with `payment_amount_mismatch` and retries forever.
-- **Authorisation-only payments are ignored**, failures included. An example is Razorpay's authorisation transaction. They map to `payment.ignored`, so they never reach the `payment.failed` path.
+- **A trial checkout's own completion is not a payment.** Map it to `payment.ignored`. Adapters recognise a trial checkout from the metadata CourseLit sends (`courselit_trial_days`), not from the payment status. Stripe reports a trial checkout as `payment_status: paid` with `amount_total: 0`, because it counts the $0 trial invoice as paid. Today that maps to `payment.succeeded`, then fails the amount check with `payment_amount_mismatch` and retries forever.
+- **Authorisation-only payments are ignored**, failures included. An example is Razorpay's refundable ₹5 authorisation. They map to `payment.ignored`, so they never reach the `payment.failed` path.
+- **Charges that are part of the subscription carry its id.** Commerce matches a charge to a trialing subscription by provider subscription id, never by amount.
+- **Trial mapping applies only to trial checkouts.** An event is mapped to `subscription.trial_started` only when it carries CourseLit's trial metadata, so subscriptions without a trial behave exactly as today.
 - **Every real charge uses the existing events**, including the first charge after a trial: `payment.succeeded` and `payment.failed`, and `subscription.active`, `cancel_scheduled`, `cancelled`, `expired`, `past_due` and `failed`.
 - **`validateSubscription` returns true while the subscription is in its trial.** Today both adapters accept only `status === "active"`. A trialing learner who reopened checkout would then lose access and could start a second trial.
 
@@ -209,7 +221,7 @@ The `PaymentProvider` type's doc comment links to this checklist.
 
 `PAYMENT_WEBHOOK_EVENTS` in `packages/api-contract/src/payment-webhooks.ts` lists what each provider must send. Webhooks are registered only when payment settings are saved.
 
-- New events that a provider needs for trials are added to that list, for example Razorpay's `subscription.authenticated` and `subscription.activated`.
+- New events that a provider needs for trials are added to that list, for example Razorpay's `subscription.authenticated`.
 - Existing schools get the new events through the re-sync when they turn on their first trial.
 
 ### 8. Shared adapter tests
@@ -217,7 +229,7 @@ The `PaymentProvider` type's doc comment links to this checklist.
 One contract test suite runs against every adapter, using recorded webhook fixtures. It covers:
 
 - the shape of the capability;
-- the checkout input mapping with a trial, with and without a discount;
+- the checkout input mapping with a trial, and that no discount is sent with a trial while `trialDiscounts` is false;
 - `subscription.trial_started`;
 - that a $0 completion isn't recorded as a payment;
 - that authorisation payments are ignored;
@@ -229,29 +241,35 @@ A new gateway is done when it passes this suite.
 
 ### Stripe
 
-Capability: `supported: true`, `paymentMethod: "optional"`, `trialDiscounts: true`.
+Capability: `supported: true`, `paymentMethod: "optional"`, `maxDays: 90`, `trialDiscounts: false` in v1.
 
-- **Checkout:** a Checkout Session in `mode: subscription`, with `subscription_data.trial_period_days = trialDays`. With `trialRequiresPaymentMethod: false`, also set `payment_method_collection: "if_required"` and `subscription_data.trial_settings.end_behavior.missing_payment_method = "cancel"`.
+- **Checkout:** a Checkout Session in `mode: subscription`, with `subscription_data.trial_period_days = trialDays` and the metadata `courselit_trial_days`. With `trialRequiresPaymentMethod: false`, also set `payment_method_collection: "if_required"` and `subscription_data.trial_settings.end_behavior.missing_payment_method = "cancel"`. ([free trials](https://docs.stripe.com/billing/subscriptions/trials/free-trials))
 - **Trial start:** `customer.subscription.created` with `status: trialing` → `subscription.trial_started`. That event carries `trial_end`, `default_payment_method` and the metadata.
-- **Trial checkout completion:** `checkout.session.completed` with `payment_status: no_payment_required` for a trial session (marked in the metadata) → `payment.ignored`.
-- **First charge:** the first charge after the trial is an `invoice.paid` with `billing_reason: subscription_cycle`, so it's already a `payment.succeeded`. Check two things:
-  - the $0 trial invoice (`subscription_create`) stays ignored;
-  - a `once` coupon isn't used up by that $0 invoice.
-- **Coupons:** `repeating` coupons count months from when the subscription was created, so a trial would eat discounted months. The adapter has to make up for that: add the trial's length to `duration_in_months`, or attach the coupon when the trial ends.
+- **Trial checkout completion:** `checkout.session.completed` for a trial session arrives with `payment_status: paid` and a $0 total ([session object](https://docs.stripe.com/api/checkout/sessions/object)). It maps to `payment.ignored`, recognised by the metadata.
+- **The $0 trial invoice:** Stripe creates it when the subscription starts. Its `invoice.paid` must stay `payment.ignored`. Today that relies on `billing_reason: subscription_create`; the adapter also ignores any `invoice.paid` with a total of 0.
+- **First charge:** at the trial end Stripe creates an invoice and charges it about an hour later. That `invoice.paid` (`billing_reason: subscription_cycle`) is a `payment.succeeded`, as for renewals.
+- **No card at trial end:** Stripe cancels the subscription and sends `customer.subscription.deleted` → `subscription.cancelled`.
 - **`validateSubscription`** accepts `trialing`.
+- **Not used:** `customer.subscription.trial_will_end`, since CourseLit sends its own reminder.
+
+Stripe's docs label `trial_period_days` "legacy" and point to Trial Offers, which Checkout supports only in private preview ([trials](https://docs.stripe.com/billing/subscriptions/trials)). See [Decision 7](#7-stripe-uses-trial_period_days).
 
 ### Razorpay
 
-Capability: `supported: true`, `paymentMethod: "always"`. `trialDiscounts` is to be confirmed; Razorpay already rejects partial discounts.
+Capability: `supported: true`, `paymentMethod: "always"`, `maxDays: 90`, `trialDiscounts: false` in v1.
 
-- **Checkout:** create the subscription with a future `start_at` (now + `trialDays`), plus an authorisation transaction at checkout to collect the payment method.
-- **Events:**
-  - `subscription.authenticated` → `subscription.trial_started`;
-  - the authorisation payment → `payment.ignored`;
-  - `subscription.charged` → `payment.succeeded`, as today.
-- **Cancelling:** during the trial the subscription has no `current_end`, and `cancel_at_cycle_end` may not work before activation. So cancelling during the trial is an immediate cancel, and CourseLit keeps access until `trialEndsAt`.
+Razorpay has no trial setting on plans. A trial is a subscription with a future `start_at` ([FAQs](https://razorpay.com/docs/payments/subscriptions/faqs/)).
+
+- **Checkout:** create the subscription with `start_at` = now + `trialDays`, with no upfront amount and no addons (addons are charged and not refunded, which would make it a paid trial). The learner authorises ₹5, which Razorpay refunds straight away, and the subscription moves from `created` to `authenticated` ([workflow](https://razorpay.com/docs/payments/subscriptions/workflow/), [states](https://razorpay.com/docs/payments/subscriptions/states/)).
+- **Trial start:** `subscription.authenticated` → `subscription.trial_started`, only when the subscription's notes carry `courselit_trial_days`. Otherwise it's ignored, as today.
+- **The ₹5 authorisation:** Razorpay's docs disagree on whether it sends payment webhooks. The webhook reference shows payment events with `invoice_id: null`; the test guide says none fire. The adapter maps any payment on a subscription checkout without an `invoice_id` to `payment.ignored`, including `payment.failed`.
+- **Trial end:** at `start_at` the subscription becomes `active` (Razorpay sends `subscription.activated`, which CourseLit doesn't subscribe to) and charges the card. The charge is `subscription.charged` with an `invoice_id` → `payment.succeeded`, as today, and that's what converts the trial.
+- **Failed first charge:** Razorpay sends `subscription.pending` on each failed retry, then `subscription.halted` when retries run out. CourseLit subscribes only to `halted` today, so access is kept while Razorpay retries and ends at `halted`, exactly as for a Razorpay renewal. Subscribing to `pending` would change that for every Razorpay school, so it's out of scope.
+- **Cancelling during the trial:** only an immediate cancel works. `cancel_at_cycle_end` fails with "no billing cycle is going on" ([cancel](https://razorpay.com/docs/api/payments/subscriptions/cancel-subscription/)). No invoice exists yet, so nothing is charged. The adapter cancels immediately even when asked for `atPeriodEnd`, and returns `endsAt: null`; CourseLit keeps access until `trialEndsAt`.
+- **Abandoned checkout:** a subscription not authenticated by `start_at` expires on its own.
 - **`validateSubscription`** accepts `authenticated`.
-- Confirm each of these against Razorpay's subscription docs before building.
+- **Webhook events to add:** only `subscription.authenticated`.
+- **Discounts:** Razorpay offers are applied "immediately" and the docs don't say whether that means the ₹5 authorisation or the first real charge ([offers](https://razorpay.com/docs/payments/subscriptions/offers/)). Hence `trialDiscounts: false`.
 
 ## Data Model
 
@@ -278,8 +296,16 @@ Both product and community plans live here.
 
 ### `storefront_checkout_attempts` and `community_checkout_attempts` (changed)
 
+- `trial_days` integer, nullable: set when the attempt was started as a trial. It marks the attempt as a trial checkout for every later step.
+- `trial_ends_at` timestamp, nullable: the end CourseLit computed at checkout start. When `subscription.trial_started` reports a different end, the provider's value wins and is copied to the subscription row.
 - A new status, `trial_started`, alongside `pending | paid | failed | cancelled | refunded | disputed`. It's final like `paid`, but there was no payment.
 - Every code path that treats only `paid` as final must treat `trial_started` as final too. The main example is the `payment.failed` handler, which revokes the membership and cancels the subscription for any non-`paid` attempt.
+- The status is carried everywhere attempt status is visible:
+  - the attempt status enums in `@courselit/api-contract`;
+  - the checkout session, which becomes `completed` when its attempt is `paid` **or** `trial_started` (today only `paid`), so the storefront's checkout page and thank-you page (`public-checkout-session.tsx`, `lib/checkout-thank-you.ts`) show success, with trial wording, instead of "processing";
+  - the learner's Purchases page, which is built from payments today, so a trial has no row: it gets a "Free trial, ends {date}" row with the same "Manage subscription" action as a paid subscription;
+  - revenue and analytics, which keep counting only payments, so a trial adds nothing until it converts.
+- **No pending invoice for a trial checkout.** Today checkout start inserts a `pending` invoice that the first payment marks paid. A trial checkout skips it; the conversion creates the invoice, so the first-payment path must create one when none exists.
 
 ### `learner_trial_usages` (new)
 
@@ -295,10 +321,13 @@ Both product and community plans live here.
 | `created_at`, `updated_at` | |
 
 - There's a unique index on `(school_id, school_account_id, entity_type, entity_id)` where `status <> 'released'`.
-- A row is **reserved** in the same transaction that creates the checkout attempt, so two browser tabs can't both start a trial.
-- It becomes `used` when the trial starts, and `released` when the attempt fails or expires without starting the trial.
+- A row is **reserved** in the same transaction that creates the checkout attempt. There's at most one live row per learner and product or community, enforced by the unique index.
+- **A new attempt takes over the reservation.** Attempts have no expiry of their own, so a learner who closes Stripe Checkout or the Razorpay window leaves a `pending` attempt behind. When the same learner starts another trial checkout and the reservation is still `reserved`, it moves to the new attempt. A second browser tab therefore also gets a trial checkout, and only one of them can start the trial.
+- It becomes `used` when the trial starts. If `subscription.trial_started` arrives for an attempt that doesn't hold the reservation and the usage is already `used` (the learner completed two tabs), commerce cancels that second provider subscription at once, with no charge, and marks the attempt `cancelled`.
+- It's `released` when the attempt fails or is cancelled, or when its checkout session expires without the trial starting.
+- It's personal data: add it to `LEARNER_DATA_COVERAGE` (`apps/api/src/learner-data-coverage.ts`, which a test enforces) and to the learner data export.
 - It's separate from `learner_memberships` because a membership row is unique per learner and entity and is reused when the learner signs up again, so it can't remember a past trial.
-- A previous paid direct membership also uses up the trial. That's checked from the membership and payment history when the checkout starts.
+- A previous paid direct membership also uses up the trial. That's checked from the checkout attempts when the checkout starts (see [One trial per learner](#one-trial-per-learner)).
 
 ### Migration
 
@@ -312,68 +341,77 @@ All of this lives in `commerce.ts` and `community-commerce.ts`. It's driven only
 | Step | Trigger | What happens |
 | --- | --- | --- |
 | Checkout starts | `startLearnerCheckout` / `startLearnerCommunityCheckout` | Check trial eligibility, reserve the trial usage, and pass `trial` to `createCheckout`. If the learner isn't eligible, the checkout is a normal paid one. |
-| Trial starts | `subscription.trial_started` | All of the following happen once; a repeat of the event changes nothing:<br>• the attempt becomes `trial_started`;<br>• the subscription row is created with `trialEndsAt`;<br>• the membership is activated and linked to it;<br>• the trial usage becomes `used`;<br>• the coupon is counted;<br>• the learner gets the "trial started" email;<br>• the owner gets the new-member notification, marked "trial".<br>No invoice, payment, `PURCHASED` activity or revenue is recorded. |
-| Converts | The first `payment.succeeded` on a trialing subscription | The normal renewal path: the amount check against the post-trial price, the invoice, the receipt, the `PURCHASED` activity, and the sale notification marked "converted from trial". `trialConvertedAt` is also set. |
-| Learner cancels during the trial | Learner self-cancel | The adapter's `cancelSubscription(…, { atPeriodEnd: true })`. Access stays until `trialEndsAt`, whatever end date the provider reports, and the trial-end job then ends it. |
+| Trial starts | `subscription.trial_started` | All of the following happen once; a repeat of the event changes nothing:<br>• the attempt becomes `trial_started`;<br>• the subscription row is created with `trialEndsAt`;<br>• the membership is activated and linked to it;<br>• the trial usage becomes `used`;<br>• the learner gets the "trial started" email;<br>• the owner gets the new-member notification, marked "trial".<br>No invoice, payment, `PURCHASED` activity or revenue is recorded. |
+| Converts | The first `payment.succeeded` on an unconverted trial | The existing first-payment path, since the attempt isn't `paid` yet: the amount check against the post-trial price, creating the invoice, the `PURCHASED` activity, and the attempt `trial_started` → `paid` with `completedAt` set to the conversion time (analytics filter on it). Trial-aware differences: `trialConvertedAt` is set; the learner gets a payment receipt, not the first-purchase welcome; the owner gets only a "converted from trial" sale alert, not a second new-member alert; for communities, `activateCommunityPlan` must not re-send the welcome or re-grant what the trial start already granted. |
+| Learner cancels during the trial | Product: cancel subscription (`cancelLearnerProductSubscription`). Community: leave (`leaveCommunity` → `scheduleCommunitySubscriptionsCancellation`). | The adapter's `cancelSubscription(…, { atPeriodEnd: true })`. CourseLit sets `cancelAt = trialEndsAt` (and `cancelAtPeriodEnd` for products), whatever end date the provider reports, and the response's `accessEndsAt` is `trialEndsAt`. Access stays until then, and the trial-end job ends it. A `subscription.cancelled` that arrives before `trialEndsAt` for a subscription with `cancelAt` set doesn't end access early (Razorpay cancels immediately). |
 | Admin removes a trialing member | The existing remove path | The provider subscription is cancelled at once (already the case today), and access is removed at once. |
-| First charge fails | `payment.failed` / `subscription.past_due` on a trialing or just-ended trial | The same as a failed renewal today: access is removed at `past_due`, and a later successful retry behaves as it does for renewals. It never goes through the checkout attempt's "payment failed" path. |
-| Trial ends unpaid | `subscription.cancelled` / `expired` / `failed` before `trialConvertedAt`, or the trial-end job | Access ends, the trial usage stays `used`, the coupon is released, and the learner gets the "trial ended" email. |
+| First charge fails | `payment.failed` / `subscription.past_due` on a trialing or just-ended trial | The same as a failed renewal: access is removed at `past_due`. It never goes through the checkout attempt's "payment failed" path. |
+| A retry succeeds | `payment.succeeded` after `past_due` | Access comes back and the trial converts. For a trial this is the first-payment path above, which re-activates everything. Today's renewal recovery has a gap that this work fixes for renewals too: for products, `payment.succeeded` restores the membership but leaves the subscription row `past_due`. (For communities, the gap that included products aren't restored by `payment.succeeded` matters mainly on Razorpay; on Stripe the following `subscription.active` restores them.) |
+| Trial ends unpaid | `subscription.cancelled` / `expired` / `failed` before `trialConvertedAt`, or the trial-end job | Access ends, the trial usage stays `used`, and the learner gets the "trial ended" email. |
+| Creator changes the plan's price | Plan update | Nothing changes for learners already in a trial: the provider charges the price fixed at checkout, and the amount check compares against the attempt. |
+
+**Reopening checkout.** Before asking the adapter's `validateSubscription`, checkout treats a membership whose subscription is an unconverted trial with `trialEndsAt` in the future as still valid, even if the learner cancelled it. Otherwise a cancelled Razorpay trial (already cancelled at the provider) would expire the membership and lose the rest of the trial.
 
 **Ordering.** Provider events can arrive in any order.
 
 - `subscription.trial_started` is idempotent.
-- A `subscription.*` or `payment.*` event for a subscription that CourseLit hasn't recorded yet is retried (by throwing), not applied, so it can't act before the trial is recorded.
-- Today Stripe's `customer.subscription.updated` with `status: trialing` maps to `subscription.active`, and for communities that event already grants access. It must wait for the trial to be recorded the same way.
+- A `subscription.*` or `payment.*` event whose attempt is a trial checkout (`trial_days` set) that is still `pending` is retried (by throwing), not applied, so it can't act before the trial is recorded. This applies only to trial attempts: for normal subscriptions, those events still create the subscription row when it's missing, as today.
+- In particular, Stripe's `customer.subscription.updated` with `status: trialing` maps to `subscription.active`, and for communities that event grants access. For a trial attempt it waits for `subscription.trial_started` the same way.
 
 ### Jobs
 
 There are two new interval jobs in `apps/api/src/worker.ts`, next to the drip timer:
 
-- **Trial end:** ends access for trials that were cancelled (by the learner, or at once by the provider) after `trialEndsAt` has passed.
+- **Trial end:** ends access for trials whose subscription the learner cancelled (`cancelAt` set) or the provider already cancelled, once `trialEndsAt` has passed and the subscription never converted. It uses the existing revoke helpers (`revokeStorefrontAccess`, `revokeCommunityAccess`) with `cancelSubscription: false`.
 - **Trial reminder:** sends the reminder 3 days before `trialEndsAt` to trials longer than 3 days. It sets `trial_reminder_sent_at` in the same update that claims the row, so each reminder is sent once.
 
 ## Implementation Plan
 
-Each phase ships on its own and leaves checkout working. Every phase gets unit tests for each changed branch, plus a local end-to-end check.
+Each phase ships on its own and leaves checkout working. Phases 1 and 2 change nothing visible: no plan can have a trial until Phase 3 exposes the settings. Every phase gets unit tests for each changed branch, plus a local end-to-end check.
 
 ### Phase 1: Adapter contract (no visible change)
 
 1. Add the `TrialCapability` table to `@courselit/api-contract`, and `trials` on `PaymentProvider`. Add the evaluation checklist to the type's doc comment.
-2. Add `trial` to `PaymentCheckoutInput`, and implement it in `StripePayment` and `RazorpayPayment`, including discounts that count paid invoices only.
-3. Event mapping: add `subscription.trial_started`. Map trial checkout completions and authorisation payments to `payment.ignored`.
+2. Add `trial` to `PaymentCheckoutInput`, and implement it in `StripePayment` and `RazorpayPayment`.
+3. Event mapping, all gated on CourseLit's trial metadata: add `subscription.trial_started`; map trial checkout completions, $0 invoices and authorisation payments to `payment.ignored`. Razorpay cancels immediately when asked for `atPeriodEnd` during a trial.
 4. `validateSubscription` accepts subscriptions in their trial.
-5. Add the trial events to `PAYMENT_WEBHOOK_EVENTS`.
+5. Add `subscription.authenticated` to Razorpay's `PAYMENT_WEBHOOK_EVENTS`.
 6. Write the shared adapter contract suite, with recorded Stripe and Razorpay fixtures.
+7. Record the fixtures from test mode, which also settles the points the docs leave open:
+   - Stripe: the trial session's `payment_status`, the $0 invoice's `billing_reason`, and the trial-end invoice;
+   - Razorpay: which webhooks the ₹5 authorisation sends and what they contain, `subscription.authenticated` → `charged`, and an immediate cancel of an authenticated subscription.
 
-No plan can have a trial yet, so `trial` is never set and nothing changes for live schools.
+Nothing sets `trial` yet, and every new mapping needs trial metadata, so live schools see no change.
 
-### Phase 2: Data model and plan settings
+### Phase 2: Data model and trial-aware commerce (no visible change)
 
-1. Migration: the plan columns, the subscription columns, the attempt status and `learner_trial_usages`.
-2. Contract: `trialDays` and `trialRequiresPaymentMethod` on the plan schemas, and the capability on the payment settings response. Then:
-   - policies;
-   - dispatch wiring;
-   - MCP descriptions;
-   - the high-impact decision for `updatePlan`;
-   - regenerating OpenAPI.
-3. Validation: subscription plans only, the 1–90 and `maxDays` limits, the payment-method rule, and the refusal for communities that require approval.
-4. Re-sync the webhook endpoint when a school turns on its first trial.
-5. Admin: the trial controls in the plan editor, hidden by capability, and the plan card copy. Show a warning when the provider can't honour a plan's trial.
+1. Migration: the plan, subscription and attempt columns, the `trial_started` status, and `learner_trial_usages`. The plan columns aren't exposed in the API yet.
+2. `trial_started` through the contract enums, the checkout session status, the storefront checkout and thank-you pages, and the learner Purchases page.
+3. Eligibility and the trial-usage reservation (take-over, release on failure and session expiry) in both checkout starts. Skip the pending invoice for trial checkouts.
+4. Commerce: `subscription.trial_started`, conversion through the first-payment path, trial ends unpaid, the second-tab cancel, the narrowed retry rule, `trial_started` treated as final wherever `paid` is, and the reopen-checkout rule.
+5. Self-cancel (products and communities) and admin removal during a trial, with access kept until `trialEndsAt`.
+6. The trial-end job, and the "trial started" and "trial ended" learner emails (all six locales), since access after a cancel depends on the job.
+7. Fix product renewal recovery: `payment.succeeded` after `past_due` sets the subscription row back to `active`.
+8. `learner_trial_usages` in `LEARNER_DATA_COVERAGE` and the data export.
 
-### Phase 3: Checkout and lifecycle
+Tests drive this phase through commerce directly, since no plan can be given a trial through the API yet.
 
-1. Eligibility and reserving the trial usage, in both checkout starts.
-2. The checkout session gets `trialAvailable`, `trialDays` and `firstChargeAt`. Storefront checkout and plan picker copy (`packages/learner-i18n`, all six locales). The "Start free trial" button.
-3. Commerce handling of `subscription.trial_started`, conversion, and trial ends unpaid. Treat `trial_started` as a final status everywhere `paid` is. Retry events for subscriptions not yet recorded.
-4. Coupons: count them at trial start, release them if the trial ends unpaid, and refuse them when `trialDiscounts` is false.
-5. Self-cancel and admin removal during a trial.
+### Phase 3: Plan settings and checkout (turns trials on)
 
-### Phase 4: Jobs, emails and admin visibility
+1. Contract: `trialDays` and `trialRequiresPaymentMethod` on the plan schemas, and the capability on the payment settings response. Then policies, dispatch wiring, MCP descriptions, `updatePlan` in `MCP_HIGH_IMPACT_OPERATIONS`, and regenerated OpenAPI.
+2. Validation: subscription plans only, the 1–90 and `maxDays` limits, the payment-method rule, and the refusal for communities that require approval.
+3. Re-sync the webhook endpoint when a school turns on its first trial.
+4. Admin: the trial controls in the plan editor, hidden by capability, the plan card copy, and the warning when a plan's trial can't be honoured.
+5. Storefront: `trialAvailable`, `trialDays` and `firstChargeAt` on the checkout session and plan picker; the trial copy (all six locales), the Razorpay ₹5 note and the "Start free trial" button. Checkout drops the trial when the provider can't honour it or the community now requires approval.
+6. Refuse discount codes on trial checkouts while the trial is available.
 
-1. The trial-end and trial-reminder jobs.
-2. Learner emails: trial started, reminder and trial ended. Owner notifications marked "trial" and "converted from trial".
-3. The "Trial" badge and filter in the Customers and community Members tables, and the trial counts in the sales overview.
-4. `trialEndsAt`, `trialConvertedAt` and `trialing` on the membership, customer and subscription responses.
+### Phase 4: Reminder and admin visibility
+
+1. The trial-reminder job and email.
+2. Owner notifications marked "trial" and "converted from trial".
+3. The "Trial" badge and filter in the Customers and community Members tables.
+4. Trial counts on `getSchoolOverview` and `getProductAnalytics`.
+5. `trialEndsAt`, `trialConvertedAt` and `trialing` on the membership, customer and subscription responses.
 
 ### Phase 5: Docs and verification
 
@@ -392,12 +430,21 @@ No plan can have a trial yet, so `trial` is never set and nothing changes for li
   - the trial start records no invoice and no revenue;
   - conversion comes from the first `payment.succeeded`;
   - cancelling during the trial keeps access until `trialEndsAt`, and the trial-end job then ends it;
-  - a failed first charge follows renewal handling, including what a successful retry after `past_due` does;
+  - a failed first charge follows renewal handling;
+  - a learner's cancel during a Razorpay trial (immediate at the provider) keeps access until `trialEndsAt`;
   - `payment.failed` on a `trial_started` attempt doesn't revoke;
   - admin removal cancels at once;
   - events that arrive out of order are retried.
-- **Reopening checkout during a trial** keeps access and doesn't start a second trial.
-- **Coupons:** counted at the trial start, released if the trial ends unpaid, and applied to the first paid invoice or invoices.
+- **Reopening checkout during a trial** keeps access and doesn't start a second trial, including after the learner cancelled a Razorpay trial.
+- **Reservations:** a new attempt takes over a `reserved` usage; completing a second tab's trial cancels that subscription with no charge; a session expiring releases the usage.
+- **Ordering:** events for a pending trial attempt are retried; events for normal subscriptions still create the subscription row as today.
+- **Conversion:** the attempt moves `trial_started` → `paid` with `completedAt` at conversion, an invoice is created, and the learner and owner get the conversion messages, not the first-purchase ones.
+- **Checkout session and pages:** a `trial_started` attempt shows as completed with trial wording; the Purchases page lists the trial.
+- **Data coverage:** `learner_trial_usages` is covered and exported.
+- **Coupons:** a discount code on a trial checkout is refused while the trial is available; a learner whose trial is used up can use a code.
+- **Renewal recovery:** after `past_due`, a successful charge sets the product subscription back to `active`.
+- **Price changes:** editing a plan's price during a trial doesn't change what the trialing learner is charged, and the conversion passes the amount check.
+- **Eligibility:** a past paid or refunded checkout for the product or community makes the learner ineligible; a free plan or included access doesn't.
 - **Jobs:** the reminder is sent once; short trials skip it; the trial-end job ends only cancelled trials that are past their end.
 - **The shared adapter contract suite** for Stripe and Razorpay.
 
@@ -452,11 +499,32 @@ Razorpay may not support cancelling at the cycle end before activation, and it h
 
 The membership row is reused across sign-ups, so it can't remember a past trial. Reserving at checkout creation stops two tabs from both starting a trial.
 
+### 7. Stripe uses `trial_period_days`
+
+**Decision:** use `subscription_data.trial_period_days` on Checkout Sessions.
+
+Stripe's docs label it "legacy" and recommend Trial Offers, but Checkout supports Trial Offers only in private preview. `trial_period_days` is generally available and fully supported. Moving to Trial Offers later changes only the Stripe adapter.
+
+### 8. No discount codes with a trial in v1
+
+**Decision:** a discount code can't be used on a trial checkout. Both providers declare `trialDiscounts: false`.
+
+Neither provider gives a clean way to start a discount at the first paid invoice after a trial:
+- Stripe: a `once` coupon may be used up by the $0 trial invoice, and a `repeating` coupon's months count from when it's applied, so the trial eats some of them ([coupons](https://docs.stripe.com/billing/subscriptions/coupons)). The alternatives are subscription schedules or attaching the coupon when the trial ends, both more moving parts.
+- Razorpay: the docs don't say whether an offer applies to the ₹5 authorisation or to the first charge.
+
+The capability flag keeps the door open: a provider can turn it on once its adapter handles it, with no change to commerce code.
+
+### 9. The price is fixed when the trial starts
+
+**Decision:** a trialing learner pays the price shown at checkout, even if the plan's price changes during the trial.
+
+That's how renewals already work: Stripe uses inline `price_data` per checkout and Razorpay creates a plan per checkout, so existing subscribers keep their price, and the amount check compares with the checkout attempt.
+
 ## Open Questions
 
-1. Should `updatePlan` join `MCP_HIGH_IMPACT_OPERATIONS`? Trial settings change what learners are charged and when. `updateCommunityPlan` is already there, for a different reason.
-2. Razorpay: confirm `cancel_at_cycle_end` before activation, the authorisation transaction's events, and whether a discount can start at the first paid invoice.
-3. How long the reminder should come before the end, by region (card-network rules, and EU and Indian consumer rules).
+1. Razorpay's docs disagree on whether the ₹5 authorisation sends payment webhooks. The adapter ignores them either way; Phase 1's test-mode fixtures settle what actually arrives.
+2. How long the reminder should come before the end, by region (card-network rules, and EU and Indian consumer rules).
 
 ## Later Phases
 
@@ -464,4 +532,5 @@ The membership row is reused across sign-ups, so it can't remember a past trial.
 - Paid trials and trials on installment plans.
 - Extending a trial for one learner.
 - Order bumps with a trial (needs recurring add-ons, see `docs/order-bump-at-checkout.md`).
+- Discount codes with a trial (Stripe subscription schedules or attaching the coupon at the trial end; Razorpay offers once their behaviour with a future `start_at` is confirmed).
 - Trial analytics with #989.
