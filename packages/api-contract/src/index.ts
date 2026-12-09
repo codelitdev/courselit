@@ -20,6 +20,8 @@ export * from "./school-subdomain.js";
 export * from "./space-icons.js";
 export * from "./team-permissions.js";
 export * from "./youtube.js";
+export * from "./community-content.js";
+import { COMMUNITY_CONTENT_MAX_LENGTH } from "./community-content.js";
 
 import {
   containsQuizAnswers,
@@ -2357,7 +2359,7 @@ export const deleteSpaceBodySchema = z.object({
 });
 export const createSpacePostBodySchema = z.object({
   title: z.string().trim().min(1).max(300),
-  content: z.string().trim().min(1).max(20_000),
+  content: z.string().trim().min(1).max(COMMUNITY_CONTENT_MAX_LENGTH),
   mediaIds: z.array(z.string().min(1)).max(10).optional(),
   gifUrls: communityGifUrlsSchema,
   videoUrls: communityVideoUrlsSchema,
@@ -2375,7 +2377,7 @@ export const communityStatusQuerySchema = communityListQuerySchema.extend({
 
 export const createCommunityPostBodySchema = z.object({
   title: z.string().trim().min(1).max(300),
-  content: z.string().trim().min(1).max(20_000),
+  content: z.string().trim().min(1).max(COMMUNITY_CONTENT_MAX_LENGTH),
   category: z.string().trim().min(1).max(100).default("General"),
   mediaIds: communityMediaIdsSchema,
   gifUrls: communityGifUrlsSchema,
@@ -2389,13 +2391,13 @@ export const updateCommunityPostBodySchema = createCommunityPostBodySchema
   });
 
 export const createCommunityCommentBodySchema = z.object({
-  content: z.string().trim().min(1).max(20_000),
+  content: z.string().trim().min(1).max(COMMUNITY_CONTENT_MAX_LENGTH),
   parentCommentId: z.string().min(1).nullable().optional(),
   mediaIds: communityMediaIdsSchema,
 });
 
 export const updateCommunityCommentBodySchema = z.object({
-  content: z.string().trim().min(1).max(20_000),
+  content: z.string().trim().min(1).max(COMMUNITY_CONTENT_MAX_LENGTH),
   mediaIds: communityMediaIdsSchema,
 });
 

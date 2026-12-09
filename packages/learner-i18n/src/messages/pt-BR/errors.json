@@ -25,6 +25,8 @@
     "upload_not_allowed": "Não é possível enviar este arquivo.",
     "order_bump_already_owned": "Você já tem o complemento. Nós o removemos do seu pedido.",
     "order_bump_unavailable": "O complemento não está mais disponível. Nós o removemos do seu pedido.",
-    "report_exists": "Você já denunciou isso. A denúncia está aguardando análise."
+    "report_exists": "Você já denunciou isso. A denúncia está aguardando análise.",
+    "content_too_long": "Está longo demais. Encurte e tente novamente.",
+    "body_too_large": "Está longo demais. Encurte e tente novamente."
   }
 }

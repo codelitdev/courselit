@@ -279,7 +279,9 @@ export function createExpressApp(deps: DispatchDeps): Express {
     });
   });
 
-  app.use(express.json({ limit: "32kb" }));
+  // Big enough for the largest valid body: a 20,000-character post or comment
+  // is up to ~80 KB of UTF-8 in scripts like Devanagari or emoji.
+  app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
   // Binary download delivery is intentionally kept outside the generated
   // ts-rest router. The link-creation operation remains contract-first, while
@@ -683,9 +685,10 @@ export function createExpressApp(deps: DispatchDeps): Express {
       next: express.NextFunction,
     ) => {
       const isSyntax = error instanceof SyntaxError;
-      // A malformed request body is the client's mistake (answered with 400),
-      // not a server error worth tracking.
-      if (!isSyntax) {
+      const tooLarge = isBodyTooLarge(error);
+      // A malformed or oversized request body is the client's mistake
+      // (answered with 400 or 413), not a server error worth tracking.
+      if (!isSyntax && !tooLarge) {
         deps.observability?.captureException({
           error,
           source: "express",
@@ -694,6 +697,14 @@ export function createExpressApp(deps: DispatchDeps): Express {
       }
       if (res.headersSent) {
         next(error);
+        return;
+      }
+      if (tooLarge) {
+        res.status(413).json({
+          code: "validation_failed",
+          message: "The request body is too large.",
+          details: { reason: "body_too_large" },
+        });
         return;
       }
       res.status(isSyntax ? 400 : 500).json({
@@ -705,4 +716,15 @@ export function createExpressApp(deps: DispatchDeps): Express {
     },
   );
   return app;
+}
+
+export const JSON_BODY_LIMIT = "128kb";
+
+/** body-parser's error for a body over the limit (`PayloadTooLargeError`). */
+export function isBodyTooLarge(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { type?: unknown }).type === "entity.too.large"
+  );
 }

@@ -63,6 +63,10 @@
     "./order-bump": {
       "types": "./src/order-bump.ts",
       "import": "./src/order-bump.ts"
+    },
+    "./community-content": {
+      "types": "./src/community-content.ts",
+      "import": "./src/community-content.ts"
     }
   },
   "scripts": {

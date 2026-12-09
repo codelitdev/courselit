@@ -25,6 +25,8 @@
     "upload_not_allowed": "This file can't be uploaded.",
     "order_bump_already_owned": "You already own the add-on. We took it off your order.",
     "order_bump_unavailable": "The add-on is no longer offered. We took it off your order.",
-    "report_exists": "You've already reported this. It's waiting for review."
+    "report_exists": "You've already reported this. It's waiting for review.",
+    "content_too_long": "This is too long. Shorten it and try again.",
+    "body_too_large": "This is too long. Shorten it and try again."
   }
 }

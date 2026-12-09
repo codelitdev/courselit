@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { CaptureClient } from "@codelitdev/observability";
-import { createExpressApp } from "./express-app.js";
+import { createExpressApp, isBodyTooLarge } from "./express-app.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { createCourseLitObservability } from "./telemetry.js";
 
@@ -34,10 +34,30 @@ describe("express error reporting", () => {
       });
       expect(response.status).toBe(400);
       expect(await response.json()).toMatchObject({ code: "validation_failed" });
+
+      // An oversized body is the client's mistake too, not a 500 (#1042).
+      const huge = await fetch(`http://127.0.0.1:${address.port}/v1/schools`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ content: "x".repeat(200_000) }),
+      });
+      expect(huge.status).toBe(413);
+      expect(await huge.json()).toMatchObject({
+        code: "validation_failed",
+        details: { reason: "body_too_large" },
+      });
       expect(exceptions).toHaveLength(0);
     } finally {
       server.close();
       await runtime.close();
     }
+  });
+});
+
+describe("isBodyTooLarge", () => {
+  it("recognizes body-parser's too-large error only", () => {
+    expect(isBodyTooLarge({ type: "entity.too.large", status: 413 })).toBe(true);
+    expect(isBodyTooLarge(new SyntaxError("Unexpected token"))).toBe(false);
+    expect(isBodyTooLarge(null)).toBe(false);
   });
 });

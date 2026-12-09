@@ -36,6 +36,7 @@ import {
   useLearnerCommunityMediaUploader,
 } from "@/lib/community-media-uploader";
 import { editedNote } from "@/lib/community-edited";
+import { assertCommunityContentFits } from "@/lib/community-content";
 import { requestJson } from "@/lib/request-json";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 import { LearnerSpacePost } from "@/components/communities/learner-community";
@@ -633,6 +634,7 @@ export function LearnerFeed({
       return;
     setPublishing(true);
     try {
+      assertCommunityContentFits(content);
       const created = await requestJson<CreatedPost>(
         `/api/v1/learner/spaces/${encodeURIComponent(composeSpaceId)}/posts`,
         {

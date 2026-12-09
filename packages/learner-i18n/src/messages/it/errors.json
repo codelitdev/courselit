@@ -25,6 +25,8 @@
     "upload_not_allowed": "Questo file non può essere caricato.",
     "order_bump_already_owned": "Possiedi già l'aggiunta. L'abbiamo tolta dal tuo ordine.",
     "order_bump_unavailable": "L'aggiunta non è più disponibile. L'abbiamo tolta dal tuo ordine.",
-    "report_exists": "L’hai già segnalato. È in attesa di revisione."
+    "report_exists": "L’hai già segnalato. È in attesa di revisione.",
+    "content_too_long": "È troppo lungo. Accorcialo e riprova.",
+    "body_too_large": "È troppo lungo. Accorcialo e riprova."
   }
 }

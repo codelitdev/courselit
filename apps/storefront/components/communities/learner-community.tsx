@@ -73,6 +73,7 @@ import {
   useLearnerCommunityMediaUploader,
 } from "@/lib/community-media-uploader";
 import { openRazorpayCheckout } from "@/lib/razorpay";
+import { assertCommunityContentFits } from "@/lib/community-content";
 import { RequestError, requestJson } from "@/lib/request-json";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 import {
@@ -1064,6 +1065,7 @@ export function LearnerCommunity({
     setBusy(true);
     setError(null);
     try {
+      assertCommunityContentFits(draft.content);
       await requestJson(
         `/api/v1/learner/communities/${encodeURIComponent(communityId)}/posts`,
         {
@@ -1234,6 +1236,7 @@ export function LearnerCommunity({
     if (!communityDescriptionHasContent(draft) || busy) return;
     setBusy(true);
     try {
+      assertCommunityContentFits(draft);
       await requestJson(
         `/api/v1/learner/community-posts/${encodeURIComponent(postId)}/comments`,
         {
@@ -1443,6 +1446,7 @@ export function LearnerCommunity({
     if (!communityDescriptionHasContent(content) || savingCommentEdit) return;
     setSavingCommentEdit(true);
     try {
+      assertCommunityContentFits(content);
       const updated = await requestJson<CommunityComment>(
         `/api/v1/learner/community-comments/${encodeURIComponent(commentId)}`,
         { method: "PATCH", body: JSON.stringify({ content }) },
@@ -1497,6 +1501,7 @@ export function LearnerCommunity({
     const draft = postEditDraftRef.current;
     if (!draft.title.trim() || !communityDescriptionHasContent(draft.content)) return;
     try {
+      assertCommunityContentFits(draft.content);
       const updated = await requestJson<CommunityPost>(
         `/api/v1/learner/community-posts/${encodeURIComponent(postId)}`,
         {

@@ -25,6 +25,8 @@
     "upload_not_allowed": "Ce fichier ne peut pas être importé.",
     "order_bump_already_owned": "Vous possédez déjà l'option. Nous l'avons retirée de votre commande.",
     "order_bump_unavailable": "L'option n'est plus proposée. Nous l'avons retirée de votre commande.",
-    "report_exists": "Vous l’avez déjà signalé. Le signalement attend d’être examiné."
+    "report_exists": "Vous l’avez déjà signalé. Le signalement attend d’être examiné.",
+    "content_too_long": "C’est trop long. Raccourcissez-le et réessayez.",
+    "body_too_large": "C’est trop long. Raccourcissez-le et réessayez."
   }
 }

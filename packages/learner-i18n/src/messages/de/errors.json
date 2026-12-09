@@ -25,6 +25,8 @@
     "upload_not_allowed": "Diese Datei kann nicht hochgeladen werden.",
     "order_bump_already_owned": "Du besitzt das Zusatzprodukt bereits. Wir haben es aus deiner Bestellung entfernt.",
     "order_bump_unavailable": "Das Zusatzprodukt wird nicht mehr angeboten. Wir haben es aus deiner Bestellung entfernt.",
-    "report_exists": "Du hast das bereits gemeldet. Es wartet auf Prüfung."
+    "report_exists": "Du hast das bereits gemeldet. Es wartet auf Prüfung.",
+    "content_too_long": "Das ist zu lang. Kürze es und versuche es erneut.",
+    "body_too_large": "Das ist zu lang. Kürze es und versuche es erneut."
   }
 }
