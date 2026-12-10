@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import type { Clock } from "@codelitdev/platform";
 import { eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
@@ -178,6 +178,17 @@ async function outboxEmails(runtime: Runtime) {
       },
   );
 }
+
+// Calendar links are built from the school host; a local STOREFRONT_PORT would
+// add a port to them, so run without one.
+const originalStorefrontPort = process.env.STOREFRONT_PORT;
+beforeAll(() => {
+  delete process.env.STOREFRONT_PORT;
+});
+afterAll(() => {
+  if (originalStorefrontPort === undefined) delete process.env.STOREFRONT_PORT;
+  else process.env.STOREFRONT_PORT = originalStorefrontPort;
+});
 
 describe("event access rules", () => {
   const facts = (overrides: Partial<EventAccessFacts> = {}): EventAccessFacts => ({
