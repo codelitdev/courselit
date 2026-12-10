@@ -41,6 +41,7 @@ import { requestJson } from "@/lib/request-json";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 import { LearnerSpacePost } from "@/components/communities/learner-community";
 import { LearnerAuthorName } from "@/components/communities/learner-author-name";
+import { LearnerFeedSearch } from "@/components/communities/learner-feed-search";
 import { LearnerProducts } from "@/components/dashboard/learner-products";
 import { UpcomingEvents } from "@/components/events/upcoming-events";
 import { learnerHomeView } from "@/lib/learner-home";
@@ -553,6 +554,8 @@ export function LearnerFeed({
   const [publishing, setPublishing] = useState(false);
   const [feedRevision, setFeedRevision] = useState(0);
   const [homeView, setHomeView] = useState<"feed" | "products">("feed");
+  /** While a search is typed, its results replace the feed. */
+  const [searching, setSearching] = useState(false);
 
   const selectedSpaceId = useMemo(() => {
     if (!requestedSpaceId) return null;
@@ -815,19 +818,30 @@ export function LearnerFeed({
   return (
     <div className="mx-auto grid w-full max-w-4xl gap-7">
       {requestedSpaceId ? null : <LearnerCommunityMembershipBar />}
-      {postableSpaces.length > 0 ? (
-        <FeedComposer onOpen={() => setComposeOpen(true)} />
+      {spaces.length > 0 ? (
+        <LearnerFeedSearch
+          spaces={spaces}
+          spaceId={selectedSpaceId}
+          onActiveChange={setSearching}
+        />
       ) : null}
-      <FeedAnnouncement banner={banner} />
-      {requestedSpaceId ? null : <UpcomingEvents audience="community" />}
+      {searching ? null : (
+        <>
+          {postableSpaces.length > 0 ? (
+            <FeedComposer onOpen={() => setComposeOpen(true)} />
+          ) : null}
+          <FeedAnnouncement banner={banner} />
+          {requestedSpaceId ? null : <UpcomingEvents audience="community" />}
+        </>
+      )}
 
-      {error ? (
+      {searching ? null : error ? (
         <LearnerText2 className="text-destructive" role="alert">
           {error}
         </LearnerText2>
       ) : null}
 
-      {loading ? (
+      {searching ? null : loading ? (
         <CourseLitLoading label={t("loading")} className="min-h-64" />
       ) : (
         <section className="grid gap-6" aria-label={t("feedLabel")}>

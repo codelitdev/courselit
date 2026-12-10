@@ -25,7 +25,7 @@ See [Checkout and purchases](/docs/learners/purchases) for the checkout page. In
 
 Members use the same dashboard as learners, see [The learner dashboard](/docs/learners/learner-dashboard):
 
-- **Home** shows the community's name, your welcome banner and the latest posts from every space they can open.
+- **Home** shows the community's name, your welcome banner and the latest posts from every space they can open, with a search box above them (see [Searching](#searching)).
 - Each space has its own page from the **Spaces** group in the sidebar.
 - Pinned posts are marked and stay at the top.
 
@@ -68,6 +68,19 @@ Open a post you wrote and use its actions menu (three dots):
 - **Delete** asks for confirmation, then removes the post and its comments from the feed and the space. It can't be undone.
 
 Comments work the same way: authors edit and delete their own from the comment's menu. Members whose membership was removed, paused or rejected can no longer edit or delete their posts. Moderators can still delete any post or comment, see [Moderation](/docs/communities/moderation).
+
+## Searching
+
+The search box at the top of Home and of each space finds posts by their title, their text and their comments. Results replace the feed while something is typed; clear the box (or press Escape) to get the feed back.
+
+- On Home, search covers every space the member can open. On a space's page, it covers that space only. Members never see results from spaces they can't open, such as a space for another plan or a course discussion they haven't bought.
+- **Space** narrows Home's results to one space, and **Sort by** orders them by **Best match** or **Newest** post.
+- Each result shows the post's space and title and a short extract around the first matching word, in bold. When a comment matched, the result says who commented, and opening it scrolls to that comment.
+- **More from** a person keeps only posts and comments they wrote. Remove the filter with the cross next to their name.
+- Every word matches longer words it starts, so `shade` finds "shaders". Put a phrase in quotes ("pixel art"), put `-` before a word to leave out posts with it, and use `or` between alternatives. Case doesn't matter, but accents do: `cafe` doesn't find "café".
+- Deleted posts and comments are never found.
+
+Your team can search the same way with `GET /v1/communities/{communityId}/posts?search=…` (the `list_community_posts` tool for AI assistants), which also takes `spaceId`, `authorId` (an author's `profileId`) and `sort`. Without `search`, `authorId` lists one person's posts.
 
 ## Notifications
 
