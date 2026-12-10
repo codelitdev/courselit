@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/codelit/input";
 import { Switch } from "@/components/ui/codelit/switch";
 import { bannerSwitchUpdate, communityDetailsDirty } from "@/lib/community-details";
 import { cn } from "@/lib/utils";
+import { CommunityDirectorySettingsCard } from "./community-directory";
 import { CommunityFeaturedImage } from "./community-featured-image";
 import { CommunityHomePreview } from "./community-previews";
 import { WhoGetsIn } from "./community-setup";
@@ -25,6 +26,7 @@ import {
   type CommunityRequest,
   errorMessage,
   type Post,
+  SaveRow,
   type School,
   type StorefrontPlan,
 } from "./community-shared";
@@ -313,6 +315,11 @@ export function CommunityDetails({
             />
           ) : null}
         </CommunityCard>
+        <CommunityDirectorySettingsCard
+          communityId={community.id}
+          request={request}
+          setNotice={setNotice}
+        />
         <PaymentPlanList
           listPath={`/api/v1/communities/${encodeURIComponent(community.id)}/plans`}
           createPath={`/api/v1/communities/${encodeURIComponent(community.id)}/plans`}
@@ -388,41 +395,6 @@ export function CommunityDetails({
           in the page editor.
         </p>
       </div>
-    </div>
-  );
-}
-
-/**
- * A card's own save controls, shown once its text is edited, the same as
- * product settings: switches and choices elsewhere save immediately.
- */
-function SaveRow({
-  dirty,
-  saving,
-  canSave = true,
-  label,
-  onDiscard,
-  onSave,
-}: {
-  dirty: boolean;
-  saving: boolean;
-  canSave?: boolean;
-  label: string;
-  onDiscard: () => void;
-  onSave: () => void;
-}) {
-  if (!dirty) return null;
-  return (
-    <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-      <span className="mr-auto text-sm text-muted-foreground">
-        You have unsaved changes.
-      </span>
-      <Button type="button" variant="ghost" onClick={onDiscard} disabled={saving}>
-        Discard
-      </Button>
-      <Button type="button" onClick={onSave} disabled={saving || !canSave}>
-        {saving ? "Saving…" : label}
-      </Button>
     </div>
   );
 }

@@ -49,6 +49,7 @@ import {
   StatusBadge,
   type StorefrontPlan,
 } from "./community-shared";
+import { MemberProfileSummary } from "./community-member-profile";
 
 type MemberFilter = "all" | "pending" | "active" | "rejected";
 
@@ -567,6 +568,15 @@ export function CommunityMembers({
                           ) : null}
                         </div>
                       </div>
+                      {member.profile ? (
+                        <div className="pl-12">
+                          <MemberProfileSummary
+                            name={name}
+                            imageUrl={member.member?.imageUrl ?? null}
+                            profile={member.profile}
+                          />
+                        </div>
+                      ) : null}
                       {member.status === "pending" ? (
                         <div className="mt-2 max-w-sm rounded-md border bg-card px-3 py-2">
                           {member.paymentReceived ? (

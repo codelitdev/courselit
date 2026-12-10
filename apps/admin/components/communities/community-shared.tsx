@@ -10,6 +10,8 @@ import { FileText, Film } from "lucide-react";
 import Image from "next/image";
 import type { ComponentProps } from "react";
 import type { SalesPage, StorefrontPlan } from "@/components/products/product-types";
+import { Button } from "@/components/ui/codelit/button";
+import type { AdminCommunityMemberProfile } from "@/lib/community-directory";
 import { cn } from "@/lib/utils";
 
 export type School = {
@@ -74,6 +76,8 @@ export type Membership = {
   postsCount?: number;
   /** Paid for this community, net of refunds, per currency. */
   totalPaid?: Array<{ currency: string; amountMinor: number }>;
+  /** The member's community profile. */
+  profile?: AdminCommunityMemberProfile;
   createdAt: string;
   updatedAt: string;
 };
@@ -445,5 +449,40 @@ export function StatusBadge({
       <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
       {children}
     </span>
+  );
+}
+
+/**
+ * A card's own save controls, shown once its text is edited, the same as
+ * product settings: switches and choices elsewhere save immediately.
+ */
+export function SaveRow({
+  dirty,
+  saving,
+  canSave = true,
+  label,
+  onDiscard,
+  onSave,
+}: {
+  dirty: boolean;
+  saving: boolean;
+  canSave?: boolean;
+  label: string;
+  onDiscard: () => void;
+  onSave: () => void;
+}) {
+  if (!dirty) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+      <span className="mr-auto text-sm text-muted-foreground">
+        You have unsaved changes.
+      </span>
+      <Button type="button" variant="ghost" onClick={onDiscard} disabled={saving}>
+        Discard
+      </Button>
+      <Button type="button" onClick={onSave} disabled={saving || !canSave}>
+        {saving ? "Saving…" : label}
+      </Button>
+    </div>
   );
 }
