@@ -27,6 +27,7 @@ Members use the same dashboard as learners, see [The learner dashboard](/docs/le
 
 - **Home** shows the community's name, your welcome banner and the latest posts from every space they can open, with a search box above them (see [Searching](#searching)).
 - Each space has its own page from the **Spaces** group in the sidebar.
+- Spaces their plan doesn't include are listed there too, with a lock icon, unless you hid them. Opening one shows its name and description and an **Upgrade to** button for each plan that includes it (see [Upgrading to another plan](#upgrading-to-another-plan)).
 - Pinned posts are marked and stay at the top.
 
 ## Posting
@@ -101,6 +102,12 @@ The person mentioned gets a notification, in the app, by email and as a push not
 ## Notifications
 
 When someone posts, comments, replies, reacts or mentions them, members are notified in the app and by email, according to the choices on their **Notifications** page. Members who'd rather get fewer emails can pick a **Daily digest**: one email a day that sums up the community activity since the last one. See [Learner account](/docs/learners/account#email-frequency).
+
+## Upgrading to another plan
+
+A member on a free or one-time plan can move to another paid plan of your community, for example to open a space their plan doesn't include. **Upgrade to** on a locked space opens checkout for that plan. Checkout says they're already a member and lists your paid plans other than theirs. They keep their current plan, and their role, until the payment goes through; then their membership moves to the new plan and the space opens. If the payment fails, nothing changes.
+
+A member paying by subscription or installments can't switch this way: checkout asks them to contact you, as moving between recurring plans would need the current billing stopped first.
 
 ## Leaving
 

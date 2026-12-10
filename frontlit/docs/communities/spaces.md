@@ -16,6 +16,7 @@ Each space shows:
 - Who can post: **Members post** or **Admins post**.
 - **Auto-follow** when the space is followed automatically.
 - Who has access: **All community members**, a number of community plans, a product's members or "Staff only" when no rule is set.
+- **Hidden from other plans** when members on other plans don't see the space (see [Show locked spaces to other plans](#show-locked-spaces-to-other-plans)).
 
 ## Create a space
 
@@ -57,6 +58,14 @@ A learner gets access when any selected community plan or any product rule match
 A space with no access rule can only be seen by staff.
 
 </Callout>
+
+### Show locked spaces to other plans
+
+When a space is open only to some community plans, members on your other plans still see it in their sidebar, with a lock icon. Opening it shows the space's name and description, says their plan doesn't include it, and offers an **Upgrade to** button for each selected plan that is on sale, with its price. The button takes them to checkout for that plan. They never see the space's posts until they upgrade.
+
+To keep a space out of sight instead, turn off **Show to members on other plans** under **Selected plans or products**. The setting is on for new spaces. It is also available as `showWhenLocked` on `POST /v1/spaces` and `PATCH /v1/spaces/{spaceId}` (the `create_space` and `update_space` tools for AI assistants).
+
+Spaces opened only by buying a product are not shown to members who haven't bought it, as there is no community plan to upgrade to.
 
 ## Edit a space
 
