@@ -88,6 +88,7 @@ import {
   orderSpacesBodySchema,
   processScormPackageBodySchema,
   productAnalyticsRangeSchema,
+  communityAnalyticsQuerySchema,
   reorderLessonsBodySchema,
   reorderSectionsBodySchema,
   scormRuntimeUpdateBodySchema,
@@ -415,6 +416,7 @@ import { createOpenApiDocument } from "./openapi.js";
 import { COURSELIT_PERMISSIONS, type CourseLitPermission } from "./permissions.js";
 import { createPreviewGrant, readPreviewProduct } from "./preview.js";
 import { getProductAnalytics } from "./product-analytics.js";
+import { getCommunityAnalytics } from "./community-analytics.js";
 import {
   getProductCustomerProgress,
   listProductCustomers,
@@ -4549,6 +4551,26 @@ export async function dispatch(
         deps.db,
         context,
         decodeURIComponent(communityDirectoryMatch[1]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityAnalyticsMatch = /^\/v1\/communities\/([^/]+)\/analytics$/.exec(path);
+    if (request.method === "GET" && communityAnalyticsMatch) {
+      const parsed = communityAnalyticsQuerySchema.safeParse({
+        range: query.get("range") ?? undefined,
+        planId: query.get("planId") || undefined,
+      });
+      if (!parsed.success) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
+      const result = await getCommunityAnalytics(
+        deps.db,
+        context,
+        decodeURIComponent(communityAnalyticsMatch[1]!),
         parsed.data,
         deps.clock,
       );

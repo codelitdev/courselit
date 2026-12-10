@@ -123,6 +123,8 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Reads the sales page for a product or community: resourceType is 'product' or 'community', resourceId is its id.",
   getProductAnalytics:
     "Reads enrolment, completion and revenue figures for one product.",
+  getCommunityAnalytics:
+    "Reads the community's health for a period (range: 1d, 7d, 30d, 90d, 1y or lifetime; default 30d), optionally for members on one plan (planId): members now; daily, weekly and monthly active members (posted, commented, reacted, opened a feed or signed in); posts, comments, joins and leaves with growth on the previous period; churn rate; per-week counts; the busiest spaces; community revenue less refunds, revenue per member, and MRR. Money is in the school's currency's minor unit.",
   getSchoolOverview:
     "Reads the school's headline numbers: customers, products, revenue and recent activity.",
 

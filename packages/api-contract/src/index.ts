@@ -530,6 +530,83 @@ export const schoolOverviewSchema = z.object({
   communityMembers: activityMetricSchema,
   subscribers: activityMetricSchema,
 });
+
+export const communityAnalyticsQuerySchema = z.object({
+  range: productAnalyticsRangeSchema.default("30d"),
+  /** Only members on this community plan (its id); every plan when left out. */
+  planId: z.string().trim().min(1).max(100).optional(),
+});
+const communityCountMetricSchema = z.object({
+  count: z.number().int().nonnegative(),
+  growth: analyticsGrowthSchema,
+});
+/**
+ * A community's health for its owner. "Members" hold access to the community
+ * (active, in a payment grace period, or paused). A member is active on a day
+ * when they posted, commented, reacted, opened a feed or signed in.
+ */
+export const communityAnalyticsSchema = z.object({
+  communityId: z.string(),
+  range: productAnalyticsRangeSchema,
+  planId: z.string().nullable(),
+  currency: z.string(),
+  /** Members holding access now. */
+  members: z.number().int().nonnegative(),
+  activeMembers: z.object({
+    /** Members active today, in the last 7 days and in the last 30 days (UTC). */
+    daily: z.number().int().nonnegative(),
+    weekly: z.number().int().nonnegative(),
+    monthly: z.number().int().nonnegative(),
+    /** Members active at least once in the period. */
+    period: communityCountMetricSchema,
+    /** Members active on each day of the period. */
+    points: z.array(
+      z.object({ date: z.string(), count: z.number().int().nonnegative() }),
+    ),
+  }),
+  posts: communityCountMetricSchema,
+  comments: communityCountMetricSchema,
+  /** Memberships that started giving access in the period. */
+  joins: communityCountMetricSchema,
+  /** Memberships that stopped giving access: left, ran out, removed or banned. */
+  leaves: communityCountMetricSchema,
+  /** leaves ÷ members at the start of the period; null with none then. */
+  churnRate: z.number().nonnegative().nullable(),
+  /** Per week (starting Monday, UTC) of the period. */
+  weeks: z.array(
+    z.object({
+      weekStart: z.string(),
+      posts: z.number().int().nonnegative(),
+      comments: z.number().int().nonnegative(),
+      joins: z.number().int().nonnegative(),
+      leaves: z.number().int().nonnegative(),
+    }),
+  ),
+  /** The busiest spaces of the period, by posts plus comments. */
+  topSpaces: z.array(
+    z.object({
+      spaceId: z.string(),
+      name: z.string(),
+      posts: z.number().int().nonnegative(),
+      comments: z.number().int().nonnegative(),
+      /** Members who posted or commented there. */
+      contributors: z.number().int().nonnegative(),
+    }),
+  ),
+  /** Community payments received in the period, less refunds, in `currency`. */
+  revenue: z.object({
+    amountMinor: z.number().int().nonnegative(),
+    growth: analyticsGrowthSchema,
+    /** revenue ÷ members now; null without members. */
+    perMemberMinor: z.number().int().nonnegative().nullable(),
+  }),
+  /** Monthly recurring revenue of live subscriptions now (yearly ones ÷ 12). */
+  mrr: z.object({
+    amountMinor: z.number().int().nonnegative(),
+    subscriptions: z.number().int().nonnegative(),
+  }),
+});
+export type CommunityAnalytics = z.infer<typeof communityAnalyticsSchema>;
 const storefrontPlanInputFields = {
   name: z.string().trim().min(1).max(200),
   description: z.string().max(2_000).default(""),
@@ -4304,6 +4381,21 @@ export const contract = c.router({
       "Set the welcome message new members see and are emailed, and turn the getting-started checklist on or off",
     responses: {
       200: communityWelcomeSettingsSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getCommunityAnalytics: {
+    method: "GET",
+    path: "/v1/communities/:communityId/analytics",
+    pathParams: z.object({ communityId: z.string() }),
+    query: communityAnalyticsQuerySchema,
+    summary:
+      "Community health: active members, posts and comments, top spaces, joins and leaves, revenue and MRR",
+    responses: {
+      200: communityAnalyticsSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,

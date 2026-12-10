@@ -291,6 +291,7 @@ export const OPERATION_POLICIES = {
   getCommunityDirectorySettings: schoolOp(["communities:read"]),
   updateCommunityDirectorySettings: schoolOp(["communities:write"]),
   getCommunityWelcomeSettings: schoolOp(["communities:read"]),
+  getCommunityAnalytics: schoolOp(["analytics:read"]),
   updateCommunityWelcomeSettings: schoolOp(["communities:write"]),
   listCommunityMembers: schoolOp(["communities:read"]),
   exportCommunityMembers: schoolOp(["communities:read"]),
