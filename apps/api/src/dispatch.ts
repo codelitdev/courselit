@@ -27,6 +27,8 @@ import {
   communityMembershipListQuerySchema,
   communityDirectoryQuerySchema,
   updateCommunityDirectorySettingsBodySchema,
+  updateCommunityWelcomeSettingsBodySchema,
+  updateLearnerCommunityWelcomeBodySchema,
   updateLearnerCommunityProfileBodySchema,
   communityReactionBodySchema,
   communityStatusQuerySchema,
@@ -342,6 +344,12 @@ import {
   updateCommunityDirectorySettings,
   updateLearnerCommunityProfile,
 } from "./community-directory.js";
+import {
+  getCommunityWelcomeSettings,
+  getLearnerCommunityWelcome,
+  updateCommunityWelcomeSettings,
+  updateLearnerCommunityWelcome,
+} from "./community-welcome.js";
 import { listMentionSuggestions } from "./community-mentions.js";
 import {
   assertLearnerSchool,
@@ -2443,6 +2451,36 @@ export async function dispatch(
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
       }
+      const learnerCommunityWelcomeMatch =
+        /^\/v1\/learner\/communities\/([^/]+)\/welcome$/.exec(path);
+      if (request.method === "GET" && learnerCommunityWelcomeMatch) {
+        const result = await getLearnerCommunityWelcome(
+          deps.db,
+          learnerCommunityViewer,
+          decodeURIComponent(learnerCommunityWelcomeMatch[1]!),
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "PATCH" && learnerCommunityWelcomeMatch) {
+        const parsed = updateLearnerCommunityWelcomeBodySchema.safeParse(
+          request.body ?? {},
+        );
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await updateLearnerCommunityWelcome(
+          deps.db,
+          learnerCommunityViewer,
+          decodeURIComponent(learnerCommunityWelcomeMatch[1]!),
+          parsed.data,
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
       const learnerCommunityProfileMatch =
         /^\/v1\/learner\/communities\/([^/]+)\/profile$/.exec(path);
       if (request.method === "GET" && learnerCommunityProfileMatch) {
@@ -4510,6 +4548,34 @@ export async function dispatch(
         deps.db,
         context,
         decodeURIComponent(communityDirectoryMatch[1]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityWelcomeMatch = /^\/v1\/communities\/([^/]+)\/welcome$/.exec(path);
+    if (request.method === "GET" && communityWelcomeMatch) {
+      const result = await getCommunityWelcomeSettings(
+        deps.db,
+        context,
+        decodeURIComponent(communityWelcomeMatch[1]!),
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    if (request.method === "PATCH" && communityWelcomeMatch) {
+      const parsed = updateCommunityWelcomeSettingsBodySchema.safeParse(
+        request.body ?? {},
+      );
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await updateCommunityWelcomeSettings(
+        deps.db,
+        context,
+        decodeURIComponent(communityWelcomeMatch[1]!),
         parsed.data,
         deps.clock,
       );

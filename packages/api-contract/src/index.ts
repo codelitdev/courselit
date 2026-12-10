@@ -22,6 +22,7 @@ export * from "./team-permissions.js";
 export * from "./youtube.js";
 export * from "./community-content.js";
 export * from "./member-profile.js";
+export * from "./community-welcome.js";
 export * from "./community-mentions.js";
 export * from "./community-feed.js";
 import {
@@ -31,6 +32,7 @@ import {
   DEFAULT_COMMUNITY_FEED_TOP_PERIOD,
 } from "./community-feed.js";
 import { MENTION_SUGGESTIONS_LIMIT } from "./community-mentions.js";
+import { COMMUNITY_WELCOME_MESSAGE_MAX } from "./community-welcome.js";
 import {
   COMMUNITY_PROFILE_FIELD_OPTIONS_MAX,
   COMMUNITY_PROFILE_FIELD_VALUE_MAX,
@@ -2224,6 +2226,49 @@ export const updateLearnerCommunityProfileBodySchema = z.object({
     .optional(),
 });
 
+/** The community's welcome flow settings, as its owner sets them. */
+export const communityWelcomeSettingsSchema = z.object({
+  communityId: z.string(),
+  /**
+   * Shown once in the app on a new member's first visit and emailed to them
+   * when they join. Plain text; blank lines separate paragraphs. Empty sends
+   * and shows nothing.
+   */
+  message: z.string(),
+  /** Whether new members see the getting-started checklist on Home. */
+  checklistEnabled: z.boolean(),
+});
+
+export const updateCommunityWelcomeSettingsBodySchema = z.object({
+  message: z.string().max(COMMUNITY_WELCOME_MESSAGE_MAX).optional(),
+  checklistEnabled: z.boolean().optional(),
+});
+
+/** What the signed-in member still has to see or do to get started. */
+export const learnerCommunityWelcomeSchema = z.object({
+  communityId: z.string(),
+  communityName: z.string(),
+  /** The owner's welcome message; empty when there is none. */
+  message: z.string(),
+  /** The member already closed the welcome message. */
+  messageSeen: z.boolean(),
+  /** The owner turned the getting-started checklist on. */
+  checklistEnabled: z.boolean(),
+  /** The member dismissed the checklist (and the profile prompt). */
+  checklistDismissed: z.boolean(),
+  /** Which getting-started steps the member has done. */
+  steps: z.object({
+    completeProfile: z.boolean(),
+    introduceYourself: z.boolean(),
+    firstComment: z.boolean(),
+  }),
+});
+
+export const updateLearnerCommunityWelcomeBodySchema = z.object({
+  messageSeen: z.literal(true).optional(),
+  checklistDismissed: z.literal(true).optional(),
+});
+
 /** A member's profile as the school's team sees it in the member list. */
 export const adminCommunityMemberProfileSchema = z.object({
   headline: z.string(),
@@ -4212,6 +4257,33 @@ export const contract = c.router({
       404: platformErrorSchema,
     },
   },
+  getCommunityWelcomeSettings: {
+    method: "GET",
+    path: "/v1/communities/:communityId/welcome",
+    pathParams: z.object({ communityId: z.string() }),
+    summary: "The community's welcome message and getting-started checklist setting",
+    responses: {
+      200: communityWelcomeSettingsSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateCommunityWelcomeSettings: {
+    method: "PATCH",
+    path: "/v1/communities/:communityId/welcome",
+    pathParams: z.object({ communityId: z.string() }),
+    body: updateCommunityWelcomeSettingsBodySchema,
+    summary:
+      "Set the welcome message new members see and are emailed, and turn the getting-started checklist on or off",
+    responses: {
+      200: communityWelcomeSettingsSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
   listCommunityMembers: {
     method: "GET",
     path: "/v1/communities/:communityId/members",
@@ -5062,6 +5134,33 @@ export const contract = c.router({
     summary: "Choose whether to show in the member directory, and answer profile fields",
     responses: {
       200: learnerCommunityProfileSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getLearnerCommunityWelcome: {
+    method: "GET",
+    path: "/v1/learner/communities/:communityId/welcome",
+    pathParams: z.object({ communityId: z.string() }),
+    summary:
+      "The signed-in member's welcome message and getting-started checklist progress",
+    responses: {
+      200: learnerCommunityWelcomeSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateLearnerCommunityWelcome: {
+    method: "PATCH",
+    path: "/v1/learner/communities/:communityId/welcome",
+    pathParams: z.object({ communityId: z.string() }),
+    body: updateLearnerCommunityWelcomeBodySchema,
+    summary: "Close the welcome message or dismiss the getting-started checklist",
+    responses: {
+      200: learnerCommunityWelcomeSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,

@@ -22,6 +22,10 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Reads a community's member directory settings: whether the directory is on, whether members may filter it by plan, and the profile fields members can fill in. Needs the communityId from list_communities or get_school_community.",
   updateCommunityDirectorySettings:
     "Turns a community's member directory on or off, sets whether members may filter it by plan (which can reveal what people pay), and replaces its profile fields (text or single-choice, up to 10; keep a field's id to keep members' answers, leave a field out to remove it). Turning the directory on lets members see each other's profiles. Confirm with the user first.",
+  getCommunityWelcomeSettings:
+    "Reads a community's welcome flow settings: the welcome message new members see once in the app and are emailed when they join, and whether they see the getting-started checklist (complete profile, introduce yourself, first comment). Needs the communityId from list_communities or get_school_community.",
+  updateCommunityWelcomeSettings:
+    "Sets a community's welcome message (plain text, blank lines between paragraphs, up to 5000 characters; empty turns it off) and turns the getting-started checklist on or off. Members who join afterwards get the message by email and see it once on Home; members who already joined are not emailed.",
   listCommunityMembers:
     "Lists a community's members with their roles, membership status, last seen time, posts count and total paid. Filter by status, or search by name or email.",
   exportCommunityMembers:

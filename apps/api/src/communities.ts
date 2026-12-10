@@ -2116,6 +2116,8 @@ export async function createCommunity(
         directoryEnabled: false,
         directoryPlanFilter: false,
         profileFields: [],
+        welcomeMessage: "",
+        onboardingChecklist: true,
         deletedAt: null,
         createdBy: context.principalId,
         createdAt: now,
@@ -4252,7 +4254,9 @@ export async function listPosts(
   if (!(await canReadCommunity(db, school.schoolId, community.id, viewer)))
     return forbidden();
   const search = options.search?.trim() ?? "";
-  const showPinnedFirst = !options.spaceId;
+  // Pinned posts lead the community's feed and each space's ("Start here"),
+  // but not one member's posts on their profile.
+  const showPinnedFirst = !options.authorId;
   const cursor = search ? null : decodeCommunityPostCursor(options.cursor);
   const searchOffset = search ? decodeSearchCursor(options.cursor) : 0;
   if ((options.cursor && !search && !cursor) || searchOffset === null) {

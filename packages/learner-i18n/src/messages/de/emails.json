@@ -42,6 +42,10 @@
     "signInHint": "Melde dich mit dieser E-Mail-Adresse an, um die anderen Mitglieder kennenzulernen.",
     "button": "Zur Community"
   },
+  "communityWelcome": {
+    "subject": "Willkommen bei {community}",
+    "button": "Zur Community"
+  },
   "receipt": {
     "subjectRenewal": "Zahlung für {item} erhalten",
     "subjectFree": "Du bist dabei: {item}",

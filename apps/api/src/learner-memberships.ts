@@ -189,6 +189,9 @@ export async function upsertLearnerMembership(
     statusBeforeBan: null,
     mutedAt: null,
     mutedUntil: null,
+    welcomeEmailSentAt: null,
+    welcomeSeenAt: null,
+    onboardingDismissedAt: null,
     createdAt: now,
   } satisfies typeof schema.learnerMemberships.$inferInsert;
   await db.insert(schema.learnerMemberships).values(row);

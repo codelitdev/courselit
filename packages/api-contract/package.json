@@ -84,6 +84,10 @@
       "types": "./src/community-mentions.ts",
       "import": "./src/community-mentions.ts"
     },
+    "./community-welcome": {
+      "types": "./src/community-welcome.ts",
+      "import": "./src/community-welcome.ts"
+    },
     "./member-profile": {
       "types": "./src/member-profile.ts",
       "import": "./src/member-profile.ts"

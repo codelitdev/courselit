@@ -42,6 +42,10 @@
     "signInHint": "Sign in with this email address to meet the other members.",
     "button": "Go to the community"
   },
+  "communityWelcome": {
+    "subject": "Welcome to {community}",
+    "button": "Go to the community"
+  },
   "receipt": {
     "subjectRenewal": "Payment received for {item}",
     "subjectFree": "You're in: {item}",

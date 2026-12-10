@@ -244,6 +244,9 @@ async function membershipsSection(c: Collector) {
     bannedUntil: iso(m.bannedUntil),
     mutedAt: iso(m.mutedAt),
     mutedUntil: iso(m.mutedUntil),
+    welcomeEmailSentAt: iso(m.welcomeEmailSentAt),
+    welcomeSeenAt: iso(m.welcomeSeenAt),
+    onboardingDismissedAt: iso(m.onboardingDismissedAt),
     createdAt: iso(m.createdAt),
     updatedAt: iso(m.updatedAt),
   }));

@@ -42,6 +42,10 @@
     "signInHint": "Inicia sesión con esta dirección de correo para conocer a los demás miembros.",
     "button": "Ir a la comunidad"
   },
+  "communityWelcome": {
+    "subject": "Te damos la bienvenida a {community}",
+    "button": "Ir a la comunidad"
+  },
   "receipt": {
     "subjectRenewal": "Pago recibido por {item}",
     "subjectFree": "Ya tienes acceso: {item}",

@@ -120,6 +120,13 @@
       "when": 1796881793078,
       "tag": "0016_community_post_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796881974883,
+      "tag": "0017_community_welcome",
+      "breakpoints": true
     }
   ]
 }

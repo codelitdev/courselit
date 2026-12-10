@@ -67,6 +67,14 @@ export const learnerMemberships = pgTable(
     /** A muted member reads but can't post, comment or react, until `mutedUntil` (null: until unmuted). */
     mutedAt: timestamp("muted_at", { withTimezone: true }),
     mutedUntil: timestamp("muted_until", { withTimezone: true }),
+    /**
+     * Community welcome flow: when the community's welcome email went out
+     * (once per membership), when the member closed the in-app welcome
+     * message, and when they dismissed the getting-started checklist.
+     */
+    welcomeEmailSentAt: timestamp("welcome_email_sent_at", { withTimezone: true }),
+    welcomeSeenAt: timestamp("welcome_seen_at", { withTimezone: true }),
+    onboardingDismissedAt: timestamp("onboarding_dismissed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },

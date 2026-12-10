@@ -44,6 +44,14 @@ export const communities = pgTable(
       .$type<CommunityProfileField[]>()
       .notNull()
       .default([]),
+    /**
+     * What new members are told when they join: shown once in the app on
+     * their first visit and emailed to them on joining. Plain text; blank
+     * lines separate paragraphs. Empty sends and shows nothing.
+     */
+    welcomeMessage: text("welcome_message").notNull().default(""),
+    /** Whether new members see the getting-started checklist on Home. */
+    onboardingChecklist: boolean("onboarding_checklist").notNull().default(true),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdBy: text("created_by")
       .notNull()
