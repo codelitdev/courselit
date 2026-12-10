@@ -30,6 +30,7 @@
     "body_too_large": "Es demasiado largo. Acórtalo e inténtalo de nuevo.",
     "member_banned": "No puedes unirte a esta comunidad: te han expulsado o suspendido.",
     "community_member_muted": "Estás silenciado en esta comunidad, así que no puedes publicar, comentar ni reaccionar.",
+    "community_post_comments_locked": "Los comentarios están desactivados en esta publicación.",
     "cannot_moderate_owner": "No se puede moderar al propietario de la escuela.",
     "cannot_moderate_team_member": "Aquí no se puede moderar a miembros del equipo de la escuela.",
     "cannot_moderate_moderator": "Aquí no se puede moderar a otros moderadores.",

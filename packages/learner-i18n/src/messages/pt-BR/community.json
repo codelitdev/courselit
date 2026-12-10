@@ -41,6 +41,7 @@
     "updatePost": "Não foi possível atualizar esta publicação.",
     "updateComment": "Não foi possível atualizar este comentário.",
     "pinPost": "Não foi possível fixar esta publicação.",
+    "lockComments": "Não foi possível alterar os comentários desta publicação.",
     "loadSpaces": "Não foi possível carregar seus espaços."
   },
   "toasts": {
@@ -96,6 +97,8 @@
     "report": "Denunciar",
     "pin": "Fixar publicação",
     "unpin": "Desafixar publicação",
+    "lockComments": "Desativar comentários",
+    "unlockComments": "Ativar comentários",
     "edit": "Editar",
     "delete": "Excluir",
     "moderate": "Moderar autor"
@@ -111,6 +114,7 @@
     "admin": "Administração",
     "member": "Membro da comunidade",
     "pinned": "Fixada",
+    "commentsLocked": "Os comentários estão desativados",
     "editTitle": "Editar título da publicação",
     "editPlaceholder": "Compartilhe algo com a comunidade…",
     "addYoutubeVideo": "Adicionar vídeo do YouTube",

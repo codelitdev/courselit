@@ -41,6 +41,7 @@
     "updatePost": "Impossibile aggiornare questo post.",
     "updateComment": "Impossibile aggiornare questo commento.",
     "pinPost": "Impossibile fissare questo post.",
+    "lockComments": "Impossibile modificare i commenti di questo post.",
     "loadSpaces": "Impossibile caricare i tuoi spazi."
   },
   "toasts": {
@@ -96,6 +97,8 @@
     "report": "Segnala",
     "pin": "Fissa post",
     "unpin": "Non fissare più",
+    "lockComments": "Disattiva i commenti",
+    "unlockComments": "Attiva i commenti",
     "edit": "Modifica",
     "delete": "Elimina",
     "moderate": "Modera l'autore"
@@ -111,6 +114,7 @@
     "admin": "Amministrazione",
     "member": "Membro della community",
     "pinned": "Fissato",
+    "commentsLocked": "I commenti sono disattivati",
     "editTitle": "Modifica il titolo del post",
     "editPlaceholder": "Condividi qualcosa con la community…",
     "addYoutubeVideo": "Aggiungi video di YouTube",

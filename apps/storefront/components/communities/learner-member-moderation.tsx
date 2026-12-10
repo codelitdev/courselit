@@ -247,3 +247,15 @@ export function CommunityRestrictionNotice({
     </LearnerCard>
   );
 }
+
+/** Shown in place of the comment composer once a moderator turns comments off. */
+export function CommentsLockedNotice() {
+  const t = useTranslations("community.feed");
+  return (
+    <LearnerCard>
+      <LearnerCardContent>
+        <LearnerText2 role="status">{t("commentsLocked")}</LearnerText2>
+      </LearnerCardContent>
+    </LearnerCard>
+  );
+}

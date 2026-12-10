@@ -16,6 +16,8 @@ import {
   Bell,
   EllipsisVertical,
   Flag,
+  MessageSquare,
+  MessageSquareOff,
   Paperclip,
   Pencil,
   Pin,
@@ -98,8 +100,9 @@ import {
   communityContentForReaders,
   type MentionedMember,
 } from "@/lib/community-mentions";
-import { communityRestriction } from "@/lib/community-moderation";
+import { commentComposerState, communityRestriction } from "@/lib/community-moderation";
 import {
+  CommentsLockedNotice,
   CommunityRestrictionNotice,
   LearnerModerateMemberDialog,
   type ModerationTarget,
@@ -296,6 +299,8 @@ function PostActionsMenu({
   onReport,
   pinned,
   onTogglePin,
+  commentsLocked,
+  onToggleCommentsLock,
   onModerate,
 }: {
   onEdit?: () => void;
@@ -304,11 +309,22 @@ function PostActionsMenu({
   pinned?: boolean;
   /** Moderators only: pin the post to the top of the feed, or unpin it. */
   onTogglePin?: () => void;
+  commentsLocked?: boolean;
+  /** Moderators only: turn the post's comments off, or back on. */
+  onToggleCommentsLock?: () => void;
   /** Moderators only: mute, suspend or ban the author. */
   onModerate?: () => void;
 }) {
   const t = useTranslations("community.actions");
-  if (!onEdit && !onDelete && !onReport && !onTogglePin && !onModerate) return null;
+  if (
+    !onEdit &&
+    !onDelete &&
+    !onReport &&
+    !onTogglePin &&
+    !onToggleCommentsLock &&
+    !onModerate
+  )
+    return null;
 
   return (
     <LearnerActionMenu
@@ -329,6 +345,19 @@ function PostActionsMenu({
               ) : (
                 <>
                   <Pin className="size-4" /> {t("pin")}
+                </>
+              )}
+            </LearnerDropdownMenuItem>
+          ) : null}
+          {onToggleCommentsLock ? (
+            <LearnerDropdownMenuItem onSelect={onToggleCommentsLock}>
+              {commentsLocked ? (
+                <>
+                  <MessageSquare className="size-4" /> {t("unlockComments")}
+                </>
+              ) : (
+                <>
+                  <MessageSquareOff className="size-4" /> {t("lockComments")}
                 </>
               )}
             </LearnerDropdownMenuItem>
@@ -787,6 +816,9 @@ export function LearnerCommunity({
   const restriction = communityRestriction(community?.membership);
   // A muted member reads along: no comments, replies or reactions.
   const muted = restriction?.kind === "muted";
+  // A post with comments turned off keeps its comments but takes no new ones.
+  const composerFor = (post: CommunityPost) =>
+    commentComposerState({ muted, commentsLocked: post.commentsLocked });
   /** The author a moderator may act on: another learner with a profile. */
   function moderationTargetFor(content: {
     authorId: string | null;
@@ -1442,6 +1474,24 @@ export function LearnerCommunity({
     }
   }
 
+  async function toggleCommentsLock(post: CommunityPost) {
+    try {
+      const updated = await requestJson<CommunityPost>(
+        `/api/v1/learner/community-posts/${encodeURIComponent(post.id)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ commentsLocked: !post.commentsLocked }),
+        },
+      );
+      setPosts((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      if (updated.commentsLocked) setReplyToCommentId(null);
+    } catch (caught) {
+      setError(errorText(caught, t("errors.lockComments")));
+    }
+  }
+
   function commentComposer(targetPostId: string, parentCommentId: string | null) {
     const isReply = Boolean(parentCommentId);
     return (
@@ -1679,6 +1729,12 @@ export function LearnerCommunity({
                               aria-label={t("feed.pinned")}
                             />
                           ) : null}
+                          {post.commentsLocked === true ? (
+                            <MessageSquareOff
+                              className="size-4 text-muted-foreground"
+                              aria-label={t("feed.commentsLocked")}
+                            />
+                          ) : null}
                           {postId ? (
                             <PostActionsMenu
                               onReport={
@@ -1700,6 +1756,12 @@ export function LearnerCommunity({
                               pinned={post.pinned === true}
                               onTogglePin={
                                 canModerate ? () => void togglePin(post) : undefined
+                              }
+                              commentsLocked={post.commentsLocked === true}
+                              onToggleCommentsLock={
+                                canModerate
+                                  ? () => void toggleCommentsLock(post)
+                                  : undefined
                               }
                               onModerate={moderateAction(post)}
                             />
@@ -1995,9 +2057,9 @@ export function LearnerCommunity({
                                           void toggleCommentReaction(comment, emoji)
                                         }
                                         onReply={
-                                          muted
-                                            ? undefined
-                                            : () => toggleReplyTarget(post.id, comment.id)
+                                          composerFor(post) === "open"
+                                            ? () => toggleReplyTarget(post.id, comment.id)
+                                            : undefined
                                         }
                                         readOnly={muted}
                                       />
@@ -2005,7 +2067,7 @@ export function LearnerCommunity({
                                   </div>
                                 </div>
                               </div>
-                              {replyToCommentId === comment.id && !muted
+                              {replyToCommentId === comment.id && composerFor(post) === "open"
                                 ? commentComposer(post.id, comment.id)
                                 : null}
                             </div>
@@ -2025,11 +2087,13 @@ export function LearnerCommunity({
                               )}
                             </Button>
                           ) : null}
-                          {muted ? (
+                          {composerFor(post) === "muted" ? (
                             <CommunityRestrictionNotice
                               restriction={restriction}
                               community={community?.name ?? ""}
                             />
+                          ) : composerFor(post) === "locked" ? (
+                            <CommentsLockedNotice />
                           ) : !replyToCommentId ? (
                             commentComposer(post.id, null)
                           ) : null}

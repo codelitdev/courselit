@@ -130,3 +130,17 @@ export function communityRestriction(
   }
   return null;
 }
+
+/**
+ * What sits under a post's comments: the restriction notice for a muted
+ * learner, a "comments are turned off" notice when a moderator locked the
+ * post, or the composer. Replies follow the same rule.
+ */
+export function commentComposerState(input: {
+  muted: boolean;
+  commentsLocked: boolean | null | undefined;
+}): "muted" | "locked" | "open" {
+  if (input.muted) return "muted";
+  if (input.commentsLocked) return "locked";
+  return "open";
+}

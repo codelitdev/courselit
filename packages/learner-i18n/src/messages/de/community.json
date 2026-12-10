@@ -41,6 +41,7 @@
     "updatePost": "Der Beitrag konnte nicht aktualisiert werden.",
     "updateComment": "Der Kommentar konnte nicht aktualisiert werden.",
     "pinPost": "Der Beitrag konnte nicht angeheftet werden.",
+    "lockComments": "Die Kommentare dieses Beitrags konnten nicht geändert werden.",
     "loadSpaces": "Deine Bereiche konnten nicht geladen werden."
   },
   "toasts": {
@@ -96,6 +97,8 @@
     "report": "Melden",
     "pin": "Beitrag anheften",
     "unpin": "Beitrag lösen",
+    "lockComments": "Kommentare deaktivieren",
+    "unlockComments": "Kommentare aktivieren",
     "edit": "Bearbeiten",
     "delete": "Löschen",
     "moderate": "Autor moderieren"
@@ -111,6 +114,7 @@
     "admin": "Admin",
     "member": "Community-Mitglied",
     "pinned": "Angeheftet",
+    "commentsLocked": "Kommentare sind deaktiviert",
     "editTitle": "Beitragstitel bearbeiten",
     "editPlaceholder": "Teile etwas mit der Community…",
     "addYoutubeVideo": "YouTube-Video hinzufügen",

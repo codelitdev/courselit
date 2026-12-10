@@ -41,6 +41,7 @@
     "updatePost": "Unable to update this post.",
     "updateComment": "Unable to update this comment.",
     "pinPost": "Unable to pin this post.",
+    "lockComments": "Unable to change comments on this post.",
     "loadSpaces": "Unable to load your spaces."
   },
   "toasts": {
@@ -96,6 +97,8 @@
     "report": "Report",
     "pin": "Pin post",
     "unpin": "Unpin post",
+    "lockComments": "Turn off comments",
+    "unlockComments": "Turn on comments",
     "edit": "Edit",
     "delete": "Delete",
     "moderate": "Moderate author"
@@ -111,6 +114,7 @@
     "admin": "Admin",
     "member": "Community member",
     "pinned": "Pinned",
+    "commentsLocked": "Comments are turned off",
     "editTitle": "Edit post title",
     "editPlaceholder": "Share something with the community…",
     "addYoutubeVideo": "Add YouTube video",

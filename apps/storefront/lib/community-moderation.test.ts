@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  commentComposerState,
   communityRestriction,
   learnerModerationBody,
   moderationDaysField,
@@ -133,5 +134,15 @@ describe("communityRestriction", () => {
         now,
       ),
     ).toEqual({ kind: "muted", until: "2026-03-02T00:00:00.000Z" });
+  });
+});
+
+describe("commentComposerState", () => {
+  test("a muted learner sees the restriction, a locked post the notice, else the composer", () => {
+    expect(commentComposerState({ muted: true, commentsLocked: true })).toBe("muted");
+    expect(commentComposerState({ muted: true, commentsLocked: false })).toBe("muted");
+    expect(commentComposerState({ muted: false, commentsLocked: true })).toBe("locked");
+    expect(commentComposerState({ muted: false, commentsLocked: false })).toBe("open");
+    expect(commentComposerState({ muted: false, commentsLocked: undefined })).toBe("open");
   });
 });

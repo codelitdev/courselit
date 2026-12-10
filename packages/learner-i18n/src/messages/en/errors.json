@@ -30,6 +30,7 @@
     "body_too_large": "This is too long. Shorten it and try again.",
     "member_banned": "You can't join this community: you've been banned or suspended from it.",
     "community_member_muted": "You're muted in this community, so you can't post, comment or react.",
+    "community_post_comments_locked": "Comments are turned off for this post.",
     "cannot_moderate_owner": "The school's owner can't be moderated.",
     "cannot_moderate_team_member": "Members of the school's team can't be moderated here.",
     "cannot_moderate_moderator": "Other moderators can't be moderated here.",

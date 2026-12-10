@@ -30,6 +30,7 @@
     "body_too_large": "Das ist zu lang. Kürze es und versuche es erneut.",
     "member_banned": "Du kannst dieser Community nicht beitreten: Du wurdest verbannt oder gesperrt.",
     "community_member_muted": "Du bist in dieser Community stummgeschaltet und kannst nicht posten, kommentieren oder reagieren.",
+    "community_post_comments_locked": "Die Kommentare für diesen Beitrag sind deaktiviert.",
     "cannot_moderate_owner": "Der Inhaber der Schule kann nicht moderiert werden.",
     "cannot_moderate_team_member": "Mitglieder des Schulteams können hier nicht moderiert werden.",
     "cannot_moderate_moderator": "Andere Moderatoren können hier nicht moderiert werden.",

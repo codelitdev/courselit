@@ -41,6 +41,7 @@
     "updatePost": "Impossible de modifier cette publication.",
     "updateComment": "Impossible de modifier ce commentaire.",
     "pinPost": "Impossible d'épingler cette publication.",
+    "lockComments": "Impossible de modifier les commentaires de cette publication.",
     "loadSpaces": "Impossible de charger vos espaces."
   },
   "toasts": {
@@ -96,6 +97,8 @@
     "report": "Signaler",
     "pin": "Épingler la publication",
     "unpin": "Désépingler la publication",
+    "lockComments": "Désactiver les commentaires",
+    "unlockComments": "Activer les commentaires",
     "edit": "Modifier",
     "delete": "Supprimer",
     "moderate": "Modérer l'auteur"
@@ -111,6 +114,7 @@
     "admin": "Administration",
     "member": "Membre de la communauté",
     "pinned": "Épinglée",
+    "commentsLocked": "Les commentaires sont désactivés",
     "editTitle": "Modifier le titre de la publication",
     "editPlaceholder": "Partagez quelque chose avec la communauté…",
     "addYoutubeVideo": "Ajouter une vidéo YouTube",
