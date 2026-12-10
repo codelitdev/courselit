@@ -3,6 +3,7 @@ import {
   communityCheckoutAccess,
   sidebarCommunitySpaces,
   upgradeCheckoutPlans,
+  upgradeEndsRecurringBilling,
   upgradePlansFor,
 } from "./locked-spaces";
 
@@ -83,5 +84,24 @@ describe("upgradeCheckoutPlans", () => {
 
   it("offers everyone else every plan", () => {
     expect(upgradeCheckoutPlans(plans, null)).toHaveLength(3);
+  });
+});
+
+describe("upgradeEndsRecurringBilling", () => {
+  const plans = [
+    { id: "pro", type: "onetime" },
+    { id: "monthly", type: "subscription" },
+    { id: "split", type: "emi" },
+  ];
+
+  it("says when the plan an upgrading member leaves still bills them", () => {
+    expect(upgradeEndsRecurringBilling(plans, "monthly")).toBe(true);
+    expect(upgradeEndsRecurringBilling(plans, "split")).toBe(true);
+  });
+
+  it("stays quiet for one-time and unknown plans, and for joins", () => {
+    expect(upgradeEndsRecurringBilling(plans, "pro")).toBe(false);
+    expect(upgradeEndsRecurringBilling(plans, "archived")).toBe(false);
+    expect(upgradeEndsRecurringBilling(plans, null)).toBe(false);
   });
 });

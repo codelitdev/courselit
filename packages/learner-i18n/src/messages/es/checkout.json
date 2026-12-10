@@ -105,5 +105,6 @@
     "misconfigured": "El pago con Razorpay no está configurado correctamente.",
     "unavailable": "Razorpay no está disponible."
   },
-  "upgradeNotice": "Ya eres miembro. Elige el plan al que quieres mejorar: tu plan actual se mantiene hasta que se complete el pago."
+  "upgradeNotice": "Ya eres miembro. Elige el plan al que quieres mejorar: tu plan actual se mantiene hasta que se complete el pago.",
+  "upgradeNoticeRecurring": "Ya eres miembro. Elige el plan al que quieres mejorar: tu plan actual se mantiene hasta que se complete el pago. Después, tu suscripción o tus plazos actuales se detienen, sin reembolso por el tiempo ya pagado."
 }

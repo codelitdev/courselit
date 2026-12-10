@@ -105,5 +105,6 @@
     "misconfigured": "Der Bezahlvorgang mit Razorpay ist nicht richtig eingerichtet.",
     "unavailable": "Razorpay ist nicht verfügbar."
   },
-  "upgradeNotice": "Du bist bereits Mitglied. Wähle den Plan für dein Upgrade: Dein aktueller Plan bleibt bestehen, bis die Zahlung abgeschlossen ist."
+  "upgradeNotice": "Du bist bereits Mitglied. Wähle den Plan für dein Upgrade: Dein aktueller Plan bleibt bestehen, bis die Zahlung abgeschlossen ist.",
+  "upgradeNoticeRecurring": "Du bist bereits Mitglied. Wähle den Plan für dein Upgrade: Dein aktueller Plan bleibt bestehen, bis die Zahlung abgeschlossen ist. Danach enden dein bisheriges Abonnement oder deine Raten, ohne Erstattung für bereits bezahlte Zeit."
 }

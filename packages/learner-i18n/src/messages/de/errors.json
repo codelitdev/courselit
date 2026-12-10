@@ -37,6 +37,6 @@
     "cannot_moderate_self": "Du kannst dich nicht selbst moderieren.",
     "member_not_banned": "Dieses Mitglied ist weder verbannt noch gesperrt.",
     "member_not_muted": "Dieses Mitglied ist nicht stummgeschaltet.",
-    "plan_change_unavailable": "Du kannst den Plan nicht wechseln, solange du per Abonnement oder in Raten zahlst. Wende dich an die Schule, um deinen Plan zu ändern."
+    "plan_change_unavailable": "Dein aktueller Plan kann nicht online gewechselt werden, weil er über einen Zahlungsanbieter abgerechnet wird, den die Schule nicht mehr nutzt. Wende dich an die Schule, um deinen Plan zu ändern."
   }
 }

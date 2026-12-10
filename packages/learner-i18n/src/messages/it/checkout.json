@@ -105,5 +105,6 @@
     "misconfigured": "Il pagamento con Razorpay non è configurato correttamente.",
     "unavailable": "Razorpay non è disponibile."
   },
-  "upgradeNotice": "Sei già membro. Scegli il piano a cui passare: il tuo piano attuale resta valido finché il pagamento non va a buon fine."
+  "upgradeNotice": "Sei già membro. Scegli il piano a cui passare: il tuo piano attuale resta valido finché il pagamento non va a buon fine.",
+  "upgradeNoticeRecurring": "Sei già membro. Scegli il piano a cui passare: il tuo piano attuale resta valido finché il pagamento non va a buon fine. Poi il tuo abbonamento o le tue rate attuali si interrompono, senza rimborso per il periodo già pagato."
 }

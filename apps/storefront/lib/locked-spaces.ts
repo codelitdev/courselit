@@ -67,3 +67,16 @@ export function upgradeCheckoutPlans<Plan extends { id: string; type: string; am
     (plan) => plan.id !== upgradeFromPlanId && plan.type !== "free" && plan.amountMinor > 0,
   );
 }
+
+/**
+ * Whether the plan an upgrading member is leaving still bills them, so checkout
+ * can say that billing stops, without a refund, once the new plan is paid.
+ */
+export function upgradeEndsRecurringBilling(
+  plans: ReadonlyArray<{ id: string; type: string }>,
+  upgradeFromPlanId: string | null,
+): boolean {
+  if (!upgradeFromPlanId) return false;
+  const current = plans.find((plan) => plan.id === upgradeFromPlanId);
+  return current?.type === "subscription" || current?.type === "emi";
+}

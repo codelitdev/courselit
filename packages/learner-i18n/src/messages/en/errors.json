@@ -37,6 +37,6 @@
     "cannot_moderate_self": "You can't moderate yourself.",
     "member_not_banned": "This member isn't banned or suspended.",
     "member_not_muted": "This member isn't muted.",
-    "plan_change_unavailable": "You can't switch plans while you pay by subscription or installments. Contact the school to change your plan."
+    "plan_change_unavailable": "Your current plan can't be switched online because it's billed through a payment provider the school no longer uses. Contact the school to change your plan."
   }
 }

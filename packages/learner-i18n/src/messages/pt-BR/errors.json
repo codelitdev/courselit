@@ -37,6 +37,6 @@
     "cannot_moderate_self": "Você não pode moderar a si mesmo.",
     "member_not_banned": "Este membro não está banido nem suspenso.",
     "member_not_muted": "Este membro não está silenciado.",
-    "plan_change_unavailable": "Você não pode trocar de plano enquanto paga por assinatura ou em parcelas. Entre em contato com a escola para mudar seu plano."
+    "plan_change_unavailable": "Seu plano atual não pode ser trocado on-line porque é cobrado por um provedor de pagamentos que a escola não usa mais. Entre em contato com a escola para mudar seu plano."
   }
 }

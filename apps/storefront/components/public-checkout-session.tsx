@@ -5,7 +5,11 @@ import {
   marketingConsentLabel,
 } from "@/lib/checkout-marketing-consent";
 import { asksJoiningReason, checkoutAwaitsApproval } from "@/lib/community-membership";
-import { communityCheckoutAccess, upgradeCheckoutPlans } from "@/lib/locked-spaces";
+import {
+  communityCheckoutAccess,
+  upgradeCheckoutPlans,
+  upgradeEndsRecurringBilling,
+} from "@/lib/locked-spaces";
 import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { formatPlanPrice, formatPrice, isFreePlan } from "@/lib/price";
 import { publicApiPath, useLegalPages, useSchoolId } from "@/components/school-context";
@@ -991,7 +995,11 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
           <Header4 theme={theme}>{t("selectPlan")}</Header4>
           {upgradeFromPlanId ? (
             <Text2 theme={theme} className="text-muted-foreground">
-              {t("upgradeNotice")}
+              {t(
+                upgradeEndsRecurringBilling(plans, upgradeFromPlanId)
+                  ? "upgradeNoticeRecurring"
+                  : "upgradeNotice",
+              )}
             </Text2>
           ) : null}
           {view.plans === "list" ? (
