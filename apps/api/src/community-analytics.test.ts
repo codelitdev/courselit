@@ -27,7 +27,9 @@ describe("community analytics helpers", () => {
   });
 
   it("fills every day and week of the period, zero when nothing happened", () => {
-    expect(dailySeries("2026-03-08", "2026-03-10", new Map([["2026-03-09", 4]]))).toEqual([
+    expect(
+      dailySeries("2026-03-08", "2026-03-10", new Map([["2026-03-09", 4]])),
+    ).toEqual([
       { date: "2026-03-08", count: 0 },
       { date: "2026-03-09", count: 4 },
       { date: "2026-03-10", count: 0 },
@@ -49,10 +51,20 @@ describe("community analytics helpers", () => {
   });
 
   it("counts a discount in MRR only while it still applies, and spreads yearly prices", () => {
-    const base = { amountMinor: 1000, discountAmountMinor: 200, interval: "month" as const };
-    expect(monthlyRecurringMinor({ ...base, discountedPayments: null, paymentsMade: 9 })).toBe(800);
-    expect(monthlyRecurringMinor({ ...base, discountedPayments: 3, paymentsMade: 2 })).toBe(800);
-    expect(monthlyRecurringMinor({ ...base, discountedPayments: 3, paymentsMade: 3 })).toBe(1000);
+    const base = {
+      amountMinor: 1000,
+      discountAmountMinor: 200,
+      interval: "month" as const,
+    };
+    expect(
+      monthlyRecurringMinor({ ...base, discountedPayments: null, paymentsMade: 9 }),
+    ).toBe(800);
+    expect(
+      monthlyRecurringMinor({ ...base, discountedPayments: 3, paymentsMade: 2 }),
+    ).toBe(800);
+    expect(
+      monthlyRecurringMinor({ ...base, discountedPayments: 3, paymentsMade: 3 }),
+    ).toBe(1000);
     expect(
       monthlyRecurringMinor({
         amountMinor: 12000,
@@ -130,7 +142,9 @@ async function setUp() {
   const [general] = await runtime.db
     .select({ id: schema.spaces.id, publicId: schema.spaces.publicId })
     .from(schema.spaces)
-    .where(and(eq(schema.spaces.schoolId, schoolId), eq(schema.spaces.name, "General")));
+    .where(
+      and(eq(schema.spaces.schoolId, schoolId), eq(schema.spaces.name, "General")),
+    );
 
   const member = async (email: string) => {
     const signUp = await dispatch(runtime, {
@@ -157,7 +171,10 @@ async function setUp() {
       .select()
       .from(schema.schoolAccounts)
       .where(
-        and(eq(schema.schoolAccounts.schoolId, schoolId), eq(schema.schoolAccounts.email, email)),
+        and(
+          eq(schema.schoolAccounts.schoolId, schoolId),
+          eq(schema.schoolAccounts.email, email),
+        ),
       );
     return { account: account!, headers };
   };
@@ -266,7 +283,13 @@ describe.serial("GET /v1/communities/:communityId/analytics", () => {
       leaves: { count: 1, growth: null },
       churnRate: 0.2,
       topSpaces: [
-        { spaceId: t.general.publicId, name: "General", posts: 1, comments: 1, contributors: 2 },
+        {
+          spaceId: t.general.publicId,
+          name: "General",
+          posts: 1,
+          comments: 1,
+          contributors: 2,
+        },
       ],
       revenue: { amountMinor: 0, growth: 0, perMemberMinor: 0 },
       mrr: { amountMinor: 0, subscriptions: 0 },
@@ -478,7 +501,10 @@ describe.serial("GET /v1/communities/:communityId/analytics", () => {
       .from(schema.communityMembershipChanges)
       .where(eq(schema.communityMembershipChanges.schoolId, t.schoolId));
     const summary = changes
-      .map((row) => `${row.schoolAccountId === stayer.account.id ? "stayer" : "leaver"} ${row.change}`)
+      .map(
+        (row) =>
+          `${row.schoolAccountId === stayer.account.id ? "stayer" : "leaver"} ${row.change}`,
+      )
       .sort();
     expect(summary).toEqual(["leaver joined", "leaver left", "stayer joined"]);
   });

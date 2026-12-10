@@ -40,7 +40,9 @@ const TOP_SPACES = 5;
 
 function rowsOf(result: unknown): Array<Record<string, unknown>> {
   if (Array.isArray(result)) return result as Array<Record<string, unknown>>;
-  return ((result as { rows?: unknown[] }).rows ?? []) as Array<Record<string, unknown>>;
+  return ((result as { rows?: unknown[] }).rows ?? []) as Array<
+    Record<string, unknown>
+  >;
 }
 
 function num(value: unknown): number {
@@ -82,7 +84,12 @@ export function dailySeries(
   return points;
 }
 
-export type WeekCounts = { posts: number; comments: number; joins: number; leaves: number };
+export type WeekCounts = {
+  posts: number;
+  comments: number;
+  joins: number;
+  leaves: number;
+};
 
 /** Every week touching `from`..`to`, oldest first, each with its counts or 0. */
 export function weeklySeries(
@@ -179,7 +186,10 @@ export async function getCommunityAnalytics(
   let plan: { id: string; publicId: string } | null = null;
   if (input.planId) {
     [plan = null] = await db
-      .select({ id: schema.storefrontPlans.id, publicId: schema.storefrontPlans.publicId })
+      .select({
+        id: schema.storefrontPlans.id,
+        publicId: schema.storefrontPlans.publicId,
+      })
       .from(schema.storefrontPlans)
       .where(
         and(
@@ -219,7 +229,10 @@ export async function getCommunityAnalytics(
       AND m.entity_type = 'community'
       AND m.entity_id = ${community.publicId}
       AND m.is_included_in_plan = false
-      AND m.status IN (${sql.join(statuses.map((status) => sql`${status}`), sql`, `)})
+      AND m.status IN (${sql.join(
+        statuses.map((status) => sql`${status}`),
+        sql`, `,
+      )})
       ${plan ? sql`AND m.payment_plan_id = ${plan.publicId}` : sql``}`;
   // Posts and comments by anyone (the team's included), or only by members
   // on the plan when filtering by one.
@@ -320,7 +333,9 @@ export async function getCommunityAnalytics(
     rowsOf(activeDays).map((row) => [dayKey(row.day), num(row.count)] as const),
   );
 
-  const byKind = new Map(rowsOf(contributionTotals).map((row) => [String(row.kind), row]));
+  const byKind = new Map(
+    rowsOf(contributionTotals).map((row) => [String(row.kind), row]),
+  );
   const kindMetric = (kind: string) =>
     metric(num(byKind.get(kind)?.current), num(byKind.get(kind)?.previous));
 
@@ -337,9 +352,17 @@ export async function getCommunityAnalytics(
     addWeek(row.week, row.change === "joined" ? "joins" : "leaves", row.count);
   }
 
-  const byChange = new Map(rowsOf(changeTotals).map((row) => [String(row.change), row]));
-  const joins = metric(num(byChange.get("joined")?.current), num(byChange.get("joined")?.previous));
-  const leaves = metric(num(byChange.get("left")?.current), num(byChange.get("left")?.previous));
+  const byChange = new Map(
+    rowsOf(changeTotals).map((row) => [String(row.change), row]),
+  );
+  const joins = metric(
+    num(byChange.get("joined")?.current),
+    num(byChange.get("joined")?.previous),
+  );
+  const leaves = metric(
+    num(byChange.get("left")?.current),
+    num(byChange.get("left")?.previous),
+  );
   const membersAtStart =
     num(byChange.get("joined")?.before) - num(byChange.get("left")?.before);
   const memberCount = num(rowsOf(members)[0]?.count);
@@ -380,7 +403,11 @@ export async function getCommunityAnalytics(
       comments: kindMetric("comment"),
       joins,
       leaves,
-      churnRate: churnRate({ membersAtStart, joins: joins.count, leaves: leaves.count }),
+      churnRate: churnRate({
+        membersAtStart,
+        joins: joins.count,
+        leaves: leaves.count,
+      }),
       weeks: weeklySeries(currentDay, today, weekCounts),
       topSpaces: rowsOf(spaces).map((row) => ({
         spaceId: String(row.public_id),
@@ -432,7 +459,9 @@ async function communityRevenue(
       and(
         eq(schema.communityCheckoutAttempts.schoolId, input.schoolId),
         eq(schema.communityCheckoutAttempts.communityId, input.communityId),
-        input.planId ? eq(schema.communityCheckoutAttempts.planId, input.planId) : undefined,
+        input.planId
+          ? eq(schema.communityCheckoutAttempts.planId, input.planId)
+          : undefined,
         eq(schema.communityPayments.status, "succeeded"),
         eq(sql`upper(${schema.communityPayments.currency})`, input.currency),
         sql`${schema.communityPayments.occurredAt} >= ${input.previousStart.toISOString()}::timestamptz`,
@@ -472,7 +501,12 @@ async function communityRevenue(
 /** Monthly recurring revenue of the community's live subscriptions now. */
 async function communityMrr(
   db: AppDb,
-  input: { schoolId: string; communityId: string; planId: string | null; currency: string },
+  input: {
+    schoolId: string;
+    communityId: string;
+    planId: string | null;
+    currency: string;
+  },
 ): Promise<{ amountMinor: number; subscriptions: number }> {
   const rows = rowsOf(
     await db.execute(sql`
