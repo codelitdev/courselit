@@ -47,11 +47,12 @@ Dates are in ISO 8601 (UTC). Amounts are in the currency's smallest unit, such a
 
 | List | What it holds |
 | --- | --- |
-| Profile (in `data.json`) | Name, email address, bio, profile photo, status, sign-up date and source, marketing subscription, tags and custom fields, the history of subscribing and unsubscribing, and when they last asked for their account to be deleted. |
+| Profile (in `data.json`) | Name, email address, bio, headline, location, profile links, profile photo, status, sign-up date and source, marketing subscription, tags and custom fields, the history of subscribing and unsubscribing, and when they last asked for their account to be deleted. |
 | `memberships` | Access to each product and to the community, with plan, status, role and dates. |
 | `orders`, `payments`, `invoices`, `subscriptions`, `refunds`, `checkoutSessions` | Purchases, with amounts, dates and statuses. No card details and no payment links. |
 | `lessonProgress`, `quizResults`, `scorm`, `certificates`, `downloads`, `dripEmails` | Lessons started and completed, the result of each quiz attempt, SCORM data, certificates, download requests and the emails that unlocked course sections. |
 | `communityPosts`, `communityComments`, `communityReactions`, `communityReports`, `communityPostSubscriptions`, `spaceFollows` | What the learner posted, commented, reacted to, reported, follows and subscribed to. |
+| `communityProfiles` | Whether the learner shows in the community's member directory, and their answers to its profile fields, one row per answer. |
 | `notifications`, `notificationPreferences`, `notificationSettings`, `notificationDigest` | Which notifications they got and when, how they chose to receive them, and which ones went out in a daily digest email. |
 | `uploads` | Name, type, size, date and link of each file they uploaded. |
 | `marketingConsent` | Each time they opted in to or out of marketing email: where and when it happened, who made the change, the wording they agreed to, their IP address and browser, and whether they confirmed by email. The same records appear as the consent history in the profile. |

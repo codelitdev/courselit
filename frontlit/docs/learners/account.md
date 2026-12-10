@@ -16,9 +16,12 @@ The **Profile** tab has these parts:
 | Email | Shown for reference, and cannot be changed. |
 | Name | The name shown to other learners and in your admin screens. |
 | Bio | A short text about themselves, up to 2,000 characters. |
+| Headline, Location | A one-line description and where they are, up to 120 characters each, shown on their community profile. |
+| Links | Up to five links, each with a label and an address starting with `http://` or `https://`. |
+| Community profile | Shown to active members of your community. The **Show me in the member directory** switch, off by default, decides whether other members can find them in the [member directory](/docs/communities/member-directory), and any profile fields you added appear for them to answer. Saved with **Save community profile**. |
 | Email preferences | A switch called **Newsletter and marketing emails**. Sign-in codes and receipts arrive either way. |
 
-Name and bio are saved with **Save changes**. The photo and the email switch save as soon as they are changed. A learner must have a name to save the profile or change their photo.
+Name, bio, headline, location and links are saved with **Save changes**. The photo and the email switch save as soon as they are changed. A learner must have a name to save the profile or change their photo.
 
 The same two settings, the name and the marketing switch, are visible to you on the learner's contact page as **Name** and **Mailing subscription**. See [Contacts and learners](/docs/learners/manage-learners).
 

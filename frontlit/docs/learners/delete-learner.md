@@ -67,7 +67,7 @@ Removal happens in two stages.
 
 ## What is erased
 
-- **Their profile.** Name, email address, bio and profile photo.
+- **Their profile.** Name, email address, bio, headline, location, links and profile photo, and their community profile: whether they show in the member directory and their answers to your profile fields.
 - **Their login.** The sign-in record for their email address is deleted too, unless the same person still has an account at another school on the platform or is part of a school team. In that case only your school's account is deleted.
 - **Their learning records.** Memberships, lesson progress, quiz results, certificates, download links, notifications and notification settings.
 - **Their community activity.** Their reactions are deleted. Their comments are deleted. If other people replied to a comment, it stays as the placeholder "This comment was deleted" so the replies keep their context. A post nobody else commented on is deleted. If others commented on the post, the thread stays, with the title **Deleted post**, the text "This post was deleted" and no attachments.

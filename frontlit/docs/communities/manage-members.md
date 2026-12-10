@@ -14,7 +14,7 @@ Use the filter above the list to switch between **All**, **Waiting**, **Active**
 
 | Column | What it shows |
 | --- | --- |
-| Member | Name and email. For a waiting request, also the answer to "Why they want to join". For a rejected member, the reason you gave. |
+| Member | Name and email. For a waiting request, also the answer to "Why they want to join". For a rejected member, the reason you gave. When the member filled in a profile, also their headline, an **In directory** badge if they show in the [member directory](/docs/communities/member-directory), and **View profile**, which opens their location, bio, links and answers to your profile fields. |
 | Plan | The plan they joined on. For paid recurring plans, the payment method and a short subscription ID, with a button to copy the full ID. Shows **Archived plan** if you archived it since. |
 | Status | **Active**, **Waiting**, **Rejected**, **Payment failed**, **Expired** or **Paused**. See [Membership statuses](/docs/learners/membership-status). |
 | Role | **Owner**, **Moderator** or **Member**. |

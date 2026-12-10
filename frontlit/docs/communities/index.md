@@ -14,7 +14,7 @@ The community screen has four tabs:
 
 | Tab | What you do there |
 | --- | --- |
-| Details | Set the name, picture, description, welcome banner, who gets in and the plans. |
+| Details | Set the name, picture, description, welcome banner, who gets in, the plans and the member directory. |
 | Members | Approve requests, invite people, change roles and remove members. |
 | Spaces | Organise discussions into spaces and decide who can see and post in each. |
 | Reports | Review content that members reported. |
@@ -42,6 +42,12 @@ Offer free, one-time, subscription or installment plans.
 <Card title="Manage members" href="/docs/communities/manage-members" icon="Users">
 
 Approve, invite, change roles and remove people.
+
+</Card>
+
+<Card title="Member directory and profiles" href="/docs/communities/member-directory" icon="UserRound">
+
+Let members find each other, and add fields to their profiles.
 
 </Card>
 
