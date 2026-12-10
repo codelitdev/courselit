@@ -100,6 +100,8 @@ export type CommunityMemberProfileDto = CommunityDirectoryMemberDto & {
 export type LearnerCommunityProfileDto = {
   communityId: string;
   directoryEnabled: boolean;
+  /** Whether points, the leaderboard, streaks and challenges are on (#993). */
+  gamificationEnabled: boolean;
   showInDirectory: boolean;
   alwaysShown: boolean;
   fields: CommunityProfileField[];
@@ -886,6 +888,7 @@ function learnerCommunityProfileDto(
   return {
     communityId: community.publicId,
     directoryEnabled: community.directoryEnabled,
+    gamificationEnabled: community.gamificationEnabled,
     showInDirectory: row?.showInDirectory ?? false,
     alwaysShown: team,
     fields,

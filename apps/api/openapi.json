@@ -38699,6 +38699,9 @@
                     "directoryEnabled": {
                       "type": "boolean"
                     },
+                    "gamificationEnabled": {
+                      "type": "boolean"
+                    },
                     "showInDirectory": {
                       "type": "boolean"
                     },
@@ -38748,6 +38751,7 @@
                   "required": [
                     "communityId",
                     "directoryEnabled",
+                    "gamificationEnabled",
                     "showInDirectory",
                     "alwaysShown",
                     "fields",
@@ -38980,6 +38984,9 @@
                     "directoryEnabled": {
                       "type": "boolean"
                     },
+                    "gamificationEnabled": {
+                      "type": "boolean"
+                    },
                     "showInDirectory": {
                       "type": "boolean"
                     },
@@ -39029,6 +39036,7 @@
                   "required": [
                     "communityId",
                     "directoryEnabled",
+                    "gamificationEnabled",
                     "showInDirectory",
                     "alwaysShown",
                     "fields",

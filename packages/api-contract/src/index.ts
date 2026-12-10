@@ -2367,6 +2367,8 @@ export const learnerCommunityProfileSchema = z.object({
   communityId: z.string(),
   /** Whether the community's directory is on. */
   directoryEnabled: z.boolean(),
+  /** Whether points, the leaderboard, streaks and challenges are on. */
+  gamificationEnabled: z.boolean(),
   /** The learner chose to show in the member directory. Off by default. */
   showInDirectory: z.boolean(),
   /** Team members show in the directory whenever it is on. */

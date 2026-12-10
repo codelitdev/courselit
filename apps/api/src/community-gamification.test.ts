@@ -330,6 +330,13 @@ describe.serial("community gamification (#993)", () => {
     expect((await t.settings({ points: { post: 101 } })).status).toBe(400);
     await t.post(alice);
     expect(await t.total(alice)).toBe(10);
+    // The member's profile says it is on, for the storefront's navigation.
+    const profile = await t.call(
+      "GET",
+      `/v1/learner/communities/${t.communityId}/profile`,
+      alice.headers,
+    );
+    expect(profile.body).toMatchObject({ gamificationEnabled: true });
   });
 
   it("awards posts, comments and reactions from others, and takes them back", async () => {
