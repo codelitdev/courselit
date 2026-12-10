@@ -484,7 +484,7 @@ describe.serial("GET /v1/communities/:communityId/analytics", () => {
     await t.runtime.db.delete(schema.communityActivityDays);
     await t.runtime.db.delete(schema.communityMembershipChanges);
     const migration = readFileSync(
-      path.join(migrationsFolder, "0018_community_analytics.sql"),
+      path.join(migrationsFolder, "0020_community_analytics.sql"),
       "utf8",
     );
     const backfill = migration
