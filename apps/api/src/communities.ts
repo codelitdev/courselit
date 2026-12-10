@@ -249,6 +249,7 @@ export type CommunityPostDto = {
   commentsCount: number;
   subscribed: boolean;
   pinned: boolean;
+  commentsLocked: boolean;
   editedAt: string | null;
   deletedAt: string | null;
   createdAt: string;
@@ -348,6 +349,8 @@ export type CommunityReportContentDto = {
   authorId: string | null;
   authorKind: "learner" | "admin" | null;
   author: CommunityActorDto | null;
+  /** Set for a post: whether its comments are turned off. */
+  commentsLocked?: boolean;
 };
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: PlatformError };
@@ -378,6 +381,16 @@ function muted(): Result<never> {
     ok: false,
     error: createPlatformError("forbidden", {
       safeDetails: { reason: "community_member_muted" },
+    }),
+  };
+}
+
+/** A post whose comments a moderator turned off takes no new comments or replies. */
+function commentsLocked(): Result<never> {
+  return {
+    ok: false,
+    error: createPlatformError("forbidden", {
+      safeDetails: { reason: "community_post_comments_locked" },
     }),
   };
 }
@@ -871,6 +884,7 @@ function postToDto(
     commentsCount,
     subscribed,
     pinned: row.pinned,
+    commentsLocked: row.commentsLocked,
     editedAt: row.editedAt ? serializeDate(row.editedAt) : null,
     deletedAt: row.deletedAt ? serializeDate(row.deletedAt) : null,
     createdAt: serializeDate(row.createdAt),
@@ -1027,6 +1041,7 @@ async function reportContentMap(
         : null,
       authorKind: author?.kind ?? "learner",
       author,
+      ...("commentsLocked" in row ? { commentsLocked: row.commentsLocked } : {}),
     });
   }
   return result;
@@ -4512,6 +4527,7 @@ export async function updatePost(
     title?: string;
     content?: string;
     pinned?: boolean;
+    commentsLocked?: boolean;
     mediaIds?: readonly string[];
     gifUrls?: readonly string[];
     videoUrls?: readonly string[];
@@ -4534,7 +4550,8 @@ export async function updatePost(
     return forbidden();
   if (await mutedIn(db, school.schoolId, viewer, existing.spaceId, clock.now()))
     return muted();
-  // Only the author edits a post; only moderators pin it, as on main.
+  // Only the author edits a post; only moderators pin it (as on main) or turn
+  // its comments off.
   const changesContent =
     input.title !== undefined ||
     input.content !== undefined ||
@@ -4542,6 +4559,10 @@ export async function updatePost(
     input.gifUrls !== undefined ||
     input.videoUrls !== undefined;
   const changesPin = input.pinned !== undefined && input.pinned !== existing.pinned;
+  const changesLock =
+    input.commentsLocked !== undefined &&
+    input.commentsLocked !== existing.commentsLocked;
+  const moderates = changesPin || changesLock;
   const move =
     input.spaceId === undefined
       ? null
@@ -4550,12 +4571,12 @@ export async function updatePost(
   const targetSpaceId = move?.ok ? move.value : existing.spaceId;
   const changesSpace = targetSpaceId !== existing.spaceId;
   if (
-    (changesContent || changesSpace || !changesPin) &&
+    (changesContent || changesSpace || !moderates) &&
     !(await authorCanChange(viewer, existing.schoolAccountId))
   )
     return forbidden();
   if (
-    changesPin &&
+    moderates &&
     !(await canModerateCommunity(
       db,
       school.schoolId,
@@ -4570,6 +4591,7 @@ export async function updatePost(
     title: input.title?.trim() ?? existing.title,
     content: input.content ?? existing.content,
     pinned: input.pinned ?? existing.pinned,
+    commentsLocked: input.commentsLocked ?? existing.commentsLocked,
     gifUrls:
       input.gifUrls === undefined
         ? communityGifUrls(existing.gifUrls)
@@ -4579,7 +4601,7 @@ export async function updatePost(
         ? communityVideoUrls(existing.videoUrls)
         : communityVideoUrls(input.videoUrls),
     spaceId: targetSpaceId,
-    // Pinning isn't an edit, so the post keeps its date. Moving it isn't an
+    // Pinning or turning comments off isn't an edit, so the post keeps its date. Moving it isn't an
     // edit of what it says either, so it gets no "Edited" note for that alone.
     updatedAt: changesContent || changesSpace ? now : existing.updatedAt,
   };
@@ -4929,6 +4951,7 @@ export async function createComment(
   )
     return forbidden();
   if (await mutedIn(db, school.schoolId, viewer, post.spaceId, clock.now())) return muted();
+  if (post.commentsLocked) return commentsLocked();
   if (input.content.length > 20_000 || !communityContentHasText(input.content))
     return { ok: false, error: createPlatformError("validation_failed") };
   let parentCommentId: string | null = null;

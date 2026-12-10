@@ -964,6 +964,7 @@ async function insertSpacePost(
     gifUrls: communityGifUrls(input.gifUrls ?? []),
     videoUrls: communityVideoUrls(input.videoUrls ?? []),
     pinned: false,
+    commentsLocked: false,
     editedAt: null,
     deletedAt: null,
     createdAt: now,

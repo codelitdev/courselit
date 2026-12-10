@@ -2485,6 +2485,8 @@ export const communityPostSchema = z.object({
   commentsCount: z.number().int().nonnegative(),
   subscribed: z.boolean(),
   pinned: z.boolean(),
+  /** Whether a moderator turned comments off: existing comments stay, new ones are rejected. */
+  commentsLocked: z.boolean(),
   /** When the author last changed it; null if never edited. */
   editedAt: z.string().nullable(),
   deletedAt: z.string().nullable(),
@@ -2622,6 +2624,8 @@ export const communityReportContentSchema = z.object({
   authorId: z.string().nullable(),
   authorKind: z.enum(["learner", "admin"]).nullable(),
   author: communityActorSchema.nullable(),
+  /** Set for a reported post: whether its comments are turned off. */
+  commentsLocked: z.boolean().optional(),
 });
 
 export const communityReportSchema = z.object({
@@ -2920,11 +2924,14 @@ export const updateCommunityPostBodySchema = z.object({
   gifUrls: communityGifUrlsSchema,
   videoUrls: communityVideoUrlsSchema,
   pinned: z.boolean().optional(),
+  /** Turns comments off (true) or back on (false); moderators only. */
+  commentsLocked: z.boolean().optional(),
 });
 
 /**
  * A member's change to a post: the author edits its title, text and media, or
- * moves it to another space they may post in; a moderator pins it.
+ * moves it to another space they may post in; a moderator pins it or turns its
+ * comments off.
  */
 export const updateLearnerCommunityPostBodySchema = updateCommunityPostBodySchema.extend({
   /** The space to move the post to. The author must be allowed to post there. */
@@ -4833,7 +4840,7 @@ export const contract = c.router({
     pathParams: z.object({ postId: z.string() }),
     body: updateLearnerCommunityPostBodySchema,
     summary:
-      "Edit your own post, or move it to another space you can post in; moderators pin posts",
+      "Edit your own post, or move it to another space you can post in; moderators pin posts and turn comments off",
     responses: {
       200: communityPostSchema,
       400: platformErrorSchema,

@@ -9659,6 +9659,9 @@
                           "pinned": {
                             "type": "boolean"
                           },
+                          "commentsLocked": {
+                            "type": "boolean"
+                          },
                           "editedAt": {
                             "type": "string",
                             "nullable": true
@@ -9758,6 +9761,7 @@
                           "commentsCount",
                           "subscribed",
                           "pinned",
+                          "commentsLocked",
                           "editedAt",
                           "deletedAt",
                           "createdAt",
@@ -10074,6 +10078,9 @@
                   },
                   "pinned": {
                     "type": "boolean"
+                  },
+                  "commentsLocked": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -10275,6 +10282,9 @@
                     "pinned": {
                       "type": "boolean"
                     },
+                    "commentsLocked": {
+                      "type": "boolean"
+                    },
                     "editedAt": {
                       "type": "string",
                       "nullable": true
@@ -10307,6 +10317,7 @@
                     "commentsCount",
                     "subscribed",
                     "pinned",
+                    "commentsLocked",
                     "editedAt",
                     "deletedAt",
                     "createdAt",
@@ -13218,6 +13229,9 @@
                             "imageUrl"
                           ],
                           "nullable": true
+                        },
+                        "commentsLocked": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -13801,6 +13815,9 @@
                                   "imageUrl"
                                 ],
                                 "nullable": true
+                              },
+                              "commentsLocked": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -14341,6 +14358,9 @@
                                   "imageUrl"
                                 ],
                                 "nullable": true
+                              },
+                              "commentsLocked": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -14865,6 +14885,9 @@
                             "imageUrl"
                           ],
                           "nullable": true
+                        },
+                        "commentsLocked": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -21117,6 +21140,9 @@
                     "pinned": {
                       "type": "boolean"
                     },
+                    "commentsLocked": {
+                      "type": "boolean"
+                    },
                     "editedAt": {
                       "type": "string",
                       "nullable": true
@@ -21149,6 +21175,7 @@
                     "commentsCount",
                     "subscribed",
                     "pinned",
+                    "commentsLocked",
                     "editedAt",
                     "deletedAt",
                     "createdAt",
@@ -22476,6 +22503,9 @@
                     "pinned": {
                       "type": "boolean"
                     },
+                    "commentsLocked": {
+                      "type": "boolean"
+                    },
                     "editedAt": {
                       "type": "string",
                       "nullable": true
@@ -22610,6 +22640,7 @@
                     "commentsCount",
                     "subscribed",
                     "pinned",
+                    "commentsLocked",
                     "editedAt",
                     "deletedAt",
                     "createdAt",
@@ -24034,6 +24065,9 @@
                           "pinned": {
                             "type": "boolean"
                           },
+                          "commentsLocked": {
+                            "type": "boolean"
+                          },
                           "editedAt": {
                             "type": "string",
                             "nullable": true
@@ -24168,6 +24202,7 @@
                           "commentsCount",
                           "subscribed",
                           "pinned",
+                          "commentsLocked",
                           "editedAt",
                           "deletedAt",
                           "createdAt",
@@ -24576,6 +24611,9 @@
                           "pinned": {
                             "type": "boolean"
                           },
+                          "commentsLocked": {
+                            "type": "boolean"
+                          },
                           "editedAt": {
                             "type": "string",
                             "nullable": true
@@ -24777,6 +24815,7 @@
                           "commentsCount",
                           "subscribed",
                           "pinned",
+                          "commentsLocked",
                           "editedAt",
                           "deletedAt",
                           "createdAt",
@@ -27663,6 +27702,9 @@
                     "pinned": {
                       "type": "boolean"
                     },
+                    "commentsLocked": {
+                      "type": "boolean"
+                    },
                     "editedAt": {
                       "type": "string",
                       "nullable": true
@@ -27695,6 +27737,7 @@
                     "commentsCount",
                     "subscribed",
                     "pinned",
+                    "commentsLocked",
                     "editedAt",
                     "deletedAt",
                     "createdAt",
@@ -27877,7 +27920,7 @@
         "security": []
       },
       "patch": {
-        "summary": "Edit your own post, or move it to another space you can post in; moderators pin posts",
+        "summary": "Edit your own post, or move it to another space you can post in; moderators pin posts and turn comments off",
         "tags": [
           "Learners"
         ],
@@ -27935,6 +27978,9 @@
                     "maxItems": 10
                   },
                   "pinned": {
+                    "type": "boolean"
+                  },
+                  "commentsLocked": {
                     "type": "boolean"
                   },
                   "spaceId": {
@@ -28142,6 +28188,9 @@
                     "pinned": {
                       "type": "boolean"
                     },
+                    "commentsLocked": {
+                      "type": "boolean"
+                    },
                     "editedAt": {
                       "type": "string",
                       "nullable": true
@@ -28174,6 +28223,7 @@
                     "commentsCount",
                     "subscribed",
                     "pinned",
+                    "commentsLocked",
                     "editedAt",
                     "deletedAt",
                     "createdAt",
@@ -33060,6 +33110,9 @@
                             "imageUrl"
                           ],
                           "nullable": true
+                        },
+                        "commentsLocked": {
+                          "type": "boolean"
                         }
                       },
                       "required": [

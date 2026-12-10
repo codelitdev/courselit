@@ -73,7 +73,7 @@ async function setup() {
   const announcementsId = await createSpace("Announcements", "admin");
 
   let memberships = 0;
-  const signUpMember = async (email: string) => {
+  const signUpMember = async (email: string, role: "post" | "moderate" = "post") => {
     const signedUp = await dispatch(runtime, {
       method: "POST",
       path: "/v1/learner/auth/sign-up",
@@ -100,7 +100,7 @@ async function setup() {
       entityId: community!.publicId,
       paymentPlanId: null,
       status: "active",
-      role: "post",
+      role,
       isIncludedInPlan: false,
       parentMembershipId: null,
       joiningReason: "",
@@ -117,6 +117,7 @@ async function setup() {
   };
   const author = await signUpMember("post-author@example.com");
   const other = await signUpMember("post-reader@example.com");
+  const moderator = await signUpMember("post-moderator@example.com", "moderate");
 
   const createPost = async (title: string) => {
     const created = await dispatch(runtime, {
@@ -157,8 +158,10 @@ async function setup() {
     generalId,
     showcaseId,
     announcementsId,
+    ownerHeaders,
     author,
     other,
+    moderator,
     createPost,
     patch,
     remove,
@@ -321,6 +324,139 @@ describe.serial("members edit and delete their own posts (#1039)", () => {
         const deleted = await t.remove(t.author.headers, postId);
         expect(deleted.status).toBe(403);
       }
+    } finally {
+      await t.runtime.close();
+    }
+  });
+});
+
+describe.serial("moderators turn comments off on a post (#1047)", () => {
+  const comment = (
+    t: Awaited<ReturnType<typeof setup>>,
+    headers: Record<string, string>,
+    postId: string,
+    body: { content: string; parentCommentId?: string },
+  ) =>
+    dispatch(t.runtime, {
+      method: "POST",
+      path: `/v1/learner/community-posts/${postId}/comments`,
+      headers,
+      body,
+    });
+  const listComments = async (t: Awaited<ReturnType<typeof setup>>, postId: string) => {
+    const listed = await dispatch(t.runtime, {
+      method: "GET",
+      path: `/v1/learner/community-posts/${postId}/comments`,
+      headers: t.other.headers,
+    });
+    expect(listed.status).toBe(200);
+    return (listed.body as { items: Array<{ id: string }> }).items.map((item) => item.id);
+  };
+
+  it("rejects new comments and replies while locked, keeps the old ones, and unlocks", async () => {
+    const t = await setup();
+    try {
+      const postId = await t.createPost("Heated thread");
+      const first = await comment(t, t.other.headers, postId, { content: "Before" });
+      expect(first.status).toBe(201);
+      const firstId = (first.body as { id: string }).id;
+
+      // Neither the author nor another member may turn comments off.
+      for (const headers of [t.author.headers, t.other.headers]) {
+        const denied = await t.patch(headers, postId, { commentsLocked: true });
+        expect(denied.status).toBe(403);
+      }
+
+      t.clock.set(new Date("2026-03-04T02:00:00.000Z"));
+      const locked = await t.patch(t.moderator.headers, postId, { commentsLocked: true });
+      expect(locked.status).toBe(200);
+      // Turning comments off isn't an edit of the post.
+      expect(locked.body).toMatchObject({
+        commentsLocked: true,
+        editedAt: null,
+        updatedAt: "2026-03-04T00:00:00.000Z",
+      });
+
+      const attempts = [{ content: "After" }, { content: "Reply", parentCommentId: firstId }];
+      for (const body of attempts) {
+        for (const headers of [t.other.headers, t.author.headers, t.moderator.headers]) {
+          const rejected = await comment(t, headers, postId, body);
+          expect(rejected.status).toBe(403);
+          expect(rejected.body).toMatchObject({
+            details: { reason: "community_post_comments_locked" },
+          });
+        }
+      }
+      // The post and its comments stay visible.
+      expect(await t.feedIds(t.other.headers)).toContain(postId);
+      expect(await listComments(t, postId)).toEqual([firstId]);
+      const read = await dispatch(t.runtime, {
+        method: "GET",
+        path: `/v1/learner/community-posts/${postId}`,
+        headers: t.other.headers,
+      });
+      expect(read.body).toMatchObject({ commentsLocked: true, commentsCount: 1 });
+
+      const unlocked = await t.patch(t.moderator.headers, postId, { commentsLocked: false });
+      expect(unlocked.status).toBe(200);
+      expect(unlocked.body).toMatchObject({ commentsLocked: false });
+      const again = await comment(t, t.other.headers, postId, { content: "Again" });
+      expect(again.status).toBe(201);
+    } finally {
+      await t.runtime.close();
+    }
+  });
+
+  it("lets an admin turn comments off from the admin API", async () => {
+    const t = await setup();
+    try {
+      const postId = await t.createPost("Announcement");
+      const locked = await dispatch(t.runtime, {
+        method: "PATCH",
+        path: `/v1/community-posts/${postId}`,
+        headers: t.ownerHeaders,
+        body: { commentsLocked: true },
+      });
+      expect(locked.status).toBe(200);
+      expect(locked.body).toMatchObject({ commentsLocked: true, title: "Announcement" });
+      const rejected = await comment(t, t.other.headers, postId, { content: "Hi" });
+      expect(rejected.status).toBe(403);
+      expect(rejected.body).toMatchObject({
+        details: { reason: "community_post_comments_locked" },
+      });
+      const communityId = (locked.body as { communityId: string }).communityId;
+      const listed = await dispatch(t.runtime, {
+        method: "GET",
+        path: `/v1/communities/${communityId}/posts`,
+        headers: t.ownerHeaders,
+      });
+      expect(listed.status).toBe(200);
+      const items = (listed.body as { items: Array<{ id: string; commentsLocked: boolean }> })
+        .items;
+      expect(items.find((item) => item.id === postId)).toMatchObject({
+        commentsLocked: true,
+      });
+
+      // A report on the post tells the admin whether its comments are off.
+      const reported = await dispatch(t.runtime, {
+        method: "POST",
+        path: `/v1/learner/spaces/${t.generalId}/reports`,
+        headers: t.other.headers,
+        body: { contentType: "post", contentId: postId, reason: "Heated" },
+      });
+      expect(reported.status).toBe(201);
+      const reports = await dispatch(t.runtime, {
+        method: "GET",
+        path: `/v1/communities/${communityId}/reports`,
+        headers: t.ownerHeaders,
+      });
+      expect(reports.status).toBe(200);
+      expect((reports.body as { items: unknown[] }).items).toEqual([
+        expect.objectContaining({
+          contentType: "post",
+          content: expect.objectContaining({ id: postId, commentsLocked: true }),
+        }),
+      ]);
     } finally {
       await t.runtime.close();
     }

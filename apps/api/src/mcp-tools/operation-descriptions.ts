@@ -46,7 +46,8 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Lists a community member's moderation history, newest first: bans, suspensions, mutes, their lifting and content removals, with who acted, the reason and when a suspension or mute ends. Needs the membershipId from list_community_members.",
   listCommunityPosts:
     "Lists the posts in a community, pinned first and then newest first. Pass a spaceId (from list_spaces) to list one space's posts, newest first. Pass search to find posts whose title, body or comments contain the words (quote a phrase, -word excludes, or between alternatives; words match as prefixes), ordered by sort (relevance or newest); each result's match says whether the post or which comment matched, with a snippet. authorId (an author's profileId) keeps only posts and comments by that person.",
-  updateCommunityPost: "Edits a community post's title or body, or pins it.",
+  updateCommunityPost:
+    "Edits a community post's title or body, pins it, or turns its comments off or on.",
   deleteCommunityPost:
     "Permanently deletes a community post and its comments. Confirm with the user first.",
   listCommunityComments: "Lists the comments on a community post.",

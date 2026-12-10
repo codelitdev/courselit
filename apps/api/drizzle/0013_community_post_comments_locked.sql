@@ -1,0 +1,1 @@
+ALTER TABLE "community_posts" ADD COLUMN "comments_locked" boolean DEFAULT false NOT NULL;
