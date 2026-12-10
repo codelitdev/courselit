@@ -3,8 +3,8 @@ import {
   communityFeedTopSince,
   isCommunityFeedSort,
   isCommunityFeedTopPeriod,
-} from "./community-feed";
-import { learnerFeedQuerySchema } from "./index";
+} from "./community-feed.js";
+import { learnerFeedQuerySchema } from "./index.js";
 
 describe("community feed orders", () => {
   const now = new Date("2026-03-31T12:00:00.000Z");
