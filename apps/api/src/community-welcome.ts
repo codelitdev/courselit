@@ -8,7 +8,8 @@
  *
  * The member's progress lives on their community membership
  * (`learner_memberships`): `welcomeEmailSentAt`, `welcomeSeenAt` and
- * `onboardingDismissedAt`.
+ * `onboardingDismissedAt`. A member a creator invited gets the welcome message
+ * in the invite email rather than in an email of its own.
  */
 import {
   type Clock,
@@ -173,21 +174,8 @@ export async function queueCommunityWelcomeEmail(
   if (!origin) return;
   // Claim the membership's one welcome before queueing, so two writes
   // activating it at once can't both send.
-  const claimed = await db
-    .update(schema.learnerMemberships)
-    .set({ welcomeEmailSentAt: clock.now() })
-    .where(
-      and(
-        eq(schema.learnerMemberships.schoolId, membership.schoolId),
-        eq(schema.learnerMemberships.schoolAccountId, membership.schoolAccountId),
-        eq(schema.learnerMemberships.entityType, "community"),
-        eq(schema.learnerMemberships.entityId, membership.entityId),
-        eq(schema.learnerMemberships.isIncludedInPlan, false),
-        isNull(schema.learnerMemberships.welcomeEmailSentAt),
-      ),
-    )
-    .returning({ publicId: schema.learnerMemberships.publicId });
-  if (claimed.length === 0) return;
+  const claimed = await claimCommunityWelcome(db, membership, clock);
+  if (!claimed) return;
   const email = communityWelcomeEmail({
     communityName: community.name,
     message: community.welcomeMessage,
@@ -208,10 +196,55 @@ export async function queueCommunityWelcomeEmail(
       to: recipient.email,
       subject: email.subject,
       ...rendered,
-      idempotencyKey: `community-welcome:${claimed[0]!.publicId}`,
+      idempotencyKey: `community-welcome:${claimed}`,
     },
     clock,
   );
+}
+
+/**
+ * Marks the member's community membership as welcomed, once. Returns the
+ * membership's public id, or null when it was already welcomed.
+ */
+async function claimCommunityWelcome(
+  db: AppDb,
+  membership: Pick<LearnerMembershipRow, "schoolId" | "schoolAccountId" | "entityId">,
+  clock: Clock,
+): Promise<string | null> {
+  const claimed = await db
+    .update(schema.learnerMemberships)
+    .set({ welcomeEmailSentAt: clock.now() })
+    .where(
+      and(
+        eq(schema.learnerMemberships.schoolId, membership.schoolId),
+        eq(schema.learnerMemberships.schoolAccountId, membership.schoolAccountId),
+        eq(schema.learnerMemberships.entityType, "community"),
+        eq(schema.learnerMemberships.entityId, membership.entityId),
+        eq(schema.learnerMemberships.isIncludedInPlan, false),
+        isNull(schema.learnerMemberships.welcomeEmailSentAt),
+      ),
+    )
+    .returning({ publicId: schema.learnerMemberships.publicId });
+  return claimed[0]?.publicId ?? null;
+}
+
+/**
+ * The welcome message's paragraphs for an invited member, who gets it in the
+ * invite email instead of a separate welcome email (the invite activates the
+ * membership, so both would arrive at once). Claims the membership's one
+ * welcome; returns nothing when the community is offline, its message is
+ * empty, or the member was already welcomed (say, before leaving).
+ */
+export async function claimInvitedMemberWelcome(
+  db: AppDb,
+  membership: Pick<LearnerMembershipRow, "schoolId" | "schoolAccountId" | "entityId">,
+  community: { enabled: boolean; welcomeMessage: string },
+  clock: Clock,
+): Promise<string[]> {
+  if (!community.enabled) return [];
+  const paragraphs = communityWelcomeParagraphs(community.welcomeMessage);
+  if (paragraphs.length === 0) return [];
+  return (await claimCommunityWelcome(db, membership, clock)) ? paragraphs : [];
 }
 
 // ---------------------------------------------------------------------------

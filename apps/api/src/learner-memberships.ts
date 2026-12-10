@@ -100,6 +100,11 @@ export type MembershipWriteOptions = {
    * starts sequences.
    */
   silent?: boolean;
+  /**
+   * Don't email the community's welcome message when the membership becomes
+   * active; the caller delivers it another way (see `inviteCommunityMember`).
+   */
+  skipWelcomeEmail?: boolean;
 };
 
 /** Create or update one relationship, keeping checkout retries idempotent. */
@@ -173,6 +178,7 @@ export async function upsertLearnerMembership(
       previousStatus: existing.status,
       nextStatus: updated.status,
       clock,
+      skipWelcomeEmail: options.skipWelcomeEmail,
     });
     return updated;
   }
@@ -201,6 +207,7 @@ export async function upsertLearnerMembership(
     previousStatus: null,
     nextStatus: row.status,
     clock,
+    skipWelcomeEmail: options.skipWelcomeEmail,
   });
   return row;
 }

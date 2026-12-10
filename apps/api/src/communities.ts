@@ -85,6 +85,7 @@ import { attachMentions, notifyCommunityMentions } from "./community-mentions.js
 import type { MentionedMember } from "@courselit/api-contract/community-mentions";
 import { ensureLearnerAccountByEmail } from "./learners.js";
 import { queueCommunityInviteEmail } from "./school-emails.js";
+import { claimInvitedMemberWelcome } from "./community-welcome.js";
 import { queueMembershipEvents, schoolSiteUrl } from "./membership-events.js";
 import * as schema from "./db/schema/index.js";
 import { commentWasEdited, postWasEdited } from "./community-edits.js";
@@ -3630,6 +3631,19 @@ export async function inviteCommunityMember(
         schoolAccountId: account.id,
         communityName: community.name,
         membershipPublicId: membership.publicId,
+        // The invite activates the membership: the welcome message comes in
+        // this email rather than a second one sent the same second.
+        welcomeParagraphs: () =>
+          claimInvitedMemberWelcome(
+            db,
+            {
+              schoolId: school.schoolId,
+              schoolAccountId: account.id,
+              entityId: community.publicId,
+            },
+            community,
+            clock,
+          ),
       },
       clock,
     );

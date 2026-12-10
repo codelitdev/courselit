@@ -595,7 +595,11 @@ export async function queueLeadMagnetEmail(
   );
 }
 
-/** Tells a learner a creator invited them into the school's community. */
+/**
+ * Tells a learner a creator invited them into the school's community. The
+ * community's welcome message, if any, comes with it: `welcomeParagraphs`
+ * claims it (see `claimInvitedMemberWelcome`) once the email is sure to go.
+ */
 export async function queueCommunityInviteEmail(
   db: AppDb,
   input: {
@@ -603,6 +607,7 @@ export async function queueCommunityInviteEmail(
     schoolAccountId: string;
     communityName: string;
     membershipPublicId: string;
+    welcomeParagraphs?: () => Promise<string[]>;
   },
   clock: Clock,
 ): Promise<void> {
@@ -611,12 +616,14 @@ export async function queueCommunityInviteEmail(
   const origin = await schoolSiteUrl(db, input.schoolId);
   if (!recipient || !school || !origin) return;
   const { locale, t } = school.i18n;
+  const welcome = (await input.welcomeParagraphs?.()) ?? [];
 
   const rendered = renderSchoolEmail({
     schoolName: school.name,
     lang: locale,
     paragraphs: [
       t("emails.communityInvite.body", { community: input.communityName }),
+      ...welcome,
       t("emails.communityInvite.signInHint"),
     ],
     button: { label: t("emails.communityInvite.button"), url: `${origin}/dashboard` },

@@ -421,6 +421,8 @@ export async function activateCommunityPlan(
       ...(options.invited ? { rejectionReason: null } : {}),
     },
     clock,
+    // An invited member gets the welcome message in the invite email.
+    options.invited ? { skipWelcomeEmail: true } : {},
   );
   const wasActive = existing?.status === "active";
   const membershipPublicId = learnerMembership.publicId;

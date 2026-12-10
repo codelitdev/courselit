@@ -100,7 +100,7 @@ async function setUp() {
       headers,
       body: {},
     });
-  const welcomeEmails = async (to: string) =>
+  const emailsTo = async (to: string, kind: "community-welcome" | "community-invite") =>
     (
       await runtime.db
         .select()
@@ -113,13 +113,39 @@ async function setUp() {
             to: string;
             subject: string;
             text: string;
+            fromName?: string;
             idempotencyKey: string;
           },
       )
       .filter(
-        (payload) =>
-          payload.to === to && payload.idempotencyKey.startsWith("community-welcome:"),
+        (payload) => payload.to === to && payload.idempotencyKey.startsWith(`${kind}:`),
       );
+  const welcomeEmails = (to: string) => emailsTo(to, "community-welcome");
+  const inviteEmails = (to: string) => emailsTo(to, "community-invite");
+  const invite = (email: string) =>
+    dispatch(runtime, {
+      method: "POST",
+      path: `/v1/communities/${communityId}/members`,
+      headers: adminHeaders,
+      body: { email, name: email.split("@")[0], planId },
+    });
+  const welcomedAt = async (email: string) => {
+    const [row] = await runtime.db
+      .select({ welcomeEmailSentAt: schema.learnerMemberships.welcomeEmailSentAt })
+      .from(schema.learnerMemberships)
+      .innerJoin(
+        schema.schoolAccounts,
+        eq(schema.schoolAccounts.id, schema.learnerMemberships.schoolAccountId),
+      )
+      .where(
+        and(
+          eq(schema.learnerMemberships.entityType, "community"),
+          eq(schema.learnerMemberships.entityId, communityId),
+          eq(schema.schoolAccounts.email, email),
+        ),
+      );
+    return row?.welcomeEmailSentAt ?? null;
+  };
   const setWelcome = (body: Record<string, unknown>, headers = adminHeaders) =>
     dispatch(runtime, {
       method: "PATCH",
@@ -153,6 +179,9 @@ async function setUp() {
     join,
     leave,
     welcomeEmails,
+    inviteEmails,
+    invite,
+    welcomedAt,
     setWelcome,
     learnerWelcome,
     updateLearnerWelcome,
@@ -251,6 +280,49 @@ describe.serial("community welcome flow", () => {
     expect((await t.leave(member.headers)).status).toBe(200);
     expect((await t.join(member.headers, "new-rejoin")).status).toBe(201);
     expect(await t.welcomeEmails("new@example.com")).toHaveLength(1);
+  });
+
+  it("folds the welcome message into an invited member's invite email (#1052)", async () => {
+    const t = await setUp();
+    expect(
+      (await t.setWelcome({ message: "Welcome aboard!\n\nSay hi in General." })).status,
+    ).toBe(200);
+    expect((await t.invite("invited@example.com")).status).toBe(201);
+    const invites = await t.inviteEmails("invited@example.com");
+    expect(invites).toHaveLength(1);
+    expect(invites[0]!.text).toContain("Welcome aboard!");
+    expect(invites[0]!.text).toContain("Say hi in General.");
+    // From the school, never the team member who sent it.
+    expect(invites[0]!.fromName).toBe("School A");
+    // No second email the same second, and the membership counts as welcomed.
+    expect(await t.welcomeEmails("invited@example.com")).toHaveLength(0);
+    expect(await t.welcomedAt("invited@example.com")).not.toBeNull();
+
+    // A member who joins on their own still gets the welcome email.
+    const joined = await t.signUp("self@example.com");
+    expect((await t.join(joined.headers, "self-join")).status).toBe(201);
+    expect(await t.welcomeEmails("self@example.com")).toHaveLength(1);
+  });
+
+  it("sends a plain invite without a welcome message, or to someone already welcomed", async () => {
+    const t = await setUp();
+    expect((await t.invite("plain@example.com")).status).toBe(201);
+    const [plain] = await t.inviteEmails("plain@example.com");
+    expect(plain).toBeDefined();
+    expect(await t.welcomeEmails("plain@example.com")).toHaveLength(0);
+    // Not marked welcomed: nothing was said.
+    expect(await t.welcomedAt("plain@example.com")).toBeNull();
+
+    expect((await t.setWelcome({ message: "Welcome aboard!" })).status).toBe(200);
+    // A member welcomed before, who left and is invited back, isn't welcomed again.
+    const member = await t.signUp("back@example.com");
+    expect((await t.join(member.headers, "back-join")).status).toBe(201);
+    expect(await t.welcomeEmails("back@example.com")).toHaveLength(1);
+    expect((await t.leave(member.headers)).status).toBe(200);
+    expect((await t.invite("back@example.com")).status).toBe(201);
+    const [again] = await t.inviteEmails("back@example.com");
+    expect(again!.text).not.toContain("Welcome aboard!");
+    expect(await t.welcomeEmails("back@example.com")).toHaveLength(1);
   });
 
   it("shows the message once and tracks the getting-started checklist", async () => {
