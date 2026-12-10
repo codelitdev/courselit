@@ -31,6 +31,14 @@ import {
   SelectValue,
 } from "@/components/ui/codelit/select";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   ANALYTICS_RANGES,
   type AnalyticsRange,
   activeShare,
@@ -375,36 +383,34 @@ export function CommunityAnalytics({
                 No posts or comments in this period.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="text-left text-muted-foreground">
-                    <tr>
-                      <th className="py-2 pr-4 font-medium">Space</th>
-                      <th className="py-2 pr-4 text-right font-medium">Posts</th>
-                      <th className="py-2 pr-4 text-right font-medium">Comments</th>
-                      <th className="py-2 text-right font-medium">Contributors</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.topSpaces.map((space) => (
-                      <tr key={space.spaceId} className="border-t">
-                        <td className="max-w-[16rem] truncate py-2 pr-4">
-                          {space.name}
-                        </td>
-                        <td className="py-2 pr-4 text-right">
-                          {space.posts.toLocaleString()}
-                        </td>
-                        <td className="py-2 pr-4 text-right">
-                          {space.comments.toLocaleString()}
-                        </td>
-                        <td className="py-2 text-right">
-                          {space.contributors.toLocaleString()}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table framed={false}>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Space</TableHead>
+                    <TableHead className="text-right">Posts</TableHead>
+                    <TableHead className="text-right">Comments</TableHead>
+                    <TableHead className="text-right">Contributors</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.topSpaces.map((space) => (
+                    <TableRow key={space.spaceId}>
+                      <TableCell className="max-w-[16rem] truncate">
+                        {space.name}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {space.posts.toLocaleString()}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {space.comments.toLocaleString()}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {space.contributors.toLocaleString()}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             )}
           </ChartCard>
         </>

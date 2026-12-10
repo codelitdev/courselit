@@ -38,6 +38,14 @@ import {
 import { Input } from "@/components/ui/codelit/input";
 import { Textarea } from "@/components/ui/codelit/textarea";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   type Community,
   communityPagePath,
   type CommunityRequest,
@@ -518,228 +526,176 @@ export function CommunityMembers({
                   : "No members yet. Share your sales page to invite learners."}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border bg-card">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
-              <tr>
-                <th className="w-10 px-4 py-3">
-                  <Checkbox
-                    aria-label="Select all members"
-                    checked={allSelected}
-                    disabled={selectableMembers.length === 0}
-                    onCheckedChange={(checked) =>
-                      setSelectedIds(
-                        checked === true
-                          ? new Set(selectableMembers.map((member) => member.id))
-                          : new Set(),
-                      )
-                    }
-                  />
-                </th>
-                <th className="px-4 py-3 font-medium">Member</th>
-                <th className="px-4 py-3 font-medium">Plan</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Role</th>
-                <th className="px-4 py-3 font-medium">Joined</th>
-                <th className="px-4 py-3 font-medium">Last seen</th>
-                <th className="px-4 py-3 text-right font-medium">Posts</th>
-                <th className="px-4 py-3 text-right font-medium">Total paid</th>
-                <th className="px-4 py-3">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {members.map((member) => {
-                const name =
-                  member.member?.name ?? member.learnerId ?? member.adminUserId ?? "Unknown";
-                const busy = busyId === member.id;
-                return (
-                  <tr
-                    key={member.id}
-                    className={
-                      member.status === "pending"
-                        ? "border-b bg-muted/30 last:border-0"
-                        : "border-b last:border-0"
-                    }
-                  >
-                    <td className="px-4 py-3 align-top">
-                      {canSelectMember(member) ? (
-                        <Checkbox
-                          className="mt-2.5"
-                          aria-label={`Select ${name}`}
-                          checked={selectedIds.has(member.id)}
-                          onCheckedChange={(checked) =>
-                            toggleSelected(member.id, checked === true)
-                          }
-                        />
-                      ) : null}
-                    </td>
-                    <td className="px-4 py-3 align-top">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="size-9">
-                          {member.member?.imageUrl ? (
-                            <AvatarImage src={member.member.imageUrl} alt={name} />
-                          ) : null}
-                          <AvatarFallback>{initials(name)}</AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <p className="truncate font-medium">{name}</p>
-                          {member.member?.email ? (
-                            <p className="truncate text-xs text-muted-foreground">
-                              {member.member.email}
-                            </p>
-                          ) : null}
-                        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-10">
+                <Checkbox
+                  aria-label="Select all members"
+                  checked={allSelected}
+                  disabled={selectableMembers.length === 0}
+                  onCheckedChange={(checked) =>
+                    setSelectedIds(
+                      checked === true
+                        ? new Set(selectableMembers.map((member) => member.id))
+                        : new Set(),
+                    )
+                  }
+                />
+              </TableHead>
+              <TableHead>Member</TableHead>
+              <TableHead>Plan</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Role</TableHead>
+              <TableHead>Joined</TableHead>
+              <TableHead>Last seen</TableHead>
+              <TableHead className="text-right">Posts</TableHead>
+              <TableHead className="text-right">Total paid</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {members.map((member) => {
+              const name =
+                member.member?.name ?? member.learnerId ?? member.adminUserId ?? "Unknown";
+              const busy = busyId === member.id;
+              return (
+                <TableRow
+                  key={member.id}
+                  className={member.status === "pending" ? "bg-muted/30" : undefined}
+                >
+                  <TableCell className="align-top">
+                    {canSelectMember(member) ? (
+                      <Checkbox
+                        className="mt-2.5"
+                        aria-label={`Select ${name}`}
+                        checked={selectedIds.has(member.id)}
+                        onCheckedChange={(checked) =>
+                          toggleSelected(member.id, checked === true)
+                        }
+                      />
+                    ) : null}
+                  </TableCell>
+                  <TableCell className="align-top">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="size-9">
+                        {member.member?.imageUrl ? (
+                          <AvatarImage src={member.member.imageUrl} alt={name} />
+                        ) : null}
+                        <AvatarFallback>{initials(name)}</AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{name}</p>
+                        {member.member?.email ? (
+                          <p className="truncate text-xs text-muted-foreground">
+                            {member.member.email}
+                          </p>
+                        ) : null}
                       </div>
-                      {member.profile ? (
-                        <div className="pl-12">
-                          <MemberProfileSummary
-                            name={name}
-                            imageUrl={member.member?.imageUrl ?? null}
-                            profile={member.profile}
-                          />
-                        </div>
-                      ) : null}
-                      {member.status === "pending" ? (
-                        <div className="mt-2 max-w-sm rounded-md border bg-card px-3 py-2">
-                          {member.paymentReceived ? (
-                            <p className="mb-1">
-                              <StatusBadge tone="success">Paid</StatusBadge>
-                            </p>
-                          ) : member.awaitingPayment ? (
-                            <div className="mb-1 space-y-1">
-                              <StatusBadge tone="warning">Payment not completed</StatusBadge>
-                              <p className="text-xs text-muted-foreground">
-                                They started paying but didn&apos;t finish. You can approve
-                                once their payment comes in.
-                              </p>
-                            </div>
-                          ) : null}
-                          <p className="text-xs text-muted-foreground">
-                            Why they want to join
-                          </p>
-                          <p className="text-sm">
-                            {member.joiningReason
-                              ? `“${member.joiningReason}”`
-                              : "No reason given."}
-                          </p>
-                        </div>
-                      ) : member.status === "rejected" && member.rejectionReason ? (
-                        <p className="mt-2 max-w-sm text-xs text-muted-foreground">
-                          Rejected: {member.rejectionReason}
-                        </p>
-                      ) : null}
-                    </td>
-                    <td className="px-4 py-3 align-top text-muted-foreground">
-                      {member.paymentPlanId
-                        ? (planNames.get(member.paymentPlanId) ?? "Archived plan")
-                        : "—"}
-                      {member.subscriptionId ? (
-                        <SubscriptionDetails
-                          subscriptionId={member.subscriptionId}
-                          method={member.subscriptionMethod ?? null}
-                          onCopied={() => setNotice("Subscription ID copied.")}
+                    </div>
+                    {member.profile ? (
+                      <div className="pl-12">
+                        <MemberProfileSummary
+                          name={name}
+                          imageUrl={member.member?.imageUrl ?? null}
+                          profile={member.profile}
                         />
-                      ) : null}
-                    </td>
-                    <td className="px-4 py-3">
-                      <MemberStatus member={member} />
-                    </td>
-                    <td className="px-4 py-3">
-                      {member.role === "owner" ? (
-                        <span className="inline-flex items-center gap-1.5 font-medium">
-                          <Lock className="size-3.5" /> Owner
-                        </span>
-                      ) : member.status === "active" ? (
-                        <Select
-                          value={member.role}
-                          disabled={busy}
-                          onValueChange={(value) =>
-                            void updateMember(
-                              member,
-                              { role: value as Membership["role"] },
-                              "Role updated.",
-                            )
-                          }
-                        >
-                          <SelectTrigger className="h-8 w-32" aria-label={`Role for ${name}`}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="member">Member</SelectItem>
-                            <SelectItem value="moderator">Moderator</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {relativeDay(member.createdAt)}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {member.lastSeenAt ? relativeDay(member.lastSeenAt) : "—"}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums">
-                      {member.postsCount ?? 0}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums">
-                      {formatTotalPaid(member.totalPaid, (amountMinor, currency) =>
-                        formatMoney(amountMinor, currency),
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-start justify-end gap-1">
-                        {member.role === "owner" ? null : member.status === "pending" ? (
-                          <div className="flex justify-end gap-1">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              disabled={busy}
-                              onClick={() => {
-                                setReason("");
-                                setToReject({ member, removing: false });
-                              }}
-                            >
-                              Reject
-                            </Button>
-                            {canApproveRequest(member) ? (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                disabled={busy}
-                                onClick={() =>
-                                  void updateMember(
-                                    member,
-                                    { status: "active", rejectionReason: null },
-                                    `${name} is in.`,
-                                  )
-                                }
-                              >
-                                <Check /> Approve
-                              </Button>
-                            ) : null}
+                      </div>
+                    ) : null}
+                    {member.status === "pending" ? (
+                      <div className="mt-2 max-w-sm rounded-md border bg-card px-3 py-2">
+                        {member.paymentReceived ? (
+                          <p className="mb-1">
+                            <StatusBadge tone="success">Paid</StatusBadge>
+                          </p>
+                        ) : member.awaitingPayment ? (
+                          <div className="mb-1 space-y-1">
+                            <StatusBadge tone="warning">Payment not completed</StatusBadge>
+                            <p className="text-xs text-muted-foreground">
+                              They started paying but didn&apos;t finish. You can approve
+                              once their payment comes in.
+                            </p>
                           </div>
-                        ) : member.status === "rejected" ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() =>
-                              void updateMember(
-                                member,
-                                { status: "active", rejectionReason: null },
-                                `${name} is back in.`,
-                              )
-                            }
-                          >
-                            Let back in
-                          </Button>
-                        ) : member.status === "active" ? (
+                        ) : null}
+                        <p className="text-xs text-muted-foreground">
+                          Why they want to join
+                        </p>
+                        <p className="text-sm">
+                          {member.joiningReason
+                            ? `“${member.joiningReason}”`
+                            : "No reason given."}
+                        </p>
+                      </div>
+                    ) : member.status === "rejected" && member.rejectionReason ? (
+                      <p className="mt-2 max-w-sm text-xs text-muted-foreground">
+                        Rejected: {member.rejectionReason}
+                      </p>
+                    ) : null}
+                  </TableCell>
+                  <TableCell className="align-top text-muted-foreground">
+                    {member.paymentPlanId
+                      ? (planNames.get(member.paymentPlanId) ?? "Archived plan")
+                      : "—"}
+                    {member.subscriptionId ? (
+                      <SubscriptionDetails
+                        subscriptionId={member.subscriptionId}
+                        method={member.subscriptionMethod ?? null}
+                        onCopied={() => setNotice("Subscription ID copied.")}
+                      />
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    <MemberStatus member={member} />
+                  </TableCell>
+                  <TableCell>
+                    {member.role === "owner" ? (
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Lock className="size-3.5" /> Owner
+                      </span>
+                    ) : member.status === "active" ? (
+                      <Select
+                        value={member.role}
+                        disabled={busy}
+                        onValueChange={(value) =>
+                          void updateMember(
+                            member,
+                            { role: value as Membership["role"] },
+                            "Role updated.",
+                          )
+                        }
+                      >
+                        <SelectTrigger className="h-8 w-32" aria-label={`Role for ${name}`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="member">Member</SelectItem>
+                          <SelectItem value="moderator">Moderator</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {relativeDay(member.createdAt)}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {member.lastSeenAt ? relativeDay(member.lastSeenAt) : "—"}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {member.postsCount ?? 0}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatTotalPaid(member.totalPaid, (amountMinor, currency) =>
+                      formatMoney(amountMinor, currency),
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-start justify-end gap-1">
+                      {member.role === "owner" ? null : member.status === "pending" ? (
+                        <div className="flex justify-end gap-1">
                           <Button
                             type="button"
                             variant="ghost"
@@ -747,38 +703,84 @@ export function CommunityMembers({
                             disabled={busy}
                             onClick={() => {
                               setReason("");
-                              setToReject({ member, removing: true });
+                              setToReject({ member, removing: false });
                             }}
                           >
-                            Remove
+                            Reject
                           </Button>
-                        ) : null}
-                        {member.role === "owner" ? null : (
-                          <MemberModerationMenu
-                            member={member}
-                            name={name}
-                            request={request}
-                            setNotice={setNotice}
-                            setError={setError}
-                            onChanged={(updated) =>
-                              setMembers((items) =>
-                                items
-                                  .map((item) =>
-                                    item.id === updated.id ? { ...item, ...updated } : item,
-                                  )
-                                  .filter((item) => filter === "all" || item.status === filter),
-                              )
-                            }
-                          />
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                          {canApproveRequest(member) ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() =>
+                                void updateMember(
+                                  member,
+                                  { status: "active", rejectionReason: null },
+                                  `${name} is in.`,
+                                )
+                              }
+                            >
+                              <Check /> Approve
+                            </Button>
+                          ) : null}
+                        </div>
+                      ) : member.status === "rejected" ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            void updateMember(
+                              member,
+                              { status: "active", rejectionReason: null },
+                              `${name} is back in.`,
+                            )
+                          }
+                        >
+                          Let back in
+                        </Button>
+                      ) : member.status === "active" ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => {
+                            setReason("");
+                            setToReject({ member, removing: true });
+                          }}
+                        >
+                          Remove
+                        </Button>
+                      ) : null}
+                      {member.role === "owner" ? null : (
+                        <MemberModerationMenu
+                          member={member}
+                          name={name}
+                          request={request}
+                          setNotice={setNotice}
+                          setError={setError}
+                          onChanged={(updated) =>
+                            setMembers((items) =>
+                              items
+                                .map((item) =>
+                                  item.id === updated.id ? { ...item, ...updated } : item,
+                                )
+                                .filter((item) => filter === "all" || item.status === filter),
+                            )
+                          }
+                        />
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
       )}
       {nextCursor ? (
         <div className="flex justify-center">

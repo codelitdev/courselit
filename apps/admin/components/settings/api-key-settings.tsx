@@ -41,6 +41,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/codelit/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 type ApiKey = {
   id: string;
@@ -312,71 +320,69 @@ export function ApiKeySettings({ schoolId }: { schoolId: string | null }) {
             </div>
           ) : null}
           {!loading && keys.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-muted-foreground">
-                    <th className="py-2 pr-4 font-medium">Name</th>
-                    <th className="py-2 pr-4 font-medium">Key</th>
-                    <th className="py-2 pr-4 font-medium">Permissions</th>
-                    <th className="py-2 pr-4 font-medium">Created by</th>
-                    <th className="py-2 pr-4 font-medium">Last used</th>
-                    <th className="py-2 pr-4 font-medium">Expires</th>
-                    <th className="py-2 font-medium">
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {keys.map((key) => (
-                    <tr key={key.id} className="border-t align-top">
-                      <td className="py-3 pr-4 font-medium">{key.name}</td>
-                      <td className="py-3 pr-4">
-                        <code className="font-mono text-xs break-all">
-                          {key.prefix}…
-                        </code>
-                      </td>
-                      <td className="py-3 pr-4" title={key.permissions.join(", ")}>
-                        {summarizeCourseLitPermissions(key.permissions)}
-                      </td>
-                      <td className="py-3 pr-4">
-                        {key.createdBy ? (
-                          <span title={key.createdBy.email}>
-                            {key.createdBy.name || key.createdBy.email}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">Former member</span>
-                        )}
-                        <p className="text-xs text-muted-foreground">
-                          {formatDate(key.createdAt)}
-                        </p>
-                      </td>
-                      <td className="py-3 pr-4">{formatRelative(key.lastUsedAt)}</td>
-                      <td className="py-3 pr-4">
-                        {key.expired ? (
-                          <Badge variant="destructive">Expired</Badge>
-                        ) : key.expiresAt ? (
-                          formatDate(key.expiresAt)
-                        ) : (
-                          "Never"
-                        )}
-                      </td>
-                      <td className="py-3 text-right">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => setKeyToRevoke(key)}
-                          title={`Revoke ${key.name}`}
-                        >
-                          <Trash2 className="size-4" />
-                          <span className="sr-only">Revoke {key.name}</span>
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table framed={false}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Key</TableHead>
+                  <TableHead>Permissions</TableHead>
+                  <TableHead>Created by</TableHead>
+                  <TableHead>Last used</TableHead>
+                  <TableHead>Expires</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {keys.map((key) => (
+                  <TableRow key={key.id}>
+                    <TableCell className="font-medium">{key.name}</TableCell>
+                    <TableCell>
+                      <code className="font-mono text-xs break-all">
+                        {key.prefix}…
+                      </code>
+                    </TableCell>
+                    <TableCell title={key.permissions.join(", ")}>
+                      {summarizeCourseLitPermissions(key.permissions)}
+                    </TableCell>
+                    <TableCell>
+                      {key.createdBy ? (
+                        <span title={key.createdBy.email}>
+                          {key.createdBy.name || key.createdBy.email}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">Former member</span>
+                      )}
+                      <p className="text-xs text-muted-foreground">
+                        {formatDate(key.createdAt)}
+                      </p>
+                    </TableCell>
+                    <TableCell>{formatRelative(key.lastUsedAt)}</TableCell>
+                    <TableCell>
+                      {key.expired ? (
+                        <Badge variant="destructive">Expired</Badge>
+                      ) : key.expiresAt ? (
+                        formatDate(key.expiresAt)
+                      ) : (
+                        "Never"
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => setKeyToRevoke(key)}
+                        title={`Revoke ${key.name}`}
+                      >
+                        <Trash2 className="size-4" />
+                        <span className="sr-only">Revoke {key.name}</span>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           ) : null}
         </CardContent>
       </Card>

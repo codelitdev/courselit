@@ -2,11 +2,21 @@
 
 import { CalendarDays, Plus } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { SegmentedFilter, StatusBadge } from "@/components/communities/community-shared";
 import { EmptyState } from "@/components/empty-state";
 import { CourseLitLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   type AdminEvent,
   browserTimeZone,
@@ -30,6 +40,7 @@ export function EventStatusBadge({ status }: { status: AdminEvent["status"] }) {
 }
 
 export function EventList({ schoolId, canWrite }: { schoolId: string; canWrite: boolean }) {
+  const router = useRouter();
   const [filter, setFilter] = useState<EventListFilter>("upcoming");
   const [events, setEvents] = useState<AdminEvent[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -119,46 +130,53 @@ export function EventList({ schoolId, canWrite }: { schoolId: string; canWrite: 
           description="Schedule a webinar, a cohort call or a workshop for anyone, your community or a product's learners."
         />
       ) : events.length > 0 ? (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-muted-foreground">
-                <th className="py-2 pr-4 font-medium">Event</th>
-                <th className="py-2 pr-4 font-medium">When</th>
-                <th className="py-2 pr-4 font-medium">Who can attend</th>
-                <th className="py-2 font-medium">Going</th>
-              </tr>
-            </thead>
-            <tbody>
-              {events.map((event) => {
-                const time = eventTimeSummary(event, viewerZone);
-                return (
-                  <tr key={event.id} className="border-t align-top">
-                    <td className="py-3 pr-4">
-                      <div className="flex flex-col items-start gap-1">
-                        <Link
-                          href={`/events/${encodeURIComponent(event.id)}`}
-                          className="font-medium hover:underline"
-                        >
-                          {event.title}
-                        </Link>
-                        <EventStatusBadge status={event.status} />
-                      </div>
-                    </td>
-                    <td className="py-3 pr-4">
-                      <div>{time.local}</div>
-                      {time.eventZone ? (
-                        <div className="text-xs text-muted-foreground">{time.eventZone}</div>
-                      ) : null}
-                    </td>
-                    <td className="py-3 pr-4">{EVENT_AUDIENCE_LABELS[event.audience]}</td>
-                    <td className="py-3 whitespace-nowrap">{event.rsvpCounts.going}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <Table className="min-w-[640px]">
+          <TableCaption>Events</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Event</TableHead>
+              <TableHead>When</TableHead>
+              <TableHead>Who can attend</TableHead>
+              <TableHead className="text-right">Going</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {events.map((event) => {
+              const time = eventTimeSummary(event, viewerZone);
+              const href = `/events/${encodeURIComponent(event.id)}`;
+              return (
+                <TableRow
+                  key={event.id}
+                  className="cursor-pointer"
+                  onClick={() => router.push(href)}
+                >
+                  <TableCell>
+                    <div className="flex flex-col items-start gap-1">
+                      <Link
+                        href={href}
+                        className="font-medium hover:underline"
+                        onClick={(clickEvent) => clickEvent.stopPropagation()}
+                      >
+                        {event.title}
+                      </Link>
+                      <EventStatusBadge status={event.status} />
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div>{time.local}</div>
+                    {time.eventZone ? (
+                      <div className="text-xs text-muted-foreground">{time.eventZone}</div>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>{EVENT_AUDIENCE_LABELS[event.audience]}</TableCell>
+                  <TableCell className="text-right whitespace-nowrap">
+                    {event.rsvpCounts.going}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
       ) : null}
       {nextCursor ? (
         <div className="flex justify-center">

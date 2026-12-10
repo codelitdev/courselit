@@ -37,6 +37,14 @@ import {
   SelectValue,
 } from "@/components/ui/codelit/select";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   type AdminEvent,
   browserTimeZone,
   EVENT_AUDIENCE_LABELS,
@@ -161,39 +169,37 @@ function EventRsvps({ schoolId, eventId }: { schoolId: string; eventId: string }
       ) : items.length === 0 ? (
         <EmptyState icon={Users} title="No answers yet" className="p-6" />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-muted-foreground">
-                <th className="py-2 pr-4 font-medium">Name</th>
-                <th className="py-2 pr-4 font-medium">Email</th>
-                <th className="py-2 pr-4 font-medium">Answer</th>
-                <th className="py-2 font-medium">Answered</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((rsvp) => (
-                <tr key={rsvp.contactId} className="border-t">
-                  <td className="py-2 pr-4">{rsvp.name || "—"}</td>
-                  <td className="py-2 pr-4">
-                    <Link
-                      href={`/contacts/${encodeURIComponent(rsvp.contactId)}`}
-                      className="hover:underline"
-                    >
-                      {rsvp.email}
-                    </Link>
-                  </td>
-                  <td className="py-2 pr-4">
-                    {rsvp.response === "going" ? "Going" : "Not going"}
-                  </td>
-                  <td className="py-2 whitespace-nowrap">
-                    {new Date(rsvp.respondedAt).toLocaleString()}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table framed={false}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Email</TableHead>
+              <TableHead>Answer</TableHead>
+              <TableHead>Answered</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((rsvp) => (
+              <TableRow key={rsvp.contactId}>
+                <TableCell>{rsvp.name || "—"}</TableCell>
+                <TableCell>
+                  <Link
+                    href={`/contacts/${encodeURIComponent(rsvp.contactId)}`}
+                    className="hover:underline"
+                  >
+                    {rsvp.email}
+                  </Link>
+                </TableCell>
+                <TableCell>
+                  {rsvp.response === "going" ? "Going" : "Not going"}
+                </TableCell>
+                <TableCell className="whitespace-nowrap">
+                  {new Date(rsvp.respondedAt).toLocaleString()}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
       {nextCursor ? (
         <Button variant="outline" size="sm" onClick={() => void load(nextCursor)}>

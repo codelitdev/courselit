@@ -11,6 +11,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Switch } from "@/components/ui/codelit/switch";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 type Preference = {
   type: string;
@@ -111,21 +119,21 @@ export function NotificationSettings() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-muted-foreground">
-              <th className="py-2 font-medium">Activity</th>
-              <th className="w-24 py-2 text-center font-medium">In app</th>
-              <th className="w-24 py-2 text-center font-medium">Email</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table framed={false}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Activity</TableHead>
+              <TableHead className="w-24 text-center">In app</TableHead>
+              <TableHead className="w-24 text-center">Email</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {items.map((item) => {
               const label = TYPE_LABELS[item.type] ?? item.type;
               return (
-                <tr key={item.type} className="border-t">
-                  <td className="py-3">{label}</td>
-                  <td className="py-3 text-center">
+                <TableRow key={item.type}>
+                  <TableCell>{label}</TableCell>
+                  <TableCell className="text-center">
                     <Switch
                       aria-label={`${label} in app`}
                       checked={item.appEnabled}
@@ -133,8 +141,8 @@ export function NotificationSettings() {
                         void update(item.type, { appEnabled: checked })
                       }
                     />
-                  </td>
-                  <td className="py-3 text-center">
+                  </TableCell>
+                  <TableCell className="text-center">
                     <Switch
                       aria-label={`${label} by email`}
                       checked={item.emailEnabled}
@@ -142,12 +150,12 @@ export function NotificationSettings() {
                         void update(item.type, { emailEnabled: checked })
                       }
                     />
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               );
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </CardContent>
     </Card>
   );
