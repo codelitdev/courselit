@@ -91,6 +91,9 @@ export function getFallbackBreadcrumbs(pathname: string): BreadcrumbItemType[] {
   if (clean === "/community/spaces") {
     return [{ label: "Community", href: "/community" }, { label: "Spaces" }];
   }
+  if (clean === "/community/posts") {
+    return [{ label: "Community", href: "/community" }, { label: "Posts" }];
+  }
   if (clean === "/community/new" || clean === "/communities/new") {
     return [{ label: "Community", href: "/community" }];
   }

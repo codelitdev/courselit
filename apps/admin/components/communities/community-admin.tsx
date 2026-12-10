@@ -4,6 +4,7 @@ import { goLiveErrorMessage } from "@/lib/go-live-errors";
 import { orderBumpErrorMessage } from "@/lib/order-bump";
 import {
   ExternalLink,
+  CalendarClock,
   Flag,
   LayoutGrid,
   MoreHorizontal,
@@ -39,6 +40,8 @@ import { storefrontUrl } from "@/lib/storefront-url";
 import { cn } from "@/lib/utils";
 import { CommunityDetails } from "./community-details";
 import { CommunityMembers } from "./community-members";
+import { CommunityPosts } from "./community-posts";
+import { draftErrorMessage } from "@/lib/community-post-drafts";
 import { CommunityReports } from "./community-reports";
 import { CommunitySpaces } from "./community-spaces";
 import { CommunityNotSetUp, CommunitySetup } from "./community-setup";
@@ -59,6 +62,7 @@ export type CommunityManageSection =
   | "setup"
   | "memberships"
   | "spaces"
+  | "posts"
   | "reports";
 
 type ApiError = { message?: string; details?: { reason?: string } };
@@ -77,6 +81,8 @@ function communityApiErrorMessage(error: ApiError | null, fallback: string) {
   if (goLive) return goLive;
   const orderBump = orderBumpErrorMessage(error?.details?.reason);
   if (orderBump) return orderBump;
+  const draft = draftErrorMessage(error?.details?.reason);
+  if (draft) return draft;
   return inviteErrorMessage(error, fallback);
 }
 
@@ -92,6 +98,7 @@ const SECTION_LABELS: Record<CommunityManageSection, string | null> = {
   setup: "Set up",
   memberships: "Members",
   spaces: "Spaces",
+  posts: "Posts",
   reports: "Reports",
 };
 
@@ -99,6 +106,7 @@ function sectionFor(pathname: string): CommunityManageSection {
   if (pathname.startsWith("/community/setup")) return "setup";
   if (pathname.startsWith("/community/memberships")) return "memberships";
   if (pathname.startsWith("/community/spaces")) return "spaces";
+  if (pathname.startsWith("/community/posts")) return "posts";
   if (pathname.startsWith("/community/reports")) return "reports";
   return "details";
 }
@@ -264,7 +272,7 @@ export function CommunityAdmin() {
 
   function renderBody() {
     if (!community || !school) return null;
-    if (!canWrite && !(section === "reports" && canModerate)) {
+    if (!canWrite && !((section === "reports" || section === "posts") && canModerate)) {
       return <PermissionMessage permission="communities:write" />;
     }
     if (!community.enabled && section === "setup") {
@@ -316,6 +324,13 @@ export function CommunityAdmin() {
         href: "/community/spaces",
         count: null,
         icon: LayoutGrid,
+      },
+      {
+        value: "posts",
+        label: "Posts",
+        href: "/community/posts",
+        count: null,
+        icon: CalendarClock,
       },
       {
         value: "reports",
@@ -393,6 +408,7 @@ export function CommunityAdmin() {
             if (tab.value === "details" && !canWrite) return null;
             if (tab.value === "memberships" && !canWrite) return null;
             if (tab.value === "spaces" && !canWrite) return null;
+            if (tab.value === "posts" && !canModerate) return null;
             if (tab.value === "reports" && !canModerate) return null;
             const Icon = tab.icon;
             return (
@@ -450,6 +466,15 @@ export function CommunityAdmin() {
           <div hidden={activeSection !== "spaces"}>
             <CommunitySpaces />
           </div>
+        ) : null}
+        {canModerate && activeSection === "posts" ? (
+          // Mounted only while open, so it shows the worker's latest publishes.
+          <CommunityPosts
+            schoolId={school.id}
+            request={request}
+            setNotice={setNotice}
+            setError={setError}
+          />
         ) : null}
         {canModerate ? (
           <div hidden={activeSection !== "reports"}>
