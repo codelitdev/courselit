@@ -40,6 +40,7 @@ import {
   type LearnerGamification,
   type LearnerLeaderboard,
   leaderboardPath,
+  justCompleted,
   withChallenge,
 } from "@/lib/community-gamification";
 import { useLearnerErrorMessage } from "@/lib/learner-errors";
@@ -81,13 +82,23 @@ function useLearnerGamification() {
     };
   }, [communityId, enabled, directoryLoading]);
 
-  const replaceChallenge = useCallback((updated: LearnerChallenge) => {
-    setSummary((current) =>
-      current
-        ? { ...current, challenges: withChallenge(current.challenges, updated) }
-        : current,
-    );
-  }, []);
+  const replaceChallenge = useCallback(
+    (updated: LearnerChallenge) => {
+      const completedNow = justCompleted(summary?.challenges ?? [], updated);
+      setSummary((current) =>
+        current
+          ? { ...current, challenges: withChallenge(current.challenges, updated) }
+          : current,
+      );
+      // Completing a challenge awards its bonus: refresh the points and rank too.
+      if (completedNow && communityId) {
+        void requestJson<LearnerGamification>(gamificationPath(communityId))
+          .then(setSummary)
+          .catch(() => undefined);
+      }
+    },
+    [communityId, summary],
+  );
 
   return {
     communityId,

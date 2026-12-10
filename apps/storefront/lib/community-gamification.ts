@@ -85,6 +85,15 @@ export function withChallenge(
   );
 }
 
+/** Whether this update completed the challenge, so its bonus points just landed. */
+export function justCompleted(
+  challenges: readonly Pick<LearnerChallenge, "id" | "completedAt">[],
+  updated: Pick<LearnerChallenge, "id" | "completedAt">,
+): boolean {
+  const before = challenges.find((challenge) => challenge.id === updated.id);
+  return Boolean(updated.completedAt) && !before?.completedAt;
+}
+
 /** Whether a member can still join or leave: not once it ended or they completed it. */
 export function canChangeParticipation(
   challenge: Pick<LearnerChallenge, "status" | "completedAt">,

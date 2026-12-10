@@ -8,6 +8,7 @@ import {
   type LearnerChallenge,
   leaderboardPath,
   withChallenge,
+  justCompleted,
 } from "./community-gamification";
 
 const challenge: LearnerChallenge = {
@@ -78,5 +79,17 @@ describe("challenges", () => {
     expect(canChangeParticipation({ ...challenge, completedAt: "2026-03-10" })).toBe(
       false,
     );
+  });
+});
+
+describe("justCompleted", () => {
+  const open = { id: "chl_1", completedAt: null };
+  it("is true when the update completes a challenge that wasn't complete", () => {
+    expect(justCompleted([open], { id: "chl_1", completedAt: "2026-03-10T00:00:00Z" })).toBe(true);
+  });
+  it("is false when it was already complete, or still isn't", () => {
+    const done = { id: "chl_1", completedAt: "2026-03-09T00:00:00Z" };
+    expect(justCompleted([done], { ...done })).toBe(false);
+    expect(justCompleted([open], { ...open })).toBe(false);
   });
 });
