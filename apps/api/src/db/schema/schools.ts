@@ -75,6 +75,11 @@ export const schools = pgTable("schools", {
     .notNull()
     .default(sql`'{email}'::text[]`),
   currency: text("currency").notNull().default("USD"),
+  /**
+   * The school's IANA time zone ("Europe/Berlin"): the default for events and
+   * scheduled posts the team creates. Null until the team picks one.
+   */
+  timeZone: text("time_zone"),
   /** Encrypted provider credentials and the school's selected checkout gateway. */
   paymentSettingsEncrypted: text("payment_settings_encrypted"),
   /**

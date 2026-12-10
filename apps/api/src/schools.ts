@@ -67,6 +67,8 @@ export type SchoolDto = {
   status: SchoolStatus;
   locale: LearnerLocale;
   currency: string;
+  /** IANA zone; null until the team picks one. */
+  timeZone: string | null;
   hideCourseLitBranding: boolean;
   hideFromSearch: boolean;
   blockAiTraining: boolean;
@@ -118,6 +120,7 @@ export function toSchoolDto(
     // Free text in the table (imports can hold any value): always a supported code out.
     locale: resolveLearnerLocale(row.locale),
     currency: row.currency,
+    timeZone: row.timeZone,
     hideCourseLitBranding: row.hideCourseLitBranding,
     hideFromSearch: row.hideFromSearch,
     blockAiTraining: row.blockAiTraining,
@@ -195,6 +198,7 @@ export async function createSchool(
     status: "active" as SchoolStatus,
     locale: resolveLearnerLocale(input.locale),
     currency: input.currency,
+    timeZone: null,
     loginMethods: ["email" as const],
     paymentSettingsEncrypted: null,
     codeSnippets: [],
@@ -468,7 +472,7 @@ export async function resolveSchoolByHost(db: AppDb, rawHost: string) {
 }
 
 /**
- * Updates a school's own settings: its currency, whether to hide the
+ * Updates a school's own settings: its currency, time zone, whether to hide the
  * CourseLit badge, and how search engines and AI crawlers treat its site.
  * The caller checks the plan before turning the badge off.
  */
@@ -479,6 +483,8 @@ export async function updateSchool(
     actorId: string;
     locale?: LearnerLocale;
     currency?: string;
+    /** An IANA zone, already validated and canonicalized by the contract. */
+    timeZone?: string;
     hideCourseLitBranding?: boolean;
     hideFromSearch?: boolean;
     blockAiTraining?: boolean;
@@ -523,6 +529,7 @@ export async function updateSchool(
       .set({
         ...(input.locale === undefined ? {} : { locale: input.locale }),
         ...(normalizedCurrency === undefined ? {} : { currency: normalizedCurrency }),
+        ...(input.timeZone === undefined ? {} : { timeZone: input.timeZone }),
         ...(input.hideCourseLitBranding === undefined
           ? {}
           : { hideCourseLitBranding: input.hideCourseLitBranding }),

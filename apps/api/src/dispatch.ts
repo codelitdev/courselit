@@ -3652,6 +3652,7 @@ export async function dispatch(
           actorId: context.principalId,
           locale: parsed.data.locale,
           currency: parsed.data.currency,
+          timeZone: parsed.data.timeZone,
           hideCourseLitBranding: parsed.data.hideCourseLitBranding,
           hideFromSearch: parsed.data.hideFromSearch,
           blockAiTraining: parsed.data.blockAiTraining,

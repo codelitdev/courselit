@@ -52,6 +52,8 @@ import {
   isValidTimeZone,
 } from "./events.js";
 export * from "./events.js";
+import { canonicalTimeZone } from "./time-zones.js";
+export * from "./time-zones.js";
 import {
   COMMUNITY_POST_DRAFT_FAILURES,
   COMMUNITY_POST_DRAFT_REPEATS,
@@ -995,6 +997,9 @@ export const schoolSchema = z.object({
   /** The learner-side language (docs/learner-i18n-prd.md). */
   locale: learnerLocaleSchema,
   currency: z.string(),
+  /** The school's IANA time zone, the default for events and scheduled posts;
+   * null until the team picks one. */
+  timeZone: z.string().nullable(),
   /** The owner asked to remove the "Powered by CourseLit" badge. */
   hideCourseLitBranding: z.boolean(),
   /** Pre-launch: the storefront's robots.txt keeps every crawler out. */
@@ -1517,6 +1522,23 @@ export const createSchoolWebsitePageBodySchema = z
 export const createSchoolWebsiteBlogBodySchema = z
   .object({ title: z.string().trim().min(1).max(200) })
   .strict();
+/** An IANA time zone (not a bare UTC offset), in the runtime's canonical spelling. */
+export const schoolTimeZoneSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .transform((value, ctx) => {
+    const zone = canonicalTimeZone(value);
+    if (!zone) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Use an IANA time zone, such as Europe/Berlin.",
+      });
+      return z.NEVER;
+    }
+    return zone;
+  });
 export const updateSchoolBodySchema = z
   .object({
     /** The language learners see on the site and in emails. */
@@ -1528,6 +1550,9 @@ export const updateSchoolBodySchema = z
       .regex(/^[A-Za-z]{3}$/)
       .transform((value) => value.toUpperCase())
       .optional(),
+    /** The school's IANA time zone, e.g. Europe/Berlin: the default for events
+     * and scheduled posts. Stored in its canonical spelling. */
+    timeZone: schoolTimeZoneSchema.optional(),
     /** Needs a paid plan (`remove_branding`) to turn on. */
     hideCourseLitBranding: z.boolean().optional(),
     /** Keep every crawler out of the storefront (pre-launch). */
@@ -1547,6 +1572,7 @@ export const updateSchoolBodySchema = z
     (value) =>
       value.locale !== undefined ||
       value.currency !== undefined ||
+      value.timeZone !== undefined ||
       value.hideCourseLitBranding !== undefined ||
       value.hideFromSearch !== undefined ||
       value.blockAiTraining !== undefined ||

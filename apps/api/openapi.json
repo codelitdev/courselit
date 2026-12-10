@@ -95273,6 +95273,10 @@
                           "currency": {
                             "type": "string"
                           },
+                          "timeZone": {
+                            "type": "string",
+                            "nullable": true
+                          },
                           "hideCourseLitBranding": {
                             "type": "boolean"
                           },
@@ -95368,6 +95372,7 @@
                           "status",
                           "locale",
                           "currency",
+                          "timeZone",
                           "hideCourseLitBranding",
                           "hideFromSearch",
                           "blockAiTraining",
@@ -95605,6 +95610,10 @@
                     "currency": {
                       "type": "string"
                     },
+                    "timeZone": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "hideCourseLitBranding": {
                       "type": "boolean"
                     },
@@ -95703,6 +95712,7 @@
                     "status",
                     "locale",
                     "currency",
+                    "timeZone",
                     "hideCourseLitBranding",
                     "hideFromSearch",
                     "blockAiTraining",
@@ -109442,6 +109452,11 @@
                     "maxLength": 3,
                     "pattern": "^[A-Za-z]{3}$"
                   },
+                  "timeZone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
                   "hideCourseLitBranding": {
                     "type": "boolean"
                   },
@@ -109513,6 +109528,10 @@
                     },
                     "currency": {
                       "type": "string"
+                    },
+                    "timeZone": {
+                      "type": "string",
+                      "nullable": true
                     },
                     "hideCourseLitBranding": {
                       "type": "boolean"
@@ -109609,6 +109628,7 @@
                     "status",
                     "locale",
                     "currency",
+                    "timeZone",
                     "hideCourseLitBranding",
                     "hideFromSearch",
                     "blockAiTraining",

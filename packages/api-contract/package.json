@@ -48,6 +48,10 @@
       "types": "./src/courselit-plans.ts",
       "import": "./src/courselit-plans.ts"
     },
+    "./time-zones": {
+      "types": "./src/time-zones.ts",
+      "import": "./src/time-zones.ts"
+    },
     "./money": {
       "types": "./src/money.ts",
       "import": "./src/money.ts"

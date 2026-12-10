@@ -127,6 +127,13 @@
       "when": 1796881974883,
       "tag": "0017_community_welcome",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796883522740,
+      "tag": "0018_school_time_zone",
+      "breakpoints": true
     }
   ]
 }

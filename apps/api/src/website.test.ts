@@ -613,6 +613,38 @@ describe.serial("school website", () => {
     }
   });
 
+  it("saves the school's time zone as a canonical IANA zone", async () => {
+    const { runtime, world, admin } = await setup();
+    const schoolZone = async () => {
+      const list = await admin("GET", "/v1/schools");
+      const items = (list.body as { items: Array<{ id: string; timeZone: string | null }> })
+        .items;
+      return items.find((item) => item.id === world.schoolA.publicId)?.timeZone;
+    };
+    try {
+      // Unset until the team picks one; the admin then offers the browser's zone.
+      expect(await schoolZone()).toBeNull();
+
+      const updated = await admin("PATCH", `/v1/schools/${world.schoolA.publicId}`, {
+        timeZone: "asia/kolkata",
+      });
+      expect(updated.status).toBe(200);
+      expect(updated.body).toMatchObject({ timeZone: "Asia/Kolkata" });
+      expect(await schoolZone()).toBe("Asia/Kolkata");
+
+      // Only IANA zones; a bare offset or an unknown name changes nothing.
+      for (const timeZone of ["Mars/Olympus", "+05:30", "", null]) {
+        const rejected = await admin("PATCH", `/v1/schools/${world.schoolA.publicId}`, {
+          timeZone,
+        });
+        expect(rejected.status).toBe(400);
+      }
+      expect(await schoolZone()).toBe("Asia/Kolkata");
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("serves the school's search settings and sitemap to the storefront", async () => {
     const { runtime, world, admin, publicGet } = await setup();
     const sitemap = async () =>
