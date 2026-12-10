@@ -3,8 +3,8 @@ import {
   canonicalTimeZone,
   defaultScheduleTimeZone,
   isIanaTimeZone,
-} from "./time-zones";
-import { updateSchoolBodySchema } from "./index";
+} from "./time-zones.js";
+import { updateSchoolBodySchema } from "./index.js";
 
 describe("canonicalTimeZone", () => {
   it("accepts IANA zones and returns their canonical spelling", () => {

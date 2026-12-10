@@ -177,6 +177,11 @@ export function LearnerSavedPosts() {
               onOpen={() => open(post)}
               onReply={() => open(post, true)}
               onToggleSave={() => void unsave(post)}
+              onPollChange={(poll) =>
+                setPosts((current) =>
+                  current.map((item) => (item.id === post.id ? { ...item, poll } : item)),
+                )
+              }
             />
           ))}
           {nextCursor ? (
