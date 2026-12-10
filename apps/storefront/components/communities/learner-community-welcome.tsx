@@ -16,6 +16,7 @@ import {
   communityWelcomeView,
   type LearnerCommunityWelcome as WelcomeState,
 } from "@/lib/community-welcome";
+import { onCommunityActivity } from "@/lib/learner-community-activity";
 import { requestJson } from "@/lib/request-json";
 
 const PROFILE_PATH = "/dashboard/account/profile";
@@ -40,15 +41,20 @@ export function LearnerCommunityWelcome({
 
   useEffect(() => {
     let active = true;
-    void requestJson<WelcomeState>(path)
-      .then((body) => {
-        if (active) setWelcome(body);
-      })
-      .catch(() => {
-        // Without it Home just has no welcome; the feed still works.
-      });
+    const load = () =>
+      void requestJson<WelcomeState>(path)
+        .then((body) => {
+          if (active) setWelcome(body);
+        })
+        .catch(() => {
+          // Without it Home just has no welcome; the feed still works.
+        });
+    load();
+    // A first post or comment ticks off a checklist step.
+    const stop = onCommunityActivity(load);
     return () => {
       active = false;
+      stop();
     };
   }, [path]);
 

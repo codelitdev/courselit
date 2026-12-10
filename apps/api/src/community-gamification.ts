@@ -21,7 +21,8 @@
  * Leaderboards count only active members who aren't muted, so banned,
  * suspended, removed and muted members drop off. Members see each other on
  * them only when the owner turned the member directory on and the member
- * chose to show in it; everyone else keeps their rank as a hidden member.
+ * shows in it (they opted in, or are on the school's team); everyone else
+ * keeps their rank as a hidden member.
  *
  * Streaks are consecutive days (school time zone, UTC without one) on which a
  * member posted, commented or reacted, read from those records directly.
@@ -764,24 +765,38 @@ export async function getCommunityLeaderboard(
   };
 }
 
-/** Which of these members a member may see on a leaderboard: those in the member directory. */
+/**
+ * Which of these members a member may see on a leaderboard: those the member
+ * directory shows, so members who opted in and the school's team.
+ */
 async function visibleToMembers(
   db: AppDb,
   community: CommunityRow,
   accountIds: readonly string[],
 ): Promise<Set<string>> {
   if (!community.directoryEnabled || accountIds.length === 0) return new Set();
-  const rows = await db
-    .select({ id: schema.communityMemberProfiles.schoolAccountId })
-    .from(schema.communityMemberProfiles)
-    .where(
-      and(
-        eq(schema.communityMemberProfiles.communityId, community.id),
-        inArray(schema.communityMemberProfiles.schoolAccountId, [...accountIds]),
-        eq(schema.communityMemberProfiles.showInDirectory, true),
+  const [listed, team] = await Promise.all([
+    db
+      .select({ id: schema.communityMemberProfiles.schoolAccountId })
+      .from(schema.communityMemberProfiles)
+      .where(
+        and(
+          eq(schema.communityMemberProfiles.communityId, community.id),
+          inArray(schema.communityMemberProfiles.schoolAccountId, [...accountIds]),
+          eq(schema.communityMemberProfiles.showInDirectory, true),
+        ),
       ),
-    );
-  return new Set(rows.map((row) => row.id));
+    db
+      .select({ id: schema.memberships.schoolAccountId })
+      .from(schema.memberships)
+      .where(
+        and(
+          eq(schema.memberships.schoolId, community.schoolId),
+          inArray(schema.memberships.schoolAccountId, [...accountIds]),
+        ),
+      ),
+  ]);
+  return new Set([...listed, ...team].map((row) => row.id).filter((id): id is string => Boolean(id)));
 }
 
 /**

@@ -44,6 +44,7 @@ import {
   withChallenge,
 } from "@/lib/community-gamification";
 import { useLearnerErrorMessage } from "@/lib/learner-errors";
+import { onCommunityActivity } from "@/lib/learner-community-activity";
 import { requestJson } from "@/lib/request-json";
 
 /**
@@ -81,6 +82,17 @@ function useLearnerGamification() {
       active = false;
     };
   }, [communityId, enabled, directoryLoading]);
+
+  // Posting, commenting, reacting and voting earn points and count toward
+  // challenges: reload quietly so Home reflects them without a refresh.
+  useEffect(() => {
+    if (!communityId || !enabled) return;
+    return onCommunityActivity(() => {
+      void requestJson<LearnerGamification>(gamificationPath(communityId))
+        .then(setSummary)
+        .catch(() => undefined);
+    });
+  }, [communityId, enabled]);
 
   const replaceChallenge = useCallback(
     (updated: LearnerChallenge) => {

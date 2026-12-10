@@ -61,6 +61,7 @@ import {
 import { editedNote } from "@/lib/community-edited";
 import { assertCommunityContentFits } from "@/lib/community-content";
 import { requestJson } from "@/lib/request-json";
+import { announceCommunityActivity } from "@/lib/learner-community-activity";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 import { LearnerSpacePost } from "@/components/communities/learner-community";
 import {
@@ -932,6 +933,7 @@ export function LearnerFeed({
             : item,
         ),
       );
+      announceCommunityActivity();
     } catch (caught) {
       toast.error(
         errorText(caught, t("reactError")),
@@ -976,6 +978,7 @@ export function LearnerFeed({
       if (selectedSpaceId === null || selectedSpaceId === created.spaceId) {
         setFeedRevision((current) => current + 1);
       }
+      announceCommunityActivity();
       setTitle("");
       setContent("");
       postMediaRef.current = [];

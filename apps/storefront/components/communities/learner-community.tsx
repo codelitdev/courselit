@@ -90,6 +90,7 @@ import {
   withGif,
 } from "./learner-gif-picker";
 import { LEARNER_ACCESS_CHANGED } from "@/lib/learner-access-events";
+import { announceCommunityActivity } from "@/lib/learner-community-activity";
 import { LearnerPostAttachments } from "./learner-post-attachments";
 import { LearnerPostPoll } from "./learner-post-poll";
 import { LearnerAuthorName } from "./learner-author-name";
@@ -1145,6 +1146,7 @@ export function LearnerCommunity({
       );
       resetCommentEditor(postId);
       updateCommentMedia(postId, []);
+      announceCommunityActivity();
       setReplyToCommentId(null);
       await loadComments(postId);
       setPosts((current) =>
@@ -1182,6 +1184,7 @@ export function LearnerCommunity({
             : post,
         ),
       );
+      announceCommunityActivity();
     } catch (caught) {
       setError(
         errorText(caught, t("errors.reactPost")),
@@ -1213,6 +1216,7 @@ export function LearnerCommunity({
             : item,
         ),
       }));
+      announceCommunityActivity();
     } catch (caught) {
       setError(
         errorText(caught, t("errors.reactComment")),

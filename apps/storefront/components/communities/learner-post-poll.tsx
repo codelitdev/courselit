@@ -27,6 +27,7 @@ import { toast } from "@/components/themed-sonner";
 import { type CommunityPollView, pollSelection } from "@/lib/community-polls";
 import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { requestJson } from "@/lib/request-json";
+import { announceCommunityActivity } from "@/lib/learner-community-activity";
 
 /**
  * A post's poll: members pick and vote, then see the results; they can change
@@ -65,6 +66,7 @@ export function LearnerPostPoll({
         { method: "PUT", body: JSON.stringify({ optionIds }) },
       );
       onChange(body.poll);
+      announceCommunityActivity();
       setSelected(body.poll.viewerOptionIds);
       setChanging(false);
     } catch (caught) {

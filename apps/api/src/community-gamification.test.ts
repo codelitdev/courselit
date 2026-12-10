@@ -479,6 +479,18 @@ describe.serial("community gamification (#993)", () => {
     const named = await t.leaderboard(alice, "all");
     expect(named.items[0]!.member?.id).toBe(bob.publicId);
     expect(named.items[1]!.member).toBeNull();
+    // The school's team shows in the directory, so on the leaderboard too.
+    await t.runtime.db.insert(schema.memberships).values({
+      id: crypto.randomUUID(),
+      publicId: "mbr_gamification_team",
+      schoolId: t.world.schoolA.id,
+      schoolAccountId: carol.accountId,
+      permissions: ["communities:read"],
+      createdAt: t.clock.now(),
+      updatedAt: t.clock.now(),
+    });
+    const withTeam = await t.leaderboard(alice, "all");
+    expect(withTeam.items[1]!.member?.id).toBe(carol.publicId);
 
     // A banned member and a muted one drop off; their ledger stays.
     await t.runtime.db
