@@ -91,6 +91,50 @@ describe("readLessonMedia", () => {
       mimeType: "application/pdf",
     });
   });
+  test("keeps a video's poster and MediaLit's HLS, MP4 and captions", () => {
+    expect(
+      readLessonMedia({
+        id: "m1",
+        url: "https://cdn.example/v.mov",
+        thumbnailUrl: "https://cdn.example/v.webp",
+        fileName: "v.mov",
+        mimeType: "video/quicktime",
+        derivatives: {
+          hls: { status: "ready", url: "https://cdn.example/v/master.m3u8" },
+          mp4: { status: "failed" },
+          captions: { status: "ready", url: "https://cdn.example/v.vtt", language: "en" },
+        },
+      }),
+    ).toEqual({
+      url: "https://cdn.example/v.mov",
+      name: "v.mov",
+      mimeType: "video/quicktime",
+      thumbnailUrl: "https://cdn.example/v.webp",
+      derivatives: {
+        hls: { status: "ready", url: "https://cdn.example/v/master.m3u8" },
+        mp4: { status: "failed" },
+        captions: { status: "ready", url: "https://cdn.example/v.vtt", language: "en" },
+      },
+    });
+  });
+  test("drops derivative and poster URLs that aren't web URLs", () => {
+    expect(
+      readLessonMedia({
+        url: "https://cdn.example/v.mov",
+        thumbnailUrl: "javascript:alert(1)",
+        derivatives: {
+          hls: { status: "ready", url: "javascript:alert(1)" },
+          captions: "ready",
+          other: { status: "ready", url: "https://cdn.example/x" },
+        },
+      }),
+    ).toEqual({
+      url: "https://cdn.example/v.mov",
+      name: undefined,
+      mimeType: undefined,
+      derivatives: { hls: { status: "ready" } },
+    });
+  });
   test("refuses responses without a web URL", () => {
     expect(readLessonMedia({ url: "javascript:alert(1)" })).toBeNull();
     expect(readLessonMedia({ url: "not a url" })).toBeNull();

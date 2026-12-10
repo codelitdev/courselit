@@ -378,3 +378,18 @@ export function coursePreviewPath(
   const slug = product.slug?.trim() || product.id;
   return `/course/${encodeURIComponent(slug)}/${encodeURIComponent(product.id)}#preview=${encodeURIComponent(token)}`;
 }
+
+/**
+ * Storefront path of a course's discussion space, or null while the course
+ * has no live discussion to open.
+ */
+export function productDiscussionPath(product: {
+  kind: string;
+  discussions: boolean;
+  discussionSpaceId?: string | null;
+}): string | null {
+  if (product.kind !== "course" || !product.discussions || !product.discussionSpaceId) {
+    return null;
+  }
+  return `/dashboard/s/${encodeURIComponent(product.discussionSpaceId)}`;
+}

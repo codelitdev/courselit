@@ -14,6 +14,7 @@ import {
   lessonShortLabel,
   nextSectionName,
   optionalProgress,
+  productDiscussionPath,
   productPhase,
   SECONDS_PER_DAY,
   sectionSummary,
@@ -311,5 +312,41 @@ describe("coursePreviewPath", () => {
     expect(coursePreviewPath({ id: "prd_1", slug: "" }, "t")).toBe(
       "/course/prd_1/prd_1#preview=t",
     );
+  });
+});
+
+describe("productDiscussionPath", () => {
+  it("links to the course's discussion space when discussions are on", () => {
+    expect(
+      productDiscussionPath({
+        kind: "course",
+        discussions: true,
+        discussionSpaceId: "sp 1",
+      }),
+    ).toBe("/dashboard/s/sp%201");
+  });
+
+  it("returns null when discussions are off or there is no space", () => {
+    expect(
+      productDiscussionPath({
+        kind: "course",
+        discussions: false,
+        discussionSpaceId: "sp1",
+      }),
+    ).toBeNull();
+    expect(
+      productDiscussionPath({
+        kind: "course",
+        discussions: true,
+        discussionSpaceId: null,
+      }),
+    ).toBeNull();
+    expect(
+      productDiscussionPath({
+        kind: "download",
+        discussions: true,
+        discussionSpaceId: "sp1",
+      }),
+    ).toBeNull();
   });
 });

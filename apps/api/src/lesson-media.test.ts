@@ -1,4 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import { eq } from "drizzle-orm";
+import * as schema from "./db/schema/index.js";
+import { MemoryMediaLitClient, STAFF_MEDIA_PROCESSING } from "./media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
@@ -237,6 +240,117 @@ describe.serial("per-media lesson reads (L5)", () => {
       headers: {},
     });
     expect(noToken.status).toBe(401);
+    await runtime.close();
+  });
+
+  it("serves a video's HLS and captions as MediaLit reports them, read live", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const mediaLit = new MemoryMediaLitClient(() => clock.now());
+    const runtime = await createPgliteRuntime({ clock, mediaLit });
+    const world = await seedWorld(runtime, clock);
+    const headers = {
+      cookie: world.owner.sessionCookie,
+      "x-school-id": world.schoolA.publicId,
+    };
+    const productId = world.noteA.publicId;
+    const authorization = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/media/upload-authorizations",
+      headers,
+      body: {
+        fileName: "talk.mp4",
+        mimeType: "video/mp4",
+        byteSize: 2048,
+        purpose: "lesson_media",
+        accessPolicy: "public",
+      },
+    });
+    const finalized = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/media",
+      headers,
+      body: {
+        uploadId: (authorization.body as { uploadId: string }).uploadId,
+        accessPolicy: "public",
+      },
+    });
+    expect(finalized.status).toBe(201);
+    const video = finalized.body as { id: string; canonicalUrl: string };
+    const [row] = await runtime.db
+      .select({ mediaLitId: schema.media.mediaLitId })
+      .from(schema.media)
+      .where(eq(schema.media.publicId, video.id));
+    const mediaLitId = row!.mediaLitId;
+    // Staff uploads are school content: streamed with HLS and captioned.
+    expect(mediaLit.processingFor(mediaLitId)).toEqual(STAFF_MEDIA_PROCESSING);
+
+    await dispatch(runtime, {
+      method: "POST",
+      path: `/v1/products/${productId}/plans`,
+      headers,
+      body: { name: "Free access", kind: "free", amountMinor: 0 },
+    });
+    await dispatch(runtime, {
+      method: "PATCH",
+      path: `/v1/products/${productId}`,
+      headers,
+      body: { status: "published" },
+    });
+    const lesson = await dispatch(runtime, {
+      method: "POST",
+      path: `/v1/products/${productId}/lessons`,
+      headers,
+      body: {
+        title: "Free talk",
+        content: videoDoc(video.id),
+        requiresEnrollment: false,
+        status: "published",
+      },
+    });
+    expect(lesson.status).toBe(201);
+    const read = () =>
+      dispatch(runtime, {
+        method: "GET",
+        path: `/v1/public/${world.schoolA.publicId}/products/${productId}/lessons/${(lesson.body as { id: string }).id}/media/${video.id}`,
+        headers: {},
+      });
+
+    // Nothing made yet: the original plays.
+    const before = await read();
+    expect(before.status).toBe(200);
+    expect(before.body).toMatchObject({ url: video.canonicalUrl });
+    expect((before.body as { derivatives?: unknown }).derivatives).toBeUndefined();
+
+    // MediaLit finishes HLS; captions are still running.
+    mediaLit.setDerivatives(mediaLitId, {
+      hls: { status: "ready", url: "https://media.test/hls/master.m3u8" },
+      captions: { status: "processing" },
+    });
+    expect((await read()).body).toMatchObject({
+      url: video.canonicalUrl,
+      derivatives: {
+        hls: { status: "ready", url: "https://media.test/hls/master.m3u8" },
+        captions: { status: "processing" },
+      },
+    });
+    mediaLit.setDerivatives(mediaLitId, {
+      hls: { status: "ready", url: "https://media.test/hls/master.m3u8" },
+      captions: { status: "ready", url: "https://media.test/captions.vtt", language: "en" },
+    });
+    expect((await read()).body).toMatchObject({
+      derivatives: {
+        captions: { status: "ready", url: "https://media.test/captions.vtt", language: "en" },
+      },
+    });
+
+    // When MediaLit can't be reached, a public video still plays its original.
+    mediaLit.getAsset = async () => {
+      throw new Error("medialit_request_failed_503");
+    };
+    const offline = await read();
+    expect(offline.status).toBe(200);
+    expect(offline.body).toMatchObject({ url: video.canonicalUrl });
+    expect((offline.body as { derivatives?: unknown }).derivatives).toBeUndefined();
     await runtime.close();
   });
 });

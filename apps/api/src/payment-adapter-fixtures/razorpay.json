@@ -1,0 +1,310 @@
+{
+  "trialStarted": {
+    "entity": "event",
+    "account_id": "acc_fixture",
+    "id": "evt_fixture_trial_started",
+    "event": "subscription.authenticated",
+    "contains": [
+      "subscription"
+    ],
+    "payload": {
+      "subscription": {
+        "entity": {
+          "id": "sub_fixture",
+          "entity": "subscription",
+          "plan_id": "plan_fixture",
+          "customer_id": "cust_fixture",
+          "status": "authenticated",
+          "current_start": null,
+          "current_end": null,
+          "start_at": 1765604800,
+          "charge_at": 1765604800,
+          "total_count": 120,
+          "paid_count": 0,
+          "remaining_count": 120,
+          "auth_attempts": 0,
+          "notes": {
+            "courselit_checkout_id": "chk_fixture",
+            "courselit_school_id": "sch_fixture",
+            "courselit_trial_days": "7"
+          },
+          "created_at": 1765000000
+        }
+      }
+    },
+    "created_at": 1765000000
+  },
+  "authorisationFailed": {
+    "entity": "event",
+    "account_id": "acc_fixture",
+    "id": "evt_fixture_auth_failed",
+    "event": "payment.failed",
+    "contains": [
+      "payment"
+    ],
+    "payload": {
+      "payment": {
+        "entity": {
+          "id": "pay_fixture_auth",
+          "entity": "payment",
+          "amount": 500,
+          "currency": "INR",
+          "status": "failed",
+          "order_id": "order_fixture",
+          "invoice_id": null,
+          "method": "card",
+          "amount_refunded": 0,
+          "refund_status": null,
+          "captured": false,
+          "notes": {
+            "courselit_checkout_id": "chk_fixture",
+            "courselit_school_id": "sch_fixture",
+            "courselit_trial_days": "7"
+          },
+          "created_at": 1765000000,
+          "error_code": "BAD_REQUEST_ERROR"
+        }
+      }
+    },
+    "created_at": 1765000000
+  },
+  "authorisationRefunded": {
+    "entity": "event",
+    "account_id": "acc_fixture",
+    "id": "evt_fixture_auth_refund",
+    "event": "refund.processed",
+    "contains": [
+      "refund",
+      "payment"
+    ],
+    "payload": {
+      "refund": {
+        "entity": {
+          "id": "rfnd_fixture_auth",
+          "entity": "refund",
+          "amount": 500,
+          "currency": "INR",
+          "payment_id": "pay_fixture_auth",
+          "status": "processed"
+        }
+      },
+      "payment": {
+        "entity": {
+          "id": "pay_fixture_auth",
+          "entity": "payment",
+          "amount": 500,
+          "currency": "INR",
+          "status": "refunded",
+          "order_id": "order_fixture",
+          "invoice_id": null,
+          "method": "card",
+          "amount_refunded": 500,
+          "refund_status": "full",
+          "captured": false,
+          "notes": {
+            "courselit_checkout_id": "chk_fixture",
+            "courselit_school_id": "sch_fixture",
+            "courselit_trial_days": "7"
+          },
+          "created_at": 1765000000
+        }
+      }
+    },
+    "created_at": 1765000000
+  },
+  "firstChargeAfterTrial": {
+    "entity": "event",
+    "account_id": "acc_fixture",
+    "id": "evt_fixture_first_charge",
+    "event": "subscription.charged",
+    "contains": [
+      "subscription",
+      "payment"
+    ],
+    "payload": {
+      "subscription": {
+        "entity": {
+          "id": "sub_fixture",
+          "entity": "subscription",
+          "plan_id": "plan_fixture",
+          "customer_id": "cust_fixture",
+          "status": "active",
+          "current_start": 1765604800,
+          "current_end": 1768196800,
+          "start_at": 1765604800,
+          "charge_at": 1765604800,
+          "total_count": 120,
+          "paid_count": 1,
+          "remaining_count": 119,
+          "auth_attempts": 0,
+          "notes": {
+            "courselit_checkout_id": "chk_fixture",
+            "courselit_school_id": "sch_fixture",
+            "courselit_trial_days": "7"
+          },
+          "created_at": 1765000000
+        }
+      },
+      "payment": {
+        "entity": {
+          "id": "pay_fixture_first_charge",
+          "entity": "payment",
+          "amount": 49900,
+          "currency": "INR",
+          "status": "captured",
+          "order_id": "order_fixture",
+          "invoice_id": "inv_fixture_first_charge",
+          "method": "card",
+          "amount_refunded": 0,
+          "refund_status": null,
+          "captured": true,
+          "notes": {},
+          "created_at": 1765000000
+        }
+      }
+    },
+    "created_at": 1765000000
+  },
+  "trialCancelled": {
+    "entity": "event",
+    "account_id": "acc_fixture",
+    "id": "evt_fixture_trial_cancelled",
+    "event": "subscription.cancelled",
+    "contains": [
+      "subscription"
+    ],
+    "payload": {
+      "subscription": {
+        "entity": {
+          "id": "sub_fixture",
+          "entity": "subscription",
+          "plan_id": "plan_fixture",
+          "customer_id": "cust_fixture",
+          "status": "cancelled",
+          "current_start": null,
+          "current_end": null,
+          "start_at": 1765604800,
+          "charge_at": 1765604800,
+          "total_count": 120,
+          "paid_count": 0,
+          "remaining_count": 120,
+          "auth_attempts": 0,
+          "notes": {
+            "courselit_checkout_id": "chk_fixture",
+            "courselit_school_id": "sch_fixture",
+            "courselit_trial_days": "7"
+          },
+          "created_at": 1765000000,
+          "ended_at": 1765086400
+        }
+      }
+    },
+    "created_at": 1765000000
+  },
+  "plainSubscriptionAuthenticated": {
+    "entity": "event",
+    "account_id": "acc_fixture",
+    "id": "evt_fixture_plain_authenticated",
+    "event": "subscription.authenticated",
+    "contains": [
+      "subscription"
+    ],
+    "payload": {
+      "subscription": {
+        "entity": {
+          "id": "sub_fixture",
+          "entity": "subscription",
+          "plan_id": "plan_fixture",
+          "customer_id": "cust_fixture",
+          "status": "authenticated",
+          "current_start": null,
+          "current_end": null,
+          "start_at": null,
+          "charge_at": null,
+          "total_count": 120,
+          "paid_count": 0,
+          "remaining_count": 120,
+          "auth_attempts": 0,
+          "notes": {
+            "courselit_checkout_id": "chk_fixture",
+            "courselit_school_id": "sch_fixture"
+          },
+          "created_at": 1765000000
+        }
+      }
+    },
+    "created_at": 1765000000
+  },
+  "plainPaymentFailed": {
+    "entity": "event",
+    "account_id": "acc_fixture",
+    "id": "evt_fixture_plain_failed",
+    "event": "payment.failed",
+    "contains": [
+      "payment"
+    ],
+    "payload": {
+      "payment": {
+        "entity": {
+          "id": "pay_fixture_plain",
+          "entity": "payment",
+          "amount": 49900,
+          "currency": "INR",
+          "status": "failed",
+          "order_id": "order_fixture",
+          "invoice_id": null,
+          "method": "card",
+          "amount_refunded": 0,
+          "refund_status": null,
+          "captured": false,
+          "notes": {
+            "courselit_checkout_id": "chk_fixture",
+            "courselit_school_id": "sch_fixture"
+          },
+          "created_at": 1765000000
+        }
+      }
+    },
+    "created_at": 1765000000
+  },
+  "plainRefundWithoutInvoice": {
+    "entity": "event",
+    "account_id": "acc_fixture",
+    "id": "evt_fixture_plain_refund",
+    "event": "refund.processed",
+    "contains": [
+      "refund",
+      "payment"
+    ],
+    "payload": {
+      "refund": {
+        "entity": {
+          "id": "rfnd_fixture_auth",
+          "entity": "refund",
+          "amount": 500,
+          "currency": "INR",
+          "payment_id": "pay_fixture_plain",
+          "status": "processed"
+        }
+      },
+      "payment": {
+        "entity": {
+          "id": "pay_fixture_plain",
+          "entity": "payment",
+          "amount": 500,
+          "currency": "INR",
+          "status": "refunded",
+          "order_id": "order_fixture",
+          "invoice_id": null,
+          "method": "card",
+          "amount_refunded": 500,
+          "refund_status": "full",
+          "captured": false,
+          "notes": [],
+          "created_at": 1765000000
+        }
+      }
+    },
+    "created_at": 1765000000
+  }
+}

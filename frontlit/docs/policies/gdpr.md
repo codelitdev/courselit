@@ -2,7 +2,6 @@
 title: GDPR and privacy
 description: How CourseLit helps your school meet the GDPR, from the data processing agreement and where data is stored to handling learners' requests about their data.
 nav_order: 40
-published: false
 ---
 
 If your school has learners in the European Union, the United Kingdom or Switzerland, data protection laws such as the GDPR apply to the personal data you collect about them. This page explains who is responsible for what, and which CourseLit features help you meet your obligations.

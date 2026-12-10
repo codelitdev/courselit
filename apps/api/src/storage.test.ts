@@ -3,7 +3,11 @@ import { uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
-import { isLearnerCommunityMime, MemoryMediaLitClient } from "./media.js";
+import {
+  isLearnerCommunityMime,
+  LEARNER_MEDIA_PROCESSING,
+  MemoryMediaLitClient,
+} from "./media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { signInLearner } from "./test-learner-auth.js";
@@ -637,6 +641,12 @@ describe("learner uploads (S2, S24)", () => {
       });
       expect(saved.status).toBe(201);
       expect((saved.body as { accessPolicy: string }).accessPolicy).toBe("private");
+      // Learners' uploads play as uploaded and use no processing minutes.
+      const [row] = await t.runtime.db
+        .select({ mediaLitId: schema.media.mediaLitId })
+        .from(schema.media)
+        .where(eq(schema.media.publicId, (saved.body as { id: string }).id));
+      expect(t.mediaLit.processingFor(row!.mediaLitId)).toEqual(LEARNER_MEDIA_PROCESSING);
 
       // The owner raises the budget in settings.
       const raised = await dispatch(t.runtime, {

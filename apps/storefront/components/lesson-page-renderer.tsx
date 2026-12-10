@@ -10,8 +10,8 @@ import {
   type BlockRenderer,
   type BlockRendererProps,
   ContentRenderer,
-  type ResolvedMedia,
 } from "@frontlit/text-editor/renderer";
+import { MediaLitVideo } from "@medialit/react";
 import {
   CircleAlert,
   CircleCheck,
@@ -44,9 +44,11 @@ import {
 } from "@/components/themed-page-builder";
 import {
   fetchLessonMedia,
+  type LessonMedia,
   type LessonPageDocument,
   lessonMediaIds,
   lessonMediaResolver,
+  playableLessonMedia,
 } from "@/lib/lesson-page";
 import { readLiveSession } from "@/lib/live-session";
 import { readLearnerQuiz } from "@/lib/quiz-attempt";
@@ -76,7 +78,9 @@ function Figure({ caption, children }: { caption?: unknown; children: ReactNode 
   );
 }
 
-function resolved(props: BlockRendererProps): Exclude<ResolvedMedia, string> | null {
+/** A block's media. A lesson page resolves to `LessonMedia`, which also carries
+ * the poster and MediaLit's derivatives for the video player. */
+function resolved(props: BlockRendererProps): LessonMedia | null {
   const id = props.attrs.media;
   if (typeof id !== "string" || !props.resolveMedia) return null;
   const value = props.resolveMedia(id);
@@ -188,12 +192,13 @@ function VideoBlock(props: BlockRendererProps) {
       </Figure>
     );
   }
-  const file = resolved(props);
-  if (!file) return null;
+  const media = resolved(props);
+  if (!media) return null;
+  // HLS when MediaLit made it, else the web MP4 or the original, with the
+  // captions MediaLit made as a track.
   return (
     <Figure caption={caption}>
-      {/* biome-ignore lint/a11y/useMediaCaption: lessons carry no caption tracks yet. */}
-      <video className="w-full" src={file.url} controls preload="metadata" />
+      <MediaLitVideo className="w-full" media={playableLessonMedia(media)} />
     </Figure>
   );
 }
@@ -293,9 +298,7 @@ function useLessonMedia(
   const schoolId = useSchoolId();
   const ids = useMemo(() => lessonMediaIds(document), [document]);
   const key = ids.join("\n");
-  const [media, setMedia] = useState<Map<string, Exclude<ResolvedMedia, string>>>(
-    () => new Map(),
-  );
+  const [media, setMedia] = useState<Map<string, LessonMedia>>(() => new Map());
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `ids`.
   useEffect(() => {

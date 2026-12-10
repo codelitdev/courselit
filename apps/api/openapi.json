@@ -44508,6 +44508,12 @@
                         },
                         "customerName": {
                           "type": "string"
+                        },
+                        "notes": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -44929,6 +44935,12 @@
                         },
                         "customerName": {
                           "type": "string"
+                        },
+                        "notes": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -79352,6 +79364,83 @@
                       "type": "integer",
                       "minimum": 0,
                       "exclusiveMinimum": 0
+                    },
+                    "derivatives": {
+                      "type": "object",
+                      "properties": {
+                        "hls": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "processing",
+                                "ready",
+                                "failed"
+                              ]
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "language": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ]
+                        },
+                        "mp4": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "processing",
+                                "ready",
+                                "failed"
+                              ]
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "language": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ]
+                        },
+                        "captions": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "processing",
+                                "ready",
+                                "failed"
+                              ]
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "language": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ]
+                        }
+                      }
                     }
                   },
                   "required": [
@@ -79601,6 +79690,83 @@
                       "type": "integer",
                       "minimum": 0,
                       "exclusiveMinimum": 0
+                    },
+                    "derivatives": {
+                      "type": "object",
+                      "properties": {
+                        "hls": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "processing",
+                                "ready",
+                                "failed"
+                              ]
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "language": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ]
+                        },
+                        "mp4": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "processing",
+                                "ready",
+                                "failed"
+                              ]
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "language": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ]
+                        },
+                        "captions": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "processing",
+                                "ready",
+                                "failed"
+                              ]
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "language": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ]
+                        }
+                      }
                     }
                   },
                   "required": [
@@ -79867,6 +80033,83 @@
                       "type": "integer",
                       "minimum": 0,
                       "exclusiveMinimum": 0
+                    },
+                    "derivatives": {
+                      "type": "object",
+                      "properties": {
+                        "hls": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "processing",
+                                "ready",
+                                "failed"
+                              ]
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "language": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ]
+                        },
+                        "mp4": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "processing",
+                                "ready",
+                                "failed"
+                              ]
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "language": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ]
+                        },
+                        "captions": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "processing",
+                                "ready",
+                                "failed"
+                              ]
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "language": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ]
+                        }
+                      }
                     }
                   },
                   "required": [
@@ -80125,6 +80368,83 @@
                       "type": "integer",
                       "minimum": 0,
                       "exclusiveMinimum": 0
+                    },
+                    "derivatives": {
+                      "type": "object",
+                      "properties": {
+                        "hls": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "processing",
+                                "ready",
+                                "failed"
+                              ]
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "language": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ]
+                        },
+                        "mp4": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "processing",
+                                "ready",
+                                "failed"
+                              ]
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "language": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ]
+                        },
+                        "captions": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "processing",
+                                "ready",
+                                "failed"
+                              ]
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "language": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ]
+                        }
+                      }
                     }
                   },
                   "required": [
@@ -93699,6 +94019,12 @@
                         },
                         "customerName": {
                           "type": "string"
+                        },
+                        "notes": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -93819,6 +94145,12 @@
                         },
                         "customerName": {
                           "type": "string"
+                        },
+                        "notes": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -94269,6 +94601,12 @@
                             },
                             "customerName": {
                               "type": "string"
+                            },
+                            "notes": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string"
+                              }
                             }
                           },
                           "required": [
@@ -94382,6 +94720,12 @@
                             },
                             "customerName": {
                               "type": "string"
+                            },
+                            "notes": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string"
+                              }
                             }
                           },
                           "required": [
@@ -94506,6 +94850,12 @@
                             },
                             "customerName": {
                               "type": "string"
+                            },
+                            "notes": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string"
+                              }
                             }
                           },
                           "required": [
@@ -94619,6 +94969,12 @@
                             },
                             "customerName": {
                               "type": "string"
+                            },
+                            "notes": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string"
+                              }
                             }
                           },
                           "required": [
@@ -95042,6 +95398,12 @@
                         },
                         "customerName": {
                           "type": "string"
+                        },
+                        "notes": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [

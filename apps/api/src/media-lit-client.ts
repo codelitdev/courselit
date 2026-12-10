@@ -3,6 +3,9 @@ import type {
   MediaAccessPolicy,
   MediaLitAsset,
   MediaLitClient,
+  MediaLitDerivative,
+  MediaLitDerivatives,
+  MediaLitProcessing,
   MediaResourceType,
 } from "./media.js";
 
@@ -15,7 +18,54 @@ type MediaLitResponse = {
   group?: unknown;
   file?: unknown;
   thumbnail?: unknown;
+  derivatives?: unknown;
 };
+
+const DERIVATIVE_STATUSES = ["queued", "processing", "ready", "failed"] as const;
+const PLAYER_DERIVATIVES = ["hls", "mp4", "captions"] as const;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+function httpUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** One derivative, or undefined when it is missing or malformed. A `ready`
+ * derivative without a usable URL is treated as missing. */
+function derivativeFromResponse(value: unknown): MediaLitDerivative | undefined {
+  if (!isRecord(value)) return undefined;
+  const status = DERIVATIVE_STATUSES.find((candidate) => candidate === value.status);
+  if (!status) return undefined;
+  const url = httpUrl(value.url);
+  if (status === "ready" && !url) return undefined;
+  return {
+    status,
+    ...(url ? { url } : {}),
+    ...(typeof value.language === "string" && value.language
+      ? { language: value.language }
+      : {}),
+  };
+}
+
+/** The derivatives players use, or undefined when MediaLit reports none
+ * (images, older servers, processing off). */
+function derivativesFromResponse(value: unknown): MediaLitDerivatives | undefined {
+  if (!isRecord(value)) return undefined;
+  const derivatives: MediaLitDerivatives = {};
+  for (const name of PLAYER_DERIVATIVES) {
+    const derivative = derivativeFromResponse(value[name]);
+    if (derivative) derivatives[name] = derivative;
+  }
+  return Object.keys(derivatives).length > 0 ? derivatives : undefined;
+}
 
 function requiredString(value: unknown, field: string): string {
   if (typeof value !== "string" || value.length === 0) {
@@ -33,6 +83,7 @@ function requiredNumber(value: unknown, field: string): number {
 
 function assetFromResponse(value: unknown): MediaLitAsset {
   const response = value as MediaLitResponse;
+  const derivatives = derivativesFromResponse(response.derivatives);
   return {
     mediaLitId: requiredString(response.mediaId, "media_id"),
     group: requiredString(response.group, "group"),
@@ -49,6 +100,7 @@ function assetFromResponse(value: unknown): MediaLitAsset {
     byteSize: requiredNumber(response.size, "size"),
     width: null,
     height: null,
+    ...(derivatives ? { derivatives } : {}),
   };
 }
 
@@ -136,13 +188,18 @@ export class HttpMediaLitClient implements MediaLitClient {
     await this.deleteAsset({ schoolId: input.schoolId, mediaLitId: input.uploadId });
   }
 
-  async finalizeUpload(input: { schoolId: string; uploadId: string }) {
+  async finalizeUpload(input: {
+    schoolId: string;
+    uploadId: string;
+    processing: MediaLitProcessing;
+  }) {
     void input.schoolId;
     const response = await this.request(
       `/media/seal/${encodeURIComponent(input.uploadId)}`,
       {
         method: "POST",
         headers: { "content-type": "application/json" },
+        body: JSON.stringify({ processing: input.processing }),
       },
     );
     return assetFromResponse(response);
