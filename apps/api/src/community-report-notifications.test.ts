@@ -200,6 +200,9 @@ describe("community report notifications", () => {
       title: "Content reported: Club",
       body: "A member reported a comment in “Club”. Reason: Spam",
     });
+    expect(
+      contentReportedAlertText({ contentType: "message", reason: "Rude" }, "Club").body,
+    ).toBe("A member reported a direct message in “Club”. Reason: Rude");
     const long = contentReportedAlertText(
       { contentType: "post", reason: "x".repeat(500) },
       "Club",

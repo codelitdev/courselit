@@ -30,6 +30,9 @@ import { user } from "./auth.generated.js";
 import { learnerMemberships } from "./learner-memberships.js";
 import { schoolAccounts, schools } from "./schools.js";
 
+/** Who members may start a direct message with (see `communities.directMessagesPolicy`). */
+export type CommunityDirectMessagesPolicy = "everyone" | "team";
+
 export const communities = pgTable(
   "communities",
   {
@@ -67,6 +70,16 @@ export const communities = pgTable(
     welcomeMessage: text("welcome_message").notNull().default(""),
     /** Whether new members see the getting-started checklist on Home. */
     onboardingChecklist: boolean("onboarding_checklist").notNull().default(true),
+    /** Private 1:1 messages between members and with the team; off by default. */
+    directMessagesEnabled: boolean("direct_messages_enabled").notNull().default(false),
+    /**
+     * Who members may message: `everyone` in the community, or only the
+     * school's `team`. The team may always message anyone.
+     */
+    directMessagesPolicy: text("direct_messages_policy")
+      .$type<CommunityDirectMessagesPolicy>()
+      .notNull()
+      .default("everyone"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdBy: text("created_by")
       .notNull()
@@ -373,7 +386,10 @@ export const communityReports = pgTable(
     communityId: uuid("community_id")
       .notNull()
       .references(() => communities.id, { onDelete: "cascade" }),
-    contentType: text("content_type").$type<"post" | "comment" | "reply">().notNull(),
+    /** `message` is a direct message (`community_direct_messages`). */
+    contentType: text("content_type")
+      .$type<"post" | "comment" | "reply" | "message">()
+      .notNull(),
     contentId: uuid("content_id").notNull(),
     contentParentId: uuid("content_parent_id"),
     schoolAccountId: uuid("school_account_id")
@@ -519,5 +535,114 @@ export const communityEmailBans = pgTable(
       table.communityId,
       table.emailDigest,
     ),
+  }),
+);
+
+/**
+ * A private 1:1 conversation between two school accounts in the community
+ * (#988). The pair is stored in a fixed order (`first_account_id` sorts
+ * before `second_account_id`), so there is one conversation per pair. Each
+ * side's read and notified times live on the row. Nobody else can read it:
+ * staff see a message only when it is reported, in the report.
+ */
+export const communityConversations = pgTable(
+  "community_conversations",
+  {
+    id: uuid("id").primaryKey(),
+    publicId: text("public_id").notNull().unique(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    communityId: uuid("community_id")
+      .notNull()
+      .references(() => communities.id, { onDelete: "cascade" }),
+    firstAccountId: uuid("first_account_id")
+      .notNull()
+      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    secondAccountId: uuid("second_account_id")
+      .notNull()
+      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    /** When each side last opened the conversation; null if never. */
+    firstReadAt: timestamp("first_read_at", { withTimezone: true }),
+    secondReadAt: timestamp("second_read_at", { withTimezone: true }),
+    /** When each side was last notified of a new message, to throttle bursts. */
+    firstNotifiedAt: timestamp("first_notified_at", { withTimezone: true }),
+    secondNotifiedAt: timestamp("second_notified_at", { withTimezone: true }),
+    /** Null until the first message, so an opened but empty conversation isn't listed. */
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    pair: uniqueIndex("community_conversations_pair_uidx").on(
+      table.communityId,
+      table.firstAccountId,
+      table.secondAccountId,
+    ),
+    first: index("community_conversations_first_idx").on(
+      table.firstAccountId,
+      table.lastMessageAt,
+    ),
+    second: index("community_conversations_second_idx").on(
+      table.secondAccountId,
+      table.lastMessageAt,
+    ),
+  }),
+);
+
+/** A message in a direct conversation: rich text like a comment, without attachments. */
+export const communityDirectMessages = pgTable(
+  "community_direct_messages",
+  {
+    id: uuid("id").primaryKey(),
+    publicId: text("public_id").notNull().unique(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => communityConversations.id, { onDelete: "cascade" }),
+    senderAccountId: uuid("sender_account_id")
+      .notNull()
+      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    content: text("content").notNull(),
+    /** Set when a moderator accepts a report about it. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    conversation: index("community_direct_messages_conversation_idx").on(
+      table.conversationId,
+      table.createdAt,
+      table.id,
+    ),
+  }),
+);
+
+/**
+ * A member blocking another: neither can message the other until the blocker
+ * unblocks. Private to the blocker; nobody is told.
+ */
+export const communityMemberBlocks = pgTable(
+  "community_member_blocks",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    blockerAccountId: uuid("blocker_account_id")
+      .notNull()
+      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    blockedAccountId: uuid("blocked_account_id")
+      .notNull()
+      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    pair: uniqueIndex("community_member_blocks_pair_uidx").on(
+      table.blockerAccountId,
+      table.blockedAccountId,
+    ),
+    blocked: index("community_member_blocks_blocked_idx").on(table.blockedAccountId),
   }),
 );

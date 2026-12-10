@@ -26,6 +26,10 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Reads a community's welcome flow settings: the welcome message new members see once in the app and are emailed when they join, and whether they see the getting-started checklist (complete profile, introduce yourself, first comment). Needs the communityId from list_communities or get_school_community.",
   updateCommunityWelcomeSettings:
     "Sets a community's welcome message (plain text, blank lines between paragraphs, up to 5000 characters; empty turns it off) and turns the getting-started checklist on or off. Members who join afterwards get the message by email and see it once on Home; members who already joined are not emailed.",
+  getCommunityMessagingSettings:
+    "Reads a community's direct message settings: whether members can send each other private messages, and whether they may message everyone or only the school's team. Needs the communityId from list_communities or get_school_community.",
+  updateCommunityMessagingSettings:
+    "Turns private direct messages between community members on or off, and sets whom members may message: everyone in the community, or only the school's team (the team can always message anyone, and members can always write back to it). Messages stay private; staff only see a message when a member reports it. Confirm with the user first.",
   listCommunityMembers:
     "Lists a community's members with their roles, membership status, last seen time, posts count and total paid. Filter by status, or search by name or email.",
   exportCommunityMembers:

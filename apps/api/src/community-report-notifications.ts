@@ -15,9 +15,9 @@ export type CommunityContentReport = {
   communityName: string;
   /** The reporter, who is never notified about their own report. */
   reporterAccountId: string;
-  contentType: "post" | "comment" | "reply";
-  /** The internal id of the reported post, or of the comment's post. */
-  postId: string;
+  contentType: "post" | "comment" | "reply" | "message";
+  /** The internal id of the reported post, or of the comment's post; null for a direct message. */
+  postId: string | null;
   reason: string;
 };
 
@@ -35,7 +35,7 @@ export function contentReportedAlertText(
       : reason;
   return {
     title: `Content reported: ${place}`,
-    body: `A member reported a ${report.contentType} in “${place}”. Reason: ${preview}`,
+    body: `A member reported a ${report.contentType === "message" ? "direct message" : report.contentType} in “${place}”. Reason: ${preview}`,
   };
 }
 
@@ -52,23 +52,26 @@ async function reportScope(
   href: string;
   permission: "products:write" | "communities:moderate";
 }> {
-  const [course] = await db
-    .select({ publicId: schema.products.publicId, title: schema.products.title })
-    .from(schema.communityPosts)
-    .innerJoin(
-      schema.products,
-      and(
-        eq(schema.products.schoolId, schema.communityPosts.schoolId),
-        eq(schema.products.discussionSpaceId, schema.communityPosts.spaceId),
-      ),
-    )
-    .where(
-      and(
-        eq(schema.communityPosts.schoolId, report.schoolId),
-        eq(schema.communityPosts.id, report.postId),
-      ),
-    )
-    .limit(1);
+  const [course] =
+    report.postId === null
+      ? []
+      : await db
+          .select({ publicId: schema.products.publicId, title: schema.products.title })
+          .from(schema.communityPosts)
+          .innerJoin(
+            schema.products,
+            and(
+              eq(schema.products.schoolId, schema.communityPosts.schoolId),
+              eq(schema.products.discussionSpaceId, schema.communityPosts.spaceId),
+            ),
+          )
+          .where(
+            and(
+              eq(schema.communityPosts.schoolId, report.schoolId),
+              eq(schema.communityPosts.id, report.postId),
+            ),
+          )
+          .limit(1);
   if (course) {
     return {
       place: course.title,

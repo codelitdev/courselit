@@ -40,6 +40,7 @@ const preferenceTitleKeys = {
   community_reply: "communityReply",
   community_reply_liked: "communityReplyLiked",
   community_mention: "communityMention",
+  community_direct_message: "communityDirectMessage",
   community_membership_granted: "communityMembershipGranted",
   community_membership_rejected: "communityMembershipRejected",
 } as const satisfies Record<NotificationPreference["type"], string>;

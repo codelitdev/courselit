@@ -92,6 +92,10 @@
       "types": "./src/community-mentions.ts",
       "import": "./src/community-mentions.ts"
     },
+    "./direct-messages": {
+      "types": "./src/direct-messages.ts",
+      "import": "./src/direct-messages.ts"
+    },
     "./community-polls": {
       "types": "./src/community-polls.ts",
       "import": "./src/community-polls.ts"

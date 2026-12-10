@@ -341,7 +341,7 @@ export type CommunityReactionDto = {
 export type CommunityReportDto = {
   id: string;
   communityId: string;
-  contentType: "post" | "comment" | "reply";
+  contentType: "post" | "comment" | "reply" | "message";
   contentId: string;
   contentParentId: string | null;
   reporterId: string | null;
@@ -991,10 +991,30 @@ async function reportContentMap(
   const commentIds = [
     ...new Set(
       reports
-        .filter((report) => report.contentType !== "post")
+        .filter((report) => report.contentType === "comment" || report.contentType === "reply")
         .map((report) => report.contentId),
     ),
   ];
+  // A reported direct message: staff see that one message, never the conversation.
+  const messageIds = [
+    ...new Set(
+      reports
+        .filter((report) => report.contentType === "message")
+        .map((report) => report.contentId),
+    ),
+  ];
+  const messages =
+    messageIds.length > 0
+      ? await db
+          .select()
+          .from(schema.communityDirectMessages)
+          .where(
+            and(
+              eq(schema.communityDirectMessages.schoolId, schoolId),
+              inArray(schema.communityDirectMessages.id, messageIds),
+            ),
+          )
+      : [];
   const [posts, comments] = await Promise.all([
     postIds.length > 0
       ? db
@@ -1026,8 +1046,9 @@ async function reportContentMap(
   const actors = await communityActorMap(db, [
     ...posts.map((post) => post.schoolAccountId),
     ...comments.map((comment) => comment.schoolAccountId),
+    ...messages.map((message) => message.senderAccountId),
   ], { includeEmail: options.includeEmail });
-  const [postAuthors, commentAuthors] = await Promise.all([
+  const [postAuthors, commentAuthors, messageAuthors] = await Promise.all([
     learnerPublicIds(
       db,
       posts.map((post) => post.schoolAccountId),
@@ -1036,11 +1057,32 @@ async function reportContentMap(
       db,
       comments.map((comment) => comment.schoolAccountId),
     ),
+    learnerPublicIds(
+      db,
+      messages.map((message) => message.senderAccountId),
+    ),
   ]);
+  const messagesById = new Map(messages.map((message) => [message.id, message]));
   const postsById = new Map(posts.map((post) => [post.id, post]));
   const commentsById = new Map(comments.map((comment) => [comment.id, comment]));
   const result = new Map<string, CommunityReportContentDto>();
   for (const report of reports) {
+    if (report.contentType === "message") {
+      const message = messagesById.get(report.contentId);
+      if (!message || message.deletedAt) continue;
+      const author = actors.get(message.senderAccountId) ?? null;
+      result.set(`message:${report.contentId}`, {
+        id: message.publicId,
+        content: message.content,
+        media: [],
+        gifUrls: [],
+        videoUrls: [],
+        authorId: messageAuthors.get(message.senderAccountId) ?? null,
+        authorKind: author?.kind ?? "learner",
+        author,
+      });
+      continue;
+    }
     const row =
       report.contentType === "post"
         ? postsById.get(report.contentId)
@@ -1230,9 +1272,17 @@ async function publicCommunityId(
 
 async function publicContentId(
   db: AppDb,
-  contentType: "post" | "comment" | "reply",
+  contentType: "post" | "comment" | "reply" | "message",
   contentId: string,
 ): Promise<string | null> {
+  if (contentType === "message") {
+    const rows = await db
+      .select({ publicId: schema.communityDirectMessages.publicId })
+      .from(schema.communityDirectMessages)
+      .where(eq(schema.communityDirectMessages.id, contentId))
+      .limit(1);
+    return rows[0]?.publicId ?? null;
+  }
   if (contentType === "post") {
     const rows = await db
       .select({ publicId: schema.communityPosts.publicId })
@@ -2209,6 +2259,8 @@ export async function createCommunity(
         profileFields: [],
         welcomeMessage: "",
         onboardingChecklist: true,
+        directMessagesEnabled: false,
+        directMessagesPolicy: "everyone" as const,
         deletedAt: null,
         createdBy: context.principalId,
         createdAt: now,
@@ -6055,7 +6107,12 @@ export async function updateReport(
       .set(next)
       .where(eq(schema.communityReports.id, existing.id));
     if (input.status === "accepted") {
-      if (existing.contentType === "post") {
+      if (existing.contentType === "message") {
+        await tx
+          .update(schema.communityDirectMessages)
+          .set({ deletedAt: now })
+          .where(eq(schema.communityDirectMessages.id, existing.contentId));
+      } else if (existing.contentType === "post") {
         await tx
           .update(schema.communityPosts)
           .set({ deletedAt: now, updatedAt: now })
@@ -6083,7 +6140,12 @@ export async function updateReport(
           ),
         );
       if (acceptedReports.length === 0) {
-        if (existing.contentType === "post") {
+        if (existing.contentType === "message") {
+          await tx
+            .update(schema.communityDirectMessages)
+            .set({ deletedAt: null })
+            .where(eq(schema.communityDirectMessages.id, existing.contentId));
+        } else if (existing.contentType === "post") {
           await tx
             .update(schema.communityPosts)
             .set({ deletedAt: null, updatedAt: now })

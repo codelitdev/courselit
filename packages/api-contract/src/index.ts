@@ -70,6 +70,11 @@ import {
   communityPollOptionsAreUnique,
 } from "./community-polls.js";
 export * from "./community-polls.js";
+import {
+  DIRECT_MESSAGE_CANNOT_SEND_REASONS,
+  DIRECT_MESSAGE_POLICIES,
+} from "./direct-messages.js";
+export * from "./direct-messages.js";
 import { COMMUNITY_CONTENT_MAX_LENGTH } from "./community-content.js";
 
 import {
@@ -2317,6 +2322,11 @@ export const communityMemberProfileSchema = communityDirectoryMemberSchema.exten
       createdAt: z.string(),
     }),
   ),
+  /**
+   * Whether the viewer may send them a direct message (`startLearnerConversation`).
+   * Set for learner viewers; false for themselves.
+   */
+  canMessage: z.boolean().optional(),
 });
 
 export const communityDirectoryQuerySchema = z.object({
@@ -2379,6 +2389,98 @@ export const communityWelcomeSettingsSchema = z.object({
 export const updateCommunityWelcomeSettingsBodySchema = z.object({
   message: z.string().max(COMMUNITY_WELCOME_MESSAGE_MAX).optional(),
   checklistEnabled: z.boolean().optional(),
+});
+
+export const directMessagePolicySchema = z.enum(DIRECT_MESSAGE_POLICIES);
+
+/** The community's direct message settings, as its owner sets them. */
+export const communityMessagingSettingsSchema = z.object({
+  communityId: z.string(),
+  /** Members can message each other privately only while this is on. Off by default. */
+  enabled: z.boolean(),
+  /**
+   * Who members may start a conversation with: `everyone` in the community,
+   * or only the school's `team`. The team may message anyone.
+   */
+  whoCanMessage: directMessagePolicySchema,
+});
+
+export const updateCommunityMessagingSettingsBodySchema = z.object({
+  enabled: z.boolean().optional(),
+  whoCanMessage: directMessagePolicySchema.optional(),
+});
+
+export const directMessageCannotSendReasonSchema = z.enum(
+  DIRECT_MESSAGE_CANNOT_SEND_REASONS,
+);
+
+/** The other person in a direct conversation, as the viewer sees them. */
+export const learnerConversationMemberSchema = z.object({
+  /** Their profile id (a school account's public id). */
+  id: z.string(),
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+  /** A member of the school's team. */
+  team: z.boolean(),
+  /** Whether the viewer may open their directory profile. */
+  profileVisible: z.boolean(),
+});
+
+/** A private conversation between the viewer and one other person. */
+export const learnerConversationSchema = z.object({
+  id: z.string(),
+  member: learnerConversationMemberSchema,
+  lastMessage: z
+    .object({
+      /** The message's text on one line, shortened. */
+      preview: z.string(),
+      fromMe: z.boolean(),
+      createdAt: z.string(),
+    })
+    .nullable(),
+  /** Messages from the other person the viewer hasn't opened yet. */
+  unreadCount: z.number().int(),
+  canSend: z.boolean(),
+  cannotSendReason: directMessageCannotSendReasonSchema.nullable(),
+  /** The viewer blocked the other person. */
+  blockedByMe: z.boolean(),
+  lastMessageAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+export const learnerConversationListQuerySchema = z.object({
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const startLearnerConversationBodySchema = z.object({
+  /** The profile id of the person to message. */
+  memberId: z.string().trim().min(1).max(100),
+});
+
+/** A message in a direct conversation. */
+export const learnerDirectMessageSchema = z.object({
+  id: z.string(),
+  fromMe: z.boolean(),
+  /** Rich text (the editor's JSON document) or plain text; empty once removed. */
+  content: z.string(),
+  /** A moderator removed it after it was reported. */
+  removed: z.boolean(),
+  createdAt: z.string(),
+});
+
+export const learnerDirectMessageListQuerySchema = z.object({
+  /** Older messages than this page's last one. */
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+});
+
+export const sendLearnerDirectMessageBodySchema = z.object({
+  content: z.string().trim().min(1).max(COMMUNITY_CONTENT_MAX_LENGTH),
+});
+
+export const reportLearnerDirectMessageBodySchema = z.object({
+  reason: z.string().trim().min(1).max(2_000),
 });
 
 /** What the signed-in member still has to see or do to get started. */
@@ -2867,6 +2969,7 @@ export const notificationPreferenceTypeSchema = z.enum([
   "community_reply",
   "community_reply_liked",
   "community_mention",
+  "community_direct_message",
   "community_membership_granted",
   "community_membership_rejected",
 ]);
@@ -2921,7 +3024,8 @@ export const communityReportContentSchema = z.object({
 export const communityReportSchema = z.object({
   id: z.string(),
   communityId: z.string(),
-  contentType: z.enum(["post", "comment", "reply"]),
+  /** `message` is a direct message a member reported; staff see only that message. */
+  contentType: z.enum(["post", "comment", "reply", "message"]),
   contentId: z.string(),
   contentParentId: z.string().nullable(),
   reporterId: z.string().nullable(),
@@ -4524,6 +4628,33 @@ export const contract = c.router({
       404: platformErrorSchema,
     },
   },
+  getCommunityMessagingSettings: {
+    method: "GET",
+    path: "/v1/communities/:communityId/messaging",
+    pathParams: z.object({ communityId: z.string() }),
+    summary: "Whether members can send each other direct messages, and whom they may message",
+    responses: {
+      200: communityMessagingSettingsSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateCommunityMessagingSettings: {
+    method: "PATCH",
+    path: "/v1/communities/:communityId/messaging",
+    pathParams: z.object({ communityId: z.string() }),
+    body: updateCommunityMessagingSettingsBodySchema,
+    summary:
+      "Turn direct messages between members on or off, and choose whether members may message everyone or only the team",
+    responses: {
+      200: communityMessagingSettingsSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
   getCommunityAnalytics: {
     method: "GET",
     path: "/v1/communities/:communityId/analytics",
@@ -5349,6 +5480,149 @@ export const contract = c.router({
     summary: "Removes a post from the learner's saved list",
     responses: {
       200: z.object({ saved: z.literal(false) }),
+      401: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  listLearnerConversations: {
+    method: "GET",
+    path: "/v1/learner/conversations",
+    query: learnerConversationListQuerySchema,
+    summary:
+      "The learner's direct conversations, latest message first; `enabled` is false while the community has direct messages off",
+    responses: {
+      200: z.object({
+        enabled: z.boolean(),
+        items: z.array(learnerConversationSchema),
+        nextCursor: z.string().nullable(),
+      }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+    },
+  },
+  getLearnerUnreadMessages: {
+    method: "GET",
+    path: "/v1/learner/unread-messages",
+    summary:
+      "How many of the learner's conversations have messages they haven't read, and whether direct messages are open to them",
+    responses: {
+      200: z.object({
+        /** Direct messages are on and the learner is a member or on the team. */
+        enabled: z.boolean(),
+        unread: z.number().int(),
+      }),
+      401: platformErrorSchema,
+    },
+  },
+  startLearnerConversation: {
+    method: "POST",
+    path: "/v1/learner/conversations",
+    body: startLearnerConversationBodySchema,
+    summary:
+      "Opens the learner's conversation with a member, starting it if they may message them; nobody is told until a message is sent",
+    responses: {
+      200: learnerConversationSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getLearnerConversation: {
+    method: "GET",
+    path: "/v1/learner/conversations/:conversationId",
+    pathParams: z.object({ conversationId: z.string() }),
+    summary: "One of the learner's conversations, with whether they can write in it",
+    responses: {
+      200: learnerConversationSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  listLearnerDirectMessages: {
+    method: "GET",
+    path: "/v1/learner/conversations/:conversationId/messages",
+    pathParams: z.object({ conversationId: z.string() }),
+    query: learnerDirectMessageListQuerySchema,
+    summary: "Messages in one of the learner's conversations, newest first",
+    responses: {
+      200: z.object({
+        items: z.array(learnerDirectMessageSchema),
+        nextCursor: z.string().nullable(),
+      }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  sendLearnerDirectMessage: {
+    method: "POST",
+    path: "/v1/learner/conversations/:conversationId/messages",
+    pathParams: z.object({ conversationId: z.string() }),
+    body: sendLearnerDirectMessageBodySchema,
+    summary:
+      "Sends a message in one of the learner's conversations; the other person is notified as their settings allow",
+    responses: {
+      201: learnerDirectMessageSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  markLearnerConversationRead: {
+    method: "POST",
+    path: "/v1/learner/conversations/:conversationId/read",
+    pathParams: z.object({ conversationId: z.string() }),
+    body: c.noBody(),
+    summary: "Marks every message in one of the learner's conversations read",
+    responses: {
+      200: z.object({ unreadCount: z.literal(0) }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  reportLearnerDirectMessage: {
+    method: "POST",
+    path: "/v1/learner/direct-messages/:messageId/report",
+    pathParams: z.object({ messageId: z.string() }),
+    body: reportLearnerDirectMessageBodySchema,
+    summary:
+      "Reports a message the learner received to the community's moderators, who see only that message",
+    responses: {
+      201: z.object({ reported: z.literal(true) }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  blockLearnerMember: {
+    method: "PUT",
+    path: "/v1/learner/blocked-members/:memberId",
+    pathParams: z.object({ memberId: z.string() }),
+    body: c.noBody(),
+    summary:
+      "Blocks a member: neither can message the other until the learner unblocks them. Nobody is told",
+    responses: {
+      200: z.object({ blocked: z.literal(true) }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  unblockLearnerMember: {
+    method: "DELETE",
+    path: "/v1/learner/blocked-members/:memberId",
+    pathParams: z.object({ memberId: z.string() }),
+    summary: "Unblocks a member the learner blocked",
+    responses: {
+      200: z.object({ blocked: z.literal(false) }),
       401: platformErrorSchema,
       404: platformErrorSchema,
     },
