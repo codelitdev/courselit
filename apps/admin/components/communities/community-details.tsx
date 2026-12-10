@@ -16,6 +16,10 @@ import { cn } from "@/lib/utils";
 import { CommunityDirectorySettingsCard } from "./community-directory";
 import { CommunityMessagingSettingsCard } from "./community-messaging";
 import { CommunityFeaturedImage } from "./community-featured-image";
+import {
+  CommunityChallengesCard,
+  CommunityGamificationSettingsCard,
+} from "./community-gamification";
 import { CommunityHomePreview } from "./community-previews";
 import { CommunityWelcomeSettingsCard } from "./community-welcome";
 import { WhoGetsIn } from "./community-setup";
@@ -60,6 +64,7 @@ export function CommunityDetails({
   const [description, setDescription] = useState(community.description);
   const [banner, setBanner] = useState(community.banner);
   const [bannerOn, setBannerOn] = useState(Boolean(communityPlainText(community.banner)));
+  const [gamificationEnabled, setGamificationEnabled] = useState(false);
   const [autoAcceptMembers, setAutoAcceptMembers] = useState(community.autoAcceptMembers);
   const [joiningReasonText, setJoiningReasonText] = useState(community.joiningReasonText);
   const [editorKey, setEditorKey] = useState(0);
@@ -331,6 +336,18 @@ export function CommunityDetails({
           communityId={community.id}
           request={request}
           setNotice={setNotice}
+        />
+        <CommunityGamificationSettingsCard
+          communityId={community.id}
+          request={request}
+          setNotice={setNotice}
+          onEnabledChange={setGamificationEnabled}
+        />
+        <CommunityChallengesCard
+          communityId={community.id}
+          request={request}
+          setNotice={setNotice}
+          gamificationEnabled={gamificationEnabled}
         />
         <PaymentPlanList
           listPath={`/api/v1/communities/${encodeURIComponent(community.id)}/plans`}
