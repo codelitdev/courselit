@@ -24,7 +24,7 @@ You need the `communities:write` permission to change these settings.
 
 ## Filtering by plan
 
-Members can search the directory by name or headline and filter it by space, showing the people who can open a space. Only spaces the member can open themselves are offered.
+Members can search the directory by name or headline and filter it by space, showing the people who can open a space. Members are offered only the spaces they can open themselves that are open to every member of the community: a space unlocked only for some plans is left out, because it would reveal who is on those plans. Your team can filter by every space.
 
 Filtering by plan is for your team only, because a plan can reveal what someone pays. To let members filter by plan too, turn on **Let members filter by plan** in the **Member directory** card.
 
@@ -35,7 +35,7 @@ Profile fields let members tell each other more about themselves, for example th
 - **Text**: a free answer of up to 200 characters.
 - **Single choice**: one answer from a list of up to 20 choices that you set.
 
-Every field is optional for members. Use the arrows to change the order in which fields appear on profiles, then click **Save fields**. Removing a field removes everyone's answers to it from their profiles.
+Every field is optional for members. Use the arrows to change the order in which fields appear on profiles, then click **Save fields**. Removing a field deletes everyone's answers to it.
 
 ## What members see
 
