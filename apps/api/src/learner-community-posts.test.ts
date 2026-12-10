@@ -118,6 +118,18 @@ async function setup() {
   const author = await signUpMember("post-author@example.com");
   const other = await signUpMember("post-reader@example.com");
   const moderator = await signUpMember("post-moderator@example.com", "moderate");
+  /** A team member who moderates communities, signed in on the learner site. */
+  const teamModerator = await signUpMember("post-team-moderator@example.com");
+  await runtime.db.insert(schema.memberships).values({
+    id: crypto.randomUUID(),
+    publicId: `mem_${crypto.randomUUID()}`,
+    schoolId: world.schoolA.id,
+    schoolAccountId: teamModerator.accountId,
+    isOwner: false,
+    permissions: ["communities:read", "communities:moderate"],
+    createdAt: clock.now(),
+    updatedAt: clock.now(),
+  });
 
   const createPost = async (title: string) => {
     const created = await dispatch(runtime, {
@@ -162,6 +174,7 @@ async function setup() {
     author,
     other,
     moderator,
+    teamModerator,
     createPost,
     patch,
     remove,
@@ -353,7 +366,7 @@ describe.serial("moderators turn comments off on a post (#1047)", () => {
     return (listed.body as { items: Array<{ id: string }> }).items.map((item) => item.id);
   };
 
-  it("rejects new comments and replies while locked, keeps the old ones, and unlocks", async () => {
+  it("rejects members' new comments and replies while locked; moderators may still write", async () => {
     const t = await setup();
     try {
       const postId = await t.createPost("Heated thread");
@@ -379,7 +392,7 @@ describe.serial("moderators turn comments off on a post (#1047)", () => {
 
       const attempts = [{ content: "After" }, { content: "Reply", parentCommentId: firstId }];
       for (const body of attempts) {
-        for (const headers of [t.other.headers, t.author.headers, t.moderator.headers]) {
+        for (const headers of [t.other.headers, t.author.headers]) {
           const rejected = await comment(t, headers, postId, body);
           expect(rejected.status).toBe(403);
           expect(rejected.body).toMatchObject({
@@ -396,6 +409,18 @@ describe.serial("moderators turn comments off on a post (#1047)", () => {
         headers: t.other.headers,
       });
       expect(read.body).toMatchObject({ commentsLocked: true, commentsCount: 1 });
+
+      // Whoever may turn comments off may still write, e.g. a closing note:
+      // a community moderator and a team member who moderates communities.
+      for (const headers of [t.moderator.headers, t.teamModerator.headers]) {
+        for (const body of attempts) {
+          const written = await comment(t, headers, postId, body);
+          expect(written.status).toBe(201);
+        }
+      }
+      // The post stays locked for members.
+      const late = await comment(t, t.other.headers, postId, { content: "Late" });
+      expect(late.status).toBe(403);
 
       const unlocked = await t.patch(t.moderator.headers, postId, { commentsLocked: false });
       expect(unlocked.status).toBe(200);

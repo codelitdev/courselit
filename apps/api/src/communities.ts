@@ -386,7 +386,10 @@ function muted(): Result<never> {
   };
 }
 
-/** A post whose comments a moderator turned off takes no new comments or replies. */
+/**
+ * A post whose comments a moderator turned off takes no new comments or replies
+ * from members; its moderators may still write.
+ */
 function commentsLocked(): Result<never> {
   return {
     ok: false,
@@ -4956,7 +4959,19 @@ export async function createComment(
   )
     return forbidden();
   if (await mutedIn(db, school.schoolId, viewer, post.spaceId, clock.now())) return muted();
-  if (post.commentsLocked) return commentsLocked();
+  // Whoever may turn a post's comments off may still comment on it, e.g. to
+  // leave a closing note; everyone else is turned away.
+  if (
+    post.commentsLocked &&
+    !(await canModerateCommunity(
+      db,
+      school.schoolId,
+      post.communityId,
+      viewer,
+      post.spaceId,
+    ))
+  )
+    return commentsLocked();
   if (input.content.length > 20_000 || !communityContentHasText(input.content))
     return { ok: false, error: createPlatformError("validation_failed") };
   let parentCommentId: string | null = null;
