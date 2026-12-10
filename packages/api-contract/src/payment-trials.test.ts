@@ -4,7 +4,7 @@ import {
   PAYMENT_TRIAL_CAPABILITIES,
   trialCapability,
   trialRefusal,
-} from "./payment-trials";
+} from "./payment-trials.js";
 
 describe("trialCapability", () => {
   it("returns each provider's entry from the shared table", () => {
