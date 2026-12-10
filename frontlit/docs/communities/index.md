@@ -10,13 +10,14 @@ Every school has exactly one community. It is created together with your school,
 
 Open it from **Community** in the left-hand navigation. You need the `communities:read` permission to see the item. Most tasks need `communities:write`, and handling reports needs `communities:moderate`.
 
-The community screen has four tabs:
+The community screen has five tabs:
 
 | Tab | What you do there |
 | --- | --- |
 | Details | Set the name, picture, description, welcome banner, who gets in, the plans and the member directory. |
 | Members | Approve requests, invite people, change roles and remove members. |
 | Spaces | Organise discussions into spaces and decide who can see and post in each. |
+| Posts | Write drafts and schedule posts, once or every week. Needs `communities:moderate`. |
 | Reports | Review content that members reported. |
 
 <Cards>
@@ -54,6 +55,12 @@ Let members find each other, and add fields to their profiles.
 <Card title="Spaces" href="/docs/communities/spaces" icon="LayoutGrid">
 
 Create discussion areas and control who can access them.
+
+</Card>
+
+<Card title="Drafts and scheduled posts" href="/docs/communities/scheduled-posts" icon="CalendarClock">
+
+Write posts ahead of time and publish them at a set time, or every week.
 
 </Card>
 

@@ -34,7 +34,7 @@ Each space shows:
 
 3. Click **Save**.
 
-To post in a space where only admins post, such as an announcements space, post from your learner dashboard as a team member, or call `POST /v1/spaces/{spaceId}/posts` (the `create_space_post` tool for AI assistants). This needs the `communities:moderate` permission, or `products:write` for a course's discussion space. The space's followers are notified.
+To post in a space where only admins post, such as an announcements space, post from your learner dashboard as a team member, or call `POST /v1/spaces/{spaceId}/posts` (the `create_space_post` tool for AI assistants). This needs the `communities:moderate` permission, or `products:write` for a course's discussion space. The space's followers are notified. To write a post ahead of time or publish it at a set time, see [Drafts and scheduled posts](/docs/communities/scheduled-posts).
 
 ## Control who can access a space
 
@@ -73,7 +73,7 @@ Click **Edit** on a space to change any of its settings.
 
 ## Delete a space
 
-Click **Delete** on a space. The **Delete** button is disabled while the community has only one space, so you always keep at least one. In the confirmation dialog choose a space under **Move existing posts to**, then click **Delete space**. Posts, with their comments, reactions, reports and media, are kept under the space you chose. The space itself, its followers and its access rules are deleted permanently.
+Click **Delete** on a space. The **Delete** button is disabled while the community has only one space, so you always keep at least one. In the confirmation dialog choose a space under **Move existing posts to**, then click **Delete space**. Posts, with their comments, reactions, reports and media, are kept under the space you chose, and so are [drafts and scheduled posts](/docs/communities/scheduled-posts). The space itself, its followers and its access rules are deleted permanently.
 
 ## Course discussions
 
