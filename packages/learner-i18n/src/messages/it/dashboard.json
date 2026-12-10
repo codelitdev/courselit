@@ -57,7 +57,13 @@
     "searchEmptyTitle": "Nessun risultato",
     "searchEmptyBody": "Prova con altre parole o cerca in tutti gli spazi.",
     "searchError": "Impossibile cercare in questo momento.",
-    "searchLoadMore": "Carica altri risultati"
+    "searchLoadMore": "Carica altri risultati",
+    "lockedSpaceBadge": "Bloccato",
+    "lockedSpaceBody": "Il tuo piano non include questo spazio. Passa a un piano superiore per leggere e partecipare alle sue conversazioni.",
+    "lockedSpaceUpgrade": "Passa a {plan}",
+    "lockedSpaceNoPlans": "Al momento non è in vendita nessun piano che includa questo spazio.",
+    "lockedSpaceLoadingPlans": "Caricamento dei piani…",
+    "lockedSpaceUpgradeFailed": "Impossibile avviare il cambio di piano. Riprova."
   },
   "products": {
     "eyebrow": "Prodotti",

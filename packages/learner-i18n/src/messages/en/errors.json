@@ -36,6 +36,7 @@
     "cannot_moderate_moderator": "Other moderators can't be moderated here.",
     "cannot_moderate_self": "You can't moderate yourself.",
     "member_not_banned": "This member isn't banned or suspended.",
-    "member_not_muted": "This member isn't muted."
+    "member_not_muted": "This member isn't muted.",
+    "plan_change_unavailable": "You can't switch plans while a subscription is running. Cancel it under Purchases, then upgrade."
   }
 }

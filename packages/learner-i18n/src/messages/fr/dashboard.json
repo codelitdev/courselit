@@ -57,7 +57,13 @@
     "searchEmptyTitle": "Aucun résultat",
     "searchEmptyBody": "Essayez d’autres mots, ou recherchez dans tous les espaces.",
     "searchError": "La recherche est indisponible pour le moment.",
-    "searchLoadMore": "Afficher plus de résultats"
+    "searchLoadMore": "Afficher plus de résultats",
+    "lockedSpaceBadge": "Verrouillé",
+    "lockedSpaceBody": "Votre formule n'inclut pas cet espace. Passez à une formule supérieure pour lire et rejoindre ses conversations.",
+    "lockedSpaceUpgrade": "Passer à {plan}",
+    "lockedSpaceNoPlans": "Aucune formule incluant cet espace n'est en vente pour le moment.",
+    "lockedSpaceLoadingPlans": "Chargement des formules…",
+    "lockedSpaceUpgradeFailed": "Impossible de lancer le changement de formule. Réessayez."
   },
   "products": {
     "eyebrow": "Produits",

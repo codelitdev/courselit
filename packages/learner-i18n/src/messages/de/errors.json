@@ -36,6 +36,7 @@
     "cannot_moderate_moderator": "Andere Moderatoren können hier nicht moderiert werden.",
     "cannot_moderate_self": "Du kannst dich nicht selbst moderieren.",
     "member_not_banned": "Dieses Mitglied ist weder verbannt noch gesperrt.",
-    "member_not_muted": "Dieses Mitglied ist nicht stummgeschaltet."
+    "member_not_muted": "Dieses Mitglied ist nicht stummgeschaltet.",
+    "plan_change_unavailable": "Du kannst den Plan nicht wechseln, solange ein Abonnement läuft. Kündige es unter Käufe und führe dann das Upgrade durch."
   }
 }

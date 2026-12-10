@@ -104,5 +104,6 @@
     "loadFailed": "Unable to load Razorpay.",
     "misconfigured": "Razorpay checkout is not configured correctly.",
     "unavailable": "Razorpay is unavailable."
-  }
+  },
+  "upgradeNotice": "You're already a member. Pick the plan to upgrade to: your current plan stays until the payment goes through."
 }

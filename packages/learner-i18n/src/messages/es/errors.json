@@ -36,6 +36,7 @@
     "cannot_moderate_moderator": "Aquí no se puede moderar a otros moderadores.",
     "cannot_moderate_self": "No puedes moderarte a ti mismo.",
     "member_not_banned": "Este miembro no está expulsado ni suspendido.",
-    "member_not_muted": "Este miembro no está silenciado."
+    "member_not_muted": "Este miembro no está silenciado.",
+    "plan_change_unavailable": "No puedes cambiar de plan mientras tengas una suscripción activa. Cancélala en Compras y después mejora tu plan."
   }
 }

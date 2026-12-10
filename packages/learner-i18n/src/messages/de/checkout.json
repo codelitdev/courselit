@@ -104,5 +104,6 @@
     "loadFailed": "Razorpay konnte nicht geladen werden.",
     "misconfigured": "Der Bezahlvorgang mit Razorpay ist nicht richtig eingerichtet.",
     "unavailable": "Razorpay ist nicht verfügbar."
-  }
+  },
+  "upgradeNotice": "Du bist bereits Mitglied. Wähle den Plan für dein Upgrade: Dein aktueller Plan bleibt bestehen, bis die Zahlung abgeschlossen ist."
 }

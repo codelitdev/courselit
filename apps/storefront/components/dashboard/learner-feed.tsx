@@ -40,6 +40,10 @@ import { assertCommunityContentFits } from "@/lib/community-content";
 import { requestJson } from "@/lib/request-json";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 import { LearnerSpacePost } from "@/components/communities/learner-community";
+import {
+  LearnerLockedSpace,
+  type LockedSpace,
+} from "@/components/communities/learner-locked-space";
 import { LearnerAuthorName } from "@/components/communities/learner-author-name";
 import { LearnerFeedSearch } from "@/components/communities/learner-feed-search";
 import { LearnerProducts } from "@/components/dashboard/learner-products";
@@ -71,6 +75,15 @@ const spaceSchema = z.object({
   productId: z.string().nullable().optional(),
   canPost: z.boolean().optional(),
   followed: z.boolean().optional(),
+});
+
+/** A space the member's plan doesn't open: listed, never its posts (#985). */
+const lockedSpaceSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  communityId: z.string(),
+  upgradePlanIds: z.array(z.string()),
 });
 
 const actorSchema = z.object({
@@ -559,6 +572,7 @@ export function LearnerFeed({
   const { learner } = useLearnerSession(currentPath);
   const mediaAdapters = useLearnerCommunityMediaUploader();
   const [spaces, setSpaces] = useState<LearnerSpace[]>([]);
+  const [lockedSpace, setLockedSpace] = useState<LockedSpace | null>(null);
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [banner, setBanner] = useState("");
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -610,12 +624,22 @@ export function LearnerFeed({
     setLoading(true);
     setError(null);
     setBanner("");
-    void requestJson<{ items: unknown[] }>("/api/v1/learner/spaces")
+    setLockedSpace(null);
+    void requestJson<{ items: unknown[]; locked?: unknown[] }>("/api/v1/learner/spaces")
       .then((body) => {
         const parsed = z.array(spaceSchema).safeParse(body.items);
         if (!parsed.success) throw new Error(t("loadSpacesError"));
         if (!active) return;
         setSpaces(parsed.data);
+        const locked = z.array(lockedSpaceSchema).safeParse(body.locked ?? []);
+        const requestedLocked = locked.success
+          ? locked.data.find((space) => space.id === requestedSpaceId)
+          : undefined;
+        if (requestedLocked) {
+          // Listed for the member to upgrade; its feed is never asked for.
+          setLockedSpace(requestedLocked);
+          return null;
+        }
         if (!requestedSpaceId && learnerHomeView(parsed.data) === "products") {
           // No community to show: home is the learner's courses and downloads.
           setHomeView("products");
@@ -812,6 +836,10 @@ export function LearnerFeed({
         <LearnerProducts />
       </div>
     );
+  }
+
+  if (requestedSpaceId && lockedSpace?.id === requestedSpaceId) {
+    return <LearnerLockedSpace space={lockedSpace} />;
   }
 
   if (embeddedPostDetails && requestedSpaceId && selectedEmbeddedPostId) {

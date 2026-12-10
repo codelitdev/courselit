@@ -57,7 +57,13 @@
     "searchEmptyTitle": "Keine Treffer",
     "searchEmptyBody": "Versuche es mit anderen Wörtern oder durchsuche alle Bereiche.",
     "searchError": "Die Suche ist gerade nicht möglich.",
-    "searchLoadMore": "Weitere Ergebnisse laden"
+    "searchLoadMore": "Weitere Ergebnisse laden",
+    "lockedSpaceBadge": "Gesperrt",
+    "lockedSpaceBody": "Dein Plan enthält diesen Bereich nicht. Mach ein Upgrade, um seine Unterhaltungen zu lesen und mitzureden.",
+    "lockedSpaceUpgrade": "Upgrade auf {plan}",
+    "lockedSpaceNoPlans": "Derzeit wird kein Plan verkauft, der diesen Bereich enthält.",
+    "lockedSpaceLoadingPlans": "Pläne werden geladen…",
+    "lockedSpaceUpgradeFailed": "Das Upgrade konnte nicht gestartet werden. Versuche es erneut."
   },
   "products": {
     "eyebrow": "Produkte",

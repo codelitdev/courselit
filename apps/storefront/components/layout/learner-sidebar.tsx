@@ -5,6 +5,7 @@ import {
   CalendarDays,
   ChevronsUpDown,
   Home,
+  Lock,
   LogOut,
   Package,
   Receipt,
@@ -41,6 +42,7 @@ import {
 } from "@/components/ui/sidebar";
 import { signOutLearner } from "@/lib/learner-sign-in";
 import { requestJson } from "@/lib/request-json";
+import { sidebarCommunitySpaces } from "@/lib/locked-spaces";
 import { spaceIconFor } from "@/lib/space-icons";
 import { LEARNER_ACCESS_CHANGED } from "@/lib/learner-access-events";
 import { useSchoolBrand, useSchoolThemeStyle } from "@/lib/school-theme-context";
@@ -53,6 +55,7 @@ type LearnerSpace = {
   productId: string | null;
   /** The space's icon name (see @courselit/api-contract/space-icons). */
   logo?: string | null;
+  position?: number;
 };
 
 function displayNameFor(user: { email: string; name?: string | null }) {
@@ -91,6 +94,8 @@ export function LearnerSidebar({
     { href: "/dashboard/events", label: t("navEvents"), icon: CalendarDays },
   ];
   const [spaces, setSpaces] = useState<LearnerSpace[]>([]);
+  /** Community spaces the member's plan doesn't open, shown locked (#985). */
+  const [lockedSpaces, setLockedSpaces] = useState<LearnerSpace[]>([]);
   const { title: schoolTitle, subtitle: schoolSubtitle } = useSchoolBrand();
   const displayName = user ? displayNameFor(user) : "";
   const initials = user ? initialsFor(displayName, user.email) : "";
@@ -103,9 +108,13 @@ export function LearnerSidebar({
     if (!user) return;
     let active = true;
     const load = () =>
-      void requestJson<{ items: LearnerSpace[] }>("/api/v1/learner/spaces")
+      void requestJson<{ items: LearnerSpace[]; locked?: LearnerSpace[] }>(
+        "/api/v1/learner/spaces",
+      )
         .then((body) => {
-          if (active) setSpaces(body.items);
+          if (!active) return;
+          setSpaces(body.items);
+          setLockedSpaces(body.locked ?? []);
         })
         .catch(() => {
           // The sidebar should remain usable when the spaces request fails.
@@ -125,7 +134,9 @@ export function LearnerSidebar({
     icon: spaceIconFor(space.logo),
   });
   // Course discussions get their own group, apart from the community's spaces.
-  const spaceNav = spaces.filter((space) => !space.productId).map(toNav);
+  const spaceNav = sidebarCommunitySpaces(spaces, lockedSpaces).map((space) =>
+    space.locked ? { ...toNav(space), icon: Lock } : toNav(space),
+  );
   const courseDiscussionNav = spaces.filter((space) => space.productId).map(toNav);
 
   return (
