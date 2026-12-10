@@ -12,6 +12,26 @@ export type EventStatus = (typeof EVENT_STATUSES)[number];
 export const EVENT_AUDIENCES = ["public", "community", "product"] as const;
 export type EventAudience = (typeof EVENT_AUDIENCES)[number];
 
+/**
+ * The audiences named by a list filter: one audience, or several separated by
+ * commas (`community,public`), without repeats. Null when any part is not an
+ * audience or nothing is named.
+ */
+export function parseEventAudiences(value: string): EventAudience[] | null {
+  const parts = value
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return null;
+  const audiences: EventAudience[] = [];
+  for (const part of parts) {
+    if (!(EVENT_AUDIENCES as readonly string[]).includes(part)) return null;
+    if (!audiences.includes(part as EventAudience))
+      audiences.push(part as EventAudience);
+  }
+  return audiences;
+}
+
 export const EVENT_RSVP_RESPONSES = ["going", "not_going"] as const;
 export type EventRsvpResponse = (typeof EVENT_RSVP_RESPONSES)[number];
 

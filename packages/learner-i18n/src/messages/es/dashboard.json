@@ -80,7 +80,8 @@
     "unsavePost": "Quitar de guardados",
     "savedToast": "Publicación guardada.",
     "unsavedToast": "Quitada de guardados.",
-    "saveError": "No se pudieron actualizar tus publicaciones guardadas."
+    "saveError": "No se pudieron actualizar tus publicaciones guardadas.",
+    "summaryRegion": "Tu progreso y próximos eventos"
   },
   "saved": {
     "title": "Publicaciones guardadas",

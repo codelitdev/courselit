@@ -100,3 +100,15 @@ export function canChangeParticipation(
 ): boolean {
   return challenge.status !== "ended" && !challenge.completedAt;
 }
+
+/**
+ * What the one-line progress summary on small screens shows: this week's
+ * points and rank. Null when there is nothing to show (gamification off or
+ * not loaded).
+ */
+export function gamificationSummaryLine(
+  summary: Pick<LearnerGamification, "enabled" | "points" | "weekRank"> | null,
+): { points: number; rank: number | null } | null {
+  if (!summary?.enabled) return null;
+  return { points: summary.points.week, rank: summary.weekRank };
+}

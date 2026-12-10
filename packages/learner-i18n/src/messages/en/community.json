@@ -468,6 +468,9 @@
     "joined": "Joined",
     "joinedToast": "You joined the challenge.",
     "leftToast": "You left the challenge.",
-    "joinError": "Unable to change your place in the challenge."
+    "joinError": "Unable to change your place in the challenge.",
+    "summaryLine": "{points} · #{rank} this week",
+    "summaryLabel": "{points, plural, one {# point} other {# points}} this week, rank {rank}. See the leaderboard",
+    "summaryLabelNoRank": "{points, plural, one {# point} other {# points}} this week. See the leaderboard"
   }
 }

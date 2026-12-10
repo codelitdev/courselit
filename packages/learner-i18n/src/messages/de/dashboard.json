@@ -80,7 +80,8 @@
     "unsavePost": "Aus Gespeichert entfernen",
     "savedToast": "Beitrag gespeichert.",
     "unsavedToast": "Aus Gespeichert entfernt.",
-    "saveError": "Deine gespeicherten Beiträge konnten nicht aktualisiert werden."
+    "saveError": "Deine gespeicherten Beiträge konnten nicht aktualisiert werden.",
+    "summaryRegion": "Dein Fortschritt und anstehende Events"
   },
   "saved": {
     "title": "Gespeicherte Beiträge",

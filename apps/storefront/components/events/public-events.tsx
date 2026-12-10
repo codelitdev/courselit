@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import {
   EventBadges,
@@ -23,6 +24,7 @@ import {
 } from "@/components/themed-page-builder";
 import { useSignedInVisitor } from "@/components/use-header-account";
 import { eventHref, type LearnerEvent } from "@/lib/events";
+import { requestJson } from "@/lib/request-json";
 
 /** The school site's events page: upcoming public events, then past ones. */
 export function PublicEvents({
@@ -60,11 +62,34 @@ export function PublicEvents({
   );
 }
 
-/** A public event's page. Answering needs a signed-in learner, on the dashboard. */
-export function PublicEventDetail({ event }: { event: LearnerEvent }) {
+/**
+ * A public event's page. Answering needs a signed-in learner, on the
+ * dashboard. The page is rendered for a visitor, so the join link and the
+ * recording (given to signed-in people only) are loaded again in the browser
+ * once the visitor turns out to be signed in.
+ */
+export function PublicEventDetail({ event: initialEvent }: { event: LearnerEvent }) {
   const t = useTranslations("events");
   const schoolId = useSchoolId();
   const signedIn = useSignedInVisitor();
+  const [event, setEvent] = useState(initialEvent);
+  useEffect(() => setEvent(initialEvent), [initialEvent]);
+  useEffect(() => {
+    if (!signedIn) return;
+    let active = true;
+    void requestJson<LearnerEvent>(
+      publicApiPath(schoolId, `/events/${encodeURIComponent(initialEvent.id)}`),
+    )
+      .then((fresh) => {
+        if (active) setEvent(fresh);
+      })
+      .catch(() => {
+        // The visitor's view stays; it still says how to get the link.
+      });
+    return () => {
+      active = false;
+    };
+  }, [signedIn, schoolId, initialEvent.id]);
   const dashboardHref = eventHref(event, "dashboard");
   const now = useNow();
   const open = event.status === "published" && (!now || now < new Date(event.endsAt));
@@ -83,17 +108,20 @@ export function PublicEventDetail({ event }: { event: LearnerEvent }) {
           <EventJoinPanel event={event} />
           {open ? (
             <>
-              <LearnerButton asChild variant="outline" className="w-fit">
-                <Link
-                  href={
-                    signedIn
-                      ? dashboardHref
-                      : `/login?next=${encodeURIComponent(dashboardHref)}`
-                  }
-                >
-                  {signedIn ? t("rsvpQuestion") : t("signInToRsvp")}
-                </Link>
-              </LearnerButton>
+              {/* The join prompt already asks a visitor to sign in. */}
+              {signedIn || !event.signInToJoin ? (
+                <LearnerButton asChild variant="outline" className="w-fit">
+                  <Link
+                    href={
+                      signedIn
+                        ? dashboardHref
+                        : `/login?next=${encodeURIComponent(dashboardHref)}`
+                    }
+                  >
+                    {signedIn ? t("rsvpQuestion") : t("signInToRsvp")}
+                  </Link>
+                </LearnerButton>
+              ) : null}
               <EventCalendarActions
                 event={event}
                 calendarPath={publicApiPath(

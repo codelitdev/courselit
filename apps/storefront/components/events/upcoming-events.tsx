@@ -1,10 +1,12 @@
 "use client";
 
+import type { EventAudience } from "@courselit/api-contract/events";
 import { CalendarDays } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import { EventRsvpLabel, EventTimes } from "@/components/events/event-parts";
+import { UpcomingEventChip } from "@/components/events/upcoming-event-chip";
 import {
   LearnerBadge,
   LearnerCard,
@@ -13,7 +15,7 @@ import {
   LearnerLink,
   LearnerText1,
 } from "@/components/themed-page-builder";
-import { eventHref, type LearnerEvent } from "@/lib/events";
+import { eventAudienceFilter, eventHref, type LearnerEvent } from "@/lib/events";
 import { requestJson } from "@/lib/request-json";
 
 /**
@@ -24,19 +26,24 @@ export function UpcomingEvents({
   productId,
   audience,
   limit = 3,
+  variant = "card",
 }: {
   productId?: string;
-  audience?: "community" | "product" | "public";
+  /** One audience, or several: `["community", "public"]` for a community member. */
+  audience?: EventAudience | readonly EventAudience[];
   limit?: number;
+  /** `chip`: one line naming the next event, for small screens. */
+  variant?: "card" | "chip";
 }) {
   const t = useTranslations("events");
   const [events, setEvents] = useState<LearnerEvent[]>([]);
+  const audienceFilter = eventAudienceFilter(audience);
 
   useEffect(() => {
     let active = true;
     const query = new URLSearchParams({ when: "upcoming", limit: String(limit) });
     if (productId) query.set("productId", productId);
-    if (audience) query.set("audience", audience);
+    if (audienceFilter) query.set("audience", audienceFilter);
     void requestJson<{ items: LearnerEvent[] }>(`/api/v1/learner/events?${query.toString()}`)
       .then((body) => {
         if (active) setEvents(body.items);
@@ -47,8 +54,9 @@ export function UpcomingEvents({
     return () => {
       active = false;
     };
-  }, [productId, audience, limit]);
+  }, [productId, audienceFilter, limit]);
 
+  if (variant === "chip") return <UpcomingEventChip events={events} />;
   if (events.length === 0) return null;
   return (
     <LearnerCard>

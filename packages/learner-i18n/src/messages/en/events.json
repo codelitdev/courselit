@@ -36,9 +36,15 @@
   "back": "All events",
   "notFound": "This event isn't available.",
   "signInToRsvp": "Sign in to RSVP",
+  "signInToJoin": "Sign in to join",
+  "signInToJoinHint": "Sign in to get the join link and RSVP.",
+  "signInToWatch": "Sign in to watch the recording",
   "upcomingHeading": "Upcoming events",
   "viewAll": "See all events",
   "publicSubtitle": "Upcoming live sessions. Times are in your time zone.",
   "publicEmpty": "No upcoming events right now.",
-  "pastHeading": "Past events"
+  "pastHeading": "Past events",
+  "summaryToday": "Today, {time}",
+  "summaryTomorrow": "Tomorrow, {time}",
+  "summaryLabel": "Next event: {title}, {when}"
 }

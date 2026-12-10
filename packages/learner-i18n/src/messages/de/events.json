@@ -36,9 +36,15 @@
   "back": "Alle Veranstaltungen",
   "notFound": "Diese Veranstaltung ist nicht verfügbar.",
   "signInToRsvp": "Melde dich an, um zuzusagen",
+  "signInToJoin": "Anmelden und teilnehmen",
+  "signInToJoinHint": "Melde dich an, um den Teilnahmelink zu erhalten und zuzusagen.",
+  "signInToWatch": "Anmelden und Aufzeichnung ansehen",
   "upcomingHeading": "Anstehende Veranstaltungen",
   "viewAll": "Alle Veranstaltungen ansehen",
   "publicSubtitle": "Anstehende Live-Sessions. Die Zeiten sind in deiner Zeitzone.",
   "publicEmpty": "Zurzeit gibt es keine anstehenden Veranstaltungen.",
-  "pastHeading": "Vergangene Veranstaltungen"
+  "pastHeading": "Vergangene Veranstaltungen",
+  "summaryToday": "Heute, {time}",
+  "summaryTomorrow": "Morgen, {time}",
+  "summaryLabel": "Nächstes Event: {title}, {when}"
 }

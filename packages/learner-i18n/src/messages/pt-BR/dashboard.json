@@ -80,7 +80,8 @@
     "unsavePost": "Remover dos salvos",
     "savedToast": "Publicação salva.",
     "unsavedToast": "Removida dos salvos.",
-    "saveError": "Não foi possível atualizar suas publicações salvas."
+    "saveError": "Não foi possível atualizar suas publicações salvas.",
+    "summaryRegion": "Seu progresso e próximos eventos"
   },
   "saved": {
     "title": "Publicações salvas",

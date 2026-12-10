@@ -1,10 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import {
+  eventAudienceFilter,
   eventHref,
   eventJoinState,
+  eventSignInHref,
   eventTimeRange,
   groupEventsByDay,
   icsDownloadName,
+  nextSummaryEvent,
+  relativeEventDay,
   showsEventTimeZone,
 } from "./events";
 
@@ -49,6 +53,7 @@ describe("eventJoinState", () => {
     joinUrl: null,
     joinOpensAt: "2026-03-10T14:45:00.000Z",
     endsAt: END,
+    signInToJoin: false,
   };
 
   test("waits for the window before the start", () => {
@@ -66,6 +71,19 @@ describe("eventJoinState", () => {
 
   test("has no link to show inside the window without one", () => {
     expect(eventJoinState(event, new Date("2026-03-10T15:10:00.000Z"))).toBe("noLink");
+  });
+
+  test("asks a visitor to sign in for the link, before and inside the window", () => {
+    const visitor = { ...event, signInToJoin: true };
+    expect(eventJoinState(visitor, new Date("2026-03-10T14:00:00.000Z"))).toBe("signIn");
+    expect(eventJoinState(visitor, new Date("2026-03-10T15:10:00.000Z"))).toBe("signIn");
+    expect(eventJoinState(visitor, new Date(END))).toBe("ended");
+    expect(
+      eventJoinState(
+        { ...visitor, status: "cancelled" },
+        new Date("2026-03-10T15:10:00.000Z"),
+      ),
+    ).toBe("cancelled");
   });
 
   test("is over at the end, and cancelled whenever it is cancelled", () => {
@@ -119,5 +137,62 @@ describe("eventHref", () => {
     expect(eventHref({ id: "evt_2", audience: "product" }, "public")).toBe(
       "/dashboard/events/evt_2",
     );
+  });
+});
+
+describe("eventSignInHref", () => {
+  test("signs in and comes back to the event's public page", () => {
+    expect(eventSignInHref({ id: "evt_1" })).toBe("/login?next=%2Fevents%2Fevt_1");
+    expect(eventSignInHref({ id: "a/b" })).toBe("/login?next=%2Fevents%2Fa%252Fb");
+  });
+});
+
+describe("eventAudienceFilter", () => {
+  test("names one audience or several, comma-separated", () => {
+    expect(eventAudienceFilter(undefined)).toBeUndefined();
+    expect(eventAudienceFilter("community")).toBe("community");
+    expect(eventAudienceFilter(["community", "public"])).toBe("community,public");
+    expect(eventAudienceFilter(["public", "public"])).toBe("public");
+    expect(eventAudienceFilter([])).toBeUndefined();
+  });
+});
+
+describe("nextSummaryEvent", () => {
+  test("skips cancelled events", () => {
+    const events = [
+      { id: "a", status: "cancelled" as const },
+      { id: "b", status: "published" as const },
+    ];
+    expect(nextSummaryEvent(events)?.id).toBe("b");
+  });
+
+  test("is null for no events or only cancelled ones", () => {
+    expect(nextSummaryEvent([])).toBeNull();
+    expect(nextSummaryEvent([{ status: "cancelled" as const }])).toBeNull();
+  });
+});
+
+describe("relativeEventDay", () => {
+  const now = new Date("2026-03-10T22:00:00.000Z");
+
+  test("today and tomorrow in the viewer's time zone", () => {
+    expect(relativeEventDay("2026-03-10T23:30:00.000Z", now, "UTC")).toBe("today");
+    expect(relativeEventDay("2026-03-11T08:00:00.000Z", now, "UTC")).toBe("tomorrow");
+    expect(relativeEventDay("2026-03-12T08:00:00.000Z", now, "UTC")).toBe("later");
+  });
+
+  test("uses the time zone's calendar day, not UTC's", () => {
+    // 22:00 UTC is already 11 March in Kolkata (03:30), so 11 March is today.
+    expect(relativeEventDay("2026-03-11T08:00:00.000Z", now, "Asia/Kolkata")).toBe(
+      "today",
+    );
+    expect(relativeEventDay("2026-03-12T08:00:00.000Z", now, "Asia/Kolkata")).toBe(
+      "tomorrow",
+    );
+  });
+
+  test("tomorrow across the end of a month", () => {
+    const lastDay = new Date("2026-03-31T10:00:00.000Z");
+    expect(relativeEventDay("2026-04-01T10:00:00.000Z", lastDay, "UTC")).toBe("tomorrow");
   });
 });

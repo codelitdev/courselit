@@ -18,7 +18,10 @@ import { useFormatter, useTranslations } from "use-intl";
 import { z } from "zod";
 import { useLearnerSession } from "@/components/communities/learner-community";
 import { LearnerCommunityMembershipBar } from "@/components/communities/learner-community-membership";
-import { LearnerGamificationHome } from "@/components/communities/learner-gamification";
+import {
+  LearnerGamificationChip,
+  LearnerGamificationHome,
+} from "@/components/communities/learner-gamification";
 import { withGif } from "@/components/communities/learner-gif-picker";
 import { LearnerPostAttachments } from "@/components/communities/learner-post-attachments";
 import {
@@ -89,6 +92,10 @@ import {
   type MentionedMember,
 } from "@/lib/community-mentions";
 import { savePostRequest, withSavedFlag } from "@/lib/saved-posts";
+import { LARGE_SCREEN_QUERY, useMediaQuery } from "@/lib/use-media-query";
+
+/** Community members can attend public events too, so the feed lists both. */
+const FEED_EVENT_AUDIENCES = ["community", "public"] as const;
 
 const FEED_PAGE_SIZE = 20;
 const MAX_POST_ATTACHMENTS = 10;
@@ -764,6 +771,8 @@ export function LearnerFeed({
   const [homeView, setHomeView] = useState<"feed" | "products">("feed");
   /** While a search is typed, its results replace the feed. */
   const [searching, setSearching] = useState(false);
+  // Null until mounted: neither the side column nor the summary renders on the server.
+  const largeScreen = useMediaQuery(LARGE_SCREEN_QUERY);
   const [order, setOrder] = useState<LearnerFeedOrder>(DEFAULT_LEARNER_FEED_ORDER);
   /**
    * The learner's previous visit to this feed, read on the first load. Later
@@ -1089,8 +1098,8 @@ export function LearnerFeed({
     // slot the widgets between the composer and the feed without rendering
     // them twice.
     <div className="mx-auto grid w-full max-w-4xl gap-7 lg:items-start lg:has-[>aside>*]:max-w-7xl lg:has-[>aside>*]:grid-cols-[minmax(0,1fr)_18rem] xl:has-[>aside>*]:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="max-lg:contents lg:grid lg:min-w-0 lg:content-start lg:gap-7">
-        <div className="order-1 space-y-7 empty:hidden">
+      <div className="contents lg:grid lg:min-w-0 lg:content-start lg:gap-7">
+        <div className="order-1 grid gap-7 empty:hidden">
           {requestedSpaceId ? null : (
             <LearnerCommunityMembershipBar
               onWritePost={
@@ -1187,18 +1196,27 @@ export function LearnerFeed({
           )}
         </div>
       </div>
-      {/* Small screens show the widgets on Home only, and not over search results.
-          No base display class here or on the wrappers above: the page-builder
-          stylesheet loads after Tailwind, so its plain `.grid`/`.hidden` would
-          beat `max-lg:`/`empty:` variants. */}
-      <aside
-        className={`order-2 space-y-7 empty:hidden lg:col-start-2 lg:row-start-1 ${
-          requestedSpaceId || searching ? "max-lg:hidden" : ""
-        }`}
-      >
-        <LearnerGamificationHome />
-        <UpcomingEvents audience="community" />
+      {/* Large screens show the full widgets in the side column. Small screens
+          show a one-line summary instead (on Home only, and not over search
+          results), so the feed starts above the fold. Only one of the two is
+          mounted, so the data loads once. */}
+      <aside className="order-2 hidden gap-7 lg:col-start-2 lg:row-start-1 lg:grid lg:empty:hidden">
+        {largeScreen ? (
+          <>
+            <LearnerGamificationHome />
+            <UpcomingEvents audience={FEED_EVENT_AUDIENCES} />
+          </>
+        ) : null}
       </aside>
+      {largeScreen === false && !requestedSpaceId && !searching ? (
+        <nav
+          aria-label={t("summaryRegion")}
+          className="order-2 flex gap-2 empty:hidden lg:hidden"
+        >
+          <LearnerGamificationChip />
+          <UpcomingEvents audience={FEED_EVENT_AUDIENCES} variant="chip" />
+        </nav>
+      ) : null}
 
       <LearnerPostComposerDialog
         open={composeOpen}

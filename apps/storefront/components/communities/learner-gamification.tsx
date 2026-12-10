@@ -33,6 +33,7 @@ import {
   challengeParticipationRequest,
   challengeProgress,
   gamificationPath,
+  gamificationSummaryLine,
   isLeaderboardPeriod,
   LEADERBOARD_HREF,
   type LeaderboardEntry,
@@ -379,6 +380,36 @@ export function LearnerGamificationHome() {
         </LearnerButton>
       </LearnerCardContent>
     </LearnerCard>
+  );
+}
+
+/**
+ * Small screens' one-line version of the progress card: this week's points
+ * and rank, linking to the leaderboard. Nothing shows while gamification is
+ * off or loading.
+ */
+export function LearnerGamificationChip() {
+  const t = useTranslations("community.gamification");
+  const { summary } = useLearnerGamification();
+  const line = gamificationSummaryLine(summary);
+  if (!line) return null;
+  const points = t("points", { points: line.points });
+  return (
+    <LearnerButton asChild variant="outline" size="sm" className="min-w-0 flex-1 justify-start">
+      <Link
+        href={LEADERBOARD_HREF}
+        aria-label={
+          line.rank
+            ? t("summaryLabel", { points: line.points, rank: line.rank })
+            : t("summaryLabelNoRank", { points: line.points })
+        }
+      >
+        <Trophy className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        <span className="truncate">
+          {line.rank ? t("summaryLine", { points, rank: line.rank }) : points}
+        </span>
+      </Link>
+    </LearnerButton>
   );
 }
 

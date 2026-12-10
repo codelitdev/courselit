@@ -9,6 +9,7 @@ import {
   NO_STAFF_REACH,
 } from "./event-access.js";
 import { processEventReminders } from "./event-reminders.js";
+import { toLearnerEventDto } from "./events.js";
 import { collectLearnerData } from "./learner-data-export.js";
 import { eraseLearnerAccount } from "./learner-erasure.js";
 import { upsertLearnerMembership } from "./learner-memberships.js";
@@ -269,6 +270,77 @@ describe("event access rules", () => {
     expect(
       canAttendEvent(vip, facts({ staff: { products: false, community: true } })),
     ).toBe(true);
+  });
+
+  it("gives the join link and recording to signed-in attendees only", () => {
+    const row = {
+      id: "00000000-0000-4000-8000-000000000001",
+      publicId: "evt_open",
+      schoolId: "00000000-0000-4000-8000-000000000002",
+      title: "Monthly QnA",
+      description: "",
+      startsAt: new Date("2026-03-10T15:00:00Z"),
+      endsAt: new Date("2026-03-10T16:00:00Z"),
+      timeZone: "UTC",
+      joinUrl: ZOOM,
+      recordingUrl: "https://youtu.be/rec",
+      status: "published",
+      audience: "public",
+      productId: null,
+      createdBy: "user",
+      publishedAt: null,
+      cancelledAt: null,
+      createdAt: new Date("2026-03-01T00:00:00Z"),
+      updatedAt: new Date("2026-03-01T00:00:00Z"),
+    } as Parameters<typeof toLearnerEventDto>[0];
+    const view = (
+      overrides: Partial<{ canAttend: boolean; signedIn: boolean; now: string }>,
+      eventOverrides: Partial<typeof row> = {},
+    ) =>
+      toLearnerEventDto(
+        { ...row, ...eventOverrides },
+        {
+          product: null,
+          canAttend: overrides.canAttend ?? true,
+          signedIn: overrides.signedIn ?? true,
+          rsvp: null,
+          now: new Date(overrides.now ?? "2026-03-10T15:10:00Z"),
+          siteOrigin: "https://school.example",
+        },
+      );
+
+    expect(view({})).toMatchObject({ joinUrl: ZOOM, signInToJoin: false });
+    expect(view({ signedIn: false })).toMatchObject({
+      joinUrl: null,
+      signInToJoin: true,
+      recordingUrl: null,
+      signInToWatch: false,
+    });
+    // Before the window, a visitor is still told to sign in.
+    expect(view({ signedIn: false, now: "2026-03-01T00:00:00Z" })).toMatchObject({
+      joinUrl: null,
+      signInToJoin: true,
+    });
+    // Nothing to sign in for: no link, no access, or a cancelled event.
+    expect(view({ signedIn: false }, { joinUrl: null }).signInToJoin).toBe(false);
+    expect(view({ signedIn: false, canAttend: false }).signInToJoin).toBe(false);
+    expect(view({ signedIn: false }, { status: "cancelled" }).signInToJoin).toBe(false);
+    // Once over: the recording for signed-in attendees, a prompt for visitors.
+    const after = "2026-03-10T16:00:00Z";
+    expect(view({ now: after })).toMatchObject({
+      joinUrl: null,
+      signInToJoin: false,
+      recordingUrl: "https://youtu.be/rec",
+      signInToWatch: false,
+    });
+    expect(view({ signedIn: false, now: after })).toMatchObject({
+      recordingUrl: null,
+      signInToWatch: true,
+      signInToJoin: false,
+    });
+    expect(
+      view({ signedIn: false, now: after }, { recordingUrl: null }).signInToWatch,
+    ).toBe(false);
   });
 
   it("lets the team manage the audiences their permissions cover", () => {
@@ -559,6 +631,17 @@ describe.serial("scheduled events", () => {
       expect(await ids(vip.cookie, "?audience=community")).toEqual(
         sorted(communityEvent, vipEvent),
       );
+      // The community feed lists community events and the public ones members may attend.
+      expect(await ids(vip.cookie, "?audience=community,public")).toEqual(
+        sorted(publicEvent, communityEvent, vipEvent),
+      );
+      expect(await ids(buyer.cookie, "?audience=community,public")).toEqual([
+        publicEvent,
+      ]);
+      expect(
+        (await asLearner(vip.cookie, "GET", "/v1/learner/events?audience=everyone"))
+          .status,
+      ).toBe(400);
 
       expect(
         (await asLearner(nobody.cookie, "GET", `/v1/learner/events/${productEvent}`))
@@ -663,30 +746,73 @@ describe.serial("scheduled events", () => {
         recordingUrl: "https://youtu.be/rec",
       });
 
-      // The public site gives a public event's link to anyone, in the window only.
+      // The public site gives a public event's link and recording to signed-in
+      // people only, in the window only; visitors are told to sign in.
       const publicId = await create({
         startsAt: "2026-03-20T15:00:00Z",
         endsAt: "2026-03-20T16:00:00Z",
       });
+      await admin("PATCH", `/v1/events/${publicId}`, {
+        recordingUrl: "https://youtu.be/open",
+      });
+      const sitePath = `/v1/public/${world.schoolA.publicId}/events/${publicId}`;
       const visitor = () =>
-        dispatch(runtime, {
-          method: "GET",
-          path: `/v1/public/${world.schoolA.publicId}/events/${publicId}`,
-          headers: {},
-        });
-      expect(((await visitor()).body as Ev).joinUrl).toBeNull();
+        dispatch(runtime, { method: "GET", path: sitePath, headers: {} });
+      const signedInVisitor = async () =>
+        (
+          await asLearner(
+            (
+              await learner("someone@example.com")
+            ).cookie,
+            "GET",
+            sitePath,
+          )
+        ).body;
+      expect((await visitor()).body).toMatchObject({
+        joinUrl: null,
+        signInToJoin: true,
+        recordingUrl: null,
+        signInToWatch: false,
+      });
       clock.set("2026-03-20T15:10:00.000Z");
       expect((await visitor()).body).toMatchObject({
-        joinUrl: ZOOM,
+        joinUrl: null,
+        signInToJoin: true,
         canRsvp: false,
         rsvp: null,
       });
+      expect(JSON.stringify((await visitor()).body)).not.toContain(ZOOM);
+      expect(await signedInVisitor()).toMatchObject({
+        joinUrl: ZOOM,
+        signInToJoin: false,
+      });
+      const list = await dispatch(runtime, {
+        method: "GET",
+        path: `/v1/public/${world.schoolA.publicId}/events`,
+        headers: {},
+      });
+      expect(JSON.stringify(list.body)).not.toContain(ZOOM);
 
-      // A cancelled event never gives the link.
+      clock.set("2026-03-20T16:00:00.000Z");
+      expect((await visitor()).body).toMatchObject({
+        joinUrl: null,
+        signInToJoin: false,
+        recordingUrl: null,
+        signInToWatch: true,
+      });
+      expect(JSON.stringify((await visitor()).body)).not.toContain("youtu.be/open");
+      expect(await signedInVisitor()).toMatchObject({
+        recordingUrl: "https://youtu.be/open",
+        signInToWatch: false,
+      });
+
+      // A cancelled event never gives the link, nor asks to sign in for it.
+      clock.set("2026-03-20T15:10:00.000Z");
       await admin("POST", `/v1/events/${publicId}/cancel`);
       expect((await visitor()).body).toMatchObject({
         status: "cancelled",
         joinUrl: null,
+        signInToJoin: false,
       });
     } finally {
       await runtime.close();

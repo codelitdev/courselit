@@ -4,6 +4,7 @@ import {
   challengeParticipationRequest,
   challengeProgress,
   gamificationPath,
+  gamificationSummaryLine,
   isLeaderboardPeriod,
   type LearnerChallenge,
   leaderboardPath,
@@ -91,5 +92,25 @@ describe("justCompleted", () => {
     const done = { id: "chl_1", completedAt: "2026-03-09T00:00:00Z" };
     expect(justCompleted([done], { ...done })).toBe(false);
     expect(justCompleted([open], { ...open })).toBe(false);
+  });
+});
+
+describe("gamificationSummaryLine", () => {
+  const summary = { enabled: true, points: { week: 12, month: 40, allTime: 90 }, weekRank: 3 };
+
+  it("shows this week's points and rank", () => {
+    expect(gamificationSummaryLine(summary)).toEqual({ points: 12, rank: 3 });
+  });
+
+  it("keeps the points when the member has no rank yet", () => {
+    expect(gamificationSummaryLine({ ...summary, weekRank: null })).toEqual({
+      points: 12,
+      rank: null,
+    });
+  });
+
+  it("is null while gamification is off or not loaded", () => {
+    expect(gamificationSummaryLine({ ...summary, enabled: false })).toBeNull();
+    expect(gamificationSummaryLine(null)).toBeNull();
   });
 });

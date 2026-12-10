@@ -62,6 +62,7 @@ import {
   EVENT_TITLE_MAX_LENGTH,
   EVENT_URL_MAX_LENGTH,
   isValidTimeZone,
+  parseEventAudiences,
 } from "./events.js";
 export * from "./events.js";
 import { canonicalTimeZone } from "./time-zones.js";
@@ -3513,14 +3514,24 @@ export const learnerEventSchema = z.object({
   audience: z.enum(EVENT_AUDIENCES),
   product: z.object({ id: z.string(), title: z.string() }).nullable(),
   /**
-   * Given only to people who may attend, from 15 minutes before the start
-   * until the end; null otherwise (see joinOpensAt).
+   * Given only to signed-in people who may attend, from 15 minutes before the
+   * start until the end; null otherwise (see joinOpensAt and signInToJoin).
    */
   joinUrl: z.string().nullable(),
   /** When the join link appears. */
   joinOpensAt: z.string(),
-  /** Given to people who may attend once the event is over. */
+  /**
+   * True for a visitor who isn't signed in when the event has a join link
+   * they would get once signed in: it is published, not over, and has one.
+   */
+  signInToJoin: z.boolean(),
+  /** Given to signed-in people who may attend once the event is over. */
   recordingUrl: z.string().nullable(),
+  /**
+   * True for a visitor who isn't signed in when the event is over and has a
+   * recording they would get once signed in.
+   */
+  signInToWatch: z.boolean(),
   /** The viewer's answer; null when they haven't answered or aren't signed in. */
   rsvp: z.enum(EVENT_RSVP_RESPONSES).nullable(),
   /** Whether the viewer may answer now: signed in, with access, before the end. */
@@ -3529,7 +3540,26 @@ export const learnerEventSchema = z.object({
 });
 export const learnerEventListQuerySchema = z.object({
   when: z.enum(["upcoming", "past"]).default("upcoming"),
-  audience: z.enum(EVENT_AUDIENCES).optional(),
+  /**
+   * Only events for these audiences: one, or several separated by commas,
+   * e.g. `community,public` for everything a community member may attend.
+   */
+  audience: z
+    .string()
+    .max(100)
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined) return undefined;
+      const audiences = parseEventAudiences(value);
+      if (!audiences) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Use one or more of ${EVENT_AUDIENCES.join(", ")}, separated by commas.`,
+        });
+        return z.NEVER;
+      }
+      return audiences;
+    }),
   productId: z.string().min(1).max(100).optional(),
   cursor: z.string().max(500).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),

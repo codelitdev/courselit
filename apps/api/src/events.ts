@@ -91,7 +91,9 @@ export type LearnerEventDto = {
   product: { id: string; title: string } | null;
   joinUrl: string | null;
   joinOpensAt: string;
+  signInToJoin: boolean;
   recordingUrl: string | null;
+  signInToWatch: boolean;
   rsvp: EventRsvpResponse | null;
   canRsvp: boolean;
   googleCalendarUrl: string;
@@ -758,9 +760,10 @@ export function eventPagePath(event: {
 }
 
 /**
- * An event as one viewer sees it. The join link is only for people who may
- * attend, and only from 15 minutes before the start until the end; the
- * recording only once it is over.
+ * An event as one viewer sees it. The join link is only for signed-in people
+ * who may attend, and only from 15 minutes before the start until the end;
+ * the recording only once it is over. A visitor who isn't signed in never
+ * gets either, even for a public event: they are told to sign in instead.
  */
 export function toLearnerEventDto(
   row: EventRow,
@@ -774,11 +777,14 @@ export function toLearnerEventDto(
   },
 ): LearnerEventDto {
   const published = row.status === "published";
-  const joinOpen =
-    published &&
-    input.canAttend &&
-    isEventJoinWindowOpen(input.now, row.startsAt, row.endsAt);
   const ended = input.now.getTime() >= row.endsAt.getTime();
+  // What the viewer would get with access; only signed-in viewers get it.
+  const mayJoin = published && input.canAttend && !ended && Boolean(row.joinUrl);
+  const mayWatch = published && input.canAttend && ended && Boolean(row.recordingUrl);
+  const joinOpen =
+    mayJoin &&
+    input.signedIn &&
+    isEventJoinWindowOpen(input.now, row.startsAt, row.endsAt);
   return {
     id: row.publicId,
     title: row.title,
@@ -793,7 +799,9 @@ export function toLearnerEventDto(
       : null,
     joinUrl: joinOpen ? row.joinUrl : null,
     joinOpensAt: serializeDate(eventJoinOpensAt(row.startsAt)),
-    recordingUrl: published && input.canAttend && ended ? row.recordingUrl : null,
+    signInToJoin: mayJoin && !input.signedIn,
+    recordingUrl: mayWatch && input.signedIn ? row.recordingUrl : null,
+    signInToWatch: mayWatch && !input.signedIn,
     rsvp: input.signedIn ? input.rsvp : null,
     canRsvp: published && input.signedIn && input.canAttend && !ended,
     googleCalendarUrl: googleCalendarUrl({
@@ -955,7 +963,8 @@ export async function listViewerEvents(
   viewer: EventViewer,
   query: {
     when: "upcoming" | "past";
-    audience?: EventAudience;
+    /** Only events for these audiences. */
+    audience?: readonly EventAudience[];
     productId?: string;
     cursor?: string;
     limit: number;
@@ -984,7 +993,8 @@ export async function listViewerEvents(
       ? eq(schema.events.audience, "public")
       : await attendableCondition(db, viewer.schoolId, facts),
   ];
-  if (query.audience) conditions.push(eq(schema.events.audience, query.audience));
+  if (query.audience?.length)
+    conditions.push(inArray(schema.events.audience, [...query.audience]));
   if (query.productId) {
     const [product] = await db
       .select({ id: schema.products.id })

@@ -80,7 +80,8 @@
     "unsavePost": "Retirer des enregistrements",
     "savedToast": "Publication enregistrée.",
     "unsavedToast": "Retirée des enregistrements.",
-    "saveError": "Impossible de mettre à jour vos publications enregistrées."
+    "saveError": "Impossible de mettre à jour vos publications enregistrées.",
+    "summaryRegion": "Votre progression et les événements à venir"
   },
   "saved": {
     "title": "Publications enregistrées",

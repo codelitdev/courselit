@@ -468,6 +468,9 @@
     "joined": "Participando",
     "joinedToast": "Te uniste al reto.",
     "leftToast": "Saliste del reto.",
-    "joinError": "No se pudo cambiar tu participación en el reto."
+    "joinError": "No se pudo cambiar tu participación en el reto.",
+    "summaryLine": "{points} · n.º {rank} esta semana",
+    "summaryLabel": "{points, plural, one {# punto} other {# puntos}} esta semana, puesto {rank}. Ver la clasificación",
+    "summaryLabelNoRank": "{points, plural, one {# punto} other {# puntos}} esta semana. Ver la clasificación"
   }
 }

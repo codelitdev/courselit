@@ -3,7 +3,16 @@
 import { EVENT_JOIN_WINDOW_MINUTES } from "@courselit/api-contract/events";
 import type { TextEditorContent } from "@frontlit/text-editor";
 import { TextRenderer } from "@frontlit/text-editor/renderer";
-import { CalendarPlus, Check, Download, PlayCircle, Video, X } from "lucide-react";
+import {
+  CalendarPlus,
+  Check,
+  Download,
+  LogIn,
+  PlayCircle,
+  Video,
+  X,
+} from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { useTextEditorLabels } from "@/components/frontlit-labels";
@@ -16,6 +25,7 @@ import {
 } from "@/components/themed-page-builder";
 import {
   eventJoinState,
+  eventSignInHref,
   eventTimeRange,
   icsDownloadName,
   type LearnerEvent,
@@ -217,7 +227,8 @@ export function EventCalendarActions({
 
 /**
  * The Join button while the API gives the link, otherwise why there is
- * none; and the recording once there is one.
+ * none; and the recording once there is one. A visitor who isn't signed in
+ * is asked to sign in where the link or the recording would be.
  */
 export function EventJoinPanel({ event }: { event: LearnerEvent }) {
   const t = useTranslations("events");
@@ -240,6 +251,16 @@ export function EventJoinPanel({ event }: { event: LearnerEvent }) {
             {t("join")}
           </a>
         </LearnerButton>
+      ) : state === "signIn" ? (
+        <div className="grid gap-2">
+          <LearnerText2 className="text-muted-foreground">{t("signInToJoinHint")}</LearnerText2>
+          <LearnerButton asChild className="w-fit">
+            <Link href={eventSignInHref(event)}>
+              <LogIn aria-hidden className="size-4" />
+              {t("signInToJoin")}
+            </Link>
+          </LearnerButton>
+        </div>
       ) : (
         <LearnerText2 className="text-muted-foreground">
           {state === "cancelled"
@@ -257,6 +278,13 @@ export function EventJoinPanel({ event }: { event: LearnerEvent }) {
             <PlayCircle aria-hidden className="size-4" />
             {t("recording")}
           </a>
+        </LearnerButton>
+      ) : event.signInToWatch ? (
+        <LearnerButton asChild variant="outline" className="w-fit">
+          <Link href={eventSignInHref(event)}>
+            <PlayCircle aria-hidden className="size-4" />
+            {t("signInToWatch")}
+          </Link>
         </LearnerButton>
       ) : null}
     </div>

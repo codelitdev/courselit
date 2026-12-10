@@ -4,6 +4,7 @@
  * day. No React, so it is unit-tested.
  */
 import type { learnerEventSchema } from "@courselit/api-contract";
+import type { EventAudience } from "@courselit/api-contract/events";
 import type { z } from "zod";
 
 export type LearnerEvent = z.infer<typeof learnerEventSchema>;
@@ -72,20 +73,32 @@ export function showsEventTimeZone(
 /**
  * What goes where the Join button would be:
  * - `join`: the link is here;
+ * - `signIn`: there is a link, given to signed-in people only;
  * - `cancelled`: the event won't happen;
  * - `ended`: it's over;
  * - `opensLater`: the link appears 15 minutes before the start;
  * - `noLink`: it's on, but there's no link for this viewer (none set, or no access).
  */
-export type EventJoinState = "join" | "cancelled" | "ended" | "opensLater" | "noLink";
+export type EventJoinState =
+  | "join"
+  | "signIn"
+  | "cancelled"
+  | "ended"
+  | "opensLater"
+  | "noLink";
 
 export function eventJoinState(
-  event: Pick<LearnerEvent, "status" | "joinUrl" | "joinOpensAt" | "endsAt">,
+  event: Pick<
+    LearnerEvent,
+    "status" | "joinUrl" | "joinOpensAt" | "endsAt" | "signInToJoin"
+  >,
   now: Date,
 ): EventJoinState {
   if (event.status === "cancelled") return "cancelled";
   if (now.getTime() >= new Date(event.endsAt).getTime()) return "ended";
   if (event.joinUrl) return "join";
+  // A visitor gets the link only once signed in, whenever it opens.
+  if (event.signInToJoin) return "signIn";
   if (now.getTime() < new Date(event.joinOpensAt).getTime()) return "opensLater";
   return "noLink";
 }
@@ -134,6 +147,23 @@ export function icsDownloadName(fileName: string | null | undefined): string {
   return name.toLowerCase().endsWith(".ics") ? name : `${name}.ics`;
 }
 
+/**
+ * The list filter for some audiences: `community,public` for several, as the
+ * learner event list takes it; undefined for none.
+ */
+export function eventAudienceFilter(
+  audience: EventAudience | readonly EventAudience[] | undefined,
+): string | undefined {
+  if (!audience) return undefined;
+  const list = typeof audience === "string" ? [audience] : [...new Set(audience)];
+  return list.length > 0 ? list.join(",") : undefined;
+}
+
+/** The sign-in page, coming back to the event's public page afterwards. */
+export function eventSignInHref(event: Pick<LearnerEvent, "id">): string {
+  return `/login?next=${encodeURIComponent(`/events/${encodeURIComponent(event.id)}`)}`;
+}
+
 /** The learner-site page of an event. */
 export function eventHref(
   event: Pick<LearnerEvent, "id" | "audience">,
@@ -143,4 +173,31 @@ export function eventHref(
   return where === "public" && event.audience === "public"
     ? `/events/${id}`
     : `/dashboard/events/${id}`;
+}
+
+/**
+ * The event a one-line summary names: the first one that is still on, or
+ * null when there is none (an empty list, or only cancelled events).
+ */
+export function nextSummaryEvent<T extends Pick<LearnerEvent, "status">>(
+  events: readonly T[],
+): T | null {
+  return events.find((event) => event.status !== "cancelled") ?? null;
+}
+
+/**
+ * Which day an event starts on, relative to now, in the viewer's time zone:
+ * a short summary says "Today" or "Tomorrow" before falling back to a date.
+ */
+export function relativeEventDay(
+  startsAt: string | Date,
+  now: Date,
+  timeZone?: string,
+): "today" | "tomorrow" | "later" {
+  const start = dayKey(new Date(startsAt), timeZone);
+  if (start === dayKey(now, timeZone)) return "today";
+  // Noon today plus a day stays on tomorrow across daylight-saving shifts.
+  const [year, month, day] = dayKey(now, timeZone).split("-").map(Number);
+  const tomorrow = new Date(Date.UTC(year, month - 1, day + 1, 12));
+  return start === dayKey(tomorrow, "UTC") ? "tomorrow" : "later";
 }

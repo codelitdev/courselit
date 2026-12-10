@@ -9,9 +9,11 @@ import {
   googleCalendarUrl,
   isEventJoinWindowOpen,
   isValidTimeZone,
+  parseEventAudiences,
   utcToZonedWallTime,
   zonedWallTimeToUtc,
 } from "./events.js";
+import { learnerEventListQuerySchema } from "./index.js";
 
 const at = (iso: string) => new Date(iso);
 
@@ -226,5 +228,32 @@ describe("event description text", () => {
   it("keeps plain text and shortens long text", () => {
     expect(eventDescriptionText("  Just text ")).toBe("Just text");
     expect(eventDescriptionText("x".repeat(50), 10)).toBe(`${"x".repeat(9)}…`);
+  });
+});
+
+describe("event audience filters", () => {
+  it("reads one audience or several, comma-separated, without repeats", () => {
+    expect(parseEventAudiences("community")).toEqual(["community"]);
+    expect(parseEventAudiences("community,public")).toEqual(["community", "public"]);
+    expect(parseEventAudiences(" public , community,public ")).toEqual([
+      "public",
+      "community",
+    ]);
+  });
+
+  it("refuses unknown audiences and empty lists", () => {
+    expect(parseEventAudiences("community,everyone")).toBeNull();
+    expect(parseEventAudiences("")).toBeNull();
+    expect(parseEventAudiences(" , ")).toBeNull();
+  });
+
+  it("gives the learner event list the audiences as a list", () => {
+    expect(
+      learnerEventListQuerySchema.parse({ audience: "community,public" }).audience,
+    ).toEqual(["community", "public"]);
+    expect(learnerEventListQuerySchema.parse({}).audience).toBeUndefined();
+    expect(learnerEventListQuerySchema.safeParse({ audience: "nobody" }).success).toBe(
+      false,
+    );
   });
 });

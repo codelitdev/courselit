@@ -80,7 +80,8 @@
     "unsavePost": "Rimuovi dai salvati",
     "savedToast": "Post salvato.",
     "unsavedToast": "Rimosso dai salvati.",
-    "saveError": "Impossibile aggiornare i tuoi post salvati."
+    "saveError": "Impossibile aggiornare i tuoi post salvati.",
+    "summaryRegion": "I tuoi progressi e i prossimi eventi"
   },
   "saved": {
     "title": "Post salvati",

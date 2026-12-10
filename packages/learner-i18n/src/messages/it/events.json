@@ -36,9 +36,15 @@
   "back": "Tutti gli eventi",
   "notFound": "Questo evento non è disponibile.",
   "signInToRsvp": "Accedi per rispondere",
+  "signInToJoin": "Accedi per partecipare",
+  "signInToJoinHint": "Accedi per ricevere il link di partecipazione e rispondere.",
+  "signInToWatch": "Accedi per guardare la registrazione",
   "upcomingHeading": "Eventi in arrivo",
   "viewAll": "Vedi tutti gli eventi",
   "publicSubtitle": "Le prossime sessioni dal vivo. Gli orari sono nel tuo fuso orario.",
   "publicEmpty": "Nessun evento in arrivo al momento.",
-  "pastHeading": "Eventi passati"
+  "pastHeading": "Eventi passati",
+  "summaryToday": "Oggi, {time}",
+  "summaryTomorrow": "Domani, {time}",
+  "summaryLabel": "Prossimo evento: {title}, {when}"
 }
