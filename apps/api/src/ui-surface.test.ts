@@ -196,7 +196,7 @@ describe("admin and learner surfaces", () => {
     expect(codeInjectionSettings).toContain('"/api/v1/school/code-injection"');
     expect(settings).toContain('"branding",');
     expect(settings).toContain(
-      '"payment", "team", "notifications", "login-providers", "api-keys", "ai-assistants", "storage", "audit-log"] as const',
+      '"payment", "time-zone", "team", "notifications", "login-providers", "api-keys", "ai-assistants", "storage", "audit-log"] as const',
     );
     expect(settings).toContain('value="notifications"');
     expect(settings).toContain('"audit-log"] as const');
