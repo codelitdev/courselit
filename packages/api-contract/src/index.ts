@@ -729,13 +729,28 @@ export const applyCheckoutCouponBodySchema = z.object({
   code: couponCodeInputSchema,
 });
 
+/**
+ * A checkout attempt's state. `trial_started`: a free trial began; final like
+ * `paid`, but nothing was charged yet. The first payment after the trial moves
+ * it to `paid`.
+ */
+export const checkoutAttemptStatusSchema = z.enum([
+  "pending",
+  "paid",
+  "trial_started",
+  "failed",
+  "cancelled",
+  "refunded",
+  "disputed",
+]);
+
 export const communityCheckoutSchema = z.object({
   id: z.string(),
   schoolId: z.string(),
   communityId: z.string(),
   planId: z.string(),
   provider: z.enum(["free", "stripe", "razorpay"]),
-  status: z.enum(["pending", "paid", "failed", "cancelled", "refunded", "disputed"]),
+  status: checkoutAttemptStatusSchema,
   currency: z.string(),
   /** The first payment, after any discount code. */
   amountMinor: z.number().int().nonnegative(),
@@ -770,7 +785,7 @@ export const storefrontCheckoutSchema = z.object({
   productId: z.string(),
   planId: z.string(),
   provider: z.enum(["free", "stripe", "razorpay"]),
-  status: z.enum(["pending", "paid", "failed", "cancelled", "refunded", "disputed"]),
+  status: checkoutAttemptStatusSchema,
   currency: z.string(),
   /** The first payment, after any discount code. */
   amountMinor: z.number().int().nonnegative(),
@@ -878,9 +893,7 @@ export const storefrontCheckoutSessionSchema = z.object({
   installmentCount: z.number().int().nullable(),
   status: z.enum(["open", "completed", "expired"]),
   checkoutId: z.string().nullable(),
-  checkoutStatus: z
-    .enum(["pending", "paid", "failed", "cancelled", "refunded", "disputed"])
-    .nullable(),
+  checkoutStatus: checkoutAttemptStatusSchema.nullable(),
   expiresAt: z.string(),
   /**
    * The extra product offered at this checkout. Null when the plan has no

@@ -645,6 +645,8 @@ export async function createPlan(
         status: "active" as const,
         isDefault: defaults.length === 0,
         createdBy: ctx.principalId,
+        trialDays: null,
+        trialRequiresPaymentMethod: true,
         createdAt: now,
         updatedAt: now,
       };

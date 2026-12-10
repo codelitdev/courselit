@@ -67,13 +67,7 @@ import { sourceTypeForKind } from "./storefront.js";
 import type { AppDb } from "./types.js";
 import { reportError } from "./telemetry.js";
 
-type CheckoutStatus =
-  | "pending"
-  | "paid"
-  | "failed"
-  | "cancelled"
-  | "refunded"
-  | "disputed";
+type CheckoutStatus = schema.CheckoutAttemptStatus;
 
 export type StorefrontCheckoutDto = {
   id: string;
@@ -1298,6 +1292,8 @@ export async function startLearnerCheckout(
     currency: selected.school.currency.toUpperCase(),
     amountMinor: pricing.amountMinor,
     ...checkoutDiscountValues(pricing),
+    trialDays: null,
+    trialEndsAt: null,
     createdAt: now,
     updatedAt: now,
     completedAt: null,
@@ -1646,7 +1642,7 @@ async function findEventCheckout(
   return rows[0] ?? null;
 }
 
-async function revokeStorefrontAccess(
+export async function revokeStorefrontAccess(
   tx: AppDb,
   attempt: CheckoutRow,
   clock: Clock,
@@ -1928,6 +1924,9 @@ async function processPaymentEvent(
             currentPeriodEnd,
             cancelAt: null,
             cancelAtPeriodEnd: false,
+            trialEndsAt: null,
+            trialConvertedAt: null,
+            trialReminderSentAt: null,
             createdAt: now,
             updatedAt: now,
           };
@@ -2143,6 +2142,9 @@ async function processPaymentEvent(
         currentPeriodEnd: null,
         cancelAt: null,
         cancelAtPeriodEnd: false,
+        trialEndsAt: null,
+        trialConvertedAt: null,
+        trialReminderSentAt: null,
         createdAt: now,
         updatedAt: now,
       };

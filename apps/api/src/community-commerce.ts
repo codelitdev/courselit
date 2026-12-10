@@ -52,13 +52,7 @@ import { amountMinorForPlan } from "./storefront.js";
 import type { AppDb } from "./types.js";
 import { reportError } from "./telemetry.js";
 
-type CommunityCheckoutStatus =
-  | "pending"
-  | "paid"
-  | "failed"
-  | "cancelled"
-  | "refunded"
-  | "disputed";
+type CommunityCheckoutStatus = schema.CheckoutAttemptStatus;
 
 export type CommunityCheckoutDto = {
   id: string;
@@ -786,6 +780,8 @@ export async function startLearnerCommunityCheckout(
     currency: selected.school.currency.toUpperCase(),
     amountMinor: pricing.amountMinor,
     ...checkoutDiscountValues(pricing),
+    trialDays: null,
+    trialEndsAt: null,
     createdAt: now,
     updatedAt: now,
     completedAt: null,
@@ -1166,7 +1162,7 @@ async function revokeIncludedProductAccess(
   }
 }
 
-async function revokeCommunityAccess(
+export async function revokeCommunityAccess(
   tx: AppDb,
   attempt: CommunityCheckoutRow,
   plan: typeof schema.storefrontPlans.$inferSelect,

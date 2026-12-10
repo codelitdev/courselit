@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  index,
   integer,
   numeric,
   pgTable,
@@ -31,6 +32,40 @@ export function checkoutDiscountColumns() {
     discountAmountMinor: integer("discount_amount_minor").notNull().default(0),
     /** How many payments are discounted; null when every payment is. */
     discountedPayments: integer("discounted_payments"),
+  };
+}
+
+/**
+ * `trial_started`: a free trial began. Final like `paid`, but nothing was
+ * charged; the first payment after the trial moves it to `paid`.
+ */
+export type CheckoutAttemptStatus =
+  | "pending"
+  | "paid"
+  | "trial_started"
+  | "failed"
+  | "cancelled"
+  | "refunded"
+  | "disputed";
+
+/** Set when a checkout attempt was started as a free trial. */
+export function checkoutTrialColumns() {
+  return {
+    /** The trial length offered; marks the attempt as a trial checkout. */
+    trialDays: integer("trial_days"),
+    /** The end CourseLit computed at checkout start; the provider's wins. */
+    trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+  };
+}
+
+/** Trial state of a subscription; "trialing" is derived from it. */
+export function subscriptionTrialColumns() {
+  return {
+    trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+    /** The first successful charge after the trial. */
+    trialConvertedAt: timestamp("trial_converted_at", { withTimezone: true }),
+    /** The reminder job's sent marker. */
+    trialReminderSentAt: timestamp("trial_reminder_sent_at", { withTimezone: true }),
   };
 }
 
@@ -81,6 +116,11 @@ export const storefrontPlans = pgTable(
     amountMinor: integer("amount_minor").notNull(),
     billingInterval: text("billing_interval").$type<"month" | "year" | null>(),
     installmentCount: integer("installment_count"),
+    /** A free trial before the first charge; subscription plans only. */
+    trialDays: integer("trial_days"),
+    trialRequiresPaymentMethod: boolean("trial_requires_payment_method")
+      .notNull()
+      .default(true),
     status: text("status").$type<"active" | "archived">().notNull().default("active"),
     isDefault: boolean("is_default").notNull().default(false),
     createdBy: text("created_by")
@@ -139,6 +179,10 @@ export const storefrontPlans = pgTable(
       "storefront_plans_status_check",
       sql`${table.status} IN ('active', 'archived')`,
     ),
+    trialDaysCheck: check(
+      "storefront_plans_trial_days_check",
+      sql`${table.trialDays} IS NULL OR (${table.trialDays} BETWEEN 1 AND 90 AND ${table.kind} = 'subscription')`,
+    ),
     shapeCheck: check(
       "storefront_plans_shape_check",
       sql`(
@@ -178,12 +222,13 @@ export const storefrontCheckoutAttempts = pgTable(
     providerCheckoutId: text("provider_checkout_id"),
     providerCheckoutUrl: text("provider_checkout_url"),
     status: text("status")
-      .$type<"pending" | "paid" | "failed" | "cancelled" | "refunded" | "disputed">()
+      .$type<CheckoutAttemptStatus>()
       .notNull()
       .default("pending"),
     currency: text("currency").notNull(),
     amountMinor: integer("amount_minor").notNull(),
     ...checkoutDiscountColumns(),
+    ...checkoutTrialColumns(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
@@ -338,6 +383,7 @@ export const storefrontSubscriptions = pgTable(
     cancelAt: timestamp("cancel_at", { withTimezone: true }),
     /** Renewal stopped; access continues until the paid period ends. */
     cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    ...subscriptionTrialColumns(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -345,6 +391,9 @@ export const storefrontSubscriptions = pgTable(
     providerSubscription: uniqueIndex(
       "storefront_subscriptions_provider_subscription_uidx",
     ).on(table.providerSubscriptionId),
+    unconvertedTrial: index("storefront_subscriptions_unconverted_trial_idx")
+      .on(table.trialEndsAt)
+      .where(sql`${table.trialEndsAt} IS NOT NULL AND ${table.trialConvertedAt} IS NULL`),
   }),
 );
 
