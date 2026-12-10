@@ -14,6 +14,8 @@ import { MediaUploadDialog, type SelectedMedia } from "@frontlit/media-uploader"
 import { type TextEditorContent, TextRenderer } from "@frontlit/text-editor";
 import {
   Bell,
+  Bookmark,
+  BookmarkCheck,
   EllipsisVertical,
   Flag,
   MessageSquare,
@@ -73,6 +75,7 @@ import {
   LearnerCardContent as PageCardContent,
 } from "@/components/themed-page-builder";
 import { toast } from "@/components/themed-sonner";
+import { savePostRequest } from "@/lib/saved-posts";
 import {
   type LearnerCommunityMedia,
   useLearnerCommunityMediaUploader,
@@ -150,7 +153,8 @@ function CreatedDate({ value }: { value: string }) {
 }
 
 type Community = z.infer<typeof communitySchema>;
-type CommunityPost = z.infer<typeof communityPostSchema>;
+/** `saved` is set on posts in the spaces the learner can open. */
+type CommunityPost = z.infer<typeof communityPostSchema> & { saved?: boolean };
 type CommunityComment = z.infer<typeof communityCommentSchema>;
 type CommunityPlan = z.infer<typeof communityPaymentPlanSchema>;
 type CommunityReaction = z.infer<typeof communityReactionSchema>;
@@ -720,6 +724,8 @@ export function LearnerCommunity({
   const [expandedPostId, setExpandedPostId] = useState<string | null>(null);
   const [replyToCommentId, setReplyToCommentId] = useState<string | null>(null);
   const [subscribedPostIds, setSubscribedPostIds] = useState<Set<string>>(new Set());
+  /** Posts the learner saved to read later. */
+  const [savedPostIds, setSavedPostIds] = useState<Set<string>>(new Set());
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [savingCommentEdit, setSavingCommentEdit] = useState(false);
@@ -793,6 +799,7 @@ export function LearnerCommunity({
       setCommentNextCursors({});
       setPosts([initialPost]);
       setSubscribedPostIds(initialPost.subscribed ? new Set([initialPost.id]) : new Set());
+      setSavedPostIds(initialPost.saved ? new Set([initialPost.id]) : new Set());
     } catch (caught) {
       setError(
         errorText(caught, t("errors.loadCommunity")),
@@ -1228,6 +1235,23 @@ export function LearnerCommunity({
       setError(
         errorText(caught, t("errors.updateNotifications")),
       );
+    }
+  }
+
+  async function toggleSaved(postId: string) {
+    const save = !savedPostIds.has(postId);
+    const request = savePostRequest(postId, save);
+    try {
+      await requestJson(request.path, { method: request.method });
+      setSavedPostIds((current) => {
+        const next = new Set(current);
+        if (save) next.add(postId);
+        else next.delete(postId);
+        return next;
+      });
+      toast.success(save ? t("toasts.postSaved") : t("toasts.postUnsaved"));
+    } catch (caught) {
+      setError(errorText(caught, t("errors.savePost")));
     }
   }
 
@@ -1939,6 +1963,20 @@ export function LearnerCommunity({
                         >
                           <Bell className="size-4" />{" "}
                           {subscribedPostIds.has(post.id) ? t("feed.following") : t("feed.follow")}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={savedPostIds.has(post.id) ? "secondary" : "ghost"}
+                          aria-pressed={savedPostIds.has(post.id)}
+                          onClick={() => void toggleSaved(post.id)}
+                        >
+                          {savedPostIds.has(post.id) ? (
+                            <BookmarkCheck className="size-4" aria-hidden="true" />
+                          ) : (
+                            <Bookmark className="size-4" aria-hidden="true" />
+                          )}{" "}
+                          {savedPostIds.has(post.id) ? t("feed.saved") : t("feed.save")}
                         </Button>
                       </div>
                       {expandedPostId === post.id ? (

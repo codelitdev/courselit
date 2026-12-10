@@ -73,7 +73,22 @@
     "periodMonth": "Este mês",
     "periodAll": "Todo o período",
     "newPost": "Novo",
-    "newComments": "{count, plural, one {# comentário novo} other {# comentários novos}}"
+    "newComments": "{count, plural, one {# comentário novo} other {# comentários novos}}",
+    "save": "Salvar",
+    "saved": "Salvo",
+    "savePost": "Salvar a publicação para ler depois",
+    "unsavePost": "Remover dos salvos",
+    "savedToast": "Publicação salva.",
+    "unsavedToast": "Removida dos salvos.",
+    "saveError": "Não foi possível atualizar suas publicações salvas."
+  },
+  "saved": {
+    "title": "Publicações salvas",
+    "subtitle": "Publicações que você salvou para ler depois. Só você vê esta lista.",
+    "loading": "Carregando publicações salvas…",
+    "loadError": "Não foi possível carregar suas publicações salvas.",
+    "emptyTitle": "Nenhuma publicação salva ainda",
+    "emptyBody": "Salve uma publicação do feed e ela vai esperar por você aqui."
   },
   "products": {
     "eyebrow": "Produtos",

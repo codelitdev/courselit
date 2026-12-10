@@ -73,7 +73,22 @@
     "periodMonth": "This month",
     "periodAll": "All time",
     "newPost": "New",
-    "newComments": "{count, plural, one {# new comment} other {# new comments}}"
+    "newComments": "{count, plural, one {# new comment} other {# new comments}}",
+    "save": "Save",
+    "saved": "Saved",
+    "savePost": "Save post to read later",
+    "unsavePost": "Remove from saved",
+    "savedToast": "Post saved.",
+    "unsavedToast": "Removed from saved.",
+    "saveError": "Unable to update your saved posts."
+  },
+  "saved": {
+    "title": "Saved posts",
+    "subtitle": "Posts you saved to read later. Only you can see this list.",
+    "loading": "Loading saved posts…",
+    "loadError": "Unable to load your saved posts.",
+    "emptyTitle": "No saved posts yet",
+    "emptyBody": "Save a post from the feed and it will wait for you here."
   },
   "products": {
     "eyebrow": "Products",

@@ -73,7 +73,22 @@
     "periodMonth": "Diesen Monat",
     "periodAll": "Gesamter Zeitraum",
     "newPost": "Neu",
-    "newComments": "{count, plural, one {# neuer Kommentar} other {# neue Kommentare}}"
+    "newComments": "{count, plural, one {# neuer Kommentar} other {# neue Kommentare}}",
+    "save": "Speichern",
+    "saved": "Gespeichert",
+    "savePost": "Beitrag zum späteren Lesen speichern",
+    "unsavePost": "Aus Gespeichert entfernen",
+    "savedToast": "Beitrag gespeichert.",
+    "unsavedToast": "Aus Gespeichert entfernt.",
+    "saveError": "Deine gespeicherten Beiträge konnten nicht aktualisiert werden."
+  },
+  "saved": {
+    "title": "Gespeicherte Beiträge",
+    "subtitle": "Beiträge, die du zum späteren Lesen gespeichert hast. Nur du siehst diese Liste.",
+    "loading": "Gespeicherte Beiträge werden geladen…",
+    "loadError": "Deine gespeicherten Beiträge konnten nicht geladen werden.",
+    "emptyTitle": "Noch keine gespeicherten Beiträge",
+    "emptyBody": "Speichere einen Beitrag aus dem Feed, und er wartet hier auf dich."
   },
   "products": {
     "eyebrow": "Produkte",

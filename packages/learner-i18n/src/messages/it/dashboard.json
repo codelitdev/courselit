@@ -73,7 +73,22 @@
     "periodMonth": "Questo mese",
     "periodAll": "Sempre",
     "newPost": "Nuovo",
-    "newComments": "{count, plural, one {# nuovo commento} other {# nuovi commenti}}"
+    "newComments": "{count, plural, one {# nuovo commento} other {# nuovi commenti}}",
+    "save": "Salva",
+    "saved": "Salvato",
+    "savePost": "Salva il post per leggerlo più tardi",
+    "unsavePost": "Rimuovi dai salvati",
+    "savedToast": "Post salvato.",
+    "unsavedToast": "Rimosso dai salvati.",
+    "saveError": "Impossibile aggiornare i tuoi post salvati."
+  },
+  "saved": {
+    "title": "Post salvati",
+    "subtitle": "I post che hai salvato per leggerli più tardi. Solo tu vedi questo elenco.",
+    "loading": "Caricamento dei post salvati…",
+    "loadError": "Impossibile caricare i tuoi post salvati.",
+    "emptyTitle": "Ancora nessun post salvato",
+    "emptyBody": "Salva un post dal feed e ti aspetterà qui."
   },
   "products": {
     "eyebrow": "Prodotti",

@@ -42,7 +42,8 @@
     "updateComment": "Unable to update this comment.",
     "pinPost": "Unable to pin this post.",
     "lockComments": "Unable to change comments on this post.",
-    "loadSpaces": "Unable to load your spaces."
+    "loadSpaces": "Unable to load your spaces.",
+    "savePost": "Unable to update your saved posts."
   },
   "toasts": {
     "membershipRequested": "Your community membership request was submitted.",
@@ -51,7 +52,9 @@
     "reported": "Thanks. The content was sent for review.",
     "postDeleted": "Post deleted.",
     "postUpdated": "Post updated.",
-    "postMoved": "Post moved to {space}."
+    "postMoved": "Post moved to {space}.",
+    "postSaved": "Post saved.",
+    "postUnsaved": "Removed from saved."
   },
   "join": {
     "title": "Join this community",
@@ -122,6 +125,8 @@
     "addGif": "Add GIF",
     "following": "Following",
     "follow": "Follow",
+    "save": "Save",
+    "saved": "Saved",
     "deleted": "Deleted",
     "saving": "Saving…",
     "loadMoreComments": "Load more comments",

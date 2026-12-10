@@ -17,7 +17,8 @@ export function LearnerDashboardLayout({ children }: { children: React.ReactNode
       pathname.startsWith("/dashboard/products") ||
       pathname === "/dashboard/members" ||
       pathname.startsWith("/dashboard/members/") ||
-      pathname.startsWith("/dashboard/events"));
+      pathname.startsWith("/dashboard/events") ||
+      pathname === "/dashboard/saved");
   if (!isDashboardContent) return <>{children}</>;
 
   return (
@@ -25,6 +26,7 @@ export function LearnerDashboardLayout({ children }: { children: React.ReactNode
       isProducts={pathname.startsWith("/dashboard/products")}
       isMembers={pathname.startsWith("/dashboard/members")}
       isEvents={pathname.startsWith("/dashboard/events")}
+      isSaved={pathname === "/dashboard/saved"}
       isHome={pathname === "/dashboard"}
       nextPath={pathname}
     >
@@ -37,6 +39,7 @@ function LearnerDashboardContent({
   isProducts,
   isMembers,
   isEvents,
+  isSaved,
   isHome,
   nextPath,
   children,
@@ -45,6 +48,8 @@ function LearnerDashboardContent({
   /** The community's member directory, or a member's profile in it. */
   isMembers: boolean;
   isEvents: boolean;
+  /** The posts the learner saved to read later. */
+  isSaved: boolean;
   /** Home is the feed, or the learner's products when they have no community. */
   isHome: boolean;
   nextPath: string;
@@ -65,6 +70,8 @@ function LearnerDashboardContent({
             ? tLayout("navMembers")
           : isEvents
             ? t("layout.events")
+          : isSaved
+            ? tLayout("navSaved")
             : isHome
             ? tLayout("navHome")
             : t("layout.feed")

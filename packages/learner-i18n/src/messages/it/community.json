@@ -42,7 +42,8 @@
     "updateComment": "Impossibile aggiornare questo commento.",
     "pinPost": "Impossibile fissare questo post.",
     "lockComments": "Impossibile modificare i commenti di questo post.",
-    "loadSpaces": "Impossibile caricare i tuoi spazi."
+    "loadSpaces": "Impossibile caricare i tuoi spazi.",
+    "savePost": "Impossibile aggiornare i tuoi post salvati."
   },
   "toasts": {
     "membershipRequested": "La tua richiesta di iscrizione alla community è stata inviata.",
@@ -51,7 +52,9 @@
     "reported": "Grazie. Il contenuto è stato inviato per la revisione.",
     "postDeleted": "Post eliminato.",
     "postUpdated": "Post aggiornato.",
-    "postMoved": "Post spostato in {space}."
+    "postMoved": "Post spostato in {space}.",
+    "postSaved": "Post salvato.",
+    "postUnsaved": "Rimosso dai salvati."
   },
   "join": {
     "title": "Unisciti a questa community",
@@ -122,6 +125,8 @@
     "addGif": "Aggiungi GIF",
     "following": "Seguito",
     "follow": "Segui",
+    "save": "Salva",
+    "saved": "Salvato",
     "deleted": "Eliminato",
     "saving": "Salvataggio…",
     "loadMoreComments": "Carica altri commenti",

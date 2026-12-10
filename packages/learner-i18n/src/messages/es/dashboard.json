@@ -73,7 +73,22 @@
     "periodMonth": "Este mes",
     "periodAll": "Siempre",
     "newPost": "Nuevo",
-    "newComments": "{count, plural, one {# comentario nuevo} other {# comentarios nuevos}}"
+    "newComments": "{count, plural, one {# comentario nuevo} other {# comentarios nuevos}}",
+    "save": "Guardar",
+    "saved": "Guardado",
+    "savePost": "Guardar la publicación para leerla más tarde",
+    "unsavePost": "Quitar de guardados",
+    "savedToast": "Publicación guardada.",
+    "unsavedToast": "Quitada de guardados.",
+    "saveError": "No se pudieron actualizar tus publicaciones guardadas."
+  },
+  "saved": {
+    "title": "Publicaciones guardadas",
+    "subtitle": "Publicaciones que guardaste para leer más tarde. Solo tú ves esta lista.",
+    "loading": "Cargando publicaciones guardadas…",
+    "loadError": "No se pudieron cargar tus publicaciones guardadas.",
+    "emptyTitle": "Aún no tienes publicaciones guardadas",
+    "emptyBody": "Guarda una publicación del feed y te esperará aquí."
   },
   "products": {
     "eyebrow": "Productos",

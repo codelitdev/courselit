@@ -42,7 +42,8 @@
     "updateComment": "Impossible de modifier ce commentaire.",
     "pinPost": "Impossible d'épingler cette publication.",
     "lockComments": "Impossible de modifier les commentaires de cette publication.",
-    "loadSpaces": "Impossible de charger vos espaces."
+    "loadSpaces": "Impossible de charger vos espaces.",
+    "savePost": "Impossible de mettre à jour vos publications enregistrées."
   },
   "toasts": {
     "membershipRequested": "Votre demande d'adhésion à la communauté a été envoyée.",
@@ -51,7 +52,9 @@
     "reported": "Merci. Le contenu a été envoyé pour examen.",
     "postDeleted": "Publication supprimée.",
     "postUpdated": "Publication mise à jour.",
-    "postMoved": "Publication déplacée vers {space}."
+    "postMoved": "Publication déplacée vers {space}.",
+    "postSaved": "Publication enregistrée.",
+    "postUnsaved": "Retirée des enregistrements."
   },
   "join": {
     "title": "Rejoindre cette communauté",
@@ -122,6 +125,8 @@
     "addGif": "Ajouter un GIF",
     "following": "Suivie",
     "follow": "Suivre",
+    "save": "Enregistrer",
+    "saved": "Enregistré",
     "deleted": "Supprimé",
     "saving": "Enregistrement…",
     "loadMoreComments": "Charger plus de commentaires",

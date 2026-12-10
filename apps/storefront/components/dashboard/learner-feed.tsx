@@ -3,7 +3,15 @@
 import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import type { SelectedMedia } from "@frontlit/media-uploader";
 import { type TextEditorContent, TextRenderer } from "@frontlit/text-editor";
-import { Megaphone, MessagesSquare, Pin, Reply, SmilePlus } from "lucide-react";
+import {
+  Bookmark,
+  BookmarkCheck,
+  Megaphone,
+  MessagesSquare,
+  Pin,
+  Reply,
+  SmilePlus,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
@@ -78,6 +86,7 @@ import {
   communityContentForReaders,
   type MentionedMember,
 } from "@/lib/community-mentions";
+import { savePostRequest, withSavedFlag } from "@/lib/saved-posts";
 
 const FEED_PAGE_SIZE = 20;
 const MAX_POST_ATTACHMENTS = 10;
@@ -143,7 +152,7 @@ const pollSchema = z.object({
   canClose: z.boolean(),
 }) satisfies z.ZodType<CommunityPollView>;
 
-const feedPostSchema = z.object({
+export const feedPostSchema = z.object({
   id: z.string(),
   communityId: z.string().optional(),
   authorId: z.string().nullable().optional(),
@@ -174,6 +183,10 @@ const feedPostSchema = z.object({
   reactions: z.array(reactionSchema).optional(),
   commentsCount: z.number().int().nonnegative().optional(),
   subscribed: z.boolean().optional(),
+  /** Whether the learner saved it to read later. */
+  saved: z.boolean().optional(),
+  /** When the learner saved it; set in their saved list. */
+  savedAt: z.string().optional(),
   pinned: z.boolean().optional(),
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
@@ -203,7 +216,7 @@ const feedResponseSchema = z.object({
 });
 
 type LearnerSpace = z.infer<typeof spaceSchema>;
-type FeedPost = z.infer<typeof feedPostSchema>;
+export type FeedPost = z.infer<typeof feedPostSchema>;
 type Reaction = z.infer<typeof reactionSchema>;
 type CreatedPost = Pick<FeedPost, "id" | "title" | "content"> & {
   spaceId: string;
@@ -387,7 +400,7 @@ function reactionCount(reactions: Reaction[]) {
   return reactions.reduce((total, reaction) => total + reaction.count, 0);
 }
 
-function updateReactionItems(reactions: Reaction[], emoji: string, active: boolean) {
+export function updateReactionItems(reactions: Reaction[], emoji: string, active: boolean) {
   const existing = reactions.find((reaction) => reaction.emoji === emoji);
   if (!existing && active) {
     return [...reactions, { emoji, count: 1, active: true }];
@@ -406,11 +419,15 @@ function ReactionsBar({
   commentsCount,
   onReact,
   onReply,
+  saved,
+  onToggleSave,
 }: {
   reactions: Reaction[];
   commentsCount: number;
   onReact: (emoji: string) => void;
   onReply: () => void;
+  saved?: boolean;
+  onToggleSave?: () => void;
 }) {
   const t = useTranslations("dashboard.feed");
   return (
@@ -451,24 +468,49 @@ function ReactionsBar({
         <Reply className="size-5" aria-hidden="true" />
         <span>{commentsCount}</span>
       </Button>
+      {onToggleSave ? (
+        <Button
+          type="button"
+          variant={saved ? "secondary" : "ghost"}
+          size="sm"
+          className="ml-auto"
+          aria-pressed={Boolean(saved)}
+          aria-label={saved ? t("unsavePost") : t("savePost")}
+          title={saved ? t("unsavePost") : t("savePost")}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleSave();
+          }}
+        >
+          {saved ? (
+            <BookmarkCheck className="size-5" aria-hidden="true" />
+          ) : (
+            <Bookmark className="size-5" aria-hidden="true" />
+          )}
+          <span>{saved ? t("saved") : t("save")}</span>
+        </Button>
+      ) : null}
     </fieldset>
   );
 }
 
-function FeedPostCard({
+export function FeedPostCard({
   post,
   space,
   onReact,
   onOpen,
   onReply,
   onPollChange,
+  onToggleSave,
 }: {
   post: FeedPost;
-  space: LearnerSpace | undefined;
+  space?: { name: string };
   onReact: (emoji: string) => void;
   onOpen: () => void;
   onReply: () => void;
   onPollChange: (poll: CommunityPollView) => void;
+  /** Saves the post to read later, or takes it off the saved list. */
+  onToggleSave?: () => void;
 }) {
   const t = useTranslations("dashboard.feed");
   const format = useFormatter();
@@ -555,6 +597,8 @@ function FeedPostCard({
             commentsCount={post.commentsCount ?? 0}
             onReact={onReact}
             onReply={onReply}
+            saved={post.saved}
+            onToggleSave={onToggleSave}
           />
         </div>
       </LearnerCardContent>
@@ -894,6 +938,18 @@ export function LearnerFeed({
     }
   }
 
+  async function toggleSave(post: FeedPost) {
+    const save = !post.saved;
+    const request = savePostRequest(post.id, save);
+    try {
+      await requestJson(request.path, { method: request.method });
+      setPosts((current) => withSavedFlag(current, post.id, save));
+      toast.success(save ? t("savedToast") : t("unsavedToast"));
+    } catch (caught) {
+      toast.error(errorText(caught, t("saveError")));
+    }
+  }
+
   async function publishPost(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!composeSpaceId || !title.trim() || !contentHasText(content) || publishing)
@@ -1093,6 +1149,7 @@ export function LearnerFeed({
                     current.map((item) => (item.id === post.id ? { ...item, poll } : item)),
                   )
                 }
+                onToggleSave={() => void toggleSave(post)}
               />
             ))
           )}

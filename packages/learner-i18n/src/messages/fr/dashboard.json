@@ -73,7 +73,22 @@
     "periodMonth": "Ce mois-ci",
     "periodAll": "Toujours",
     "newPost": "Nouveau",
-    "newComments": "{count, plural, one {# nouveau commentaire} other {# nouveaux commentaires}}"
+    "newComments": "{count, plural, one {# nouveau commentaire} other {# nouveaux commentaires}}",
+    "save": "Enregistrer",
+    "saved": "Enregistré",
+    "savePost": "Enregistrer la publication pour la lire plus tard",
+    "unsavePost": "Retirer des enregistrements",
+    "savedToast": "Publication enregistrée.",
+    "unsavedToast": "Retirée des enregistrements.",
+    "saveError": "Impossible de mettre à jour vos publications enregistrées."
+  },
+  "saved": {
+    "title": "Publications enregistrées",
+    "subtitle": "Les publications que vous avez enregistrées pour les lire plus tard. Vous seul voyez cette liste.",
+    "loading": "Chargement des publications enregistrées…",
+    "loadError": "Impossible de charger vos publications enregistrées.",
+    "emptyTitle": "Aucune publication enregistrée",
+    "emptyBody": "Enregistrez une publication depuis le fil et elle vous attendra ici."
   },
   "products": {
     "eyebrow": "Produits",

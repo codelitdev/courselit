@@ -2,6 +2,7 @@
 
 import {
   Bell,
+  Bookmark,
   CalendarDays,
   ChevronsUpDown,
   Home,
@@ -94,6 +95,9 @@ export function LearnerSidebar({
     { href: "/dashboard/events", label: t("navEvents"), icon: CalendarDays },
   ];
   const [spaces, setSpaces] = useState<LearnerSpace[]>([]);
+  // Saved posts are community posts, so the entry shows once a space opens.
+  if (spaces.length > 0)
+    nav.push({ href: "/dashboard/saved", label: t("navSaved"), icon: Bookmark });
   /** Community spaces the member's plan doesn't open, shown locked (#985). */
   const [lockedSpaces, setLockedSpaces] = useState<LearnerSpace[]>([]);
   const { title: schoolTitle, subtitle: schoolSubtitle } = useSchoolBrand();
