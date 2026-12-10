@@ -375,6 +375,7 @@
     "emptyBody": "Öffne das Profil eines Mitglieds und wähle Nachricht, um eine Unterhaltung zu beginnen.",
     "you": "Du: {preview}",
     "unread": "{count, plural, one {# ungelesene Nachricht} other {# ungelesene Nachrichten}}",
+    "unreadConversations": "{count, plural, one {# ungelesene Unterhaltung} other {# ungelesene Unterhaltungen}}",
     "team": "Team",
     "loadMore": "Weitere Unterhaltungen laden",
     "back": "Alle Nachrichten",

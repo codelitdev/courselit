@@ -375,6 +375,7 @@
     "emptyBody": "Ouvrez le profil d’un membre et choisissez Message pour commencer une conversation.",
     "you": "Vous : {preview}",
     "unread": "{count, plural, one {# message non lu} other {# messages non lus}}",
+    "unreadConversations": "{count, plural, one {# conversation non lue} other {# conversations non lues}}",
     "team": "Équipe",
     "loadMore": "Charger plus de conversations",
     "back": "Tous les messages",

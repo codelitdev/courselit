@@ -8,6 +8,7 @@ import {
   Home,
   Lock,
   LogOut,
+  MessageCircle,
   Package,
   Receipt,
   UserRound,
@@ -19,6 +20,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import { CourseLitLoadingIcon } from "@/components/course-lit-loader";
 import { useLearnerCommunityDirectory } from "@/components/communities/use-learner-community-directory";
+import { useLearnerUnreadMessages } from "@/components/communities/use-learner-unread-messages";
 import { LearnerSchoolLogo } from "@/components/layout/learner-school-logo";
 import { type NavItem, NavMain } from "@/components/layout/nav-main";
 import {
@@ -47,6 +49,7 @@ import { sidebarCommunitySpaces } from "@/lib/locked-spaces";
 import { spaceIconFor } from "@/lib/space-icons";
 import { LEARNER_ACCESS_CHANGED } from "@/lib/learner-access-events";
 import { useSchoolBrand, useSchoolThemeStyle } from "@/lib/school-theme-context";
+import { unreadBadge } from "@/lib/direct-messages";
 import { cn } from "@/lib/utils";
 
 type LearnerSpace = {
@@ -94,6 +97,21 @@ export function LearnerSidebar({
       : []),
     { href: "/dashboard/events", label: t("navEvents"), icon: CalendarDays },
   ];
+  // Direct messages show while the community has them on for this learner.
+  const tMessages = useTranslations("community.directMessages");
+  const messages = useLearnerUnreadMessages(Boolean(user));
+  if (messages?.enabled) {
+    const badge = unreadBadge(messages.unread);
+    nav.push({
+      href: "/dashboard/messages",
+      label: t("navMessages"),
+      icon: MessageCircle,
+      badge,
+      ariaLabel: badge
+        ? `${t("navMessages")}, ${tMessages("unreadConversations", { count: messages.unread })}`
+        : undefined,
+    });
+  }
   const [spaces, setSpaces] = useState<LearnerSpace[]>([]);
   // Saved posts are community posts, so the entry shows once a space opens.
   if (spaces.length > 0)

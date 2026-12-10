@@ -1,7 +1,8 @@
 "use client";
 
 import type { communityMemberProfileSchema } from "@courselit/api-contract";
-import { ArrowLeft, ExternalLink, MapPin } from "lucide-react";
+import { ArrowLeft, ExternalLink, MapPin, MessageCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import type { z } from "zod";
@@ -29,7 +30,10 @@ import {
   memberInitials,
   memberPostHref,
 } from "@/lib/community-directory";
+import { conversationHref, conversationsPath } from "@/lib/direct-messages";
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { requestJson } from "@/lib/request-json";
+import { toast } from "@/components/themed-sonner";
 
 type MemberProfile = z.infer<typeof communityMemberProfileSchema>;
 
@@ -173,6 +177,7 @@ function ProfileView({ profile }: { profile: MemberProfile }) {
                   }),
                 })}
               </LearnerText2>
+              {profile.canMessage ? <MessageMemberButton memberId={profile.id} /> : null}
             </div>
           </LearnerCardContent>
         </LearnerCard>
@@ -279,6 +284,36 @@ function ProfileView({ profile }: { profile: MemberProfile }) {
           </LearnerCard>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** Opens the direct conversation with this member (#988), starting it if new. */
+function MessageMemberButton({ memberId }: { memberId: string }) {
+  const t = useTranslations("community.directMessages");
+  const router = useRouter();
+  const errorText = useLearnerErrorMessage();
+  const [opening, setOpening] = useState(false);
+
+  async function open() {
+    setOpening(true);
+    try {
+      const conversation = await requestJson<{ id: string }>(conversationsPath(), {
+        method: "POST",
+        body: JSON.stringify({ memberId }),
+      });
+      router.push(conversationHref(conversation.id));
+    } catch (caught) {
+      toast.error(errorText(caught, t("messageError")));
+      setOpening(false);
+    }
+  }
+
+  return (
+    <div>
+      <Button type="button" disabled={opening} onClick={() => void open()}>
+        <MessageCircle className="size-4" aria-hidden="true" /> {t("message")}
+      </Button>
     </div>
   );
 }

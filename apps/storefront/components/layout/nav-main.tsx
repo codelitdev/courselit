@@ -14,6 +14,7 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -27,6 +28,10 @@ export interface NavItem {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   items?: NavItem[];
+  /** A count shown beside the label, such as unread messages. */
+  badge?: string | null;
+  /** The accessible name when it differs from the label, such as "Messages, 2 unread". */
+  ariaLabel?: string;
 }
 
 function isGroupActive(pathname: string, search: string, item: NavItem): boolean {
@@ -101,11 +106,18 @@ export function NavItems({ items }: { items: NavItem[] }) {
         return (
           <SidebarMenuItem key={item.href}>
             <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
-              <Link href={item.href}>
+              <Link href={item.href} aria-label={item.ariaLabel}>
                 <item.icon />
                 <LearnerText2 component="span">{item.label}</LearnerText2>
               </Link>
             </SidebarMenuButton>
+            {item.badge ? (
+              <SidebarMenuBadge aria-hidden="true">
+                <LearnerText2 component="span" className="text-xs">
+                  {item.badge}
+                </LearnerText2>
+              </SidebarMenuBadge>
+            ) : null}
           </SidebarMenuItem>
         );
       })}
