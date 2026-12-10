@@ -2468,6 +2468,28 @@ export const learnerFeedPostSchema = communityPostSchema.extend({
   canModerate: z.boolean().optional(),
 });
 
+/** Why a post is in search results: its own title or body, or one of its comments. */
+export const communitySearchMatchSchema = z.object({
+  kind: z.enum(["post", "comment"]),
+  /** The matching comment or reply; null when the post itself matches. */
+  commentId: z.string().nullable(),
+  /** Who wrote the matching comment; null for a post match (see the post's author). */
+  commentAuthor: communityActorSchema.nullable(),
+  /** Plain text around the first matching word. */
+  snippet: z.string(),
+  /** When the matching post or comment was written. */
+  createdAt: z.string(),
+});
+
+/** A post in the admin list; `match` is set when the list was searched. */
+export const communityPostListItemSchema = communityPostSchema.extend({
+  match: communitySearchMatchSchema.optional(),
+});
+
+export const learnerFeedSearchResultSchema = learnerFeedPostSchema.extend({
+  match: communitySearchMatchSchema,
+});
+
 export const communityCommentSchema = z.object({
   id: z.string(),
   communityId: z.string(),
@@ -2577,6 +2599,35 @@ export const communityListQuerySchema = z.object({
   cursor: z.string().max(500).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(25),
   spaceId: z.string().trim().min(1).max(100).optional(),
+});
+
+/** How community search results are ordered: best match first, or newest post first. */
+export const communitySearchSortSchema = z.enum(["relevance", "newest"]);
+
+/** The admin list of a community's posts, optionally searched. */
+export const communityPostListQuerySchema = communityListQuerySchema.extend({
+  /** Search the posts and their comments; empty lists every post. */
+  search: z.string().trim().max(200).optional(),
+  /** Only posts and comments by this person (their `author.profileId`). */
+  authorId: z.string().trim().min(1).max(100).optional(),
+  /** Order of search results; ignored without `search`. */
+  sort: communitySearchSortSchema.default("relevance"),
+});
+
+/**
+ * A learner's search of the posts and comments in the spaces they can open.
+ * `q` (and the admin list's `search`) are words to find: quote a phrase, put
+ * `-` before a word to leave it out, `or` between alternatives. Each word also
+ * matches longer words it starts.
+ */
+export const learnerFeedSearchQuerySchema = z.object({
+  q: z.string().trim().min(1).max(200),
+  spaceId: z.string().trim().min(1).max(100).optional(),
+  /** Only posts and comments by this person (their `author.profileId`). */
+  authorId: z.string().trim().min(1).max(100).optional(),
+  sort: communitySearchSortSchema.default("relevance"),
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
 export const spaceUnlockSchema = z.object({
@@ -3976,10 +4027,10 @@ export const contract = c.router({
     method: "GET",
     path: "/v1/communities/:communityId/posts",
     pathParams: z.object({ communityId: z.string() }),
-    query: communityListQuerySchema,
+    query: communityPostListQuerySchema,
     responses: {
       200: z.object({
-        items: z.array(communityPostSchema),
+        items: z.array(communityPostListItemSchema),
         nextCursor: z.string().nullable(),
       }),
       400: platformErrorSchema,
@@ -4456,6 +4507,22 @@ export const contract = c.router({
       }),
       401: platformErrorSchema,
       403: platformErrorSchema,
+    },
+  },
+  searchLearnerFeed: {
+    method: "GET",
+    path: "/v1/learner/feed/search",
+    query: learnerFeedSearchQuerySchema,
+    summary:
+      "Searches post titles, bodies and comments in the spaces the learner can open",
+    responses: {
+      200: z.object({
+        items: z.array(learnerFeedSearchResultSchema),
+        nextCursor: z.string().nullable(),
+      }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      404: platformErrorSchema,
     },
   },
   getLearnerCommunity: {

@@ -1,6 +1,7 @@
 const communityParityExemptions = [
   ["listLearnerCommunities", "learner.communities.list"],
   ["listLearnerFeed", "learner.communities.feed.list"],
+  ["searchLearnerFeed", "learner.communities.feed.search"],
   ["getLearnerCommunity", "learner.communities.get"],
   ["listLearnerCommunityMembers", "learner.communities.members.list"],
   ["getLearnerCommunityMember", "learner.communities.members.get"],

@@ -19,7 +19,19 @@ import {
   type MediaRef,
   youtubeEmbedUrl,
 } from "@courselit/api-contract";
+import {
+  communitySearchSnippet,
+  communitySearchTerms,
+  communitySearchText,
+} from "@courselit/api-contract/community-search";
 import { currencyExponent, minorToMajor } from "@courselit/api-contract/money";
+import {
+  type CommunitySearchHit,
+  type CommunitySearchSort,
+  decodeSearchCursor,
+  encodeSearchCursor,
+  searchCommunityPosts,
+} from "./community-search.js";
 import { csvCell } from "./csv.js";
 import {
   and,
@@ -222,6 +234,15 @@ export type CommunityPostDto = {
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+/** Why a post is in search results (see `communitySearchMatchSchema`). */
+export type CommunitySearchMatchDto = {
+  kind: "post" | "comment";
+  commentId: string | null;
+  commentAuthor: CommunityActorDto | null;
+  snippet: string;
+  createdAt: string;
 };
 
 export type LearnerFeedPostDto = CommunityPostDto & {
@@ -1282,6 +1303,81 @@ async function learnerPublicIds(db: AppDb, ids: (string | null)[]) {
  */
 export function communityActorEmailVisible(viewer: CommunityViewer): boolean {
   return viewer.kind === "admin";
+}
+
+/**
+ * The school account a search's author filter names, by its profile id (an
+ * author's `profileId`). Null when no account in the school has it.
+ */
+export async function communitySearchAuthor(
+  db: AppDb,
+  schoolId: string,
+  profileId: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ id: schema.schoolAccounts.id })
+    .from(schema.schoolAccounts)
+    .where(
+      and(
+        eq(schema.schoolAccounts.schoolId, schoolId),
+        eq(schema.schoolAccounts.publicId, profileId),
+      ),
+    )
+    .limit(1);
+  return row?.id ?? null;
+}
+
+/**
+ * The match of each search hit, by internal post id: the post itself or the
+ * matching comment, with a snippet around the first searched word.
+ */
+export async function communitySearchMatches(
+  db: AppDb,
+  viewer: CommunityViewer,
+  hits: readonly CommunitySearchHit[],
+  posts: ReadonlyMap<string, typeof schema.communityPosts.$inferSelect>,
+  text: string,
+): Promise<Map<string, CommunitySearchMatchDto>> {
+  const commentIds = hits.flatMap((hit) => (hit.commentId ? [hit.commentId] : []));
+  const comments = commentIds.length
+    ? await db
+        .select()
+        .from(schema.communityComments)
+        .where(inArray(schema.communityComments.id, commentIds))
+    : [];
+  const commentById = new Map(comments.map((row) => [row.id, row]));
+  const actors = await communityActorMap(
+    db,
+    comments.map((row) => row.schoolAccountId),
+    { includeEmail: communityActorEmailVisible(viewer) },
+  );
+  const terms = communitySearchTerms(text);
+  const matches = new Map<string, CommunitySearchMatchDto>();
+  for (const hit of hits) {
+    const comment = hit.commentId ? commentById.get(hit.commentId) : undefined;
+    if (comment) {
+      matches.set(hit.postId, {
+        kind: "comment",
+        commentId: comment.publicId,
+        commentAuthor: comment.schoolAccountId
+          ? (actors.get(comment.schoolAccountId) ?? null)
+          : null,
+        snippet: communitySearchSnippet(communitySearchText(comment.content), terms),
+        createdAt: serializeDate(comment.createdAt),
+      });
+      continue;
+    }
+    const post = posts.get(hit.postId);
+    if (!post) continue;
+    matches.set(hit.postId, {
+      kind: "post",
+      commentId: null,
+      commentAuthor: null,
+      snippet: communitySearchSnippet(communitySearchText(post.content), terms),
+      createdAt: serializeDate(post.createdAt),
+    });
+  }
+  return matches;
 }
 
 async function communityActorMap(
@@ -4028,22 +4124,32 @@ export async function listPosts(
   viewer: CommunityViewer,
   school: { schoolId: string; publicId: string },
   communityPublicId: string,
-  options: { cursor?: string; limit: number; spaceId?: string },
-): Promise<Result<{ items: CommunityPostDto[]; nextCursor: string | null }>> {
+  options: {
+    cursor?: string;
+    limit: number;
+    spaceId?: string;
+    search?: string;
+    authorId?: string;
+    sort?: CommunitySearchSort;
+  },
+): Promise<
+  Result<{
+    items: Array<CommunityPostDto & { match?: CommunitySearchMatchDto }>;
+    nextCursor: string | null;
+  }>
+> {
   const community = await loadCommunity(db, school.schoolId, communityPublicId);
   if (!community) return notFound();
   if (!(await canReadCommunity(db, school.schoolId, community.id, viewer)))
     return forbidden();
+  const search = options.search?.trim() ?? "";
   const showPinnedFirst = !options.spaceId;
-  const cursor = decodeCommunityPostCursor(options.cursor);
-  if (options.cursor && !cursor) {
+  const cursor = search ? null : decodeCommunityPostCursor(options.cursor);
+  const searchOffset = search ? decodeSearchCursor(options.cursor) : 0;
+  if ((options.cursor && !search && !cursor) || searchOffset === null) {
     return { ok: false, error: createPlatformError("validation_failed") };
   }
-  const conditions = [
-    eq(schema.communityPosts.schoolId, school.schoolId),
-    eq(schema.communityPosts.communityId, community.id),
-    isNull(schema.communityPosts.deletedAt),
-  ];
+  let spaceId: string | undefined;
   if (options.spaceId) {
     const [space] = await db
       .select({ id: schema.spaces.id })
@@ -4056,8 +4162,68 @@ export async function listPosts(
       )
       .limit(1);
     if (!space) return notFound();
-    conditions.push(eq(schema.communityPosts.spaceId, space.id));
+    spaceId = space.id;
   }
+  let authorAccountId: string | undefined;
+  if (options.authorId) {
+    const id = await communitySearchAuthor(db, school.schoolId, options.authorId);
+    if (!id) return { ok: true, value: { items: [], nextCursor: null } };
+    authorAccountId = id;
+  }
+
+  if (search) {
+    const hits = await searchCommunityPosts(db, {
+      schoolId: school.schoolId,
+      text: search,
+      communityId: community.id,
+      spaceIds: spaceId ? [spaceId] : undefined,
+      authorAccountId,
+      sort: options.sort ?? "relevance",
+      offset: searchOffset,
+      limit: options.limit,
+    });
+    const pageHits = hits.slice(0, options.limit);
+    const rows = pageHits.length
+      ? await db
+          .select()
+          .from(schema.communityPosts)
+          .where(
+            inArray(
+              schema.communityPosts.id,
+              pageHits.map((hit) => hit.postId),
+            ),
+          )
+      : [];
+    const postById = new Map(rows.map((row) => [row.id, row]));
+    const page = pageHits.flatMap((hit) => {
+      const row = postById.get(hit.postId);
+      return row ? [row] : [];
+    });
+    const matches = await communitySearchMatches(db, viewer, pageHits, postById, search);
+    const items = await communityPostDtos(db, viewer, school.schoolId, community, page);
+    return {
+      ok: true,
+      value: {
+        items: items.map((item, index) => ({
+          ...item,
+          match: matches.get(page[index]!.id),
+        })),
+        nextCursor:
+          hits.length > options.limit
+            ? encodeSearchCursor(searchOffset + options.limit)
+            : null,
+      },
+    };
+  }
+
+  const conditions = [
+    eq(schema.communityPosts.schoolId, school.schoolId),
+    eq(schema.communityPosts.communityId, community.id),
+    isNull(schema.communityPosts.deletedAt),
+  ];
+  if (spaceId) conditions.push(eq(schema.communityPosts.spaceId, spaceId));
+  if (authorAccountId)
+    conditions.push(eq(schema.communityPosts.schoolAccountId, authorAccountId));
   if (cursor) {
     const withinDateOrder = or(
       lt(schema.communityPosts.createdAt, cursor.date),
@@ -4091,6 +4257,26 @@ export async function listPosts(
     .orderBy(...orderBy)
     .limit(options.limit + 1);
   const page = rows.slice(0, options.limit);
+  return {
+    ok: true,
+    value: {
+      items: await communityPostDtos(db, viewer, school.schoolId, community, page),
+      nextCursor:
+        rows.length > options.limit && page.at(-1)
+          ? encodeCommunityPostCursor(page.at(-1)!)
+          : null,
+    },
+  };
+}
+
+/** Posts of one community as the viewer sees them, in the given order. */
+async function communityPostDtos(
+  db: AppDb,
+  viewer: CommunityViewer,
+  schoolId: string,
+  community: { id: string; publicId: string },
+  page: (typeof schema.communityPosts.$inferSelect)[],
+): Promise<CommunityPostDto[]> {
   const ids = await resolveLearnerMapForPosts(db, page);
   const actors = await communityActorMap(
     db,
@@ -4099,12 +4285,12 @@ export async function listPosts(
   );
   const media = await communityMediaMap(
     db,
-    school.schoolId,
+    schoolId,
     page.map((row) => row.id),
   );
   const reactions = await communityReactionMap(
     db,
-    school.schoolId,
+    schoolId,
     community.id,
     "post",
     page.map((row) => row.id),
@@ -4112,38 +4298,29 @@ export async function listPosts(
   );
   const commentsCount = await communityCommentCountMap(
     db,
-    school.schoolId,
+    schoolId,
     page.map((row) => row.id),
   );
   const subscriptions = await communityPostSubscriptionSet(
     db,
-    school.schoolId,
+    schoolId,
     page.map((row) => row.id),
     viewer,
   );
   const spaceIds = await spacePublicIdMap(db, page);
-  return {
-    ok: true,
-    value: {
-      items: page.map((row) =>
-        postToDto(
-          row,
-          row.schoolAccountId ? ids.get(row.schoolAccountId) : null,
-          community.publicId,
-          media.get(row.id) ?? [],
-          reactions.get(row.id) ?? [],
-          commentsCount.get(row.id) ?? 0,
-          subscriptions.has(row.id),
-          row.schoolAccountId ? (actors.get(row.schoolAccountId) ?? null) : null,
-          spaceIds,
-        ),
-      ),
-      nextCursor:
-        rows.length > options.limit && page.at(-1)
-          ? encodeCommunityPostCursor(page.at(-1)!)
-          : null,
-    },
-  };
+  return page.map((row) =>
+    postToDto(
+      row,
+      row.schoolAccountId ? ids.get(row.schoolAccountId) : null,
+      community.publicId,
+      media.get(row.id) ?? [],
+      reactions.get(row.id) ?? [],
+      commentsCount.get(row.id) ?? 0,
+      subscriptions.has(row.id),
+      row.schoolAccountId ? (actors.get(row.schoolAccountId) ?? null) : null,
+      spaceIds,
+    ),
+  );
 }
 
 export async function getPost(

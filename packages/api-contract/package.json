@@ -68,6 +68,10 @@
       "types": "./src/community-content.ts",
       "import": "./src/community-content.ts"
     },
+    "./community-search": {
+      "types": "./src/community-search.ts",
+      "import": "./src/community-search.ts"
+    },
     "./member-profile": {
       "types": "./src/member-profile.ts",
       "import": "./src/member-profile.ts"

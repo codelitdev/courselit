@@ -20,6 +20,8 @@ import {
   auditEventListQuerySchema,
   authorizeMediaUploadBodySchema,
   communityListQuerySchema,
+  communityPostListQuerySchema,
+  learnerFeedSearchQuerySchema,
   communityMembershipListQuerySchema,
   communityDirectoryQuerySchema,
   updateCommunityDirectorySettingsBodySchema,
@@ -499,6 +501,7 @@ import {
   getLearnerSpacePost,
   listAdminSpaces,
   listLearnerSpaceFeed,
+  searchLearnerFeed,
   listLearnerSpaces,
   listSpaceReports,
   orderSpaces,
@@ -2012,6 +2015,27 @@ export async function dispatch(
           return errorResponse(createPlatformError("validation_failed"));
         }
         const result = await listLearnerSpaceFeed(
+          deps.db,
+          learnerCommunityViewer,
+          parsed.data,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "GET" && path === "/v1/learner/feed/search") {
+        const parsed = learnerFeedSearchQuerySchema.safeParse({
+          q: query.get("q") ?? undefined,
+          spaceId: query.get("spaceId") ?? undefined,
+          authorId: query.get("authorId") ?? undefined,
+          sort: query.get("sort") ?? undefined,
+          cursor: query.get("cursor") ?? undefined,
+          limit: query.get("limit") ?? undefined,
+        });
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await searchLearnerFeed(
           deps.db,
           learnerCommunityViewer,
           parsed.data,
@@ -4482,10 +4506,13 @@ export async function dispatch(
     }
     const communityPostsMatch = /^\/v1\/communities\/([^/]+)\/posts$/.exec(path);
     if (communityPostsMatch && request.method === "GET") {
-      const parsed = communityListQuerySchema.safeParse({
+      const parsed = communityPostListQuerySchema.safeParse({
         cursor: query.get("cursor") ?? undefined,
         limit: query.get("limit") ?? undefined,
         spaceId: query.get("spaceId") ?? undefined,
+        search: query.get("search") ?? undefined,
+        authorId: query.get("authorId") ?? undefined,
+        sort: query.get("sort") ?? undefined,
       });
       if (!parsed.success)
         return errorResponse(createPlatformError("validation_failed"));

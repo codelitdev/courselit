@@ -71,6 +71,13 @@
       "when": 1796875910869,
       "tag": "0009_scheduled_events",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796877305752,
+      "tag": "0010_community_search",
+      "breakpoints": true
     }
   ]
 }

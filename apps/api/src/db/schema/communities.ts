@@ -106,6 +106,11 @@ export const communityPosts = pgTable(
       table.createdAt,
       table.id,
     ),
+    /** Full-text search over the title and the body's text (community-search.ts). */
+    search: index("community_posts_search_idx").using(
+      "gin",
+      sql`to_tsvector('simple', "title" || ' ' || community_search_text("content"))`,
+    ),
   }),
 );
 
@@ -139,6 +144,11 @@ export const communityComments = pgTable(
       table.postId,
       table.createdAt,
       table.id,
+    ),
+    /** Full-text search over the comment's text (community-search.ts). */
+    search: index("community_comments_search_idx").using(
+      "gin",
+      sql`to_tsvector('simple', community_search_text("content"))`,
     ),
   }),
 );

@@ -16,6 +16,9 @@ import {
 import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import {
   communityGifUrls,
+  type CommunitySearchMatchDto,
+  communitySearchAuthor,
+  communitySearchMatches,
   type CommunityLearnerViewer,
   type CommunityPostDto,
   communityVideoUrls,
@@ -46,6 +49,12 @@ import {
 import type { SignInMethod } from "./sign-in-policy.js";
 import type { AppDb } from "./types.js";
 import { ensureSalesPage } from "./website.js";
+import {
+  type CommunitySearchSort,
+  decodeSearchCursor,
+  encodeSearchCursor,
+  searchCommunityPosts,
+} from "./community-search.js";
 
 type AdminContext = PlatformRequestContext<string, string, CourseLitPermission>;
 type Result<T> = { ok: true; value: T } | { ok: false; error: PlatformError };
@@ -1222,6 +1231,100 @@ export async function listLearnerSpaceFeed(
       nextCursor:
         rows.length > options.limit ? page[page.length - 1]!.post.publicId : null,
       banner,
+    },
+  };
+}
+
+/**
+ * Searches post titles, bodies and comments in the spaces the learner can
+ * open (all of them, or one), never anything else. A post appears once, with
+ * the match that put it there.
+ */
+export async function searchLearnerFeed(
+  db: AppDb,
+  viewer: CommunityLearnerViewer,
+  options: {
+    q: string;
+    spaceId?: string;
+    authorId?: string;
+    sort: CommunitySearchSort;
+    cursor?: string;
+    limit: number;
+  },
+): Promise<
+  Result<{
+    items: Array<LearnerSpaceFeedPostDto & { match: CommunitySearchMatchDto }>;
+    nextCursor: string | null;
+  }>
+> {
+  const offset = decodeSearchCursor(options.cursor);
+  if (offset === null) return { ok: false, error: createPlatformError("validation_failed") };
+  const empty = { ok: true as const, value: { items: [], nextCursor: null } };
+  const accessible = await accessibleSpaceIds(
+    db,
+    viewer.schoolId,
+    viewer.learnerId,
+    viewer.authenticationMethod,
+  );
+  let spaceIds = [...accessible];
+  if (options.spaceId) {
+    const space = await loadSpace(db, viewer.schoolId, options.spaceId);
+    if (!space || !accessible.has(space.id)) return notFound();
+    spaceIds = [space.id];
+  }
+  let authorAccountId: string | undefined;
+  if (options.authorId) {
+    const id = await communitySearchAuthor(db, viewer.schoolId, options.authorId);
+    if (!id) return empty;
+    authorAccountId = id;
+  }
+  const hits = await searchCommunityPosts(db, {
+    schoolId: viewer.schoolId,
+    text: options.q,
+    spaceIds,
+    authorAccountId,
+    sort: options.sort,
+    offset,
+    limit: options.limit,
+  });
+  const pageHits = hits.slice(0, options.limit);
+  if (pageHits.length === 0) return empty;
+  const rows = await db
+    .select({ post: schema.communityPosts, space: schema.spaces })
+    .from(schema.communityPosts)
+    .innerJoin(schema.spaces, eq(schema.spaces.id, schema.communityPosts.spaceId))
+    .where(
+      and(
+        eq(schema.communityPosts.schoolId, viewer.schoolId),
+        inArray(
+          schema.communityPosts.id,
+          pageHits.map((hit) => hit.postId),
+        ),
+      ),
+    );
+  const rowById = new Map(rows.map((row) => [row.post.id, row]));
+  const ordered = pageHits.flatMap((hit) => {
+    const row = rowById.get(hit.postId);
+    return row ? [row] : [];
+  });
+  const matches = await communitySearchMatches(
+    db,
+    viewer,
+    pageHits,
+    new Map(rows.map((row) => [row.post.id, row.post])),
+    options.q,
+  );
+  const items = await mapLearnerSpaceFeedPosts(db, viewer, ordered);
+  const internalId = new Map(ordered.map((row) => [row.post.publicId, row.post.id]));
+  return {
+    ok: true,
+    value: {
+      items: items.flatMap((item) => {
+        const match = matches.get(internalId.get(item.id) ?? "");
+        return match ? [{ ...item, match }] : [];
+      }),
+      nextCursor:
+        hits.length > options.limit ? encodeSearchCursor(offset + options.limit) : null,
     },
   };
 }
