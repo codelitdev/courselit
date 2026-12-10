@@ -1197,7 +1197,7 @@ export function LearnerFeed({
         </div>
       </div>
       {/* Large screens show the full widgets in the side column. Small screens
-          show a one-line summary instead (on Home only, and not over search
+          show a compact summary instead (on Home only, and not over search
           results), so the feed starts above the fold. Only one of the two is
           mounted, so the data loads once. */}
       <aside className="order-2 hidden gap-7 lg:col-start-2 lg:row-start-1 lg:grid lg:empty:hidden">
@@ -1211,7 +1211,7 @@ export function LearnerFeed({
       {largeScreen === false && !requestedSpaceId && !searching ? (
         <nav
           aria-label={t("summaryRegion")}
-          className="order-2 flex gap-2 empty:hidden lg:hidden"
+          className="order-2 grid gap-2 empty:hidden sm:flex lg:hidden"
         >
           <LearnerGamificationChip />
           <UpcomingEvents audience={FEED_EVENT_AUDIENCES} variant="chip" />
