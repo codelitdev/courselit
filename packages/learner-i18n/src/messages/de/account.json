@@ -98,7 +98,8 @@
       "communityMention": "Erwähnung in einem Beitrag oder Kommentar",
       "communityDirectMessage": "Direktnachrichten",
       "communityMembershipGranted": "Zugang zur Community erhalten",
-      "communityMembershipRejected": "Community-Mitgliedschaftsanfrage abgelehnt"
+      "communityMembershipRejected": "Community-Mitgliedschaftsanfrage abgelehnt",
+      "communityChallengeCompleted": "Challenge abgeschlossen"
     }
   },
   "purchases": {

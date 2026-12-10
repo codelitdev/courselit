@@ -27,6 +27,7 @@ export function LearnerDashboardLayout({ children }: { children: React.ReactNode
       isProducts={pathname.startsWith("/dashboard/products")}
       isMembers={pathname.startsWith("/dashboard/members")}
       isEvents={pathname.startsWith("/dashboard/events")}
+      isLeaderboard={pathname === "/dashboard/leaderboard"}
       isSaved={pathname === "/dashboard/saved"}
       isMessages={pathname.startsWith("/dashboard/messages")}
       isHome={pathname === "/dashboard"}
@@ -40,6 +41,7 @@ export function LearnerDashboardLayout({ children }: { children: React.ReactNode
 function LearnerDashboardContent({
   isProducts,
   isMembers,
+  isLeaderboard,
   isEvents,
   isSaved,
   isMessages,
@@ -50,6 +52,8 @@ function LearnerDashboardContent({
   isProducts: boolean;
   /** The community's member directory, or a member's profile in it. */
   isMembers: boolean;
+  /** The community's leaderboard, streak and challenges. */
+  isLeaderboard: boolean;
   isEvents: boolean;
   /** The posts the learner saved to read later. */
   isSaved: boolean;
@@ -72,6 +76,8 @@ function LearnerDashboardContent({
         isProducts
           ? t("layout.products")
           : isMembers
+          : isLeaderboard
+            ? tLayout("navLeaderboard")
             ? tLayout("navMembers")
           : isEvents
             ? t("layout.events")

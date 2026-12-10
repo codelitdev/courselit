@@ -88,5 +88,6 @@
     "signInCookies": "Protegen el inicio de sesión frente a falsificaciones.",
     "consentCookie": "Recuerda tus elecciones sobre cookies.",
     "sidebarCookie": "Recuerda si la barra lateral está abierta."
-  }
+  },
+  "navLeaderboard": "Clasificación"
 }

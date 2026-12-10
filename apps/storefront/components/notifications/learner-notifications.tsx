@@ -43,6 +43,7 @@ const preferenceTitleKeys = {
   community_direct_message: "communityDirectMessage",
   community_membership_granted: "communityMembershipGranted",
   community_membership_rejected: "communityMembershipRejected",
+  community_challenge_completed: "communityChallengeCompleted",
 } as const satisfies Record<NotificationPreference["type"], string>;
 
 export function LearnerNotifications() {

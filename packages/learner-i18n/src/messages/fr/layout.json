@@ -88,5 +88,6 @@
     "signInCookies": "Protègent la connexion contre la falsification.",
     "consentCookie": "Mémorise vos choix en matière de cookies.",
     "sidebarCookie": "Mémorise si la barre latérale est ouverte."
-  }
+  },
+  "navLeaderboard": "Classement"
 }

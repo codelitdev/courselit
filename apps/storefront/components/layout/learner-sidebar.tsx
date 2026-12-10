@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ChevronsUpDown,
   Home,
+  Trophy,
   Lock,
   LogOut,
   MessageCircle,
@@ -96,6 +97,10 @@ export function LearnerSidebar({
       ? [{ href: "/dashboard/members", label: t("navMembers"), icon: Users }]
       : []),
     { href: "/dashboard/events", label: t("navEvents"), icon: CalendarDays },
+    // Points, streaks and challenges show while the owner has them on.
+    ...(directory?.profile?.gamificationEnabled
+      ? [{ href: "/dashboard/leaderboard", label: t("navLeaderboard"), icon: Trophy }]
+      : []),
   ];
   // Direct messages show while the community has them on for this learner.
   const tMessages = useTranslations("community.directMessages");

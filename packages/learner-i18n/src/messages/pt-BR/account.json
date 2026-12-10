@@ -98,7 +98,8 @@
       "communityMention": "Menção em uma publicação ou comentário",
       "communityDirectMessage": "Mensagens diretas",
       "communityMembershipGranted": "Acesso à comunidade liberado",
-      "communityMembershipRejected": "Pedido de acesso à comunidade recusado"
+      "communityMembershipRejected": "Pedido de acesso à comunidade recusado",
+      "communityChallengeCompleted": "Desafio concluído"
     }
   },
   "purchases": {

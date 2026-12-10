@@ -18,6 +18,7 @@ import { useFormatter, useTranslations } from "use-intl";
 import { z } from "zod";
 import { useLearnerSession } from "@/components/communities/learner-community";
 import { LearnerCommunityMembershipBar } from "@/components/communities/learner-community-membership";
+import { LearnerGamificationHome } from "@/components/communities/learner-gamification";
 import { withGif } from "@/components/communities/learner-gif-picker";
 import { LearnerPostAttachments } from "@/components/communities/learner-post-attachments";
 import {
@@ -1098,6 +1099,7 @@ export function LearnerFeed({
             <FeedComposer onOpen={() => setComposeOpen(true)} />
           ) : null}
           <FeedAnnouncement banner={banner} />
+          {requestedSpaceId ? null : <LearnerGamificationHome />}
           {requestedSpaceId ? null : <UpcomingEvents audience="community" />}
           {spaces.length > 0 ? <FeedOrderControls order={order} onChange={setOrder} /> : null}
         </>

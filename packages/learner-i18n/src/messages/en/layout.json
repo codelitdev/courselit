@@ -88,5 +88,6 @@
     "signInCookies": "Protect sign-in against forgery.",
     "consentCookie": "Remembers your cookie choices.",
     "sidebarCookie": "Remembers whether the sidebar is open."
-  }
+  },
+  "navLeaderboard": "Leaderboard"
 }
