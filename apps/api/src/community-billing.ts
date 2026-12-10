@@ -8,6 +8,7 @@ import {
 import { and, eq, gt, inArray, ne, or } from "drizzle-orm";
 import { revokeAddOn } from "./checkout-add-on.js";
 import * as schema from "./db/schema/index.js";
+import { isTrialing } from "./learner-trials.js";
 import { getPaymentProvider, type PaymentProvider } from "./payments.js";
 import type { AppDb } from "./types.js";
 
@@ -93,6 +94,10 @@ export async function cancelCommunitySubscriptionsAtProvider(
  * ends, as far as the provider or the last renewal says; null if neither
  * knows. A failure aborts the caller, so nothing is recorded as cancelled
  * that the provider will still renew.
+ *
+ * A subscription in its free trial ends at the trial end, whatever the
+ * provider reports: Razorpay cancels a trial at once, and CourseLit keeps the
+ * access until then (the trial-end job ends it).
  */
 export async function scheduleCommunitySubscriptionsCancellation(
   db: AppDb,
@@ -115,6 +120,16 @@ export async function scheduleCommunitySubscriptionsCancellation(
   if (!paymentProvider?.cancelSubscription) return providerUnavailable;
   let accessEndsAt: Date | null = null;
   for (const subscription of subscriptions) {
+    const trialing = isTrialing(subscription, clock.now());
+    // Recorded before asking the provider: Razorpay cancels a trial at once,
+    // and its `subscription.cancelled` webhook can arrive before the call
+    // returns. With `cancelAt` already set, it keeps the access.
+    if (trialing) {
+      await db
+        .update(schema.communitySubscriptions)
+        .set({ cancelAt: subscription.trialEndsAt, updatedAt: clock.now() })
+        .where(eq(schema.communitySubscriptions.id, subscription.id));
+    }
     let endsAt: Date | null = null;
     try {
       const result = await paymentProvider.cancelSubscription(
@@ -123,9 +138,18 @@ export async function scheduleCommunitySubscriptionsCancellation(
       );
       endsAt = result?.endsAt ?? null;
     } catch {
+      if (trialing) {
+        // Nothing was cancelled: the trial renews as before.
+        await db
+          .update(schema.communitySubscriptions)
+          .set({ cancelAt: subscription.cancelAt, updatedAt: clock.now() })
+          .where(eq(schema.communitySubscriptions.id, subscription.id));
+      }
       return providerUnavailable;
     }
-    const cancelAt = endsAt ?? subscription.currentPeriodEnd;
+    const cancelAt = trialing
+      ? subscription.trialEndsAt
+      : (endsAt ?? subscription.currentPeriodEnd);
     const now = clock.now();
     await db
       .update(schema.communitySubscriptions)

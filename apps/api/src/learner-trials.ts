@@ -10,7 +10,7 @@ import {
   type TrialCheckoutRequest,
   trialRefusal,
 } from "@courselit/api-contract";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import type { AppDb } from "./types.js";
 
@@ -169,8 +169,8 @@ export async function isTrialAvailable(db: AppDb, entity: TrialEntity): Promise<
 
 /**
  * Reserves the learner's trial for this checkout attempt. A `reserved` usage
- * left by another (abandoned or parallel) attempt moves to this one, so only
- * the attempt that completes last-started can start the trial. Returns false
+ * left by another (abandoned or parallel) attempt moves to this one; whichever
+ * trial starts first then claims it (`claimTrialUsageAtStart`). Returns false
  * when the trial is already used. Call after `isTrialAvailable`.
  */
 export async function reserveTrialUsage(
@@ -224,32 +224,134 @@ export async function reserveTrialUsage(
   return false;
 }
 
+function heldBy(
+  usage: Pick<
+    typeof schema.learnerTrialUsages.$inferSelect,
+    "storefrontCheckoutId" | "communityCheckoutId"
+  >,
+  ref: TrialCheckoutRef,
+): boolean {
+  return ref.checkout === "storefront"
+    ? usage.storefrontCheckoutId === ref.attemptId
+    : usage.communityCheckoutId === ref.attemptId;
+}
+
 /**
- * Marks the trial used when it starts. `used`: this attempt held the
- * reservation (or already used it, on a repeated event). `not_held`: another
- * attempt holds or used it, or it was released, so this second trial must be
- * cancelled at the provider.
+ * Claims the learner's trial when `subscription.trial_started` arrives for a
+ * trial checkout, inside the caller's transaction. The first trial to
+ * actually start wins:
+ *
+ * - held by this attempt: `reserved` becomes `used` (a repeat stays `used`);
+ * - `reserved` by another attempt (a parallel tab): it moves here as `used`,
+ *   and the other attempt is cancelled if its trial starts later;
+ * - `used` by another attempt: `not_held`, so the caller cancels this trial;
+ * - none live (released by an expired session, or never reserved): a `used`
+ *   row is inserted when the learner is still eligible.
+ *
+ * An erased learner (no school account) gets `not_held`.
  */
-export async function markTrialUsageUsed(
+export async function claimTrialUsageAtStart(
   db: AppDb,
+  entity: Omit<TrialEntity, "schoolAccountId"> & { schoolAccountId: string | null },
   ref: TrialCheckoutRef,
   clock: Clock,
 ): Promise<"used" | "not_held"> {
-  const held = (
-    await db
-      .select({ id: schema.learnerTrialUsages.id, status: schema.learnerTrialUsages.status })
-      .from(schema.learnerTrialUsages)
-      .where(and(refWhere(ref), ne(schema.learnerTrialUsages.status, "released")))
-      .limit(1)
-  )[0];
-  if (!held) return "not_held";
-  if (held.status === "reserved") {
-    await db
-      .update(schema.learnerTrialUsages)
-      .set({ status: "used", updatedAt: clock.now() })
-      .where(eq(schema.learnerTrialUsages.id, held.id));
+  if (!entity.schoolAccountId) return "not_held";
+  const learner: TrialEntity = { ...entity, schoolAccountId: entity.schoolAccountId };
+  // A parallel claim can win between the read and the write; re-read once.
+  for (let pass = 0; pass < 2; pass += 1) {
+    const now = clock.now();
+    const live = (
+      await db
+        .select()
+        .from(schema.learnerTrialUsages)
+        .where(liveUsageWhere(learner))
+        .limit(1)
+    )[0];
+    if (live) {
+      if (heldBy(live, ref) && live.status === "used") return "used";
+      if (!heldBy(live, ref) && live.status === "used") return "not_held";
+      const claimed = await db
+        .update(schema.learnerTrialUsages)
+        .set({ ...refColumns(ref), status: "used", updatedAt: now })
+        .where(
+          and(
+            eq(schema.learnerTrialUsages.id, live.id),
+            eq(schema.learnerTrialUsages.status, "reserved"),
+          ),
+        )
+        .returning({ id: schema.learnerTrialUsages.id });
+      if (claimed[0]) return "used";
+      continue;
+    }
+    if (!(await isTrialAvailable(db, learner))) return "not_held";
+    // ON CONFLICT rather than catching a unique violation, which would abort
+    // the caller's transaction.
+    const inserted = await db
+      .insert(schema.learnerTrialUsages)
+      .values({
+        id: uuidv7(clock),
+        schoolId: learner.schoolId,
+        schoolAccountId: learner.schoolAccountId,
+        entityType: learner.entityType,
+        entityId: learner.entityPublicId,
+        status: "used",
+        ...refColumns(ref),
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoNothing({
+        target: [
+          schema.learnerTrialUsages.schoolId,
+          schema.learnerTrialUsages.schoolAccountId,
+          schema.learnerTrialUsages.entityType,
+          schema.learnerTrialUsages.entityId,
+        ],
+        where: sql`status <> 'released'`,
+      })
+      .returning({ id: schema.learnerTrialUsages.id });
+    if (inserted[0]) return "used";
   }
-  return "used";
+  return "not_held";
+}
+
+/** How long a trial checkout's other provider events wait for its trial start. */
+export const TRIAL_START_WAIT_MS = 24 * 60 * 60 * 1000;
+
+/** Events that change nothing, so they never wait for a trial start. */
+const NO_OP_PAYMENT_EVENTS = new Set(["payment.ignored", "payment.processing"]);
+
+/**
+ * How to handle a provider event (other than `subscription.trial_started`)
+ * for a checkout attempt, given that events arrive in any order:
+ *
+ * - `apply`: process it as usual. Not a pending trial checkout, an event that
+ *   changes nothing, or a pending trial whose start never came within
+ *   `TRIAL_START_WAIT_MS` (the provider ignored the trial or dropped the
+ *   event), which is then processed like a normal checkout's;
+ * - `wait`: retry it later (by throwing), until the trial start is recorded;
+ * - `charged`: a positive first charge on a pending trial checkout: the
+ *   provider charged instead of starting a trial. The caller drops the trial
+ *   from the attempt, releases its usage, and processes a normal first
+ *   payment at once.
+ */
+export function pendingTrialEventHandling(
+  attempt: { trialDays: number | null; status: string; createdAt: Date },
+  eventType: string,
+  amountMinor: number | null,
+  now: Date,
+): "apply" | "wait" | "charged" {
+  if (attempt.trialDays === null || attempt.status !== "pending") return "apply";
+  if (NO_OP_PAYMENT_EVENTS.has(eventType)) return "apply";
+  if (!eventType.startsWith("payment.") && !eventType.startsWith("subscription.")) {
+    return "apply";
+  }
+  if (eventType === "payment.succeeded" && amountMinor !== null && amountMinor > 0) {
+    return "charged";
+  }
+  return now.getTime() - attempt.createdAt.getTime() < TRIAL_START_WAIT_MS
+    ? "wait"
+    : "apply";
 }
 
 /**

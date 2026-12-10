@@ -1,8 +1,23 @@
 import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { formatMoney } from "@courselit/api-contract/money";
 import { createLearnerTranslator } from "@courselit/learner-i18n";
-import { and, count, eq, gt, lte, ne, notExists, notInArray } from "drizzle-orm";
-import { type CheckoutItemLine, type CheckoutRef, checkoutItemLines } from "./checkout-add-on.js";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gt,
+  isNotNull,
+  lte,
+  ne,
+  notExists,
+  notInArray,
+} from "drizzle-orm";
+import {
+  type CheckoutItemLine,
+  type CheckoutRef,
+  checkoutItemLines,
+} from "./checkout-add-on.js";
 import * as schema from "./db/schema/index.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import { createAdminNotification } from "./notifications.js";
@@ -49,6 +64,8 @@ type Purchase = {
   occurredAt: Date;
   /** Later installments and subscription renewals of the same checkout. */
   renewal: boolean;
+  /** The first payment after a free trial: a receipt, not a welcome. */
+  trialConversion: boolean;
   membershipActive: boolean;
   /** A paid join to a community that approves its members, still waiting. */
   awaitingApproval: boolean;
@@ -116,6 +133,24 @@ async function claimPayment(
   return claimed.length > 0;
 }
 
+/** Whether the checkout's subscription converted from a free trial. */
+async function subscriptionConverted(
+  tx: AppDb,
+  resourceType: "product" | "community",
+  attemptId: string,
+): Promise<boolean> {
+  const table =
+    resourceType === "product"
+      ? schema.storefrontSubscriptions
+      : schema.communitySubscriptions;
+  const [row] = await tx
+    .select({ id: table.id })
+    .from(table)
+    .where(and(eq(table.checkoutId, attemptId), isNotNull(table.trialConvertedAt)))
+    .limit(1);
+  return Boolean(row);
+}
+
 async function claimProductPayment(
   tx: AppDb,
   providerPaymentId: string,
@@ -177,6 +212,10 @@ async function claimProductPayment(
     currency: payment.currency,
     occurredAt: payment.occurredAt,
     renewal: Number(payments?.total ?? 1) > 1,
+    trialConversion:
+      Number(payments?.total ?? 1) <= 1 &&
+      (row.attempt.trialDays !== null ||
+        (await subscriptionConverted(tx, "product", row.attempt.id))),
     membershipActive: row.membership?.status === "active",
     awaitingApproval: false,
     resourceType: "product",
@@ -252,6 +291,10 @@ async function claimCommunityPayment(
     currency: payment.currency,
     occurredAt: payment.occurredAt,
     renewal: Number(payments?.total ?? 1) > 1,
+    trialConversion:
+      Number(payments?.total ?? 1) <= 1 &&
+      (row.attempt.trialDays !== null ||
+        (await subscriptionConverted(tx, "community", row.attempt.id))),
     membershipActive: row.membership?.status === "active",
     awaitingApproval: row.membership?.status === "pending",
     resourceType: "community",
@@ -311,50 +354,59 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
     purchase.resourceType === "product"
       ? `${origin}/dashboard/courses/${encodeURIComponent(purchase.resourceId)}`
       : `${origin}/dashboard`;
-  const rendered = purchase.renewal
-    ? renderSchoolEmail({
-        schoolName: purchase.schoolName,
-        lang: locale,
-        paragraphs: [t("emails.receipt.renewalBody", { item }), ...details],
-        button: { label: t("emails.receipt.viewPurchases"), url: purchasesUrl },
-      })
-    : purchase.awaitingApproval
+  const rendered =
+    purchase.renewal || purchase.trialConversion
       ? renderSchoolEmail({
           schoolName: purchase.schoolName,
           lang: locale,
           paragraphs: [
-            t("emails.receipt.awaitingApprovalBody", { item, school: purchase.schoolName }),
+            purchase.renewal
+              ? t("emails.receipt.renewalBody", { item })
+              : t("emails.receipt.trialConvertedBody", { item }),
             ...details,
           ],
           button: { label: t("emails.receipt.viewPurchases"), url: purchasesUrl },
         })
-      : renderSchoolEmail({
-        schoolName: purchase.schoolName,
-        lang: locale,
-        paragraphs: [
-          free
-            ? t("emails.receipt.freeBody", { item })
-            : addOn
-              ? t("emails.receipt.paidBodyWithAddOn", {
-                  item,
-                  addOn: addOn.title,
-                  school: purchase.schoolName,
-                })
-              : t("emails.receipt.paidBody", { item, school: purchase.schoolName }),
-          ...details,
-        ],
-        button: {
-          label:
-            purchase.resourceType === "product"
-              ? t("emails.receipt.openItem", { item })
-              : t("emails.receipt.goToCommunity"),
-          url: resourceUrl,
-        },
-        footer: {
-          text: t("emails.receipt.footer"),
-          link: { label: t("emails.receipt.viewPurchases"), url: purchasesUrl },
-        },
-      });
+      : purchase.awaitingApproval
+        ? renderSchoolEmail({
+            schoolName: purchase.schoolName,
+            lang: locale,
+            paragraphs: [
+              t("emails.receipt.awaitingApprovalBody", {
+                item,
+                school: purchase.schoolName,
+              }),
+              ...details,
+            ],
+            button: { label: t("emails.receipt.viewPurchases"), url: purchasesUrl },
+          })
+        : renderSchoolEmail({
+            schoolName: purchase.schoolName,
+            lang: locale,
+            paragraphs: [
+              free
+                ? t("emails.receipt.freeBody", { item })
+                : addOn
+                  ? t("emails.receipt.paidBodyWithAddOn", {
+                      item,
+                      addOn: addOn.title,
+                      school: purchase.schoolName,
+                    })
+                  : t("emails.receipt.paidBody", { item, school: purchase.schoolName }),
+              ...details,
+            ],
+            button: {
+              label:
+                purchase.resourceType === "product"
+                  ? t("emails.receipt.openItem", { item })
+                  : t("emails.receipt.goToCommunity"),
+              url: resourceUrl,
+            },
+            footer: {
+              text: t("emails.receipt.footer"),
+              link: { label: t("emails.receipt.viewPurchases"), url: purchasesUrl },
+            },
+          });
   await queueSchoolEmail(
     tx,
     purchase.schoolId,
@@ -362,11 +414,13 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
       to: account.email,
       subject: purchase.renewal
         ? t("emails.receipt.subjectRenewal", { item })
-        : free
-          ? t("emails.receipt.subjectFree", { item })
-          : addOn
-            ? t("emails.receipt.subjectPaidWithAddOn", { item, addOn: addOn.title })
-            : t("emails.receipt.subjectPaid", { item }),
+        : purchase.trialConversion
+          ? t("emails.receipt.subjectPaid", { item })
+          : free
+            ? t("emails.receipt.subjectFree", { item })
+            : addOn
+              ? t("emails.receipt.subjectPaidWithAddOn", { item, addOn: addOn.title })
+              : t("emails.receipt.subjectPaid", { item }),
       ...rendered,
       idempotencyKey: `receipt:${purchase.paymentPublicId}`,
     },
@@ -752,6 +806,9 @@ export async function notifyCheckoutRefused(
  * purchases get a confirmation with a link to the item and alert the team
  * (see createPurchaseAlerts); later installments and renewals get a short
  * "payment received" receipt and no alert.
+ * The first payment after a free trial gets the plain receipt and a
+ * "converted from trial" sale alert: the trial start already welcomed the
+ * learner and announced the member (see notifyTrialStarted).
  * Free community joins awaiting approval get nothing here: the learner hears
  * back when they are let in. Paid ones get a receipt saying the request is
  * waiting for approval, and the team a join-request alert.
@@ -773,7 +830,8 @@ export async function notifyPaymentSucceeded(
       if (!purchase) return;
       if (purchase.amountMinor === 0 && !purchase.membershipActive) return;
       await queuePurchaseReceipt(tx, purchase, clock);
-      if (!purchase.renewal) await createPurchaseAlerts(tx, purchase, clock);
+      if (purchase.trialConversion) await createConversionAlert(tx, purchase, clock);
+      else if (!purchase.renewal) await createPurchaseAlerts(tx, purchase, clock);
     });
   } catch (error) {
     console.error("[CourseLit] Purchase notification failed", {
@@ -862,5 +920,483 @@ export async function notifyFreeEnrolment(
       error: error instanceof Error ? error.message : String(error),
     }); // eslint-disable-line no-console
     reportError(error, "commerce.enrolment_notification");
+  }
+}
+
+/** The staff alert for a free trial that started. Marked "trial": nothing
+ * was charged yet. */
+export function trialAlertText(
+  trial: Pick<Purchase, "resourceType" | "title" | "planName"> & { trialDays: number },
+  who: string,
+  amount: string,
+  endsOn: string,
+): { title: string; body: string } {
+  const then = `It ends on ${endsOn}, when the first payment of ${amount} is due.`;
+  if (trial.resourceType === "product") {
+    return {
+      title: `New trial: ${trial.title}`,
+      body: `${who} started a ${trial.trialDays}-day free trial of ${trial.title} (${trial.planName}). ${then}`,
+    };
+  }
+  return {
+    title: `New trial member: ${trial.title}`,
+    body: `${who} joined ${trial.title} on a ${trial.trialDays}-day free trial of the ${trial.planName} plan. ${then}`,
+  };
+}
+
+/** The staff sale alert for the first payment after a free trial. The new
+ * member was already announced when the trial started. */
+export function conversionAlertText(
+  purchase: Pick<Purchase, "resourceType" | "title" | "planName">,
+  who: string,
+  amount: string,
+): { title: string; body: string } {
+  return {
+    title: `Trial converted: ${purchase.title}`,
+    body:
+      purchase.resourceType === "product"
+        ? `${who}'s free trial of ${purchase.title} (${purchase.planName}) converted to a paid subscription. First payment: ${amount}.`
+        : `${who}'s free trial of ${purchase.title} on the ${purchase.planName} plan converted to a paid subscription. First payment: ${amount}.`,
+  };
+}
+
+async function createConversionAlert(tx: AppDb, purchase: Purchase, clock: Clock) {
+  const who = await buyerName(tx, purchase);
+  await alertStaff(
+    tx,
+    purchase,
+    {
+      type: NEW_SALE_NOTIFICATION_TYPE,
+      ...conversionAlertText(
+        purchase,
+        who,
+        formatAmount(purchase.amountMinor, purchase.currency),
+      ),
+    },
+    clock,
+  );
+}
+
+/** A trial checkout with what its emails and alerts need. */
+type TrialCheckout = {
+  schoolId: string;
+  schoolName: string;
+  schoolLocale: string;
+  schoolAccountId: string | null;
+  attemptId: string;
+  attemptStatus: string;
+  resourceType: "product" | "community";
+  resourceId: string;
+  slug: string;
+  title: string;
+  planName: string;
+  billingInterval: "month" | "year" | null;
+  requiresPaymentMethod: boolean;
+  /** The price after the trial, as fixed when the checkout started. */
+  amountMinor: number;
+  currency: string;
+  trialDays: number | null;
+  attemptTrialEndsAt: Date | null;
+  membership: { id: string; createdAt: Date } | null;
+};
+
+type TrialSubscription = {
+  id: string;
+  trialEndsAt: Date | null;
+  trialConvertedAt: Date | null;
+};
+
+async function loadTrialCheckout(
+  tx: AppDb,
+  resourceType: "product" | "community",
+  attemptId: string,
+): Promise<TrialCheckout | null> {
+  if (resourceType === "product") {
+    const [row] = await tx
+      .select({
+        attempt: schema.storefrontCheckoutAttempts,
+        product: schema.products,
+        plan: schema.storefrontPlans,
+        school: schema.schools,
+        membership: schema.learnerMemberships,
+      })
+      .from(schema.storefrontCheckoutAttempts)
+      .innerJoin(
+        schema.products,
+        eq(schema.products.id, schema.storefrontCheckoutAttempts.productId),
+      )
+      .innerJoin(
+        schema.storefrontPlans,
+        eq(schema.storefrontPlans.id, schema.storefrontCheckoutAttempts.planId),
+      )
+      .innerJoin(
+        schema.schools,
+        eq(schema.schools.id, schema.storefrontCheckoutAttempts.schoolId),
+      )
+      .leftJoin(
+        schema.learnerMemberships,
+        eq(
+          schema.learnerMemberships.id,
+          schema.storefrontCheckoutAttempts.membershipId,
+        ),
+      )
+      .where(eq(schema.storefrontCheckoutAttempts.id, attemptId))
+      .limit(1);
+    if (!row) return null;
+    return {
+      schoolId: row.school.id,
+      schoolName: row.school.name,
+      schoolLocale: row.school.locale,
+      schoolAccountId: row.attempt.schoolAccountId,
+      attemptId: row.attempt.id,
+      attemptStatus: row.attempt.status,
+      resourceType,
+      resourceId: row.product.publicId,
+      slug: row.product.slug || row.product.publicId,
+      title: row.product.title,
+      planName: row.plan.name,
+      billingInterval: row.plan.billingInterval,
+      requiresPaymentMethod: row.plan.trialRequiresPaymentMethod,
+      amountMinor: row.attempt.amountMinor,
+      currency: row.attempt.currency,
+      trialDays: row.attempt.trialDays,
+      attemptTrialEndsAt: row.attempt.trialEndsAt,
+      membership: row.membership,
+    };
+  }
+  const [row] = await tx
+    .select({
+      attempt: schema.communityCheckoutAttempts,
+      community: schema.communities,
+      plan: schema.storefrontPlans,
+      school: schema.schools,
+      membership: schema.learnerMemberships,
+    })
+    .from(schema.communityCheckoutAttempts)
+    .innerJoin(
+      schema.communities,
+      eq(schema.communities.id, schema.communityCheckoutAttempts.communityId),
+    )
+    .innerJoin(
+      schema.storefrontPlans,
+      eq(schema.storefrontPlans.id, schema.communityCheckoutAttempts.planId),
+    )
+    .innerJoin(
+      schema.schools,
+      eq(schema.schools.id, schema.communityCheckoutAttempts.schoolId),
+    )
+    .leftJoin(
+      schema.learnerMemberships,
+      eq(schema.learnerMemberships.id, schema.communityCheckoutAttempts.membershipId),
+    )
+    .where(eq(schema.communityCheckoutAttempts.id, attemptId))
+    .limit(1);
+  if (!row) return null;
+  return {
+    schoolId: row.school.id,
+    schoolName: row.school.name,
+    schoolLocale: row.school.locale,
+    schoolAccountId: row.attempt.schoolAccountId,
+    attemptId: row.attempt.id,
+    attemptStatus: row.attempt.status,
+    resourceType,
+    resourceId: row.community.publicId,
+    slug: row.community.slug || row.community.publicId,
+    title: row.community.name,
+    planName: row.plan.name,
+    billingInterval: row.plan.billingInterval,
+    requiresPaymentMethod: row.plan.trialRequiresPaymentMethod,
+    amountMinor: row.attempt.amountMinor,
+    currency: row.attempt.currency,
+    trialDays: row.attempt.trialDays,
+    attemptTrialEndsAt: row.attempt.trialEndsAt,
+    membership: row.membership,
+  };
+}
+
+async function loadTrialSubscription(
+  tx: AppDb,
+  resourceType: "product" | "community",
+  where: { attemptId: string } | { subscriptionId: string },
+): Promise<(TrialSubscription & { checkoutId: string }) | null> {
+  const table =
+    resourceType === "product"
+      ? schema.storefrontSubscriptions
+      : schema.communitySubscriptions;
+  const [row] = await tx
+    .select({
+      id: table.id,
+      checkoutId: table.checkoutId,
+      trialEndsAt: table.trialEndsAt,
+      trialConvertedAt: table.trialConvertedAt,
+    })
+    .from(table)
+    .where(
+      "attemptId" in where
+        ? eq(table.checkoutId, where.attemptId)
+        : eq(table.id, where.subscriptionId),
+    )
+    .orderBy(desc(table.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/** The learner's address, unless they were erased or are being erased. */
+async function learnerEmail(
+  tx: AppDb,
+  schoolAccountId: string | null,
+): Promise<string | null> {
+  if (!schoolAccountId) return null;
+  const [account] = await tx
+    .select({
+      email: schema.schoolAccounts.email,
+      status: schema.schoolAccounts.status,
+    })
+    .from(schema.schoolAccounts)
+    .where(eq(schema.schoolAccounts.id, schoolAccountId))
+    .limit(1);
+  if (!account || account.status === "deletion_pending") return null;
+  return account.email;
+}
+
+/** Where a learner manages (or cancels) the subscription. */
+function manageSubscriptionUrl(origin: string, trial: TrialCheckout): string {
+  return trial.resourceType === "product"
+    ? `${origin}/dashboard/products#product-${encodeURIComponent(trial.resourceId)}`
+    : `${origin}/dashboard`;
+}
+
+/** Trials this short get no reminder, so the start email names the charge. */
+const SHORT_TRIAL_DAYS = 3;
+
+async function queueTrialStartedEmail(
+  tx: AppDb,
+  trial: TrialCheckout,
+  endsAt: Date,
+  clock: Clock,
+) {
+  const to = await learnerEmail(tx, trial.schoolAccountId);
+  if (!to) return;
+  const origin = await schoolSiteUrl(tx, trial.schoolId);
+  if (!origin) return;
+  const { locale, t, format } = createLearnerTranslator(trial.schoolLocale);
+  const item = trial.title;
+  const date = format.dateTime(endsAt, { dateStyle: "long", timeZone: "UTC" });
+  const amount = formatMoney(trial.amountMinor, trial.currency, { locale });
+  const paragraphs = [
+    t("emails.trialStarted.body", {
+      item,
+      school: trial.schoolName,
+      plan: trial.planName,
+      date,
+    }),
+    t("emails.trialStarted.priceAfter", {
+      interval: trial.billingInterval ?? "month",
+      price: amount,
+    }),
+    ...(trial.requiresPaymentMethod
+      ? [
+          ...((trial.trialDays ?? 0) <= SHORT_TRIAL_DAYS
+            ? [t("emails.trialStarted.firstCharge", { amount, date })]
+            : []),
+          t("emails.trialStarted.cancel", { date }),
+        ]
+      : [t("emails.trialStarted.noCard", { date })]),
+  ];
+  const rendered = renderSchoolEmail({
+    schoolName: trial.schoolName,
+    lang: locale,
+    paragraphs,
+    button: {
+      label:
+        trial.resourceType === "product"
+          ? t("emails.receipt.openItem", { item })
+          : t("emails.receipt.goToCommunity"),
+      url:
+        trial.resourceType === "product"
+          ? `${origin}/dashboard/courses/${encodeURIComponent(trial.resourceId)}`
+          : `${origin}/dashboard`,
+    },
+    footer: {
+      text: t("emails.receipt.footer"),
+      link: {
+        label: t("emails.trialStarted.manage"),
+        url: manageSubscriptionUrl(origin, trial),
+      },
+    },
+  });
+  await queueSchoolEmail(
+    tx,
+    trial.schoolId,
+    {
+      to,
+      subject: t("emails.trialStarted.subject", { item }),
+      ...rendered,
+      idempotencyKey: `trial-started:${trial.attemptId}`,
+    },
+    clock,
+  );
+}
+
+/**
+ * Sends the learner the "your free trial has started" email, in place of the
+ * first-purchase welcome, and alerts the team about the new trial. Once per
+ * checkout attempt (`checkoutId` is the attempt row id). Call it after the
+ * trial-start transition has committed.
+ *
+ * Delivery problems never fail the caller.
+ */
+export async function notifyTrialStarted(
+  db: AppDb,
+  input: { resourceType: "product" | "community"; checkoutId: string },
+  clock: Clock,
+): Promise<void> {
+  try {
+    await db.transaction(async (rawTx) => {
+      const tx = rawTx as unknown as AppDb;
+      const trial = await loadTrialCheckout(tx, input.resourceType, input.checkoutId);
+      if (!trial || trial.trialDays === null || trial.attemptStatus !== "trial_started")
+        return;
+      const subscription = await loadTrialSubscription(tx, input.resourceType, {
+        attemptId: trial.attemptId,
+      });
+      const endsAt = subscription?.trialEndsAt ?? trial.attemptTrialEndsAt;
+      if (!endsAt) return;
+      if (
+        !(await claimPayment(
+          tx,
+          trial.schoolId,
+          `trial-started:${trial.attemptId}`,
+          clock,
+        ))
+      ) {
+        return;
+      }
+      await queueTrialStartedEmail(tx, trial, endsAt, clock);
+      const purchase: AlertedPurchase = {
+        schoolId: trial.schoolId,
+        schoolAccountId: trial.schoolAccountId,
+        paymentPublicId: `trial-started:${trial.attemptId}`,
+        membership: trial.membership,
+        amountMinor: trial.amountMinor,
+        currency: trial.currency,
+        occurredAt: clock.now(),
+        awaitingApproval: false,
+        resourceType: trial.resourceType,
+        resourceId: trial.resourceId,
+        title: trial.title,
+        planName: trial.planName,
+      };
+      await alertStaff(
+        tx,
+        purchase,
+        {
+          type: NEW_SALE_NOTIFICATION_TYPE,
+          ...trialAlertText(
+            { ...trial, trialDays: trial.trialDays },
+            await buyerName(tx, purchase),
+            formatAmount(trial.amountMinor, trial.currency),
+            endsAt.toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" }),
+          ),
+        },
+        clock,
+      );
+    });
+  } catch (error) {
+    console.error("[CourseLit] Trial start notification failed", {
+      resourceType: input.resourceType,
+      error: error instanceof Error ? error.message : String(error),
+    }); // eslint-disable-line no-console
+    reportError(error, "commerce.trial_started_notification");
+  }
+}
+
+/**
+ * Queues the "your trial has ended" email for an unconverted trial, once per
+ * subscription. Runs inside the caller's transaction; `notifyTrialEnded` is
+ * the safe wrapper. Returns whether an email was queued.
+ */
+export async function queueTrialEndedEmail(
+  tx: AppDb,
+  input: { resourceType: "product" | "community"; subscriptionId: string },
+  clock: Clock,
+): Promise<boolean> {
+  const subscription = await loadTrialSubscription(tx, input.resourceType, {
+    subscriptionId: input.subscriptionId,
+  });
+  if (!subscription?.trialEndsAt || subscription.trialConvertedAt) return false;
+  const trial = await loadTrialCheckout(
+    tx,
+    input.resourceType,
+    subscription.checkoutId,
+  );
+  if (!trial) return false;
+  const to = await learnerEmail(tx, trial.schoolAccountId);
+  if (!to) return false;
+  const origin = await schoolSiteUrl(tx, trial.schoolId);
+  if (!origin) return false;
+  if (
+    !(await claimPayment(tx, trial.schoolId, `trial-ended:${subscription.id}`, clock))
+  ) {
+    return false;
+  }
+  const { locale, t, format } = createLearnerTranslator(trial.schoolLocale);
+  const item = trial.title;
+  // A trial the provider ended early ended then, not on its planned end.
+  const endedAt = new Date(
+    Math.min(subscription.trialEndsAt.getTime(), clock.now().getTime()),
+  );
+  const rendered = renderSchoolEmail({
+    schoolName: trial.schoolName,
+    lang: locale,
+    paragraphs: [
+      t("emails.trialEnded.body", {
+        item,
+        date: format.dateTime(endedAt, { dateStyle: "long", timeZone: "UTC" }),
+      }),
+      t("emails.trialEnded.subscribeHint"),
+    ],
+    button: {
+      label: t("emails.trialEnded.subscribe", { item }),
+      url: `${origin}/p/${encodeURIComponent(trial.slug)}`,
+    },
+  });
+  await queueSchoolEmail(
+    tx,
+    trial.schoolId,
+    {
+      to,
+      subject: t("emails.trialEnded.subject", { item }),
+      ...rendered,
+      idempotencyKey: `trial-ended:${subscription.id}`,
+    },
+    clock,
+  );
+  return true;
+}
+
+/**
+ * Sends the learner "your trial has ended", with a link to subscribe, once
+ * per subscription (`subscriptionId` is the storefront or community
+ * subscription row id). Nothing for a trial that converted. Call it after
+ * access has been ended.
+ *
+ * Delivery problems never fail the caller.
+ */
+export async function notifyTrialEnded(
+  db: AppDb,
+  input: { resourceType: "product" | "community"; subscriptionId: string },
+  clock: Clock,
+): Promise<void> {
+  try {
+    await db.transaction(async (rawTx) => {
+      await queueTrialEndedEmail(rawTx as unknown as AppDb, input, clock);
+    });
+  } catch (error) {
+    console.error("[CourseLit] Trial end notification failed", {
+      resourceType: input.resourceType,
+      error: error instanceof Error ? error.message : String(error),
+    }); // eslint-disable-line no-console
+    reportError(error, "commerce.trial_ended_notification");
   }
 }

@@ -60,7 +60,24 @@ import {
   revokeLearnerMembership,
   unstageLearnerMembership,
 } from "./learner-memberships.js";
-import { notifyCheckoutRefused, notifyPaymentSucceeded } from "./purchase-notifications.js";
+import {
+  isTrialAvailable,
+  isTrialing,
+  isUnconvertedTrial,
+  claimTrialUsageAtStart,
+  offeredTrial,
+  pendingTrialEventHandling,
+  releaseTrialUsage,
+  reserveTrialUsage,
+  type TrialEntity,
+  trialEndsAt,
+} from "./learner-trials.js";
+import {
+  notifyCheckoutRefused,
+  notifyPaymentSucceeded,
+  notifyTrialEnded,
+  notifyTrialStarted,
+} from "./purchase-notifications.js";
 import { assertRateLimit } from "./rate-limit.js";
 import { nextRefundedAmount } from "./revenue.js";
 import { sourceTypeForKind } from "./storefront.js";
@@ -484,12 +501,44 @@ function checkoutSessionExpired(row: CheckoutSessionRow, clock: Clock): boolean 
   return row.expiresAt.getTime() <= clock.now().getTime();
 }
 
+/** Whether an attempt's status completes its checkout session. */
+function finalCheckoutStatus(status: CheckoutStatus): boolean {
+  return status === "paid" || status === "trial_started";
+}
+
+/**
+ * Gives back the trial a checkout session's attempt reserved, when the
+ * session expires before the trial started. A trial that started is `used`
+ * and stays so.
+ */
+async function releaseSessionTrial(
+  db: AppDb,
+  row: Pick<CheckoutSessionRow, "checkoutId" | "communityCheckoutId">,
+  clock: Clock,
+) {
+  if (row.checkoutId) {
+    await releaseTrialUsage(
+      db,
+      { checkout: "storefront", attemptId: row.checkoutId },
+      clock,
+    );
+  }
+  if (row.communityCheckoutId) {
+    await releaseTrialUsage(
+      db,
+      { checkout: "community", attemptId: row.communityCheckoutId },
+      clock,
+    );
+  }
+}
+
 async function expireCheckoutSession(db: AppDb, row: CheckoutSessionRow, clock: Clock) {
   const now = clock.now();
   await db
     .update(schema.storefrontCheckoutSessions)
     .set({ status: "expired", updatedAt: now })
     .where(eq(schema.storefrontCheckoutSessions.id, row.id));
+  await releaseSessionTrial(db, row, clock);
 }
 
 export async function createCheckoutSession(
@@ -535,14 +584,22 @@ export async function createCheckoutSession(
   // Checkout intents contain no financial history. Remove stale intents as
   // new ones are created; the checkout attempt/payment rows remain the source
   // of truth for any provider callback or audit record.
-  await db
+  const stale = await db
     .delete(schema.storefrontCheckoutSessions)
     .where(
       and(
         eq(schema.storefrontCheckoutSessions.schoolId, school.schoolId),
         lt(schema.storefrontCheckoutSessions.expiresAt, now),
       ),
-    );
+    )
+    .returning({
+      status: schema.storefrontCheckoutSessions.status,
+      checkoutId: schema.storefrontCheckoutSessions.checkoutId,
+      communityCheckoutId: schema.storefrontCheckoutSessions.communityCheckoutId,
+    });
+  for (const expired of stale) {
+    if (expired.status !== "completed") await releaseSessionTrial(db, expired, clock);
+  }
   const session: CheckoutSessionRow = {
     id: uuidv7(clock),
     publicId: createPublicId("cse", clock),
@@ -931,7 +988,7 @@ export async function startCheckoutSession(
       .update(schema.storefrontCheckoutSessions)
       .set({
         communityCheckoutId: attempt[0]?.id ?? null,
-        status: result.value.status === "paid" ? "completed" : "open",
+        status: finalCheckoutStatus(result.value.status) ? "completed" : "open",
         updatedAt: clock.now(),
       })
       .where(eq(schema.storefrontCheckoutSessions.id, row.session.id));
@@ -946,11 +1003,11 @@ export async function startCheckoutSession(
         .update(schema.storefrontCheckoutSessions)
         .set({
           checkoutId: attempt[0].id,
-          status: result.value.status === "paid" ? "completed" : "open",
+          status: finalCheckoutStatus(result.value.status) ? "completed" : "open",
           updatedAt: clock.now(),
         })
         .where(eq(schema.storefrontCheckoutSessions.id, row.session.id));
-    } else if (result.value.status === "paid") {
+    } else if (finalCheckoutStatus(result.value.status)) {
       await db
         .update(schema.storefrontCheckoutSessions)
         .set({ status: "completed", updatedAt: clock.now() })
@@ -1134,6 +1191,42 @@ async function fulfillFreeCheckout(
   });
 }
 
+/**
+ * Whether the product subscription behind a membership is in its free trial
+ * (unconverted, not yet ended), whatever its status: a trial the learner
+ * cancelled still gives access until it ends.
+ */
+async function inProductTrial(
+  db: AppDb,
+  schoolId: string,
+  providerSubscriptionId: string,
+  clock: Clock,
+): Promise<boolean> {
+  const subscription = (
+    await db
+      .select({ subscription: schema.storefrontSubscriptions })
+      .from(schema.storefrontSubscriptions)
+      .innerJoin(
+        schema.storefrontCheckoutAttempts,
+        eq(
+          schema.storefrontCheckoutAttempts.id,
+          schema.storefrontSubscriptions.checkoutId,
+        ),
+      )
+      .where(
+        and(
+          eq(
+            schema.storefrontSubscriptions.providerSubscriptionId,
+            providerSubscriptionId,
+          ),
+          eq(schema.storefrontCheckoutAttempts.schoolId, schoolId),
+        ),
+      )
+      .limit(1)
+  )[0]?.subscription;
+  return !!subscription && isTrialing(subscription, clock.now());
+}
+
 export async function startLearnerCheckout(
   db: AppDb,
   context: CheckoutContext,
@@ -1226,8 +1319,16 @@ export async function startLearnerCheckout(
   // unless) they paid again. Only a subscription the provider reports as
   // lapsed counts as no longer having access.
   if (existingMembership?.status === "active") {
+    // A trial keeps access until it ends, even one the learner cancelled
+    // (Razorpay cancels at once at the provider), so the provider isn't asked.
     const subscriptionLapsed =
       Boolean(existingMembership.subscriptionId) &&
+      !(await inProductTrial(
+        db,
+        context.schoolId,
+        existingMembership.subscriptionId!,
+        clock,
+      )) &&
       Boolean(paymentProvider?.validateSubscription) &&
       !(await paymentProvider!.validateSubscription!(existingMembership.subscriptionId!));
     if (!subscriptionLapsed) {
@@ -1263,13 +1364,32 @@ export async function startLearnerCheckout(
     clock,
   );
   if (!priced.ok) return priced;
-  const bumpChoice = await orderBumpForStart(db, {
+  const trialEntity: TrialEntity = {
     schoolId: context.schoolId,
-    plan: selected.plan,
-    currency: selected.school.currency.toUpperCase(),
-    offerId: input.orderBumpOfferId,
     schoolAccountId: accountId,
-  });
+    entityType: "product",
+    entityPublicId: selected.product.publicId,
+    entityId: selected.product.id,
+  };
+  // A free checkout charges nothing later either, so it never has a trial; a
+  // learner who used theirs gets a normal paid checkout.
+  const offered =
+    paymentProvider && !priced.value.free
+      ? offeredTrial(selected.plan, paymentProvider.trials, {
+          hasDiscount: priced.value.discountAmountMinor > 0,
+        })
+      : null;
+  let trial = offered && (await isTrialAvailable(db, trialEntity)) ? offered : null;
+  // Order bumps and trials never combine (add-ons are charged at once).
+  const bumpChoice = trial
+    ? ({ ok: true, value: null } as const)
+    : await orderBumpForStart(db, {
+        schoolId: context.schoolId,
+        plan: selected.plan,
+        currency: selected.school.currency.toUpperCase(),
+        offerId: input.orderBumpOfferId,
+        schoolAccountId: accountId,
+      });
   if (!bumpChoice.ok) return error("conflict", { reason: bumpChoice.reason });
   const bump = bumpChoice.value;
   const pricing = withAddOn(priced.value, bump?.amountMinor ?? null);
@@ -1292,8 +1412,10 @@ export async function startLearnerCheckout(
     currency: selected.school.currency.toUpperCase(),
     amountMinor: pricing.amountMinor,
     ...checkoutDiscountValues(pricing),
-    trialDays: null,
-    trialEndsAt: null,
+    // `amountMinor` stays the post-trial price: the first charge is checked
+    // against it.
+    trialDays: trial?.days ?? null,
+    trialEndsAt: trial ? trialEndsAt(trial.days, now) : null,
     createdAt: now,
     updatedAt: now,
     completedAt: null,
@@ -1306,6 +1428,27 @@ export async function startLearnerCheckout(
       return error("conflict", { reason: "checkout_in_progress" });
     }
     throw caught;
+  }
+  // Reserved right after the attempt it points at exists. Not in one
+  // transaction: a parallel reservation surfaces as a unique violation, which
+  // `reserveTrialUsage` recovers from and Postgres can't inside a transaction.
+  // Losing the race (the trial was used meanwhile) makes it a paid checkout.
+  if (
+    trial &&
+    !(await reserveTrialUsage(
+      db,
+      trialEntity,
+      { checkout: "storefront", attemptId: row.id },
+      clock,
+    ))
+  ) {
+    trial = null;
+    row.trialDays = null;
+    row.trialEndsAt = null;
+    await db
+      .update(schema.storefrontCheckoutAttempts)
+      .set({ trialDays: null, trialEndsAt: null })
+      .where(eq(schema.storefrontCheckoutAttempts.id, row.id));
   }
   await insertMainCheckoutItem(
     db,
@@ -1389,6 +1532,7 @@ export async function startLearnerCheckout(
       ...(bump
         ? { addOn: { title: bump.addOnProduct.title, amountMinor: bump.amountMinor } }
         : {}),
+      ...(trial ? { trial } : {}),
       product: { id: selected.product.publicId, title: selected.product.title },
       schoolName: selected.school.name,
       customer: { email: context.learnerEmail, name: context.learnerName },
@@ -1415,6 +1559,7 @@ export async function startLearnerCheckout(
       entity_type: "product",
     });
     await markCheckoutFailed(db, row.id, clock);
+    await releaseTrialUsage(db, { checkout: "storefront", attemptId: row.id }, clock);
     await unstageLearnerMembership(db, membership.id, existingMembership);
     await unstageAddOn(db, stagedAddOn);
     await notifyCheckoutRefused(
@@ -1437,22 +1582,25 @@ export async function startLearnerCheckout(
       updatedAt,
     })
     .where(eq(schema.storefrontCheckoutAttempts.id, row.id));
-  await db.insert(schema.storefrontInvoices).values({
-    id: uuidv7(clock),
-    publicId: createPublicId("inv", clock),
-    paymentId: null,
-    checkoutId: row.id,
-    membershipId: linkedRow.membershipId,
-    providerInvoiceId: null,
-    status: "pending",
-    currency: row.currency,
-    amountMinor: row.amountMinor,
-    couponCode: row.couponCode,
-    discountAmountMinor: row.discountAmountMinor,
-    issuedAt: updatedAt,
-    createdAt: updatedAt,
-    updatedAt,
-  });
+  // A trial charges nothing today; its first charge creates the invoice.
+  if (!trial) {
+    await db.insert(schema.storefrontInvoices).values({
+      id: uuidv7(clock),
+      publicId: createPublicId("inv", clock),
+      paymentId: null,
+      checkoutId: row.id,
+      membershipId: linkedRow.membershipId,
+      providerInvoiceId: null,
+      status: "pending",
+      currency: row.currency,
+      amountMinor: row.amountMinor,
+      couponCode: row.couponCode,
+      discountAmountMinor: row.discountAmountMinor,
+      issuedAt: updatedAt,
+      createdAt: updatedAt,
+      updatedAt,
+    });
+  }
   return {
     ok: true,
     value: {
@@ -1642,18 +1790,205 @@ async function findEventCheckout(
   return rows[0] ?? null;
 }
 
+/** Returns whether access was revoked (the attempt still owned it). */
 export async function revokeStorefrontAccess(
   tx: AppDb,
   attempt: CheckoutRow,
   clock: Clock,
   status: "expired" | "payment_failed",
   options?: { cancelSubscription?: boolean; paymentProvider?: PaymentProvider | null },
-) {
-  if (!attempt.membershipId) return;
-  await revokeLearnerMembership(tx, attempt.membershipId, status, clock, {
+): Promise<boolean> {
+  if (!attempt.membershipId) return false;
+  return revokeLearnerMembership(tx, attempt.membershipId, status, clock, {
     ...options,
     ownedBy: attempt.publicId,
   });
+}
+
+type EventCheckout = NonNullable<Awaited<ReturnType<typeof findEventCheckout>>>;
+
+/**
+ * `subscription.trial_started` for a product checkout started as a trial.
+ * Once per attempt: the attempt becomes `trial_started`, the subscription is
+ * recorded with its trial end (the provider's wins), the membership is
+ * activated and linked, and the trial usage becomes `used`. Nothing is
+ * charged, so no payment, invoice, purchase or revenue is recorded; the first
+ * `payment.succeeded` converts it. A second trial (another tab already used
+ * the learner's one) is cancelled at the provider at once, uncharged.
+ */
+async function startProductTrial(
+  db: AppDb,
+  eventCheckout: EventCheckout | null,
+  data: Record<string, unknown>,
+  clock: Clock,
+  requestId: string,
+  paymentProvider?: PaymentProvider,
+): Promise<"processed" | "ignored"> {
+  if (!eventCheckout || eventCheckout.attempt.trialDays === null) return "ignored";
+  const subscriptionId = stringValue(data.subscription_id ?? data.id);
+  if (!subscriptionId) throw new Error("trial_subscription_missing");
+  const now = clock.now();
+  const ref = { checkout: "storefront" as const, attemptId: eventCheckout.attempt.id };
+  const outcome = await db.transaction(async (rawTx) => {
+    const tx = rawTx as unknown as AppDb;
+    const current = (
+      await tx
+        .select()
+        .from(schema.storefrontCheckoutAttempts)
+        .where(eq(schema.storefrontCheckoutAttempts.id, ref.attemptId))
+        .for("update")
+        .limit(1)
+    )[0];
+    // A repeated event, or one for an attempt cancelled as a second trial.
+    if (!current || current.status !== "pending") return "repeat" as const;
+    // The first trial to start claims the learner's one trial; an erased
+    // learner, or a trial another attempt already used, gets cancelled.
+    const usage = await claimTrialUsageAtStart(
+      tx,
+      {
+        schoolId: current.schoolId,
+        schoolAccountId: current.schoolAccountId,
+        entityType: "product",
+        entityPublicId: eventCheckout.product.publicId,
+        entityId: current.productId,
+      },
+      ref,
+      clock,
+    );
+    if (usage === "not_held") return "second_trial" as const;
+    const endsAt =
+      dateValue(data.trial_ends_at) ??
+      current.trialEndsAt ??
+      trialEndsAt(current.trialDays ?? eventCheckout.attempt.trialDays!, now);
+    await tx
+      .update(schema.storefrontCheckoutAttempts)
+      .set({ status: "trial_started", trialEndsAt: endsAt, updatedAt: now })
+      .where(eq(schema.storefrontCheckoutAttempts.id, current.id));
+    // A learner erased since the checkout began has nobody to grant access to.
+    const membership = current.schoolAccountId
+      ? await upsertLearnerMembership(
+          tx,
+          {
+            schoolId: current.schoolId,
+            schoolAccountId: current.schoolAccountId,
+            entityType: "product",
+            entityId: eventCheckout.product.publicId,
+            paymentPlanId: eventCheckout.plan.publicId,
+            status: "active",
+            subscriptionId,
+            subscriptionMethod: current.provider,
+            sessionId: current.publicId,
+          },
+          clock,
+        )
+      : null;
+    if (membership && current.membershipId !== membership.id) {
+      await tx
+        .update(schema.storefrontCheckoutAttempts)
+        .set({ membershipId: membership.id, updatedAt: now })
+        .where(eq(schema.storefrontCheckoutAttempts.id, current.id));
+    }
+    const existing = (
+      await tx
+        .select({ id: schema.storefrontSubscriptions.id })
+        .from(schema.storefrontSubscriptions)
+        .where(
+          eq(schema.storefrontSubscriptions.providerSubscriptionId, subscriptionId),
+        )
+        .limit(1)
+    )[0];
+    const currentPeriodEnd = dateValue(data.current_period_end) ?? endsAt;
+    if (existing) {
+      await tx
+        .update(schema.storefrontSubscriptions)
+        .set({ trialEndsAt: endsAt, currentPeriodEnd, updatedAt: now })
+        .where(eq(schema.storefrontSubscriptions.id, existing.id));
+    } else {
+      await tx.insert(schema.storefrontSubscriptions).values({
+        id: uuidv7(clock),
+        publicId: createPublicId("sub", clock),
+        checkoutId: current.id,
+        providerSubscriptionId: subscriptionId,
+        status: "active",
+        currentPeriodEnd,
+        cancelAt: null,
+        cancelAtPeriodEnd: false,
+        trialEndsAt: endsAt,
+        trialConvertedAt: null,
+        trialReminderSentAt: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    await tx
+      .update(schema.storefrontCheckoutSessions)
+      .set({ status: "completed", updatedAt: now })
+      .where(eq(schema.storefrontCheckoutSessions.checkoutId, current.id));
+    await tx.insert(schema.auditEvents).values({
+      id: uuidv7(clock),
+      schoolId: current.schoolId,
+      actorId: "payment:webhook",
+      action: "storefront_checkout.trial_started",
+      resourceType: "storefront_checkout",
+      resourceId: current.publicId,
+      requestId,
+      createdAt: now,
+    });
+    return "started" as const;
+  });
+  if (outcome === "repeat") return "processed";
+  if (outcome === "second_trial") {
+    // Cancel before recording it, so a provider outage retries the event
+    // rather than leaving a trial that would charge.
+    if (!paymentProvider?.cancelSubscription) throw new Error("provider_unavailable");
+    await paymentProvider.cancelSubscription(subscriptionId);
+    await db
+      .update(schema.storefrontCheckoutAttempts)
+      .set({ status: "cancelled", updatedAt: now, completedAt: now })
+      .where(
+        and(
+          eq(schema.storefrontCheckoutAttempts.id, ref.attemptId),
+          eq(schema.storefrontCheckoutAttempts.status, "pending"),
+        ),
+      );
+    return "processed";
+  }
+  await notifyTrialStarted(
+    db,
+    { resourceType: "product", checkoutId: ref.attemptId },
+    clock,
+  );
+  return "processed";
+}
+
+/**
+ * Drops the trial from a pending trial checkout the provider charged instead:
+ * the attempt becomes a normal paid checkout and the trial usage it reserved
+ * is given back (the paid checkout then counts against a later trial).
+ */
+async function dropProductTrial(
+  db: AppDb,
+  attempt: CheckoutRow,
+  clock: Clock,
+): Promise<CheckoutRow> {
+  const now = clock.now();
+  await db.transaction(async (tx) => {
+    await tx
+      .update(schema.storefrontCheckoutAttempts)
+      .set({ trialDays: null, trialEndsAt: null, updatedAt: now })
+      .where(
+        and(
+          eq(schema.storefrontCheckoutAttempts.id, attempt.id),
+          eq(schema.storefrontCheckoutAttempts.status, "pending"),
+        ),
+      );
+    await releaseTrialUsage(
+      tx as unknown as AppDb,
+      { checkout: "storefront", attemptId: attempt.id },
+      clock,
+    );
+  });
+  return { ...attempt, trialDays: null, trialEndsAt: null, updatedAt: now };
 }
 
 async function processPaymentEvent(
@@ -1666,6 +2001,35 @@ async function processPaymentEvent(
   paymentProvider?: PaymentProvider,
 ): Promise<"processed" | "ignored"> {
   const eventCheckout = await findEventCheckout(db, data, scope);
+  if (eventType === "subscription.trial_started") {
+    return startProductTrial(
+      db,
+      eventCheckout,
+      data,
+      clock,
+      requestId,
+      paymentProvider,
+    );
+  }
+  // Provider events arrive in any order. Until a trial checkout's trial is
+  // recorded, its other events are retried rather than applied: they would
+  // otherwise record the subscription (Stripe reports a trialing
+  // subscription as `subscription.active`) before the trial. Not forever:
+  // see `pendingTrialEventHandling`.
+  const pendingTrial = eventCheckout
+    ? pendingTrialEventHandling(
+        eventCheckout.attempt,
+        eventType,
+        integerValue(data.amount ?? data.total_amount),
+        clock.now(),
+      )
+    : "apply";
+  if (pendingTrial === "wait") throw new Error("trial_not_started");
+  if (pendingTrial === "charged") {
+    // The provider charged instead of starting the trial: no trial happened,
+    // so this is a normal first payment.
+    eventCheckout!.attempt = await dropProductTrial(db, eventCheckout!.attempt, clock);
+  }
   const paymentId = stringValue(data.payment_id);
   if (eventType === "payment.succeeded") {
     if (!eventCheckout || !paymentId) return "ignored";
@@ -1865,22 +2229,29 @@ async function processPaymentEvent(
           .where(eq(schema.storefrontCheckoutAttempts.id, current.id));
       }
       if (isNewPayment && current.schoolAccountId) {
-        await recordActivity(tx as unknown as AppDb, {
-          schoolId: current.schoolId,
-          actorId: current.schoolAccountId,
-          type: ActivityType.PURCHASED,
-          entityId: eventCheckout.product.publicId,
-          metadata: {
-            // The add-on is recorded as its own purchase.
-            amountMinor: Math.max(
-              0,
-              amount -
-                (await addOnAmountMinor(tx as unknown as AppDb, { checkout: "storefront", attemptId: current.id })),
-            ),
-            currency,
-            purchaseId: current.publicId,
+        await recordActivity(
+          tx as unknown as AppDb,
+          {
+            schoolId: current.schoolId,
+            actorId: current.schoolAccountId,
+            type: ActivityType.PURCHASED,
+            entityId: eventCheckout.product.publicId,
+            metadata: {
+              // The add-on is recorded as its own purchase.
+              amountMinor: Math.max(
+                0,
+                amount -
+                  (await addOnAmountMinor(tx as unknown as AppDb, {
+                    checkout: "storefront",
+                    attemptId: current.id,
+                  })),
+              ),
+              currency,
+              purchaseId: current.publicId,
+            },
           },
-        }, clock);
+          clock,
+        );
       }
       const recurringPlan =
         eventCheckout.plan.kind === "subscription" ||
@@ -1931,11 +2302,25 @@ async function processPaymentEvent(
             updatedAt: now,
           };
           await tx.insert(schema.storefrontSubscriptions).values(subscription);
-        } else if (currentPeriodEnd) {
-          await tx
-            .update(schema.storefrontSubscriptions)
-            .set({ currentPeriodEnd, updatedAt: now })
-            .where(eq(schema.storefrontSubscriptions.id, subscription.id));
+        } else {
+          const recovered = subscription.status === "past_due";
+          const converted = isUnconvertedTrial(subscription);
+          if (currentPeriodEnd || recovered || converted) {
+            const changes = {
+              ...(currentPeriodEnd ? { currentPeriodEnd } : {}),
+              // A successful charge after a failed one (a renewal, or the
+              // first charge after a trial) restores the subscription.
+              ...(recovered ? { status: "active" as const } : {}),
+              // The first charge after a free trial converts it.
+              ...(converted ? { trialConvertedAt: now } : {}),
+              updatedAt: now,
+            };
+            await tx
+              .update(schema.storefrontSubscriptions)
+              .set(changes)
+              .where(eq(schema.storefrontSubscriptions.id, subscription.id));
+            subscription = { ...subscription, ...changes };
+          }
         }
         if (membership) {
           await tx
@@ -1999,7 +2384,9 @@ async function processPaymentEvent(
           .where(eq(schema.storefrontCheckoutAttempts.id, eventCheckout.attempt.id))
           .limit(1)
       )[0];
-      if (!current || current.status === "paid") return;
+      // A started trial is final like a paid checkout: its failed first
+      // charge is handled like a failed renewal, through `past_due`.
+      if (!current || finalCheckoutStatus(current.status)) return;
       await tx
         .update(schema.storefrontCheckoutAttempts)
         .set({
@@ -2008,6 +2395,11 @@ async function processPaymentEvent(
           completedAt: now,
         })
         .where(eq(schema.storefrontCheckoutAttempts.id, current.id));
+      await releaseTrialUsage(
+        tx as unknown as AppDb,
+        { checkout: "storefront", attemptId: current.id },
+        clock,
+      );
       if (current.membershipId) {
         await revokeLearnerMembership(
           tx as unknown as AppDb,
@@ -2131,7 +2523,16 @@ async function processPaymentEvent(
         )
         .limit(1)
     )[0]?.subscription;
-    if (!subscription && eventCheckout) {
+    // A trial checkout's subscription is recorded when its trial starts; one
+    // that never started (a cancelled second trial) records none. A pending
+    // trial checkout gets here only once it stopped waiting for its trial
+    // start, and is then handled like a normal checkout.
+    if (
+      !subscription &&
+      eventCheckout &&
+      (eventCheckout.attempt.trialDays === null ||
+        eventCheckout.attempt.status === "pending")
+    ) {
       const now = clock.now();
       subscription = {
         id: uuidv7(clock),
@@ -2179,6 +2580,14 @@ async function processPaymentEvent(
                     currentPeriodEnd,
                   };
     const status = update.status ?? row.status;
+    // An unconverted trial the provider ends (no card, a cancel, or every
+    // retry of the first charge failed) is a trial that ended unpaid.
+    const trialEnding =
+      isUnconvertedTrial(row) &&
+      (eventType === "subscription.cancelled" ||
+        eventType === "subscription.expired" ||
+        eventType === "subscription.failed");
+    let trialEnded = false;
     await db.transaction(async (tx) => {
       await tx
         .update(schema.storefrontSubscriptions)
@@ -2221,15 +2630,32 @@ async function processPaymentEvent(
         if (plan && (await installmentPlanPaidOff(tx as unknown as AppDb, current.id, plan))) {
           return;
         }
-        await revokeStorefrontAccess(
+        // The learner cancelled during the trial (Razorpay cancels at once):
+        // access lasts until the trial ends, and the trial-end job ends it.
+        if (
+          trialEnding &&
+          row.cancelAt !== null &&
+          row.trialEndsAt!.getTime() > now.getTime()
+        ) {
+          return;
+        }
+        const revoked = await revokeStorefrontAccess(
           tx as unknown as AppDb,
           current,
           clock,
           status === "past_due" ? "payment_failed" : "expired",
           { cancelSubscription: false },
         );
+        trialEnded = trialEnding && revoked;
       }
     });
+    if (trialEnded) {
+      await notifyTrialEnded(
+        db,
+        { resourceType: "product", subscriptionId: row.id },
+        clock,
+      );
+    }
     return "processed";
   }
   return "ignored";
@@ -2343,9 +2769,14 @@ async function webhookSchoolId(db: AppDb, rawBody: string): Promise<string | nul
       .from(schema.storefrontSubscriptions)
       .innerJoin(
         schema.storefrontCheckoutAttempts,
-        eq(schema.storefrontCheckoutAttempts.id, schema.storefrontSubscriptions.checkoutId),
+        eq(
+          schema.storefrontCheckoutAttempts.id,
+          schema.storefrontSubscriptions.checkoutId,
+        ),
       )
-      .where(eq(schema.storefrontSubscriptions.providerSubscriptionId, providerPaymentId))
+      .where(
+        eq(schema.storefrontSubscriptions.providerSubscriptionId, providerPaymentId),
+      )
       .limit(1);
     if (storefrontSubscription[0]) return storefrontSubscription[0].schoolId;
     const communitySubscription = await db
@@ -2353,9 +2784,14 @@ async function webhookSchoolId(db: AppDb, rawBody: string): Promise<string | nul
       .from(schema.communitySubscriptions)
       .innerJoin(
         schema.communityCheckoutAttempts,
-        eq(schema.communityCheckoutAttempts.id, schema.communitySubscriptions.checkoutId),
+        eq(
+          schema.communityCheckoutAttempts.id,
+          schema.communitySubscriptions.checkoutId,
+        ),
       )
-      .where(eq(schema.communitySubscriptions.providerSubscriptionId, providerPaymentId))
+      .where(
+        eq(schema.communitySubscriptions.providerSubscriptionId, providerPaymentId),
+      )
       .limit(1);
     if (communitySubscription[0]) return communitySubscription[0].schoolId;
     // A Razorpay order or subscription id is the checkout's provider id; events
@@ -2465,13 +2901,6 @@ export async function receivePaymentWebhook(
   try {
     if (provider.completeWebhookEvent) event = await provider.completeWebhookEvent(event);
     const scope: PaymentWebhookScope = { schoolId, provider: providerName };
-    // No plan offers a free trial yet, so no trial can start. Until commerce
-    // tracks trials, the event must not reach the subscription handlers,
-    // which would treat it as an active, paid subscription.
-    if (event.eventType === "subscription.trial_started") {
-      await db.update(schema.storefrontWebhookEvents).set({ status: "ignored", processedAt: clock.now() }).where(eq(schema.storefrontWebhookEvents.providerEventId, event.eventId));
-      return { ok: true, duplicate: false, status: "ignored" };
-    }
     const communityStatus = await processCommunityPaymentEvent(
       db,
       scope,

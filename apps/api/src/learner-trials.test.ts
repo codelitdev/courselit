@@ -5,11 +5,14 @@ import { eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import {
   type TrialEntity,
+  type TrialCheckoutRef,
   isTrialAvailable,
   isTrialing,
   isUnconvertedTrial,
-  markTrialUsageUsed,
+  claimTrialUsageAtStart,
   offeredTrial,
+  pendingTrialEventHandling,
+  TRIAL_START_WAIT_MS,
   releaseTrialUsage,
   reserveTrialUsage,
   trialEndsAt,
@@ -64,9 +67,72 @@ describe("trial state", () => {
     expect(isTrialing({ trialEndsAt: past, trialConvertedAt: null }, NOW)).toBe(false);
     expect(isTrialing({ trialEndsAt: future, trialConvertedAt: NOW }, NOW)).toBe(false);
     expect(isTrialing({ trialEndsAt: null, trialConvertedAt: null }, NOW)).toBe(false);
-    expect(isUnconvertedTrial({ trialEndsAt: past, trialConvertedAt: null })).toBe(true);
-    expect(isUnconvertedTrial({ trialEndsAt: past, trialConvertedAt: NOW })).toBe(false);
-    expect(isUnconvertedTrial({ trialEndsAt: null, trialConvertedAt: null })).toBe(false);
+    expect(isUnconvertedTrial({ trialEndsAt: past, trialConvertedAt: null })).toBe(
+      true,
+    );
+    expect(isUnconvertedTrial({ trialEndsAt: past, trialConvertedAt: NOW })).toBe(
+      false,
+    );
+    expect(isUnconvertedTrial({ trialEndsAt: null, trialConvertedAt: null })).toBe(
+      false,
+    );
+  });
+});
+
+describe("pendingTrialEventHandling", () => {
+  const pending = { trialDays: 7, status: "pending", createdAt: NOW };
+  const soon = new Date(NOW.getTime() + 60_000);
+  const late = new Date(NOW.getTime() + TRIAL_START_WAIT_MS);
+
+  it("waits for the trial start, for at most a day", () => {
+    for (const event of [
+      "subscription.active",
+      "payment.failed",
+      "payment.succeeded",
+    ]) {
+      expect(pendingTrialEventHandling(pending, event, 0, soon)).toBe("wait");
+      expect(pendingTrialEventHandling(pending, event, 0, late)).toBe("apply");
+    }
+    expect(pendingTrialEventHandling(pending, "payment.succeeded", null, soon)).toBe(
+      "wait",
+    );
+  });
+
+  it("drops the trial at once when the provider charged instead", () => {
+    expect(pendingTrialEventHandling(pending, "payment.succeeded", 2500, soon)).toBe(
+      "charged",
+    );
+    expect(pendingTrialEventHandling(pending, "payment.succeeded", 2500, late)).toBe(
+      "charged",
+    );
+  });
+
+  it("lets no-op events, normal checkouts and started trials through", () => {
+    expect(pendingTrialEventHandling(pending, "payment.ignored", null, soon)).toBe(
+      "apply",
+    );
+    expect(pendingTrialEventHandling(pending, "payment.processing", null, soon)).toBe(
+      "apply",
+    );
+    expect(pendingTrialEventHandling(pending, "checkout.expired", null, soon)).toBe(
+      "apply",
+    );
+    expect(
+      pendingTrialEventHandling(
+        { ...pending, trialDays: null },
+        "subscription.active",
+        null,
+        soon,
+      ),
+    ).toBe("apply");
+    expect(
+      pendingTrialEventHandling(
+        { ...pending, status: "trial_started" },
+        "payment.succeeded",
+        2500,
+        soon,
+      ),
+    ).toBe("apply");
   });
 });
 
@@ -175,6 +241,11 @@ describe.serial("trial usage", () => {
   for (const kind of ["product", "community"] as const) {
     const entity = () => (kind === "product" ? product : community);
 
+    const claim = (ref: TrialCheckoutRef, on: TrialEntity = entity()) =>
+      claimTrialUsageAtStart(runtime.db, on, ref, clock);
+    const holder = (row: typeof schema.learnerTrialUsages.$inferSelect) =>
+      kind === "product" ? row.storefrontCheckoutId : row.communityCheckoutId;
+
     it(`gives one trial per ${kind}: reserve, use, then unavailable`, async () => {
       const planId = await plan(entity(), "subscription");
       expect(await isTrialAvailable(runtime.db, entity())).toBe(true);
@@ -182,9 +253,9 @@ describe.serial("trial usage", () => {
       expect(await reserveTrialUsage(runtime.db, entity(), ref, clock)).toBe(true);
       // A reservation alone doesn't use the trial up.
       expect(await isTrialAvailable(runtime.db, entity())).toBe(true);
-      expect(await markTrialUsageUsed(runtime.db, ref, clock)).toBe("used");
+      expect(await claim(ref)).toBe("used");
       // A repeated trial start changes nothing.
-      expect(await markTrialUsageUsed(runtime.db, ref, clock)).toBe("used");
+      expect(await claim(ref)).toBe("used");
       expect(await isTrialAvailable(runtime.db, entity())).toBe(false);
       const next = await attempt(entity(), planId);
       expect(await reserveTrialUsage(runtime.db, entity(), next, clock)).toBe(false);
@@ -199,13 +270,74 @@ describe.serial("trial usage", () => {
       expect(await reserveTrialUsage(runtime.db, entity(), second, clock)).toBe(true);
       const rows = await usages();
       expect(rows).toHaveLength(1);
-      expect(rows[0]![kind === "product" ? "storefrontCheckoutId" : "communityCheckoutId"]).toBe(
-        second.attemptId,
+      expect(holder(rows[0]!)).toBe(second.attemptId);
+    });
+
+    it(`gives a ${kind} trial to the first attempt that starts, even without the reservation`, async () => {
+      const planId = await plan(entity(), "subscription");
+      const first = await attempt(entity(), planId);
+      const second = await attempt(entity(), planId);
+      await reserveTrialUsage(runtime.db, entity(), first, clock);
+      await reserveTrialUsage(runtime.db, entity(), second, clock);
+      // The first tab's trial starts first: the reservation moves to it.
+      expect(await claim(first)).toBe("used");
+      const rows = await usages();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ status: "used" });
+      expect(holder(rows[0]!)).toBe(first.attemptId);
+      // The second tab starts later: the trial is used, so it's cancelled.
+      expect(await claim(second)).toBe("not_held");
+      expect(await claim(first)).toBe("used");
+    });
+
+    it(`starts a ${kind} trial whose reservation was released, or never made`, async () => {
+      const planId = await plan(entity(), "subscription");
+      const expired = await attempt(entity(), planId);
+      await reserveTrialUsage(runtime.db, entity(), expired, clock);
+      // Its checkout session expired while the learner was at the provider.
+      await releaseTrialUsage(runtime.db, expired, clock);
+      expect(await claim(expired)).toBe("used");
+      const rows = await usages();
+      expect(rows.map((u) => u.status).sort()).toEqual(["released", "used"]);
+      expect(holder(rows.find((u) => u.status === "used")!)).toBe(expired.attemptId);
+
+      const other = await attempt(entity(), planId);
+      expect(await claim(other)).toBe("not_held");
+    });
+
+    it(`starts no ${kind} trial without a live usage once the learner isn't eligible`, async () => {
+      const planId = await plan(entity(), "subscription");
+      await attempt(entity(), planId, "paid");
+      const ref = await attempt(entity(), planId);
+      expect(await claim(ref)).toBe("not_held");
+      expect(await usages()).toHaveLength(0);
+    });
+
+    it(`refuses a ${kind} trial for an erased learner`, async () => {
+      const planId = await plan(entity(), "subscription");
+      const ref = await attempt(entity(), planId);
+      expect(await claim(ref, { ...entity(), schoolAccountId: null } as never)).toBe(
+        "not_held",
       );
-      // The first tab completes too: its trial isn't held, so it must be cancelled.
-      expect(await markTrialUsageUsed(runtime.db, first, clock)).toBe("not_held");
-      expect(await markTrialUsageUsed(runtime.db, second, clock)).toBe("used");
-      expect(await markTrialUsageUsed(runtime.db, first, clock)).toBe("not_held");
+      expect(await usages()).toHaveLength(0);
+    });
+
+    it(`lets only one of two parallel ${kind} trial starts claim a trial nobody reserved`, async () => {
+      const planId = await plan(entity(), "subscription");
+      const first = await attempt(entity(), planId);
+      const second = await attempt(entity(), planId);
+      const results = await Promise.all([claim(first), claim(second)]);
+      expect(results.sort()).toEqual(["not_held", "used"]);
+      expect((await usages()).map((u) => u.status)).toEqual(["used"]);
+    });
+
+    it(`claims a ${kind} trial inside a transaction`, async () => {
+      const planId = await plan(entity(), "subscription");
+      const ref = await attempt(entity(), planId);
+      const result = await runtime.db.transaction(async (tx) =>
+        claimTrialUsageAtStart(tx as never, entity(), ref, clock),
+      );
+      expect(result).toBe("used");
     });
 
     it(`releases a ${kind} reservation when its checkout fails, but never a used trial`, async () => {
@@ -215,11 +347,10 @@ describe.serial("trial usage", () => {
       await releaseTrialUsage(runtime.db, failed, clock);
       expect((await usages()).map((u) => u.status)).toEqual(["released"]);
       expect(await isTrialAvailable(runtime.db, entity())).toBe(true);
-      expect(await markTrialUsageUsed(runtime.db, failed, clock)).toBe("not_held");
 
       const used = await attempt(entity(), planId);
       expect(await reserveTrialUsage(runtime.db, entity(), used, clock)).toBe(true);
-      await markTrialUsageUsed(runtime.db, used, clock);
+      await claim(used);
       await releaseTrialUsage(runtime.db, used, clock);
       expect((await usages()).map((u) => u.status).sort()).toEqual(["released", "used"]);
       expect(await isTrialAvailable(runtime.db, entity())).toBe(false);
@@ -252,7 +383,7 @@ describe.serial("trial usage", () => {
     const productPlan = await plan(product, "subscription");
     const ref = await attempt(product, productPlan);
     await reserveTrialUsage(runtime.db, product, ref, clock);
-    await markTrialUsageUsed(runtime.db, ref, clock);
+    await claimTrialUsageAtStart(runtime.db, product, ref, clock);
     expect(await isTrialAvailable(runtime.db, product)).toBe(false);
     expect(await isTrialAvailable(runtime.db, community)).toBe(true);
   });
