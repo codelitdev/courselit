@@ -741,6 +741,65 @@ describe.serial("community content of an erased learner", () => {
     await save(me, ownersPost.id);
     await save(owner, lonely.id);
     await save(owner, discussed.id);
+    // Points (#993): the learner's own, and the owner's from the learner's
+    // reaction and from voting in the learner's poll, which both go.
+    const myReactionId = uuidv7(clock);
+    await runtime.db.insert(schema.communityReactions).values({
+      id: myReactionId,
+      publicId: createPublicId("rea", clock),
+      schoolId: world.schoolA.id,
+      communityId: communityInternalId,
+      entityType: "comment",
+      entityId: replyToMe.id,
+      emoji: "like",
+      schoolAccountId: me,
+    });
+    const point = (
+      accountId: string,
+      action: "post" | "reaction_received" | "poll_vote",
+      sourceId: string,
+      points: number,
+    ) =>
+      runtime.db.insert(schema.communityPointEvents).values({
+        id: uuidv7(clock),
+        schoolId: world.schoolA.id,
+        communityId: communityInternalId,
+        schoolAccountId: accountId,
+        action,
+        sourceId,
+        points,
+        revokesId: null,
+        day: "2026-03-10",
+        createdAt: clock.now(),
+      });
+    await point(me, "post", discussed.id, 5);
+    await point(owner, "reaction_received", myReactionId, 1);
+    await point(owner, "poll_vote", discussed.id, 1);
+    await point(owner, "post", ownersPost.id, 5);
+    const [challenge] = await runtime.db
+      .insert(schema.communityChallenges)
+      .values({
+        id: uuidv7(clock),
+        publicId: "chl_erasure",
+        schoolId: world.schoolA.id,
+        communityId: communityInternalId,
+        title: "Post twice",
+        startsAt: clock.now(),
+        endsAt: new Date(clock.now().getTime() + 86_400_000),
+        goal: "posts",
+        goalCount: 2,
+        createdBy: "owner",
+        createdAt: clock.now(),
+        updatedAt: clock.now(),
+      })
+      .returning();
+    await runtime.db.insert(schema.communityChallengeParticipants).values({
+      id: uuidv7(clock),
+      schoolId: world.schoolA.id,
+      challengeId: challenge!.id,
+      schoolAccountId: me,
+      joinedAt: clock.now(),
+    });
     await runtime.db.insert(schema.communityReports).values({
       id: uuidv7(clock),
       publicId: createPublicId("rep", clock),
@@ -878,6 +937,20 @@ describe.serial("community content of an erased learner", () => {
     // A save of a deleted post goes with it; one of a kept thread stays.
     expect(savedRows.filter((row) => row.postId === lonely.id)).toHaveLength(0);
     expect(savedRows.filter((row) => row.postId === discussed.id)).toHaveLength(1);
+    const ledger = await runtime.db.select().from(schema.communityPointEvents);
+    expect(ledger.filter((row) => row.schoolAccountId === me)).toHaveLength(0);
+    // The owner keeps their own post's points and loses those that came from the learner.
+    expect(
+      ledger
+        .filter((row) => row.schoolAccountId === owner)
+        .reduce((sum, row) => sum + row.points, 0),
+    ).toBe(5);
+    expect(
+      await runtime.db
+        .select()
+        .from(schema.communityChallengeParticipants)
+        .where(eq(schema.communityChallengeParticipants.schoolAccountId, me)),
+    ).toHaveLength(0);
     expect(
       await runtime.db
         .select()

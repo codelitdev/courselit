@@ -1,6 +1,7 @@
 import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { and, eq, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { revokeCommunityPoints } from "./community-gamification.js";
 import type { MediaLitClient } from "./media.js";
 import type { AppDb } from "./types.js";
 
@@ -137,6 +138,8 @@ async function eraseCommunityContent(
 
   const deletedEntityIds: string[] = [];
   const clearedEntityIds: string[] = [];
+  /** Posts whose polls lose every vote. */
+  const clearedPollIds: string[] = [];
 
   // Comments first: whether a post keeps its thread depends on who is left.
   if (ownComments.length > 0) {
@@ -204,6 +207,7 @@ async function eraseCommunityContent(
         .delete(schema.communityPollVotes)
         .where(eq(schema.communityPollVotes.postId, post.id));
       clearedEntityIds.push(post.id);
+      clearedPollIds.push(post.id);
     } else {
       // Nobody else took part: the post goes, with anything still beneath it.
       const remaining = await tx
@@ -227,6 +231,26 @@ async function eraseCommunityContent(
         ),
       );
   }
+  // Points other members earned from what goes now: the learner's reactions to
+  // their content, and votes in the learner's cleared polls (#993). The
+  // learner's own ledger goes with their account.
+  const ownReactions = await tx
+    .select({ id: schema.communityReactions.id })
+    .from(schema.communityReactions)
+    .where(
+      and(
+        eq(schema.communityReactions.schoolId, schoolId),
+        eq(schema.communityReactions.schoolAccountId, accountId),
+      ),
+    );
+  await revokeCommunityPoints(
+    tx,
+    {
+      schoolId,
+      sourceIds: [...ownReactions.map((row) => row.id), ...clearedPollIds, ...deletedEntityIds],
+    },
+    { now: () => now },
+  );
   if (deletedEntityIds.length > 0) {
     // Other people's reactions and reports about content that no longer exists.
     await tx

@@ -967,6 +967,61 @@ async function communitySections(c: Collector) {
     savedAt: iso(s.savedAt),
   }));
 
+  // The learner's points ledger (#993): every award and every take-back.
+  const pointRows = await db
+    .select({
+      action: schema.communityPointEvents.action,
+      points: schema.communityPointEvents.points,
+      day: schema.communityPointEvents.day,
+      revokesId: schema.communityPointEvents.revokesId,
+      createdAt: schema.communityPointEvents.createdAt,
+    })
+    .from(schema.communityPointEvents)
+    .where(
+      and(
+        eq(schema.communityPointEvents.schoolId, schoolId),
+        eq(schema.communityPointEvents.schoolAccountId, account.id),
+      ),
+    )
+    .orderBy(schema.communityPointEvents.createdAt, schema.communityPointEvents.id)
+    .limit(LIMIT);
+  const communityPoints: Row[] = capped(c, "communityPoints", pointRows).map((p) => ({
+    action: p.action,
+    points: p.points,
+    day: p.day,
+    takenBack: p.revokesId !== null,
+    at: iso(p.createdAt),
+  }));
+
+  // The challenges the learner joined, and when they completed them.
+  const challengeRows = await db
+    .select({
+      challengeId: schema.communityChallenges.publicId,
+      title: schema.communityChallenges.title,
+      joinedAt: schema.communityChallengeParticipants.joinedAt,
+      completedAt: schema.communityChallengeParticipants.completedAt,
+    })
+    .from(schema.communityChallengeParticipants)
+    .innerJoin(
+      schema.communityChallenges,
+      eq(schema.communityChallenges.id, schema.communityChallengeParticipants.challengeId),
+    )
+    .where(
+      and(
+        eq(schema.communityChallengeParticipants.schoolId, schoolId),
+        eq(schema.communityChallengeParticipants.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const communityChallenges: Row[] = capped(c, "communityChallenges", challengeRows).map(
+    (r) => ({
+      challengeId: r.challengeId,
+      title: r.title,
+      joinedAt: iso(r.joinedAt),
+      completedAt: r.completedAt ? iso(r.completedAt) : null,
+    }),
+  );
+
   // Posts and comments the learner was @mentioned in (and told about).
   const mentions = await db
     .select({
@@ -1234,6 +1289,8 @@ async function communitySections(c: Collector) {
     communityReports,
     communityPostSubscriptions,
     savedPosts,
+    communityPoints,
+    communityChallenges,
     communityMentions,
     spaceFollows,
     feedVisits,
@@ -1809,6 +1866,8 @@ export async function collectLearnerData(
     communityReports: community.communityReports,
     communityPostSubscriptions: community.communityPostSubscriptions,
     savedPosts: community.savedPosts,
+    communityPoints: community.communityPoints,
+    communityChallenges: community.communityChallenges,
     communityMentions: community.communityMentions,
     spaceFollows: community.spaceFollows,
     feedVisits: community.feedVisits,

@@ -493,6 +493,47 @@ beforeAll(async () => {
     blockedAccountId: other.accountId,
     createdAt: now,
   });
+  // Points: an award and its take-back for the learner, one award for someone else.
+  const awardId = uuidv7(clock);
+  const point = (id: string, accountId: string, points: number, revokesId: string | null) =>
+    runtime.db.insert(schema.communityPointEvents).values({
+      id,
+      schoolId: world.schoolA.id,
+      communityId: communityInternalId,
+      schoolAccountId: accountId,
+      action: "post",
+      sourceId: theirPost.id,
+      points,
+      revokesId,
+      day: "2026-03-10",
+      createdAt: now,
+    });
+  await point(awardId, learner.accountId, 5, null);
+  await point(uuidv7(clock), learner.accountId, -5, awardId);
+  await point(uuidv7(clock), other.accountId, 2, null);
+  const challengeId = uuidv7(clock);
+  await runtime.db.insert(schema.communityChallenges).values({
+    id: challengeId,
+    publicId: "chl_export",
+    schoolId: world.schoolA.id,
+    communityId: communityInternalId,
+    title: "Post twice",
+    startsAt: now,
+    endsAt: new Date(now.getTime() + 86_400_000),
+    goal: "posts",
+    goalCount: 2,
+    createdBy: "owner",
+    createdAt: now,
+    updatedAt: now,
+  });
+  await runtime.db.insert(schema.communityChallengeParticipants).values({
+    id: uuidv7(clock),
+    schoolId: world.schoolA.id,
+    challengeId,
+    schoolAccountId: learner.accountId,
+    joinedAt: now,
+    completedAt: now,
+  });
 
   // An upload, a notification with someone else's name in it, preferences.
   await runtime.db.insert(schema.media).values({
@@ -675,6 +716,17 @@ describe.serial("exporting one learner's data", () => {
     ]);
     expect(s.memberBlocks).toEqual([
       expect.objectContaining({ memberId: expect.any(String), blockedAt: expect.any(String) }),
+    ]);
+    expect(s.communityPoints).toEqual([
+      expect.objectContaining({ action: "post", points: 5, takenBack: false }),
+      expect.objectContaining({ action: "post", points: -5, takenBack: true }),
+    ]);
+    expect(s.communityChallenges).toEqual([
+      expect.objectContaining({
+        challengeId: "chl_export",
+        title: "Post twice",
+        completedAt: expect.any(String),
+      }),
     ]);
     expect(s.uploads).toEqual([
       expect.objectContaining({
