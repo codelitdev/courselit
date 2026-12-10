@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { directMessagePreview } from "./direct-messages.ts";
+import { directMessagePreview } from "./direct-messages.js";
 
 const doc = (...paragraphs: string[]) =>
   JSON.stringify({

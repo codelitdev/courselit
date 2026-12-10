@@ -345,7 +345,11 @@ async function conversations(who: string) {
     people[who]!.headers,
   );
   expect(response.status).toBe(200);
-  return response.body as { enabled: boolean; items: Conversation[] };
+  return response.body as {
+    enabled: boolean;
+    items: Conversation[];
+    nextCursor: string | null;
+  };
 }
 
 async function unread(who: string) {
