@@ -89,7 +89,10 @@
     "newReplyTitle": "New reply",
     "newReplyBody": "Someone replied to “{post}”.",
     "newReactionTitle": "New space reaction",
-    "newReactionBody": "{kind, select, post {Someone reacted to your community post.} reply {Someone reacted to your community reply.} other {Someone reacted to your community comment.}}"
+    "newReactionBody": "{kind, select, post {Someone reacted to your community post.} reply {Someone reacted to your community reply.} other {Someone reacted to your community comment.}}",
+    "mentionTitle": "You were mentioned",
+    "mentionPostBody": "Someone mentioned you in “{post}”.",
+    "mentionCommentBody": "Someone mentioned you in a comment on “{post}”."
   },
   "eventReminder": {
     "subject": "Reminder: {event}",

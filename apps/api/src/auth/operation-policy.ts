@@ -498,6 +498,7 @@ export const OPERATION_POLICIES = {
   createLearnerCommunityReport: learnerOp(),
   listLearnerCommunityMedia: learnerOp(),
   searchLearnerGifs: learnerOp(),
+  listLearnerMentionSuggestions: learnerOp(),
   authorizeLearnerCommunityMediaUpload: learnerOp(),
   finalizeLearnerCommunityMediaUpload: learnerOp(),
   listLearnerNotifications: learnerOp(),

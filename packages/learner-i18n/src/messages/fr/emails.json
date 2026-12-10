@@ -89,7 +89,10 @@
     "newReplyTitle": "Nouvelle réponse",
     "newReplyBody": "Quelqu’un a répondu à « {post} ».",
     "newReactionTitle": "Nouvelle réaction",
-    "newReactionBody": "{kind, select, post {Quelqu’un a réagi à votre publication dans la communauté.} reply {Quelqu’un a réagi à votre réponse dans la communauté.} other {Quelqu’un a réagi à votre commentaire dans la communauté.}}"
+    "newReactionBody": "{kind, select, post {Quelqu’un a réagi à votre publication dans la communauté.} reply {Quelqu’un a réagi à votre réponse dans la communauté.} other {Quelqu’un a réagi à votre commentaire dans la communauté.}}",
+    "mentionTitle": "Vous avez été mentionné",
+    "mentionPostBody": "Quelqu’un vous a mentionné dans « {post} ».",
+    "mentionCommentBody": "Quelqu’un vous a mentionné dans un commentaire sur « {post} »."
   },
   "eventReminder": {
     "subject": "Rappel : {event}",

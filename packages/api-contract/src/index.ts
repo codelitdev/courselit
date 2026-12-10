@@ -22,6 +22,8 @@ export * from "./team-permissions.js";
 export * from "./youtube.js";
 export * from "./community-content.js";
 export * from "./member-profile.js";
+export * from "./community-mentions.js";
+import { MENTION_SUGGESTIONS_LIMIT } from "./community-mentions.js";
 import {
   COMMUNITY_PROFILE_FIELD_OPTIONS_MAX,
   COMMUNITY_PROFILE_FIELD_VALUE_MAX,
@@ -2423,6 +2425,38 @@ export const communityReactionSchema = z.object({
   active: z.boolean(),
 });
 
+/** A member @mentioned in a post or comment, as the reader sees them. */
+export const communityMentionSchema = z.object({
+  /** The member's profile id (see `getLearnerCommunityMember`). */
+  id: z.string(),
+  /** Their current display name. */
+  name: z.string(),
+  /** Whether the reader may open their profile in the member directory. */
+  profileVisible: z.boolean(),
+});
+
+/** Someone the @ picker suggests: never an email address. */
+export const mentionSuggestionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+});
+
+export const mentionSuggestionsQuerySchema = z.object({
+  /** The start of a name, or of a word in it. Empty lists people by name. */
+  search: z.string().trim().max(100).optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MENTION_SUGGESTIONS_LIMIT)
+    .default(MENTION_SUGGESTIONS_LIMIT),
+});
+
+export const mentionSuggestionsSchema = z.object({
+  items: z.array(mentionSuggestionSchema),
+});
+
 export const communityPostSchema = z.object({
   id: z.string(),
   communityId: z.string(),
@@ -2437,6 +2471,8 @@ export const communityPostSchema = z.object({
   gifUrls: z.array(z.string().url()),
   /** YouTube embed links. */
   videoUrls: z.array(z.string().url()),
+  /** Members @mentioned in the content, with their current names. */
+  mentions: z.array(communityMentionSchema),
   reactions: z.array(communityReactionSchema),
   commentsCount: z.number().int().nonnegative(),
   subscribed: z.boolean(),
@@ -2499,6 +2535,8 @@ export const communityCommentSchema = z.object({
   authorKind: z.enum(["learner", "admin"]).nullable(),
   author: communityActorSchema.nullable(),
   content: z.string(),
+  /** Members @mentioned in the content, with their current names. */
+  mentions: z.array(communityMentionSchema),
   media: z.array(communityMediaSchema),
   reactions: z.array(communityReactionSchema),
   /** When the author last changed it; null if never edited. */
@@ -2528,6 +2566,7 @@ export const notificationPreferenceTypeSchema = z.enum([
   "community_comment_liked",
   "community_reply",
   "community_reply_liked",
+  "community_mention",
   "community_membership_granted",
   "community_membership_rejected",
 ]);
@@ -4732,6 +4771,20 @@ export const contract = c.router({
       200: z.object({ items: z.array(mediaSchema), nextCursor: z.string().nullable() }),
       400: platformErrorSchema,
       401: platformErrorSchema,
+    },
+  },
+  listLearnerMentionSuggestions: {
+    method: "GET",
+    path: "/v1/learner/mention-suggestions",
+    query: mentionSuggestionsQuerySchema,
+    summary:
+      "People to @mention in a post or comment: those whose names the learner can already see in the community",
+    responses: {
+      200: mentionSuggestionsSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
     },
   },
   searchLearnerGifs: {

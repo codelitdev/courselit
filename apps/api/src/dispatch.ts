@@ -68,6 +68,7 @@ import {
   learnerCommunityMediaAuthorizationBodySchema,
   learnerCommunityMediaListQuerySchema,
   learnerGifSearchQuerySchema,
+  mentionSuggestionsQuerySchema,
   leaveCommunityBodySchema,
   lessonDraftActionBodySchema,
   listContactsQuerySchema,
@@ -328,6 +329,7 @@ import {
   updateCommunityDirectorySettings,
   updateLearnerCommunityProfile,
 } from "./community-directory.js";
+import { listMentionSuggestions } from "./community-mentions.js";
 import {
   assertLearnerSchool,
   authenticateLearner,
@@ -1662,6 +1664,23 @@ export async function dispatch(
           deps.db,
           learnerCommunityViewer,
           learnerAuth.value.school.publicId,
+          parsed.data,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "GET" && path === "/v1/learner/mention-suggestions") {
+        const parsed = mentionSuggestionsQuerySchema.safeParse({
+          search: query.get("search") ?? undefined,
+          limit: query.get("limit") ?? undefined,
+        });
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await listMentionSuggestions(
+          deps.db,
+          learnerCommunityViewer,
           parsed.data,
         );
         return result.ok

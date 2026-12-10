@@ -28,6 +28,7 @@ import {
   listReports,
   mapLearnerSpaceFeedPosts,
 } from "./communities.js";
+import { notifyCommunityMentions } from "./community-mentions.js";
 import * as schema from "./db/schema/index.js";
 import { upsertLearnerMembership } from "./learner-memberships.js";
 import {
@@ -997,6 +998,16 @@ async function insertSpacePost(
     }
   }
   await notifySpacePost(db, author, space, row.publicId, clock);
+  await notifyCommunityMentions(
+    db,
+    {
+      schoolId: author.schoolId,
+      authorAccountId: author.schoolAccountId,
+      post: { id: row.id, publicId: row.publicId, title, spaceId: space.id },
+      content: input.content,
+    },
+    clock,
+  );
   return {
     ok: true,
     value: { id: row.publicId, spaceId: space.publicId, title, content: input.content },

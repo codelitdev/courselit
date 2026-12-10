@@ -95,6 +95,7 @@
       "communityCommentLiked": "Gefällt-mir für einen Kommentar",
       "communityReply": "Neue Antwort in einem Bereich",
       "communityReplyLiked": "Gefällt-mir für eine Antwort",
+      "communityMention": "Erwähnung in einem Beitrag oder Kommentar",
       "communityMembershipGranted": "Zugang zur Community erhalten",
       "communityMembershipRejected": "Community-Mitgliedschaftsanfrage abgelehnt"
     }

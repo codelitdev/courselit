@@ -6253,6 +6253,28 @@
                               "format": "uri"
                             }
                           },
+                          "mentions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "profileVisible": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "profileVisible"
+                              ]
+                            }
+                          },
                           "reactions": {
                             "type": "array",
                             "items": {
@@ -6380,6 +6402,7 @@
                           "media",
                           "gifUrls",
                           "videoUrls",
+                          "mentions",
                           "reactions",
                           "commentsCount",
                           "subscribed",
@@ -6846,6 +6869,28 @@
                         "format": "uri"
                       }
                     },
+                    "mentions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "profileVisible": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "profileVisible"
+                        ]
+                      }
+                    },
                     "reactions": {
                       "type": "array",
                       "items": {
@@ -6906,6 +6951,7 @@
                     "media",
                     "gifUrls",
                     "videoUrls",
+                    "mentions",
                     "reactions",
                     "commentsCount",
                     "subscribed",
@@ -7488,6 +7534,28 @@
                           "content": {
                             "type": "string"
                           },
+                          "mentions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "profileVisible": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "profileVisible"
+                              ]
+                            }
+                          },
                           "media": {
                             "type": "array",
                             "items": {
@@ -7587,6 +7655,7 @@
                           "authorKind",
                           "author",
                           "content",
+                          "mentions",
                           "media",
                           "reactions",
                           "editedAt",
@@ -7966,6 +8035,28 @@
                     "content": {
                       "type": "string"
                     },
+                    "mentions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "profileVisible": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "profileVisible"
+                        ]
+                      }
+                    },
                     "media": {
                       "type": "array",
                       "items": {
@@ -8065,6 +8156,7 @@
                     "authorKind",
                     "author",
                     "content",
+                    "mentions",
                     "media",
                     "reactions",
                     "editedAt",
@@ -8430,6 +8522,28 @@
                     "content": {
                       "type": "string"
                     },
+                    "mentions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "profileVisible": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "profileVisible"
+                        ]
+                      }
+                    },
                     "media": {
                       "type": "array",
                       "items": {
@@ -8529,6 +8643,7 @@
                     "authorKind",
                     "author",
                     "content",
+                    "mentions",
                     "media",
                     "reactions",
                     "editedAt",
@@ -17581,6 +17696,28 @@
                         "format": "uri"
                       }
                     },
+                    "mentions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "profileVisible": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "profileVisible"
+                        ]
+                      }
+                    },
                     "reactions": {
                       "type": "array",
                       "items": {
@@ -17641,6 +17778,7 @@
                     "media",
                     "gifUrls",
                     "videoUrls",
+                    "mentions",
                     "reactions",
                     "commentsCount",
                     "subscribed",
@@ -18917,6 +19055,28 @@
                         "format": "uri"
                       }
                     },
+                    "mentions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "profileVisible": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "profileVisible"
+                        ]
+                      }
+                    },
                     "reactions": {
                       "type": "array",
                       "items": {
@@ -19079,6 +19239,7 @@
                     "media",
                     "gifUrls",
                     "videoUrls",
+                    "mentions",
                     "reactions",
                     "commentsCount",
                     "subscribed",
@@ -20452,6 +20613,28 @@
                               "format": "uri"
                             }
                           },
+                          "mentions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "profileVisible": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "profileVisible"
+                              ]
+                            }
+                          },
                           "reactions": {
                             "type": "array",
                             "items": {
@@ -20614,6 +20797,7 @@
                           "media",
                           "gifUrls",
                           "videoUrls",
+                          "mentions",
                           "reactions",
                           "commentsCount",
                           "subscribed",
@@ -20971,6 +21155,28 @@
                               "format": "uri"
                             }
                           },
+                          "mentions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "profileVisible": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "profileVisible"
+                              ]
+                            }
+                          },
                           "reactions": {
                             "type": "array",
                             "items": {
@@ -21200,6 +21406,7 @@
                           "media",
                           "gifUrls",
                           "videoUrls",
+                          "mentions",
                           "reactions",
                           "commentsCount",
                           "subscribed",
@@ -23412,6 +23619,28 @@
                         "format": "uri"
                       }
                     },
+                    "mentions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "profileVisible": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "profileVisible"
+                        ]
+                      }
+                    },
                     "reactions": {
                       "type": "array",
                       "items": {
@@ -23472,6 +23701,7 @@
                     "media",
                     "gifUrls",
                     "videoUrls",
+                    "mentions",
                     "reactions",
                     "commentsCount",
                     "subscribed",
@@ -23868,6 +24098,28 @@
                         "format": "uri"
                       }
                     },
+                    "mentions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "profileVisible": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "profileVisible"
+                        ]
+                      }
+                    },
                     "reactions": {
                       "type": "array",
                       "items": {
@@ -23928,6 +24180,7 @@
                     "media",
                     "gifUrls",
                     "videoUrls",
+                    "mentions",
                     "reactions",
                     "commentsCount",
                     "subscribed",
@@ -24497,6 +24750,28 @@
                           "content": {
                             "type": "string"
                           },
+                          "mentions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "profileVisible": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "profileVisible"
+                              ]
+                            }
+                          },
                           "media": {
                             "type": "array",
                             "items": {
@@ -24596,6 +24871,7 @@
                           "authorKind",
                           "author",
                           "content",
+                          "mentions",
                           "media",
                           "reactions",
                           "editedAt",
@@ -24968,6 +25244,28 @@
                     "content": {
                       "type": "string"
                     },
+                    "mentions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "profileVisible": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "profileVisible"
+                        ]
+                      }
+                    },
                     "media": {
                       "type": "array",
                       "items": {
@@ -25067,6 +25365,7 @@
                     "authorKind",
                     "author",
                     "content",
+                    "mentions",
                     "media",
                     "reactions",
                     "editedAt",
@@ -25425,6 +25724,28 @@
                     "content": {
                       "type": "string"
                     },
+                    "mentions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "profileVisible": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "profileVisible"
+                        ]
+                      }
+                    },
                     "media": {
                       "type": "array",
                       "items": {
@@ -25524,6 +25845,7 @@
                     "authorKind",
                     "author",
                     "content",
+                    "mentions",
                     "media",
                     "reactions",
                     "editedAt",
@@ -27454,6 +27776,300 @@
         "security": []
       }
     },
+    "/v1/learner/mention-suggestions": {
+      "get": {
+        "summary": "People to @mention in a post or comment: those whose names the learner can already see in the community",
+        "tags": [
+          "Learners"
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "default": 8,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "imageUrl": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "imageUrl"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "listLearnerMentionSuggestions",
+        "security": []
+      }
+    },
     "/v1/learner/gifs": {
       "get": {
         "summary": "Search GIFs for a community post; lists trending GIFs without a query",
@@ -29243,6 +29859,7 @@
                               "community_comment_liked",
                               "community_reply",
                               "community_reply_liked",
+                              "community_mention",
                               "community_membership_granted",
                               "community_membership_rejected"
                             ]
@@ -29349,6 +29966,7 @@
                 "community_comment_liked",
                 "community_reply",
                 "community_reply_liked",
+                "community_mention",
                 "community_membership_granted",
                 "community_membership_rejected"
               ]
@@ -29394,6 +30012,7 @@
                         "community_comment_liked",
                         "community_reply",
                         "community_reply_liked",
+                        "community_mention",
                         "community_membership_granted",
                         "community_membership_rejected"
                       ]
@@ -112342,6 +112961,7 @@
                               "community_comment_liked",
                               "community_reply",
                               "community_reply_liked",
+                              "community_mention",
                               "community_membership_granted",
                               "community_membership_rejected"
                             ]
@@ -112540,6 +113160,7 @@
                         "community_comment_liked",
                         "community_reply",
                         "community_reply_liked",
+                        "community_mention",
                         "community_membership_granted",
                         "community_membership_rejected"
                       ]

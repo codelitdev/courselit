@@ -95,6 +95,7 @@
       "communityCommentLiked": "Space comment liked",
       "communityReply": "Space reply created",
       "communityReplyLiked": "Space reply liked",
+      "communityMention": "Mentioned in a post or comment",
       "communityMembershipGranted": "Community membership granted",
       "communityMembershipRejected": "Community membership request declined"
     }

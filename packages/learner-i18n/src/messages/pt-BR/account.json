@@ -95,6 +95,7 @@
       "communityCommentLiked": "Curtida em um comentário",
       "communityReply": "Nova resposta em um espaço",
       "communityReplyLiked": "Curtida em uma resposta",
+      "communityMention": "Menção em uma publicação ou comentário",
       "communityMembershipGranted": "Acesso à comunidade liberado",
       "communityMembershipRejected": "Pedido de acesso à comunidade recusado"
     }

@@ -269,7 +269,10 @@ type CommunityRow = typeof schema.communities.$inferSelect;
  * Whether the school account is on the school's team with a say over the
  * community. An SSO session never carries team powers.
  */
-async function isCommunityTeam(db: AppDb, viewer: DirectoryViewer): Promise<boolean> {
+export async function isCommunityTeam(
+  db: AppDb,
+  viewer: DirectoryViewer,
+): Promise<boolean> {
   if (viewer.authenticationMethod === "sso") return false;
   const [staff] = await db
     .select({
@@ -288,7 +291,7 @@ async function isCommunityTeam(db: AppDb, viewer: DirectoryViewer): Promise<bool
   return staff.isOwner || parsePermissions(staff.permissions).has("communities:read");
 }
 
-async function activeCommunityMembership(
+export async function activeCommunityMembership(
   db: AppDb,
   schoolId: string,
   community: CommunityRow,
@@ -405,6 +408,97 @@ function directoryQuery(db: AppDb, schoolId: string, community: CommunityRow) {
 }
 
 type DirectoryRow = Awaited<ReturnType<ReturnType<typeof directoryQuery>["where"]>>[number];
+
+/** The school's community (a school has at most one), unless deleted. */
+export async function schoolCommunityRow(
+  db: AppDb,
+  schoolId: string,
+): Promise<CommunityRow | null> {
+  const [row] = await db
+    .select()
+    .from(schema.communities)
+    .where(and(eq(schema.communities.schoolId, schoolId), isNull(schema.communities.deletedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * Whether the viewer may browse the community's member directory: it is on,
+ * the community is launched, and the viewer is an active member or on the team.
+ */
+export async function viewerSeesDirectory(
+  db: AppDb,
+  viewer: DirectoryViewer,
+  community: CommunityRow,
+): Promise<boolean> {
+  if (!community.enabled || !community.directoryEnabled) return false;
+  if (await isCommunityTeam(db, viewer)) return true;
+  return Boolean(
+    await activeCommunityMembership(db, viewer.schoolId, community, viewer.learnerId),
+  );
+}
+
+/**
+ * School account ids listed in the directory, as a subquery (for `inArray`).
+ * Call only after `viewerSeesDirectory`.
+ */
+export function directoryListedAccountIds(
+  db: AppDb,
+  schoolId: string,
+  community: CommunityRow,
+) {
+  return db
+    .select({ id: schema.learnerMemberships.schoolAccountId })
+    .from(schema.learnerMemberships)
+    .innerJoin(
+      schema.schoolAccounts,
+      and(
+        eq(schema.schoolAccounts.id, schema.learnerMemberships.schoolAccountId),
+        eq(schema.schoolAccounts.schoolId, schoolId),
+      ),
+    )
+    .leftJoin(
+      schema.communityMemberProfiles,
+      and(
+        eq(schema.communityMemberProfiles.communityId, community.id),
+        eq(
+          schema.communityMemberProfiles.schoolAccountId,
+          schema.learnerMemberships.schoolAccountId,
+        ),
+      ),
+    )
+    .leftJoin(
+      schema.memberships,
+      and(
+        eq(schema.memberships.schoolId, schoolId),
+        eq(schema.memberships.schoolAccountId, schema.learnerMemberships.schoolAccountId),
+      ),
+    )
+    .where(and(...directoryConditions(schoolId, community)));
+}
+
+/**
+ * Which of the given school accounts have a profile page the viewer may open
+ * (see `getCommunityMemberProfile`): they show in a directory the viewer may
+ * browse, or they are the viewer.
+ */
+export async function directoryProfilesVisibleTo(
+  db: AppDb,
+  viewer: DirectoryViewer,
+  accountIds: readonly string[],
+): Promise<Set<string>> {
+  if (accountIds.length === 0) return new Set();
+  const community = await schoolCommunityRow(db, viewer.schoolId);
+  if (!community || !(await viewerSeesDirectory(db, viewer, community))) return new Set();
+  const rows = await directoryQuery(db, viewer.schoolId, community)
+    .where(
+      and(
+        ...directoryConditions(viewer.schoolId, community, viewer.learnerId),
+        inArray(schema.schoolAccounts.id, [...accountIds]),
+      ),
+    );
+  return new Set(rows.map((row) => row.accountId));
+}
 
 function directoryMemberDto(row: DirectoryRow): CommunityDirectoryMemberDto {
   const avatar = row.avatar as { url?: unknown } | null;

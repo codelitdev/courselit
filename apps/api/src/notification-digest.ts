@@ -27,6 +27,7 @@ export const DIGEST_NOTIFICATION_TYPES: ReadonlySet<string> = new Set([
   "community_comment_liked",
   "community_reply",
   "community_reply_liked",
+  "community_mention",
 ]);
 
 /** How often the worker looks for due digests. */

@@ -207,6 +207,42 @@ export const communityPostSubscribers = pgTable(
   }),
 );
 
+/**
+ * Who has been told they were @mentioned in a post or comment: at most once
+ * per person and post or comment, so an edit only notifies newly mentioned
+ * people. `content_id` is the post's id, or the comment's.
+ */
+export const communityMentions = pgTable(
+  "community_mentions",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => communityPosts.id, { onDelete: "cascade" }),
+    commentId: uuid("comment_id").references(() => communityComments.id, {
+      onDelete: "cascade",
+    }),
+    contentId: uuid("content_id").notNull(),
+    schoolAccountId: uuid("school_account_id")
+      .notNull()
+      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    contentAccount: uniqueIndex("community_mentions_content_account_uidx").on(
+      table.contentId,
+      table.schoolAccountId,
+    ),
+    account: index("community_mentions_account_idx").on(
+      table.schoolId,
+      table.schoolAccountId,
+    ),
+  }),
+);
+
 export const communityReports = pgTable(
   "community_reports",
   {

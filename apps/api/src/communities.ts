@@ -75,6 +75,8 @@ import {
 } from "./community-directory.js";
 import { notifyCommunityMemberLeft } from "./community-leave-notifications.js";
 import { notifyCommunityContentReported } from "./community-report-notifications.js";
+import { attachMentions, notifyCommunityMentions } from "./community-mentions.js";
+import type { MentionedMember } from "@courselit/api-contract/community-mentions";
 import { ensureLearnerAccountByEmail } from "./learners.js";
 import { queueCommunityInviteEmail } from "./school-emails.js";
 import { queueMembershipEvents, schoolSiteUrl } from "./membership-events.js";
@@ -226,6 +228,8 @@ export type CommunityPostDto = {
   media: CommunityMediaDto[];
   gifUrls: string[];
   videoUrls: string[];
+  /** Members @mentioned in the content, as the viewer sees them. */
+  mentions: MentionedMember[];
   reactions: CommunityReactionDto[];
   commentsCount: number;
   subscribed: boolean;
@@ -275,6 +279,8 @@ export type CommunityCommentDto = {
   authorKind: "learner" | "admin" | null;
   author: CommunityActorDto | null;
   content: string;
+  /** Members @mentioned in the content, as the viewer sees them. */
+  mentions: MentionedMember[];
   media: CommunityMediaDto[];
   reactions: CommunityReactionDto[];
   editedAt: string | null;
@@ -815,6 +821,7 @@ function postToDto(
     media,
     gifUrls: communityGifUrls(row.gifUrls),
     videoUrls: communityVideoUrls(row.videoUrls),
+    mentions: [],
     reactions,
     commentsCount,
     subscribed,
@@ -846,6 +853,7 @@ function commentToDto(
     authorKind: author?.kind ?? (row.schoolAccountId ? "learner" : null),
     author,
     content: row.deletedAt ? DELETED_COMMUNITY_CONTENT : row.content,
+    mentions: [],
     media,
     reactions,
     editedAt: row.editedAt ? serializeDate(row.editedAt) : null,
@@ -1827,33 +1835,36 @@ export async function listLearnerFeed(
     page.map((row) => row.post),
   );
 
+  const items = page.map((row) => {
+    const author = row.post.schoolAccountId
+      ? (actors.get(row.post.schoolAccountId) ?? null)
+      : null;
+    const post = postToDto(
+      row.post,
+      row.post.schoolAccountId ? learnerIds.get(row.post.schoolAccountId) : null,
+      row.community.publicId,
+      media.get(row.post.id) ?? [],
+      reactions.get(row.community.id)?.get(row.post.id) ?? [],
+      commentsCount.get(row.post.id) ?? 0,
+      subscriptions.has(row.post.id),
+      author,
+      spaceIds,
+    );
+    return {
+      ...post,
+      community: {
+        id: row.community.publicId,
+        name: row.community.name,
+        slug: row.community.slug,
+      },
+    };
+  });
+  await attachMentions(db, viewer.schoolId, viewer, items);
+
   return {
     ok: true,
     value: {
-      items: page.map((row) => {
-        const author = row.post.schoolAccountId
-          ? (actors.get(row.post.schoolAccountId) ?? null)
-          : null;
-        const post = postToDto(
-          row.post,
-          row.post.schoolAccountId ? learnerIds.get(row.post.schoolAccountId) : null,
-          row.community.publicId,
-          media.get(row.post.id) ?? [],
-          reactions.get(row.community.id)?.get(row.post.id) ?? [],
-          commentsCount.get(row.post.id) ?? 0,
-          subscriptions.has(row.post.id),
-          author,
-          spaceIds,
-        );
-        return {
-          ...post,
-          community: {
-            id: row.community.publicId,
-            name: row.community.name,
-            slug: row.community.slug,
-          },
-        };
-      }),
+      items,
       nextCursor:
         rows.length > options.limit && page.at(-1)
           ? encodeLearnerFeedCursor(page.at(-1)!.post)
@@ -4071,7 +4082,7 @@ export async function mapLearnerSpaceFeedPosts(
   );
   const reactions = new Map(reactionMaps);
 
-  return rows.flatMap((row) => {
+  const items = rows.flatMap((row) => {
     const community = communityById.get(row.post.communityId);
     if (!community) return [];
     const author = row.post.schoolAccountId
@@ -4107,6 +4118,7 @@ export async function mapLearnerSpaceFeedPosts(
       },
     ];
   });
+  return attachMentions(db, viewer.schoolId, viewer, items);
 }
 
 async function resolveLearnerMapForComments(
@@ -4308,17 +4320,22 @@ async function communityPostDtos(
     viewer,
   );
   const spaceIds = await spacePublicIdMap(db, page);
-  return page.map((row) =>
-    postToDto(
-      row,
-      row.schoolAccountId ? ids.get(row.schoolAccountId) : null,
-      community.publicId,
-      media.get(row.id) ?? [],
-      reactions.get(row.id) ?? [],
-      commentsCount.get(row.id) ?? 0,
-      subscriptions.has(row.id),
-      row.schoolAccountId ? (actors.get(row.schoolAccountId) ?? null) : null,
-      spaceIds,
+  return attachMentions(
+    db,
+    schoolId,
+    viewer,
+    page.map((row) =>
+      postToDto(
+        row,
+        row.schoolAccountId ? ids.get(row.schoolAccountId) : null,
+        community.publicId,
+        media.get(row.id) ?? [],
+        reactions.get(row.id) ?? [],
+        commentsCount.get(row.id) ?? 0,
+        subscriptions.has(row.id),
+        row.schoolAccountId ? (actors.get(row.schoolAccountId) ?? null) : null,
+        spaceIds,
+      ),
     ),
   );
 }
@@ -4380,17 +4397,20 @@ async function postDto(
       }),
     ]);
 
-  return postToDto(
-    row,
-    row.schoolAccountId ? (learnerIds.get(row.schoolAccountId) ?? null) : null,
-    (await publicCommunityId(db, row.communityId)) ?? undefined,
-    media.get(row.id) ?? [],
-    reactions.get(row.id) ?? [],
-    commentsCount.get(row.id) ?? 0,
-    subscriptions.has(row.id),
-    row.schoolAccountId ? (actors.get(row.schoolAccountId) ?? null) : null,
-    await spacePublicIdMap(db, [row]),
-  );
+  const [post] = await attachMentions(db, school.schoolId, viewer, [
+    postToDto(
+      row,
+      row.schoolAccountId ? (learnerIds.get(row.schoolAccountId) ?? null) : null,
+      (await publicCommunityId(db, row.communityId)) ?? undefined,
+      media.get(row.id) ?? [],
+      reactions.get(row.id) ?? [],
+      commentsCount.get(row.id) ?? 0,
+      subscriptions.has(row.id),
+      row.schoolAccountId ? (actors.get(row.schoolAccountId) ?? null) : null,
+      await spacePublicIdMap(db, [row]),
+    ),
+  ]);
+  return post!;
 }
 
 async function authorCanChange(
@@ -4539,6 +4559,24 @@ export async function updatePost(
     .update(schema.communityPosts)
     .set(saved)
     .where(eq(schema.communityPosts.id, existing.id));
+  if (input.content !== undefined) {
+    // Only people newly mentioned by the edit are told.
+    await notifyCommunityMentions(
+      db,
+      {
+        schoolId: school.schoolId,
+        authorAccountId: existing.schoolAccountId,
+        post: {
+          id: existing.id,
+          publicId: existing.publicId,
+          title: saved.title,
+          spaceId: existing.spaceId,
+        },
+        content: saved.content,
+      },
+      clock,
+    );
+  }
   const reactions = await communityReactionMap(
     db,
     school.schoolId,
@@ -4559,9 +4597,8 @@ export async function updatePost(
   const actors = await communityActorMap(db, [existing.schoolAccountId], {
     includeEmail: communityActorEmailVisible(viewer),
   });
-  return {
-    ok: true,
-    value: postToDto(
+  const [post] = await attachMentions(db, school.schoolId, viewer, [
+    postToDto(
       { ...existing, ...saved },
       existing.schoolAccountId
         ? (await learnerPublicIds(db, [existing.schoolAccountId])).get(
@@ -4577,7 +4614,8 @@ export async function updatePost(
       existing.schoolAccountId ? (actors.get(existing.schoolAccountId) ?? null) : null,
       await spacePublicIdMap(db, [{ spaceId: saved.spaceId }]),
     ),
-  };
+  ]);
+  return { ok: true, value: post! };
 }
 
 /**
@@ -4775,16 +4813,21 @@ export async function listComments(
   return {
     ok: true,
     value: {
-      items: page.map((row, index) =>
-        commentToDto(
-          row,
-          row.schoolAccountId ? ids.get(row.schoolAccountId) : null,
-          communityPublicId ?? undefined,
-          postPublicId,
-          parentPublicIds[index],
-          media.get(row.id) ?? [],
-          (row.parentCommentId ? replyReactions : commentReactions).get(row.id) ?? [],
-          row.schoolAccountId ? (actors.get(row.schoolAccountId) ?? null) : null,
+      items: await attachMentions(
+        db,
+        school.schoolId,
+        viewer,
+        page.map((row, index) =>
+          commentToDto(
+            row,
+            row.schoolAccountId ? ids.get(row.schoolAccountId) : null,
+            communityPublicId ?? undefined,
+            postPublicId,
+            parentPublicIds[index],
+            media.get(row.id) ?? [],
+            (row.parentCommentId ? replyReactions : commentReactions).get(row.id) ?? [],
+            row.schoolAccountId ? (actors.get(row.schoolAccountId) ?? null) : null,
+          ),
         ),
       ),
       nextCursor:
@@ -4959,6 +5002,22 @@ export async function createComment(
       ),
     ),
   );
+  await notifyCommunityMentions(
+    db,
+    {
+      schoolId: school.schoolId,
+      authorAccountId: viewer.learnerId,
+      post: {
+        id: post.id,
+        publicId: post.publicId,
+        title: post.title,
+        spaceId: post.spaceId,
+      },
+      comment: { id: row.id, publicId: row.publicId },
+      content: row.content,
+    },
+    clock,
+  );
   const reactions = await communityReactionMap(
     db,
     school.schoolId,
@@ -4970,9 +5029,8 @@ export async function createComment(
   const actors = await communityActorMap(db, [row.schoolAccountId], {
     includeEmail: communityActorEmailVisible(viewer),
   });
-  return {
-    ok: true,
-    value: commentToDto(
+  const [comment] = await attachMentions(db, school.schoolId, viewer, [
+    commentToDto(
       row,
       identity.publicId ?? null,
       (await publicCommunityId(db, row.communityId)) ?? undefined,
@@ -4982,7 +5040,8 @@ export async function createComment(
       reactions.get(row.id) ?? [],
       actors.get(row.schoolAccountId) ?? null,
     ),
-  };
+  ]);
+  return { ok: true, value: comment! };
 }
 
 export async function updateComment(
@@ -5063,13 +5122,36 @@ export async function updateComment(
     [existing.id],
     viewer,
   );
-  return {
-    ok: true,
-    value: commentToDto(
+  const post = await db
+    .select()
+    .from(schema.communityPosts)
+    .where(eq(schema.communityPosts.id, existing.postId))
+    .limit(1);
+  if (post[0] && !post[0].deletedAt) {
+    // Only people newly mentioned by the edit are told.
+    await notifyCommunityMentions(
+      db,
+      {
+        schoolId,
+        authorAccountId: existing.schoolAccountId,
+        post: {
+          id: post[0].id,
+          publicId: post[0].publicId,
+          title: post[0].title,
+          spaceId: post[0].spaceId,
+        },
+        comment: { id: existing.id, publicId: existing.publicId },
+        content: next.content,
+      },
+      clock,
+    );
+  }
+  const [comment] = await attachMentions(db, schoolId, viewer, [
+    commentToDto(
       { ...existing, ...next },
       existing.schoolAccountId ? ids.get(existing.schoolAccountId) : null,
       (await publicCommunityId(db, existing.communityId)) ?? undefined,
-      (await publicContentId(db, "post", existing.postId)) ?? undefined,
+      post[0]?.publicId ?? undefined,
       existing.parentCommentId
         ? await publicContentId(db, "comment", existing.parentCommentId)
         : null,
@@ -5077,7 +5159,8 @@ export async function updateComment(
       reactions.get(existing.id) ?? [],
       existing.schoolAccountId ? (actors.get(existing.schoolAccountId) ?? null) : null,
     ),
-  };
+  ]);
+  return { ok: true, value: comment! };
 }
 
 export async function deleteComment(

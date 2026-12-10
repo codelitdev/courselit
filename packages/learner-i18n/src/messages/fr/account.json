@@ -95,6 +95,7 @@
       "communityCommentLiked": "J’aime sur un commentaire",
       "communityReply": "Nouvelle réponse dans un espace",
       "communityReplyLiked": "J’aime sur une réponse",
+      "communityMention": "Mention dans une publication ou un commentaire",
       "communityMembershipGranted": "Accès à la communauté accordé",
       "communityMembershipRejected": "Demande d’adhésion à la communauté refusée"
     }

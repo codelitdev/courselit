@@ -26,6 +26,7 @@ export const LEARNER_NOTIFICATION_TYPES = [
   "community_comment_liked",
   "community_reply",
   "community_reply_liked",
+  "community_mention",
   "community_membership_granted",
   "community_membership_rejected",
 ] as const;
@@ -36,6 +37,7 @@ export const STAFF_NOTIFICATION_TYPES = [
   "community_post_created",
   "community_comment",
   "community_reply",
+  "community_mention",
   "community_content_reported",
   "community_membership_requested",
   "community_joined",

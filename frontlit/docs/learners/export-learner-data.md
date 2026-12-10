@@ -51,7 +51,7 @@ Dates are in ISO 8601 (UTC). Amounts are in the currency's smallest unit, such a
 | `memberships` | Access to each product and to the community, with plan, status, role and dates. |
 | `orders`, `payments`, `invoices`, `subscriptions`, `refunds`, `checkoutSessions` | Purchases, with amounts, dates and statuses. No card details and no payment links. |
 | `lessonProgress`, `quizResults`, `scorm`, `certificates`, `downloads`, `dripEmails` | Lessons started and completed, the result of each quiz attempt, SCORM data, certificates, download requests and the emails that unlocked course sections. |
-| `communityPosts`, `communityComments`, `communityReactions`, `communityReports`, `communityPostSubscriptions`, `spaceFollows` | What the learner posted, commented, reacted to, reported, follows and subscribed to. |
+| `communityPosts`, `communityComments`, `communityReactions`, `communityReports`, `communityPostSubscriptions`, `communityMentions`, `spaceFollows` | What the learner posted, commented, reacted to, reported, follows and subscribed to, and the posts and comments they were @mentioned in. |
 | `communityProfiles` | Whether the learner shows in the community's member directory, and their answers to its profile fields, one row per answer. |
 | `notifications`, `notificationPreferences`, `notificationSettings`, `notificationDigest` | Which notifications they got and when, how they chose to receive them, and which ones went out in a daily digest email. |
 | `uploads` | Name, type, size, date and link of each file they uploaded. |

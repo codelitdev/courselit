@@ -78,6 +78,13 @@
       "when": 1796877305752,
       "tag": "0010_community_search",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796879344797,
+      "tag": "0011_community_mentions",
+      "breakpoints": true
     }
   ]
 }

@@ -53,6 +53,7 @@ const communityParityExemptions = [
   ["authorizeLearnerAvatarMediaUpload", "learner.avatars.authorize"],
   ["finalizeLearnerAvatarMediaUpload", "learner.avatars.finalize"],
   ["searchLearnerGifs", "learner.gifs.search"],
+  ["listLearnerMentionSuggestions", "learner.communities.mentions.suggest"],
 ] as const;
 
 /** A learner's own event views and RSVPs, and the school site's public events. */

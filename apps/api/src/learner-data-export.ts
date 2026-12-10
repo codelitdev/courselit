@@ -889,6 +889,35 @@ async function communitySections(c: Collector) {
     subscriptions,
   ).map((s) => ({ postId: s.postId }));
 
+  // Posts and comments the learner was @mentioned in (and told about).
+  const mentions = await db
+    .select({
+      postId: schema.communityPosts.publicId,
+      commentId: schema.communityComments.publicId,
+      mentionedAt: schema.communityMentions.createdAt,
+    })
+    .from(schema.communityMentions)
+    .innerJoin(
+      schema.communityPosts,
+      eq(schema.communityPosts.id, schema.communityMentions.postId),
+    )
+    .leftJoin(
+      schema.communityComments,
+      eq(schema.communityComments.id, schema.communityMentions.commentId),
+    )
+    .where(
+      and(
+        eq(schema.communityMentions.schoolId, schoolId),
+        eq(schema.communityMentions.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const communityMentions: Row[] = capped(c, "communityMentions", mentions).map((m) => ({
+    postId: m.postId,
+    commentId: m.commentId,
+    mentionedAt: iso(m.mentionedAt),
+  }));
+
   const follows = await db
     .select({
       spaceId: schema.spaces.publicId,
@@ -988,6 +1017,7 @@ async function communitySections(c: Collector) {
     communityReactions,
     communityReports,
     communityPostSubscriptions,
+    communityMentions,
     spaceFollows,
     communityProfiles,
     eventRsvps,
@@ -1555,6 +1585,7 @@ export async function collectLearnerData(
     communityReactions: community.communityReactions,
     communityReports: community.communityReports,
     communityPostSubscriptions: community.communityPostSubscriptions,
+    communityMentions: community.communityMentions,
     spaceFollows: community.spaceFollows,
     communityProfiles: community.communityProfiles,
     eventRsvps: community.eventRsvps,

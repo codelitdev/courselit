@@ -82,9 +82,25 @@ The search box at the top of Home and of each space finds posts by their title, 
 
 Your team can search the same way with `GET /v1/communities/{communityId}/posts?search=…` (the `list_community_posts` tool for AI assistants), which also takes `spaceId`, `authorId` (an author's `profileId`) and `sort`. Without `search`, `authorId` lists one person's posts.
 
+## Mentioning people
+
+In a post, comment or reply, members type `@` and the start of a name to mention someone. A list of matching people opens under the cursor: they pick one with the arrow keys and **Enter** or **Tab**, or by clicking it, and **Esc** closes the list. The mention shows as **@Name**.
+
+To keep your members private, the list doesn't offer everyone in the community. It only suggests people whose names the member can already see:
+
+- people who wrote a post or comment in a space the member can open,
+- your team,
+- and, when the [member directory](/docs/communities/member-directory) is on, the members listed in it.
+
+Email addresses are never shown.
+
+A mention always shows the person's current name, so it stays right when they rename themselves. It links to their profile when the reader can open it in the member directory, and is shown in bold otherwise.
+
+The person mentioned gets a notification, in the app, by email and as a push notification, according to the **Mentioned in a post or comment** setting on their **Notifications** page. Mentioned team members are notified according to **Mentions of you in posts and comments** in [Notifications](/docs/settings/notifications). Only people who can open the post's space are notified, never the author, and each person at most once per post, comment or reply: editing a post only notifies people who weren't mentioned in it before.
+
 ## Notifications
 
-When someone posts, comments, replies or reacts, members are notified in the app and by email, according to the choices on their **Notifications** page. Members who'd rather get fewer emails can pick a **Daily digest**: one email a day that sums up the community activity since the last one. See [Learner account](/docs/learners/account#email-frequency).
+When someone posts, comments, replies, reacts or mentions them, members are notified in the app and by email, according to the choices on their **Notifications** page. Members who'd rather get fewer emails can pick a **Daily digest**: one email a day that sums up the community activity since the last one. See [Learner account](/docs/learners/account#email-frequency).
 
 ## Leaving
 
