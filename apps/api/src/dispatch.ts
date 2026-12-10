@@ -94,6 +94,10 @@ import {
   updateCommunityCommentBodySchema,
   inviteCommunityMemberBodySchema,
   bulkUpdateCommunityMembersBodySchema,
+  banCommunityMemberBodySchema,
+  communityModerationReasonBodySchema,
+  moderateLearnerCommunityMemberBodySchema,
+  muteCommunityMemberBodySchema,
   communityMembersExportQuerySchema,
   updateCommunityMembershipBodySchema,
   updateCommunityPaymentPlanBodySchema,
@@ -223,6 +227,13 @@ import {
   updatePost,
   updateReport,
 } from "./communities.js";
+import {
+  type CommunityModerationInput,
+  listCommunityMemberModeration,
+  moderateCommunityMembership,
+  moderateLearnerCommunityMember,
+} from "./community-moderation-actions.js";
+import { liftExpiredCommunityBans } from "./community-moderation.js";
 import {
   getLearnerCommunityCheckout,
   listLearnerCommunityPlans,
@@ -1550,6 +1561,18 @@ export async function dispatch(
         schoolId: learnerAuth.value.school.id,
         publicId: learnerAuth.value.school.publicId,
       };
+      // A suspension or mute whose time is up ends before the community is
+      // read, so the learner is back in on the dot, not at the next sweep.
+      if (/^\/v1\/learner\/(communit|spaces|feed)/.test(path)) {
+        await liftExpiredCommunityBans(
+          deps.db,
+          {
+            schoolId: learnerAuth.value.school.id,
+            schoolAccountId: learnerAuth.value.learner.id,
+          },
+          deps.clock,
+        );
+      }
       if (path === "/v1/learner/events" || path.startsWith("/v1/learner/events/")) {
         const eventResponse = await handleLearnerEventRequest(deps, request, path, query, {
           schoolId: learnerAuth.value.school.id,
@@ -2357,6 +2380,28 @@ export async function dispatch(
           learnerCommunityViewer,
           decodeURIComponent(learnerDirectoryMatch[1]!),
           parsed.data,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      const learnerMemberModerationMatch =
+        /^\/v1\/learner\/communities\/([^/]+)\/members\/([^/]+)\/moderation$/.exec(path);
+      if (request.method === "POST" && learnerMemberModerationMatch) {
+        const parsed = moderateLearnerCommunityMemberBodySchema.safeParse(
+          request.body ?? {},
+        );
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await moderateLearnerCommunityMember(
+          deps.db,
+          learnerCommunityViewer,
+          requestId,
+          decodeURIComponent(learnerMemberModerationMatch[1]!),
+          decodeURIComponent(learnerMemberModerationMatch[2]!),
+          parsed.data,
+          deps.clock,
         );
         return result.ok
           ? { status: 200, body: result.value }
@@ -4205,6 +4250,10 @@ export async function dispatch(
       schoolId: context.tenantId!,
       publicId: school.value.publicId,
     };
+    // The member list shows bans and mutes as they are now.
+    if (/^\/v1\/(communit|community-memberships)/.test(path)) {
+      await liftExpiredCommunityBans(deps.db, { schoolId: context.tenantId! }, deps.clock);
+    }
     if (request.method === "GET" && path === "/v1/spaces") {
       const result = await listAdminSpaces(deps.db, context, school.value.schoolId);
       return result.ok
@@ -4522,6 +4571,49 @@ export async function dispatch(
       return result.ok
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
+    }
+    const communityModerationMatch =
+      /^\/v1\/community-memberships\/([^/]+)\/(ban|unban|mute|unmute|remove-content|moderation)$/.exec(
+        path,
+      );
+    if (communityModerationMatch) {
+      const membershipId = decodeURIComponent(communityModerationMatch[1]!);
+      const verb = communityModerationMatch[2]!;
+      if (request.method === "GET" && verb === "moderation") {
+        const result = await listCommunityMemberModeration(deps.db, context, membershipId);
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "POST" && verb !== "moderation") {
+        let input: CommunityModerationInput;
+        if (verb === "ban" || verb === "mute") {
+          const parsed = (
+            verb === "ban" ? banCommunityMemberBodySchema : muteCommunityMemberBodySchema
+          ).safeParse(request.body ?? {});
+          if (!parsed.success)
+            return errorResponse(createPlatformError("validation_failed"));
+          input = { action: verb, ...parsed.data };
+        } else {
+          const parsed = communityModerationReasonBodySchema.safeParse(request.body ?? {});
+          if (!parsed.success)
+            return errorResponse(createPlatformError("validation_failed"));
+          input = {
+            action: verb === "remove-content" ? "remove_content" : (verb as "unban" | "unmute"),
+            reason: parsed.data.reason,
+          };
+        }
+        const result = await moderateCommunityMembership(
+          deps.db,
+          context,
+          membershipId,
+          input,
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
     }
     const communityPostsMatch = /^\/v1\/communities\/([^/]+)\/posts$/.exec(path);
     if (communityPostsMatch && request.method === "GET") {

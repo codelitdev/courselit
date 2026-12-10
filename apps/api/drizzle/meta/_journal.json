@@ -85,6 +85,13 @@
       "when": 1796879344797,
       "tag": "0011_community_mentions",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796879361585,
+      "tag": "0012_community_moderation",
+      "breakpoints": true
     }
   ]
 }

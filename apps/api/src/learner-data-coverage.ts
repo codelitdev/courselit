@@ -66,6 +66,12 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   community_member_profiles: { section: "communityProfiles" },
   // A learner's answers to events, and which reminder emails went out.
   event_rsvps: { section: "eventRsvps" },
+  // Bans, suspensions, mutes and content removals the learner was subject to.
+  community_moderation_actions: { section: "communityModeration" },
+  community_email_bans: {
+    excluded:
+      "A one-way digest of a banned email, kept so a banned person can't rejoin the community with a new account. It can't be turned back into the address, and it stays after erasure until the school lifts the ban.",
+  },
 
   // Notifications, uploads, mail, activity
   notifications: { section: "notifications" },

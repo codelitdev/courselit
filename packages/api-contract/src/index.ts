@@ -2244,11 +2244,19 @@ export const communityMembershipSchema = z.object({
     "pending",
     "rejected",
     "paused",
+    /** Banned, or suspended until `bannedUntil` (issue #1046). */
+    "banned",
   ]),
   role: z.enum(["member", "moderator", "owner"]),
   joiningReason: z.string(),
   rejectionReason: z.string().nullable(),
   paymentPlanId: z.string().nullable(),
+  /** A banned membership's end: null for a ban, a time for a suspension. */
+  bannedUntil: z.string().nullable(),
+  /** Muted: the member reads the community but can't post, comment or react. */
+  muted: z.boolean(),
+  /** When the mute ends on its own; null for one that lasts until lifted. */
+  mutedUntil: z.string().nullable(),
   /** Admin member list only: the provider subscription and how it's paid. */
   subscriptionId: z.string().nullable().optional(),
   subscriptionMethod: z.string().nullable().optional(),
@@ -2842,7 +2850,7 @@ export const eventCalendarFileSchema = z.object({
 
 export const communityMembershipListQuerySchema = communityListQuerySchema.extend({
   status: z
-    .enum(["active", "payment_failed", "expired", "pending", "rejected", "paused"])
+    .enum(["active", "payment_failed", "expired", "pending", "rejected", "paused", "banned"])
     .optional(),
   /** Matches the member's name or email, ignoring case. */
   search: z.string().trim().max(200).optional(),
@@ -2968,6 +2976,82 @@ export const updateCommunityMembershipBodySchema = z.object({
   status: z.enum(["active", "pending", "rejected"]).optional(),
   role: z.enum(["member", "moderator", "owner"]).optional(),
   rejectionReason: z.string().max(2_000).nullable().optional(),
+});
+
+/** The longest suspension or timed mute, in days. */
+export const COMMUNITY_MODERATION_MAX_DAYS = 3_650;
+const moderationDaysSchema = z.number().int().min(1).max(COMMUNITY_MODERATION_MAX_DAYS);
+/** Why the member was moderated. Only the school's team sees it, in the member's history. */
+const moderationReasonSchema = z.string().trim().max(2_000).nullable().optional();
+
+/**
+ * Ban a member, or suspend them for `days`. They lose access at once and
+ * can't rejoin (free join, checkout or invite) with the same account or
+ * email until the ban is lifted or the suspension ends. Billing is not
+ * touched: a subscription keeps renewing until the school cancels it.
+ */
+export const banCommunityMemberBodySchema = z.object({
+  days: moderationDaysSchema.optional(),
+  reason: moderationReasonSchema,
+  /** Also remove all the member's posts and comments in the community. */
+  removeContent: z.boolean().optional(),
+});
+
+/** Mute a member (read-only), for `days` or until unmuted. */
+export const muteCommunityMemberBodySchema = z.object({
+  days: moderationDaysSchema.optional(),
+  reason: moderationReasonSchema,
+});
+
+/** Lift a ban, suspension or mute, or remove a member's content, with an optional reason. */
+export const communityModerationReasonBodySchema = z
+  .object({ reason: moderationReasonSchema })
+  .default({});
+
+export const communityModerationResultSchema = z.object({
+  membership: communityMembershipSchema,
+  removedPosts: z.number().int().nonnegative(),
+  removedComments: z.number().int().nonnegative(),
+  /**
+   * The member still has an active subscription to the community: moderation
+   * never stops billing, so the school cancels it where subscriptions are managed.
+   */
+  billingContinues: z.boolean(),
+});
+export type CommunityModerationResult = z.infer<typeof communityModerationResultSchema>;
+
+export const communityModerationActionSchema = z.enum([
+  "banned",
+  "suspended",
+  "unbanned",
+  "muted",
+  "unmuted",
+  "content_removed",
+]);
+
+/** One entry of a member's moderation history. */
+export const communityModerationEventSchema = z.object({
+  id: z.string(),
+  action: communityModerationActionSchema,
+  reason: z.string().nullable(),
+  /** When the suspension or mute ends on its own. */
+  expiresAt: z.string().nullable(),
+  removedPosts: z.number().int().nonnegative(),
+  removedComments: z.number().int().nonnegative(),
+  /** Who acted; null once their account is gone. */
+  actor: z
+    .object({ kind: z.enum(["admin", "moderator"]), name: z.string() })
+    .nullable(),
+  createdAt: z.string(),
+});
+export type CommunityModerationEvent = z.infer<typeof communityModerationEventSchema>;
+
+/** A community moderator's action on the learner site, on a member named by profile id. */
+export const moderateLearnerCommunityMemberBodySchema = z.object({
+  action: z.enum(["ban", "unban", "mute", "unmute", "remove_content"]),
+  days: moderationDaysSchema.optional(),
+  reason: moderationReasonSchema,
+  removeContent: z.boolean().optional(),
 });
 
 export const leaveCommunityBodySchema = z.object({}).default({});
@@ -4062,6 +4146,94 @@ export const contract = c.router({
       404: platformErrorSchema,
     },
   },
+  banCommunityMember: {
+    method: "POST",
+    path: "/v1/community-memberships/:membershipId/ban",
+    pathParams: z.object({ membershipId: z.string() }),
+    body: banCommunityMemberBodySchema,
+    summary:
+      "Ban a community member, or suspend them for a number of days, optionally removing their posts and comments",
+    responses: {
+      200: communityModerationResultSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  unbanCommunityMember: {
+    method: "POST",
+    path: "/v1/community-memberships/:membershipId/unban",
+    pathParams: z.object({ membershipId: z.string() }),
+    body: communityModerationReasonBodySchema,
+    summary: "Lift a community member's ban or suspension",
+    responses: {
+      200: communityModerationResultSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  muteCommunityMember: {
+    method: "POST",
+    path: "/v1/community-memberships/:membershipId/mute",
+    pathParams: z.object({ membershipId: z.string() }),
+    body: muteCommunityMemberBodySchema,
+    summary: "Mute a community member: they can read but not post, comment or react",
+    responses: {
+      200: communityModerationResultSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  unmuteCommunityMember: {
+    method: "POST",
+    path: "/v1/community-memberships/:membershipId/unmute",
+    pathParams: z.object({ membershipId: z.string() }),
+    body: communityModerationReasonBodySchema,
+    summary: "Unmute a community member",
+    responses: {
+      200: communityModerationResultSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  removeCommunityMemberContent: {
+    method: "POST",
+    path: "/v1/community-memberships/:membershipId/remove-content",
+    pathParams: z.object({ membershipId: z.string() }),
+    body: communityModerationReasonBodySchema,
+    summary: "Remove all of a community member's posts and comments in the community",
+    responses: {
+      200: communityModerationResultSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  listCommunityMemberModeration: {
+    method: "GET",
+    path: "/v1/community-memberships/:membershipId/moderation",
+    pathParams: z.object({ membershipId: z.string() }),
+    summary: "A community member's moderation history, newest first",
+    responses: {
+      200: z.object({ items: z.array(communityModerationEventSchema) }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
   listCommunityPosts: {
     method: "GET",
     path: "/v1/communities/:communityId/posts",
@@ -4600,6 +4772,22 @@ export const contract = c.router({
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
+    },
+  },
+  moderateLearnerCommunityMember: {
+    method: "POST",
+    path: "/v1/learner/communities/:communityId/members/:memberId/moderation",
+    pathParams: z.object({ communityId: z.string(), memberId: z.string() }),
+    body: moderateLearnerCommunityMemberBodySchema,
+    summary:
+      "A community moderator bans, suspends, mutes or lifts that from a member, or removes their posts and comments",
+    responses: {
+      200: communityModerationResultSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
     },
   },
   getLearnerCommunityProfile: {

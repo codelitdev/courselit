@@ -319,7 +319,8 @@
                                   "expired",
                                   "pending",
                                   "rejected",
-                                  "paused"
+                                  "paused",
+                                  "banned"
                                 ]
                               },
                               "role": {
@@ -338,6 +339,17 @@
                                 "nullable": true
                               },
                               "paymentPlanId": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "bannedUntil": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "muted": {
+                                "type": "boolean"
+                              },
+                              "mutedUntil": {
                                 "type": "string",
                                 "nullable": true
                               },
@@ -468,6 +480,9 @@
                               "joiningReason",
                               "rejectionReason",
                               "paymentPlanId",
+                              "bannedUntil",
+                              "muted",
+                              "mutedUntil",
                               "createdAt",
                               "updatedAt"
                             ],
@@ -848,7 +863,8 @@
                             "expired",
                             "pending",
                             "rejected",
-                            "paused"
+                            "paused",
+                            "banned"
                           ]
                         },
                         "role": {
@@ -867,6 +883,17 @@
                           "nullable": true
                         },
                         "paymentPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "bannedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "muted": {
+                          "type": "boolean"
+                        },
+                        "mutedUntil": {
                           "type": "string",
                           "nullable": true
                         },
@@ -997,6 +1024,9 @@
                         "joiningReason",
                         "rejectionReason",
                         "paymentPlanId",
+                        "bannedUntil",
+                        "muted",
+                        "mutedUntil",
                         "createdAt",
                         "updatedAt"
                       ],
@@ -1444,7 +1474,8 @@
                             "expired",
                             "pending",
                             "rejected",
-                            "paused"
+                            "paused",
+                            "banned"
                           ]
                         },
                         "role": {
@@ -1463,6 +1494,17 @@
                           "nullable": true
                         },
                         "paymentPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "bannedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "muted": {
+                          "type": "boolean"
+                        },
+                        "mutedUntil": {
                           "type": "string",
                           "nullable": true
                         },
@@ -1593,6 +1635,9 @@
                         "joiningReason",
                         "rejectionReason",
                         "paymentPlanId",
+                        "bannedUntil",
+                        "muted",
+                        "mutedUntil",
                         "createdAt",
                         "updatedAt"
                       ],
@@ -2075,7 +2120,8 @@
                             "expired",
                             "pending",
                             "rejected",
-                            "paused"
+                            "paused",
+                            "banned"
                           ]
                         },
                         "role": {
@@ -2094,6 +2140,17 @@
                           "nullable": true
                         },
                         "paymentPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "bannedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "muted": {
+                          "type": "boolean"
+                        },
+                        "mutedUntil": {
                           "type": "string",
                           "nullable": true
                         },
@@ -2224,6 +2281,9 @@
                         "joiningReason",
                         "rejectionReason",
                         "paymentPlanId",
+                        "bannedUntil",
+                        "muted",
+                        "mutedUntil",
                         "createdAt",
                         "updatedAt"
                       ],
@@ -3682,7 +3742,8 @@
                 "expired",
                 "pending",
                 "rejected",
-                "paused"
+                "paused",
+                "banned"
               ]
             }
           },
@@ -3768,7 +3829,8 @@
                               "expired",
                               "pending",
                               "rejected",
-                              "paused"
+                              "paused",
+                              "banned"
                             ]
                           },
                           "role": {
@@ -3787,6 +3849,17 @@
                             "nullable": true
                           },
                           "paymentPlanId": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "bannedUntil": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "muted": {
+                            "type": "boolean"
+                          },
+                          "mutedUntil": {
                             "type": "string",
                             "nullable": true
                           },
@@ -3917,6 +3990,9 @@
                           "joiningReason",
                           "rejectionReason",
                           "paymentPlanId",
+                          "bannedUntil",
+                          "muted",
+                          "mutedUntil",
                           "createdAt",
                           "updatedAt"
                         ]
@@ -4226,7 +4302,8 @@
                         "expired",
                         "pending",
                         "rejected",
-                        "paused"
+                        "paused",
+                        "banned"
                       ]
                     },
                     "role": {
@@ -4245,6 +4322,17 @@
                       "nullable": true
                     },
                     "paymentPlanId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "bannedUntil": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "muted": {
+                      "type": "boolean"
+                    },
+                    "mutedUntil": {
                       "type": "string",
                       "nullable": true
                     },
@@ -4375,6 +4463,9 @@
                     "joiningReason",
                     "rejectionReason",
                     "paymentPlanId",
+                    "bannedUntil",
+                    "muted",
+                    "mutedUntil",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -4643,7 +4734,8 @@
                 "expired",
                 "pending",
                 "rejected",
-                "paused"
+                "paused",
+                "banned"
               ]
             }
           },
@@ -5066,7 +5158,8 @@
                                   "expired",
                                   "pending",
                                   "rejected",
-                                  "paused"
+                                  "paused",
+                                  "banned"
                                 ]
                               },
                               "role": {
@@ -5085,6 +5178,17 @@
                                 "nullable": true
                               },
                               "paymentPlanId": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "bannedUntil": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "muted": {
+                                "type": "boolean"
+                              },
+                              "mutedUntil": {
                                 "type": "string",
                                 "nullable": true
                               },
@@ -5215,6 +5319,9 @@
                               "joiningReason",
                               "rejectionReason",
                               "paymentPlanId",
+                              "bannedUntil",
+                              "muted",
+                              "mutedUntil",
                               "createdAt",
                               "updatedAt"
                             ]
@@ -5645,7 +5752,8 @@
                         "expired",
                         "pending",
                         "rejected",
-                        "paused"
+                        "paused",
+                        "banned"
                       ]
                     },
                     "role": {
@@ -5664,6 +5772,17 @@
                       "nullable": true
                     },
                     "paymentPlanId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "bannedUntil": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "muted": {
+                      "type": "boolean"
+                    },
+                    "mutedUntil": {
                       "type": "string",
                       "nullable": true
                     },
@@ -5794,6 +5913,9 @@
                     "joiningReason",
                     "rejectionReason",
                     "paymentPlanId",
+                    "bannedUntil",
+                    "muted",
+                    "mutedUntil",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -6027,6 +6149,3235 @@
           }
         },
         "operationId": "updateCommunityMembership",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      }
+    },
+    "/v1/community-memberships/{membershipId}/ban": {
+      "post": {
+        "summary": "Ban a community member, or suspend them for a number of days, optionally removing their posts and comments",
+        "tags": [
+          "Communities"
+        ],
+        "parameters": [
+          {
+            "name": "membershipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3650
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "removeContent": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "membership": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "communityId": {
+                          "type": "string"
+                        },
+                        "learnerId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "adminUserId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "member": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "learner",
+                                "admin"
+                              ]
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string",
+                              "format": "email",
+                              "nullable": true
+                            },
+                            "imageUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "profileId": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "kind",
+                            "name",
+                            "email",
+                            "imageUrl"
+                          ],
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "payment_failed",
+                            "expired",
+                            "pending",
+                            "rejected",
+                            "paused",
+                            "banned"
+                          ]
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "member",
+                            "moderator",
+                            "owner"
+                          ]
+                        },
+                        "joiningReason": {
+                          "type": "string"
+                        },
+                        "rejectionReason": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "paymentPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "bannedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "muted": {
+                          "type": "boolean"
+                        },
+                        "mutedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subscriptionId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subscriptionMethod": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
+                        },
+                        "lastSeenAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "postsCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "totalPaid": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "currency": {
+                                "type": "string"
+                              },
+                              "amountMinor": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "currency",
+                              "amountMinor"
+                            ]
+                          }
+                        },
+                        "profile": {
+                          "type": "object",
+                          "properties": {
+                            "headline": {
+                              "type": "string"
+                            },
+                            "location": {
+                              "type": "string"
+                            },
+                            "bio": {
+                              "type": "string"
+                            },
+                            "links": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  },
+                                  "url": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 500
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "url"
+                                ]
+                              }
+                            },
+                            "showInDirectory": {
+                              "type": "boolean"
+                            },
+                            "customFields": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "label",
+                                  "value"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "headline",
+                            "location",
+                            "bio",
+                            "links",
+                            "showInDirectory",
+                            "customFields"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "communityId",
+                        "learnerId",
+                        "adminUserId",
+                        "member",
+                        "status",
+                        "role",
+                        "joiningReason",
+                        "rejectionReason",
+                        "paymentPlanId",
+                        "bannedUntil",
+                        "muted",
+                        "mutedUntil",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    },
+                    "removedPosts": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "removedComments": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "billingContinues": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "membership",
+                    "removedPosts",
+                    "removedComments",
+                    "billingContinues"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "banCommunityMember",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      }
+    },
+    "/v1/community-memberships/{membershipId}/unban": {
+      "post": {
+        "summary": "Lift a community member's ban or suspension",
+        "tags": [
+          "Communities"
+        ],
+        "parameters": [
+          {
+            "name": "membershipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "default": {},
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "membership": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "communityId": {
+                          "type": "string"
+                        },
+                        "learnerId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "adminUserId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "member": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "learner",
+                                "admin"
+                              ]
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string",
+                              "format": "email",
+                              "nullable": true
+                            },
+                            "imageUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "profileId": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "kind",
+                            "name",
+                            "email",
+                            "imageUrl"
+                          ],
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "payment_failed",
+                            "expired",
+                            "pending",
+                            "rejected",
+                            "paused",
+                            "banned"
+                          ]
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "member",
+                            "moderator",
+                            "owner"
+                          ]
+                        },
+                        "joiningReason": {
+                          "type": "string"
+                        },
+                        "rejectionReason": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "paymentPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "bannedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "muted": {
+                          "type": "boolean"
+                        },
+                        "mutedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subscriptionId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subscriptionMethod": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
+                        },
+                        "lastSeenAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "postsCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "totalPaid": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "currency": {
+                                "type": "string"
+                              },
+                              "amountMinor": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "currency",
+                              "amountMinor"
+                            ]
+                          }
+                        },
+                        "profile": {
+                          "type": "object",
+                          "properties": {
+                            "headline": {
+                              "type": "string"
+                            },
+                            "location": {
+                              "type": "string"
+                            },
+                            "bio": {
+                              "type": "string"
+                            },
+                            "links": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  },
+                                  "url": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 500
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "url"
+                                ]
+                              }
+                            },
+                            "showInDirectory": {
+                              "type": "boolean"
+                            },
+                            "customFields": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "label",
+                                  "value"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "headline",
+                            "location",
+                            "bio",
+                            "links",
+                            "showInDirectory",
+                            "customFields"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "communityId",
+                        "learnerId",
+                        "adminUserId",
+                        "member",
+                        "status",
+                        "role",
+                        "joiningReason",
+                        "rejectionReason",
+                        "paymentPlanId",
+                        "bannedUntil",
+                        "muted",
+                        "mutedUntil",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    },
+                    "removedPosts": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "removedComments": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "billingContinues": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "membership",
+                    "removedPosts",
+                    "removedComments",
+                    "billingContinues"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "unbanCommunityMember",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      }
+    },
+    "/v1/community-memberships/{membershipId}/mute": {
+      "post": {
+        "summary": "Mute a community member: they can read but not post, comment or react",
+        "tags": [
+          "Communities"
+        ],
+        "parameters": [
+          {
+            "name": "membershipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3650
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "membership": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "communityId": {
+                          "type": "string"
+                        },
+                        "learnerId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "adminUserId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "member": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "learner",
+                                "admin"
+                              ]
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string",
+                              "format": "email",
+                              "nullable": true
+                            },
+                            "imageUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "profileId": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "kind",
+                            "name",
+                            "email",
+                            "imageUrl"
+                          ],
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "payment_failed",
+                            "expired",
+                            "pending",
+                            "rejected",
+                            "paused",
+                            "banned"
+                          ]
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "member",
+                            "moderator",
+                            "owner"
+                          ]
+                        },
+                        "joiningReason": {
+                          "type": "string"
+                        },
+                        "rejectionReason": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "paymentPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "bannedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "muted": {
+                          "type": "boolean"
+                        },
+                        "mutedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subscriptionId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subscriptionMethod": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
+                        },
+                        "lastSeenAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "postsCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "totalPaid": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "currency": {
+                                "type": "string"
+                              },
+                              "amountMinor": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "currency",
+                              "amountMinor"
+                            ]
+                          }
+                        },
+                        "profile": {
+                          "type": "object",
+                          "properties": {
+                            "headline": {
+                              "type": "string"
+                            },
+                            "location": {
+                              "type": "string"
+                            },
+                            "bio": {
+                              "type": "string"
+                            },
+                            "links": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  },
+                                  "url": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 500
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "url"
+                                ]
+                              }
+                            },
+                            "showInDirectory": {
+                              "type": "boolean"
+                            },
+                            "customFields": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "label",
+                                  "value"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "headline",
+                            "location",
+                            "bio",
+                            "links",
+                            "showInDirectory",
+                            "customFields"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "communityId",
+                        "learnerId",
+                        "adminUserId",
+                        "member",
+                        "status",
+                        "role",
+                        "joiningReason",
+                        "rejectionReason",
+                        "paymentPlanId",
+                        "bannedUntil",
+                        "muted",
+                        "mutedUntil",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    },
+                    "removedPosts": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "removedComments": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "billingContinues": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "membership",
+                    "removedPosts",
+                    "removedComments",
+                    "billingContinues"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "muteCommunityMember",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      }
+    },
+    "/v1/community-memberships/{membershipId}/unmute": {
+      "post": {
+        "summary": "Unmute a community member",
+        "tags": [
+          "Communities"
+        ],
+        "parameters": [
+          {
+            "name": "membershipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "default": {},
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "membership": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "communityId": {
+                          "type": "string"
+                        },
+                        "learnerId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "adminUserId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "member": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "learner",
+                                "admin"
+                              ]
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string",
+                              "format": "email",
+                              "nullable": true
+                            },
+                            "imageUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "profileId": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "kind",
+                            "name",
+                            "email",
+                            "imageUrl"
+                          ],
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "payment_failed",
+                            "expired",
+                            "pending",
+                            "rejected",
+                            "paused",
+                            "banned"
+                          ]
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "member",
+                            "moderator",
+                            "owner"
+                          ]
+                        },
+                        "joiningReason": {
+                          "type": "string"
+                        },
+                        "rejectionReason": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "paymentPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "bannedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "muted": {
+                          "type": "boolean"
+                        },
+                        "mutedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subscriptionId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subscriptionMethod": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
+                        },
+                        "lastSeenAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "postsCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "totalPaid": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "currency": {
+                                "type": "string"
+                              },
+                              "amountMinor": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "currency",
+                              "amountMinor"
+                            ]
+                          }
+                        },
+                        "profile": {
+                          "type": "object",
+                          "properties": {
+                            "headline": {
+                              "type": "string"
+                            },
+                            "location": {
+                              "type": "string"
+                            },
+                            "bio": {
+                              "type": "string"
+                            },
+                            "links": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  },
+                                  "url": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 500
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "url"
+                                ]
+                              }
+                            },
+                            "showInDirectory": {
+                              "type": "boolean"
+                            },
+                            "customFields": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "label",
+                                  "value"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "headline",
+                            "location",
+                            "bio",
+                            "links",
+                            "showInDirectory",
+                            "customFields"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "communityId",
+                        "learnerId",
+                        "adminUserId",
+                        "member",
+                        "status",
+                        "role",
+                        "joiningReason",
+                        "rejectionReason",
+                        "paymentPlanId",
+                        "bannedUntil",
+                        "muted",
+                        "mutedUntil",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    },
+                    "removedPosts": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "removedComments": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "billingContinues": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "membership",
+                    "removedPosts",
+                    "removedComments",
+                    "billingContinues"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "unmuteCommunityMember",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      }
+    },
+    "/v1/community-memberships/{membershipId}/remove-content": {
+      "post": {
+        "summary": "Remove all of a community member's posts and comments in the community",
+        "tags": [
+          "Communities"
+        ],
+        "parameters": [
+          {
+            "name": "membershipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "default": {},
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "membership": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "communityId": {
+                          "type": "string"
+                        },
+                        "learnerId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "adminUserId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "member": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "learner",
+                                "admin"
+                              ]
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string",
+                              "format": "email",
+                              "nullable": true
+                            },
+                            "imageUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "profileId": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "kind",
+                            "name",
+                            "email",
+                            "imageUrl"
+                          ],
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "payment_failed",
+                            "expired",
+                            "pending",
+                            "rejected",
+                            "paused",
+                            "banned"
+                          ]
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "member",
+                            "moderator",
+                            "owner"
+                          ]
+                        },
+                        "joiningReason": {
+                          "type": "string"
+                        },
+                        "rejectionReason": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "paymentPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "bannedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "muted": {
+                          "type": "boolean"
+                        },
+                        "mutedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subscriptionId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subscriptionMethod": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
+                        },
+                        "lastSeenAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "postsCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "totalPaid": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "currency": {
+                                "type": "string"
+                              },
+                              "amountMinor": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "currency",
+                              "amountMinor"
+                            ]
+                          }
+                        },
+                        "profile": {
+                          "type": "object",
+                          "properties": {
+                            "headline": {
+                              "type": "string"
+                            },
+                            "location": {
+                              "type": "string"
+                            },
+                            "bio": {
+                              "type": "string"
+                            },
+                            "links": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  },
+                                  "url": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 500
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "url"
+                                ]
+                              }
+                            },
+                            "showInDirectory": {
+                              "type": "boolean"
+                            },
+                            "customFields": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "label",
+                                  "value"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "headline",
+                            "location",
+                            "bio",
+                            "links",
+                            "showInDirectory",
+                            "customFields"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "communityId",
+                        "learnerId",
+                        "adminUserId",
+                        "member",
+                        "status",
+                        "role",
+                        "joiningReason",
+                        "rejectionReason",
+                        "paymentPlanId",
+                        "bannedUntil",
+                        "muted",
+                        "mutedUntil",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    },
+                    "removedPosts": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "removedComments": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "billingContinues": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "membership",
+                    "removedPosts",
+                    "removedComments",
+                    "billingContinues"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "removeCommunityMemberContent",
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauth": []
+          }
+        ]
+      }
+    },
+    "/v1/community-memberships/{membershipId}/moderation": {
+      "get": {
+        "summary": "A community member's moderation history, newest first",
+        "tags": [
+          "Communities"
+        ],
+        "parameters": [
+          {
+            "name": "membershipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string",
+                            "enum": [
+                              "banned",
+                              "suspended",
+                              "unbanned",
+                              "muted",
+                              "unmuted",
+                              "content_removed"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "expiresAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "removedPosts": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "removedComments": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "actor": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "admin",
+                                  "moderator"
+                                ]
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "name"
+                            ],
+                            "nullable": true
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "action",
+                          "reason",
+                          "expiresAt",
+                          "removedPosts",
+                          "removedComments",
+                          "actor",
+                          "createdAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "listCommunityMemberModeration",
         "security": [
           {
             "apiKey": []
@@ -12020,7 +15371,8 @@
                                   "expired",
                                   "pending",
                                   "rejected",
-                                  "paused"
+                                  "paused",
+                                  "banned"
                                 ]
                               },
                               "role": {
@@ -12039,6 +15391,17 @@
                                 "nullable": true
                               },
                               "paymentPlanId": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "bannedUntil": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "muted": {
+                                "type": "boolean"
+                              },
+                              "mutedUntil": {
                                 "type": "string",
                                 "nullable": true
                               },
@@ -12169,6 +15532,9 @@
                               "joiningReason",
                               "rejectionReason",
                               "paymentPlanId",
+                              "bannedUntil",
+                              "muted",
+                              "mutedUntil",
                               "createdAt",
                               "updatedAt"
                             ],
@@ -21783,7 +25149,8 @@
                             "expired",
                             "pending",
                             "rejected",
-                            "paused"
+                            "paused",
+                            "banned"
                           ]
                         },
                         "role": {
@@ -21802,6 +25169,17 @@
                           "nullable": true
                         },
                         "paymentPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "bannedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "muted": {
+                          "type": "boolean"
+                        },
+                        "mutedUntil": {
                           "type": "string",
                           "nullable": true
                         },
@@ -21932,6 +25310,9 @@
                         "joiningReason",
                         "rejectionReason",
                         "paymentPlanId",
+                        "bannedUntil",
+                        "muted",
+                        "mutedUntil",
                         "createdAt",
                         "updatedAt"
                       ],
@@ -22863,6 +26244,614 @@
           }
         },
         "operationId": "getLearnerCommunityMember",
+        "security": []
+      }
+    },
+    "/v1/learner/communities/{communityId}/members/{memberId}/moderation": {
+      "post": {
+        "summary": "A community moderator bans, suspends, mutes or lifts that from a member, or removes their posts and comments",
+        "tags": [
+          "Learners"
+        ],
+        "parameters": [
+          {
+            "name": "communityId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Body",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "ban",
+                      "unban",
+                      "mute",
+                      "unmute",
+                      "remove_content"
+                    ]
+                  },
+                  "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3650
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "removeContent": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "membership": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "communityId": {
+                          "type": "string"
+                        },
+                        "learnerId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "adminUserId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "member": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "learner",
+                                "admin"
+                              ]
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string",
+                              "format": "email",
+                              "nullable": true
+                            },
+                            "imageUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "profileId": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "kind",
+                            "name",
+                            "email",
+                            "imageUrl"
+                          ],
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "payment_failed",
+                            "expired",
+                            "pending",
+                            "rejected",
+                            "paused",
+                            "banned"
+                          ]
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "member",
+                            "moderator",
+                            "owner"
+                          ]
+                        },
+                        "joiningReason": {
+                          "type": "string"
+                        },
+                        "rejectionReason": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "paymentPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "bannedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "muted": {
+                          "type": "boolean"
+                        },
+                        "mutedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subscriptionId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "subscriptionMethod": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "paymentReceived": {
+                          "type": "boolean"
+                        },
+                        "awaitingPayment": {
+                          "type": "boolean"
+                        },
+                        "lastSeenAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "postsCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "totalPaid": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "currency": {
+                                "type": "string"
+                              },
+                              "amountMinor": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "currency",
+                              "amountMinor"
+                            ]
+                          }
+                        },
+                        "profile": {
+                          "type": "object",
+                          "properties": {
+                            "headline": {
+                              "type": "string"
+                            },
+                            "location": {
+                              "type": "string"
+                            },
+                            "bio": {
+                              "type": "string"
+                            },
+                            "links": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  },
+                                  "url": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 500
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "url"
+                                ]
+                              }
+                            },
+                            "showInDirectory": {
+                              "type": "boolean"
+                            },
+                            "customFields": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "label",
+                                  "value"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "headline",
+                            "location",
+                            "bio",
+                            "links",
+                            "showInDirectory",
+                            "customFields"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "communityId",
+                        "learnerId",
+                        "adminUserId",
+                        "member",
+                        "status",
+                        "role",
+                        "joiningReason",
+                        "rejectionReason",
+                        "paymentPlanId",
+                        "bannedUntil",
+                        "muted",
+                        "mutedUntil",
+                        "createdAt",
+                        "updatedAt"
+                      ]
+                    },
+                    "removedPosts": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "removedComments": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "billingContinues": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "membership",
+                    "removedPosts",
+                    "removedComments",
+                    "billingContinues"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "moderateLearnerCommunityMember",
         "security": []
       }
     },
@@ -38356,7 +42345,8 @@
                                   "expired",
                                   "pending",
                                   "rejected",
-                                  "paused"
+                                  "paused",
+                                  "banned"
                                 ]
                               },
                               "role": {
@@ -38375,6 +42365,17 @@
                                 "nullable": true
                               },
                               "paymentPlanId": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "bannedUntil": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "muted": {
+                                "type": "boolean"
+                              },
+                              "mutedUntil": {
                                 "type": "string",
                                 "nullable": true
                               },
@@ -38505,6 +42506,9 @@
                               "joiningReason",
                               "rejectionReason",
                               "paymentPlanId",
+                              "bannedUntil",
+                              "muted",
+                              "mutedUntil",
                               "createdAt",
                               "updatedAt"
                             ],
@@ -39622,7 +43626,8 @@
                             "expired",
                             "pending",
                             "rejected",
-                            "paused"
+                            "paused",
+                            "banned"
                           ]
                         },
                         "role": {
@@ -39641,6 +43646,17 @@
                           "nullable": true
                         },
                         "paymentPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "bannedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "muted": {
+                          "type": "boolean"
+                        },
+                        "mutedUntil": {
                           "type": "string",
                           "nullable": true
                         },
@@ -39771,6 +43787,9 @@
                         "joiningReason",
                         "rejectionReason",
                         "paymentPlanId",
+                        "bannedUntil",
+                        "muted",
+                        "mutedUntil",
                         "createdAt",
                         "updatedAt"
                       ],
@@ -112569,7 +116588,8 @@
                             "expired",
                             "pending",
                             "rejected",
-                            "paused"
+                            "paused",
+                            "banned"
                           ]
                         },
                         "role": {
@@ -112588,6 +116608,17 @@
                           "nullable": true
                         },
                         "paymentPlanId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "bannedUntil": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "muted": {
+                          "type": "boolean"
+                        },
+                        "mutedUntil": {
                           "type": "string",
                           "nullable": true
                         },
@@ -112718,6 +116749,9 @@
                         "joiningReason",
                         "rejectionReason",
                         "paymentPlanId",
+                        "bannedUntil",
+                        "muted",
+                        "mutedUntil",
                         "createdAt",
                         "updatedAt"
                       ],

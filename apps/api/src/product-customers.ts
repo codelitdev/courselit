@@ -22,6 +22,8 @@ function membershipRank(membership: Membership) {
     paused: 2,
     expired: 1,
     rejected: 0,
+    // Only community memberships are banned; ranked like a rejection.
+    banned: 0,
   }[membership.status];
   return statusRank * 2 + (membership.isIncludedInPlan ? 0 : 1);
 }
@@ -209,7 +211,8 @@ export async function listProductCustomers(
           email: account.email,
           avatar: account.avatar ?? null,
           accountStatus: account.status,
-          membershipStatus: selected.status,
+          // Product memberships are never banned (only community ones are).
+          membershipStatus: selected.status as Exclude<Membership["status"], "banned">,
           subscriptionMethod: selected.subscriptionMethod,
           subscriptionId: selected.subscriptionId,
           subscription: subscriptions.get(selected.id) ?? null,

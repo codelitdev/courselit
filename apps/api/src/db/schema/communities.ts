@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -11,6 +12,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth.generated.js";
+import { learnerMemberships } from "./learner-memberships.js";
 import { schoolAccounts, schools } from "./schools.js";
 
 export const communities = pgTable(
@@ -314,6 +316,91 @@ export const communityMemberProfiles = pgTable(
     accountLookup: index("community_member_profiles_school_account_idx").on(
       table.schoolId,
       table.schoolAccountId,
+    ),
+  }),
+);
+
+export type CommunityModerationAction =
+  | "banned"
+  | "suspended"
+  | "unbanned"
+  | "muted"
+  | "unmuted"
+  | "content_removed";
+
+/**
+ * The moderation history of one community member: who banned, suspended,
+ * muted or cleaned up after them, when, why and until when. The school's
+ * audit log records the same actions (`community.member_*`); this table
+ * holds the reason and expiry, which are about the learner, so it goes with
+ * their account on erasure.
+ */
+export const communityModerationActions = pgTable(
+  "community_moderation_actions",
+  {
+    id: uuid("id").primaryKey(),
+    publicId: text("public_id").notNull().unique(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    communityId: uuid("community_id")
+      .notNull()
+      .references(() => communities.id, { onDelete: "cascade" }),
+    membershipId: uuid("membership_id")
+      .notNull()
+      .references(() => learnerMemberships.id, { onDelete: "cascade" }),
+    /** The member the action was taken on. */
+    schoolAccountId: uuid("school_account_id")
+      .notNull()
+      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    action: text("action").$type<CommunityModerationAction>().notNull(),
+    reason: text("reason"),
+    /** When a suspension or mute ends on its own; null for one without an end. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    removedPosts: integer("removed_posts").notNull().default(0),
+    removedComments: integer("removed_comments").notNull().default(0),
+    /** The team member who acted (their platform user id). */
+    actorUserId: text("actor_user_id").references(() => user.id, { onDelete: "set null" }),
+    /** The community moderator who acted, when a learner moderator did. */
+    actorSchoolAccountId: uuid("actor_school_account_id").references(
+      () => schoolAccounts.id,
+      { onDelete: "set null" },
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    membershipLookup: index("community_moderation_actions_membership_idx").on(
+      table.membershipId,
+      table.createdAt,
+    ),
+  }),
+);
+
+/**
+ * Emails banned from a community, so a banned person can't come back with a
+ * new account under the same address once theirs is deleted. Only a one-way
+ * digest of the address is kept (see `communityEmailDigest`).
+ */
+export const communityEmailBans = pgTable(
+  "community_email_bans",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    communityId: uuid("community_id")
+      .notNull()
+      .references(() => communities.id, { onDelete: "cascade" }),
+    emailDigest: text("email_digest").notNull(),
+    /** Null for a ban without an end. */
+    bannedUntil: timestamp("banned_until", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    communityEmail: uniqueIndex("community_email_bans_community_email_uidx").on(
+      table.communityId,
+      table.emailDigest,
     ),
   }),
 );

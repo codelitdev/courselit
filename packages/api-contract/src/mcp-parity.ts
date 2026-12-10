@@ -5,6 +5,7 @@ const communityParityExemptions = [
   ["getLearnerCommunity", "learner.communities.get"],
   ["listLearnerCommunityMembers", "learner.communities.members.list"],
   ["getLearnerCommunityMember", "learner.communities.members.get"],
+  ["moderateLearnerCommunityMember", "learner.communities.members.moderate"],
   ["getLearnerCommunityProfile", "learner.communities.profile.get"],
   ["updateLearnerCommunityProfile", "learner.communities.profile.update"],
   ["getLearnerCommunityPost", "learner.communities.posts.get"],
@@ -1243,6 +1244,13 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   // rejecting a paid join request refunds the payment.
   "updateCommunityMembership",
   "bulkUpdateCommunityMembers",
+  // Moderation takes a member's access or voice away (or gives it back), and
+  // removing their content hides all of it at once.
+  "banCommunityMember",
+  "unbanCommunityMember",
+  "muteCommunityMember",
+  "unmuteCommunityMember",
+  "removeCommunityMemberContent",
   // Turning the member directory on shows members' profiles to each other.
   "updateCommunityDirectorySettings",
   "publishSchoolWebsitePage",

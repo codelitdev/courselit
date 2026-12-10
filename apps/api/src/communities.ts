@@ -73,6 +73,11 @@ import {
   type AdminCommunityMemberProfileDto,
   adminCommunityMemberProfiles,
 } from "./community-directory.js";
+import { removeCommunityContent } from "./community-content-removal.js";
+import {
+  communityBanFor,
+  communityRestrictionForAccount,
+} from "./community-moderation.js";
 import { notifyCommunityMemberLeft } from "./community-leave-notifications.js";
 import { notifyCommunityContentReported } from "./community-report-notifications.js";
 import { attachMentions, notifyCommunityMentions } from "./community-mentions.js";
@@ -105,7 +110,12 @@ import {
 import type { PaymentProvider } from "./payments.js";
 import type { CourseLitPermission } from "./permissions.js";
 import { resourceSlugTaken } from "./resource-slugs.js";
-import { accessibleSpaceIds, moderatesSpace, postableSpaceIds } from "./space-access.js";
+import {
+  accessibleSpaceIds,
+  moderatesSpace,
+  postableSpaceIds,
+  spaceOwnership,
+} from "./space-access.js";
 import { amountMinorForPlan } from "./storefront.js";
 import type { SignInMethod } from "./sign-in-policy.js";
 import type { AppDb } from "./types.js";
@@ -185,11 +195,16 @@ export type CommunityMembershipDto = {
   learnerId: string | null;
   adminUserId: string | null;
   member: CommunityActorDto | null;
-  status: "active" | "payment_failed" | "expired" | "pending" | "rejected" | "paused";
+  status: "active" | "payment_failed" | "expired" | "pending" | "rejected" | "paused" | "banned";
   role: "member" | "moderator" | "owner";
   joiningReason: string;
   rejectionReason: string | null;
   paymentPlanId: string | null;
+  /** A `banned` membership's end: null for a ban, set for a suspension. */
+  bannedUntil: string | null;
+  /** Muted: can read but not post, comment or react, until `mutedUntil` (null: until unmuted). */
+  muted: boolean;
+  mutedUntil: string | null;
   /** Set only in the admin member list. */
   subscriptionId?: string | null;
   subscriptionMethod?: string | null;
@@ -346,6 +361,49 @@ type Identity = {
   publicId?: string;
   schoolAccountId?: string;
 };
+
+/** The person is banned from (or suspended in) the community. */
+function memberBanned(): Result<never> {
+  return {
+    ok: false,
+    error: createPlatformError("conflict", {
+      safeDetails: { reason: "member_banned" },
+    }),
+  };
+}
+
+/** A muted member tried to post, comment, react or edit. */
+function muted(): Result<never> {
+  return {
+    ok: false,
+    error: createPlatformError("forbidden", {
+      safeDetails: { reason: "community_member_muted" },
+    }),
+  };
+}
+
+/**
+ * Whether a learner is muted where they are writing. A mute is the
+ * community's: course discussion spaces are not affected.
+ */
+async function mutedIn(
+  db: AppDb,
+  schoolId: string,
+  viewer: CommunityViewer,
+  spaceId: string | null | undefined,
+  now: Date,
+): Promise<boolean> {
+  if (viewer.kind !== "learner") return false;
+  const restriction = await communityRestrictionForAccount(
+    db,
+    schoolId,
+    viewer.learnerId,
+    now,
+  );
+  if (!restriction.muted) return false;
+  if (!spaceId) return true;
+  return !(await spaceOwnership(db, schoolId)).productSpaces.has(spaceId);
+}
 
 function forbidden(): Result<never> {
   return { ok: false, error: createPlatformError("forbidden") };
@@ -569,7 +627,7 @@ function normalizeCurrency(value: string | null | undefined): string {
   return currency && /^[A-Z]{3}$/.test(currency) ? currency : "USD";
 }
 
-function membershipToDto(
+export function membershipToDto(
   row: typeof schema.learnerMemberships.$inferSelect,
   learnerPublicId?: string | null,
   communityPublicId?: string,
@@ -587,6 +645,10 @@ function membershipToDto(
     joiningReason: row.joiningReason,
     rejectionReason: row.rejectionReason,
     paymentPlanId: row.paymentPlanId,
+    bannedUntil:
+      row.status === "banned" && row.bannedUntil ? serializeDate(row.bannedUntil) : null,
+    muted: Boolean(row.mutedAt),
+    mutedUntil: row.mutedAt && row.mutedUntil ? serializeDate(row.mutedUntil) : null,
     createdAt: serializeDate(row.createdAt),
     updatedAt: serializeDate(row.updatedAt),
   };
@@ -737,23 +799,6 @@ async function reconcileCommunityMedia(
       parentResourcePublicId,
     },
   );
-}
-
-async function clearCommunityMediaReferences(
-  db: AppDb,
-  schoolId: string,
-  resourceInternalIds: readonly string[],
-) {
-  if (resourceInternalIds.length === 0) return;
-  await db
-    .delete(schema.mediaReferences)
-    .where(
-      and(
-        eq(schema.mediaReferences.schoolId, schoolId),
-        eq(schema.mediaReferences.resourceType, "community_content"),
-        inArray(schema.mediaReferences.resourceInternalId, [...resourceInternalIds]),
-      ),
-    );
 }
 
 /** Reads stored GIF links, dropping anything that is not an allowed GIF URL. */
@@ -987,7 +1032,7 @@ async function reportContentMap(
   return result;
 }
 
-async function loadCommunity(db: AppDb, schoolId: string, publicId: string) {
+export async function loadCommunity(db: AppDb, schoolId: string, publicId: string) {
   const rows = await db
     .select()
     .from(schema.communities)
@@ -1388,7 +1433,7 @@ export async function communitySearchMatches(
   return matches;
 }
 
-async function communityActorMap(
+export async function communityActorMap(
   db: AppDb,
   accountIds: readonly (string | null)[],
   options: { includeEmail: boolean },
@@ -2920,7 +2965,7 @@ export async function communityRequestsAwaitingPayment(
 }
 
 type CommunityMemberFilters = {
-  status?: "active" | "payment_failed" | "expired" | "pending" | "rejected" | "paused";
+  status?: "active" | "payment_failed" | "expired" | "pending" | "rejected" | "paused" | "banned";
   search?: string;
 };
 
@@ -3243,6 +3288,7 @@ const MEMBER_STATUS_LABELS: Record<CommunityMembershipDto["status"], string> = {
   payment_failed: "Payment failed",
   expired: "Expired",
   paused: "Paused",
+  banned: "Banned",
 };
 
 /** "USD 10.50; EUR 5.00": what a member paid, for a spreadsheet. */
@@ -3499,11 +3545,36 @@ export async function inviteCommunityMember(
   )[0];
   if (!plan) return notFound();
 
+  const bannedEmail = await communityBanFor(
+    db,
+    {
+      schoolId: school.schoolId,
+      communityId: community.id,
+      communityPublicId: community.publicId,
+      email: input.email,
+    },
+    clock.now(),
+  );
+  if (bannedEmail) return memberBanned();
   const account = await ensureLearnerAccountByEmail(
     db,
     { schoolId: school.schoolId, email: input.email, name: input.name },
     clock,
   );
+  if (
+    await communityBanFor(
+      db,
+      {
+        schoolId: school.schoolId,
+        communityId: community.id,
+        communityPublicId: community.publicId,
+        schoolAccountId: account.id,
+      },
+      clock.now(),
+    )
+  ) {
+    return memberBanned();
+  }
   const existing = await findLearnerMembership(db, {
     schoolId: school.schoolId,
     schoolAccountId: account.id,
@@ -3628,6 +3699,16 @@ export async function updateMembership(
     .limit(1);
   const existing = rows[0]?.membership;
   if (!existing) return notFound();
+  // A banned or suspended member is let back in only by lifting the ban
+  // (`unbanCommunityMember`), which records who did it and why.
+  if (existing.status === "banned" && input.status !== undefined) {
+    return {
+      ok: false,
+      error: createPlatformError("conflict", {
+        safeDetails: { reason: "member_banned" },
+      }),
+    };
+  }
   const [staffMembership] = await db
     .select({ userId: schema.schoolAccounts.userId, isOwner: schema.memberships.isOwner })
     .from(schema.memberships)
@@ -4451,6 +4532,8 @@ export async function updatePost(
     ))
   )
     return forbidden();
+  if (await mutedIn(db, school.schoolId, viewer, existing.spaceId, clock.now()))
+    return muted();
   // Only the author edits a post; only moderators pin it, as on main.
   const changesContent =
     input.title !== undefined ||
@@ -4677,25 +4760,7 @@ export async function deletePost(
       existing.spaceId,
     ));
   if (!canDelete) return forbidden();
-  const now = clock.now();
-  await db
-    .update(schema.communityPosts)
-    .set({ deletedAt: now, updatedAt: now })
-    .where(eq(schema.communityPosts.id, existing.id));
-  const comments = await db
-    .select({ id: schema.communityComments.id })
-    .from(schema.communityComments)
-    .where(eq(schema.communityComments.postId, existing.id));
-  if (comments.length > 0) {
-    await db
-      .update(schema.communityComments)
-      .set({ deletedAt: now, updatedAt: now })
-      .where(eq(schema.communityComments.postId, existing.id));
-  }
-  await clearCommunityMediaReferences(db, schoolId, [
-    existing.id,
-    ...comments.map((comment) => comment.id),
-  ]);
+  await removeCommunityContent(db, schoolId, { postIds: [existing.id] }, clock.now());
   return { ok: true, value: { id: publicId } };
 }
 
@@ -4863,6 +4928,7 @@ export async function createComment(
     ))
   )
     return forbidden();
+  if (await mutedIn(db, school.schoolId, viewer, post.spaceId, clock.now())) return muted();
   if (input.content.length > 20_000 || !communityContentHasText(input.content))
     return { ok: false, error: createPlatformError("validation_failed") };
   let parentCommentId: string | null = null;
@@ -5057,6 +5123,10 @@ export async function updateComment(
   if (!(await canWriteCommunity(db, schoolId, existing.communityId, viewer)))
     return forbidden();
   if (!(await authorCanChange(viewer, existing.schoolAccountId))) return forbidden();
+  if (
+    await mutedIn(db, schoolId, viewer, await postSpaceId(db, existing.postId), clock.now())
+  )
+    return muted();
   if (input.content.length > 20_000 || !communityContentHasText(input.content))
     return { ok: false, error: createPlatformError("validation_failed") };
   const mediaBefore =
@@ -5184,12 +5254,7 @@ export async function deleteComment(
       await postSpaceId(db, existing.postId),
     ));
   if (!canDelete) return forbidden();
-  const now = clock.now();
-  await db
-    .update(schema.communityComments)
-    .set({ deletedAt: now, updatedAt: now })
-    .where(eq(schema.communityComments.id, existing.id));
-  await clearCommunityMediaReferences(db, schoolId, [existing.id]);
+  await removeCommunityContent(db, schoolId, { commentIds: [existing.id] }, clock.now());
   return { ok: true, value: { id: publicId } };
 }
 
@@ -5273,6 +5338,7 @@ export async function toggleReaction(
     !(await canWriteCommunity(db, school.schoolId, community.id, viewer, post.spaceId))
   )
     return forbidden();
+  if (await mutedIn(db, school.schoolId, viewer, post.spaceId, clock.now())) return muted();
   const identity: Identity = {
     kind: "learner",
     id: viewer.learnerId,

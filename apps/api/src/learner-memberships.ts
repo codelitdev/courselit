@@ -11,7 +11,31 @@ export type LearnerMembershipStatus =
   | "expired"
   | "pending"
   | "rejected"
-  | "paused";
+  | "paused"
+  /** Community moderation: banned or suspended (see `bannedUntil`). */
+  | "banned";
+
+/** A status a membership can hold under a ban, and return to when it's lifted. */
+export type UnbannedMembershipStatus = Exclude<LearnerMembershipStatus, "banned">;
+
+/**
+ * Whether a community ban (or suspension) is in force now. An expired
+ * suspension still reads `banned` until `liftExpiredCommunityBans` restores it.
+ */
+export function banInForce(
+  row: Pick<LearnerMembershipRow, "status" | "bannedUntil">,
+  now: Date,
+): boolean {
+  return row.status === "banned" && (!row.bannedUntil || row.bannedUntil > now);
+}
+
+/** Whether a member is muted now (read-only: no posts, comments or reactions). */
+export function muteInForce(
+  row: Pick<LearnerMembershipRow, "mutedAt" | "mutedUntil">,
+  now: Date,
+): boolean {
+  return Boolean(row.mutedAt) && (!row.mutedUntil || row.mutedUntil > now);
+}
 
 export type LearnerMembershipEntityType = "product" | "community";
 
@@ -24,7 +48,7 @@ type MembershipInput = {
   entityType: LearnerMembershipEntityType;
   entityId: string;
   paymentPlanId?: string | null;
-  status: LearnerMembershipStatus;
+  status: UnbannedMembershipStatus;
   role?: "comment" | "post" | "moderate" | null;
   subscriptionId?: string | null;
   subscriptionMethod?: string | null;
@@ -117,12 +141,32 @@ export async function upsertLearnerMembership(
     parentMembershipId: input.parentMembershipId ?? null,
     updatedAt: now,
   };
-  if (existing) {
+  if (existing && banInForce(existing, now)) {
+    // A banned or suspended member stays out whatever a checkout, invite or
+    // payment event says. Billing details are still recorded, and the status
+    // asked for is what the membership returns to when the ban is lifted.
+    const held = {
+      ...values,
+      status: "banned" as const,
+      statusBeforeBan: input.status,
+      role: existing.role,
+    };
     await db
       .update(schema.learnerMemberships)
-      .set(values)
+      .set(held)
       .where(eq(schema.learnerMemberships.id, existing.id));
-    const updated = { ...existing, ...values };
+    return { ...existing, ...held };
+  }
+  if (existing) {
+    const lifted =
+      existing.status === "banned"
+        ? { bannedUntil: null, statusBeforeBan: null }
+        : {};
+    await db
+      .update(schema.learnerMemberships)
+      .set({ ...values, ...lifted })
+      .where(eq(schema.learnerMemberships.id, existing.id));
+    const updated = { ...existing, ...values, ...lifted };
     if (options.silent) return updated;
     await queueMembershipEvents(db, {
       membership: updated,
@@ -141,6 +185,10 @@ export async function upsertLearnerMembership(
     entityType: input.entityType,
     entityId: input.entityId,
     ...values,
+    bannedUntil: null,
+    statusBeforeBan: null,
+    mutedAt: null,
+    mutedUntil: null,
     createdAt: now,
   } satisfies typeof schema.learnerMemberships.$inferInsert;
   await db.insert(schema.learnerMemberships).values(row);
@@ -265,7 +313,12 @@ export async function revokeLearnerMembership(
   const now = clock.now();
   await db
     .update(schema.learnerMemberships)
-    .set({ status, updatedAt: now })
+    .set(
+      // A ban stays in force; the membership ends up revoked once it's lifted.
+      banInForce(membership, now)
+        ? { statusBeforeBan: status, updatedAt: now }
+        : { status, bannedUntil: null, statusBeforeBan: null, updatedAt: now },
+    )
     .where(eq(schema.learnerMemberships.id, membershipId));
   await db
     .update(schema.learnerMemberships)

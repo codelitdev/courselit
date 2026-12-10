@@ -29,6 +29,7 @@ import {
   mapLearnerSpaceFeedPosts,
 } from "./communities.js";
 import { notifyCommunityMentions } from "./community-mentions.js";
+import { communityRestrictionForAccount } from "./community-moderation.js";
 import * as schema from "./db/schema/index.js";
 import { upsertLearnerMembership } from "./learner-memberships.js";
 import {
@@ -1031,7 +1032,22 @@ export async function createLearnerSpacePost(
     viewer.learnerId,
     viewer.authenticationMethod,
   );
-  if (!mayPost(space)) return forbidden();
+  if (!mayPost(space)) {
+    const restriction = await communityRestrictionForAccount(
+      db,
+      viewer.schoolId,
+      viewer.learnerId,
+      clock.now(),
+    );
+    return restriction.muted
+      ? {
+          ok: false,
+          error: createPlatformError("forbidden", {
+            safeDetails: { reason: "community_member_muted" },
+          }),
+        }
+      : forbidden();
+  }
   return insertSpacePost(
     db,
     {

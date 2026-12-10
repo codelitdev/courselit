@@ -1,4 +1,5 @@
 import { startBillingWorkers } from "@codelitdev/platform/billing";
+import { liftExpiredCommunityBans } from "./community-moderation.js";
 import { processDripEmails } from "./drip-emails.js";
 import { processEventReminders } from "./event-reminders.js";
 import { startIntegrationWorker } from "./integration-provisioning.js";
@@ -120,8 +121,23 @@ try {
       remindersRunning = false;
     }
   }, 60_000);
+  // Ends community suspensions and mutes whose time is up. Requests end them
+  // on the spot too; this keeps member lists and spaces right in between.
+  let moderationRunning = false;
+  const moderationTimer = setInterval(async () => {
+    if (moderationRunning) return;
+    moderationRunning = true;
+    try {
+      await liftExpiredCommunityBans(runtime.db, {}, runtime.clock);
+    } catch (error) {
+      observability.captureException({ error, source: "worker.community_moderation" });
+    } finally {
+      moderationRunning = false;
+    }
+  }, 60_000);
   await new Promise<void>((resolve) => {
     const stop = () => {
+      clearInterval(moderationTimer);
       clearInterval(dripTimer);
       clearInterval(digestTimer);
       clearInterval(reminderTimer);

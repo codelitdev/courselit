@@ -41,6 +41,7 @@ export const learnerMemberships = pgTable(
         | "pending"
         | "rejected"
         | "paused"
+        | "banned"
       >()
       .notNull()
       .default("pending"),
@@ -52,6 +53,20 @@ export const learnerMemberships = pgTable(
     sessionId: text("session_id"),
     isIncludedInPlan: boolean("is_included_in_plan").notNull().default(false),
     parentMembershipId: uuid("parent_membership_id"),
+    /**
+     * Community moderation. A `banned` membership is a ban until
+     * `bannedUntil`, or for good when it is null (a suspension sets it).
+     * `statusBeforeBan` is the status the membership goes back to when the
+     * ban is lifted; payment events that arrive meanwhile update it instead
+     * of `status`, so a renewal never lets a banned member back in.
+     */
+    bannedUntil: timestamp("banned_until", { withTimezone: true }),
+    statusBeforeBan: text("status_before_ban").$type<
+      "active" | "payment_failed" | "expired" | "pending" | "rejected" | "paused"
+    >(),
+    /** A muted member reads but can't post, comment or react, until `mutedUntil` (null: until unmuted). */
+    mutedAt: timestamp("muted_at", { withTimezone: true }),
+    mutedUntil: timestamp("muted_until", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -83,7 +98,7 @@ export const learnerMemberships = pgTable(
     ),
     statusCheck: check(
       "learner_memberships_status_check",
-      sql`${table.status} IN ('active', 'payment_failed', 'expired', 'pending', 'rejected', 'paused')`,
+      sql`${table.status} IN ('active', 'payment_failed', 'expired', 'pending', 'rejected', 'paused', 'banned')`,
     ),
     roleCheck: check(
       "learner_memberships_role_check",

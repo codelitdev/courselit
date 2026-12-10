@@ -98,7 +98,7 @@ export type LearnerMembershipDto = {
   entityType: "product" | "community";
   entityId: string;
   paymentPlanId: string | null;
-  status: "active" | "payment_failed" | "expired" | "pending" | "rejected" | "paused";
+  status: "active" | "payment_failed" | "expired" | "pending" | "rejected" | "paused" | "banned";
   role: "comment" | "post" | "moderate" | null;
   subscriptionId: string | null;
   subscriptionMethod: string | null;

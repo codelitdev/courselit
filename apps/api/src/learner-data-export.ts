@@ -241,6 +241,9 @@ async function membershipsSection(c: Collector) {
     joiningReason: m.joiningReason,
     rejectionReason: m.rejectionReason,
     includedInPlan: m.isIncludedInPlan,
+    bannedUntil: iso(m.bannedUntil),
+    mutedAt: iso(m.mutedAt),
+    mutedUntil: iso(m.mutedUntil),
     createdAt: iso(m.createdAt),
     updatedAt: iso(m.updatedAt),
   }));
@@ -1010,6 +1013,37 @@ async function communitySections(c: Collector) {
     answeredAt: iso(r.row.createdAt),
     updatedAt: iso(r.row.updatedAt),
   }));
+  // What the community's moderators did about the learner. Who acted is left
+  // out: it is about the moderator, not the learner.
+  const moderation = await db
+    .select({
+      communityId: schema.communities.publicId,
+      row: schema.communityModerationActions,
+    })
+    .from(schema.communityModerationActions)
+    .innerJoin(
+      schema.communities,
+      eq(schema.communities.id, schema.communityModerationActions.communityId),
+    )
+    .where(
+      and(
+        eq(schema.communityModerationActions.schoolId, schoolId),
+        eq(schema.communityModerationActions.schoolAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.communityModerationActions.createdAt))
+    .limit(LIMIT);
+  const communityModeration: Row[] = capped(c, "communityModeration", moderation).map(
+    (m) => ({
+      communityId: m.communityId,
+      action: m.row.action,
+      reason: m.row.reason,
+      expiresAt: iso(m.row.expiresAt),
+      removedPosts: m.row.removedPosts,
+      removedComments: m.row.removedComments,
+      at: iso(m.row.createdAt),
+    }),
+  );
 
   return {
     communityPosts,
@@ -1021,6 +1055,7 @@ async function communitySections(c: Collector) {
     spaceFollows,
     communityProfiles,
     eventRsvps,
+    communityModeration,
   };
 }
 
@@ -1589,6 +1624,7 @@ export async function collectLearnerData(
     spaceFollows: community.spaceFollows,
     communityProfiles: community.communityProfiles,
     eventRsvps: community.eventRsvps,
+    communityModeration: community.communityModeration,
     notifications: settings.notifications,
     notificationPreferences: settings.notificationPreferences,
     notificationSettings: settings.notificationSettings,

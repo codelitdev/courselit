@@ -31,7 +31,19 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   inviteCommunityMember:
     "Invites a person to a community by email. They receive an invitation.",
   updateCommunityMembership:
-    "Changes a member's role or status in a community: approve or reject a join request, ban or restore a member. A request on a paid plan can't be approved until its payment arrives (payment_not_received). Rejecting a paid join request refunds its payment; rejecting or removing a member cancels their community billing. Needs the membershipId from list_community_members.",
+    "Changes a member's role or status in a community: approve or reject a join request, or remove or restore a member. A request on a paid plan can't be approved until its payment arrives (payment_not_received). Rejecting a paid join request refunds its payment; rejecting or removing a member cancels their community billing. A banned member's status can't be changed here (member_banned): use unban_community_member. Needs the membershipId from list_community_members.",
+  banCommunityMember:
+    "Bans a community member, or suspends them when days is given (1 to 3650). They lose access at once and can't rejoin through a free join, checkout or invite, with the same account or email, until unbanned or the suspension ends. removeContent also removes all their posts and comments. Billing is not touched: billingContinues says when their subscription keeps renewing, which the school must cancel itself. The owner can't be banned. Confirm with the user first.",
+  unbanCommunityMember:
+    "Lifts a community member's ban or suspension: they get back the access they had. Fails with member_not_banned when they aren't banned. Confirm with the user first.",
+  muteCommunityMember:
+    "Mutes a community member: they can still read but can't post, comment or react, for days (1 to 3650) or until unmuted. Confirm with the user first.",
+  unmuteCommunityMember:
+    "Unmutes a community member so they can post, comment and react again. Fails with member_not_muted when they aren't muted. Confirm with the user first.",
+  removeCommunityMemberContent:
+    "Removes all of a community member's posts (with their comments) and comments in the community at once, the same way deleting each would, and returns how many were removed. Confirm with the user first.",
+  listCommunityMemberModeration:
+    "Lists a community member's moderation history, newest first: bans, suspensions, mutes, their lifting and content removals, with who acted, the reason and when a suspension or mute ends. Needs the membershipId from list_community_members.",
   listCommunityPosts:
     "Lists the posts in a community, pinned first and then newest first. Pass a spaceId (from list_spaces) to list one space's posts, newest first. Pass search to find posts whose title, body or comments contain the words (quote a phrase, -word excludes, or between alternatives; words match as prefixes), ordered by sort (relevance or newest); each result's match says whether the post or which comment matched, with a snippet. authorId (an author's profileId) keeps only posts and comments by that person.",
   updateCommunityPost: "Edits a community post's title or body, or pins it.",

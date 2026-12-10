@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { communityRestrictionForAccount } from "./community-moderation.js";
 import * as schema from "./db/schema/index.js";
 import { parsePermissions } from "./permissions.js";
 import type { SignInMethod } from "./sign-in-policy.js";
@@ -145,10 +146,19 @@ export async function accessibleSpaceIds(
   schoolAccountId: string,
   authenticationMethod: SignInMethod,
 ): Promise<Set<string>> {
-  const [learner, staff] = await Promise.all([
+  const [learner, staff, restriction] = await Promise.all([
     learnerSpaceIds(db, schoolId, schoolAccountId),
     staffSpaceIds(db, schoolId, schoolAccountId, authenticationMethod),
+    communityRestrictionForAccount(db, schoolId, schoolAccountId),
   ]);
+  if (restriction.banned && learner.size > 0) {
+    // A ban or suspension shuts the community's spaces, including those a
+    // product purchase opens; course discussions stay open.
+    const ownership = await spaceOwnership(db, schoolId);
+    for (const id of learner) {
+      if (!ownership.productSpaces.has(id)) learner.delete(id);
+    }
+  }
   for (const id of staff) learner.add(id);
   return learner;
 }
@@ -183,9 +193,16 @@ export async function learnerPostingRule(
   const onlyComment =
     communityMembership?.role === "comment" &&
     memberships.every((row) => row.entityType === "community" || row.isIncludedInPlan);
+  // A muted member posts in none of the community's spaces; course
+  // discussions are not the community's.
+  const productSpaces = (await communityRestrictionForAccount(db, schoolId, schoolAccountId))
+    .muted
+    ? (await spaceOwnership(db, schoolId)).productSpaces
+    : null;
   return (space) =>
-    staff.has(space.id) ||
-    (space.whoCanPost === "admin" ? communityMembership?.role === "moderate" : !onlyComment);
+    (!productSpaces || productSpaces.has(space.id)) &&
+    (staff.has(space.id) ||
+      (space.whoCanPost === "admin" ? communityMembership?.role === "moderate" : !onlyComment));
 }
 
 /** The accessible spaces a school account may start a post in. */

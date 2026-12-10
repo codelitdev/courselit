@@ -31,7 +31,9 @@ import {
   recordCouponRedemption,
 } from "./coupons.js";
 import * as schema from "./db/schema/index.js";
+import { communityBanFor } from "./community-moderation.js";
 import {
+  banInForce,
   findLearnerMembership,
   type LearnerMembershipRow,
   revokeLearnerMembership,
@@ -362,6 +364,22 @@ export async function activateCommunityPlan(
   // A rejected request is never let back in by a late payment or
   // subscription event; staff can let them back in themselves.
   if (status === "rejected" && existing) return existing;
+  // Nor is a banned or suspended member: the payment is recorded (billing is
+  // the school's to stop) and the membership returns to it once lifted.
+  if (existing && banInForce(existing, clock.now())) {
+    return upsertLearnerMembership(
+      tx,
+      {
+        schoolId: context.schoolId,
+        schoolAccountId: context.schoolAccountId ?? context.learnerId,
+        entityType: "community",
+        entityId: community.publicId,
+        paymentPlanId: plan.publicId,
+        status,
+      },
+      clock,
+    );
+  }
   const learnerMembership = await upsertLearnerMembership(
     tx,
     {
@@ -638,6 +656,25 @@ export async function startLearnerCommunityCheckout(
   const normalizedJoiningReason = input.joiningReason.trim();
   if (!selected.community.autoAcceptMembers && !normalizedJoiningReason) {
     return error("validation_failed", { reason: "joining_reason_required" });
+  }
+  // A banned or suspended person can't join or pay their way back in, with
+  // this account or a new one under the same email.
+  const ban = await communityBanFor(
+    db,
+    {
+      schoolId: context.schoolId,
+      communityId: selected.community.id,
+      communityPublicId: selected.community.publicId,
+      schoolAccountId: context.schoolAccountId ?? context.learnerId,
+      email: context.learnerEmail,
+    },
+    clock.now(),
+  );
+  if (ban) {
+    return error("forbidden", {
+      reason: "member_banned",
+      bannedUntil: ban.bannedUntil?.toISOString() ?? null,
+    });
   }
   const existing = await db
     .select()
