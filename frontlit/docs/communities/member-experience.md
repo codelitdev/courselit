@@ -56,7 +56,7 @@ When an upload is refused, the learner sees "This upload can't be added right no
 ## Reacting and replying
 
 - Members react to posts, comments and replies with six emoji: thumbs up, heart, smile, party, sad and surprised. A reaction can be taken back by clicking it again.
-- They open a post to read its comments and replies, and to write their own.
+- They open a post to read its comments and replies, and to write their own. When a moderator has turned comments off, the post shows **Comments are turned off** instead of the comment box: its comments stay readable, but nobody can add new ones.
 - Members can turn notifications for a post on or off.
 
 ## Editing, moving and deleting your own posts

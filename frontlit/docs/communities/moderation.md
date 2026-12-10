@@ -40,6 +40,12 @@ The author is not told who reported their content.
 
 If you change your mind, click **Review again** on a handled report to send it back to **To review**.
 
+## Turn off comments on a post
+
+An announcement, or a thread that is getting heated, can stay up without taking any more comments. On a report about a post, click **Turn off comments**. The post stays visible and keeps its comments and replies, but nobody can add new ones: members see **Comments are turned off** in place of the comment box. Click **Turn on comments** to open the post again. Turning comments off doesn't change the report, so you still keep or remove the post as usual.
+
+Moderators, and the school owner, can do the same from the community itself, see [Moderators in the community](#moderators-in-the-community).
+
 ## Ban, suspend or mute a member
 
 On the **Members** tab, open the actions menu (three dots) next to a member. You need the `communities:moderate` permission. The menu offers:
@@ -78,7 +84,9 @@ Nobody can moderate the school owner or themselves.
 
 ## Moderators in the community
 
-Members with the **Moderator** role can act on content directly in the community, without opening the admin: they can pin posts to the top of a feed and delete other members' posts and comments.
+Members with the **Moderator** role can act on content directly in the community, without opening the admin: they can pin posts to the top of a feed, turn comments off on a post, and delete other members' posts and comments.
+
+To turn comments off, open the post and choose **Turn off comments** in its actions menu (three dots). The post stays visible with its comments, a crossed-out speech bubble at the top of the post shows that comments are off, and the comment box is replaced by **Comments are turned off**. Nobody can comment or reply, moderators included, until someone chooses **Turn on comments**.
 
 They can also act on the author of a post or comment: in the actions menu (three dots), **Moderate author** opens a dialog to mute, suspend for some days, ban, remove all posts and comments, unmute, or lift a ban or suspension, with an optional reason. What they do shows in the member's moderation history on the **Members** tab, under their name.
 

@@ -71,7 +71,7 @@ For an active member, use the **Role** menu to choose:
 | Role | What the member can do |
 | --- | --- |
 | Member | Take part in the spaces they can access: post, comment, react and report. |
-| Moderator | Everything a member can, plus pin posts and delete other members' posts and comments. |
+| Moderator | Everything a member can, plus pin posts, turn comments off on a post, and delete other members' posts and comments. |
 
 The **Owner** role belongs to the school owner and cannot be changed. You cannot change your own membership, and you cannot demote or remove the last moderator.
 
