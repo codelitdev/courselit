@@ -16,7 +16,7 @@ Open **Community** and then the **Posts** tab. You need the `communities:moderat
 2. Pick the **Space** to post in, add a **Title** and write the post. Images work as in any post.
 3. Under **When**, choose:
    - **Keep as a draft** to save it without publishing. A draft can be saved half-written.
-   - **Schedule** to publish it later. Pick the **Date and time** and the **Time zone** you mean it in. The time zone starts as your computer's.
+   - **Schedule** to publish it later. Pick the **Date and time** and the **Time zone** you mean it in. The time zone starts as your [school's time zone](/docs/settings/time-zone), or your computer's when the school has none.
 4. Click **Save draft** or **Schedule**.
 
 A scheduled post needs a title and some text. The time must be in the future.

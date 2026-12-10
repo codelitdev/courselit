@@ -26,7 +26,7 @@ The list has three tabs: **Upcoming** (events that have not ended yet, soonest f
    | Title | Required. Shown on the event page, in calendars and in emails. |
    | Description | What the session is about and how to prepare. |
    | Starts, Ends | The date and time in the event's time zone. An event can last up to 14 days. |
-   | Time zone | The zone you schedule in. It starts as your computer's. Learners see the time in their own zone, with yours noted next to it. |
+   | Time zone | The zone you schedule in. It starts as your [school's time zone](/docs/settings/time-zone), or your computer's when the school has none. Learners see the time in their own zone, with yours noted next to it. |
    | Join link | The meeting URL. Learners only get it close to the start, see below. |
    | Recording link (optional) | Shown to attendees once the event has ended. |
    | Who can attend | **Anyone**, **Community members** or **Learners of a product**. |
