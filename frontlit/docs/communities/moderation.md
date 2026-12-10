@@ -42,7 +42,7 @@ If you change your mind, click **Review again** on a handled report to send it b
 
 ## Turn off comments on a post
 
-An announcement, or a thread that is getting heated, can stay up without taking any more comments. On a report about a post, click **Turn off comments**. The post stays visible and keeps its comments and replies, but nobody can add new ones: members see **Comments are turned off** in place of the comment box. Click **Turn on comments** to open the post again. Turning comments off doesn't change the report, so you still keep or remove the post as usual.
+An announcement, or a thread that is getting heated, can stay up without taking any more comments. On a report about a post, click **Turn off comments**. The post stays visible and keeps its comments and replies, but members can't add new ones: they see **Comments are turned off** in place of the comment box. Members can still react to the post and its comments, and edit comments they already wrote. Team members with `communities:moderate` and the community's moderators can still comment and reply on the website, for example to leave a closing note. Click **Turn on comments** to open the post again. Turning comments off doesn't change the report, so you still keep or remove the post as usual.
 
 Moderators, and the school owner, can do the same from the community itself, see [Moderators in the community](#moderators-in-the-community).
 
@@ -86,7 +86,7 @@ Nobody can moderate the school owner or themselves.
 
 Members with the **Moderator** role can act on content directly in the community, without opening the admin: they can pin posts to the top of a feed, turn comments off on a post, and delete other members' posts and comments.
 
-To turn comments off, open the post and choose **Turn off comments** in its actions menu (three dots). The post stays visible with its comments, a crossed-out speech bubble at the top of the post shows that comments are off, and the comment box is replaced by **Comments are turned off**. Nobody can comment or reply, moderators included, until someone chooses **Turn on comments**.
+To turn comments off, open the post and choose **Turn off comments** in its actions menu (three dots). The post stays visible with its comments, a crossed-out speech bubble at the top of the post shows that comments are off, and members see **Comments are turned off** in place of the comment box until someone chooses **Turn on comments**. Moderators, and team members with `communities:moderate`, keep the comment box, with a note that comments are turned off for members, so they can still comment and reply, for example to explain why the thread is closed.
 
 They can also act on the author of a post or comment: in the actions menu (three dots), **Moderate author** opens a dialog to mute, suspend for some days, ban, remove all posts and comments, unmute, or lift a ban or suspension, with an optional reason. What they do shows in the member's moderation history on the **Members** tab, under their name.
 
