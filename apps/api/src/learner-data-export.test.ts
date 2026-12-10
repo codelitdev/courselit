@@ -458,6 +458,41 @@ beforeAll(async () => {
     postId: theirPost.id,
     savedAt: now,
   });
+  // A direct conversation: the learner's message is theirs, the other's is not.
+  const conversationId = uuidv7(clock);
+  const [firstAccount, secondAccount] = [learner.accountId, other.accountId].sort();
+  await runtime.db.insert(schema.communityConversations).values({
+    id: conversationId,
+    publicId: createPublicId("cnv", clock),
+    schoolId: world.schoolA.id,
+    communityId: communityInternalId,
+    firstAccountId: firstAccount!,
+    secondAccountId: secondAccount!,
+    lastMessageAt: now,
+    createdAt: now,
+    updatedAt: now,
+  });
+  for (const [senderAccountId, content] of [
+    [learner.accountId, "MY-DIRECT-MESSAGE-TEXT"],
+    [other.accountId, `${OTHER_WORDS} in a direct message`],
+  ] as const) {
+    await runtime.db.insert(schema.communityDirectMessages).values({
+      id: uuidv7(clock),
+      publicId: createPublicId("dmg", clock),
+      schoolId: world.schoolA.id,
+      conversationId,
+      senderAccountId,
+      content,
+      createdAt: now,
+    });
+  }
+  await runtime.db.insert(schema.communityMemberBlocks).values({
+    id: uuidv7(clock),
+    schoolId: world.schoolA.id,
+    blockerAccountId: learner.accountId,
+    blockedAccountId: other.accountId,
+    createdAt: now,
+  });
 
   // An upload, a notification with someone else's name in it, preferences.
   await runtime.db.insert(schema.media).values({
@@ -626,6 +661,20 @@ describe.serial("exporting one learner's data", () => {
     ]);
     expect(s.savedPosts).toEqual([
       expect.objectContaining({ postId: expect.any(String), savedAt: expect.any(String) }),
+    ]);
+    expect(s.directMessageConversations).toEqual([
+      expect.objectContaining({
+        conversationId: expect.any(String),
+        withMemberId: expect.any(String),
+        lastMessageAt: expect.any(String),
+      }),
+    ]);
+    // Only the messages the learner wrote, never the other person's.
+    expect(s.directMessages).toEqual([
+      expect.objectContaining({ content: "MY-DIRECT-MESSAGE-TEXT", sentAt: expect.any(String) }),
+    ]);
+    expect(s.memberBlocks).toEqual([
+      expect.objectContaining({ memberId: expect.any(String), blockedAt: expect.any(String) }),
     ]);
     expect(s.uploads).toEqual([
       expect.objectContaining({

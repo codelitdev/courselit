@@ -239,6 +239,50 @@ async function eraseCommunityContent(
 }
 
 /**
+ * Deletes the learner's direct conversations, with the messages of both
+ * sides: a 1:1 conversation can't be kept without the learner, and their
+ * words are in it. Reports about those messages go too. Blocks the learner
+ * made or was subject to go with the account.
+ */
+async function eraseDirectMessages(
+  tx: AppDb,
+  input: { schoolId: string; accountId: string },
+): Promise<void> {
+  const conversations = await tx
+    .select({ id: schema.communityConversations.id })
+    .from(schema.communityConversations)
+    .where(
+      and(
+        eq(schema.communityConversations.schoolId, input.schoolId),
+        or(
+          eq(schema.communityConversations.firstAccountId, input.accountId),
+          eq(schema.communityConversations.secondAccountId, input.accountId),
+        ),
+      ),
+    );
+  if (conversations.length === 0) return;
+  const conversationIds = conversations.map((row) => row.id);
+  const messages = await tx
+    .select({ id: schema.communityDirectMessages.id })
+    .from(schema.communityDirectMessages)
+    .where(inArray(schema.communityDirectMessages.conversationId, conversationIds));
+  if (messages.length > 0) {
+    await tx.delete(schema.communityReports).where(
+      and(
+        eq(schema.communityReports.contentType, "message"),
+        inArray(
+          schema.communityReports.contentId,
+          messages.map((row) => row.id),
+        ),
+      ),
+    );
+  }
+  await tx
+    .delete(schema.communityConversations)
+    .where(inArray(schema.communityConversations.id, conversationIds));
+}
+
+/**
  * Deletes the learner's own uploads and avatar from the media catalog and
  * queues the files for deletion at MediaLit, where a remote failure is
  * retried. Media a school admin uploaded has no learner account on it and is
@@ -454,6 +498,14 @@ async function scrubSchoolRecords(
     (name) => name.length >= 3,
   );
   for (const name of names) {
+    // Digest items waiting for a daily email copy the notification's words.
+    await tx.execute(sql`
+      UPDATE learner_notification_digest_items
+      SET title = replace(title, ${name}, ${ERASED_NAME_REPLACEMENT}),
+          body = replace(body, ${name}, ${ERASED_NAME_REPLACEMENT})
+      WHERE school_id = ${input.schoolId}
+        AND (position(${name} in title) > 0 OR position(${name} in body) > 0)
+    `);
     await tx.execute(sql`
       UPDATE notifications
       SET title = replace(title, ${name}, ${ERASED_NAME_REPLACEMENT}),
@@ -644,6 +696,7 @@ export async function eraseLearnerAccount(
   const wasStaff = Boolean(staffRole);
 
   await eraseCommunityContent(tx, { schoolId: input.schoolId, accountId: account.id }, now);
+  await eraseDirectMessages(tx, { schoolId: input.schoolId, accountId: account.id });
   const mediaFilesQueued = await eraseLearnerMedia(
     tx,
     { schoolId: input.schoolId, accountId: account.id },

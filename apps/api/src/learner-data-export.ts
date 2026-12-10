@@ -163,6 +163,19 @@ function capped<T>(collector: Collector, section: string, rows: T[]): T[] {
 
 const LIMIT = MAX_ROWS_PER_SECTION + 1;
 
+/** Profile ids (public ids) of school accounts, by internal id. */
+async function publicIdsOfAccounts(
+  db: AppDb,
+  accountIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (accountIds.length === 0) return new Map();
+  const rows = await db
+    .select({ id: schema.schoolAccounts.id, publicId: schema.schoolAccounts.publicId })
+    .from(schema.schoolAccounts)
+    .where(inArray(schema.schoolAccounts.id, [...new Set(accountIds)]));
+  return new Map(rows.map((row) => [row.id, row.publicId]));
+}
+
 async function membershipsSection(c: Collector) {
   const rows = await c.db
     .select()
@@ -1129,6 +1142,90 @@ async function communitySections(c: Collector) {
     }),
   );
 
+  // Direct messages: the learner's conversations, the messages they wrote
+  // (not the other person's words), and whom they blocked.
+  const conversationRows = await db
+    .select()
+    .from(schema.communityConversations)
+    .where(
+      and(
+        eq(schema.communityConversations.schoolId, schoolId),
+        or(
+          eq(schema.communityConversations.firstAccountId, account.id),
+          eq(schema.communityConversations.secondAccountId, account.id),
+        ),
+      ),
+    )
+    .orderBy(asc(schema.communityConversations.createdAt))
+    .limit(LIMIT);
+  const counterpartIds = await publicIdsOfAccounts(
+    db,
+    conversationRows.map((row) =>
+      row.firstAccountId === account.id ? row.secondAccountId : row.firstAccountId,
+    ),
+  );
+  const directMessageConversations: Row[] = capped(
+    c,
+    "directMessageConversations",
+    conversationRows,
+  ).map((row) => {
+    const mine = row.firstAccountId === account.id;
+    const other = mine ? row.secondAccountId : row.firstAccountId;
+    return {
+      conversationId: row.publicId,
+      withMemberId: counterpartIds.get(other) ?? null,
+      startedAt: iso(row.createdAt),
+      lastMessageAt: iso(row.lastMessageAt),
+      lastReadAt: iso(mine ? row.firstReadAt : row.secondReadAt),
+    };
+  });
+  const sentMessages = await db
+    .select({
+      conversationId: schema.communityConversations.publicId,
+      row: schema.communityDirectMessages,
+    })
+    .from(schema.communityDirectMessages)
+    .innerJoin(
+      schema.communityConversations,
+      eq(schema.communityConversations.id, schema.communityDirectMessages.conversationId),
+    )
+    .where(
+      and(
+        eq(schema.communityDirectMessages.schoolId, schoolId),
+        eq(schema.communityDirectMessages.senderAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.communityDirectMessages.createdAt))
+    .limit(LIMIT);
+  const directMessages: Row[] = capped(c, "directMessages", sentMessages).map((m) => ({
+    conversationId: m.conversationId,
+    messageId: m.row.publicId,
+    content: m.row.content,
+    sentAt: iso(m.row.createdAt),
+    removedByModeratorAt: iso(m.row.deletedAt),
+  }));
+  const blockRows = await db
+    .select({
+      memberId: schema.schoolAccounts.publicId,
+      blockedAt: schema.communityMemberBlocks.createdAt,
+    })
+    .from(schema.communityMemberBlocks)
+    .innerJoin(
+      schema.schoolAccounts,
+      eq(schema.schoolAccounts.id, schema.communityMemberBlocks.blockedAccountId),
+    )
+    .where(
+      and(
+        eq(schema.communityMemberBlocks.schoolId, schoolId),
+        eq(schema.communityMemberBlocks.blockerAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const memberBlocks: Row[] = capped(c, "memberBlocks", blockRows).map((b) => ({
+    memberId: b.memberId,
+    blockedAt: iso(b.blockedAt),
+  }));
+
   return {
     communityPosts,
     communityComments,
@@ -1143,6 +1240,9 @@ async function communitySections(c: Collector) {
     communityProfiles,
     eventRsvps,
     communityModeration,
+    directMessageConversations,
+    directMessages,
+    memberBlocks,
   };
 }
 
@@ -1715,6 +1815,9 @@ export async function collectLearnerData(
     communityProfiles: community.communityProfiles,
     eventRsvps: community.eventRsvps,
     communityModeration: community.communityModeration,
+    directMessageConversations: community.directMessageConversations,
+    directMessages: community.directMessages,
+    memberBlocks: community.memberBlocks,
     notifications: settings.notifications,
     notificationPreferences: settings.notificationPreferences,
     notificationSettings: settings.notificationSettings,

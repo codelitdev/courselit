@@ -753,9 +753,75 @@ describe.serial("community content of an erased learner", () => {
       createdAt: clock.now(),
       updatedAt: clock.now(),
     });
+    // A direct conversation with the owner, who reported the learner's message
+    // and blocked them.
+    const conversationId = uuidv7(clock);
+    const [firstAccount, secondAccount] = [me, owner].sort();
+    await runtime.db.insert(schema.communityConversations).values({
+      id: conversationId,
+      publicId: createPublicId("cnv", clock),
+      schoolId: world.schoolA.id,
+      communityId: communityInternalId,
+      firstAccountId: firstAccount!,
+      secondAccountId: secondAccount!,
+      lastMessageAt: clock.now(),
+      createdAt: clock.now(),
+      updatedAt: clock.now(),
+    });
+    const myMessageId = uuidv7(clock);
+    await runtime.db.insert(schema.communityDirectMessages).values([
+      {
+        id: myMessageId,
+        publicId: createPublicId("dmg", clock),
+        schoolId: world.schoolA.id,
+        conversationId,
+        senderAccountId: me,
+        content: "My private words",
+        createdAt: clock.now(),
+      },
+      {
+        id: uuidv7(clock),
+        publicId: createPublicId("dmg", clock),
+        schoolId: world.schoolA.id,
+        conversationId,
+        senderAccountId: owner,
+        content: "Owner's reply",
+        createdAt: clock.now(),
+      },
+    ]);
+    await runtime.db.insert(schema.communityReports).values({
+      id: uuidv7(clock),
+      publicId: createPublicId("rep", clock),
+      schoolId: world.schoolA.id,
+      communityId: communityInternalId,
+      contentType: "message",
+      contentId: myMessageId,
+      schoolAccountId: owner,
+      reason: "rude",
+      createdAt: clock.now(),
+      updatedAt: clock.now(),
+    });
+    await runtime.db.insert(schema.communityMemberBlocks).values({
+      id: uuidv7(clock),
+      schoolId: world.schoolA.id,
+      blockerAccountId: owner,
+      blockedAccountId: me,
+      createdAt: clock.now(),
+    });
 
     await deleteLearner(learner);
     await runEraseJob();
+
+    // The conversation goes with both sides' messages, the report about the
+    // learner's message, and the block.
+    expect(await runtime.db.select().from(schema.communityConversations)).toHaveLength(0);
+    expect(await runtime.db.select().from(schema.communityDirectMessages)).toHaveLength(0);
+    expect(
+      (await runtime.db.select().from(schema.communityReports)).filter(
+        (row) => row.contentType === "message",
+      ),
+    ).toHaveLength(0);
+    expect(await runtime.db.select().from(schema.communityMemberBlocks)).toHaveLength(0);
 
     const post = async (id: string) =>
       (await runtime.db.select().from(schema.communityPosts).where(eq(schema.communityPosts.id, id)))[0];
@@ -1019,6 +1085,17 @@ describe.serial("other traces of an erased learner", () => {
       body: `${name} bought Paid course (Paid access) for $25.00.`,
       createdAt: now,
     });
+    // A daily digest item waiting to go out copies the same words.
+    await runtime.db.insert(schema.learnerNotificationDigestItems).values({
+      id: uuidv7(clock),
+      schoolId: world.schoolA.id,
+      schoolAccountId: ownerAccountId,
+      notificationId: "ntf_digest_item",
+      type: "community_direct_message",
+      title: "New message",
+      body: `${name} sent you a message.`,
+      createdAt: now,
+    });
     await runtime.db.insert(schema.schoolLoginCodes).values({
       id: uuidv7(clock),
       schoolId: world.schoolA.id,
@@ -1111,6 +1188,9 @@ describe.serial("other traces of an erased learner", () => {
     const notifications = await runtime.db.select().from(schema.notifications);
     expect(textOf(notifications)).not.toContain(name.toLowerCase());
     expect(textOf(notifications)).toContain("a learner bought paid course");
+    const digestItems = await runtime.db.select().from(schema.learnerNotificationDigestItems);
+    expect(textOf(digestItems)).not.toContain(name.toLowerCase());
+    expect(textOf(digestItems)).toContain("a learner sent you a message");
 
     expect(
       await runtime.db

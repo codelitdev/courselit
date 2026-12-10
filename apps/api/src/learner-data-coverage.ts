@@ -68,6 +68,13 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   space_followers: { section: "spaceFollows" },
   space_feed_visits: { section: "feedVisits" },
   community_member_profiles: { section: "communityProfiles" },
+  // Direct messages: the learner's conversations, the messages they sent (not
+  // the other person's), and whom they blocked. Erasure deletes the learner's
+  // conversations with both sides' messages, since a 1:1 conversation can't be
+  // kept without the learner in it.
+  community_conversations: { section: "directMessageConversations" },
+  community_direct_messages: { section: "directMessages" },
+  community_member_blocks: { section: "memberBlocks" },
   // A learner's answers to events, and which reminder emails went out.
   event_rsvps: { section: "eventRsvps" },
   // Bans, suspensions, mutes and content removals the learner was subject to.
