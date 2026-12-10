@@ -449,6 +449,11 @@ import { startLearnerSsoSignIn } from "./learner-sso-sign-in.js";
 import { usableLearnerMethods } from "./login-methods.js";
 import { handleSsoAdminRequest } from "./sso-admin-routes.js";
 import {
+  handleAdminEventRequest,
+  handleLearnerEventRequest,
+  handlePublicEventRequest,
+} from "./event-routes.js";
+import {
   getScormRuntimeState,
   processScormPackage,
   updateScormRuntimeState,
@@ -956,6 +961,15 @@ export async function dispatch(
         result.ok ? ok(map(result.value), status) : errorResponse(result.error);
       const segment = (index: number) => decodeURIComponent(routeMatch![index]!);
       let routeMatch: RegExpExecArray | null = null;
+
+      if (route === "/events" || route.startsWith("/events/")) {
+        const eventResponse = await handlePublicEventRequest(deps, request, route, query, {
+          schoolId: school.id,
+          schoolAccountId: learner?.learner.id ?? null,
+          authenticationMethod: learner?.authenticationMethod ?? null,
+        });
+        if (eventResponse) return eventResponse;
+      }
 
       if (request.method === "GET") {
         if (route === "/site/settings") {
@@ -1530,6 +1544,14 @@ export async function dispatch(
         schoolId: learnerAuth.value.school.id,
         publicId: learnerAuth.value.school.publicId,
       };
+      if (path === "/v1/learner/events" || path.startsWith("/v1/learner/events/")) {
+        const eventResponse = await handleLearnerEventRequest(deps, request, path, query, {
+          schoolId: learnerAuth.value.school.id,
+          schoolAccountId: learnerAuth.value.learner.id,
+          authenticationMethod: learnerAuth.value.authenticationMethod,
+        });
+        if (eventResponse) return eventResponse;
+      }
       if (
         request.method === "POST" &&
         path === "/v1/learner/profile-media/upload-authorizations"
@@ -4120,6 +4142,18 @@ export async function dispatch(
           ? { status: 204, body: undefined }
           : errorResponse(result.error);
       }
+    }
+
+    if (path === "/v1/events" || path.startsWith("/v1/events/")) {
+      const eventResponse = await handleAdminEventRequest(
+        deps,
+        request,
+        path,
+        query,
+        context,
+        school.value.schoolId,
+      );
+      if (eventResponse) return eventResponse;
     }
 
     const adminCommunityViewer = { kind: "admin" as const, context };

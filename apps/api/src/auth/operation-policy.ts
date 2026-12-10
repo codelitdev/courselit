@@ -320,6 +320,20 @@ export const OPERATION_POLICIES = {
   setCommunityPlanOrderBump: schoolOp(["communities:write"]),
   removeCommunityPlanOrderBump: schoolOp(["communities:write"]),
   setDefaultCommunityPlan: schoolOp(["communities:write"]),
+  // Events: a product event is managed by those who manage products, a
+  // community event by those who manage the community, and a public event by
+  // either. The domain checks the event's audience (events.ts).
+  listEvents: { ...schoolOp([]), anyPermissions: ["products:read", "communities:read"] },
+  getEvent: { ...schoolOp([]), anyPermissions: ["products:read", "communities:read"] },
+  listEventRsvps: {
+    ...schoolOp([]),
+    anyPermissions: ["products:read", "communities:read"],
+  },
+  createEvent: { ...schoolOp([]), anyPermissions: ["products:write", "communities:write"] },
+  updateEvent: { ...schoolOp([]), anyPermissions: ["products:write", "communities:write"] },
+  publishEvent: { ...schoolOp([]), anyPermissions: ["products:write", "communities:write"] },
+  cancelEvent: { ...schoolOp([]), anyPermissions: ["products:write", "communities:write"] },
+  deleteEvent: { ...schoolOp([]), anyPermissions: ["products:write", "communities:write"] },
   listSpaces: schoolOp(["communities:read"]),
   createSpace: schoolOp(["communities:write"]),
   getSpace: schoolOp(["communities:read"]),
@@ -422,6 +436,9 @@ export const OPERATION_POLICIES = {
   getPublicSiteSitemap: publicOp(),
   listPublicSiteBlogs: publicOp(),
   getPublicSiteBlog: publicOp(),
+  listPublicEvents: publicOp(),
+  getPublicEvent: publicOp(),
+  getPublicEventCalendar: publicOp(),
   verifyCertificate: publicOp(),
   subscribeNewsletter: publicOp(),
   confirmNewsletterSubscription: publicOp(),
@@ -495,6 +512,10 @@ export const OPERATION_POLICIES = {
   unfollowLearnerSpace: learnerOp(),
   createLearnerSpacePost: learnerOp(),
   getLearnerSpacePost: learnerOp(),
+  listLearnerEvents: learnerOp(),
+  getLearnerEvent: learnerOp(),
+  setLearnerEventRsvp: learnerOp(),
+  getLearnerEventCalendar: learnerOp(),
 } as const satisfies Record<string, OperationPolicy>;
 
 export type OperationId = keyof typeof OPERATION_POLICIES;

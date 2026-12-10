@@ -63,6 +63,8 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   community_post_subscribers: { section: "communityPostSubscriptions" },
   space_followers: { section: "spaceFollows" },
   community_member_profiles: { section: "communityProfiles" },
+  // A learner's answers to events, and which reminder emails went out.
+  event_rsvps: { section: "eventRsvps" },
 
   // Notifications, uploads, mail, activity
   notifications: { section: "notifications" },
@@ -135,4 +137,5 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   storefront_plans: { excluded: STAFF_CONTENT },
   preview_grants: { excluded: SECRET },
   section_drip_emails: { excluded: STAFF_CONTENT },
+  events: { excluded: STAFF_CONTENT },
 };

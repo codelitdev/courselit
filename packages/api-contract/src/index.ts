@@ -21,6 +21,16 @@ export * from "./space-icons.js";
 export * from "./team-permissions.js";
 export * from "./youtube.js";
 export * from "./community-content.js";
+import {
+  EVENT_AUDIENCES,
+  EVENT_DESCRIPTION_MAX_LENGTH,
+  EVENT_RSVP_RESPONSES,
+  EVENT_STATUSES,
+  EVENT_TITLE_MAX_LENGTH,
+  EVENT_URL_MAX_LENGTH,
+  isValidTimeZone,
+} from "./events.js";
+export * from "./events.js";
 import { COMMUNITY_CONTENT_MAX_LENGTH } from "./community-content.js";
 
 import {
@@ -2629,6 +2639,127 @@ export const createSpacePostBodySchema = z.object({
   videoUrls: communityVideoUrlsSchema,
 });
 
+const eventUrlSchema = z
+  .string()
+  .trim()
+  .max(EVENT_URL_MAX_LENGTH)
+  .url()
+  .regex(/^https?:\/\//i, "Use an http or https link.");
+const eventTimeZoneSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .refine(isValidTimeZone, "Use an IANA time zone, such as Europe/Berlin.");
+const eventInstantSchema = z.string().datetime({ offset: true });
+
+/** An event as the school's team manages it. */
+export const eventSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  /** Rich text (an editor document as JSON) or plain text. */
+  description: z.string(),
+  /** UTC. */
+  startsAt: z.string(),
+  endsAt: z.string(),
+  /** The IANA time zone it was scheduled in; viewers also see their own. */
+  timeZone: z.string(),
+  joinUrl: z.string().nullable(),
+  recordingUrl: z.string().nullable(),
+  status: z.enum(EVENT_STATUSES),
+  audience: z.enum(EVENT_AUDIENCES),
+  /** The product whose learners may attend, for a product event. */
+  productId: z.string().nullable(),
+  /** For a community event: the community plans whose members may attend; empty is every member. */
+  communityPlanIds: z.array(z.string()),
+  rsvpCounts: z.object({ going: z.number().int(), notGoing: z.number().int() }),
+  publishedAt: z.string().nullable(),
+  cancelledAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export const createEventBodySchema = z.object({
+  title: z.string().trim().min(1).max(EVENT_TITLE_MAX_LENGTH),
+  description: z.string().max(EVENT_DESCRIPTION_MAX_LENGTH).optional(),
+  /** ISO 8601 with an offset, e.g. 2026-03-10T15:00:00Z. */
+  startsAt: eventInstantSchema,
+  endsAt: eventInstantSchema,
+  timeZone: eventTimeZoneSchema,
+  joinUrl: eventUrlSchema.nullable().optional(),
+  recordingUrl: eventUrlSchema.nullable().optional(),
+  audience: z.enum(EVENT_AUDIENCES),
+  productId: z.string().min(1).max(100).nullable().optional(),
+  communityPlanIds: z.array(z.string().min(1).max(100)).max(50).optional(),
+});
+export const updateEventBodySchema = createEventBodySchema.partial();
+export const listEventsQuerySchema = z.object({
+  status: z.enum(EVENT_STATUSES).optional(),
+  /** upcoming: not yet ended, soonest first. past: ended, latest first. */
+  when: z.enum(["upcoming", "past"]).optional(),
+  productId: z.string().min(1).max(100).optional(),
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export const eventRsvpSchema = z.object({
+  /** The learner's contact id. */
+  contactId: z.string(),
+  name: z.string(),
+  email: z.string(),
+  response: z.enum(EVENT_RSVP_RESPONSES),
+  respondedAt: z.string(),
+});
+export const listEventRsvpsQuerySchema = z.object({
+  response: z.enum(EVENT_RSVP_RESPONSES).optional(),
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+/** An event as a learner or a site visitor sees it. */
+export const learnerEventSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string(),
+  startsAt: z.string(),
+  endsAt: z.string(),
+  timeZone: z.string(),
+  status: z.enum(["published", "cancelled"]),
+  audience: z.enum(EVENT_AUDIENCES),
+  product: z.object({ id: z.string(), title: z.string() }).nullable(),
+  /**
+   * Given only to people who may attend, from 15 minutes before the start
+   * until the end; null otherwise (see joinOpensAt).
+   */
+  joinUrl: z.string().nullable(),
+  /** When the join link appears. */
+  joinOpensAt: z.string(),
+  /** Given to people who may attend once the event is over. */
+  recordingUrl: z.string().nullable(),
+  /** The viewer's answer; null when they haven't answered or aren't signed in. */
+  rsvp: z.enum(EVENT_RSVP_RESPONSES).nullable(),
+  /** Whether the viewer may answer now: signed in, with access, before the end. */
+  canRsvp: z.boolean(),
+  googleCalendarUrl: z.string(),
+});
+export const learnerEventListQuerySchema = z.object({
+  when: z.enum(["upcoming", "past"]).default("upcoming"),
+  audience: z.enum(EVENT_AUDIENCES).optional(),
+  productId: z.string().min(1).max(100).optional(),
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export const publicEventListQuerySchema = learnerEventListQuerySchema.omit({
+  audience: true,
+  productId: true,
+});
+export const setEventRsvpBodySchema = z.object({
+  response: z.enum(EVENT_RSVP_RESPONSES),
+});
+export const eventCalendarFileSchema = z.object({
+  fileName: z.string(),
+  contentType: z.literal("text/calendar"),
+  /** The .ics file's text. */
+  content: z.string(),
+});
+
 export const communityMembershipListQuerySchema = communityListQuerySchema.extend({
   status: z
     .enum(["active", "payment_failed", "expired", "pending", "rejected", "paused"])
@@ -4029,6 +4160,102 @@ export const contract = c.router({
       403: platformErrorSchema,
     },
   },
+  listEvents: {
+    method: "GET",
+    path: "/v1/events",
+    query: listEventsQuerySchema,
+    responses: {
+      200: z.object({ items: z.array(eventSchema), nextCursor: z.string().nullable() }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+    },
+  },
+  createEvent: {
+    method: "POST",
+    path: "/v1/events",
+    body: createEventBodySchema,
+    responses: {
+      201: eventSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+    },
+  },
+  getEvent: {
+    method: "GET",
+    path: "/v1/events/:eventId",
+    pathParams: z.object({ eventId: z.string() }),
+    responses: {
+      200: eventSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateEvent: {
+    method: "PATCH",
+    path: "/v1/events/:eventId",
+    pathParams: z.object({ eventId: z.string() }),
+    body: updateEventBodySchema,
+    responses: {
+      200: eventSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  publishEvent: {
+    method: "POST",
+    path: "/v1/events/:eventId/publish",
+    pathParams: z.object({ eventId: z.string() }),
+    body: c.noBody(),
+    responses: {
+      200: eventSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  cancelEvent: {
+    method: "POST",
+    path: "/v1/events/:eventId/cancel",
+    pathParams: z.object({ eventId: z.string() }),
+    body: c.noBody(),
+    responses: {
+      200: eventSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  deleteEvent: {
+    method: "DELETE",
+    path: "/v1/events/:eventId",
+    pathParams: z.object({ eventId: z.string() }),
+    responses: {
+      200: z.object({ id: z.string() }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  listEventRsvps: {
+    method: "GET",
+    path: "/v1/events/:eventId/rsvps",
+    pathParams: z.object({ eventId: z.string() }),
+    query: listEventRsvpsQuerySchema,
+    responses: {
+      200: z.object({ items: z.array(eventRsvpSchema), nextCursor: z.string().nullable() }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
   listSpaces: {
     method: "GET",
     path: "/v1/spaces",
@@ -4167,6 +4394,51 @@ export const contract = c.router({
       200: learnerFeedPostSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  listLearnerEvents: {
+    method: "GET",
+    path: "/v1/learner/events",
+    query: learnerEventListQuerySchema,
+    responses: {
+      200: z.object({
+        items: z.array(learnerEventSchema),
+        nextCursor: z.string().nullable(),
+      }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+    },
+  },
+  getLearnerEvent: {
+    method: "GET",
+    path: "/v1/learner/events/:eventId",
+    pathParams: z.object({ eventId: z.string() }),
+    responses: {
+      200: learnerEventSchema,
+      401: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  setLearnerEventRsvp: {
+    method: "PUT",
+    path: "/v1/learner/events/:eventId/rsvp",
+    pathParams: z.object({ eventId: z.string() }),
+    body: setEventRsvpBodySchema,
+    responses: {
+      200: learnerEventSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getLearnerEventCalendar: {
+    method: "GET",
+    path: "/v1/learner/events/:eventId/calendar",
+    pathParams: z.object({ eventId: z.string() }),
+    responses: {
+      200: eventCalendarFileSchema,
+      401: platformErrorSchema,
       404: platformErrorSchema,
     },
   },
@@ -4773,6 +5045,41 @@ export const contract = c.router({
       }),
       400: platformErrorSchema,
       403: platformErrorSchema,
+    },
+  },
+  listPublicEvents: {
+    method: "GET",
+    path: "/v1/public/:schoolId/events",
+    pathParams: publicSchoolPathParams,
+    query: publicEventListQuerySchema,
+    responses: {
+      200: z.object({
+        items: z.array(learnerEventSchema),
+        nextCursor: z.string().nullable(),
+      }),
+      400: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getPublicEvent: {
+    method: "GET",
+    path: "/v1/public/:schoolId/events/:eventId",
+    pathParams: publicSchoolPathParams.extend({ eventId: z.string() }),
+    responses: {
+      200: learnerEventSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getPublicEventCalendar: {
+    method: "GET",
+    path: "/v1/public/:schoolId/events/:eventId/calendar",
+    pathParams: publicSchoolPathParams.extend({ eventId: z.string() }),
+    responses: {
+      200: eventCalendarFileSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
     },
   },
   getPublicCommunity: {

@@ -52,6 +52,17 @@ const communityParityExemptions = [
   ["searchLearnerGifs", "learner.gifs.search"],
 ] as const;
 
+/** A learner's own event views and RSVPs, and the school site's public events. */
+const eventParityExemptions = [
+  ["listLearnerEvents", "learner.events.list"],
+  ["getLearnerEvent", "learner.events.get"],
+  ["setLearnerEventRsvp", "learner.events.rsvp"],
+  ["getLearnerEventCalendar", "learner.events.calendar"],
+  ["listPublicEvents", "public.events.list"],
+  ["getPublicEvent", "public.events.get"],
+  ["getPublicEventCalendar", "public.events.calendar"],
+] as const;
+
 /**
  * Operations with a dedicated MCP tool, and operations kept off MCP with the
  * reason why. Every other contract operation gets a tool of its own (see
@@ -65,6 +76,17 @@ const mcpParityOverrides = [
     exemption: {
       reason:
         "Community administration and learner discussion flows are browser surfaces and are not exposed as MCP tools.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  })),
+  ...eventParityExemptions.map(([operationId, capability]) => ({
+    capability,
+    rest: { operationId },
+    parity: "exempt" as const,
+    exemption: {
+      reason:
+        "A learner's own event views, RSVPs and calendar files, and the public events page, are learner-site browser surfaces. The team manages events and reads RSVPs through the event tools.",
       owner: "courselit",
       reviewBy: "2027-09-01",
     },
@@ -1243,6 +1265,10 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   "updateCoupon",
   // Notifies, and may email, everyone following the space.
   "createSpacePost",
+  // Shows the event to its audience on the school's site and starts reminder emails.
+  "publishEvent",
+  // Emails everyone who said they were going.
+  "cancelEvent",
 ]);
 
 /**
@@ -1258,6 +1284,7 @@ export const MCP_OPEN_WORLD_OPERATIONS: ReadonlySet<string> = new Set([
   "inviteCommunityMember",
   "createSpacePost",
   "searchUnsplash",
+  "cancelEvent",
 ]);
 
 /** `listWebsitePages` -> `list_website_pages`: one snake_case tool per operation. */

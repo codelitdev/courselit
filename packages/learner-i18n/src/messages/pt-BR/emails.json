@@ -90,5 +90,17 @@
     "newReplyBody": "Alguém respondeu a “{post}”.",
     "newReactionTitle": "Nova reação",
     "newReactionBody": "{kind, select, post {Alguém reagiu à sua publicação na comunidade.} reply {Alguém reagiu à sua resposta na comunidade.} other {Alguém reagiu ao seu comentário na comunidade.}}"
+  },
+  "eventReminder": {
+    "subject": "Lembrete: {event}",
+    "body": "Você vai participar de {event}. Começa em {time}.",
+    "joinHint": "O link para entrar aparece na página do evento 15 minutos antes do início.",
+    "button": "Ver evento"
+  },
+  "eventCancelled": {
+    "subject": "Cancelado: {event}",
+    "body": "{event}, marcado para {time}, foi cancelado.",
+    "apology": "Desculpe pela mudança de planos.",
+    "button": "Ver próximos eventos"
   }
 }

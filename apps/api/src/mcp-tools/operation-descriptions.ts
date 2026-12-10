@@ -54,6 +54,23 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   updateCommunityReport:
     "Resolves or dismisses a moderation report. Needs the reportId from list_community_reports or list_product_discussion_reports.",
 
+  // Events
+  listEvents:
+    "Lists the school's scheduled live events (webinars, calls, workshops) with their RSVP counts. Filter by status (draft, published, cancelled), when (upcoming: not yet ended, soonest first; past: ended, latest first) or productId.",
+  createEvent:
+    "Creates a draft live event. startsAt and endsAt are ISO 8601 instants (UTC or with an offset); timeZone is the IANA zone it is scheduled in (e.g. Europe/Berlin), shown to attendees beside their own time. joinUrl is the meeting link (Zoom, Google Meet, YouTube Live or any URL). audience is public (anyone), community (members of the school's community; communityPlanIds from list_community_plans narrows it to those plans) or product (learners of productId from list_products). Publish it with publish_event.",
+  getEvent: "Reads one event by eventId (from list_events), with its RSVP counts.",
+  updateEvent:
+    "Changes an event's title, description, times, time zone, join link, recording link or audience. Moving a published event's start time sends its reminder emails again for the new time.",
+  publishEvent:
+    "Publishes a draft event: its audience sees it on the school's site and can RSVP, and attendees get reminder emails 24 hours and 1 hour before it starts. Confirm with the user first.",
+  cancelEvent:
+    "Cancels a published event and emails everyone who said they were going (unless it has already ended). It stays listed as cancelled. Confirm with the user first.",
+  deleteEvent:
+    "Permanently deletes an event and its RSVPs, without emailing anyone; cancel_event first to tell attendees. Confirm with the user first.",
+  listEventRsvps:
+    "Lists who answered an event's RSVP (name, email, contactId, going or not_going), newest answer first. Filter by response.",
+
   // Spaces
   listSpaces: "Lists the school's spaces, in their display order.",
   createSpace:

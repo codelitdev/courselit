@@ -64,6 +64,13 @@
       "when": 1796875882398,
       "tag": "0008_community_member_directory",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796875910869,
+      "tag": "0009_scheduled_events",
+      "breakpoints": true
     }
   ]
 }

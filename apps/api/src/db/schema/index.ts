@@ -6,6 +6,7 @@ export * from "./communities.js";
 export * from "./community-commerce.js";
 export * from "./community-subscriptions.js";
 export * from "./cookie-consent.js";
+export * from "./events.js";
 export * from "./coupons.js";
 export * from "./integrations.js";
 export * from "./learner-memberships.js";

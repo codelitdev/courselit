@@ -12,6 +12,7 @@ describe("CourseLit OpenAPI tags", () => {
       "School Website",
       "Products & Courses",
       "Communities",
+      "Events",
       "Learners",
       "Storefront & Payments",
       "Public Website",
@@ -25,6 +26,7 @@ describe("CourseLit OpenAPI tags", () => {
     expect(document.paths["/health"]?.get?.tags).toEqual(["System"]);
     expect(document.paths["/v1/products"]?.get?.tags).toEqual(["Products & Courses"]);
     expect(document.paths["/v1/communities"]?.get?.tags).toEqual(["Communities"]);
+    expect(document.paths["/v1/events"]?.get?.tags).toEqual(["Events"]);
     expect(document.paths["/v1/learner/auth/email-code/verify"]?.post?.tags).toEqual([
       "Learners",
     ]);

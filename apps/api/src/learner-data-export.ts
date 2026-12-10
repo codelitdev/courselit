@@ -954,6 +954,33 @@ async function communitySections(c: Collector) {
       }));
     },
   );
+  const rsvps = await db
+    .select({
+      eventId: schema.events.publicId,
+      event: schema.events.title,
+      startsAt: schema.events.startsAt,
+      row: schema.eventRsvps,
+    })
+    .from(schema.eventRsvps)
+    .innerJoin(schema.events, eq(schema.events.id, schema.eventRsvps.eventId))
+    .where(
+      and(
+        eq(schema.eventRsvps.schoolId, schoolId),
+        eq(schema.eventRsvps.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const eventRsvps: Row[] = capped(c, "eventRsvps", rsvps).map((r) => ({
+    eventId: r.eventId,
+    eventTitle: r.event,
+    eventStartsAt: iso(r.startsAt),
+    response: r.row.response,
+    goingSince: iso(r.row.goingSince),
+    reminder24hSentAt: iso(r.row.reminder24hSentAt),
+    reminder1hSentAt: iso(r.row.reminder1hSentAt),
+    answeredAt: iso(r.row.createdAt),
+    updatedAt: iso(r.row.updatedAt),
+  }));
 
   return {
     communityPosts,
@@ -963,6 +990,7 @@ async function communitySections(c: Collector) {
     communityPostSubscriptions,
     spaceFollows,
     communityProfiles,
+    eventRsvps,
   };
 }
 
@@ -1529,6 +1557,7 @@ export async function collectLearnerData(
     communityPostSubscriptions: community.communityPostSubscriptions,
     spaceFollows: community.spaceFollows,
     communityProfiles: community.communityProfiles,
+    eventRsvps: community.eventRsvps,
     notifications: settings.notifications,
     notificationPreferences: settings.notificationPreferences,
     notificationSettings: settings.notificationSettings,

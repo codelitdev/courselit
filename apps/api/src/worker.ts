@@ -1,5 +1,6 @@
 import { startBillingWorkers } from "@codelitdev/platform/billing";
 import { processDripEmails } from "./drip-emails.js";
+import { processEventReminders } from "./event-reminders.js";
 import { startIntegrationWorker } from "./integration-provisioning.js";
 import {
   DIGEST_PASS_INTERVAL_MS,
@@ -104,10 +105,26 @@ try {
       digestRunning = false;
     }
   }, DIGEST_PASS_INTERVAL_MS);
+  // Reminder emails before live events; claims make concurrent workers safe.
+  let remindersRunning = false;
+  const reminderTimer = setInterval(async () => {
+    if (remindersRunning) return;
+    remindersRunning = true;
+    try {
+      await processEventReminders(runtime.db, runtime.clock, {
+        logger: observability.logger,
+      });
+    } catch (error) {
+      observability.captureException({ error, source: "worker.event_reminders" });
+    } finally {
+      remindersRunning = false;
+    }
+  }, 60_000);
   await new Promise<void>((resolve) => {
     const stop = () => {
       clearInterval(dripTimer);
       clearInterval(digestTimer);
+      clearInterval(reminderTimer);
       stopIntegrationWorker();
       stopSsoJobs();
       void (billingWorkers?.stop() ?? Promise.resolve()).finally(resolve);

@@ -45,6 +45,11 @@ const openApiTags = [
       "Community setup, spaces, membership, discussions, moderation, and plans.",
   },
   {
+    name: "Events",
+    description:
+      "Scheduled live events for a school's public, community or product audience, and their RSVPs.",
+  },
+  {
     name: "Learners",
     description:
       "Learner authentication, memberships, learning activity, community access, and checkout.",
@@ -139,6 +144,7 @@ function tagForPath(path: string | undefined): OpenApiTag {
   ) {
     return "Communities";
   }
+  if (isPathOrChild(path, "/v1/events")) return "Events";
   if (
     isPathOrChild(path, "/v1/products") ||
     isPathOrChild(path, "/v1/sections") ||

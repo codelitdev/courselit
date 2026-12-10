@@ -90,5 +90,17 @@
     "newReplyBody": "Someone replied to “{post}”.",
     "newReactionTitle": "New space reaction",
     "newReactionBody": "{kind, select, post {Someone reacted to your community post.} reply {Someone reacted to your community reply.} other {Someone reacted to your community comment.}}"
+  },
+  "eventReminder": {
+    "subject": "Reminder: {event}",
+    "body": "You're going to {event}. It starts on {time}.",
+    "joinHint": "The join link appears on the event page 15 minutes before it starts.",
+    "button": "View event"
+  },
+  "eventCancelled": {
+    "subject": "Cancelled: {event}",
+    "body": "{event}, planned for {time}, has been cancelled.",
+    "apology": "Sorry for the change of plans.",
+    "button": "See upcoming events"
   }
 }
