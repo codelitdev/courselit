@@ -201,6 +201,11 @@
     "frameTitle": "Video de YouTube",
     "remove": "Quitar video de YouTube"
   },
+  "mentions": {
+    "label": "Personas para mencionar",
+    "searching": "Buscando…",
+    "empty": "No hay nadie con ese nombre para mencionar"
+  },
   "composer": {
     "titlePlaceholder": "Título",
     "titleLabel": "Título de la publicación",

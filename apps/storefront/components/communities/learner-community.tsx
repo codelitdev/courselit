@@ -93,6 +93,10 @@ import {
 } from "./learner-youtube-picker";
 import { editedNote } from "@/lib/community-edited";
 import { LearnerRichTextEditor } from "./learner-rich-text-editor";
+import {
+  communityContentForReaders,
+  type MentionedMember,
+} from "@/lib/community-mentions";
 
 type Learner = z.infer<typeof learnerSchema>;
 
@@ -447,14 +451,17 @@ function communityDescriptionHasContent(value: string) {
 
 function CommunityDescription({
   value,
+  mentions,
   className,
 }: {
   value: string;
+  /** Members @mentioned in a post or comment, with their current names. */
+  mentions?: readonly MentionedMember[];
   className?: string;
 }) {
   const theme = useSchoolThemeStyle();
   const textEditorLabels = useTextEditorLabels();
-  const richText = parseCommunityDescription(value);
+  const richText = communityContentForReaders(value, mentions);
   if (richText) {
     return (
       <TextRenderer
@@ -1769,6 +1776,7 @@ export function LearnerCommunity({
                       ) : (
                         <CommunityDescription
                           value={post.content}
+                          mentions={post.mentions}
                           className="text-sm leading-6 text-muted-foreground"
                         />
                       )}
@@ -1918,7 +1926,10 @@ export function LearnerCommunity({
                                           </div>
                                         </div>
                                       ) : (
-                                        <CommunityDescription value={comment.content} />
+                                        <CommunityDescription
+                                          value={comment.content}
+                                          mentions={comment.mentions}
+                                        />
                                       )}
                                       <MediaAttachments
                                         items={comment.media.map(

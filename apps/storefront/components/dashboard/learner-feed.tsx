@@ -45,6 +45,10 @@ import { LearnerFeedSearch } from "@/components/communities/learner-feed-search"
 import { LearnerProducts } from "@/components/dashboard/learner-products";
 import { UpcomingEvents } from "@/components/events/upcoming-events";
 import { learnerHomeView } from "@/lib/learner-home";
+import {
+  communityContentForReaders,
+  type MentionedMember,
+} from "@/lib/community-mentions";
 
 const FEED_PAGE_SIZE = 20;
 const MAX_POST_ATTACHMENTS = 10;
@@ -109,6 +113,9 @@ const feedPostSchema = z.object({
     .optional(),
   gifUrls: z.array(z.string()).optional(),
   videoUrls: z.array(z.string()).optional(),
+  mentions: z
+    .array(z.object({ id: z.string(), name: z.string(), profileVisible: z.boolean() }))
+    .optional(),
   reactions: z.array(reactionSchema).optional(),
   commentsCount: z.number().int().nonnegative().optional(),
   subscribed: z.boolean().optional(),
@@ -216,10 +223,18 @@ function PostAuthor({ post }: { post: FeedPost }) {
   );
 }
 
-function PostContent({ value, className }: { value: string; className?: string }) {
+function PostContent({
+  value,
+  mentions,
+  className,
+}: {
+  value: string;
+  mentions?: readonly MentionedMember[];
+  className?: string;
+}) {
   const theme = useSchoolThemeStyle();
   const labels = useTextEditorLabels();
-  const richText = parseContent(value);
+  const richText = communityContentForReaders(value, mentions);
   if (richText) {
     return (
       <TextRenderer
@@ -243,9 +258,11 @@ function PostContent({ value, className }: { value: string; className?: string }
  */
 function ClampedPostContent({
   value,
+  mentions,
   onReadMore,
 }: {
   value: string;
+  mentions?: readonly MentionedMember[];
   onReadMore: () => void;
 }) {
   const t = useTranslations("dashboard.feed");
@@ -266,6 +283,7 @@ function ClampedPostContent({
 
   return (
     <div className="grid gap-3">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: only keeps a link's click (a mention) from also opening the post card; links handle their own keys. */}
       <div
         ref={bodyRef}
         className={`max-h-56 overflow-hidden ${
@@ -273,8 +291,11 @@ function ClampedPostContent({
             ? "[mask-image:linear-gradient(to_bottom,black_65%,transparent)]"
             : ""
         }`}
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("a")) event.stopPropagation();
+        }}
       >
-        <PostContent value={value} />
+        <PostContent value={value} mentions={mentions} />
       </div>
       {clamped ? (
         <Button
@@ -452,7 +473,11 @@ function FeedPostCard({
         </div>
         <div className="grid gap-7">
           <LearnerHeader2>{post.title}</LearnerHeader2>
-          <ClampedPostContent value={post.content} onReadMore={onOpen} />
+          <ClampedPostContent
+            value={post.content}
+            mentions={post.mentions}
+            onReadMore={onOpen}
+          />
           <PostMedia post={post} />
         </div>
         <div className="border-t pt-5">

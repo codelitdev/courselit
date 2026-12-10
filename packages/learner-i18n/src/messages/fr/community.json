@@ -201,6 +201,11 @@
     "frameTitle": "Vidéo YouTube",
     "remove": "Retirer la vidéo YouTube"
   },
+  "mentions": {
+    "label": "Personnes à mentionner",
+    "searching": "Recherche…",
+    "empty": "Personne à mentionner sous ce nom"
+  },
   "composer": {
     "titlePlaceholder": "Titre",
     "titleLabel": "Titre de la publication",
