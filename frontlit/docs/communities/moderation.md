@@ -23,7 +23,8 @@ The tab lists reports with a filter above them:
 
 Each report shows:
 
-- The type of content: **Post**, **Comment** or **Reply**, and how long ago it was reported.
+- The type of content: **Post**, **Comment**, **Reply** or **Direct message**, and how long ago it was reported.
+  For a direct message, you see only the reported message, never the rest of the conversation. See [Direct messages](/docs/communities/direct-messages).
 - The reason the member gave, after **Reported for**.
 - The author and the reported content, including its images, videos, attachments, YouTube videos and GIFs.
 

@@ -29,6 +29,7 @@ Members use the same dashboard as learners, see [The learner dashboard](/docs/le
 - Each space has its own page from the **Spaces** group in the sidebar.
 - Spaces their plan doesn't include are listed there too, with a lock icon, unless you hid them. Opening one shows its name and description and an **Upgrade to** button for each plan that includes it (see [Upgrading to another plan](#upgrading-to-another-plan)).
 - Pinned posts are marked and stay at the top.
+- When you turn on [direct messages](/docs/communities/direct-messages), **Messages** in the sidebar opens their private conversations.
 
 ### Sorting the feed
 

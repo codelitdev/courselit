@@ -14,7 +14,7 @@ The community screen has six tabs:
 
 | Tab | What you do there |
 | --- | --- |
-| Details | Set the name, picture, description, welcome banner, how new members are welcomed, who gets in, the plans and the member directory. |
+| Details | Set the name, picture, description, welcome banner, how new members are welcomed, who gets in, the plans, the member directory and direct messages. |
 | Members | Approve requests, invite people, change roles and remove members. |
 | Spaces | Organise discussions into spaces and decide who can see and post in each. |
 | Posts | Write drafts and schedule posts, once or every week. Needs `communities:moderate`. |
@@ -50,6 +50,12 @@ Approve, invite, change roles and remove people.
 <Card title="Member directory and profiles" href="/docs/communities/member-directory" icon="UserRound">
 
 Let members find each other, and add fields to their profiles.
+
+</Card>
+
+<Card title="Direct messages" href="/docs/communities/direct-messages" icon="MessageCircle">
+
+Let members talk one to one, privately, and choose whom they can message.
 
 </Card>
 
