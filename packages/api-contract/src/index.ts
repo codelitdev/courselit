@@ -60,6 +60,15 @@ import {
   COMMUNITY_POST_DRAFT_STATUSES,
 } from "./community-post-drafts.js";
 export * from "./community-post-drafts.js";
+import {
+  COMMUNITY_POLL_MAX_DURATION_DAYS,
+  COMMUNITY_POLL_MAX_OPTIONS,
+  COMMUNITY_POLL_MIN_OPTIONS,
+  COMMUNITY_POLL_OPTION_MAX_LENGTH,
+  COMMUNITY_POLL_QUESTION_MAX_LENGTH,
+  communityPollOptionsAreUnique,
+} from "./community-polls.js";
+export * from "./community-polls.js";
 import { COMMUNITY_CONTENT_MAX_LENGTH } from "./community-content.js";
 
 import {
@@ -2571,6 +2580,82 @@ export const communityVideoUrlSchema = z
   });
 const communityVideoUrlsSchema = z.array(communityVideoUrlSchema).max(10).optional();
 
+const communityPollOptionsSchema = z
+  .array(z.string().trim().min(1).max(COMMUNITY_POLL_OPTION_MAX_LENGTH))
+  .min(COMMUNITY_POLL_MIN_OPTIONS)
+  .max(COMMUNITY_POLL_MAX_OPTIONS)
+  .refine(communityPollOptionsAreUnique, "Each option must be different.");
+
+/**
+ * A poll to put on a post. Without a question, members see the post's title
+ * as the question. Without `endsAt`, it stays open until closed.
+ */
+export const communityPollInputSchema = z.object({
+  question: z.string().trim().max(COMMUNITY_POLL_QUESTION_MAX_LENGTH).optional(),
+  options: communityPollOptionsSchema,
+  /** Whether a member may pick more than one option. */
+  multipleChoice: z.boolean().optional(),
+  /** When voting ends; must be in the future. */
+  endsAt: z.string().datetime({ offset: true }).nullable().optional(),
+});
+export type CommunityPollInput = z.infer<typeof communityPollInputSchema>;
+
+/**
+ * A poll on a draft or scheduled post. It closes a number of days after it is
+ * published (or stays open), so a weekly post gets a fresh poll every week.
+ */
+export const communityPostDraftPollSchema = z.object({
+  question: z.string().trim().max(COMMUNITY_POLL_QUESTION_MAX_LENGTH).optional(),
+  options: communityPollOptionsSchema,
+  multipleChoice: z.boolean().optional(),
+  durationDays: z
+    .number()
+    .int()
+    .min(1)
+    .max(COMMUNITY_POLL_MAX_DURATION_DAYS)
+    .nullable()
+    .optional(),
+});
+export type CommunityPostDraftPoll = z.infer<typeof communityPostDraftPollSchema>;
+
+/**
+ * A post's poll as the viewer sees it. Counts are null until the viewer may
+ * see results (after voting or once closed; always for the author and
+ * moderators). Who voted for what is never shown.
+ */
+export const communityPollSchema = z.object({
+  /** Empty when the post's title is the question. */
+  question: z.string(),
+  multipleChoice: z.boolean(),
+  endsAt: z.string().nullable(),
+  /** Set when the author or a moderator closed it early. */
+  closedAt: z.string().nullable(),
+  /** Whether voting has ended, early or at `endsAt`. */
+  closed: z.boolean(),
+  options: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      votes: z.number().int().nonnegative().nullable(),
+    }),
+  ),
+  /** How many people voted. */
+  voters: z.number().int().nonnegative(),
+  /** The options the viewer picked; empty if they haven't voted. */
+  viewerOptionIds: z.array(z.string()),
+  resultsVisible: z.boolean(),
+  /** Whether the viewer may vote, or change their vote, now. */
+  canVote: z.boolean(),
+  /** Whether the viewer may close it: the author or a moderator, while it is open. */
+  canClose: z.boolean(),
+});
+export type CommunityPoll = z.infer<typeof communityPollSchema>;
+
+/** A member's vote: the options they pick. An empty list takes their vote back. */
+export const voteCommunityPollBodySchema = z.object({
+  optionIds: z.array(z.string().min(1).max(100)).max(COMMUNITY_POLL_MAX_OPTIONS),
+});
+
 export const learnerGifSearchQuerySchema = z.object({
   q: z.string().max(200).optional(),
 });
@@ -2640,6 +2725,8 @@ export const communityPostSchema = z.object({
   gifUrls: z.array(z.string().url()),
   /** YouTube embed links. */
   videoUrls: z.array(z.string().url()),
+  /** The post's poll, if it has one. */
+  poll: communityPollSchema.nullable(),
   /** Members @mentioned in the content, with their current names. */
   mentions: z.array(communityMentionSchema),
   reactions: z.array(communityReactionSchema),
@@ -2946,6 +3033,8 @@ export const createSpacePostBodySchema = z.object({
   mediaIds: z.array(z.string().min(1)).max(10).optional(),
   gifUrls: communityGifUrlsSchema,
   videoUrls: communityVideoUrlsSchema,
+  /** A poll for members to vote in. */
+  poll: communityPollInputSchema.optional(),
 });
 
 /**
@@ -2966,6 +3055,7 @@ export const communityPostDraftSchema = z.object({
   mediaIds: z.array(z.string()),
   gifUrls: z.array(z.string()),
   videoUrls: z.array(z.string()),
+  poll: communityPostDraftPollSchema.nullable(),
   status: z.enum(COMMUNITY_POST_DRAFT_STATUSES),
   /** UTC; set while scheduled. */
   scheduledAt: z.string().nullable(),
@@ -2991,6 +3081,8 @@ export const createCommunityPostDraftBodySchema = z.object({
   mediaIds: z.array(z.string().min(1)).max(10).optional(),
   gifUrls: communityGifUrlsSchema,
   videoUrls: communityVideoUrlsSchema,
+  /** The poll to publish with it; null removes it. */
+  poll: communityPostDraftPollSchema.nullable().optional(),
 });
 export const updateCommunityPostDraftBodySchema = createCommunityPostDraftBodySchema.partial();
 export const scheduleCommunityPostDraftBodySchema = z.object({
@@ -3197,6 +3289,13 @@ export const updateCommunityPostBodySchema = z.object({
   mediaIds: communityMediaIdsSchema,
   gifUrls: communityGifUrlsSchema,
   videoUrls: communityVideoUrlsSchema,
+  /**
+   * The author adds, changes or removes (null) the poll. Once anyone voted,
+   * its options and choice type stay as they are and it can't be removed.
+   */
+  poll: communityPollInputSchema.nullable().optional(),
+  /** Ends voting now; the author or a moderator. A closed poll stays closed. */
+  closePoll: z.literal(true).optional(),
   pinned: z.boolean().optional(),
   /** Turns comments off (true) or back on (false); moderators only. */
   commentsLocked: z.boolean().optional(),
@@ -5471,6 +5570,21 @@ export const contract = c.router({
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
+    },
+  },
+  voteLearnerCommunityPoll: {
+    method: "PUT",
+    path: "/v1/learner/community-posts/:postId/poll/vote",
+    pathParams: z.object({ postId: z.string() }),
+    body: voteCommunityPollBodySchema,
+    summary: "Vote in a post's poll, change your vote, or take it back (no options)",
+    responses: {
+      200: z.object({ poll: communityPollSchema }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
     },
   },
   toggleLearnerCommunityPostSubscription: {

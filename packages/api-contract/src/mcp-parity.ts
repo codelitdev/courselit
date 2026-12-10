@@ -19,6 +19,7 @@ const communityParityExemptions = [
   ["updateLearnerCommunityComment", "learner.communities.comments.update"],
   ["deleteLearnerCommunityComment", "learner.communities.comments.delete"],
   ["toggleLearnerCommunityReaction", "learner.communities.reactions.toggle"],
+  ["voteLearnerCommunityPoll", "learner.communities.polls.vote"],
   [
     "toggleLearnerCommunityPostSubscription",
     "learner.communities.subscriptions.toggle",
