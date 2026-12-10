@@ -30,6 +30,8 @@ const TYPE_LABELS: Record<string, string> = {
   new_enrolment: "New free enrolments",
   community_member_left: "Paying members leaving the community",
   checkout_refused: "Checkouts your payment provider refused",
+  plan_change_cancel_failed:
+    "Previous subscriptions your payment provider didn't cancel when a member changed plans",
   account_deletion_requested: "Learners asking to delete their account",
 };
 
