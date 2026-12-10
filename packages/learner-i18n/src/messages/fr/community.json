@@ -97,7 +97,8 @@
     "pin": "Épingler la publication",
     "unpin": "Désépingler la publication",
     "edit": "Modifier",
-    "delete": "Supprimer"
+    "delete": "Supprimer",
+    "moderate": "Modérer l'auteur"
   },
   "feed": {
     "writeSomething": "Écrivez quelque chose…",
@@ -254,5 +255,40 @@
     "noPosts": "Aucune publication à afficher pour le moment.",
     "untitledPost": "Publication sans titre",
     "location": "Lieu"
+  },
+  "moderation": {
+    "title": "Modérer {name}",
+    "description": "Choisis quoi faire. L'équipe de l'école voit ce que tu as fait et pourquoi.",
+    "actionLabel": "Action",
+    "actions": {
+      "mute": "Rendre muet : peut lire, mais pas publier, commenter ni réagir",
+      "suspend": "Suspendre pendant quelques jours",
+      "ban": "Bannir de la communauté",
+      "removeContent": "Supprimer toutes ses publications et ses commentaires",
+      "unmute": "Rendre la parole",
+      "unban": "Lever un bannissement ou une suspension"
+    },
+    "days": "Jours",
+    "daysOptional": "Jours (laisser vide pour rendre muet jusqu'à nouvel ordre)",
+    "daysInvalid": "Saisis un nombre de jours entre 1 et 3650.",
+    "reason": "Motif (facultatif)",
+    "reasonPlaceholder": "Seule l'équipe de l'école le voit.",
+    "alsoRemoveContent": "Supprimer aussi toutes ses publications et ses commentaires",
+    "confirm": "Appliquer",
+    "done": {
+      "mute": "{name} est rendu muet.",
+      "suspend": "{name} est suspendu.",
+      "ban": "{name} est banni.",
+      "removeContent": "{posts, plural, one {# publication supprimée} other {# publications supprimées}} et {comments, plural, one {# commentaire supprimé} other {# commentaires supprimés}} de {name}.",
+      "unmute": "{name} peut de nouveau s'exprimer.",
+      "unban": "{name} est de retour."
+    },
+    "failed": "Impossible de modérer {name}. Rien n'a été modifié."
+  },
+  "restrictions": {
+    "banned": "Tu as été banni de {community}. Contacte l'école si tu penses qu'il s'agit d'une erreur.",
+    "suspended": "Tu es suspendu de {community} jusqu'au {date}.",
+    "muted": "Tu es rendu muet dans {community} : tu peux lire, mais pas publier, commenter ni réagir.",
+    "mutedUntil": "Tu es rendu muet dans {community} jusqu'au {date} : tu peux lire, mais pas publier, commenter ni réagir."
   }
 }

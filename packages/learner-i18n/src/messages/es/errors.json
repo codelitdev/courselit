@@ -27,6 +27,14 @@
     "order_bump_unavailable": "El complemento ya no está disponible. Lo quitamos de tu pedido.",
     "report_exists": "Ya lo reportaste. Está pendiente de revisión.",
     "content_too_long": "Es demasiado largo. Acórtalo e inténtalo de nuevo.",
-    "body_too_large": "Es demasiado largo. Acórtalo e inténtalo de nuevo."
+    "body_too_large": "Es demasiado largo. Acórtalo e inténtalo de nuevo.",
+    "member_banned": "No puedes unirte a esta comunidad: te han expulsado o suspendido.",
+    "community_member_muted": "Estás silenciado en esta comunidad, así que no puedes publicar, comentar ni reaccionar.",
+    "cannot_moderate_owner": "No se puede moderar al propietario de la escuela.",
+    "cannot_moderate_team_member": "Aquí no se puede moderar a miembros del equipo de la escuela.",
+    "cannot_moderate_moderator": "Aquí no se puede moderar a otros moderadores.",
+    "cannot_moderate_self": "No puedes moderarte a ti mismo.",
+    "member_not_banned": "Este miembro no está expulsado ni suspendido.",
+    "member_not_muted": "Este miembro no está silenciado."
   }
 }

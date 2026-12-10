@@ -97,7 +97,8 @@
     "pin": "Fixar publicação",
     "unpin": "Desafixar publicação",
     "edit": "Editar",
-    "delete": "Excluir"
+    "delete": "Excluir",
+    "moderate": "Moderar autor"
   },
   "feed": {
     "writeSomething": "Escreva algo…",
@@ -254,5 +255,40 @@
     "noPosts": "Ainda não há publicações para mostrar.",
     "untitledPost": "Publicação sem título",
     "location": "Localização"
+  },
+  "moderation": {
+    "title": "Moderar {name}",
+    "description": "Escolha o que fazer. A equipe da escola vê o que você fez e por quê.",
+    "actionLabel": "Ação",
+    "actions": {
+      "mute": "Silenciar: pode ler, mas não publicar, comentar nem reagir",
+      "suspend": "Suspender por alguns dias",
+      "ban": "Banir da comunidade",
+      "removeContent": "Remover todas as publicações e comentários",
+      "unmute": "Remover silêncio",
+      "unban": "Suspender um banimento ou suspensão"
+    },
+    "days": "Dias",
+    "daysOptional": "Dias (deixe vazio para silenciar até remover o silêncio)",
+    "daysInvalid": "Digite um número de dias de 1 a 3650.",
+    "reason": "Motivo (opcional)",
+    "reasonPlaceholder": "Só a equipe da escola vê isso.",
+    "alsoRemoveContent": "Remover também todas as publicações e comentários",
+    "confirm": "Aplicar",
+    "done": {
+      "mute": "{name} foi silenciado.",
+      "suspend": "{name} foi suspenso.",
+      "ban": "{name} foi banido.",
+      "removeContent": "{posts, plural, one {# publicação removida} other {# publicações removidas}} e {comments, plural, one {# comentário removido} other {# comentários removidos}} de {name}.",
+      "unmute": "{name} não está mais silenciado.",
+      "unban": "{name} está de volta."
+    },
+    "failed": "Não foi possível moderar {name}. Nada foi alterado."
+  },
+  "restrictions": {
+    "banned": "Você foi banido de {community}. Fale com a escola se achar que é um engano.",
+    "suspended": "Você está suspenso de {community} até {date}.",
+    "muted": "Você está silenciado em {community}: pode ler, mas não publicar, comentar nem reagir.",
+    "mutedUntil": "Você está silenciado em {community} até {date}: pode ler, mas não publicar, comentar nem reagir."
   }
 }

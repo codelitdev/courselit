@@ -27,6 +27,14 @@
     "order_bump_unavailable": "Das Zusatzprodukt wird nicht mehr angeboten. Wir haben es aus deiner Bestellung entfernt.",
     "report_exists": "Du hast das bereits gemeldet. Es wartet auf Prüfung.",
     "content_too_long": "Das ist zu lang. Kürze es und versuche es erneut.",
-    "body_too_large": "Das ist zu lang. Kürze es und versuche es erneut."
+    "body_too_large": "Das ist zu lang. Kürze es und versuche es erneut.",
+    "member_banned": "Du kannst dieser Community nicht beitreten: Du wurdest verbannt oder gesperrt.",
+    "community_member_muted": "Du bist in dieser Community stummgeschaltet und kannst nicht posten, kommentieren oder reagieren.",
+    "cannot_moderate_owner": "Der Inhaber der Schule kann nicht moderiert werden.",
+    "cannot_moderate_team_member": "Mitglieder des Schulteams können hier nicht moderiert werden.",
+    "cannot_moderate_moderator": "Andere Moderatoren können hier nicht moderiert werden.",
+    "cannot_moderate_self": "Du kannst dich nicht selbst moderieren.",
+    "member_not_banned": "Dieses Mitglied ist weder verbannt noch gesperrt.",
+    "member_not_muted": "Dieses Mitglied ist nicht stummgeschaltet."
   }
 }

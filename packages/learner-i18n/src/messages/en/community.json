@@ -97,7 +97,8 @@
     "pin": "Pin post",
     "unpin": "Unpin post",
     "edit": "Edit",
-    "delete": "Delete"
+    "delete": "Delete",
+    "moderate": "Moderate author"
   },
   "feed": {
     "writeSomething": "Write something…",
@@ -254,5 +255,40 @@
     "noPosts": "No posts to show yet.",
     "untitledPost": "Untitled post",
     "location": "Location"
+  },
+  "moderation": {
+    "title": "Moderate {name}",
+    "description": "Choose what to do. The school's team can see what you did and why.",
+    "actionLabel": "Action",
+    "actions": {
+      "mute": "Mute: they can read but not post, comment or react",
+      "suspend": "Suspend for a number of days",
+      "ban": "Ban from the community",
+      "removeContent": "Remove all their posts and comments",
+      "unmute": "Unmute",
+      "unban": "Lift a ban or suspension"
+    },
+    "days": "Days",
+    "daysOptional": "Days (leave empty to mute until unmuted)",
+    "daysInvalid": "Enter a number of days from 1 to 3650.",
+    "reason": "Reason (optional)",
+    "reasonPlaceholder": "Only the school's team sees this.",
+    "alsoRemoveContent": "Also remove all their posts and comments",
+    "confirm": "Apply",
+    "done": {
+      "mute": "{name} is muted.",
+      "suspend": "{name} is suspended.",
+      "ban": "{name} is banned.",
+      "removeContent": "Removed {posts, plural, one {# post} other {# posts}} and {comments, plural, one {# comment} other {# comments}} by {name}.",
+      "unmute": "{name} is unmuted.",
+      "unban": "{name} is back in."
+    },
+    "failed": "Unable to moderate {name}. Nothing was changed."
+  },
+  "restrictions": {
+    "banned": "You've been banned from {community}. Contact the school if you think this is a mistake.",
+    "suspended": "You're suspended from {community} until {date}.",
+    "muted": "You're muted in {community}: you can read, but not post, comment or react.",
+    "mutedUntil": "You're muted in {community} until {date}: you can read, but not post, comment or react."
   }
 }

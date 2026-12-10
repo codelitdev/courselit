@@ -27,6 +27,14 @@
     "order_bump_unavailable": "L'aggiunta non è più disponibile. L'abbiamo tolta dal tuo ordine.",
     "report_exists": "L’hai già segnalato. È in attesa di revisione.",
     "content_too_long": "È troppo lungo. Accorcialo e riprova.",
-    "body_too_large": "È troppo lungo. Accorcialo e riprova."
+    "body_too_large": "È troppo lungo. Accorcialo e riprova.",
+    "member_banned": "Non puoi unirti a questa community: sei stato espulso o sospeso.",
+    "community_member_muted": "Sei silenziato in questa community, quindi non puoi pubblicare, commentare o reagire.",
+    "cannot_moderate_owner": "Il proprietario della scuola non può essere moderato.",
+    "cannot_moderate_team_member": "I membri del team della scuola non possono essere moderati qui.",
+    "cannot_moderate_moderator": "Gli altri moderatori non possono essere moderati qui.",
+    "cannot_moderate_self": "Non puoi moderare te stesso.",
+    "member_not_banned": "Questo membro non è espulso né sospeso.",
+    "member_not_muted": "Questo membro non è silenziato."
   }
 }

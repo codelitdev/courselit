@@ -97,7 +97,8 @@
     "pin": "Beitrag anheften",
     "unpin": "Beitrag lösen",
     "edit": "Bearbeiten",
-    "delete": "Löschen"
+    "delete": "Löschen",
+    "moderate": "Autor moderieren"
   },
   "feed": {
     "writeSomething": "Schreib etwas…",
@@ -254,5 +255,40 @@
     "noPosts": "Noch keine Beiträge zum Anzeigen.",
     "untitledPost": "Beitrag ohne Titel",
     "location": "Ort"
+  },
+  "moderation": {
+    "title": "{name} moderieren",
+    "description": "Wähle, was passieren soll. Das Team der Schule sieht, was du getan hast und warum.",
+    "actionLabel": "Aktion",
+    "actions": {
+      "mute": "Stummschalten: liest mit, kann aber nicht posten, kommentieren oder reagieren",
+      "suspend": "Für einige Tage sperren",
+      "ban": "Aus der Community verbannen",
+      "removeContent": "Alle Beiträge und Kommentare entfernen",
+      "unmute": "Stummschaltung aufheben",
+      "unban": "Verbannung oder Sperre aufheben"
+    },
+    "days": "Tage",
+    "daysOptional": "Tage (leer lassen, um bis zur Aufhebung stummzuschalten)",
+    "daysInvalid": "Gib eine Anzahl von Tagen zwischen 1 und 3650 ein.",
+    "reason": "Grund (optional)",
+    "reasonPlaceholder": "Nur das Team der Schule sieht das.",
+    "alsoRemoveContent": "Auch alle Beiträge und Kommentare entfernen",
+    "confirm": "Anwenden",
+    "done": {
+      "mute": "{name} ist stummgeschaltet.",
+      "suspend": "{name} ist gesperrt.",
+      "ban": "{name} ist verbannt.",
+      "removeContent": "{posts, plural, one {# Beitrag} other {# Beiträge}} und {comments, plural, one {# Kommentar} other {# Kommentare}} von {name} entfernt.",
+      "unmute": "Die Stummschaltung von {name} ist aufgehoben.",
+      "unban": "{name} ist wieder dabei."
+    },
+    "failed": "{name} konnte nicht moderiert werden. Nichts wurde geändert."
+  },
+  "restrictions": {
+    "banned": "Du wurdest aus {community} verbannt. Wende dich an die Schule, wenn du das für einen Fehler hältst.",
+    "suspended": "Du bist bis {date} aus {community} gesperrt.",
+    "muted": "Du bist in {community} stummgeschaltet: Du kannst mitlesen, aber nicht posten, kommentieren oder reagieren.",
+    "mutedUntil": "Du bist in {community} bis {date} stummgeschaltet: Du kannst mitlesen, aber nicht posten, kommentieren oder reagieren."
   }
 }

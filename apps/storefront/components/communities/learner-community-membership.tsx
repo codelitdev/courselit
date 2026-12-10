@@ -38,6 +38,8 @@ import {
 } from "@/components/themed-page-builder";
 import { toast } from "@/components/themed-sonner";
 import { LEARNER_ACCESS_CHANGED } from "@/lib/learner-access-events";
+import { type CommunityRestriction, communityRestriction } from "@/lib/community-moderation";
+import { useCommunityRestrictionText } from "./learner-member-moderation";
 
 export { leaveCommunityDescription };
 
@@ -57,6 +59,13 @@ export function LearnerCommunityMembershipBar() {
   // A learner who asked to join lands here straight after; say the request
   // is with the school instead of showing an empty feed with no explanation.
   const [pendingRequest, setPendingRequest] = useState<PendingRequest | null>(null);
+  // A banned, suspended or muted learner is told so instead of wondering why
+  // the community is gone or the composer missing.
+  const [restricted, setRestricted] = useState<{
+    restriction: NonNullable<CommunityRestriction>;
+    community: string;
+  } | null>(null);
+  const restrictionText = useCommunityRestrictionText();
   const [confirming, setConfirming] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
@@ -69,12 +78,21 @@ export function LearnerCommunityMembershipBar() {
         if (!active) return;
         const membership = body.items[0] ?? null;
         setCommunity(membership);
-        if (membership) return;
+        if (membership) {
+          const restriction = communityRestriction(membership.membership);
+          setRestricted(restriction ? { restriction, community: membership.name } : null);
+          return;
+        }
         // The school's one community, looked up the way `/join` does.
-        const detail = await requestJson<CommunityWithViewerMembership>(
-          publicApiPath(schoolId, "/communities/community"),
-        );
-        if (active) setPendingRequest(pendingCommunityRequest(detail));
+        const detail = await requestJson<
+          CommunityWithViewerMembership & {
+            membership?: Parameters<typeof communityRestriction>[0];
+          }
+        >(publicApiPath(schoolId, "/communities/community"));
+        if (!active) return;
+        setPendingRequest(pendingCommunityRequest(detail));
+        const restriction = communityRestriction(detail.membership);
+        setRestricted(restriction ? { restriction, community: detail.name } : null);
       })
       .catch(() => {
         // Without the membership there is nothing to leave; the feed still works.
@@ -84,7 +102,14 @@ export function LearnerCommunityMembershipBar() {
     };
   }, [schoolId]);
 
+  const restrictionNotice = restricted ? (
+    <LearnerText2 className="basis-full text-muted-foreground" role="status">
+      {restrictionText(restricted.restriction, restricted.community)}
+    </LearnerText2>
+  ) : null;
+
   if (!community) {
+    if (restrictionNotice) return restrictionNotice;
     if (!pendingRequest) return null;
     return (
       <PendingCommunityRequest
@@ -117,7 +142,7 @@ export function LearnerCommunityMembershipBar() {
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <LearnerText2 component="span" className="min-w-0 truncate font-medium">
         {community.name}
       </LearnerText2>
@@ -175,6 +200,7 @@ export function LearnerCommunityMembershipBar() {
           </LearnerAlertDialogFooter>
         </LearnerAlertDialogContent>
       </LearnerAlertDialog>
+      {restrictionNotice}
     </div>
   );
 }

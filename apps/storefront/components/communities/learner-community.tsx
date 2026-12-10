@@ -22,6 +22,7 @@ import {
   PinOff,
   Reply,
   Send,
+  ShieldAlert,
   SmilePlus,
   Trash2,
 } from "lucide-react";
@@ -97,6 +98,12 @@ import {
   communityContentForReaders,
   type MentionedMember,
 } from "@/lib/community-mentions";
+import { communityRestriction } from "@/lib/community-moderation";
+import {
+  CommunityRestrictionNotice,
+  LearnerModerateMemberDialog,
+  type ModerationTarget,
+} from "./learner-member-moderation";
 
 type Learner = z.infer<typeof learnerSchema>;
 
@@ -230,11 +237,14 @@ function CommunityReactionsBar({
   onReact,
   onReply,
   repliesCount,
+  readOnly = false,
 }: {
   reactions: CommunityReaction[];
   onReact: (emoji: string) => void;
   onReply?: () => void;
   repliesCount?: number;
+  /** A muted member sees the reactions but can't add their own. */
+  readOnly?: boolean;
 }) {
   const t = useTranslations("community.reactions");
   const summary = t("summary", { count: reactionCount(reactions) });
@@ -252,15 +262,18 @@ function CommunityReactionsBar({
             type="button"
             size="sm"
             variant={reaction.active ? "secondary" : "outline"}
+            disabled={readOnly}
             onClick={() => onReact(reaction.emoji)}
           >
             <span aria-hidden="true">{reaction.emoji}</span>
             <span>{reaction.count}</span>
           </Button>
         ))}
-      <LearnerReactionPicker emojis={COMMUNITY_REACTION_EMOJIS} onReact={onReact}>
-        <SmilePlus className="size-4" aria-hidden="true" />
-      </LearnerReactionPicker>
+      {readOnly ? null : (
+        <LearnerReactionPicker emojis={COMMUNITY_REACTION_EMOJIS} onReact={onReact}>
+          <SmilePlus className="size-4" aria-hidden="true" />
+        </LearnerReactionPicker>
+      )}
       {onReply ? (
         <Button
           type="button"
@@ -283,6 +296,7 @@ function PostActionsMenu({
   onReport,
   pinned,
   onTogglePin,
+  onModerate,
 }: {
   onEdit?: () => void;
   onDelete?: () => void;
@@ -290,9 +304,11 @@ function PostActionsMenu({
   pinned?: boolean;
   /** Moderators only: pin the post to the top of the feed, or unpin it. */
   onTogglePin?: () => void;
+  /** Moderators only: mute, suspend or ban the author. */
+  onModerate?: () => void;
 }) {
   const t = useTranslations("community.actions");
-  if (!onEdit && !onDelete && !onReport && !onTogglePin) return null;
+  if (!onEdit && !onDelete && !onReport && !onTogglePin && !onModerate) return null;
 
   return (
     <LearnerActionMenu
@@ -325,6 +341,11 @@ function PostActionsMenu({
           {onDelete ? (
             <LearnerDropdownMenuItem onSelect={onDelete}>
               <Trash2 className="size-4" /> {t("delete")}
+            </LearnerDropdownMenuItem>
+          ) : null}
+          {onModerate ? (
+            <LearnerDropdownMenuItem onSelect={onModerate}>
+              <ShieldAlert className="size-4" /> {t("moderate")}
             </LearnerDropdownMenuItem>
           ) : null}
         </>
@@ -697,6 +718,7 @@ export function LearnerCommunity({
   const [reportReason, setReportReason] = useState("");
   /** Posts and comments this learner reported, so Report isn't offered twice. */
   const [reportedIds, setReportedIds] = useState<ReadonlySet<string>>(new Set());
+  const [moderateTarget, setModerateTarget] = useState<ModerationTarget | null>(null);
   const [joinPlan, setJoinPlan] = useState<CommunityPlan | null>(null);
   const [joinDialogOpen, setJoinDialogOpen] = useState(false);
   const [joiningReason, setJoiningReason] = useState("");
@@ -762,6 +784,27 @@ export function LearnerCommunity({
     (hasCommunityMembership &&
       (community?.membership?.role === "moderator" ||
         community?.membership?.role === "owner"));
+  const restriction = communityRestriction(community?.membership);
+  // A muted member reads along: no comments, replies or reactions.
+  const muted = restriction?.kind === "muted";
+  /** The author a moderator may act on: another learner with a profile. */
+  function moderationTargetFor(content: {
+    authorId: string | null;
+    author: CommunityPost["author"];
+  }): ModerationTarget | null {
+    if (!canModerate || !community || !content.author?.profileId) return null;
+    if (content.author.kind !== "learner" || isOwnedByLearner(content, learner!)) {
+      return null;
+    }
+    return { profileId: content.author.profileId, name: content.author.name };
+  }
+  function moderateAction(content: {
+    authorId: string | null;
+    author: CommunityPost["author"];
+  }) {
+    const target = moderationTargetFor(content);
+    return target ? () => setModerateTarget(target) : undefined;
+  }
   function updatePostEditContent(value: string) {
     const next = { ...postEditDraftRef.current, content: value };
     postEditDraftRef.current = next;
@@ -1509,7 +1552,10 @@ export function LearnerCommunity({
             </LearnerText2>
           ) : null}
           {loading ? <CourseLitLoading label={t("loading.discussions")} /> : null}
-          {!loading && community && !activeMember ? (
+          {!loading && community && restriction && restriction.kind !== "muted" ? (
+            <CommunityRestrictionNotice restriction={restriction} community={community.name} />
+          ) : null}
+          {!loading && community && !activeMember && !restriction ? (
             <PageCard>
               <PageCardContent className="grid gap-4">
                 <LearnerHeader2>
@@ -1655,6 +1701,7 @@ export function LearnerCommunity({
                               onTogglePin={
                                 canModerate ? () => void togglePin(post) : undefined
                               }
+                              onModerate={moderateAction(post)}
                             />
                           ) : null}
                           {editingPostId === post.id ? (
@@ -1791,8 +1838,9 @@ export function LearnerCommunity({
                         <CommunityReactionsBar
                           reactions={post.reactions}
                           onReact={(emoji) => void toggleReaction(post.id, emoji)}
-                          onReply={() => openPostReply(post.id)}
+                          onReply={muted ? undefined : () => openPostReply(post.id)}
                           repliesCount={post.commentsCount}
+                          readOnly={muted}
                         />
                         <Button
                           type="button"
@@ -1878,6 +1926,7 @@ export function LearnerCommunity({
                                             ? () => reportComment(comment)
                                             : undefined
                                         }
+                                        onModerate={moderateAction(comment)}
                                       />
                                     ) : null}
                                   </div>
@@ -1945,15 +1994,18 @@ export function LearnerCommunity({
                                         onReact={(emoji) =>
                                           void toggleCommentReaction(comment, emoji)
                                         }
-                                        onReply={() =>
-                                          toggleReplyTarget(post.id, comment.id)
+                                        onReply={
+                                          muted
+                                            ? undefined
+                                            : () => toggleReplyTarget(post.id, comment.id)
                                         }
+                                        readOnly={muted}
                                       />
                                     ) : null}
                                   </div>
                                 </div>
                               </div>
-                              {replyToCommentId === comment.id
+                              {replyToCommentId === comment.id && !muted
                                 ? commentComposer(post.id, comment.id)
                                 : null}
                             </div>
@@ -1973,7 +2025,14 @@ export function LearnerCommunity({
                               )}
                             </Button>
                           ) : null}
-                          {!replyToCommentId ? commentComposer(post.id, null) : null}
+                          {muted ? (
+                            <CommunityRestrictionNotice
+                              restriction={restriction}
+                              community={community?.name ?? ""}
+                            />
+                          ) : !replyToCommentId ? (
+                            commentComposer(post.id, null)
+                          ) : null}
                         </div>
                       ) : null}
                     </PageCardContent>
@@ -2058,6 +2117,20 @@ export function LearnerCommunity({
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        <LearnerModerateMemberDialog
+          communityId={communityId}
+          target={moderateTarget}
+          onClose={() => setModerateTarget(null)}
+          onDone={({ target, removedPosts, removedComments }) => {
+            if (removedPosts + removedComments === 0) return;
+            // This discussion went with the author's other posts.
+            if (removedPosts > 0 && focusedPost?.author?.profileId === target.profileId) {
+              router.push(spaceFeedPath);
+              return;
+            }
+            if (expandedPostId) void loadComments(expandedPostId);
+          }}
+        />
         <Dialog
           open={Boolean(reportTarget)}
           onOpenChange={(open) => {
