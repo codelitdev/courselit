@@ -25,10 +25,24 @@ See [Checkout and purchases](/docs/learners/purchases) for the checkout page. In
 
 Members use the same dashboard as learners, see [The learner dashboard](/docs/learners/learner-dashboard):
 
-- **Home** shows the community's name, your welcome banner and the latest posts from every space they can open, with a search box above them (see [Searching](#searching)).
+- **Home** shows the community's name, your welcome banner and the posts from every space they can open, with a search box above them (see [Searching](#searching)).
 - Each space has its own page from the **Spaces** group in the sidebar.
 - Spaces their plan doesn't include are listed there too, with a lock icon, unless you hid them. Opening one shows its name and description and an **Upgrade to** button for each plan that includes it (see [Upgrading to another plan](#upgrading-to-another-plan)).
 - Pinned posts are marked and stay at the top.
+
+### Sorting the feed
+
+**Sort posts**, above the posts on Home and on each space's page, orders the feed:
+
+- **Latest activity** (the default): posts with the most recent new post or comment first, so a lively discussion on an older post comes back to the top.
+- **Newest**: the most recently written posts first.
+- **Top**: the posts with the most reactions and comments first. **Top posts from** picks which posts count: **This week**, **This month** (the last 30 days) or **All time**, by when they were written.
+
+Pinned posts stay at the top in every order. **Load more** continues in the same order.
+
+### What's new since the last visit
+
+Home and each space remember when the member last opened them. Posts written by others since then show a **New** badge, and posts with comments or replies by others since then show how many, such as "2 new comments". Home and every space keep their own last visit, and nothing is marked on a member's very first visit. The markers stay while the member changes the order, and clear on their next visit.
 
 ## Posting
 
