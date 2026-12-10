@@ -2824,6 +2824,18 @@ export const updateCommunityPostBodySchema = z.object({
   pinned: z.boolean().optional(),
 });
 
+/**
+ * A member's change to a post: the author edits its title, text and media, or
+ * moves it to another space they may post in; a moderator pins it.
+ */
+export const updateLearnerCommunityPostBodySchema = updateCommunityPostBodySchema.extend({
+  /** The space to move the post to. The author must be allowed to post there. */
+  spaceId: z.string().trim().min(1).max(100).optional(),
+});
+export type UpdateLearnerCommunityPostBody = z.infer<
+  typeof updateLearnerCommunityPostBodySchema
+>;
+
 export const createCommunityCommentBodySchema = z.object({
   content: z.string().trim().min(1).max(COMMUNITY_CONTENT_MAX_LENGTH),
   parentCommentId: z.string().min(1).nullable().optional(),
@@ -4516,6 +4528,33 @@ export const contract = c.router({
     pathParams: z.object({ postId: z.string() }),
     responses: {
       200: communityPostSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateLearnerCommunityPost: {
+    method: "PATCH",
+    path: "/v1/learner/community-posts/:postId",
+    pathParams: z.object({ postId: z.string() }),
+    body: updateLearnerCommunityPostBodySchema,
+    summary:
+      "Edit your own post, or move it to another space you can post in; moderators pin posts",
+    responses: {
+      200: communityPostSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  deleteLearnerCommunityPost: {
+    method: "DELETE",
+    path: "/v1/learner/community-posts/:postId",
+    pathParams: z.object({ postId: z.string() }),
+    summary: "Delete your own post (moderators delete any post in spaces they moderate)",
+    responses: {
+      200: z.object({ id: z.string() }),
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,

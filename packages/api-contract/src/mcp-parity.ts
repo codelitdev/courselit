@@ -7,6 +7,8 @@ const communityParityExemptions = [
   ["getLearnerCommunityProfile", "learner.communities.profile.get"],
   ["updateLearnerCommunityProfile", "learner.communities.profile.update"],
   ["getLearnerCommunityPost", "learner.communities.posts.get"],
+  ["updateLearnerCommunityPost", "learner.communities.posts.update"],
+  ["deleteLearnerCommunityPost", "learner.communities.posts.delete"],
   ["listLearnerCommunityComments", "learner.communities.comments.list"],
   ["createLearnerCommunityComment", "learner.communities.comments.create"],
   ["updateLearnerCommunityComment", "learner.communities.comments.update"],

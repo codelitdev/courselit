@@ -95,6 +95,7 @@ import {
   updateCommunityMembershipBodySchema,
   updateCommunityPaymentPlanBodySchema,
   updateCommunityPostBodySchema,
+  updateLearnerCommunityPostBodySchema,
   updateCommunityReportBodySchema,
   updateContactBodySchema,
   updateContactMarketingBodySchema,
@@ -2388,7 +2389,7 @@ export async function dispatch(
           : errorResponse(result.error);
       }
       if (learnerCommunityPostMatch && request.method === "PATCH") {
-        const parsed = updateCommunityPostBodySchema.safeParse(request.body ?? {});
+        const parsed = updateLearnerCommunityPostBodySchema.safeParse(request.body ?? {});
         if (!parsed.success)
           return errorResponse(createPlatformError("validation_failed"));
         const result = await updatePost(

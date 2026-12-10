@@ -91,7 +91,7 @@ import {
 import type { PaymentProvider } from "./payments.js";
 import type { CourseLitPermission } from "./permissions.js";
 import { resourceSlugTaken } from "./resource-slugs.js";
-import { accessibleSpaceIds, moderatesSpace } from "./space-access.js";
+import { accessibleSpaceIds, moderatesSpace, postableSpaceIds } from "./space-access.js";
 import { amountMinorForPlan } from "./storefront.js";
 import type { SignInMethod } from "./sign-in-policy.js";
 import type { AppDb } from "./types.js";
@@ -4237,6 +4237,8 @@ export async function updatePost(
     mediaIds?: readonly string[];
     gifUrls?: readonly string[];
     videoUrls?: readonly string[];
+    /** A space's public id: a learner moving their own post there. */
+    spaceId?: string;
   },
   clock: Clock,
 ): Promise<Result<CommunityPostDto>> {
@@ -4260,8 +4262,15 @@ export async function updatePost(
     input.gifUrls !== undefined ||
     input.videoUrls !== undefined;
   const changesPin = input.pinned !== undefined && input.pinned !== existing.pinned;
+  const move =
+    input.spaceId === undefined
+      ? null
+      : await postMoveTarget(db, school.schoolId, viewer, input.spaceId);
+  if (move && !move.ok) return move;
+  const targetSpaceId = move?.ok ? move.value : existing.spaceId;
+  const changesSpace = targetSpaceId !== existing.spaceId;
   if (
-    (changesContent || !changesPin) &&
+    (changesContent || changesSpace || !changesPin) &&
     !(await authorCanChange(viewer, existing.schoolAccountId))
   )
     return forbidden();
@@ -4289,8 +4298,10 @@ export async function updatePost(
       input.videoUrls === undefined
         ? communityVideoUrls(existing.videoUrls)
         : communityVideoUrls(input.videoUrls),
-    // Pinning isn't an edit, so the post keeps its date.
-    updatedAt: changesContent ? now : existing.updatedAt,
+    spaceId: targetSpaceId,
+    // Pinning isn't an edit, so the post keeps its date. Moving it isn't an
+    // edit of what it says either, so it gets no "Edited" note for that alone.
+    updatedAt: changesContent || changesSpace ? now : existing.updatedAt,
   };
   const community = await db
     .select()
@@ -4387,9 +4398,47 @@ export async function updatePost(
       commentsCount.get(existing.id) ?? 0,
       subscriptions.has(existing.id),
       existing.schoolAccountId ? (actors.get(existing.schoolAccountId) ?? null) : null,
-      await spacePublicIdMap(db, [existing]),
+      await spacePublicIdMap(db, [{ spaceId: saved.spaceId }]),
     ),
   };
+}
+
+/**
+ * The space a learner may move their own post to: one they can open (404
+ * otherwise, as when posting) and may start a post in, so an admin-only space
+ * stays closed to members (403).
+ */
+async function postMoveTarget(
+  db: AppDb,
+  schoolId: string,
+  viewer: CommunityViewer,
+  spacePublicId: string,
+): Promise<Result<string>> {
+  // The team moves posts from the admin app's moderation tools, not this way.
+  if (viewer.kind !== "learner") return forbidden();
+  const [space] = await db
+    .select({ id: schema.spaces.id })
+    .from(schema.spaces)
+    .where(
+      and(eq(schema.spaces.schoolId, schoolId), eq(schema.spaces.publicId, spacePublicId)),
+    )
+    .limit(1);
+  if (!space) return notFound();
+  const accessible = await accessibleSpaceIds(
+    db,
+    schoolId,
+    viewer.learnerId,
+    viewer.authenticationMethod,
+  );
+  if (!accessible.has(space.id)) return notFound();
+  const postable = await postableSpaceIds(
+    db,
+    schoolId,
+    viewer.learnerId,
+    viewer.authenticationMethod,
+  );
+  if (!postable.has(space.id)) return forbidden();
+  return { ok: true, value: space.id };
 }
 
 export async function deletePost(
