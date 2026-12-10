@@ -188,12 +188,6 @@ export async function resolveCommunityModerator(
     };
   }
   const { viewer } = moderator;
-  const [account] = await db
-    .select({ userId: schema.schoolAccounts.userId })
-    .from(schema.schoolAccounts)
-    .where(eq(schema.schoolAccounts.id, viewer.learnerId))
-    .limit(1);
-  if (!account) return null;
   // An SSO session never carries team powers (see `staffSpaceIds`).
   const staff =
     viewer.authenticationMethod === "sso"
@@ -206,9 +200,11 @@ export async function resolveCommunityModerator(
     return {
       level: "team",
       schoolId: viewer.schoolId,
-      userId: account.userId,
+      // Recorded by school account, never the platform user behind it, like
+      // every other action taken from the school's website.
+      userId: null,
       schoolAccountId: viewer.learnerId,
-      auditActorId: account.userId,
+      auditActorId: viewer.learnerPublicId,
       requestId: moderator.requestId,
     };
   }
