@@ -62,7 +62,7 @@ Click **Invite** above the list. The button is disabled until the community is l
 1. Enter their **Email**, an optional **Name** and choose a **Plan**.
 2. Click **Send invite**.
 
-The person joins right away on the plan you chose, together with its included products, and no payment is taken. They get an email, "You're invited to" followed by the community's name, with a **Go to the community** button. An invite counts as approval, so it works even when you approve members manually.
+The person joins right away on the plan you chose, together with its included products, and no payment is taken. They get an email, "You're invited to" followed by the community's name, with a **Go to the community** button. If you wrote a [welcome message](/docs/communities/details#welcome-new-members), it is part of this email, and they don't get a separate welcome email. An invite counts as approval, so it works even when you approve members manually.
 
 ## Change a role
 

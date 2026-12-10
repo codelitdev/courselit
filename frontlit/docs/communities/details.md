@@ -34,7 +34,7 @@ The **Welcome new members** card greets people as they join. Unlike the welcome 
 
 **Welcome message** is plain text, up to 5,000 characters. Leave a blank line between paragraphs. Click **Save message**. Once it is saved:
 
-- Each new member is emailed the message when they join, from your school, with a **Go to the community** button. The email goes out once per member: leaving and joining again doesn't send it again. A member who needs your approval gets it when you approve them.
+- Each new member is emailed the message when they join, from your school, with a **Go to the community** button. The email goes out once per member: leaving and joining again doesn't send it again. A member who needs your approval gets it when you approve them. Someone you [invite](/docs/communities/manage-members#invite-someone) gets the message in the invite email instead, so they don't receive two emails at once.
 - It is shown once on Home the first time they visit, until they click **Got it**.
 
 Leave the message empty to send and show nothing. Members who joined before you wrote it are not emailed.
