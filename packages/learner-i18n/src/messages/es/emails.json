@@ -11,6 +11,13 @@
     "footer": "Recibes este correo por tu configuración de notificaciones.",
     "manage": "Administrar los correos de notificación"
   },
+  "notificationDigest": {
+    "subject": "Tu resumen diario de la comunidad",
+    "intro": "{count, plural, one {Aquí tienes # novedad} other {Aquí tienes # novedades}} de la comunidad desde tu último resumen.",
+    "more": "{count, plural, one {Y # novedad más.} other {Y # novedades más.}}",
+    "open": "Abrir",
+    "button": "Ver todas las notificaciones"
+  },
   "accessGranted": {
     "subject": "Te han invitado a {product}",
     "body": "Ahora tienes acceso a {product}.",

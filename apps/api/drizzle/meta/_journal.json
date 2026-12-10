@@ -50,6 +50,13 @@
       "when": 1796819237592,
       "tag": "0006_drop_community_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796871621634,
+      "tag": "0007_learner_notification_digest",
+      "breakpoints": true
     }
   ]
 }

@@ -66,6 +66,8 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   // Notifications, uploads, mail, activity
   notifications: { section: "notifications" },
   learner_notification_preferences: { section: "notificationPreferences" },
+  learner_notification_settings: { section: "notificationSettings" },
+  learner_notification_digest_items: { section: "notificationDigest" },
   staff_notification_preferences: { section: "teamNotificationPreferences" },
   media: { section: "uploads" },
   blog_posts: { section: "blogPosts" },

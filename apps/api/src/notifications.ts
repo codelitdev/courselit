@@ -9,6 +9,12 @@ import {
 import { and, count, desc, eq, isNull, lt, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { pushLearnerNotification } from "./learner-push.js";
+import {
+  DIGEST_NOTIFICATION_TYPES,
+  holdNotificationForDigest,
+  holdsForDigest,
+  learnerEmailDelivery,
+} from "./notification-digest.js";
 import { publishNotification } from "./notification-stream.js";
 import { type NotificationEmailContent, queueNotificationEmail } from "./school-emails.js";
 import type { AppDb } from "./types.js";
@@ -290,7 +296,27 @@ export async function createLearnerNotification(
     readAt: null,
     createdAt: now,
   };
-  if (preference[0]?.emailEnabled ?? true) {
+  const emailTarget = { schoolId: target.schoolId, schoolAccountId: row.schoolAccountId };
+  const emailEnabled = preference[0]?.emailEnabled ?? true;
+  // Learners on the daily digest get community activity in one email a day.
+  const heldForDigest =
+    emailEnabled &&
+    DIGEST_NOTIFICATION_TYPES.has(input.type) &&
+    holdsForDigest(input.type, await learnerEmailDelivery(db, emailTarget));
+  if (heldForDigest) {
+    await holdNotificationForDigest(
+      db,
+      emailTarget,
+      {
+        notificationId: row.publicId,
+        type: row.type,
+        title: row.title,
+        body: row.body,
+        href: row.href,
+      },
+      clock,
+    );
+  } else if (emailEnabled) {
     await queueNotificationEmail(
       db,
       {

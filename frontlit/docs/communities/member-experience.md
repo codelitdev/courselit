@@ -62,7 +62,7 @@ When an upload is refused, the learner sees "This upload can't be added right no
 
 ## Notifications
 
-When someone posts, comments, replies or reacts, members are notified in the app and by email, according to the choices on their **Notifications** page. See [Learner account](/docs/learners/account).
+When someone posts, comments, replies or reacts, members are notified in the app and by email, according to the choices on their **Notifications** page. Members who'd rather get fewer emails can pick a **Daily digest**: one email a day that sums up the community activity since the last one. See [Learner account](/docs/learners/account#email-frequency).
 
 ## Leaving
 

@@ -16,6 +16,8 @@ const communityParityExemptions = [
   ["listLearnerNotifications", "learner.notifications.list"],
   ["listLearnerNotificationPreferences", "learner.notifications.preferences.list"],
   ["updateLearnerNotificationPreference", "learner.notifications.preferences.update"],
+  ["getLearnerNotificationSettings", "learner.notifications.settings.get"],
+  ["updateLearnerNotificationSettings", "learner.notifications.settings.update"],
   ["markLearnerNotificationRead", "learner.notifications.read"],
   ["markAllLearnerNotificationsRead", "learner.notifications.readAll"],
   ["getLearnerPushConfig", "learner.push.config.get"],

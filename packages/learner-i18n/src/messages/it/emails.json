@@ -11,6 +11,13 @@
     "footer": "Ricevi questa email in base alle tue impostazioni di notifica.",
     "manage": "Gestisci le email di notifica"
   },
+  "notificationDigest": {
+    "subject": "Il tuo riepilogo giornaliero della community",
+    "intro": "{count, plural, one {Ecco # novità} other {Ecco # novità}} dalla community dal tuo ultimo riepilogo.",
+    "more": "{count, plural, one {E # altra novità.} other {E altre # novità.}}",
+    "open": "Apri",
+    "button": "Vedi tutte le notifiche"
+  },
   "accessGranted": {
     "subject": "Invito a {product}",
     "body": "Ora hai accesso a {product}.",

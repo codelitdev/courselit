@@ -110,6 +110,7 @@ import {
   updateLearnerProfileBodySchema,
   updateLessonBodySchema,
   updateMediaBodySchema,
+  updateLearnerNotificationSettingsBodySchema,
   updateNotificationPreferenceBodySchema,
   updateProductBodySchema,
   updateSchoolBodySchema,
@@ -364,6 +365,10 @@ import {
   markLearnerNotificationRead,
   updateLearnerNotificationPreference,
 } from "./notifications.js";
+import {
+  getLearnerNotificationSettings,
+  updateLearnerNotificationSettings,
+} from "./notification-digest.js";
 import {
   deleteLearnerPushSubscription,
   getLearnerPushConfig,
@@ -1841,6 +1846,35 @@ export async function dispatch(
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
+      }
+      if (path === "/v1/learner/notification-settings") {
+        const target = {
+          schoolId: learnerAuth.value.school.id,
+          schoolAccountId: learnerAuth.value.learner.id,
+        };
+        if (request.method === "GET") {
+          return {
+            status: 200,
+            body: await getLearnerNotificationSettings(deps.db, target),
+          };
+        }
+        if (request.method === "PATCH") {
+          const parsed = updateLearnerNotificationSettingsBodySchema.safeParse(
+            request.body ?? {},
+          );
+          if (!parsed.success) {
+            return errorResponse(createPlatformError("validation_failed"));
+          }
+          return {
+            status: 200,
+            body: await updateLearnerNotificationSettings(
+              deps.db,
+              target,
+              parsed.data.emailDelivery,
+              deps.clock,
+            ),
+          };
+        }
       }
       const learnerNotificationReadMatch =
         /^\/v1\/learner\/notifications\/([^/]+)\/read$/.exec(path);

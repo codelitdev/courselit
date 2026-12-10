@@ -11,6 +11,13 @@
     "footer": "Vous recevez cet e-mail en raison de vos paramètres de notification.",
     "manage": "Gérer les e-mails de notification"
   },
+  "notificationDigest": {
+    "subject": "Votre résumé quotidien de la communauté",
+    "intro": "{count, plural, one {Voici # nouveauté} other {Voici # nouveautés}} de la communauté depuis votre dernier résumé.",
+    "more": "{count, plural, one {Et # autre nouveauté.} other {Et # autres nouveautés.}}",
+    "open": "Ouvrir",
+    "button": "Voir toutes les notifications"
+  },
   "accessGranted": {
     "subject": "Invitation à {product}",
     "body": "Vous avez désormais accès à {product}.",

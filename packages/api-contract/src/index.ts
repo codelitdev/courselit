@@ -2297,6 +2297,14 @@ export const updateNotificationPreferenceBodySchema = z.object({
   appEnabled: z.boolean(),
   emailEnabled: z.boolean(),
 });
+/** How a learner's community emails arrive: one per activity, or one a day. */
+export const notificationEmailDeliverySchema = z.enum(["instant", "daily"]);
+export const learnerNotificationSettingsSchema = z.object({
+  emailDelivery: notificationEmailDeliverySchema,
+});
+export const updateLearnerNotificationSettingsBodySchema = z.object({
+  emailDelivery: notificationEmailDeliverySchema,
+});
 
 /** Web Push for the storefront app. `publicKey` is the VAPID application server key. */
 export const learnerPushConfigSchema = z.object({
@@ -4145,6 +4153,26 @@ export const contract = c.router({
     body: updateNotificationPreferenceBodySchema,
     responses: {
       200: notificationPreferenceSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+    },
+  },
+  getLearnerNotificationSettings: {
+    method: "GET",
+    path: "/v1/learner/notification-settings",
+    summary: "Whether the learner's community emails arrive instantly or as a daily digest",
+    responses: {
+      200: learnerNotificationSettingsSchema,
+      401: platformErrorSchema,
+    },
+  },
+  updateLearnerNotificationSettings: {
+    method: "PATCH",
+    path: "/v1/learner/notification-settings",
+    summary: "Choose instant community emails or one daily digest",
+    body: updateLearnerNotificationSettingsBodySchema,
+    responses: {
+      200: learnerNotificationSettingsSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
     },

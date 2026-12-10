@@ -424,6 +424,83 @@ export async function queueNotificationEmail(
   );
 }
 
+/** How many notifications a digest email lists; the rest are counted. */
+export const DIGEST_EMAIL_MAX_ITEMS = 20;
+
+/**
+ * Emails a learner's daily digest: one line per community notification,
+ * oldest first, each with a link. Callers pick the items; the idempotency key
+ * is the digest's id, so a retried digest is sent once.
+ */
+export async function queueNotificationDigestEmail(
+  db: AppDb,
+  input: {
+    schoolId: string;
+    schoolAccountId: string;
+    digestId: string;
+    items: { title: string; body: string; href: string | null }[];
+  },
+  clock: Clock,
+): Promise<"queued" | "deferred" | "skipped"> {
+  if (input.items.length === 0) return "skipped";
+  const recipient = await loadRecipient(db, input.schoolId, input.schoolAccountId);
+  const school = await loadSchool(db, input.schoolId);
+  if (!recipient || !school) return "skipped";
+  const origin = await schoolSiteUrl(db, input.schoolId);
+  if (!origin) return "skipped";
+  const { locale, t } = school.i18n;
+  const listed = input.items.slice(0, DIGEST_EMAIL_MAX_ITEMS);
+  const hidden = input.items.length - listed.length;
+  const notificationsUrl = `${origin}/dashboard/notifications`;
+  const rendered = renderSchoolEmail({
+    schoolName: school.name,
+    lang: locale,
+    paragraphs: [
+      t("emails.notificationDigest.intro", { count: input.items.length }),
+    ],
+    steps: [
+      ...listed.map((item) => ({
+        text: `${item.title}: ${item.body}`,
+        link: {
+          label: t("emails.notificationDigest.open"),
+          url: item.href ? absoluteUrl(origin, item.href) : notificationsUrl,
+        },
+      })),
+      ...(hidden > 0
+        ? [
+            {
+              text: t("emails.notificationDigest.more", { count: hidden }),
+              link: {
+                label: t("emails.notificationDigest.button"),
+                url: notificationsUrl,
+              },
+            },
+          ]
+        : []),
+    ],
+    button: { label: t("emails.notificationDigest.button"), url: notificationsUrl },
+    footer: {
+      text: t("emails.notification.footer"),
+      link: {
+        label: t("emails.notification.manage"),
+        url: `${origin}/dashboard/account/notifications`,
+      },
+    },
+  });
+  return queueSchoolEmail(
+    db,
+    input.schoolId,
+    {
+      to: recipient.email,
+      subject: t("emails.notificationDigest.subject"),
+      ...rendered,
+      idempotencyKey: `notification-digest:${input.digestId}`,
+    },
+    clock,
+    "notifications",
+  );
+}
+
 async function loadProduct(db: AppDb, schoolId: string, productPublicId: string) {
   const [product] = await db
     .select({

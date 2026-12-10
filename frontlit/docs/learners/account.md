@@ -51,7 +51,20 @@ On the **Notifications** tab, a table lists activities with an **App** and an **
 
 **App** notifications appear under the bell icon in the dashboard header.
 
-Below the table, the **This device** card has a **Push notifications on this device** switch. With it on, the activities whose **App** switch is on also arrive as system notifications on that phone or computer. See [The school app and push notifications](/docs/learners/install-app).
+### Email frequency
+
+The **Email frequency** card sets how community emails arrive:
+
+| Option | What the learner gets |
+| --- | --- |
+| **Instant** | One email for each activity, as it happens. This is the default. |
+| **Daily digest** | One email a day, from your school, that lists the posts, comments, replies and likes since the last digest, each with a link. The list shows up to 20 items and counts the rest. Nothing is sent on a day without new activity. |
+
+The digest goes out about a day after the learner chooses it, then about once a day. Only activities whose **Email** switch is on are included: turning an activity's email off also leaves out anything of that kind still waiting for the digest. Membership decisions, such as **Community membership granted**, are always emailed straight away. In-app and push notifications don't change.
+
+A learner who switches back to **Instant** gets anything still waiting in one last digest within the hour.
+
+Below that, the **This device** card has a **Push notifications on this device** switch. With it on, the activities whose **App** switch is on also arrive as system notifications on that phone or computer. See [The school app and push notifications](/docs/learners/install-app).
 
 ## Signing out
 

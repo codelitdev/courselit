@@ -46,6 +46,7 @@ const READ_ONLY_LEARNER_WRITES: ReadonlySet<string> = new Set([
   "markLearnerNotificationRead",
   "markAllLearnerNotificationsRead",
   "updateLearnerNotificationPreference",
+  "updateLearnerNotificationSettings",
   "createLearnerPushSubscription",
   "removeLearnerPushSubscription",
   // The site still runs the school's code, so visitors' choices are recorded.

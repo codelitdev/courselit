@@ -1000,7 +1000,52 @@ async function uploadsAndSettings(c: Collector) {
     email: p.emailEnabled,
     updatedAt: iso(p.updatedAt),
   }));
-  return { uploads, notifications, notificationPreferences };
+
+  const settingsRows = await db
+    .select()
+    .from(schema.learnerNotificationSettings)
+    .where(
+      and(
+        eq(schema.learnerNotificationSettings.schoolId, schoolId),
+        eq(schema.learnerNotificationSettings.schoolAccountId, account.id),
+      ),
+    )
+    .limit(1);
+  const notificationSettings: Row[] = settingsRows.map((s) => ({
+    emailDelivery: s.emailDelivery,
+    lastDigestAt: iso(s.lastDigestAt),
+    updatedAt: iso(s.updatedAt),
+  }));
+
+  const digestRows = await db
+    .select()
+    .from(schema.learnerNotificationDigestItems)
+    .where(
+      and(
+        eq(schema.learnerNotificationDigestItems.schoolId, schoolId),
+        eq(schema.learnerNotificationDigestItems.schoolAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.learnerNotificationDigestItems.createdAt))
+    .limit(LIMIT);
+  // Like notifications, only the type, link and times: the text names other people.
+  const notificationDigest: Row[] = capped(c, "notificationDigest", digestRows).map(
+    (d) => ({
+      notificationId: d.notificationId,
+      type: d.type,
+      link: d.href,
+      createdAt: iso(d.createdAt),
+      digestedAt: iso(d.digestedAt),
+      included: d.included,
+    }),
+  );
+  return {
+    uploads,
+    notifications,
+    notificationPreferences,
+    notificationSettings,
+    notificationDigest,
+  };
 }
 
 async function accountSections(c: Collector) {
@@ -1436,6 +1481,8 @@ export async function collectLearnerData(
     spaceFollows: community.spaceFollows,
     notifications: settings.notifications,
     notificationPreferences: settings.notificationPreferences,
+    notificationSettings: settings.notificationSettings,
+    notificationDigest: settings.notificationDigest,
     uploads: settings.uploads,
     loginMethods: accountData.loginMethods,
     signInSessions: accountData.signInSessions,

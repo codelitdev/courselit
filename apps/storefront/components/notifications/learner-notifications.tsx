@@ -12,6 +12,7 @@ import {
   useLearnerSession,
 } from "@/components/communities/learner-community";
 import { LearnerShell } from "@/components/layout/learner-shell";
+import { EmailDeliveryCard } from "@/components/notifications/email-delivery-card";
 import { PushDeviceCard } from "@/components/pwa/push-device-card";
 import {
   LearnerHeader1,
@@ -233,6 +234,7 @@ export function LearnerNotifications() {
             )}
           </PageCardContent>
         </PageCard>
+        <EmailDeliveryCard />
         <PushDeviceCard />
       </main>
     </LearnerShell>

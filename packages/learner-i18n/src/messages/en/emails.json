@@ -11,6 +11,13 @@
     "footer": "You're receiving this because of your notification settings.",
     "manage": "Manage notification emails"
   },
+  "notificationDigest": {
+    "subject": "Your daily community digest",
+    "intro": "{count, plural, one {Here is # update} other {Here are # updates}} from the community since your last digest.",
+    "more": "{count, plural, one {And # more update.} other {And # more updates.}}",
+    "open": "Open",
+    "button": "View all notifications"
+  },
   "accessGranted": {
     "subject": "You have been invited to {product}",
     "body": "You have been given access to {product}.",

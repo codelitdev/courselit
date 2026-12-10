@@ -479,6 +479,8 @@ export const OPERATION_POLICIES = {
   markAllLearnerNotificationsRead: learnerOp(),
   listLearnerNotificationPreferences: learnerOp(),
   updateLearnerNotificationPreference: learnerOp(),
+  getLearnerNotificationSettings: learnerOp(),
+  updateLearnerNotificationSettings: learnerOp(),
   getLearnerPushConfig: learnerOp(),
   createLearnerPushSubscription: learnerOp(),
   removeLearnerPushSubscription: learnerOp(),

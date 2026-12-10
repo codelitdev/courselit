@@ -11,6 +11,13 @@
     "footer": "Du erhältst diese E-Mail aufgrund deiner Benachrichtigungseinstellungen.",
     "manage": "Benachrichtigungs-E-Mails verwalten"
   },
+  "notificationDigest": {
+    "subject": "Deine tägliche Community-Zusammenfassung",
+    "intro": "{count, plural, one {Hier ist # Neuigkeit} other {Hier sind # Neuigkeiten}} aus der Community seit deiner letzten Zusammenfassung.",
+    "more": "{count, plural, one {Und # weitere Neuigkeit.} other {Und # weitere Neuigkeiten.}}",
+    "open": "Öffnen",
+    "button": "Alle Benachrichtigungen ansehen"
+  },
   "accessGranted": {
     "subject": "Du wurdest zu {product} eingeladen",
     "body": "Du hast jetzt Zugang zu {product}.",

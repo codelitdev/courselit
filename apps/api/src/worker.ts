@@ -2,6 +2,10 @@ import { startBillingWorkers } from "@codelitdev/platform/billing";
 import { processDripEmails } from "./drip-emails.js";
 import { startIntegrationWorker } from "./integration-provisioning.js";
 import {
+  DIGEST_PASS_INTERVAL_MS,
+  processNotificationDigests,
+} from "./notification-digest.js";
+import {
   createCourseLitObservability,
   setTelemetrySink,
   telemetrySinkFrom,
@@ -83,9 +87,27 @@ try {
       dripRunning = false;
     }
   }, 60_000);
+  // Daily digests of community notification emails, for learners who chose
+  // them. Each learner is locked while their digest is sent, so several
+  // workers can run the pass at once.
+  let digestRunning = false;
+  const digestTimer = setInterval(async () => {
+    if (digestRunning) return;
+    digestRunning = true;
+    try {
+      await processNotificationDigests(runtime.db, runtime.clock, {
+        logger: observability.logger,
+      });
+    } catch (error) {
+      observability.captureException({ error, source: "worker.notification_digests" });
+    } finally {
+      digestRunning = false;
+    }
+  }, DIGEST_PASS_INTERVAL_MS);
   await new Promise<void>((resolve) => {
     const stop = () => {
       clearInterval(dripTimer);
+      clearInterval(digestTimer);
       stopIntegrationWorker();
       stopSsoJobs();
       void (billingWorkers?.stop() ?? Promise.resolve()).finally(resolve);
