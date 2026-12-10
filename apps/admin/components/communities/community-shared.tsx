@@ -122,7 +122,8 @@ export type CommunityMedia = {
 export type Report = {
   id: string;
   communityId: string;
-  contentType: "post" | "comment" | "reply";
+  /** `message` is a direct message; staff see only that one message. */
+  contentType: "post" | "comment" | "reply" | "message";
   contentId: string;
   contentParentId: string | null;
   authorKind: "learner" | "admin" | null;

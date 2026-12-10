@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/codelit/switch";
 import { bannerSwitchUpdate, communityDetailsDirty } from "@/lib/community-details";
 import { cn } from "@/lib/utils";
 import { CommunityDirectorySettingsCard } from "./community-directory";
+import { CommunityMessagingSettingsCard } from "./community-messaging";
 import { CommunityFeaturedImage } from "./community-featured-image";
 import { CommunityHomePreview } from "./community-previews";
 import { CommunityWelcomeSettingsCard } from "./community-welcome";
@@ -322,6 +323,11 @@ export function CommunityDetails({
           ) : null}
         </CommunityCard>
         <CommunityDirectorySettingsCard
+          communityId={community.id}
+          request={request}
+          setNotice={setNotice}
+        />
+        <CommunityMessagingSettingsCard
           communityId={community.id}
           request={request}
           setNotice={setNotice}

@@ -43,6 +43,7 @@ const CONTENT_LABEL: Record<Report["contentType"], string> = {
   post: "Post",
   comment: "Comment",
   reply: "Reply",
+  message: "Direct message",
 };
 
 /** Reports for the community's spaces, or for one course's discussion. */

@@ -201,7 +201,7 @@ export function mutedLabel(
  * that still exists. `lock` is the value to send as `commentsLocked`.
  */
 export function commentsLockAction(report: {
-  contentType: "post" | "comment" | "reply";
+  contentType: "post" | "comment" | "reply" | "message";
   content: { id: string; commentsLocked?: boolean } | null;
 }): { postId: string; lock: boolean; label: string; notice: string } | null {
   if (report.contentType !== "post" || !report.content) return null;
