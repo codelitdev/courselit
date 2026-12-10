@@ -4,6 +4,7 @@ import type { CourseLitPermission } from "@courselit/api-contract/team-permissio
 import {
   BadgeDollarSign,
   Box,
+  CalendarDays,
   Contact,
   Globe,
   LibraryBig,
@@ -24,10 +25,12 @@ import {
   SidebarHeader,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { hasSchoolPermission } from "@/lib/school-permissions";
+import { hasAnySchoolPermission, hasSchoolPermission } from "@/lib/school-permissions";
 
 type PermissionedNavItem = NavItem & {
   requiredPermission?: CourseLitPermission;
+  /** Shown when the member holds at least one of these. */
+  anyPermissions?: readonly CourseLitPermission[];
   items?: PermissionedNavItem[];
 };
 
@@ -44,6 +47,12 @@ const CREATE_NAV: PermissionedNavItem[] = [
     label: "Community",
     icon: MessageCircleHeart,
     requiredPermission: "communities:read",
+  },
+  {
+    href: "/events",
+    label: "Events",
+    icon: CalendarDays,
+    anyPermissions: ["products:read", "communities:read"],
   },
   {
     href: "/contacts",
@@ -134,6 +143,9 @@ function filterNav(
       item.requiredPermission &&
       !hasSchoolPermission(school, item.requiredPermission)
     ) {
+      return [];
+    }
+    if (item.anyPermissions && !hasAnySchoolPermission(school, item.anyPermissions)) {
       return [];
     }
     if (!item.items) return [item];

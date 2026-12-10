@@ -545,6 +545,39 @@ describe("admin and learner surfaces", () => {
     expect(navUser).toContain("Account");
   });
 
+  it("manages events with the fields and routes the API accepts", async () => {
+    const { createEventBodySchema } = await import("@courselit/api-contract");
+    const sidebar = read("admin/components/layout/app-sidebar.tsx");
+    const helpers = read("admin/lib/events.ts");
+    const editor = read("admin/components/events/event-editor.tsx");
+    const list = read("admin/components/events/event-list.tsx");
+    expect(sidebar).toContain('href: "/events"');
+    expect(sidebar).toContain('anyPermissions: ["products:read", "communities:read"]');
+    // Every field the event form sends is one the API takes.
+    for (const field of [
+      "title",
+      "description",
+      "startsAt",
+      "endsAt",
+      "timeZone",
+      "joinUrl",
+      "recordingUrl",
+      "audience",
+      "productId",
+      "communityPlanIds",
+    ]) {
+      expect(Object.keys(createEventBodySchema.shape)).toContain(field);
+      expect(helpers).toContain(`${field}:`);
+    }
+    expect(helpers).toContain("zonedWallTimeToUtc");
+    expect(list).toContain("/api/v1/events?");
+    expect(editor).toContain('"/api/v1/events"');
+    expect(editor).toContain("/rsvps?");
+    expect(editor).toContain("`${base}/${action}`");
+    expect(editor).toContain('method: "DELETE"');
+    expect(editor).toContain("nobody is emailed");
+  });
+
   it("keeps the storefront app on learner and public API routes", () => {
     const login = read("storefront/app/schools/[schoolId]/login/page.tsx");
     const home = read("storefront/app/schools/[schoolId]/[[...slug]]/page.tsx");
