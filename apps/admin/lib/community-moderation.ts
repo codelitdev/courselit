@@ -195,3 +195,21 @@ export function mutedLabel(
   if (!member.muted) return null;
   return member.mutedUntil ? `Muted until ${formatDate(member.mutedUntil)}` : "Muted";
 }
+
+/**
+ * The "turn comments off/on" action a report offers: only for a reported post
+ * that still exists. `lock` is the value to send as `commentsLocked`.
+ */
+export function commentsLockAction(report: {
+  contentType: "post" | "comment" | "reply";
+  content: { id: string; commentsLocked?: boolean } | null;
+}): { postId: string; lock: boolean; label: string; notice: string } | null {
+  if (report.contentType !== "post" || !report.content) return null;
+  const lock = !report.content.commentsLocked;
+  return {
+    postId: report.content.id,
+    lock,
+    label: lock ? "Turn off comments" : "Turn on comments",
+    notice: lock ? "Comments are turned off." : "Comments are turned on.",
+  };
+}

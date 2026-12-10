@@ -131,6 +131,8 @@ export type Report = {
     gifUrls?: string[];
     videoUrls?: string[];
     author: CommunityActor | null;
+    /** Set for a reported post: whether its comments are turned off. */
+    commentsLocked?: boolean;
   } | null;
   reason: string;
   status: "pending" | "accepted" | "rejected";

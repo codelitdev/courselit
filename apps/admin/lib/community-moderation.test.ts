@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   billingContinuesWarning,
+  commentsLockAction,
   type ModerationEvent,
   moderationActionsFor,
   moderationDialogCopy,
@@ -182,5 +183,30 @@ describe("community moderation history and labels", () => {
       ),
     ).toBe("Muted until 2026-03-02");
     expect(mutedLabel({ status: "active", role: "member" }, date)).toBeNull();
+  });
+});
+
+describe("commentsLockAction", () => {
+  it("offers to turn a reported post's comments off, or back on", () => {
+    const post = { id: "pst_1" };
+    expect(commentsLockAction({ contentType: "post", content: post })).toEqual({
+      postId: "pst_1",
+      lock: true,
+      label: "Turn off comments",
+      notice: "Comments are turned off.",
+    });
+    expect(
+      commentsLockAction({
+        contentType: "post",
+        content: { ...post, commentsLocked: true },
+      }),
+    ).toMatchObject({ lock: false, label: "Turn on comments" });
+  });
+
+  it("offers nothing for comments, replies or removed posts", () => {
+    const content = { id: "cmt_1" };
+    expect(commentsLockAction({ contentType: "comment", content })).toBeNull();
+    expect(commentsLockAction({ contentType: "reply", content })).toBeNull();
+    expect(commentsLockAction({ contentType: "post", content: null })).toBeNull();
   });
 });
