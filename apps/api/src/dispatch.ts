@@ -23,6 +23,7 @@ import {
   communityPostListQuerySchema,
   learnerFeedSearchQuerySchema,
   learnerFeedQuerySchema,
+  learnerSavedPostsQuerySchema,
   markLearnerFeedSeenBodySchema,
   communityMembershipListQuerySchema,
   communityDirectoryQuerySchema,
@@ -518,6 +519,11 @@ import {
   getNewsletterSignupSettings,
   updateNewsletterSignupSettings,
 } from "./newsletter-signup.js";
+import {
+  listLearnerSavedPosts,
+  saveLearnerPost,
+  unsaveLearnerPost,
+} from "./community-saved-posts.js";
 import {
   createLearnerSpacePost,
   createLearnerSpaceReport,
@@ -2670,6 +2676,35 @@ export async function dispatch(
           parsed.data.optionIds,
           deps.clock,
         );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "GET" && path === "/v1/learner/saved-posts") {
+        const parsed = learnerSavedPostsQuerySchema.safeParse({
+          cursor: query.get("cursor") ?? undefined,
+          limit: query.get("limit") ?? undefined,
+        });
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await listLearnerSavedPosts(
+          deps.db,
+          learnerCommunityViewer,
+          parsed.data,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      const learnerSavePostMatch =
+        /^\/v1\/learner\/community-posts\/([^/]+)\/save$/.exec(path);
+      if (learnerSavePostMatch && (request.method === "PUT" || request.method === "DELETE")) {
+        const postId = decodeURIComponent(learnerSavePostMatch[1]!);
+        const result =
+          request.method === "PUT"
+            ? await saveLearnerPost(deps.db, learnerCommunityViewer, postId, deps.clock)
+            : await unsaveLearnerPost(deps.db, learnerCommunityViewer, postId);
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);

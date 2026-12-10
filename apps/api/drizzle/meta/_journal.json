@@ -155,6 +155,13 @@
       "when": 1796885192308,
       "tag": "0021_community_polls",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796885242558,
+      "tag": "0022_community_saved_posts",
+      "breakpoints": true
     }
   ]
 }

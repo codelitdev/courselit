@@ -295,6 +295,38 @@ export const communityPollVotes = pgTable(
 );
 
 /**
+ * Posts a member saved to read again later. Private to the member: nobody
+ * else sees them and saving notifies no one.
+ */
+export const communitySavedPosts = pgTable(
+  "community_saved_posts",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    schoolAccountId: uuid("school_account_id")
+      .notNull()
+      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => communityPosts.id, { onDelete: "cascade" }),
+    savedAt: timestamp("saved_at", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    accountPost: uniqueIndex("community_saved_posts_account_post_uidx").on(
+      table.schoolAccountId,
+      table.postId,
+    ),
+    accountSavedAt: index("community_saved_posts_account_saved_idx").on(
+      table.schoolAccountId,
+      table.savedAt,
+      table.id,
+    ),
+  }),
+);
+
+/**
  * Who has been told they were @mentioned in a post or comment: at most once
  * per person and post or comment, so an edit only notifies newly mentioned
  * people. `content_id` is the post's id, or the comment's.

@@ -298,6 +298,8 @@ export type LearnerSpaceFeedPostDto = LearnerFeedPostDto & {
   };
   /** Set on a single post: whether the viewer may remove others' posts and comments in its space. */
   canModerate?: boolean;
+  /** Whether the viewer saved it to read later. */
+  saved: boolean;
 };
 
 export type CommunityCommentDto = {
@@ -1661,6 +1663,27 @@ async function attachPolls<T extends { id: string; poll: CommunityPollDto | null
     );
   }
   return items;
+}
+
+/** Which of these posts the learner saved to read later. */
+export async function savedPostSet(
+  db: AppDb,
+  schoolId: string,
+  schoolAccountId: string,
+  postIds: readonly string[],
+): Promise<Set<string>> {
+  if (postIds.length === 0) return new Set();
+  const rows = await db
+    .select({ postId: schema.communitySavedPosts.postId })
+    .from(schema.communitySavedPosts)
+    .where(
+      and(
+        eq(schema.communitySavedPosts.schoolId, schoolId),
+        eq(schema.communitySavedPosts.schoolAccountId, schoolAccountId),
+        inArray(schema.communitySavedPosts.postId, [...postIds]),
+      ),
+    );
+  return new Set(rows.map((row) => row.postId));
 }
 
 export async function listCommunities(
@@ -4243,6 +4266,12 @@ export async function mapLearnerSpaceFeedPosts(
     postRows.map((row) => row.id),
     viewer,
   );
+  const saved = await savedPostSet(
+    db,
+    viewer.schoolId,
+    viewer.learnerId,
+    postRows.map((row) => row.id),
+  );
   const reactionMaps = await Promise.all(
     communityIds.map(async (communityId) => {
       const postIds = postRows
@@ -4296,6 +4325,7 @@ export async function mapLearnerSpaceFeedPosts(
           logo: row.space.logo,
           featuredImage: normalizeMediaRef(row.space.featuredImage),
         },
+        saved: saved.has(row.post.id),
       },
     ];
   });

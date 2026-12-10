@@ -2760,6 +2760,13 @@ export const learnerFeedPostSchema = communityPostSchema.extend({
     .optional(),
   /** Set on a single space post: whether the viewer may remove others' posts and comments there. */
   canModerate: z.boolean().optional(),
+  /** Whether the viewer saved it to read later; set on posts in the spaces they can open. */
+  saved: z.boolean().optional(),
+});
+
+/** A post the learner saved, with when they saved it. */
+export const learnerSavedPostSchema = learnerFeedPostSchema.extend({
+  savedAt: z.string(),
 });
 
 /** Why a post is in search results: its own title or body, or one of its comments. */
@@ -2908,6 +2915,12 @@ export const communityListQuerySchema = z.object({
   cursor: z.string().max(500).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(25),
   spaceId: z.string().trim().min(1).max(100).optional(),
+});
+
+/** A page of the learner's saved posts, newest saved first. */
+export const learnerSavedPostsQuerySchema = z.object({
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
 export const communityFeedSortSchema = z.enum(COMMUNITY_FEED_SORTS);
@@ -5273,6 +5286,44 @@ export const contract = c.router({
         nextCursor: z.string().nullable(),
       }),
       400: platformErrorSchema,
+      401: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  listLearnerSavedPosts: {
+    method: "GET",
+    path: "/v1/learner/saved-posts",
+    query: learnerSavedPostsQuerySchema,
+    summary:
+      "The posts the learner saved, newest saved first; posts they can no longer open are left out",
+    responses: {
+      200: z.object({
+        items: z.array(learnerSavedPostSchema),
+        nextCursor: z.string().nullable(),
+      }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+    },
+  },
+  saveLearnerCommunityPost: {
+    method: "PUT",
+    path: "/v1/learner/community-posts/:postId/save",
+    pathParams: z.object({ postId: z.string() }),
+    body: c.noBody(),
+    summary: "Saves a post to the learner's saved list; saving it again changes nothing",
+    responses: {
+      200: z.object({ saved: z.literal(true) }),
+      401: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  unsaveLearnerCommunityPost: {
+    method: "DELETE",
+    path: "/v1/learner/community-posts/:postId/save",
+    pathParams: z.object({ postId: z.string() }),
+    summary: "Removes a post from the learner's saved list",
+    responses: {
+      200: z.object({ saved: z.literal(false) }),
       401: platformErrorSchema,
       404: platformErrorSchema,
     },
