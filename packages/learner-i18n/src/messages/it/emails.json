@@ -96,7 +96,10 @@
     "newReactionBody": "{kind, select, post {Qualcuno ha reagito al tuo post nella community.} reply {Qualcuno ha reagito alla tua risposta nella community.} other {Qualcuno ha reagito al tuo commento nella community.}}",
     "mentionTitle": "Sei stato menzionato",
     "mentionPostBody": "Qualcuno ti ha menzionato in «{post}».",
-    "mentionCommentBody": "Qualcuno ti ha menzionato in un commento a «{post}»."
+    "mentionCommentBody": "Qualcuno ti ha menzionato in un commento a «{post}».",
+    "directMessageTitle": "Nuovo messaggio",
+    "directMessageBody": "{name} ti ha inviato un messaggio.",
+    "directMessageBodyNoName": "Qualcuno ti ha inviato un messaggio."
   },
   "eventReminder": {
     "subject": "Promemoria: {event}",

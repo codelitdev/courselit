@@ -96,6 +96,7 @@
       "communityReply": "Nueva respuesta en un espacio",
       "communityReplyLiked": "Me gusta en una respuesta",
       "communityMention": "Mención en una publicación o comentario",
+      "communityDirectMessage": "Mensajes directos",
       "communityMembershipGranted": "Acceso a la comunidad concedido",
       "communityMembershipRejected": "Solicitud de acceso a la comunidad rechazada"
     }

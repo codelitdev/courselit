@@ -96,7 +96,10 @@
     "newReactionBody": "{kind, select, post {Someone reacted to your community post.} reply {Someone reacted to your community reply.} other {Someone reacted to your community comment.}}",
     "mentionTitle": "You were mentioned",
     "mentionPostBody": "Someone mentioned you in “{post}”.",
-    "mentionCommentBody": "Someone mentioned you in a comment on “{post}”."
+    "mentionCommentBody": "Someone mentioned you in a comment on “{post}”.",
+    "directMessageTitle": "New message",
+    "directMessageBody": "{name} sent you a message.",
+    "directMessageBodyNoName": "Someone sent you a message."
   },
   "eventReminder": {
     "subject": "Reminder: {event}",
