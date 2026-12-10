@@ -40,13 +40,17 @@
     "deleteComment": "Não foi possível excluir este comentário.",
     "updatePost": "Não foi possível atualizar esta publicação.",
     "updateComment": "Não foi possível atualizar este comentário.",
-    "pinPost": "Não foi possível fixar esta publicação."
+    "pinPost": "Não foi possível fixar esta publicação.",
+    "loadSpaces": "Não foi possível carregar seus espaços."
   },
   "toasts": {
     "membershipRequested": "Seu pedido para entrar na comunidade foi enviado.",
     "membershipProcessing": "Sua participação na comunidade está sendo processada.",
     "postPublished": "Publicação feita.",
-    "reported": "Agradecemos. O conteúdo foi enviado para análise."
+    "reported": "Agradecemos. O conteúdo foi enviado para análise.",
+    "postDeleted": "Publicação excluída.",
+    "postUpdated": "Publicação atualizada.",
+    "postMoved": "Publicação movida para {space}."
   },
   "join": {
     "title": "Participe desta comunidade",
@@ -119,7 +123,8 @@
     "previous": "Anterior",
     "next": "Próxima",
     "loadMorePosts": "Carregar mais publicações",
-    "pageTotal": "de {total}"
+    "pageTotal": "de {total}",
+    "moveToSpace": "Espaço"
   },
   "comments": {
     "replyPlaceholder": "Escreva uma resposta…",

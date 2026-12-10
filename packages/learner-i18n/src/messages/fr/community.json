@@ -40,13 +40,17 @@
     "deleteComment": "Impossible de supprimer ce commentaire.",
     "updatePost": "Impossible de modifier cette publication.",
     "updateComment": "Impossible de modifier ce commentaire.",
-    "pinPost": "Impossible d'épingler cette publication."
+    "pinPost": "Impossible d'épingler cette publication.",
+    "loadSpaces": "Impossible de charger vos espaces."
   },
   "toasts": {
     "membershipRequested": "Votre demande d'adhésion à la communauté a été envoyée.",
     "membershipProcessing": "Votre adhésion à la communauté est en cours de traitement.",
     "postPublished": "Publication en ligne.",
-    "reported": "Merci. Le contenu a été envoyé pour examen."
+    "reported": "Merci. Le contenu a été envoyé pour examen.",
+    "postDeleted": "Publication supprimée.",
+    "postUpdated": "Publication mise à jour.",
+    "postMoved": "Publication déplacée vers {space}."
   },
   "join": {
     "title": "Rejoindre cette communauté",
@@ -119,7 +123,8 @@
     "previous": "Précédent",
     "next": "Suivant",
     "loadMorePosts": "Charger plus de publications",
-    "pageTotal": "sur {total}"
+    "pageTotal": "sur {total}",
+    "moveToSpace": "Espace"
   },
   "comments": {
     "replyPlaceholder": "Écrivez une réponse…",

@@ -40,13 +40,17 @@
     "deleteComment": "Unable to delete this comment.",
     "updatePost": "Unable to update this post.",
     "updateComment": "Unable to update this comment.",
-    "pinPost": "Unable to pin this post."
+    "pinPost": "Unable to pin this post.",
+    "loadSpaces": "Unable to load your spaces."
   },
   "toasts": {
     "membershipRequested": "Your community membership request was submitted.",
     "membershipProcessing": "Your community membership is being processed.",
     "postPublished": "Post published.",
-    "reported": "Thanks. The content was sent for review."
+    "reported": "Thanks. The content was sent for review.",
+    "postDeleted": "Post deleted.",
+    "postUpdated": "Post updated.",
+    "postMoved": "Post moved to {space}."
   },
   "join": {
     "title": "Join this community",
@@ -119,7 +123,8 @@
     "previous": "Previous",
     "next": "Next",
     "loadMorePosts": "Load more posts",
-    "pageTotal": "of {total}"
+    "pageTotal": "of {total}",
+    "moveToSpace": "Space"
   },
   "comments": {
     "replyPlaceholder": "Write a reply…",

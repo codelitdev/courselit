@@ -40,13 +40,17 @@
     "deleteComment": "Der Kommentar konnte nicht gelöscht werden.",
     "updatePost": "Der Beitrag konnte nicht aktualisiert werden.",
     "updateComment": "Der Kommentar konnte nicht aktualisiert werden.",
-    "pinPost": "Der Beitrag konnte nicht angeheftet werden."
+    "pinPost": "Der Beitrag konnte nicht angeheftet werden.",
+    "loadSpaces": "Deine Bereiche konnten nicht geladen werden."
   },
   "toasts": {
     "membershipRequested": "Deine Anfrage zur Mitgliedschaft in der Community wurde gesendet.",
     "membershipProcessing": "Deine Mitgliedschaft in der Community wird bearbeitet.",
     "postPublished": "Beitrag veröffentlicht.",
-    "reported": "Danke. Der Inhalt wurde zur Prüfung gesendet."
+    "reported": "Danke. Der Inhalt wurde zur Prüfung gesendet.",
+    "postDeleted": "Beitrag gelöscht.",
+    "postUpdated": "Beitrag aktualisiert.",
+    "postMoved": "Beitrag nach {space} verschoben."
   },
   "join": {
     "title": "Dieser Community beitreten",
@@ -119,7 +123,8 @@
     "previous": "Zurück",
     "next": "Weiter",
     "loadMorePosts": "Weitere Beiträge laden",
-    "pageTotal": "von {total}"
+    "pageTotal": "von {total}",
+    "moveToSpace": "Bereich"
   },
   "comments": {
     "replyPlaceholder": "Schreib eine Antwort…",

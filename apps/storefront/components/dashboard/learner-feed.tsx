@@ -793,6 +793,20 @@ export function LearnerFeed({
           spaceId={requestedSpaceId}
           postId={selectedEmbeddedPostId}
           embedded
+          onPostRemoved={() => {
+            // Deleted, or moved to another space: drop it from this space's feed.
+            setPosts((current) =>
+              current.filter((post) => post.id !== selectedEmbeddedPostId),
+            );
+            selectEmbeddedPost(null);
+          }}
+          onPostUpdated={(updated) =>
+            setPosts((current) =>
+              current.map((post) =>
+                post.id === updated.id ? { ...post, ...updated } : post,
+              ),
+            )
+          }
         />
       </div>
     );

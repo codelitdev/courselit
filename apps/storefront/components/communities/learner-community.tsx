@@ -59,6 +59,11 @@ import {
   LearnerHeader3,
   LearnerInput,
   LearnerReactionPicker,
+  LearnerSelect,
+  LearnerSelectContent,
+  LearnerSelectItem,
+  LearnerSelectTrigger,
+  LearnerSelectValue,
   LearnerText2,
   LearnerTextarea,
   LearnerCard as PageCard,
@@ -134,6 +139,8 @@ type PostDraft = {
   title: string;
   content: string;
 };
+
+type PostableSpace = { id: string; name: string };
 
 type CommunityMedia = CommunityPost["media"][number];
 type CommunityMediaType = CommunityMedia["type"];
@@ -465,10 +472,16 @@ export function LearnerSpacePost({
   spaceId,
   postId,
   embedded = false,
+  onPostRemoved,
+  onPostUpdated,
 }: {
   spaceId: string;
   postId: string;
   embedded?: boolean;
+  /** The post left this space: its author deleted it or moved it elsewhere. */
+  onPostRemoved?: () => void;
+  /** The post was edited in place, so a feed showing it can update its card. */
+  onPostUpdated?: (post: CommunityPost) => void;
 }) {
   const routePath = `/dashboard/s/${encodeURIComponent(spaceId)}/${encodeURIComponent(postId)}`;
   const { learner, checking } = useLearnerSession(routePath);
@@ -583,6 +596,8 @@ export function LearnerSpacePost({
       spaceName={spaceName ?? undefined}
       routePath={routePath}
       embedded={embedded}
+      onPostRemoved={onPostRemoved}
+      onPostUpdated={onPostUpdated}
     />
   );
 }
@@ -596,6 +611,8 @@ export function LearnerCommunity({
   spaceName,
   routePath,
   embedded = false,
+  onPostRemoved,
+  onPostUpdated,
 }: {
   communityId: string;
   spaceId: string;
@@ -606,6 +623,8 @@ export function LearnerCommunity({
   spaceName?: string;
   routePath?: string;
   embedded?: boolean;
+  onPostRemoved?: () => void;
+  onPostUpdated?: (post: CommunityPost) => void;
 }) {
   const { learner, checking } = useLearnerSession(
     routePath ??
@@ -657,6 +676,10 @@ export function LearnerCommunity({
   const [postEditMedia, setPostEditMedia] = useState<MediaAttachment[]>([]);
   const [postEditGifs, setPostEditGifs] = useState<string[]>([]);
   const [postEditVideos, setPostEditVideos] = useState<string[]>([]);
+  /** Where the post goes on save; the author may move it to a space they can post in. */
+  const [postEditSpaceId, setPostEditSpaceId] = useState("");
+  const [postableSpaces, setPostableSpaces] = useState<PostableSpace[]>([]);
+  const [savingPostEdit, setSavingPostEdit] = useState(false);
   const [commentMedia, setCommentMedia] = useState<
     Record<string, LearnerCommunityMedia[]>
   >({});
@@ -1176,6 +1199,10 @@ export function LearnerCommunity({
         },
       );
       setPosts((current) => current.filter((post) => post.id !== postId));
+      toast.success(t("toasts.postDeleted"));
+      // The post page has nothing left to show; go back to the space's feed.
+      if (onPostRemoved) onPostRemoved();
+      else router.push(spaceFeedPath);
     } catch (caught) {
       setError(
         errorText(caught, t("errors.deletePost")),
@@ -1264,12 +1291,39 @@ export function LearnerCommunity({
     setPostEditGifs(post.gifUrls);
     setPostEditVideos(post.videoUrls);
     setPostEditDraft(draft);
+    setPostEditSpaceId(post.spaceId ?? spaceId);
     setEditingPostId(post.id);
+    void loadPostableSpaces();
+  }
+
+  async function loadPostableSpaces() {
+    try {
+      const body = await requestJson<{
+        items: Array<{ id: string; name: string; canPost?: boolean }>;
+      }>("/api/v1/learner/spaces");
+      const spaces = body.items
+        .filter((space) => space.canPost === true)
+        .map((space) => ({ id: space.id, name: space.name }));
+      // Keep the post's own space selectable even if posting there has closed.
+      const current = body.items.find((space) => space.id === spaceId);
+      if (current && !spaces.some((space) => space.id === spaceId)) {
+        spaces.unshift({ id: current.id, name: current.name });
+      }
+      setPostableSpaces(spaces);
+    } catch (caught) {
+      setError(errorText(caught, t("errors.loadSpaces")));
+    }
   }
 
   async function savePostEdit(postId: string) {
     const draft = postEditDraftRef.current;
     if (!draft.title.trim() || !communityDescriptionHasContent(draft.content)) return;
+    if (savingPostEdit) return;
+    const original = posts.find((post) => post.id === postId);
+    const currentSpaceId = original?.spaceId ?? spaceId;
+    const moveTo =
+      postEditSpaceId && postEditSpaceId !== currentSpaceId ? postEditSpaceId : null;
+    setSavingPostEdit(true);
     try {
       assertCommunityContentFits(draft.content);
       const updated = await requestJson<CommunityPost>(
@@ -1281,9 +1335,24 @@ export function LearnerCommunity({
             mediaIds: postEditMediaIdsRef.current,
             gifUrls: postEditGifs,
             videoUrls: postEditVideos,
+            ...(moveTo ? { spaceId: moveTo } : {}),
           }),
         },
       );
+      if (moveTo && updated.spaceId && updated.spaceId !== spaceId) {
+        const space = postableSpaces.find((item) => item.id === updated.spaceId);
+        toast.success(t("toasts.postMoved", { space: space?.name ?? "" }));
+        setEditingPostId(null);
+        // This space no longer has the post; open it where it now lives.
+        if (onPostRemoved) onPostRemoved();
+        else
+          router.replace(
+            `/dashboard/s/${encodeURIComponent(updated.spaceId)}/${encodeURIComponent(updated.id)}`,
+          );
+        return;
+      }
+      toast.success(t("toasts.postUpdated"));
+      onPostUpdated?.(updated);
       setPosts((current) =>
         current.map((post) => (post.id === updated.id ? updated : post)),
       );
@@ -1302,6 +1371,8 @@ export function LearnerCommunity({
       setError(
         errorText(caught, t("errors.updatePost")),
       );
+    } finally {
+      setSavingPostEdit(false);
     }
   }
 
@@ -1583,9 +1654,10 @@ export function LearnerCommunity({
                             <Button
                               type="button"
                               size="sm"
+                              disabled={savingPostEdit}
                               onClick={() => void savePostEdit(post.id)}
                             >
-                              {tc("save")}
+                              {savingPostEdit ? t("feed.saving") : tc("save")}
                             </Button>
                           ) : null}
                         </div>
@@ -1603,6 +1675,27 @@ export function LearnerCommunity({
                             className="h-9"
                             aria-label={t("feed.editTitle")}
                           />
+                          {postableSpaces.length > 1 ? (
+                            <LearnerSelect
+                              value={postEditSpaceId || undefined}
+                              onValueChange={setPostEditSpaceId}
+                              aria-label={t("feed.moveToSpace")}
+                            >
+                              <LearnerSelectTrigger
+                                className="h-9 w-56"
+                                aria-label={t("feed.moveToSpace")}
+                              >
+                                <LearnerSelectValue placeholder={t("feed.moveToSpace")} />
+                              </LearnerSelectTrigger>
+                              <LearnerSelectContent>
+                                {postableSpaces.map((space) => (
+                                  <LearnerSelectItem key={space.id} value={space.id}>
+                                    {space.name}
+                                  </LearnerSelectItem>
+                                ))}
+                              </LearnerSelectContent>
+                            </LearnerSelect>
+                          ) : null}
                           <LearnerRichTextEditor
                             key={`${post.id}-${editingPostId}`}
                             initialContent={communityEditorContent(
