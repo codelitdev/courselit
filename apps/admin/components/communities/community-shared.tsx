@@ -57,11 +57,23 @@ export type Membership = {
   learnerId: string | null;
   adminUserId: string | null;
   member: CommunityActor | null;
-  status: "active" | "payment_failed" | "expired" | "pending" | "rejected" | "paused";
+  status:
+    | "active"
+    | "payment_failed"
+    | "expired"
+    | "pending"
+    | "rejected"
+    | "paused"
+    | "banned";
   role: "member" | "moderator" | "owner";
   joiningReason: string;
   rejectionReason: string | null;
   paymentPlanId: string | null;
+  /** A banned membership's end: null for a ban, set for a suspension. */
+  bannedUntil?: string | null;
+  /** Muted: reads the community but can't post, comment or react. */
+  muted?: boolean;
+  mutedUntil?: string | null;
   subscriptionId?: string | null;
   subscriptionMethod?: string | null;
   /** A join request that has already paid; rejecting it refunds the payment. */

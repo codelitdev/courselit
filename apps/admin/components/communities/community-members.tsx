@@ -49,9 +49,14 @@ import {
   StatusBadge,
   type StorefrontPlan,
 } from "./community-shared";
+import { mutedLabel, restrictionLabel } from "@/lib/community-moderation";
+import { MemberModerationMenu } from "./community-member-moderation";
 import { MemberProfileSummary } from "./community-member-profile";
 
-type MemberFilter = "all" | "pending" | "active" | "rejected";
+type MemberFilter = "all" | "pending" | "active" | "rejected" | "banned";
+
+const shortDate = (iso: string) =>
+  new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(iso));
 
 function SubscriptionDetails({
   subscriptionId,
@@ -85,7 +90,23 @@ function SubscriptionDetails({
   );
 }
 
-function MemberStatus({ status }: { status: Membership["status"] }) {
+/** The membership's status, or its ban or suspension, and whether it's muted. */
+function MemberStatus({ member }: { member: Membership }) {
+  const restricted = restrictionLabel(member, shortDate);
+  const muted = mutedLabel(member, shortDate);
+  return (
+    <div className="flex flex-col items-start gap-1">
+      {restricted ? (
+        <StatusBadge tone="danger">{restricted}</StatusBadge>
+      ) : (
+        <MembershipStatusBadge status={member.status} />
+      )}
+      {muted ? <StatusBadge tone="warning">{muted}</StatusBadge> : null}
+    </div>
+  );
+}
+
+function MembershipStatusBadge({ status }: { status: Membership["status"] }) {
   switch (status) {
     case "active":
       return <StatusBadge tone="success">Active</StatusBadge>;
@@ -387,6 +408,7 @@ export function CommunityMembers({
             { value: "pending", label: "Waiting", count: pendingCount },
             { value: "active", label: "Active" },
             { value: "rejected", label: "Rejected" },
+            { value: "banned", label: "Banned" },
           ]}
         />
         <div className="flex flex-wrap items-center gap-2">
@@ -491,7 +513,9 @@ export function CommunityMembers({
               ? "Nobody is waiting to join."
               : filter === "rejected"
                 ? "No rejected members."
-                : "No members yet. Share your sales page to invite learners."}
+                : filter === "banned"
+                  ? "Nobody is banned or suspended."
+                  : "No members yet. Share your sales page to invite learners."}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border bg-card">
@@ -620,7 +644,7 @@ export function CommunityMembers({
                       ) : null}
                     </td>
                     <td className="px-4 py-3">
-                      <MemberStatus status={member.status} />
+                      <MemberStatus member={member} />
                     </td>
                     <td className="px-4 py-3">
                       {member.role === "owner" ? (
@@ -666,8 +690,56 @@ export function CommunityMembers({
                       )}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {member.role === "owner" ? null : member.status === "pending" ? (
-                        <div className="flex justify-end gap-1">
+                      <div className="flex items-start justify-end gap-1">
+                        {member.role === "owner" ? null : member.status === "pending" ? (
+                          <div className="flex justify-end gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => {
+                                setReason("");
+                                setToReject({ member, removing: false });
+                              }}
+                            >
+                              Reject
+                            </Button>
+                            {canApproveRequest(member) ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() =>
+                                  void updateMember(
+                                    member,
+                                    { status: "active", rejectionReason: null },
+                                    `${name} is in.`,
+                                  )
+                                }
+                              >
+                                <Check /> Approve
+                              </Button>
+                            ) : null}
+                          </div>
+                        ) : member.status === "rejected" ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() =>
+                              void updateMember(
+                                member,
+                                { status: "active", rejectionReason: null },
+                                `${name} is back in.`,
+                              )
+                            }
+                          >
+                            Let back in
+                          </Button>
+                        ) : member.status === "active" ? (
                           <Button
                             type="button"
                             variant="ghost"
@@ -675,59 +747,31 @@ export function CommunityMembers({
                             disabled={busy}
                             onClick={() => {
                               setReason("");
-                              setToReject({ member, removing: false });
+                              setToReject({ member, removing: true });
                             }}
                           >
-                            Reject
+                            Remove
                           </Button>
-                          {canApproveRequest(member) ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              disabled={busy}
-                              onClick={() =>
-                                void updateMember(
-                                  member,
-                                  { status: "active", rejectionReason: null },
-                                  `${name} is in.`,
-                                )
-                              }
-                            >
-                              <Check /> Approve
-                            </Button>
-                          ) : null}
-                        </div>
-                      ) : member.status === "rejected" ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() =>
-                            void updateMember(
-                              member,
-                              { status: "active", rejectionReason: null },
-                              `${name} is back in.`,
-                            )
-                          }
-                        >
-                          Let back in
-                        </Button>
-                      ) : member.status === "active" ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => {
-                            setReason("");
-                            setToReject({ member, removing: true });
-                          }}
-                        >
-                          Remove
-                        </Button>
-                      ) : null}
+                        ) : null}
+                        {member.role === "owner" ? null : (
+                          <MemberModerationMenu
+                            member={member}
+                            name={name}
+                            request={request}
+                            setNotice={setNotice}
+                            setError={setError}
+                            onChanged={(updated) =>
+                              setMembers((items) =>
+                                items
+                                  .map((item) =>
+                                    item.id === updated.id ? { ...item, ...updated } : item,
+                                  )
+                                  .filter((item) => filter === "all" || item.status === filter),
+                              )
+                            }
+                          />
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
