@@ -115,6 +115,7 @@
     "member": "Community member",
     "pinned": "Pinned",
     "commentsLocked": "Comments are turned off",
+    "commentsLockedForMembers": "Comments are turned off for members. As a moderator, you can still comment.",
     "editTitle": "Edit post title",
     "editPlaceholder": "Share something with the community…",
     "addYoutubeVideo": "Add YouTube video",

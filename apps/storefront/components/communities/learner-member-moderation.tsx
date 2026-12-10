@@ -259,3 +259,16 @@ export function CommentsLockedNotice() {
     </LearnerCard>
   );
 }
+
+/**
+ * Shown above the comment composer on a locked post to whoever may still
+ * write there (a moderator or a team member who moderates).
+ */
+export function CommentsLockedModeratorNote() {
+  const t = useTranslations("community.feed");
+  return (
+    <LearnerText2 className="text-muted-foreground" role="status">
+      {t("commentsLockedForMembers")}
+    </LearnerText2>
+  );
+}

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   commentComposerState,
   communityRestriction,
+  composerAcceptsComments,
   learnerModerationBody,
   moderationDaysField,
   parseModerationDays,
@@ -144,5 +145,28 @@ describe("commentComposerState", () => {
     expect(commentComposerState({ muted: false, commentsLocked: true })).toBe("locked");
     expect(commentComposerState({ muted: false, commentsLocked: false })).toBe("open");
     expect(commentComposerState({ muted: false, commentsLocked: undefined })).toBe("open");
+  });
+
+  test("whoever may lock a post still gets the composer on it, with a note", () => {
+    expect(
+      commentComposerState({ muted: false, commentsLocked: true, canModerate: true }),
+    ).toBe("lockedModerator");
+    expect(
+      commentComposerState({ muted: false, commentsLocked: true, canModerate: false }),
+    ).toBe("locked");
+    expect(
+      commentComposerState({ muted: false, commentsLocked: false, canModerate: true }),
+    ).toBe("open");
+    // A mute wins over moderation rights.
+    expect(
+      commentComposerState({ muted: true, commentsLocked: true, canModerate: true }),
+    ).toBe("muted");
+  });
+
+  test("only the open and moderator states take comments and replies", () => {
+    expect(composerAcceptsComments("open")).toBe(true);
+    expect(composerAcceptsComments("lockedModerator")).toBe(true);
+    expect(composerAcceptsComments("locked")).toBe(false);
+    expect(composerAcceptsComments("muted")).toBe(false);
   });
 });

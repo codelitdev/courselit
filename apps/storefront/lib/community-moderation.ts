@@ -134,13 +134,24 @@ export function communityRestriction(
 /**
  * What sits under a post's comments: the restriction notice for a muted
  * learner, a "comments are turned off" notice when a moderator locked the
- * post, or the composer. Replies follow the same rule.
+ * post, or the composer. Whoever may turn comments off (a community moderator
+ * or a team member who moderates) still gets the composer on a locked post,
+ * with a note that members can't comment ("lockedModerator"). Replies follow
+ * the same rule.
  */
+export type CommentComposerState = "muted" | "locked" | "lockedModerator" | "open";
+
 export function commentComposerState(input: {
   muted: boolean;
   commentsLocked: boolean | null | undefined;
-}): "muted" | "locked" | "open" {
+  canModerate?: boolean | null;
+}): CommentComposerState {
   if (input.muted) return "muted";
-  if (input.commentsLocked) return "locked";
+  if (input.commentsLocked) return input.canModerate ? "lockedModerator" : "locked";
   return "open";
+}
+
+/** Whether the viewer may write a comment or reply in this state. */
+export function composerAcceptsComments(state: CommentComposerState): boolean {
+  return state === "open" || state === "lockedModerator";
 }

@@ -115,6 +115,7 @@
     "member": "Membro da comunidade",
     "pinned": "Fixada",
     "commentsLocked": "Os comentários estão desativados",
+    "commentsLockedForMembers": "Os comentários estão desativados para os membros. Como moderador, você ainda pode comentar.",
     "editTitle": "Editar título da publicação",
     "editPlaceholder": "Compartilhe algo com a comunidade…",
     "addYoutubeVideo": "Adicionar vídeo do YouTube",

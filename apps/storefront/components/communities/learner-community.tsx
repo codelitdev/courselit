@@ -100,8 +100,13 @@ import {
   communityContentForReaders,
   type MentionedMember,
 } from "@/lib/community-mentions";
-import { commentComposerState, communityRestriction } from "@/lib/community-moderation";
 import {
+  commentComposerState,
+  communityRestriction,
+  composerAcceptsComments,
+} from "@/lib/community-moderation";
+import {
+  CommentsLockedModeratorNote,
   CommentsLockedNotice,
   CommunityRestrictionNotice,
   LearnerModerateMemberDialog,
@@ -816,9 +821,14 @@ export function LearnerCommunity({
   const restriction = communityRestriction(community?.membership);
   // A muted member reads along: no comments, replies or reactions.
   const muted = restriction?.kind === "muted";
-  // A post with comments turned off keeps its comments but takes no new ones.
+  // A post with comments turned off keeps its comments but takes no new ones
+  // from members; whoever may turn them off can still write there.
   const composerFor = (post: CommunityPost) =>
-    commentComposerState({ muted, commentsLocked: post.commentsLocked });
+    commentComposerState({
+      muted,
+      commentsLocked: post.commentsLocked,
+      canModerate: Boolean(canModerate),
+    });
   /** The author a moderator may act on: another learner with a profile. */
   function moderationTargetFor(content: {
     authorId: string | null;
@@ -2057,7 +2067,7 @@ export function LearnerCommunity({
                                           void toggleCommentReaction(comment, emoji)
                                         }
                                         onReply={
-                                          composerFor(post) === "open"
+                                          composerAcceptsComments(composerFor(post))
                                             ? () => toggleReplyTarget(post.id, comment.id)
                                             : undefined
                                         }
@@ -2067,7 +2077,8 @@ export function LearnerCommunity({
                                   </div>
                                 </div>
                               </div>
-                              {replyToCommentId === comment.id && composerFor(post) === "open"
+                              {replyToCommentId === comment.id &&
+                              composerAcceptsComments(composerFor(post))
                                 ? commentComposer(post.id, comment.id)
                                 : null}
                             </div>
@@ -2095,7 +2106,12 @@ export function LearnerCommunity({
                           ) : composerFor(post) === "locked" ? (
                             <CommentsLockedNotice />
                           ) : !replyToCommentId ? (
-                            commentComposer(post.id, null)
+                            <>
+                              {composerFor(post) === "lockedModerator" ? (
+                                <CommentsLockedModeratorNote />
+                              ) : null}
+                              {commentComposer(post.id, null)}
+                            </>
                           ) : null}
                         </div>
                       ) : null}
