@@ -357,7 +357,10 @@ describe.serial("community welcome flow", () => {
     for (const [index, id] of ids.entries()) {
       await t.runtime.db
         .update(schema.communityPosts)
-        .set({ createdAt: new Date(Date.UTC(2026, 2, 1 + index)) })
+        .set({
+          createdAt: new Date(Date.UTC(2026, 2, 1 + index)),
+          lastActivityAt: new Date(Date.UTC(2026, 2, 1 + index)),
+        })
         .where(eq(schema.communityPosts.publicId, id));
     }
     await t.runtime.db
@@ -388,7 +391,7 @@ describe.serial("community welcome flow", () => {
     } while (cursor);
     expect(seen).toEqual([ids[0]!, ids[2]!, ids[1]!]);
 
-    // Home, across spaces, stays newest first.
+    // Home, across spaces, keeps pinned posts on top too.
     const home = await dispatch(t.runtime, {
       method: "GET",
       path: "/v1/learner/feed",
@@ -396,6 +399,6 @@ describe.serial("community welcome flow", () => {
     });
     expect(
       (home.body as { items: Array<{ id: string }> }).items.map((item) => item.id),
-    ).toEqual([ids[2]!, ids[1]!, ids[0]!]);
+    ).toEqual([ids[0]!, ids[2]!, ids[1]!]);
   });
 });
