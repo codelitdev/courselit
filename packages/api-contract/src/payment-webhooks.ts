@@ -23,6 +23,9 @@ export const PAYMENT_WEBHOOK_EVENTS = {
     "refund.processed",
     "payment.dispute.created",
     "subscription.charged",
+    // Starts a free trial: the learner authorised a payment method for a
+    // subscription whose first charge is in the future.
+    "subscription.authenticated",
     "subscription.cancelled",
     "subscription.halted",
     "subscription.completed",

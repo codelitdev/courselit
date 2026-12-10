@@ -25270,6 +25270,12 @@
                         },
                         "customerName": {
                           "type": "string"
+                        },
+                        "notes": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -25691,6 +25697,12 @@
                         },
                         "customerName": {
                           "type": "string"
+                        },
+                        "notes": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -73600,6 +73612,12 @@
                         },
                         "customerName": {
                           "type": "string"
+                        },
+                        "notes": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -73720,6 +73738,12 @@
                         },
                         "customerName": {
                           "type": "string"
+                        },
+                        "notes": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -74170,6 +74194,12 @@
                             },
                             "customerName": {
                               "type": "string"
+                            },
+                            "notes": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string"
+                              }
                             }
                           },
                           "required": [
@@ -74283,6 +74313,12 @@
                             },
                             "customerName": {
                               "type": "string"
+                            },
+                            "notes": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string"
+                              }
                             }
                           },
                           "required": [
@@ -74407,6 +74443,12 @@
                             },
                             "customerName": {
                               "type": "string"
+                            },
+                            "notes": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string"
+                              }
                             }
                           },
                           "required": [
@@ -74520,6 +74562,12 @@
                             },
                             "customerName": {
                               "type": "string"
+                            },
+                            "notes": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string"
+                              }
                             }
                           },
                           "required": [
@@ -74943,6 +74991,12 @@
                         },
                         "customerName": {
                           "type": "string"
+                        },
+                        "notes": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [

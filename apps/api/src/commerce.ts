@@ -2463,6 +2463,13 @@ export async function receivePaymentWebhook(
   try {
     if (provider.completeWebhookEvent) event = await provider.completeWebhookEvent(event);
     const scope: PaymentWebhookScope = { schoolId, provider: providerName };
+    // No plan offers a free trial yet, so no trial can start. Until commerce
+    // tracks trials, the event must not reach the subscription handlers,
+    // which would treat it as an active, paid subscription.
+    if (event.eventType === "subscription.trial_started") {
+      await db.update(schema.storefrontWebhookEvents).set({ status: "ignored", processedAt: clock.now() }).where(eq(schema.storefrontWebhookEvents.providerEventId, event.eventId));
+      return { ok: true, duplicate: false, status: "ignored" };
+    }
     const communityStatus = await processCommunityPaymentEvent(
       db,
       scope,

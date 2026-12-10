@@ -13,6 +13,7 @@ import {
 } from "./order-bump.js";
 export * from "./page-blocks.js";
 export * from "./payment-webhooks.js";
+export * from "./payment-trials.js";
 export * from "./safe-redirect.js";
 export * from "./school-branding.js";
 export * from "./school-name.js";
@@ -748,6 +749,8 @@ export const communityCheckoutSchema = z.object({
       subscriptionId: z.string().optional(),
       customerEmail: z.string().optional(),
       customerName: z.string().optional(),
+      /** Notes Razorpay's in-page checkout attaches to the payment. */
+      notes: z.record(z.string()).optional(),
     })
     .nullable(),
   createdAt: z.string(),
@@ -781,6 +784,8 @@ export const storefrontCheckoutSchema = z.object({
       subscriptionId: z.string().optional(),
       customerEmail: z.string().optional(),
       customerName: z.string().optional(),
+      /** Notes Razorpay's in-page checkout attaches to the payment. */
+      notes: z.record(z.string()).optional(),
     })
     .nullable(),
   createdAt: z.string(),

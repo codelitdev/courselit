@@ -1005,6 +1005,7 @@ export function LearnerCommunity({
           subscriptionId?: string;
           customerEmail?: string;
           customerName?: string;
+          notes?: Record<string, string>;
         } | null;
         status: string;
       }>(`/api/v1/learner/communities/${encodeURIComponent(community.id)}/checkout`, {
@@ -1026,6 +1027,7 @@ export function LearnerCommunity({
             subscriptionId: checkout.checkoutData.subscriptionId,
             customerEmail: checkout.checkoutData.customerEmail,
             customerName: checkout.checkoutData.customerName,
+            notes: checkout.checkoutData.notes,
           },
           name: community.name,
           description: plan.name,
