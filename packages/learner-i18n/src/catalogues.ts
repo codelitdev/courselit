@@ -13,6 +13,7 @@ import en_dashboard from "./messages/en/dashboard.json" with { type: "json" };
 import en_editor from "./messages/en/editor.json" with { type: "json" };
 import en_emails from "./messages/en/emails.json" with { type: "json" };
 import en_errors from "./messages/en/errors.json" with { type: "json" };
+import en_events from "./messages/en/events.json" with { type: "json" };
 import en_layout from "./messages/en/layout.json" with { type: "json" };
 import es_account from "./messages/es/account.json" with { type: "json" };
 import es_auth from "./messages/es/auth.json" with { type: "json" };
@@ -27,6 +28,7 @@ import es_dashboard from "./messages/es/dashboard.json" with { type: "json" };
 import es_editor from "./messages/es/editor.json" with { type: "json" };
 import es_emails from "./messages/es/emails.json" with { type: "json" };
 import es_errors from "./messages/es/errors.json" with { type: "json" };
+import es_events from "./messages/es/events.json" with { type: "json" };
 import es_layout from "./messages/es/layout.json" with { type: "json" };
 import fr_account from "./messages/fr/account.json" with { type: "json" };
 import fr_auth from "./messages/fr/auth.json" with { type: "json" };
@@ -41,6 +43,7 @@ import fr_dashboard from "./messages/fr/dashboard.json" with { type: "json" };
 import fr_editor from "./messages/fr/editor.json" with { type: "json" };
 import fr_emails from "./messages/fr/emails.json" with { type: "json" };
 import fr_errors from "./messages/fr/errors.json" with { type: "json" };
+import fr_events from "./messages/fr/events.json" with { type: "json" };
 import fr_layout from "./messages/fr/layout.json" with { type: "json" };
 import de_account from "./messages/de/account.json" with { type: "json" };
 import de_auth from "./messages/de/auth.json" with { type: "json" };
@@ -55,14 +58,13 @@ import de_dashboard from "./messages/de/dashboard.json" with { type: "json" };
 import de_editor from "./messages/de/editor.json" with { type: "json" };
 import de_emails from "./messages/de/emails.json" with { type: "json" };
 import de_errors from "./messages/de/errors.json" with { type: "json" };
+import de_events from "./messages/de/events.json" with { type: "json" };
 import de_layout from "./messages/de/layout.json" with { type: "json" };
 import ptBR_account from "./messages/pt-BR/account.json" with { type: "json" };
 import ptBR_auth from "./messages/pt-BR/auth.json" with { type: "json" };
 import ptBR_blocks from "./messages/pt-BR/blocks.json" with { type: "json" };
 import ptBR_catalog from "./messages/pt-BR/catalog.json" with { type: "json" };
-import ptBR_certificates from "./messages/pt-BR/certificates.json" with {
-  type: "json",
-};
+import ptBR_certificates from "./messages/pt-BR/certificates.json" with { type: "json" };
 import ptBR_checkout from "./messages/pt-BR/checkout.json" with { type: "json" };
 import ptBR_common from "./messages/pt-BR/common.json" with { type: "json" };
 import ptBR_community from "./messages/pt-BR/community.json" with { type: "json" };
@@ -71,6 +73,7 @@ import ptBR_dashboard from "./messages/pt-BR/dashboard.json" with { type: "json"
 import ptBR_editor from "./messages/pt-BR/editor.json" with { type: "json" };
 import ptBR_emails from "./messages/pt-BR/emails.json" with { type: "json" };
 import ptBR_errors from "./messages/pt-BR/errors.json" with { type: "json" };
+import ptBR_events from "./messages/pt-BR/events.json" with { type: "json" };
 import ptBR_layout from "./messages/pt-BR/layout.json" with { type: "json" };
 import it_account from "./messages/it/account.json" with { type: "json" };
 import it_auth from "./messages/it/auth.json" with { type: "json" };
@@ -85,24 +88,10 @@ import it_dashboard from "./messages/it/dashboard.json" with { type: "json" };
 import it_editor from "./messages/it/editor.json" with { type: "json" };
 import it_emails from "./messages/it/emails.json" with { type: "json" };
 import it_errors from "./messages/it/errors.json" with { type: "json" };
+import it_events from "./messages/it/events.json" with { type: "json" };
 import it_layout from "./messages/it/layout.json" with { type: "json" };
 
-export const NAMESPACES = [
-  "account",
-  "auth",
-  "blocks",
-  "catalog",
-  "certificates",
-  "checkout",
-  "common",
-  "community",
-  "course",
-  "dashboard",
-  "editor",
-  "emails",
-  "errors",
-  "layout",
-] as const;
+export const NAMESPACES = ["account", "auth", "blocks", "catalog", "certificates", "checkout", "common", "community", "course", "dashboard", "editor", "emails", "errors", "events", "layout"] as const;
 
 export const CATALOGUES = {
   en: {
@@ -119,6 +108,7 @@ export const CATALOGUES = {
     editor: en_editor,
     emails: en_emails,
     errors: en_errors,
+    events: en_events,
     layout: en_layout,
   },
   es: {
@@ -135,6 +125,7 @@ export const CATALOGUES = {
     editor: es_editor,
     emails: es_emails,
     errors: es_errors,
+    events: es_events,
     layout: es_layout,
   },
   fr: {
@@ -151,6 +142,7 @@ export const CATALOGUES = {
     editor: fr_editor,
     emails: fr_emails,
     errors: fr_errors,
+    events: fr_events,
     layout: fr_layout,
   },
   de: {
@@ -167,6 +159,7 @@ export const CATALOGUES = {
     editor: de_editor,
     emails: de_emails,
     errors: de_errors,
+    events: de_events,
     layout: de_layout,
   },
   "pt-BR": {
@@ -183,6 +176,7 @@ export const CATALOGUES = {
     editor: ptBR_editor,
     emails: ptBR_emails,
     errors: ptBR_errors,
+    events: ptBR_events,
     layout: ptBR_layout,
   },
   it: {
@@ -199,6 +193,7 @@ export const CATALOGUES = {
     editor: it_editor,
     emails: it_emails,
     errors: it_errors,
+    events: it_events,
     layout: it_layout,
   },
 };

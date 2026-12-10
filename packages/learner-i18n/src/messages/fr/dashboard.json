@@ -2,7 +2,8 @@
   "layout": {
     "feed": "Fil d’actualité",
     "products": "Produits",
-    "loading": "Chargement de votre contenu…"
+    "loading": "Chargement de votre contenu…",
+    "events": "Événements"
   },
   "header": {
     "logIn": "Se connecter",

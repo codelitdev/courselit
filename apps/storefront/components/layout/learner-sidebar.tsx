@@ -2,6 +2,7 @@
 
 import {
   Bell,
+  CalendarDays,
   ChevronsUpDown,
   Home,
   LogOut,
@@ -87,6 +88,7 @@ export function LearnerSidebar({
     ...(directory?.profile?.directoryEnabled
       ? [{ href: "/dashboard/members", label: t("navMembers"), icon: Users }]
       : []),
+    { href: "/dashboard/events", label: t("navEvents"), icon: CalendarDays },
   ];
   const [spaces, setSpaces] = useState<LearnerSpace[]>([]);
   const { title: schoolTitle, subtitle: schoolSubtitle } = useSchoolBrand();

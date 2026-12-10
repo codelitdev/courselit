@@ -16,13 +16,15 @@ export function LearnerDashboardLayout({ children }: { children: React.ReactNode
       pathname.startsWith("/dashboard/s/") ||
       pathname.startsWith("/dashboard/products") ||
       pathname === "/dashboard/members" ||
-      pathname.startsWith("/dashboard/members/"));
+      pathname.startsWith("/dashboard/members/") ||
+      pathname.startsWith("/dashboard/events"));
   if (!isDashboardContent) return <>{children}</>;
 
   return (
     <LearnerDashboardContent
       isProducts={pathname.startsWith("/dashboard/products")}
       isMembers={pathname.startsWith("/dashboard/members")}
+      isEvents={pathname.startsWith("/dashboard/events")}
       isHome={pathname === "/dashboard"}
       nextPath={pathname}
     >
@@ -34,6 +36,7 @@ export function LearnerDashboardLayout({ children }: { children: React.ReactNode
 function LearnerDashboardContent({
   isProducts,
   isMembers,
+  isEvents,
   isHome,
   nextPath,
   children,
@@ -41,6 +44,7 @@ function LearnerDashboardContent({
   isProducts: boolean;
   /** The community's member directory, or a member's profile in it. */
   isMembers: boolean;
+  isEvents: boolean;
   /** Home is the feed, or the learner's products when they have no community. */
   isHome: boolean;
   nextPath: string;
@@ -59,6 +63,8 @@ function LearnerDashboardContent({
           ? t("layout.products")
           : isMembers
             ? tLayout("navMembers")
+          : isEvents
+            ? t("layout.events")
             : isHome
             ? tLayout("navHome")
             : t("layout.feed")

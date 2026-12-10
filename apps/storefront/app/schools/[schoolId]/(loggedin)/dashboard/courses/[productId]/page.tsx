@@ -15,6 +15,7 @@ import { usePriceText } from "@/components/use-price-text";
 import { useLearnerSessionState } from "@/components/auth/learner-session";
 import { CourseSpaceDiscussion } from "@/components/course-space-discussion";
 import { DownloadProductAction } from "@/components/download-product-action";
+import { UpcomingEvents } from "@/components/events/upcoming-events";
 import type { CourseViewerProduct } from "@/components/layout/course-viewer-sidebar";
 import { LearnerShell } from "@/components/layout/learner-shell";
 import {
@@ -322,6 +323,9 @@ export default function CoursePage() {
           <LearnerText2 role="alert" className="text-destructive">
             {error}
           </LearnerText2>
+        ) : null}
+        {!previewToken && me && product?.enrolled ? (
+          <UpcomingEvents productId={productId} />
         ) : null}
         <PageCard>
           <PageCardContent className="grid gap-5">

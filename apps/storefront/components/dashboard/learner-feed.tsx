@@ -42,6 +42,7 @@ import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 import { LearnerSpacePost } from "@/components/communities/learner-community";
 import { LearnerAuthorName } from "@/components/communities/learner-author-name";
 import { LearnerProducts } from "@/components/dashboard/learner-products";
+import { UpcomingEvents } from "@/components/events/upcoming-events";
 import { learnerHomeView } from "@/lib/learner-home";
 
 const FEED_PAGE_SIZE = 20;
@@ -804,6 +805,7 @@ export function LearnerFeed({
         <FeedComposer onOpen={() => setComposeOpen(true)} />
       ) : null}
       <FeedAnnouncement banner={banner} />
+      {requestedSpaceId ? null : <UpcomingEvents audience="community" />}
 
       {error ? (
         <LearnerText2 className="text-destructive" role="alert">

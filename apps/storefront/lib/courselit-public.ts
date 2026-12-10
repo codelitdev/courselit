@@ -6,6 +6,7 @@ import type {
 } from "@courselit/api-contract";
 import type { WidgetInstance } from "@frontlit/page-builder/models";
 import type { TextEditorContent } from "@frontlit/text-editor";
+import type { LearnerEvent } from "./events";
 
 const API_URL = (process.env.API_URL ?? "http://127.0.0.1:4000").replace(/\/$/, "");
 
@@ -317,4 +318,28 @@ export async function listPublicHomeOffers(
     ...(products?.items ?? []).map(toOffer("course")),
     ...(communities?.items ?? []).map(toOffer("community")),
   ].filter((offer) => offer.title);
+}
+
+/** The school's public events: upcoming soonest first, or past latest first. */
+export async function listPublicEvents(
+  schoolId: string,
+  when: "upcoming" | "past",
+): Promise<LearnerEvent[]> {
+  const query = new URLSearchParams({ when, limit: "50" });
+  const result = await getFromApi<{ items: LearnerEvent[] }>(
+    schoolId,
+    `/events?${query.toString()}`,
+  );
+  return result?.items ?? [];
+}
+
+/** One public event. Not cached: its join link comes and goes with the time. */
+export function getPublicEvent(
+  schoolId: string,
+  eventId: string,
+): Promise<LearnerEvent | null> {
+  if (!eventId) return Promise.resolve(null);
+  return getFromApi<LearnerEvent>(schoolId, `/events/${encodeURIComponent(eventId)}`, {
+    noStore: true,
+  });
 }

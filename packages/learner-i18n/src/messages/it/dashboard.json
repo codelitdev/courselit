@@ -2,7 +2,8 @@
   "layout": {
     "feed": "Feed",
     "products": "Prodotti",
-    "loading": "Caricamento dei tuoi contenuti…"
+    "loading": "Caricamento dei tuoi contenuti…",
+    "events": "Eventi"
   },
   "header": {
     "logIn": "Accedi",
