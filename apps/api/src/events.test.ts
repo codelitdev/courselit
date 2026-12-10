@@ -46,8 +46,12 @@ async function setup() {
     cookie: world.owner.sessionCookie,
     "x-school-id": world.schoolA.publicId,
   };
-  const admin = (method: string, path: string, body?: unknown, extra = headers) =>
-    dispatch(runtime, { method, path, headers: extra, body });
+  const admin = (
+    method: string,
+    path: string,
+    body?: unknown,
+    extra: Record<string, string> = headers,
+  ) => dispatch(runtime, { method, path, headers: extra, body });
 
   const product = await admin("POST", "/v1/products", {
     kind: "course",
