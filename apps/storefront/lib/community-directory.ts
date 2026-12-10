@@ -1,9 +1,5 @@
-import {
-  type CommunityProfileField,
-  isProfileLinkUrl,
-  PROFILE_LINKS_MAX,
-  type ProfileLink,
-} from "@courselit/api-contract";
+import type { CommunityProfileField, ProfileLink } from "@courselit/api-contract";
+import { isProfileLinkUrl, PROFILE_LINKS_MAX } from "@courselit/api-contract/member-profile";
 
 /** A profile link as the learner types it, before it is checked. */
 export type ProfileLinkDraft = { label: string; url: string };

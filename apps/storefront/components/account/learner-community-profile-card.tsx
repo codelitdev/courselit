@@ -1,6 +1,6 @@
 "use client";
 
-import { COMMUNITY_PROFILE_FIELD_VALUE_MAX } from "@courselit/api-contract";
+import { COMMUNITY_PROFILE_FIELD_VALUE_MAX } from "@courselit/api-contract/member-profile";
 import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import {

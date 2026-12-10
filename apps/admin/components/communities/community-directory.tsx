@@ -3,7 +3,7 @@
 import {
   COMMUNITY_PROFILE_FIELDS_MAX,
   COMMUNITY_PROFILE_FIELD_OPTIONS_MAX,
-} from "@courselit/api-contract";
+} from "@courselit/api-contract/member-profile";
 import { ChevronDown, ChevronUp, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";

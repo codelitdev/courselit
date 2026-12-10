@@ -1,11 +1,11 @@
 "use client";
 
 import { useLearnerErrorMessage } from "@/lib/learner-errors";
+import type { ProfileLink } from "@courselit/api-contract";
 import {
   PROFILE_HEADLINE_MAX,
   PROFILE_LOCATION_MAX,
-  type ProfileLink,
-} from "@courselit/api-contract";
+} from "@courselit/api-contract/member-profile";
 import {
   LEARNER_AVATAR_MAX_BYTES,
   LEARNER_AVATAR_MIME_TYPES,

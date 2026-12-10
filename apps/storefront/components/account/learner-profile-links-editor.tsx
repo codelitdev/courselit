@@ -1,6 +1,6 @@
 "use client";
 
-import { PROFILE_LINKS_MAX } from "@courselit/api-contract";
+import { PROFILE_LINKS_MAX } from "@courselit/api-contract/member-profile";
 import { Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import {

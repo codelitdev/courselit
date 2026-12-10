@@ -21,6 +21,16 @@ export * from "./space-icons.js";
 export * from "./team-permissions.js";
 export * from "./youtube.js";
 export * from "./community-content.js";
+export * from "./member-profile.js";
+import {
+  COMMUNITY_PROFILE_FIELD_OPTIONS_MAX,
+  COMMUNITY_PROFILE_FIELD_VALUE_MAX,
+  COMMUNITY_PROFILE_FIELDS_MAX,
+  isProfileLinkUrl,
+  PROFILE_HEADLINE_MAX,
+  PROFILE_LINKS_MAX,
+  PROFILE_LOCATION_MAX,
+} from "./member-profile.js";
 import {
   EVENT_AUDIENCES,
   EVENT_DESCRIPTION_MAX_LENGTH,
@@ -2011,26 +2021,6 @@ export const processScormPackageBodySchema = z.object({
   mediaId: z.string().min(1),
 });
 export { evaluateQuizBodySchema, quizEvaluationSchema };
-
-/** The most links a learner's profile holds. */
-export const PROFILE_LINKS_MAX = 5;
-/** The most profile fields a community defines. */
-export const COMMUNITY_PROFILE_FIELDS_MAX = 10;
-/** The most options a single-select profile field offers. */
-export const COMMUNITY_PROFILE_FIELD_OPTIONS_MAX = 20;
-export const PROFILE_HEADLINE_MAX = 120;
-export const PROFILE_LOCATION_MAX = 120;
-export const COMMUNITY_PROFILE_FIELD_VALUE_MAX = 200;
-
-/** Whether a profile link is an absolute http(s) URL. */
-export function isProfileLinkUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return (url.protocol === "https:" || url.protocol === "http:") && Boolean(url.host);
-  } catch {
-    return false;
-  }
-}
 
 /** A link on a learner's profile: a label and an http(s) URL. */
 export const profileLinkSchema = z.object({

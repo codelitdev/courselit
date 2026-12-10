@@ -4,12 +4,11 @@
  * mirrors `updateCommunityDirectorySettingsBodySchema` so mistakes show next to
  * the field instead of as a failed save.
  */
+import type { CommunityProfileField, ProfileLink } from "@courselit/api-contract";
 import {
   COMMUNITY_PROFILE_FIELD_OPTIONS_MAX,
   COMMUNITY_PROFILE_FIELDS_MAX,
-  type CommunityProfileField,
-  type ProfileLink,
-} from "@courselit/api-contract";
+} from "@courselit/api-contract/member-profile";
 
 export const PROFILE_FIELD_LABEL_MAX = 80;
 export const PROFILE_FIELD_OPTION_MAX = 80;
