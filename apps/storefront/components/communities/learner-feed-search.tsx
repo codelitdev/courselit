@@ -5,9 +5,9 @@ import {
   communitySearchHighlights,
   communitySearchTerms,
 } from "@courselit/api-contract/community-search";
-import { MessageSquareText, SearchX, X } from "lucide-react";
+import { MessageSquareText, Search, SearchX, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import type { z } from "zod";
 import { LearnerAuthorName } from "@/components/communities/learner-author-name";
@@ -63,17 +63,22 @@ function Highlighted({ text, terms }: { text: string; terms: string[] }) {
 /**
  * Search box for the community feed: finds posts and comments in the spaces
  * the learner can open, filtered by space and author. While a search is
- * typed, its results replace the feed (`onActiveChange`).
+ * typed, its results replace the feed (`onActiveChange`). The box sits at the
+ * end of a toolbar row: `controls` (the feed's sort) fill the start of the row,
+ * and give way to the search's own filters while a search is active.
  */
 export function LearnerFeedSearch({
   spaces,
   spaceId,
   onActiveChange,
+  controls,
 }: {
   spaces: Array<{ id: string; name: string }>;
   /** The space being viewed; search stays inside it. */
   spaceId: string | null;
   onActiveChange: (active: boolean) => void;
+  /** Shown at the start of the row while no search is active. */
+  controls?: ReactNode;
 }) {
   const t = useTranslations("dashboard.feed");
   const format = useFormatter();
@@ -175,97 +180,107 @@ export function LearnerFeedSearch({
 
   return (
     <div className="grid gap-4">
-      <div className="flex items-center gap-2">
-        <LearnerInput
-          type="search"
-          value={input}
-          placeholder={t("searchPlaceholder")}
-          aria-label={t("searchLabel")}
-          maxLength={200}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") setQuery(input.trim());
-            if (event.key === "Escape") clear();
-          }}
-        />
-        {input ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={t("searchClear")}
-            onClick={clear}
-          >
-            <X className="size-4" aria-hidden="true" />
-          </Button>
-        ) : null}
-      </div>
-
-      {active ? (
-        <div className="flex flex-wrap items-end gap-3">
-          {!spaceId && spaces.length > 1 ? (
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        {active ? (
+          <div className="flex flex-wrap items-end gap-3">
+            {!spaceId && spaces.length > 1 ? (
+              <div className="grid min-w-40 gap-2">
+                <LearnerLabel htmlFor="feed-search-space">
+                  {t("searchSpaceFilter")}
+                </LearnerLabel>
+                <LearnerSelect
+                  value={spaceFilter || ALL}
+                  onValueChange={(value) => setSpaceFilter(value === ALL ? "" : value)}
+                >
+                  <LearnerSelectTrigger id="feed-search-space">
+                    <LearnerSelectValue />
+                  </LearnerSelectTrigger>
+                  <LearnerSelectContent>
+                    <LearnerSelectItem value={ALL}>
+                      {t("searchAllSpaces")}
+                    </LearnerSelectItem>
+                    {spaces.map((space) => (
+                      <LearnerSelectItem key={space.id} value={space.id}>
+                        {space.name}
+                      </LearnerSelectItem>
+                    ))}
+                  </LearnerSelectContent>
+                </LearnerSelect>
+              </div>
+            ) : null}
             <div className="grid min-w-40 gap-2">
-              <LearnerLabel htmlFor="feed-search-space">
-                {t("searchSpaceFilter")}
-              </LearnerLabel>
+              <LearnerLabel htmlFor="feed-search-sort">{t("searchSort")}</LearnerLabel>
               <LearnerSelect
-                value={spaceFilter || ALL}
-                onValueChange={(value) => setSpaceFilter(value === ALL ? "" : value)}
+                value={sort}
+                onValueChange={(value) =>
+                  setSort(value === "newest" ? "newest" : "relevance")
+                }
               >
-                <LearnerSelectTrigger id="feed-search-space">
+                <LearnerSelectTrigger id="feed-search-sort">
                   <LearnerSelectValue />
                 </LearnerSelectTrigger>
                 <LearnerSelectContent>
-                  <LearnerSelectItem value={ALL}>
-                    {t("searchAllSpaces")}
+                  <LearnerSelectItem value="relevance">
+                    {t("searchSortRelevance")}
                   </LearnerSelectItem>
-                  {spaces.map((space) => (
-                    <LearnerSelectItem key={space.id} value={space.id}>
-                      {space.name}
-                    </LearnerSelectItem>
-                  ))}
+                  <LearnerSelectItem value="newest">
+                    {t("searchSortNewest")}
+                  </LearnerSelectItem>
                 </LearnerSelectContent>
               </LearnerSelect>
             </div>
-          ) : null}
-          <div className="grid min-w-40 gap-2">
-            <LearnerLabel htmlFor="feed-search-sort">{t("searchSort")}</LearnerLabel>
-            <LearnerSelect
-              value={sort}
-              onValueChange={(value) =>
-                setSort(value === "newest" ? "newest" : "relevance")
-              }
-            >
-              <LearnerSelectTrigger id="feed-search-sort">
-                <LearnerSelectValue />
-              </LearnerSelectTrigger>
-              <LearnerSelectContent>
-                <LearnerSelectItem value="relevance">
-                  {t("searchSortRelevance")}
-                </LearnerSelectItem>
-                <LearnerSelectItem value="newest">
-                  {t("searchSortNewest")}
-                </LearnerSelectItem>
-              </LearnerSelectContent>
-            </LearnerSelect>
+            {author ? (
+              <LearnerBadge variant="secondary" className="gap-1">
+                {t("searchAuthorFilter", { name: author.name })}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-5"
+                  aria-label={t("searchClearAuthor")}
+                  onClick={() => setAuthor(null)}
+                >
+                  <X className="size-3" aria-hidden="true" />
+                </Button>
+              </LearnerBadge>
+            ) : null}
           </div>
-          {author ? (
-            <LearnerBadge variant="secondary" className="gap-1">
-              {t("searchAuthorFilter", { name: author.name })}
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-5"
-                aria-label={t("searchClearAuthor")}
-                onClick={() => setAuthor(null)}
-              >
-                <X className="size-3" aria-hidden="true" />
-              </Button>
-            </LearnerBadge>
+        ) : (
+          (controls ?? <span />)
+        )}
+        <div className="flex w-full items-center gap-1 sm:max-w-72">
+          <div className="relative min-w-0 flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <LearnerInput
+              type="search"
+              className="pl-9 [&::-webkit-search-cancel-button]:appearance-none"
+              value={input}
+              placeholder={t("searchPlaceholder")}
+              aria-label={t("searchLabel")}
+              maxLength={200}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") setQuery(input.trim());
+                if (event.key === "Escape") clear();
+              }}
+            />
+          </div>
+          {input ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("searchClear")}
+              onClick={clear}
+            >
+              <X className="size-4" aria-hidden="true" />
+            </Button>
           ) : null}
         </div>
-      ) : null}
+      </div>
 
       {active ? (
         <section className="grid gap-4" aria-label={t("searchResultsLabel")}>

@@ -1089,13 +1089,6 @@ export function LearnerFeed({
           onWritePost={postableSpaces.length > 0 ? () => setComposeOpen(true) : undefined}
         />
       )}
-      {spaces.length > 0 ? (
-        <LearnerFeedSearch
-          spaces={spaces}
-          spaceId={selectedSpaceId}
-          onActiveChange={setSearching}
-        />
-      ) : null}
       {searching ? null : (
         <>
           {postableSpaces.length > 0 ? (
@@ -1104,9 +1097,16 @@ export function LearnerFeed({
           <FeedAnnouncement banner={banner} />
           {requestedSpaceId ? null : <LearnerGamificationHome />}
           {requestedSpaceId ? null : <UpcomingEvents audience="community" />}
-          {spaces.length > 0 ? <FeedOrderControls order={order} onChange={setOrder} /> : null}
         </>
       )}
+      {spaces.length > 0 ? (
+        <LearnerFeedSearch
+          spaces={spaces}
+          spaceId={selectedSpaceId}
+          onActiveChange={setSearching}
+          controls={<FeedOrderControls order={order} onChange={setOrder} />}
+        />
+      ) : null}
 
       {searching ? null : error ? (
         <LearnerText2 className="text-destructive" role="alert">
