@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { CourseLitInlineLoading } from "@/components/loading";
+import { Skeleton } from "@/components/ui/skeleton";
 
 /** A dashboard figure with its comparison line, as on product and community analytics. */
 export function MetricCard({
@@ -26,10 +26,10 @@ export function MetricCard({
         <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       </div>
       {loading ? (
-        <CourseLitInlineLoading
-          label={`Loading ${title}…`}
-          className="mt-4 justify-start"
-        />
+        <div role="status" aria-label={`Loading ${title}…`}>
+          <Skeleton className="mt-3 h-8 w-24" />
+          <Skeleton className="mt-2 h-3 w-32" />
+        </div>
       ) : (
         <>
           <p className="mt-3 text-2xl font-semibold">{value}</p>
