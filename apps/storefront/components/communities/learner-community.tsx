@@ -88,6 +88,7 @@ import {
 } from "./learner-gif-picker";
 import { LEARNER_ACCESS_CHANGED } from "@/lib/learner-access-events";
 import { LearnerPostAttachments } from "./learner-post-attachments";
+import { LearnerPostPoll } from "./learner-post-poll";
 import { LearnerAuthorName } from "./learner-author-name";
 import {
   LearnerYoutubePicker,
@@ -1906,6 +1907,20 @@ export function LearnerCommunity({
                           videoUrls={post.videoUrls}
                         />
                       )}
+                      {post.poll ? (
+                        <LearnerPostPoll
+                          postId={post.id}
+                          title={post.title}
+                          poll={post.poll}
+                          onChange={(poll) => {
+                            const updated = { ...post, poll };
+                            setPosts((current) =>
+                              current.map((item) => (item.id === post.id ? updated : item)),
+                            );
+                            onPostUpdated?.(updated);
+                          }}
+                        />
+                      ) : null}
                       <div className="flex flex-wrap items-center gap-2 border-t pt-4">
                         <CommunityReactionsBar
                           reactions={post.reactions}

@@ -37,6 +37,11 @@
     "cannot_moderate_self": "Tu ne peux pas te modérer toi-même.",
     "member_not_banned": "Ce membre n'est ni banni ni suspendu.",
     "member_not_muted": "Ce membre n'est pas rendu muet.",
-    "plan_change_unavailable": "Votre formule actuelle ne peut pas être changée en ligne, car elle est facturée par un prestataire de paiement que l'école n'utilise plus. Contactez l'école pour changer de formule."
+    "plan_change_unavailable": "Votre formule actuelle ne peut pas être changée en ligne, car elle est facturée par un prestataire de paiement que l'école n'utilise plus. Contactez l'école pour changer de formule.",
+    "poll_closed": "Le vote de ce sondage est terminé.",
+    "poll_has_votes": "Des membres ont déjà voté, les options ne peuvent donc plus changer. Vous pouvez toujours terminer le vote.",
+    "poll_ends_in_past": "Choisissez une fin dans le futur.",
+    "single_choice_poll": "Choisissez une seule option dans ce sondage.",
+    "invalid_poll_option": "Cette option ne fait plus partie du sondage. Actualisez la page et réessayez."
   }
 }

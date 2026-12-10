@@ -37,6 +37,11 @@
     "cannot_moderate_self": "Non puoi moderare te stesso.",
     "member_not_banned": "Questo membro non è espulso né sospeso.",
     "member_not_muted": "Questo membro non è silenziato.",
-    "plan_change_unavailable": "Il tuo piano attuale non può essere cambiato online perché viene addebitato tramite un fornitore di pagamenti che la scuola non usa più. Contatta la scuola per cambiare il tuo piano."
+    "plan_change_unavailable": "Il tuo piano attuale non può essere cambiato online perché viene addebitato tramite un fornitore di pagamenti che la scuola non usa più. Contatta la scuola per cambiare il tuo piano.",
+    "poll_closed": "La votazione di questo sondaggio è terminata.",
+    "poll_has_votes": "Alcuni membri hanno già votato, quindi le opzioni non possono cambiare. Puoi comunque terminare la votazione.",
+    "poll_ends_in_past": "Scegli una fine nel futuro.",
+    "single_choice_poll": "Scegli una sola opzione in questo sondaggio.",
+    "invalid_poll_option": "Questa opzione non è più nel sondaggio. Aggiorna la pagina e riprova."
   }
 }

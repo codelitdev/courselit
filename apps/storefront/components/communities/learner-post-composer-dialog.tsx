@@ -31,6 +31,8 @@ import {
 import { useMediaUploaderLabels } from "@/components/frontlit-labels";
 import type { LearnerCommunityMedia } from "@/lib/community-media-uploader";
 import { LearnerGifPicker, MAX_POST_GIFS } from "./learner-gif-picker";
+import { emptyPollDraft, type PollDraft } from "@/lib/community-polls";
+import { LearnerPollButton, LearnerPollEditor } from "./learner-poll-editor";
 import { LearnerPostAttachments } from "./learner-post-attachments";
 import { LearnerRichTextEditor } from "./learner-rich-text-editor";
 import {
@@ -66,6 +68,9 @@ export type LearnerPostComposerDialogProps = {
   videoUrls?: string[];
   onVideoAdd?: (embedUrl: string) => void;
   onVideoRemove?: (embedUrl: string) => void;
+  /** The post's poll, if one is being written. The poll button shows only when `onPollChange` is set. */
+  poll?: PollDraft | null;
+  onPollChange?: (poll: PollDraft | null) => void;
   canSubmit: boolean;
   submitting: boolean;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -106,6 +111,8 @@ export function LearnerPostComposerDialog({
   videoUrls = [],
   onVideoAdd,
   onVideoRemove,
+  poll = null,
+  onPollChange,
   canSubmit,
   submitting,
   onSubmit,
@@ -164,6 +171,14 @@ export function LearnerPostComposerDialog({
             onRemoveVideo={onVideoRemove}
           />
 
+          {poll && onPollChange ? (
+            <LearnerPollEditor
+              draft={poll}
+              onChange={onPollChange}
+              onRemove={() => onPollChange(null)}
+            />
+          ) : null}
+
           <div className="flex flex-wrap items-center gap-2 pt-4">
             {/* The dialog's own trigger wraps the button, so the tooltip root sits outside it. */}
             <LearnerTooltip>
@@ -195,6 +210,12 @@ export function LearnerPostComposerDialog({
               <LearnerGifPicker
                 onSelect={onGifSelect}
                 disabled={gifUrls.length >= MAX_POST_GIFS}
+              />
+            ) : null}
+            {onPollChange ? (
+              <LearnerPollButton
+                disabled={poll !== null}
+                onClick={() => onPollChange(emptyPollDraft())}
               />
             ) : null}
             <LearnerSelect

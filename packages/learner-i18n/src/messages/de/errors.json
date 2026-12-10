@@ -37,6 +37,11 @@
     "cannot_moderate_self": "Du kannst dich nicht selbst moderieren.",
     "member_not_banned": "Dieses Mitglied ist weder verbannt noch gesperrt.",
     "member_not_muted": "Dieses Mitglied ist nicht stummgeschaltet.",
-    "plan_change_unavailable": "Dein aktueller Plan kann nicht online gewechselt werden, weil er über einen Zahlungsanbieter abgerechnet wird, den die Schule nicht mehr nutzt. Wende dich an die Schule, um deinen Plan zu ändern."
+    "plan_change_unavailable": "Dein aktueller Plan kann nicht online gewechselt werden, weil er über einen Zahlungsanbieter abgerechnet wird, den die Schule nicht mehr nutzt. Wende dich an die Schule, um deinen Plan zu ändern.",
+    "poll_closed": "Die Abstimmung für diese Umfrage ist beendet.",
+    "poll_has_votes": "Mitglieder haben bereits abgestimmt, daher lassen sich die Optionen nicht mehr ändern. Du kannst die Abstimmung aber beenden.",
+    "poll_ends_in_past": "Wähle ein Ende in der Zukunft.",
+    "single_choice_poll": "Wähle in dieser Umfrage nur eine Option.",
+    "invalid_poll_option": "Diese Option gibt es in der Umfrage nicht mehr. Lade die Seite neu und versuche es noch einmal."
   }
 }

@@ -37,6 +37,11 @@
     "cannot_moderate_self": "You can't moderate yourself.",
     "member_not_banned": "This member isn't banned or suspended.",
     "member_not_muted": "This member isn't muted.",
-    "plan_change_unavailable": "Your current plan can't be switched online because it's billed through a payment provider the school no longer uses. Contact the school to change your plan."
+    "plan_change_unavailable": "Your current plan can't be switched online because it's billed through a payment provider the school no longer uses. Contact the school to change your plan.",
+    "poll_closed": "Voting has ended for this poll.",
+    "poll_has_votes": "Members have already voted, so the options can't change. You can still end voting.",
+    "poll_ends_in_past": "Pick an end time in the future.",
+    "single_choice_poll": "Pick only one option in this poll.",
+    "invalid_poll_option": "This option is no longer in the poll. Refresh the page and try again."
   }
 }

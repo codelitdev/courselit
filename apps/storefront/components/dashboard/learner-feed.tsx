@@ -16,6 +16,13 @@ import {
   withVideo,
 } from "@/components/communities/learner-youtube-picker";
 import { LearnerPostComposerDialog } from "@/components/communities/learner-post-composer-dialog";
+import { LearnerPostPoll } from "@/components/communities/learner-post-poll";
+import {
+  type CommunityPollView,
+  type PollDraft,
+  pollDraftBody,
+  pollDraftProblem,
+} from "@/lib/community-polls";
 import { CourseLitLoading, CourseLitLoadingIcon } from "@/components/course-lit-loader";
 import { useTextEditorLabels } from "@/components/frontlit-labels";
 import {
@@ -120,6 +127,22 @@ const reactionSchema = z.object({
   active: z.boolean(),
 });
 
+const pollSchema = z.object({
+  question: z.string(),
+  multipleChoice: z.boolean(),
+  endsAt: z.string().nullable(),
+  closedAt: z.string().nullable(),
+  closed: z.boolean(),
+  options: z.array(
+    z.object({ id: z.string(), label: z.string(), votes: z.number().nullable() }),
+  ),
+  voters: z.number(),
+  viewerOptionIds: z.array(z.string()),
+  resultsVisible: z.boolean(),
+  canVote: z.boolean(),
+  canClose: z.boolean(),
+}) satisfies z.ZodType<CommunityPollView>;
+
 const feedPostSchema = z.object({
   id: z.string(),
   communityId: z.string().optional(),
@@ -144,6 +167,7 @@ const feedPostSchema = z.object({
     .optional(),
   gifUrls: z.array(z.string()).optional(),
   videoUrls: z.array(z.string()).optional(),
+  poll: pollSchema.nullable().optional(),
   mentions: z
     .array(z.object({ id: z.string(), name: z.string(), profileVisible: z.boolean() }))
     .optional(),
@@ -437,12 +461,14 @@ function FeedPostCard({
   onReact,
   onOpen,
   onReply,
+  onPollChange,
 }: {
   post: FeedPost;
   space: LearnerSpace | undefined;
   onReact: (emoji: string) => void;
   onOpen: () => void;
   onReply: () => void;
+  onPollChange: (poll: CommunityPollView) => void;
 }) {
   const t = useTranslations("dashboard.feed");
   const format = useFormatter();
@@ -509,6 +535,14 @@ function FeedPostCard({
             onReadMore={onOpen}
           />
           <PostMedia post={post} />
+          {post.poll ? (
+            <LearnerPostPoll
+              postId={post.id}
+              title={post.title}
+              poll={post.poll}
+              onChange={onPollChange}
+            />
+          ) : null}
         </div>
         <div className="grid gap-3 border-t pt-5">
           {post.newCommentsCount ? (
@@ -678,6 +712,7 @@ export function LearnerFeed({
   const postMediaRef = useRef<LearnerCommunityMedia[]>([]);
   const [postGifs, setPostGifs] = useState<string[]>([]);
   const [postVideos, setPostVideos] = useState<string[]>([]);
+  const [postPoll, setPostPoll] = useState<PollDraft | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [feedRevision, setFeedRevision] = useState(0);
   const [homeView, setHomeView] = useState<"feed" | "products">("feed");
@@ -863,6 +898,7 @@ export function LearnerFeed({
     event.preventDefault();
     if (!composeSpaceId || !title.trim() || !contentHasText(content) || publishing)
       return;
+    if (postPoll && pollDraftProblem(postPoll)) return;
     setPublishing(true);
     try {
       assertCommunityContentFits(content);
@@ -876,6 +912,7 @@ export function LearnerFeed({
             mediaIds: postMediaRef.current.map((media) => media.id),
             gifUrls: postGifs,
             videoUrls: postVideos,
+            ...(postPoll ? { poll: pollDraftBody(postPoll) } : {}),
           }),
         },
       );
@@ -888,6 +925,7 @@ export function LearnerFeed({
       setPostMedia([]);
       setPostGifs([]);
       setPostVideos([]);
+      setPostPoll(null);
       setComposeOpen(false);
       toast.success(t("postPublished"));
     } catch (caught) {
@@ -1050,6 +1088,11 @@ export function LearnerFeed({
                 onReact={(emoji) => void toggleReaction(post, emoji)}
                 onOpen={() => openPost(post)}
                 onReply={() => openPost(post, true)}
+                onPollChange={(poll) =>
+                  setPosts((current) =>
+                    current.map((item) => (item.id === post.id ? { ...item, poll } : item)),
+                  )
+                }
               />
             ))
           )}
@@ -1083,6 +1126,7 @@ export function LearnerFeed({
             setPostMedia([]);
             setPostGifs([]);
             setPostVideos([]);
+            setPostPoll(null);
           }
         }}
         learnerName={learner?.name || learner?.email || t("learnerFallbackName")}
@@ -1109,7 +1153,14 @@ export function LearnerFeed({
         onVideoRemove={(url) =>
           setPostVideos((current) => current.filter((item) => item !== url))
         }
-        canSubmit={Boolean(composeSpaceId && title.trim() && contentHasText(content))}
+        poll={postPoll}
+        onPollChange={setPostPoll}
+        canSubmit={Boolean(
+          composeSpaceId &&
+            title.trim() &&
+            contentHasText(content) &&
+            !(postPoll && pollDraftProblem(postPoll)),
+        )}
         submitting={publishing}
         onSubmit={publishPost}
       />
