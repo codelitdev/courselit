@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { CommunityDirectorySettingsCard } from "./community-directory";
 import { CommunityFeaturedImage } from "./community-featured-image";
 import { CommunityHomePreview } from "./community-previews";
+import { CommunityWelcomeSettingsCard } from "./community-welcome";
 import { WhoGetsIn } from "./community-setup";
 import {
   type Community,
@@ -298,6 +299,11 @@ export function CommunityDetails({
             </div>
           ) : null}
         </CommunityCard>
+        <CommunityWelcomeSettingsCard
+          communityId={community.id}
+          request={request}
+          setNotice={setNotice}
+        />
         <CommunityCard title="Who gets in">
           <WhoGetsIn
             autoAcceptMembers={autoAcceptMembers}
