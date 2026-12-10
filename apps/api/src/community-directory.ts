@@ -40,6 +40,7 @@ import {
   isNull,
   or,
   type SQL,
+  sql,
 } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { parsePermissions, type CourseLitPermission } from "./permissions.js";
@@ -435,6 +436,52 @@ async function viewerCommunitySpaces(db: AppDb, viewer: DirectoryViewer) {
 }
 
 /**
+ * The spaces a member may filter the directory by: those unlocked for every
+ * member of the community. A space unlocked only for some plans (or only
+ * through a product) would reveal who is on those plans, so it is left out.
+ */
+async function spacesOpenToAllMembers<T extends { id: string }>(
+  db: AppDb,
+  schoolId: string,
+  community: CommunityRow,
+  spaces: T[],
+): Promise<T[]> {
+  if (spaces.length === 0) return spaces;
+  const unlocks = await db
+    .select({ id: schema.spaceUnlocks.id, spaceId: schema.spaceUnlocks.spaceId })
+    .from(schema.spaceUnlocks)
+    .where(
+      and(
+        eq(schema.spaceUnlocks.schoolId, schoolId),
+        eq(schema.spaceUnlocks.entityType, "community"),
+        eq(schema.spaceUnlocks.entityId, community.publicId),
+        inArray(
+          schema.spaceUnlocks.spaceId,
+          spaces.map((space) => space.id),
+        ),
+      ),
+    );
+  if (unlocks.length === 0) return [];
+  const restricted = new Set(
+    (
+      await db
+        .select({ unlockId: schema.spaceUnlockPlans.unlockId })
+        .from(schema.spaceUnlockPlans)
+        .where(
+          inArray(
+            schema.spaceUnlockPlans.unlockId,
+            unlocks.map((unlock) => unlock.id),
+          ),
+        )
+    ).map((row) => row.unlockId),
+  );
+  const open = new Set(
+    unlocks.filter((unlock) => !restricted.has(unlock.id)).map((unlock) => unlock.spaceId),
+  );
+  return spaces.filter((space) => open.has(space.id));
+}
+
+/**
  * School accounts that can open a community space, by the same rule as
  * `accessibleSpaceIds`: an active membership the space is unlocked for (on
  * one of its plans, when it names plans), or a team role that reaches the
@@ -572,7 +619,9 @@ export async function listCommunityDirectory(
 
   const canFilterByPlan = team || community.directoryPlanFilter;
   const [spaces, plans] = await Promise.all([
-    viewerCommunitySpaces(db, viewer),
+    viewerCommunitySpaces(db, viewer).then((rows) =>
+      team ? rows : spacesOpenToAllMembers(db, viewer.schoolId, community, rows),
+    ),
     canFilterByPlan ? communityPlans(db, viewer.schoolId, community) : Promise.resolve([]),
   ]);
 
@@ -871,11 +920,14 @@ export async function updateCommunityDirectorySettings(
   if (input.membersCanFilterByPlan !== undefined) {
     updates.directoryPlanFilter = input.membersCanFilterByPlan;
   }
+  let removedFieldIds: string[] = [];
   if (input.profileFields !== undefined) {
-    updates.profileFields = normalizeProfileFields(
-      input.profileFields,
-      profileFieldsOf(community),
-    );
+    const next = normalizeProfileFields(input.profileFields, profileFieldsOf(community));
+    const kept = new Set(next.map((field) => field.id));
+    removedFieldIds = profileFieldsOf(community)
+      .map((field) => field.id)
+      .filter((id) => !kept.has(id));
+    updates.profileFields = next;
   }
   const updated = await db.transaction(async (tx) => {
     const [row] = await tx
@@ -885,6 +937,24 @@ export async function updateCommunityDirectorySettings(
         and(eq(schema.communities.id, community.id), eq(schema.communities.schoolId, schoolId)),
       )
       .returning();
+    if (removedFieldIds.length > 0) {
+      // A removed field takes everyone's answers to it along.
+      await tx
+        .update(schema.communityMemberProfiles)
+        .set({
+          customFields: sql`${schema.communityMemberProfiles.customFields} - ${sql.join(
+            removedFieldIds.map((id) => sql`${id}::text`),
+            sql` - `,
+          )}`,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(schema.communityMemberProfiles.schoolId, schoolId),
+            eq(schema.communityMemberProfiles.communityId, community.id),
+          ),
+        );
+    }
     await tx.insert(schema.auditEvents).values({
       id: uuidv7(clock),
       schoolId,

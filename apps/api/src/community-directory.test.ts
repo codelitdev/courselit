@@ -431,8 +431,26 @@ describe("community member directory", () => {
     const asAlice = (await directory(learners.alice!.headers)).body as Directory;
     const aliceSpaces = asAlice.filters.spaces.map((space) => space.name);
     expect(aliceSpaces).toContain("Hangout");
-    expect(aliceSpaces).toContain("Insiders lounge");
-    const inLounge = await names(learners.alice!.headers, { spaceId: loungeSpaceId });
+    expect(await names(learners.alice!.headers, { spaceId: hangoutSpaceId })).toContain(
+      "Alice Archer",
+    );
+  });
+
+  it("never offers members a space that only some plans open", async () => {
+    // Alice can open the Insiders lounge, but filtering by it would reveal
+    // who is on the Insiders plan.
+    const asAlice = (await directory(learners.alice!.headers)).body as Directory;
+    expect(asAlice.filters.spaces.map((space) => space.name)).not.toContain(
+      "Insiders lounge",
+    );
+    const refused = await directory(learners.alice!.headers, { spaceId: loungeSpaceId });
+    const unknown = await directory(learners.alice!.headers, { spaceId: "spc_nope" });
+    expect(refused.status).toBe(404);
+    expect(refused).toEqual(unknown);
+    // The team keeps every space.
+    const asOwner = (await directory(learners.owner!.headers)).body as Directory;
+    expect(asOwner.filters.spaces.map((space) => space.name)).toContain("Insiders lounge");
+    const inLounge = await names(learners.owner!.headers, { spaceId: loungeSpaceId });
     expect(inLounge).toContain("Alice Archer");
     // The owner reaches every community space through the team role.
     expect(inLounge).toHaveLength(2);
@@ -487,6 +505,17 @@ describe("community member directory", () => {
     expect((after.body as { customFields: unknown[] }).customFields).toEqual([
       { id: company!.id, label: "Company", value: "Acme" },
     ]);
+    // And the stored answers to it are gone, not just hidden.
+    const [stored] = await runtime.db
+      .select({ customFields: schema.communityMemberProfiles.customFields })
+      .from(schema.communityMemberProfiles)
+      .where(
+        eq(
+          schema.communityMemberProfiles.schoolAccountId,
+          await accountIdOf(learners.alice!.publicId),
+        ),
+      );
+    expect(stored!.customFields).toEqual({ [company!.id]: "Acme" });
   });
 
   it("lists recent posts only from spaces the viewer can open", async () => {
