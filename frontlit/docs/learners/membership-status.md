@@ -16,6 +16,7 @@ The status tells you whether the learner currently has access. Only an **Active*
 | Expired | No | Access ended. See below for the common reasons. |
 | Rejected | No | You turned down a community join request, or removed a community member. The reason you entered is kept with the membership and shown on the Members tab. |
 | Paused | No | Access is on hold until the membership becomes active again. |
+| Banned | No | You banned or suspended the community member. They can't rejoin, with this account or email, until you lift the ban or the suspension ends. Shown as **Suspended until** a date for a suspension. |
 
 ## What moves a membership between statuses
 
@@ -28,6 +29,7 @@ The status tells you whether the learner currently has access. Only an **Active*
 | A subscription ends, or a payment is refunded in full or disputed | Expired |
 | You use **Remove access** on a product customer | Expired |
 | You remove a community member | Rejected |
+| You ban or suspend a community member | Banned, until you lift the ban or the suspension ends; the membership then goes back to what it was |
 | A learner leaves your community | Expired right away, except a subscription: it stops renewing and the membership stays Active until the paid period ends |
 
 A partial refund does not change access. The learner stays active and the purchase shows as **Partly refunded** in their purchase history.

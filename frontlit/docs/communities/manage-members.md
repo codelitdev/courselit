@@ -10,13 +10,13 @@ A number on the tab shows how many join requests are waiting for you. When there
 
 ## Read the member list
 
-Use the filter above the list to switch between **All**, **Waiting**, **Active** and **Rejected** members. To find someone, type part of their name or email in the search box and click **Search**; the search works together with the filter. **Load more members** shows the next page.
+Use the filter above the list to switch between **All**, **Waiting**, **Active**, **Rejected** and **Banned** members. To find someone, type part of their name or email in the search box and click **Search**; the search works together with the filter. **Load more members** shows the next page.
 
 | Column | What it shows |
 | --- | --- |
 | Member | Name and email. For a waiting request, also the answer to "Why they want to join". For a rejected member, the reason you gave. When the member filled in a profile, also their headline, an **In directory** badge if they show in the [member directory](/docs/communities/member-directory), and **View profile**, which opens their location, bio, links and answers to your profile fields. |
 | Plan | The plan they joined on. For paid recurring plans, the payment method and a short subscription ID, with a button to copy the full ID. Shows **Archived plan** if you archived it since. |
-| Status | **Active**, **Waiting**, **Rejected**, **Payment failed**, **Expired** or **Paused**. See [Membership statuses](/docs/learners/membership-status). |
+| Status | **Active**, **Waiting**, **Rejected**, **Payment failed**, **Expired**, **Paused**, **Banned** or **Suspended until** a date. A muted member also shows **Muted**. See [Membership statuses](/docs/learners/membership-status). |
 | Role | **Owner**, **Moderator** or **Member**. |
 | Joined | How long ago they joined. |
 | Last seen | When they last signed in to your school, or last posted or commented in the community, whichever is later. |
@@ -82,6 +82,12 @@ Click **Remove** next to an active member, write a **Reason** and click **Remove
 The member loses access right away. If they are paying for a community subscription, it is cancelled with the payment provider first, so they are not charged again. If the provider cannot be reached, nothing changes and you can try again. Products that were included in their plan expire with the membership.
 
 Rejected and removed members appear under **Rejected**. Click **Let back in** to reactivate them.
+
+## Ban, suspend or mute a member
+
+The actions menu (three dots) next to a member lets you ban, suspend or mute them, remove everything they wrote, and see their moderation history. See [Moderate your community](/docs/communities/moderation#ban-suspend-or-mute-a-member).
+
+A banned or suspended member can't be removed or let back in from the **Status** controls until you lift the ban. Their subscription, if any, keeps renewing: cancel it with your payment provider.
 
 ## Good to know
 

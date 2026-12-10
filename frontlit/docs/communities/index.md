@@ -63,9 +63,9 @@ Include courses and downloads with a community plan.
 
 </Card>
 
-<Card title="Moderate reported content" href="/docs/communities/moderation" icon="Flag">
+<Card title="Moderate your community" href="/docs/communities/moderation" icon="Flag">
 
-Keep or remove posts, comments and replies that were reported.
+Keep or remove reported posts and comments, and ban, suspend or mute members.
 
 </Card>
 
