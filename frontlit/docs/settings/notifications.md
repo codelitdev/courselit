@@ -43,6 +43,7 @@ The table has a row for each kind of activity, with an **In app** switch and an 
 | New community members | Someone joins a community. |
 | New sales | A learner buys something from your school. |
 | Checkouts your payment provider refused | Your payment provider refused to start a learner's checkout. This notice goes to the owner and to team members with `commerce:manage`, at most once an hour, and points you to your payment settings. |
+| Previous subscriptions your payment provider didn't cancel when a member changed plans | A community member moved to another plan, but your payment provider didn't cancel their previous subscription or installments. This notice goes to the owner and to team members with `commerce:manage`, once per subscription, and names the subscription so you can cancel it in your payment provider's dashboard. See [Upgrading to another plan](/docs/communities/member-experience#upgrading-to-another-plan). |
 | Learners asking to delete their account | A learner asks, from their account, for their account to be deleted, or cancels that request. This notice goes to the owner and to team members with `contacts:delete`, and links to the learner's contact page. See [Delete a learner](/docs/learners/delete-learner). |
 
 ## Read your notifications

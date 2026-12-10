@@ -58,6 +58,10 @@ Each plan on the join page lists what it unlocks besides the community:
 
 A yearly subscription plan shows how much it saves over the monthly plan that unlocks the same products and spaces, for example "Save $20 a year (17%)". The saving shows only when exactly one monthly plan matches it.
 
+## Members changing plans
+
+Members can move to another of your paid plans themselves, including from a subscription or installment plan. Their old billing is cancelled once the new plan is paid, without proration. See [Upgrading to another plan](/docs/communities/member-experience#upgrading-to-another-plan).
+
 ## Edit a plan
 
 Click a plan's name to open it in the same dialog and change its details.
