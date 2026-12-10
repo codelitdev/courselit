@@ -46,6 +46,10 @@ An announcement, or a thread that is getting heated, can stay up without taking 
 
 Moderators, and the school owner, can do the same from the community itself, see [Moderators in the community](#moderators-in-the-community).
 
+## End a poll early
+
+The author of a post with a poll, and moderators, can click **End voting** under the poll. Members can no longer vote or change their vote, and everyone sees the results. A poll can't be reopened. See [Polls](/docs/communities/member-experience#polls).
+
 ## Ban, suspend or mute a member
 
 On the **Members** tab, open the actions menu (three dots) next to a member. You need the `communities:moderate` permission. The menu offers:

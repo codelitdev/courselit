@@ -14,6 +14,7 @@ Open **Community** and then the **Posts** tab. You need the `communities:moderat
 
 1. Click **New post**.
 2. Pick the **Space** to post in, add a **Title** and write the post. Images work as in any post.
+   To ask members to vote, click **Add a poll** and fill in the options. **Voting lasts** sets how many days the poll stays open after the post is published (1 to 90); leave it empty to keep it open until you end it. A weekly post gets a fresh poll each week.
 3. Under **When**, choose:
    - **Keep as a draft** to save it without publishing. A draft can be saved half-written.
    - **Schedule** to publish it later. Pick the **Date and time** and the **Time zone** you mean it in. The time zone starts as your [school's time zone](/docs/settings/time-zone), or your computer's when the school has none.

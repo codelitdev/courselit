@@ -59,10 +59,33 @@ Members who can post in a space see a **Write something…** box. It opens a dia
 - **Upload a file** (paperclip): an image, video or PDF from their device or their media.
 - **Add a YouTube video**: paste a YouTube link. The video plays inside the post.
 - **Add a GIF**: pick one from GIF search, when it is turned on.
+- **Add a poll** (bar chart): see [Polls](#polls).
 
 Hovering over each button names it. They click **Post** to publish. Posts use a rich text editor.
 
 Spaces where **Who can post** is set to **Admin** show posts but no composer to members.
+
+## Polls
+
+A post can carry one poll, for example to pick a time for the next call or to ask for feedback. In the composer, click **Add a poll**, then:
+
+- Optionally write a **Question**. Left empty, the post's title is the question.
+- Fill in 2 to 10 **options**. Each must be different.
+- Tick **Members can pick more than one** for a multiple-choice poll.
+- Optionally pick when **Voting ends**. Without an end, the poll stays open until its author or a moderator ends it.
+
+Members vote right in the feed or in the post:
+
+- They pick an option (or several) and click **Vote**. Until then they see how many people voted, but not the results.
+- After voting they see each option's share, with their own picks ticked. While the poll is open they can **Change vote**, or take it back with **Remove my vote**.
+- Once voting has ended, everyone sees the results and nobody can vote.
+- The post's author and the space's moderators see the results from the start.
+
+Votes are counted per member. Nobody, moderators included, sees who voted for what.
+
+The author can end voting early with **End voting**; moderators can too. Once someone has voted, the poll's options and whether members can pick more than one are locked, and the poll can't be removed.
+
+Members who are muted can't vote, just as they can't react.
 
 ## Uploading files
 
