@@ -57,8 +57,17 @@ When an upload is refused, the learner sees "This upload can't be added right no
 
 - Members react to posts, comments and replies with six emoji: thumbs up, heart, smile, party, sad and surprised. A reaction can be taken back by clicking it again.
 - They open a post to read its comments and replies, and to write their own.
-- Authors can edit and delete their own posts and comments from the actions menu (three dots).
 - Members can turn notifications for a post on or off.
+
+## Editing, moving and deleting your own posts
+
+Open a post you wrote and use its actions menu (three dots):
+
+- **Edit** lets the author change the title, the text, attached files, GIFs and YouTube videos, then click **Save**. Posts follow the same length limit as new ones. An edited post shows **Edited** next to its date; hovering over it shows when.
+- While editing, the **Space** list moves the post to another space. It lists only the spaces the member can post in, so spaces where **Who can post** is set to **Admin** are not offered. The post keeps its comments and reactions, and moving it does not mark it as edited.
+- **Delete** asks for confirmation, then removes the post and its comments from the feed and the space. It can't be undone.
+
+Comments work the same way: authors edit and delete their own from the comment's menu. Members whose membership was removed, paused or rejected can no longer edit or delete their posts. Moderators can still delete any post or comment, see [Moderation](/docs/communities/moderation).
 
 ## Notifications
 
