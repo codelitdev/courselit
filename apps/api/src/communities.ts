@@ -1,6 +1,13 @@
 import { schoolLearnerTranslator } from "./learner-translator.js";
 import { isUniqueViolation } from "./db/unique-violation.js";
 import { bumpPostActivity } from "./community-feed.js";
+import {
+  pointsForNewComment,
+  pointsForNewPost,
+  pointsForPollVote,
+  pointsForReaction,
+  pointsForRemovedContent,
+} from "./community-gamification.js";
 import type { LearnerTranslator } from "@courselit/learner-i18n";
 import {
   type Clock,
@@ -2209,6 +2216,9 @@ export async function createCommunity(
   publicSchoolId: string,
   input: {
     name: string;
+        gamificationEnabled: false,
+        gamificationPoints: {},
+        reactionPointsDailyCap: 20,
     slug?: string;
     description: string;
     banner: string;
@@ -4972,6 +4982,17 @@ export async function voteInCommunityPoll(
     },
     clock,
   );
+  await pointsForPollVote(
+    db,
+    {
+      schoolId: school.schoolId,
+      postId: post.id,
+      voterId: viewer.learnerId,
+      authorId: post.schoolAccountId,
+      voted: optionIds.length > 0,
+    },
+    clock,
+  );
   const [item] = await attachPolls(
     db,
     school.schoolId,
@@ -5280,6 +5301,11 @@ export async function createComment(
     }
   }
   await bumpPostActivity(db, post.id, now);
+  await pointsForNewComment(
+    db,
+    { schoolId: school.schoolId, schoolAccountId: viewer.learnerId, commentId: row.id },
+    clock,
+  );
   const communityPublicId = (await publicCommunityId(db, post.communityId)) ?? "";
   await recordActivity(
     db,
@@ -5658,6 +5684,17 @@ export async function toggleReaction(
     await db
       .delete(schema.communityReactions)
       .where(eq(schema.communityReactions.id, existing[0].id));
+    await pointsForReaction(
+      db,
+      {
+        schoolId: school.schoolId,
+        reactionId: existing[0].id,
+        reactorId: viewer.learnerId,
+        authorId: entity.authorId,
+        active: false,
+      },
+      clock,
+    );
     return {
       ok: true,
       value: {
@@ -5667,8 +5704,9 @@ export async function toggleReaction(
       },
     };
   }
+  const reactionId = uuidv7(clock);
   await db.insert(schema.communityReactions).values({
-    id: uuidv7(clock),
+    id: reactionId,
     publicId: createPublicId("rct", clock),
     schoolId: school.schoolId,
     communityId: community.id,
@@ -5678,6 +5716,17 @@ export async function toggleReaction(
     ...columns,
     createdAt: clock.now(),
   });
+  await pointsForReaction(
+    db,
+    {
+      schoolId: school.schoolId,
+      reactionId,
+      reactorId: viewer.learnerId,
+      authorId: entity.authorId,
+      active: true,
+    },
+    clock,
+  );
   await recordActivity(
     db,
     {
@@ -6101,6 +6150,7 @@ export async function updateReport(
     rejectionReason: input.status === "rejected" ? rejectionReason : null,
     updatedAt: now,
   };
+  let restored = false;
   await db.transaction(async (tx) => {
     await tx
       .update(schema.communityReports)
@@ -6135,6 +6185,7 @@ export async function updateReport(
             eq(schema.communityReports.contentId, existing.contentId),
             eq(schema.communityReports.status, "accepted"),
             // The report being transitioned is still accepted until the update above commits.
+        restored = true;
             // Excluding it prevents a rejected report from keeping its content hidden.
             sql`${schema.communityReports.id} <> ${existing.id}`,
           ),
@@ -6159,6 +6210,40 @@ export async function updateReport(
       }
     }
   });
+  // Removed content takes its points with it; restored content earns its own
+  // points again (not those of reactions to it).
+  if (input.status === "accepted" && existing.status !== "accepted") {
+    await pointsForRemovedContent(
+      db,
+      schoolId,
+      existing.contentType === "post"
+        ? { postIds: [existing.contentId], commentIds: [] }
+        : { postIds: [], commentIds: [existing.contentId] },
+      clock,
+    );
+  } else if (restored) {
+    const table =
+      existing.contentType === "post" ? schema.communityPosts : schema.communityComments;
+    const [content] = await db
+      .select({ authorId: table.schoolAccountId })
+      .from(table)
+      .where(eq(table.id, existing.contentId))
+      .limit(1);
+    if (content?.authorId) {
+      if (existing.contentType === "post")
+        await pointsForNewPost(
+          db,
+          { schoolId, schoolAccountId: content.authorId, postId: existing.contentId },
+          clock,
+        );
+      else
+        await pointsForNewComment(
+          db,
+          { schoolId, schoolAccountId: content.authorId, commentId: existing.contentId },
+          clock,
+        );
+    }
+  }
   const ids = await learnerPublicIds(
     db,
     existing.schoolAccountId ? [existing.schoolAccountId] : [],

@@ -99,7 +99,9 @@
     "mentionCommentBody": "Qualcuno ti ha menzionato in un commento a «{post}».",
     "directMessageTitle": "Nuovo messaggio",
     "directMessageBody": "{name} ti ha inviato un messaggio.",
-    "directMessageBodyNoName": "Qualcuno ti ha inviato un messaggio."
+    "directMessageBodyNoName": "Qualcuno ti ha inviato un messaggio.",
+    "challengeCompletedTitle": "Sfida completata",
+    "challengeCompletedBody": "Hai completato «{challenge}». Ottimo lavoro!"
   },
   "eventReminder": {
     "subject": "Promemoria: {event}",

@@ -67,6 +67,15 @@ export const communities = pgTable(
      * their first visit and emailed to them on joining. Plain text; blank
      * lines separate paragraphs. Empty sends and shows nothing.
      */
+    /** Points, leaderboards, streaks and challenges (#993); off until the owner turns them on. */
+    gamificationEnabled: boolean("gamification_enabled").notNull().default(false),
+    /** The owner's point values by action; missing ones use the defaults. */
+    gamificationPoints: jsonb("gamification_points")
+      .$type<Partial<Record<string, number>>>()
+      .notNull()
+      .default({}),
+    /** The most points a member gets from reactions to their content in one day. */
+    reactionPointsDailyCap: integer("reaction_points_daily_cap").notNull().default(20),
     welcomeMessage: text("welcome_message").notNull().default(""),
     /** Whether new members see the getting-started checklist on Home. */
     onboardingChecklist: boolean("onboarding_checklist").notNull().default(true),
@@ -146,6 +155,11 @@ export const communityPosts = pgTable(
       table.createdAt,
       table.id,
     ),
+    /** A member's posts by time: streaks and challenge progress (#993). */
+    accountCreated: index("community_posts_account_created_idx").on(
+      table.schoolAccountId,
+      table.createdAt,
+    ),
     accountFeed: index("community_posts_account_feed_idx").on(
       table.schoolId,
       table.updatedAt,
@@ -205,6 +219,11 @@ export const communityComments = pgTable(
       table.id,
     ),
     /** Comments per week for community analytics. */
+    /** A member's comments by time: streaks and challenge progress (#993). */
+    accountCreated: index("community_comments_account_created_idx").on(
+      table.schoolAccountId,
+      table.createdAt,
+    ),
     communityCreated: index("community_comments_community_created_idx").on(
       table.communityId,
       table.createdAt,
@@ -238,6 +257,11 @@ export const communityReactions = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }),
   },
   (table) => ({
+    /** A member's reactions by time, for streaks (#993). */
+    accountCreated: index("community_reactions_account_created_idx").on(
+      table.schoolAccountId,
+      table.createdAt,
+    ),
     accountReaction: uniqueIndex("community_reactions_account_uidx").on(
       table.communityId,
       table.entityType,

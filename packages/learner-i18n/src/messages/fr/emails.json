@@ -99,7 +99,9 @@
     "mentionCommentBody": "Quelqu’un vous a mentionné dans un commentaire sur « {post} ».",
     "directMessageTitle": "Nouveau message",
     "directMessageBody": "{name} vous a envoyé un message.",
-    "directMessageBodyNoName": "Quelqu’un vous a envoyé un message."
+    "directMessageBodyNoName": "Quelqu’un vous a envoyé un message.",
+    "challengeCompletedTitle": "Défi relevé",
+    "challengeCompletedBody": "Vous avez relevé le défi « {challenge} ». Bravo !"
   },
   "eventReminder": {
     "subject": "Rappel : {event}",

@@ -169,6 +169,13 @@
       "when": 1796896838080,
       "tag": "0023_community_direct_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796898789829,
+      "tag": "0024_community_gamification",
+      "breakpoints": true
     }
   ]
 }

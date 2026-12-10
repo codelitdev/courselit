@@ -30,6 +30,7 @@ export const LEARNER_NOTIFICATION_TYPES = [
   "community_direct_message",
   "community_membership_granted",
   "community_membership_rejected",
+  "community_challenge_completed",
 ] as const;
 export type LearnerNotificationType = (typeof LEARNER_NOTIFICATION_TYPES)[number];
 

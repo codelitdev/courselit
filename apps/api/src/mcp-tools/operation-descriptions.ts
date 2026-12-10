@@ -26,6 +26,20 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Reads a community's welcome flow settings: the welcome message new members see once in the app and are emailed when they join, and whether they see the getting-started checklist (complete profile, introduce yourself, first comment). Needs the communityId from list_communities or get_school_community.",
   updateCommunityWelcomeSettings:
     "Sets a community's welcome message (plain text, blank lines between paragraphs, up to 5000 characters; empty turns it off) and turns the getting-started checklist on or off. Members who join afterwards get the message by email and see it once on Home; members who already joined are not emailed.",
+  getCommunityGamificationSettings:
+    "Reads a community's gamification settings: whether points, leaderboards, streaks and challenges are on (off by default), the points each activity earns (post, comment, reaction received, poll vote, event RSVP) and the daily cap on points from reactions. Needs the communityId from list_communities or get_school_community.",
+  updateCommunityGamificationSettings:
+    "Turns a community's gamification (points, leaderboards, streaks and challenges) on or off, and sets the points each activity earns (0 to 100 each: post, comment, reactionReceived, pollVote, eventRsvp) and the most points a member can get from reactions in one day. New values apply to activity from now on; points already earned keep their value. Turning it on shows members a leaderboard and their streak.",
+  getCommunityLeaderboard:
+    "Lists a community's members with the most points this week, this month or of all time (period: week, month or all), with their rank. Only active members who aren't muted are ranked. Weeks start on Monday in the school's time zone.",
+  listCommunityChallenges:
+    "Lists a community's time-boxed challenges, latest starting first, with their goal (a number of posts or comments, optionally in one space), dates, bonus points, status (upcoming, active, ended) and how many members joined and completed each.",
+  createCommunityChallenge:
+    "Creates a time-boxed community challenge: a title, optional description, start and end times (ISO 8601), a goal of goalCount posts or comments (goal: posts or comments), an optional spaceId (from list_spaces) whose posts or comments count, and optional bonus points awarded on completion. Members see it on Home and join it themselves; nobody is emailed.",
+  updateCommunityChallenge:
+    "Changes a community challenge's title, description, dates, goal, space or bonus points. Members who already completed it keep their completion and bonus.",
+  deleteCommunityChallenge:
+    "Deletes a community challenge, with who joined it and completed it. Bonus points already awarded stay with members. Confirm with the user first.",
   getCommunityMessagingSettings:
     "Reads a community's direct message settings: whether members can send each other private messages, and whether they may message everyone or only the school's team. Needs the communityId from list_communities or get_school_community.",
   updateCommunityMessagingSettings:

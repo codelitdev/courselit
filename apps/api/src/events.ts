@@ -1,3 +1,4 @@
+import { pointsForEventRsvp } from "./community-gamification.js";
 import {
   type Clock,
   createPlatformError,
@@ -1100,6 +1101,18 @@ export async function setEventRsvp(
         updatedAt: now,
       },
     });
+  // Saying "going" to a community event earns points; changing it takes them back.
+  if (row.audience === "community")
+    await pointsForEventRsvp(
+      db,
+      {
+        schoolId: viewer.schoolId,
+        schoolAccountId: viewer.schoolAccountId,
+        eventId: row.id,
+        going: response === "going",
+      },
+      clock,
+    );
   const [dto] = await toLearnerDtos(db, viewer, [row], found.facts, now);
   return { ok: true, value: dto! };
 }

@@ -29,6 +29,10 @@ import {
   communityDirectoryQuerySchema,
   updateCommunityDirectorySettingsBodySchema,
   updateCommunityWelcomeSettingsBodySchema,
+  updateCommunityGamificationSettingsBodySchema,
+  communityLeaderboardQuerySchema,
+  createCommunityChallengeBodySchema,
+  updateCommunityChallengeBodySchema,
   updateCommunityMessagingSettingsBodySchema,
   learnerConversationListQuerySchema,
   startLearnerConversationBodySchema,
@@ -375,6 +379,19 @@ import {
   updateCommunityWelcomeSettings,
   updateLearnerCommunityWelcome,
 } from "./community-welcome.js";
+import {
+  createCommunityChallenge,
+  deleteCommunityChallenge,
+  getCommunityGamificationSettings,
+  getCommunityLeaderboard,
+  getLearnerCommunityGamification,
+  getLearnerCommunityLeaderboard,
+  joinLearnerCommunityChallenge,
+  leaveLearnerCommunityChallenge,
+  listCommunityChallenges,
+  updateCommunityChallenge,
+  updateCommunityGamificationSettings,
+} from "./community-gamification.js";
 import { listMentionSuggestions } from "./community-mentions.js";
 import {
   assertLearnerSchool,
@@ -2489,6 +2506,70 @@ export async function dispatch(
           deps.clock,
         );
         return { status: 200, body: { ...result.value, canMessage } };
+      }
+      const learnerGamificationMatch =
+        /^\/v1\/learner\/communities\/([^/]+)\/gamification$/.exec(path);
+      if (request.method === "GET" && learnerGamificationMatch) {
+        const result = await getLearnerCommunityGamification(
+          deps.db,
+          learnerCommunityViewer,
+          decodeURIComponent(learnerGamificationMatch[1]!),
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      const learnerLeaderboardMatch =
+        /^\/v1\/learner\/communities\/([^/]+)\/leaderboard$/.exec(path);
+      if (request.method === "GET" && learnerLeaderboardMatch) {
+        const parsed = communityLeaderboardQuerySchema.safeParse({
+          period: query.get("period") ?? undefined,
+          limit: query.get("limit") ?? undefined,
+        });
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await getLearnerCommunityLeaderboard(
+          deps.db,
+          learnerCommunityViewer,
+          decodeURIComponent(learnerLeaderboardMatch[1]!),
+          parsed.data,
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      const learnerChallengeMatch =
+        /^\/v1\/learner\/communities\/([^/]+)\/challenges\/([^/]+)\/participation$/.exec(
+          path,
+        );
+      if (
+        learnerChallengeMatch &&
+        (request.method === "PUT" || request.method === "DELETE")
+      ) {
+        const communityId = decodeURIComponent(learnerChallengeMatch[1]!);
+        const challengeId = decodeURIComponent(learnerChallengeMatch[2]!);
+        const result =
+          request.method === "PUT"
+            ? await joinLearnerCommunityChallenge(
+                deps.db,
+                learnerCommunityViewer,
+                communityId,
+                challengeId,
+                deps.clock,
+              )
+            : await leaveLearnerCommunityChallenge(
+                deps.db,
+                learnerCommunityViewer,
+                communityId,
+                challengeId,
+                deps.clock,
+              );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
       }
       const learnerCommunityWelcomeMatch =
         /^\/v1\/learner\/communities\/([^/]+)\/welcome$/.exec(path);
@@ -4822,6 +4903,113 @@ export async function dispatch(
         context,
         decodeURIComponent(communityMessagingMatch[1]!),
         parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityGamificationMatch =
+      /^\/v1\/communities\/([^/]+)\/gamification$/.exec(path);
+    if (request.method === "GET" && communityGamificationMatch) {
+      const result = await getCommunityGamificationSettings(
+        deps.db,
+        context,
+        decodeURIComponent(communityGamificationMatch[1]!),
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    if (request.method === "PATCH" && communityGamificationMatch) {
+      const parsed = updateCommunityGamificationSettingsBodySchema.safeParse(
+        request.body ?? {},
+      );
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await updateCommunityGamificationSettings(
+        deps.db,
+        context,
+        decodeURIComponent(communityGamificationMatch[1]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityLeaderboardMatch =
+      /^\/v1\/communities\/([^/]+)\/leaderboard$/.exec(path);
+    if (request.method === "GET" && communityLeaderboardMatch) {
+      const parsed = communityLeaderboardQuerySchema.safeParse({
+        period: query.get("period") ?? undefined,
+        limit: query.get("limit") ?? undefined,
+      });
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await getCommunityLeaderboard(
+        deps.db,
+        context,
+        decodeURIComponent(communityLeaderboardMatch[1]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityChallengesMatch =
+      /^\/v1\/communities\/([^/]+)\/challenges$/.exec(path);
+    if (request.method === "GET" && communityChallengesMatch) {
+      const result = await listCommunityChallenges(
+        deps.db,
+        context,
+        decodeURIComponent(communityChallengesMatch[1]!),
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    if (request.method === "POST" && communityChallengesMatch) {
+      const parsed = createCommunityChallengeBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await createCommunityChallenge(
+        deps.db,
+        context,
+        decodeURIComponent(communityChallengesMatch[1]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 201, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityChallengeMatch =
+      /^\/v1\/communities\/([^/]+)\/challenges\/([^/]+)$/.exec(path);
+    if (request.method === "PATCH" && communityChallengeMatch) {
+      const parsed = updateCommunityChallengeBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await updateCommunityChallenge(
+        deps.db,
+        context,
+        decodeURIComponent(communityChallengeMatch[1]!),
+        decodeURIComponent(communityChallengeMatch[2]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    if (request.method === "DELETE" && communityChallengeMatch) {
+      const result = await deleteCommunityChallenge(
+        deps.db,
+        context,
+        decodeURIComponent(communityChallengeMatch[1]!),
+        decodeURIComponent(communityChallengeMatch[2]!),
         deps.clock,
       );
       return result.ok

@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
+import { pointsForRemovedContent } from "./community-gamification.js";
 import * as schema from "./db/schema/index.js";
 import type { AppDb } from "./types.js";
 
@@ -23,8 +24,9 @@ export async function clearCommunityMediaReferences(
 /**
  * The one way posts and comments are removed: they are soft-deleted (a post
  * takes its comments with it) and their media links dropped. Counts and
- * thread placeholders read `deleted_at`, so they stay right. Returns how many
- * live posts and comments were removed.
+ * thread placeholders read `deleted_at`, so they stay right, and the points
+ * they earned are taken back (#993). Returns how many live posts and comments
+ * were removed.
  */
 export async function removeCommunityContent(
   db: AppDb,
@@ -69,5 +71,11 @@ export async function removeCommunityContent(
         .returning({ id: schema.communityComments.id })
     : [];
   await clearCommunityMediaReferences(db, schoolId, [...postIds, ...commentIds]);
+  await pointsForRemovedContent(
+    db,
+    schoolId,
+    { postIds: posts.map((row) => row.id), commentIds: comments.map((row) => row.id) },
+    { now: () => now },
+  );
   return { posts: posts.length, comments: comments.length };
 }

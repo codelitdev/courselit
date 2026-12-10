@@ -28,6 +28,7 @@ export const DIGEST_NOTIFICATION_TYPES: ReadonlySet<string> = new Set([
   "community_reply",
   "community_reply_liked",
   "community_mention",
+  "community_challenge_completed",
   // Direct messages are throttled per conversation too (community-direct-messages.ts).
   "community_direct_message",
 ]);

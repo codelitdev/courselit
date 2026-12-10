@@ -1,4 +1,5 @@
 import { schoolLearnerTranslator } from "./learner-translator.js";
+import { pointsForNewPost } from "./community-gamification.js";
 import {
   type Clock,
   createPlatformError,
@@ -1087,6 +1088,11 @@ export async function persistSpacePost(
       return references;
     }
   }
+  await pointsForNewPost(
+    db,
+    { schoolId: author.schoolId, schoolAccountId: author.schoolAccountId, postId: row.id },
+    clock,
+  );
   return {
     ok: true,
     value: {
