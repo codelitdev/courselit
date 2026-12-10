@@ -1,5 +1,6 @@
 import { schoolLearnerTranslator } from "./learner-translator.js";
 import { isUniqueViolation } from "./db/unique-violation.js";
+import { bumpPostActivity } from "./community-feed.js";
 import type { LearnerTranslator } from "@courselit/learner-i18n";
 import {
   type Clock,
@@ -5007,6 +5008,7 @@ export async function createComment(
       return references;
     }
   }
+  await bumpPostActivity(db, post.id, now);
   const communityPublicId = (await publicCommunityId(db, post.communityId)) ?? "";
   await recordActivity(
     db,

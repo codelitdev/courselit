@@ -9,11 +9,27 @@ import {
   uuidv7,
 } from "@codelitdev/platform";
 import {
+  type CommunityFeedSort,
+  type CommunityFeedTopPeriod,
+  communityFeedTopSince,
+  DEFAULT_COMMUNITY_FEED_SORT,
+  DEFAULT_COMMUNITY_FEED_TOP_PERIOD,
   DEFAULT_SPACE_ICON,
   isSpaceIconName,
   type MediaRef,
 } from "@courselit/api-contract";
-import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import {
+  decodeFeedCursor,
+  encodeFeedCursor,
+  feedAfterCursor,
+  feedLastSeenAt,
+  feedTimeColumn,
+  feedTopScore,
+  isNewFeedPost,
+  newCommentCounts,
+  recordFeedVisit,
+} from "./community-feed.js";
 import {
   communityGifUrls,
   type CommunitySearchMatchDto,
@@ -1007,6 +1023,7 @@ async function insertSpacePost(
     videoUrls: communityVideoUrls(input.videoUrls ?? []),
     pinned: false,
     commentsLocked: false,
+    lastActivityAt: now,
     editedAt: null,
     deletedAt: null,
     createdAt: now,
@@ -1199,110 +1216,151 @@ async function notifySpacePost(
   }
 }
 
-async function feedCursorCondition(
-  db: AppDb,
-  schoolId: string,
-  cursor: string | undefined,
-) {
-  if (!cursor) return undefined;
-  const [row] = await db
-    .select({
-      id: schema.communityPosts.id,
-      createdAt: schema.communityPosts.createdAt,
-    })
-    .from(schema.communityPosts)
-    .where(
-      and(
-        eq(schema.communityPosts.schoolId, schoolId),
-        eq(schema.communityPosts.publicId, cursor),
-      ),
-    )
-    .limit(1);
-  if (!row) return undefined;
-  return or(
-    lt(schema.communityPosts.createdAt, row.createdAt),
-    and(
-      eq(schema.communityPosts.createdAt, row.createdAt),
-      lt(schema.communityPosts.id, row.id),
-    ),
-  );
-}
+export type LearnerFeedItemDto = LearnerSpaceFeedPostDto & {
+  lastActivityAt: string;
+  isNew: boolean;
+  newCommentsCount: number;
+};
 
+/**
+ * The learner's feed: every space they can open, or one. Pinned posts first,
+ * then by latest activity, newest, or top (reactions plus comments) among
+ * posts from a period. Marks what is new since `since`, or else since the
+ * learner's last recorded visit to this feed.
+ */
 export async function listLearnerSpaceFeed(
   db: AppDb,
   viewer: CommunityLearnerViewer,
-  options: { cursor?: string; limit: number; spaceId?: string },
+  options: {
+    cursor?: string;
+    limit: number;
+    spaceId?: string;
+    sort?: CommunityFeedSort;
+    period?: CommunityFeedTopPeriod;
+    since?: string;
+  },
+  clock: Clock,
 ): Promise<
   Result<{
-    items: LearnerSpaceFeedPostDto[];
+    items: LearnerFeedItemDto[];
     nextCursor: string | null;
     banner: string;
+    lastSeenAt: string | null;
   }>
 > {
+  const sort = options.sort ?? DEFAULT_COMMUNITY_FEED_SORT;
+  const cursor = options.cursor ? decodeFeedCursor(options.cursor, sort) : null;
+  if (options.cursor && !cursor) return validation("invalid_cursor");
   const community = await schoolCommunity(db, viewer.schoolId);
   const banner = community?.banner ?? "";
   const accessible = await accessibleSpaceIds(db, viewer.schoolId, viewer.learnerId, viewer.authenticationMethod);
-  const cursorWhere = await feedCursorCondition(db, viewer.schoolId, options.cursor);
+  let spaceIds = [...accessible];
+  let feedSpaceId: string | null = null;
   if (options.spaceId) {
     const space = await loadSpace(db, viewer.schoolId, options.spaceId);
     if (!space || !accessible.has(space.id)) return notFound();
-    const rows = await db
-      .select({ post: schema.communityPosts, space: schema.spaces })
-      .from(schema.communityPosts)
-      .innerJoin(schema.spaces, eq(schema.spaces.id, schema.communityPosts.spaceId))
-      .where(
-        and(
-          eq(schema.communityPosts.schoolId, viewer.schoolId),
-          eq(schema.communityPosts.spaceId, space.id),
-          isNull(schema.communityPosts.deletedAt),
-          ...(cursorWhere ? [cursorWhere] : []),
-        ),
-      )
-      .orderBy(desc(schema.communityPosts.createdAt), desc(schema.communityPosts.id))
-      .limit(options.limit + 1);
-    const page = rows.slice(0, options.limit);
-    const items = await mapLearnerSpaceFeedPosts(db, viewer, page);
-    return {
-      ok: true,
-      value: {
-        items,
-        nextCursor:
-          rows.length > options.limit ? page[page.length - 1]!.post.publicId : null,
-        banner,
-      },
-    };
+    spaceIds = [space.id];
+    feedSpaceId = space.id;
   }
-  const spaceIds = [...accessible];
+  const account = { schoolId: viewer.schoolId, schoolAccountId: viewer.learnerId };
+  const since = options.since
+    ? new Date(options.since)
+    : await feedLastSeenAt(db, account, feedSpaceId);
+  const lastSeenAt = since ? serializeDate(since) : null;
   if (spaceIds.length === 0)
-    return { ok: true, value: { items: [], nextCursor: null, banner } };
+    return { ok: true, value: { items: [], nextCursor: null, banner, lastSeenAt } };
+
+  const time = feedTimeColumn(sort);
+  const conditions = [
+    eq(schema.communityPosts.schoolId, viewer.schoolId),
+    inArray(schema.communityPosts.spaceId, spaceIds),
+    isNull(schema.communityPosts.deletedAt),
+  ];
+  if (sort === "top") {
+    const from = communityFeedTopSince(
+      options.period ?? DEFAULT_COMMUNITY_FEED_TOP_PERIOD,
+      clock.now(),
+    );
+    // Pinned posts stay on top whatever their age.
+    if (from)
+      conditions.push(
+        or(eq(schema.communityPosts.pinned, true), gte(schema.communityPosts.createdAt, from))!,
+      );
+  }
+  if (cursor) conditions.push(feedAfterCursor(cursor));
   const rows = await db
-    .select({
-      post: schema.communityPosts,
-      space: schema.spaces,
-    })
+    .select({ post: schema.communityPosts, space: schema.spaces, score: feedTopScore })
     .from(schema.communityPosts)
     .innerJoin(schema.spaces, eq(schema.spaces.id, schema.communityPosts.spaceId))
-    .where(
-      and(
-        eq(schema.communityPosts.schoolId, viewer.schoolId),
-        inArray(schema.communityPosts.spaceId, spaceIds),
-        isNull(schema.communityPosts.deletedAt),
-        ...(cursorWhere ? [cursorWhere] : []),
-      ),
+    .where(and(...conditions))
+    .orderBy(
+      desc(schema.communityPosts.pinned),
+      ...(sort === "top" ? [desc(feedTopScore)] : []),
+      desc(time),
+      desc(schema.communityPosts.id),
     )
-    .orderBy(desc(schema.communityPosts.createdAt), desc(schema.communityPosts.id))
     .limit(options.limit + 1);
   const page = rows.slice(0, options.limit);
-  const items = await mapLearnerSpaceFeedPosts(db, viewer, page);
+  const mapped = await mapLearnerSpaceFeedPosts(db, viewer, page);
+  const newComments = await newCommentCounts(
+    db,
+    viewer.schoolId,
+    viewer.learnerId,
+    page.map((row) => row.post.id),
+    since,
+  );
+  const items = mapped.map((item, index) => {
+    const post = page[index]!.post;
+    return {
+      ...item,
+      lastActivityAt: serializeDate(post.lastActivityAt),
+      isNew: isNewFeedPost(post, viewer.learnerId, since),
+      newCommentsCount: newComments.get(post.id) ?? 0,
+    };
+  });
+  const last = page.at(-1);
   return {
     ok: true,
     value: {
       items,
       nextCursor:
-        rows.length > options.limit ? page[page.length - 1]!.post.publicId : null,
+        rows.length > options.limit && last
+          ? encodeFeedCursor({
+              sort,
+              pinned: last.post.pinned,
+              at: sort === "activity" ? last.post.lastActivityAt : last.post.createdAt,
+              score: sort === "top" ? Number(last.score) : null,
+              id: last.post.id,
+            })
+          : null,
       banner,
+      lastSeenAt,
     },
   };
+}
+
+/** Records that the learner looked at their home feed or a space's feed. */
+export async function markLearnerFeedSeen(
+  db: AppDb,
+  viewer: CommunityLearnerViewer,
+  input: { spaceId?: string },
+  clock: Clock,
+): Promise<Result<{ seenAt: string }>> {
+  let spaceId: string | null = null;
+  if (input.spaceId) {
+    const space = await loadSpace(db, viewer.schoolId, input.spaceId);
+    if (!space) return notFound();
+    const accessible = await accessibleSpaceIds(db, viewer.schoolId, viewer.learnerId, viewer.authenticationMethod);
+    if (!accessible.has(space.id)) return notFound();
+    spaceId = space.id;
+  }
+  const seenAt = await recordFeedVisit(
+    db,
+    { schoolId: viewer.schoolId, schoolAccountId: viewer.learnerId },
+    spaceId,
+    clock,
+  );
+  return { ok: true, value: { seenAt: serializeDate(seenAt) } };
 }
 
 /**

@@ -68,6 +68,10 @@
       "types": "./src/community-content.ts",
       "import": "./src/community-content.ts"
     },
+    "./community-feed": {
+      "types": "./src/community-feed.ts",
+      "import": "./src/community-feed.ts"
+    },
     "./community-search": {
       "types": "./src/community-search.ts",
       "import": "./src/community-search.ts"

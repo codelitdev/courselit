@@ -86,6 +86,10 @@ export const communityPosts = pgTable(
     pinned: boolean("pinned").notNull().default(false),
     /** Set by a moderator to stop new comments and replies; the post stays visible. */
     commentsLocked: boolean("comments_locked").notNull().default(false),
+    /** When it was posted or last commented on, for the feed's "Latest activity" order. */
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true })
+      .notNull()
+      .default(sql`date_trunc('milliseconds', now())`),
     /** Set when the author changes the post, for its "Edited" label. */
     editedAt: timestamp("edited_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -107,6 +111,19 @@ export const communityPosts = pgTable(
     accountFeed: index("community_posts_account_feed_idx").on(
       table.schoolId,
       table.updatedAt,
+      table.createdAt,
+      table.id,
+    ),
+    /** The learner feed's orders (spaces.ts `listLearnerSpaceFeed`). */
+    spaceActivity: index("community_posts_space_activity_idx").on(
+      table.spaceId,
+      table.pinned,
+      table.lastActivityAt,
+      table.id,
+    ),
+    spaceCreated: index("community_posts_space_created_idx").on(
+      table.spaceId,
+      table.pinned,
       table.createdAt,
       table.id,
     ),

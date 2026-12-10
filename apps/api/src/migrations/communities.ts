@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import { communityGifUrls, communityVideoUrls } from "../communities.js";
+import { bumpPostActivity } from "../community-feed.js";
 import * as schema from "../db/schema/index.js";
 import { ensureCommunitySpace } from "../spaces.js";
 import { majorToMinor } from "@courselit/api-contract/money";
@@ -1003,6 +1004,7 @@ export async function importLegacyCommunities(
         gifUrls: legacyGifUrls(record),
         videoUrls: legacyVideoUrls(record),
         pinned: booleanValue(record.pinned, false),
+        lastActivityAt: timestamps.createdAt,
         deletedAt: record.deleted === true ? timestamps.updatedAt : null,
         createdAt: timestamps.createdAt,
         updatedAt: timestamps.updatedAt,
@@ -1077,6 +1079,7 @@ export async function importLegacyCommunities(
           createdAt: timestamps.createdAt,
           updatedAt: timestamps.updatedAt,
         });
+        if (itemRecord.deleted !== true) await bumpPostActivity(db, postId, timestamps.createdAt);
         await persistCommunityMedia(mediaRefs, targetId, sourceId, postRow.schoolId);
         await addMapping(db, { clock: input.clock, runId, sourceSystem, sourceCollection: COLLECTIONS.comments, sourceId, targetTable: "communityComments", targetId, schoolId: postRow.schoolId });
         commentRows.set(sourceId, { id: targetId, postId, communityId: postRow.communityId, schoolId: postRow.schoolId });

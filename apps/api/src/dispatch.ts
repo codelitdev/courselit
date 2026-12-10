@@ -22,6 +22,8 @@ import {
   communityListQuerySchema,
   communityPostListQuerySchema,
   learnerFeedSearchQuerySchema,
+  learnerFeedQuerySchema,
+  markLearnerFeedSeenBodySchema,
   communityMembershipListQuerySchema,
   communityDirectoryQuerySchema,
   updateCommunityDirectorySettingsBodySchema,
@@ -514,6 +516,7 @@ import {
   getLearnerSpacePost,
   listAdminSpaces,
   listLearnerSpaceFeed,
+  markLearnerFeedSeen,
   searchLearnerFeed,
   listLearnerSpaces,
   listSpaceReports,
@@ -2048,10 +2051,13 @@ export async function dispatch(
           : errorResponse(result.error);
       }
       if (request.method === "GET" && path === "/v1/learner/feed") {
-        const parsed = communityListQuerySchema.safeParse({
+        const parsed = learnerFeedQuerySchema.safeParse({
           cursor: query.get("cursor") ?? undefined,
           limit: query.get("limit") ?? undefined,
           spaceId: query.get("spaceId") ?? undefined,
+          sort: query.get("sort") ?? undefined,
+          period: query.get("period") ?? undefined,
+          since: query.get("since") ?? undefined,
         });
         if (!parsed.success) {
           return errorResponse(createPlatformError("validation_failed"));
@@ -2060,6 +2066,22 @@ export async function dispatch(
           deps.db,
           learnerCommunityViewer,
           parsed.data,
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "POST" && path === "/v1/learner/feed/seen") {
+        const parsed = markLearnerFeedSeenBodySchema.safeParse(request.body ?? {});
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await markLearnerFeedSeen(
+          deps.db,
+          learnerCommunityViewer,
+          parsed.data,
+          deps.clock,
         );
         return result.ok
           ? { status: 200, body: result.value }

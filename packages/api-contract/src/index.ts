@@ -23,6 +23,13 @@ export * from "./youtube.js";
 export * from "./community-content.js";
 export * from "./member-profile.js";
 export * from "./community-mentions.js";
+export * from "./community-feed.js";
+import {
+  COMMUNITY_FEED_SORTS,
+  COMMUNITY_FEED_TOP_PERIODS,
+  DEFAULT_COMMUNITY_FEED_SORT,
+  DEFAULT_COMMUNITY_FEED_TOP_PERIOD,
+} from "./community-feed.js";
 import { MENTION_SUGGESTIONS_LIMIT } from "./community-mentions.js";
 import {
   COMMUNITY_PROFILE_FIELD_OPTIONS_MAX,
@@ -2532,6 +2539,16 @@ export const communityPostListItemSchema = communityPostSchema.extend({
   match: communitySearchMatchSchema.optional(),
 });
 
+/** A post in the learner feed, with what is new to the viewer since their last visit. */
+export const learnerFeedItemSchema = learnerFeedPostSchema.extend({
+  /** When it was posted or last commented on. */
+  lastActivityAt: z.string(),
+  /** Posted by someone else after the viewer's last visit to this feed. */
+  isNew: z.boolean(),
+  /** Comments and replies by others after the viewer's last visit to this feed. */
+  newCommentsCount: z.number().int().nonnegative(),
+});
+
 export const learnerFeedSearchResultSchema = learnerFeedPostSchema.extend({
   match: communitySearchMatchSchema,
 });
@@ -2649,6 +2666,29 @@ export const communityReportSchema = z.object({
 export const communityListQuerySchema = z.object({
   cursor: z.string().max(500).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(25),
+  spaceId: z.string().trim().min(1).max(100).optional(),
+});
+
+export const communityFeedSortSchema = z.enum(COMMUNITY_FEED_SORTS);
+export const communityFeedTopPeriodSchema = z.enum(COMMUNITY_FEED_TOP_PERIODS);
+
+/**
+ * A learner's feed: all the spaces they can open, or one. Pinned posts come
+ * first in every order.
+ */
+export const learnerFeedQuerySchema = communityListQuerySchema.extend({
+  sort: communityFeedSortSchema.default(DEFAULT_COMMUNITY_FEED_SORT),
+  /** How far back `top` looks for posts; ignored by the other orders. */
+  period: communityFeedTopPeriodSchema.default(DEFAULT_COMMUNITY_FEED_TOP_PERIOD),
+  /**
+   * Show what is new since this time instead of since the stored last visit,
+   * so the indicators hold while the learner changes the order.
+   */
+  since: z.string().datetime({ offset: true }).optional(),
+});
+
+export const markLearnerFeedSeenBodySchema = z.object({
+  /** The space's feed; leave out for the home feed. */
   spaceId: z.string().trim().min(1).max(100).optional(),
 });
 
@@ -4743,15 +4783,34 @@ export const contract = c.router({
   listLearnerFeed: {
     method: "GET",
     path: "/v1/learner/feed",
-    query: communityListQuerySchema,
+    query: learnerFeedQuerySchema,
+    summary:
+      "The learner's feed, by latest activity, newest or top posts, with what is new since their last visit",
     responses: {
       200: z.object({
-        items: z.array(learnerFeedPostSchema),
+        items: z.array(learnerFeedItemSchema),
         nextCursor: z.string().nullable(),
         banner: z.string(),
+        /** What "new" is measured from; null before the first visit. */
+        lastSeenAt: z.string().nullable(),
       }),
+      400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  markLearnerFeedSeen: {
+    method: "POST",
+    path: "/v1/learner/feed/seen",
+    body: markLearnerFeedSeenBodySchema,
+    summary:
+      "Records that the learner looked at their home feed or a space's feed, so later posts and comments show as new",
+    responses: {
+      200: z.object({ seenAt: z.string() }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      404: platformErrorSchema,
     },
   },
   searchLearnerFeed: {

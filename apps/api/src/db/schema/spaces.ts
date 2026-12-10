@@ -9,6 +9,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -132,5 +133,30 @@ export const spaceFollowers = pgTable(
       table.schoolAccountId,
       table.spaceId,
     ),
+  }),
+);
+
+/**
+ * When a member last looked at a feed: the home feed (no space) or one space's.
+ * Posts and comments after it show as new to them.
+ */
+export const spaceFeedVisits = pgTable(
+  "space_feed_visits",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    schoolAccountId: uuid("school_account_id")
+      .notNull()
+      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    /** Null for the home feed. */
+    spaceId: uuid("space_id").references(() => spaces.id, { onDelete: "cascade" }),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    accountFeed: unique("space_feed_visits_account_space_uidx")
+      .on(table.schoolAccountId, table.spaceId)
+      .nullsNotDistinct(),
   }),
 );

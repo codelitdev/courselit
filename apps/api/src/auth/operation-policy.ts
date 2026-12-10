@@ -482,6 +482,7 @@ export const OPERATION_POLICIES = {
   finalizeLearnerAvatarMediaUpload: learnerOp(),
   listLearnerCommunities: learnerOp(),
   listLearnerFeed: learnerOp(),
+  markLearnerFeedSeen: learnerOp(),
   searchLearnerFeed: learnerOp(),
   getLearnerCommunity: learnerOp(),
   listLearnerCommunityMembers: learnerOp(),
