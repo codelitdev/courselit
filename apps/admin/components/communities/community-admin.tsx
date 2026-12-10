@@ -3,6 +3,7 @@
 import { goLiveErrorMessage } from "@/lib/go-live-errors";
 import { orderBumpErrorMessage } from "@/lib/order-bump";
 import {
+  BarChart3,
   ExternalLink,
   CalendarClock,
   Flag,
@@ -38,6 +39,7 @@ import { truncateText } from "@/lib/truncate";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 import { storefrontUrl } from "@/lib/storefront-url";
 import { cn } from "@/lib/utils";
+import { CommunityAnalytics } from "./community-analytics";
 import { CommunityDetails } from "./community-details";
 import { CommunityMembers } from "./community-members";
 import { CommunityPosts } from "./community-posts";
@@ -63,7 +65,8 @@ export type CommunityManageSection =
   | "memberships"
   | "spaces"
   | "posts"
-  | "reports";
+  | "reports"
+  | "analytics";
 
 type ApiError = { message?: string; details?: { reason?: string } };
 
@@ -100,6 +103,7 @@ const SECTION_LABELS: Record<CommunityManageSection, string | null> = {
   spaces: "Spaces",
   posts: "Posts",
   reports: "Reports",
+  analytics: "Analytics",
 };
 
 function sectionFor(pathname: string): CommunityManageSection {
@@ -108,6 +112,7 @@ function sectionFor(pathname: string): CommunityManageSection {
   if (pathname.startsWith("/community/spaces")) return "spaces";
   if (pathname.startsWith("/community/posts")) return "posts";
   if (pathname.startsWith("/community/reports")) return "reports";
+  if (pathname.startsWith("/community/analytics")) return "analytics";
   return "details";
 }
 
@@ -228,6 +233,7 @@ export function CommunityAdmin() {
   const canWrite = hasSchoolPermission(school, "communities:write");
   const canModerate = hasSchoolPermission(school, "communities:moderate");
   const canEditWebsite = hasSchoolPermission(school, "storefront:write");
+  const canReadAnalytics = hasSchoolPermission(school, "analytics:read");
   const host = school?.storefrontHost?.trim();
   const address = `${host || "[your-school]"}/join`;
   const salesPageUrl = storefrontUrl("/join", school?.storefrontOrigin);
@@ -272,7 +278,11 @@ export function CommunityAdmin() {
 
   function renderBody() {
     if (!community || !school) return null;
-    if (!canWrite && !((section === "reports" || section === "posts") && canModerate)) {
+    if (
+      !canWrite &&
+      !((section === "reports" || section === "posts") && canModerate) &&
+      !(section === "analytics" && canReadAnalytics)
+    ) {
       return <PermissionMessage permission="communities:write" />;
     }
     if (!community.enabled && section === "setup") {
@@ -338,6 +348,13 @@ export function CommunityAdmin() {
         href: "/community/reports",
         count: pendingReports,
         icon: Flag,
+      },
+      {
+        value: "analytics",
+        label: "Analytics",
+        href: "/community/analytics",
+        count: null,
+        icon: BarChart3,
       },
     ] as const;
     const activeSection = section === "setup" ? "details" : section;
@@ -410,6 +427,7 @@ export function CommunityAdmin() {
             if (tab.value === "spaces" && !canWrite) return null;
             if (tab.value === "posts" && !canModerate) return null;
             if (tab.value === "reports" && !canModerate) return null;
+            if (tab.value === "analytics" && !canReadAnalytics) return null;
             const Icon = tab.icon;
             return (
               <Link
@@ -488,6 +506,10 @@ export function CommunityAdmin() {
               setError={setError}
             />
           </div>
+        ) : null}
+        {canReadAnalytics && activeSection === "analytics" ? (
+          // Mounted only while open, so it shows the latest figures.
+          <CommunityAnalytics communityId={community.id} plans={plans} request={request} />
         ) : null}
         <Dialog open={confirmOffline} onOpenChange={setConfirmOffline}>
           <DialogContent>

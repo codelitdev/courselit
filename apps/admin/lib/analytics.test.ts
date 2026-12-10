@@ -1,9 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import {
+  activeShare,
   ANALYTICS_RANGES,
   formatAxisCurrency,
   formatGrowth,
   formatMinorCurrency,
+  formatRate,
+  formatWeekLabel,
   salesAxisTicks,
 } from "./analytics";
 
@@ -76,5 +79,25 @@ describe("salesAxisTicks", () => {
 
   it("ignores bad input", () => {
     expect(salesAxisTicks(Number.NaN, "USD")).toEqual([0, 100, 200, 300, 400]);
+  });
+});
+
+describe("community analytics formatting", () => {
+  it("formats churn and other shares as percents", () => {
+    expect(formatRate(null)).toBe("—");
+    expect(formatRate(0)).toBe("0%");
+    expect(formatRate(0.1667)).toBe("16.7%");
+    expect(formatRate(1)).toBe("100%");
+  });
+
+  it("labels a week by the day it starts, in UTC", () => {
+    expect(formatWeekLabel("2026-03-09")).toContain("09");
+  });
+
+  it("says what share of members were active", () => {
+    expect(activeShare(3, 12)).toBe("25% of 12 members");
+    expect(activeShare(0, 0)).toBeNull();
+    // Members who have since left can still have been active.
+    expect(activeShare(5, 4)).toBe("100% of 4 members");
   });
 });

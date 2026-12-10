@@ -57,3 +57,27 @@ export function salesAxisTicks(maxMinor: number, currency: string, count = 4): n
   const steps = max === 0 ? count : Math.max(1, Math.ceil(max / step));
   return Array.from({ length: steps + 1 }, (_, index) => index * step);
 }
+
+/** A share from 0 to 1 as a percent with up to one decimal: 0.1667 is "16.7%". */
+export function formatRate(rate: number | null): string {
+  if (rate === null) return "—";
+  return `${Number((rate * 100).toFixed(1))}%`;
+}
+
+/** The label of a week in a weekly chart: the day it starts, e.g. "09 Mar". */
+export function formatWeekLabel(weekStart: string): string {
+  return new Date(`${weekStart}T00:00:00Z`).toLocaleDateString(undefined, {
+    day: "2-digit",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
+/**
+ * What share of the members now an active-member count is, for the line under
+ * the figure; null without members.
+ */
+export function activeShare(active: number, members: number): string | null {
+  if (members <= 0) return null;
+  return `${formatRate(Math.min(active / members, 1))} of ${members.toLocaleString()} members`;
+}

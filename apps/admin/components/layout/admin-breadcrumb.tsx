@@ -106,6 +106,9 @@ export function getFallbackBreadcrumbs(pathname: string): BreadcrumbItemType[] {
   if (clean === "/community/reports" || clean === "/community/manage/reports") {
     return [{ label: "Community", href: "/community" }, { label: "Reports" }];
   }
+  if (clean === "/community/analytics") {
+    return [{ label: "Community", href: "/community" }, { label: "Analytics" }];
+  }
 
   // Contacts
   if (clean === "/contacts") {
