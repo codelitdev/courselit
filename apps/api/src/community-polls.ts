@@ -1,4 +1,9 @@
-import { type Clock, createPlatformError, type PlatformError, uuidv7 } from "@codelitdev/platform";
+import {
+  type Clock,
+  createPlatformError,
+  type PlatformError,
+  uuidv7,
+} from "@codelitdev/platform";
 import {
   type CommunityPollInput,
   type CommunityPostDraftPoll,
@@ -45,12 +50,17 @@ function validation(reason: string): Result<never> {
 function pollHasVotes(): Result<never> {
   return {
     ok: false,
-    error: createPlatformError("conflict", { safeDetails: { reason: "poll_has_votes" } }),
+    error: createPlatformError("conflict", {
+      safeDetails: { reason: "poll_has_votes" },
+    }),
   };
 }
 
 function optionsFrom(labels: readonly string[], clock: Clock) {
-  return labels.map((label) => ({ id: `opt_${uuidv7(clock).replace(/-/g, "")}`, label }));
+  return labels.map((label) => ({
+    id: `opt_${uuidv7(clock).replace(/-/g, "")}`,
+    label,
+  }));
 }
 
 function endsAtProblem(endsAt: string | null, now: Date): string | null {
@@ -98,7 +108,9 @@ export function communityPollInputFromDraft(
 }
 
 function sameLabels(left: readonly string[], right: readonly string[]) {
-  return left.length === right.length && left.every((label, index) => label === right[index]);
+  return (
+    left.length === right.length && left.every((label, index) => label === right[index])
+  );
 }
 
 /**
@@ -235,7 +247,10 @@ export async function communityPollTallies(
 }
 
 /** Whether anyone voted in a post's poll. */
-export async function communityPollHasVotes(db: AppDb, postId: string): Promise<boolean> {
+export async function communityPollHasVotes(
+  db: AppDb,
+  postId: string,
+): Promise<boolean> {
   const [row] = await db
     .select({ id: schema.communityPollVotes.id })
     .from(schema.communityPollVotes)
@@ -285,7 +300,12 @@ export function communityPollView(
 /** Replaces a member's picks in a poll; an empty list removes their vote. */
 export async function saveCommunityPollVote(
   db: AppDb,
-  input: { schoolId: string; postId: string; schoolAccountId: string; optionIds: readonly string[] },
+  input: {
+    schoolId: string;
+    postId: string;
+    schoolAccountId: string;
+    optionIds: readonly string[];
+  },
   clock: Clock,
 ): Promise<void> {
   const now = clock.now();
@@ -316,6 +336,11 @@ export async function saveCommunityPollVote(
 }
 
 /** Removes every vote in a post's poll, when its options are replaced or it is removed. */
-export async function clearCommunityPollVotes(db: AppDb, postId: string): Promise<void> {
-  await db.delete(schema.communityPollVotes).where(eq(schema.communityPollVotes.postId, postId));
+export async function clearCommunityPollVotes(
+  db: AppDb,
+  postId: string,
+): Promise<void> {
+  await db
+    .delete(schema.communityPollVotes)
+    .where(eq(schema.communityPollVotes.postId, postId));
 }

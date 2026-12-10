@@ -47,7 +47,9 @@ describe("poll rules shared by the API and apps", () => {
       communityPollOptionsProblem(Array.from({ length: 11 }, (_, i) => `O${i}`)),
     ).toBe("too_many_options");
     expect(communityPollOptionsProblem(["Yes", " yes "])).toBe("duplicate_options");
-    expect(communityPollOptionsProblem(["Yes", "x".repeat(101)])).toBe("option_too_long");
+    expect(communityPollOptionsProblem(["Yes", "x".repeat(101)])).toBe(
+      "option_too_long",
+    );
     expect(communityPollOptionsProblem(["Yes", "No"])).toBeNull();
   });
 
@@ -74,7 +76,11 @@ describe("community poll logic", () => {
 
   it("builds a poll and refuses an end in the past", () => {
     const poll = built(
-      { question: " Which day? ", options: [" Mon ", "Tue"], endsAt: "2026-03-05T00:00:00Z" },
+      {
+        question: " Which day? ",
+        options: [" Mon ", "Tue"],
+        endsAt: "2026-03-05T00:00:00Z",
+      },
       clock,
     );
     expect(poll).toMatchObject({
@@ -102,7 +108,12 @@ describe("community poll logic", () => {
 
   it("locks the options once anyone voted, but allows the question, end and closing", () => {
     const poll = built({ options: ["A", "B"] }, clock);
-    const newOptions = editedCommunityPoll(poll, { input: { options: ["A", "C"] } }, true, clock);
+    const newOptions = editedCommunityPoll(
+      poll,
+      { input: { options: ["A", "C"] } },
+      true,
+      clock,
+    );
     expect(newOptions.ok).toBe(false);
     if (!newOptions.ok) expect(newOptions.error.code).toBe("conflict");
     const choiceType = editedCommunityPoll(
@@ -116,7 +127,13 @@ describe("community poll logic", () => {
 
     const question = editedCommunityPoll(
       poll,
-      { input: { options: ["A", "B"], question: "New?", endsAt: "2026-04-01T00:00:00Z" } },
+      {
+        input: {
+          options: ["A", "B"],
+          question: "New?",
+          endsAt: "2026-04-01T00:00:00Z",
+        },
+      },
       true,
       clock,
     );
@@ -127,7 +144,12 @@ describe("community poll logic", () => {
     expect(closed.ok && closed.value.poll?.closedAt).toBe(START);
 
     // Without votes, anything goes; new options get new ids.
-    const replaced = editedCommunityPoll(poll, { input: { options: ["X", "Y", "Z"] } }, false, clock);
+    const replaced = editedCommunityPoll(
+      poll,
+      { input: { options: ["X", "Y", "Z"] } },
+      false,
+      clock,
+    );
     expect(replaced.ok && replaced.value.poll?.options.map((o) => o.label)).toEqual([
       "X",
       "Y",
@@ -146,9 +168,13 @@ describe("community poll logic", () => {
     expect(communityPollVoteProblem(poll, [a!], now)).toBeNull();
     expect(communityPollVoteProblem(poll, [], now)).toBeNull();
     expect(communityPollVoteProblem(poll, [a!, b!], now)).toBe("single_choice_poll");
-    expect(communityPollVoteProblem({ ...poll, multipleChoice: true }, [a!, b!], now)).toBeNull();
+    expect(
+      communityPollVoteProblem({ ...poll, multipleChoice: true }, [a!, b!], now),
+    ).toBeNull();
     expect(communityPollVoteProblem(poll, [a!, a!], now)).toBe("invalid_poll_option");
-    expect(communityPollVoteProblem(poll, ["opt_other"], now)).toBe("invalid_poll_option");
+    expect(communityPollVoteProblem(poll, ["opt_other"], now)).toBe(
+      "invalid_poll_option",
+    );
     expect(communityPollVoteProblem({ ...poll, closedAt: START }, [a!], now)).toBe(
       "poll_closed",
     );
@@ -165,12 +191,21 @@ describe("community poll logic", () => {
     expect(hidden.options.map((option) => option.votes)).toEqual([null, null]);
     expect(hidden.voters).toBe(2);
     expect(hidden).toMatchObject({ canVote: true, canClose: false });
-    const voted = communityPollView(poll, { ...tally, viewerOptionIds: [a!] }, member, now);
+    const voted = communityPollView(
+      poll,
+      { ...tally, viewerOptionIds: [a!] },
+      member,
+      now,
+    );
     expect(voted.options.map((option) => option.votes)).toEqual([2, 0]);
     const author = communityPollView(poll, tally, { ...member, isAuthor: true }, now);
     expect(author).toMatchObject({ resultsVisible: true, canClose: true });
     const closed = communityPollView({ ...poll, closedAt: START }, tally, member, now);
-    expect(closed).toMatchObject({ closed: true, resultsVisible: true, canVote: false });
+    expect(closed).toMatchObject({
+      closed: true,
+      resultsVisible: true,
+      canVote: false,
+    });
   });
 });
 
@@ -254,7 +289,10 @@ async function setup() {
     });
     return {
       accountId: account!.id,
-      headers: { cookie: learnerCookie(signedUp), "x-school-id": world.schoolA.publicId },
+      headers: {
+        cookie: learnerCookie(signedUp),
+        "x-school-id": world.schoolA.publicId,
+      },
     };
   };
   const author = await member("poll-author@example.com");
@@ -322,7 +360,12 @@ describe.serial("polls in community posts (#1048)", () => {
       const postId = (created.body as { id: string }).id;
 
       const before = await t.read(t.other.headers, postId);
-      expect(before).toMatchObject({ question: "", resultsVisible: false, canVote: true, voters: 0 });
+      expect(before).toMatchObject({
+        question: "",
+        resultsVisible: false,
+        canVote: true,
+        voters: 0,
+      });
       expect(before.options.every((option) => option.votes === null)).toBe(true);
       const [mon, tue, wed] = before.options.map((option) => option.id);
 
@@ -344,7 +387,11 @@ describe.serial("polls in community posts (#1048)", () => {
 
       // Others still don't see counts, and never see who voted.
       const others = await t.read(t.other.headers, postId);
-      expect(others).toMatchObject({ resultsVisible: false, voters: 1, viewerOptionIds: [] });
+      expect(others).toMatchObject({
+        resultsVisible: false,
+        voters: 1,
+        viewerOptionIds: [],
+      });
       expect(JSON.stringify(others)).not.toContain(t.voter.accountId);
 
       // A moderator sees results without voting.
@@ -359,9 +406,9 @@ describe.serial("polls in community posts (#1048)", () => {
         path: "/v1/learner/feed",
         headers: t.other.headers,
       });
-      const item = (feed.body as { items: Array<{ id: string; poll: PollBody | null }> }).items.find(
-        (entry) => entry.id === postId,
-      );
+      const item = (
+        feed.body as { items: Array<{ id: string; poll: PollBody | null }> }
+      ).items.find((entry) => entry.id === postId);
       expect(item?.poll?.options).toHaveLength(3);
     } finally {
       await t.runtime.close();
@@ -377,14 +424,20 @@ describe.serial("polls in community posts (#1048)", () => {
         endsAt: "2026-03-05T00:00:00.000Z",
       });
       const postId = (created.body as { id: string }).id;
-      const ids = (await t.read(t.voter.headers, postId)).options.map((option) => option.id);
+      const ids = (await t.read(t.voter.headers, postId)).options.map(
+        (option) => option.id,
+      );
       expect((await t.vote(t.voter.headers, postId, ids)).status).toBe(200);
 
       t.clock.set(new Date("2026-03-05T00:00:01.000Z"));
       const late = await t.vote(t.other.headers, postId, [ids[0]!]);
       expect(late.status).toBe(409);
       const after = await t.read(t.other.headers, postId);
-      expect(after).toMatchObject({ closed: true, resultsVisible: true, canVote: false });
+      expect(after).toMatchObject({
+        closed: true,
+        resultsVisible: true,
+        canVote: false,
+      });
       expect(after.options.map((option) => option.votes)).toEqual([1, 1]);
     } finally {
       await t.runtime.close();
@@ -402,7 +455,9 @@ describe.serial("polls in community posts (#1048)", () => {
         poll: { options: ["A", "B", "C"] },
       });
       expect(reworded.status).toBe(200);
-      const ids = (await t.read(t.voter.headers, postId)).options.map((option) => option.id);
+      const ids = (await t.read(t.voter.headers, postId)).options.map(
+        (option) => option.id,
+      );
       await t.vote(t.voter.headers, postId, [ids[2]!]);
 
       const changed = await t.patch(t.author.headers, postId, {
@@ -421,7 +476,9 @@ describe.serial("polls in community posts (#1048)", () => {
       });
 
       // Only the author or a moderator may close it.
-      expect((await t.patch(t.other.headers, postId, { closePoll: true })).status).toBe(403);
+      expect((await t.patch(t.other.headers, postId, { closePoll: true })).status).toBe(
+        403,
+      );
       expect((await t.patch(t.other.headers, postId, { poll: null })).status).toBe(403);
       const closed = await t.patch(t.moderator.headers, postId, { closePoll: true });
       expect(closed.status).toBe(200);

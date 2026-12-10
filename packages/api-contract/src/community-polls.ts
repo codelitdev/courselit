@@ -32,7 +32,12 @@ export function communityPollOptionsAreUnique(options: readonly string[]): boole
  */
 export function communityPollOptionsProblem(
   options: readonly string[],
-): "too_few_options" | "too_many_options" | "option_too_long" | "duplicate_options" | null {
+):
+  | "too_few_options"
+  | "too_many_options"
+  | "option_too_long"
+  | "duplicate_options"
+  | null {
   const labels = communityPollOptionLabels(options);
   if (labels.length < COMMUNITY_POLL_MIN_OPTIONS) return "too_few_options";
   if (labels.length > COMMUNITY_POLL_MAX_OPTIONS) return "too_many_options";
