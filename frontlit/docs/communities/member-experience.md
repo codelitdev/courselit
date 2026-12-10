@@ -115,6 +115,10 @@ Members click **Save** on a post in the feed, or on the post's page, to keep it 
 - A saved post that the member can no longer open drops out of the list, for example when it was deleted, or when they lost access to its space by leaving, changing plan or losing a course. It comes back if they get access again, as long as the post still exists.
 - Saved posts are part of a member's [data export](/docs/learners/export-learner-data) and are deleted with their account.
 
+## Points, streaks and challenges
+
+When the owner has turned on [points and the leaderboard](/docs/communities/gamification), **Home** shows a member's streak of active days, their points and rank this week, the top members this week and the running challenges, which they can join from there. **Leaderboard** in the sidebar has the full board for this week, this month or all time, the challenges with their progress, and how points are earned.
+
 ## Editing, moving and deleting your own posts
 
 Open a post you wrote and use its actions menu (three dots):
