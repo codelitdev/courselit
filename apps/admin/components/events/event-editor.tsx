@@ -47,6 +47,7 @@ import {
   eventFormToBody,
   eventTimeSummary,
   eventToForm,
+  scheduleTimeZone,
   timeZoneOptions,
 } from "@/lib/events";
 import { schoolRequest } from "@/lib/school-api";
@@ -209,11 +210,14 @@ function EventRsvps({ schoolId, eventId }: { schoolId: string; eventId: string }
  */
 export function EventEditor({
   schoolId,
+  schoolTimeZone,
   event: initialEvent,
   canWriteProducts,
   canWriteCommunity,
 }: {
   schoolId: string;
+  /** New events start in the school's time zone, else the viewer's. */
+  schoolTimeZone?: string | null;
   event: AdminEvent | null;
   canWriteProducts: boolean;
   canWriteCommunity: boolean;
@@ -222,7 +226,9 @@ export function EventEditor({
   const [event, setEvent] = useState<AdminEvent | null>(initialEvent);
   const viewerZone = useMemo(() => browserTimeZone(), []);
   const [form, setForm] = useState<EventForm>(() =>
-    initialEvent ? eventToForm(initialEvent) : emptyEventForm(viewerZone),
+    initialEvent
+      ? eventToForm(initialEvent)
+      : emptyEventForm(scheduleTimeZone(schoolTimeZone, viewerZone)),
   );
   const [descriptionVersion, setDescriptionVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);

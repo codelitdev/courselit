@@ -21,6 +21,7 @@ import {
   HardDrive,
   ScrollText,
   Sparkles,
+  Clock,
   Users,
 } from "lucide-react";
 import type { SchoolPaymentSettings } from "@courselit/api-contract";
@@ -32,6 +33,7 @@ import { AiAssistantSettings } from "@/components/settings/ai-assistant-settings
 import { ApiKeySettings } from "@/components/settings/api-key-settings";
 import { AuditLogSettings } from "@/components/settings/audit-log-settings";
 import { StorageSettings } from "@/components/settings/storage-settings";
+import { TimeZoneSettings } from "@/components/settings/time-zone-settings";
 import { BrandingSettings } from "@/components/settings/branding-settings";
 import { EmailDeliveryNotice } from "@/components/mails/email-delivery-notice";
 import { NewsletterSignupSettings } from "@/components/mails/newsletter-signup-settings";
@@ -73,7 +75,7 @@ import {
 } from "@/components/ui/codelit/select";
 import currencies from "@/data/currencies.json";
 
-const GENERAL_SETTINGS_TABS = ["payment", "team", "notifications", "login-providers", "api-keys", "ai-assistants", "storage", "audit-log"] as const;
+const GENERAL_SETTINGS_TABS = ["payment", "time-zone", "team", "notifications", "login-providers", "api-keys", "ai-assistants", "storage", "audit-log"] as const;
 const MAIL_SETTINGS_TABS = ["delivery", "signups"] as const;
 const WEBSITE_SETTINGS_TABS = [
   "branding",
@@ -178,7 +180,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
             }
           : {
               title: "Settings",
-              description: "Manage payments, team access, notifications, login providers, and API keys for this school.",
+              description: "Manage payments, time zone, team access, notifications, login providers, and API keys for this school.",
             };
 
   function selectWebsiteTab(tab: string) {
@@ -410,6 +412,16 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                   ]
                 : [
                     { value: "payment", label: "Payments", icon: <CreditCard className="size-4" /> },
+                    // The school's time zone is a school setting (school:write).
+                    ...(canManageSchool
+                      ? [
+                          {
+                            value: "time-zone",
+                            label: "Time zone",
+                            icon: <Clock className="size-4" />,
+                          },
+                        ]
+                      : []),
                     { value: "team", label: "Team", icon: <Users className="size-4" /> },
                     {
                       value: "notifications",
@@ -685,6 +697,14 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
           {mode === "general" && selectedTab === "ai-assistants" ? (
             <div className="w-full pt-4">
               <AiAssistantSettings />
+            </div>
+          ) : null}
+          </PlatformTabsContent>
+
+          <PlatformTabsContent value="time-zone" className="w-full">
+          {mode === "general" && selectedTab === "time-zone" && canManageSchool ? (
+            <div className="w-full pt-4">
+              <TimeZoneSettings schoolId={schoolId} />
             </div>
           ) : null}
           </PlatformTabsContent>

@@ -8,8 +8,24 @@ import {
   eventListQuery,
   eventTimeSummary,
   eventToForm,
+  scheduleTimeZone,
   timeZoneOptions,
 } from "./events";
+
+describe("scheduleTimeZone", () => {
+  it("starts new items in the school's zone, else the browser's", () => {
+    expect(scheduleTimeZone("Asia/Kolkata", "Europe/Berlin")).toBe("Asia/Kolkata");
+    expect(scheduleTimeZone(null, "Europe/Berlin")).toBe("Europe/Berlin");
+    expect(scheduleTimeZone(undefined, "Europe/Berlin")).toBe("Europe/Berlin");
+    expect(scheduleTimeZone("Mars/Olympus", "Europe/Berlin")).toBe("Europe/Berlin");
+  });
+
+  it("gives an empty event form the school's zone", () => {
+    expect(emptyEventForm(scheduleTimeZone("America/New_York", "UTC")).timeZone).toBe(
+      "America/New_York",
+    );
+  });
+});
 
 const form = (overrides: Partial<EventForm> = {}): EventForm => ({
   title: "Office hours",

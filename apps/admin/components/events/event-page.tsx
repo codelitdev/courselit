@@ -55,6 +55,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           <EventEditor
             key={event.id}
             schoolId={school.id}
+            schoolTimeZone={school.timeZone}
             event={event}
             canWriteProducts={canWriteProducts}
             canWriteCommunity={canWriteCommunity}

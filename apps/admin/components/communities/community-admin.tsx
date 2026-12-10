@@ -471,6 +471,7 @@ export function CommunityAdmin() {
           // Mounted only while open, so it shows the worker's latest publishes.
           <CommunityPosts
             schoolId={school.id}
+            schoolTimeZone={school.timeZone}
             request={request}
             setNotice={setNotice}
             setError={setError}

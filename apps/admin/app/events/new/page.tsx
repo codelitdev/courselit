@@ -32,6 +32,7 @@ export default function NewEventPage() {
         ) : (
           <EventEditor
             schoolId={school.id}
+            schoolTimeZone={school.timeZone}
             event={null}
             canWriteProducts={canWriteProducts}
             canWriteCommunity={canWriteCommunity}

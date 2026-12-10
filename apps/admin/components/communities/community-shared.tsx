@@ -21,6 +21,8 @@ export type School = {
   storefrontHost?: string | null;
   storefrontOrigin?: string | null;
   currency: string;
+  /** The school's IANA time zone; scheduled posts start in it. */
+  timeZone?: string | null;
   permissions?: readonly string[];
   selected?: boolean;
 };

@@ -8,6 +8,8 @@ export type EventsSchool = {
   name?: string;
   permissions?: readonly string[];
   selected?: boolean;
+  /** The school's IANA time zone; new events start in it. */
+  timeZone?: string | null;
 };
 
 /**

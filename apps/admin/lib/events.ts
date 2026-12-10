@@ -8,6 +8,7 @@ import {
   utcToZonedWallTime,
   zonedWallTimeToUtc,
 } from "@courselit/api-contract/events";
+import { defaultScheduleTimeZone } from "@courselit/api-contract/time-zones";
 
 /** An event as `GET /v1/events/:eventId` returns it. */
 export type AdminEvent = {
@@ -85,6 +86,17 @@ export function browserTimeZone(): string {
   } catch {
     return "UTC";
   }
+}
+
+/**
+ * The zone new events and scheduled posts start in: the school's time zone
+ * (General settings), else the browser's. Each item can still pick another.
+ */
+export function scheduleTimeZone(
+  schoolTimeZone: string | null | undefined,
+  browserZone = browserTimeZone(),
+): string {
+  return defaultScheduleTimeZone(schoolTimeZone, browserZone);
 }
 
 /** Every IANA time zone the browser knows, always including `current`. */

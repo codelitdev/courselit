@@ -34,7 +34,7 @@ import {
   emptyDraftForm,
   formatDraftSchedule,
 } from "@/lib/community-post-drafts";
-import { browserTimeZone, timeZoneOptions } from "@/lib/events";
+import { scheduleTimeZone, timeZoneOptions } from "@/lib/events";
 import {
   CommunityCard,
   communityEditorContent,
@@ -60,11 +60,14 @@ const DRAFTS_PATH = "/api/v1/community-post-drafts";
  */
 export function CommunityPosts({
   schoolId,
+  schoolTimeZone,
   request,
   setNotice,
   setError,
 }: {
   schoolId: string;
+  /** New posts are scheduled in the school's time zone, else the viewer's. */
+  schoolTimeZone?: string | null;
   request: CommunityRequest;
   setNotice: (value: string | null) => void;
   setError: (value: string | null) => void;
@@ -157,6 +160,7 @@ export function CommunityPosts({
     <DraftComposer
       key={editing === "new" ? "new" : editing.id}
       schoolId={schoolId}
+      schoolTimeZone={schoolTimeZone}
       draft={editing === "new" ? null : editing}
       spaces={spaces}
       request={request}
@@ -347,6 +351,7 @@ export function CommunityPosts({
 
 function DraftComposer({
   schoolId,
+  schoolTimeZone,
   draft,
   spaces,
   request,
@@ -356,6 +361,7 @@ function DraftComposer({
   onPublish,
 }: {
   schoolId: string;
+  schoolTimeZone?: string | null;
   draft: CommunityPostDraft | null;
   spaces: Space[];
   request: CommunityRequest;
@@ -365,7 +371,7 @@ function DraftComposer({
   onPublish: (draft: CommunityPostDraft) => void;
 }) {
   const [form, setForm] = useState<CommunityPostDraftForm>(() => {
-    const zone = browserTimeZone();
+    const zone = scheduleTimeZone(schoolTimeZone);
     return draft ? draftToForm(draft, zone) : emptyDraftForm(spaces[0]?.id ?? "", zone);
   });
   const [saving, setSaving] = useState(false);
