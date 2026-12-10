@@ -2002,12 +2002,231 @@ export const processScormPackageBodySchema = z.object({
 });
 export { evaluateQuizBodySchema, quizEvaluationSchema };
 
+/** The most links a learner's profile holds. */
+export const PROFILE_LINKS_MAX = 5;
+/** The most profile fields a community defines. */
+export const COMMUNITY_PROFILE_FIELDS_MAX = 10;
+/** The most options a single-select profile field offers. */
+export const COMMUNITY_PROFILE_FIELD_OPTIONS_MAX = 20;
+export const PROFILE_HEADLINE_MAX = 120;
+export const PROFILE_LOCATION_MAX = 120;
+export const COMMUNITY_PROFILE_FIELD_VALUE_MAX = 200;
+
+/** Whether a profile link is an absolute http(s) URL. */
+export function isProfileLinkUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.protocol === "http:") && Boolean(url.host);
+  } catch {
+    return false;
+  }
+}
+
+/** A link on a learner's profile: a label and an http(s) URL. */
+export const profileLinkSchema = z.object({
+  label: z.string().trim().min(1).max(60),
+  url: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine(isProfileLinkUrl, { message: "Links must start with http:// or https://" }),
+});
+export type ProfileLink = z.infer<typeof profileLinkSchema>;
+
+/**
+ * A field the community's owner adds to member profiles: free text, or one
+ * choice from a list. Members fill it in if they want to.
+ */
+export const communityProfileFieldSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  type: z.enum(["text", "select"]),
+  /** The choices of a `select` field; empty for `text`. */
+  options: z.array(z.string()),
+});
+export type CommunityProfileField = z.infer<typeof communityProfileFieldSchema>;
+
+export const communityProfileFieldInputSchema = z
+  .object({
+    /** Keep an existing field's id so members' answers stay with it. */
+    id: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,40}$/)
+      .optional(),
+    label: z.string().trim().min(1).max(80),
+    type: z.enum(["text", "select"]),
+    options: z
+      .array(z.string().trim().min(1).max(80))
+      .max(COMMUNITY_PROFILE_FIELD_OPTIONS_MAX)
+      .default([]),
+  })
+  .superRefine((field, ctx) => {
+    if (field.type === "select" && field.options.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["options"],
+        message: "A choice field needs at least one option",
+      });
+    }
+    const lower = field.options.map((option) => option.toLowerCase());
+    if (new Set(lower).size !== lower.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["options"],
+        message: "Options must be unique",
+      });
+    }
+  });
+
+/** A community's member directory and profile fields, for its team. */
+export const communityDirectorySettingsSchema = z.object({
+  communityId: z.string(),
+  /** Members see the directory only while this is on. Off by default. */
+  enabled: z.boolean(),
+  /**
+   * Whether members may filter the directory by plan. The school's team
+   * always can; members can't unless this is on, since a plan can reveal what
+   * someone pays.
+   */
+  membersCanFilterByPlan: z.boolean(),
+  profileFields: z.array(communityProfileFieldSchema),
+});
+
+export const updateCommunityDirectorySettingsBodySchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    membersCanFilterByPlan: z.boolean().optional(),
+    /** Replaces the whole list; a field left out is removed. */
+    profileFields: z
+      .array(communityProfileFieldInputSchema)
+      .max(COMMUNITY_PROFILE_FIELDS_MAX)
+      .optional(),
+  })
+  .superRefine((body, ctx) => {
+    const labels = (body.profileFields ?? []).map((field) => field.label.toLowerCase());
+    if (new Set(labels).size !== labels.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["profileFields"],
+        message: "Field labels must be unique",
+      });
+    }
+    const ids = (body.profileFields ?? []).flatMap((field) =>
+      field.id ? [field.id] : [],
+    );
+    if (new Set(ids).size !== ids.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["profileFields"],
+        message: "Field ids must be unique",
+      });
+    }
+  });
+
+/** One answer to a community profile field, as a profile shows it. */
+export const communityProfileFieldValueSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  value: z.string(),
+});
+
+/**
+ * A person in a community's member directory. Only what the member put on
+ * their profile is here: never an email address or anything about payments.
+ */
+export const communityDirectoryMemberSchema = z.object({
+  /** The member's profile id, for `getLearnerCommunityMember`. */
+  id: z.string(),
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+  headline: z.string(),
+  location: z.string(),
+  role: z.enum(["member", "moderator", "owner"]),
+  /** A member of the school's team. */
+  team: z.boolean(),
+  /** When they joined the community. */
+  memberSince: z.string(),
+});
+
+/** A member's full profile in a community. */
+export const communityMemberProfileSchema = communityDirectoryMemberSchema.extend({
+  bio: z.string(),
+  links: z.array(profileLinkSchema),
+  customFields: z.array(communityProfileFieldValueSchema),
+  /** Their latest posts in spaces the viewer can open. */
+  recentPosts: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      spaceId: z.string().nullable(),
+      createdAt: z.string(),
+    }),
+  ),
+});
+
+export const communityDirectoryQuerySchema = z.object({
+  cursor: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(24),
+  /** Matches the name or headline. */
+  search: z.string().trim().max(200).optional(),
+  /** Members who can open this space. */
+  spaceId: z.string().optional(),
+  /** Members on this plan; only when the viewer may filter by plan. */
+  planId: z.string().optional(),
+});
+
+export const communityDirectorySchema = z.object({
+  items: z.array(communityDirectoryMemberSchema),
+  nextCursor: z.string().nullable(),
+  filters: z.object({
+    /** The community spaces the viewer can open. */
+    spaces: z.array(z.object({ id: z.string(), name: z.string() })),
+    /** The community's plans; empty unless the viewer may filter by plan. */
+    plans: z.array(z.object({ id: z.string(), name: z.string() })),
+  }),
+});
+
+/** The signed-in learner's own settings in a community's directory. */
+export const learnerCommunityProfileSchema = z.object({
+  communityId: z.string(),
+  /** Whether the community's directory is on. */
+  directoryEnabled: z.boolean(),
+  /** The learner chose to show in the member directory. Off by default. */
+  showInDirectory: z.boolean(),
+  /** Team members show in the directory whenever it is on. */
+  alwaysShown: z.boolean(),
+  fields: z.array(communityProfileFieldSchema),
+  /** Field id to the learner's answer. */
+  customFields: z.record(z.string(), z.string()),
+});
+
+export const updateLearnerCommunityProfileBodySchema = z.object({
+  showInDirectory: z.boolean().optional(),
+  /** Field id to answer; an empty answer clears it. Replaces all answers. */
+  customFields: z
+    .record(z.string(), z.string().trim().max(COMMUNITY_PROFILE_FIELD_VALUE_MAX))
+    .optional(),
+});
+
+/** A member's profile as the school's team sees it in the member list. */
+export const adminCommunityMemberProfileSchema = z.object({
+  headline: z.string(),
+  location: z.string(),
+  bio: z.string(),
+  links: z.array(profileLinkSchema),
+  showInDirectory: z.boolean(),
+  customFields: z.array(communityProfileFieldValueSchema),
+});
+
 export const communityActorSchema = z.object({
   id: z.string(),
   kind: z.enum(["learner", "admin"]),
   name: z.string(),
   email: z.string().email().nullable(),
   imageUrl: z.string().nullable(),
+  /** The person's community profile id (see `getLearnerCommunityMember`). */
+  profileId: z.string().optional(),
 });
 
 export const communityMembershipSchema = z.object({
@@ -2056,6 +2275,8 @@ export const communityMembershipSchema = z.object({
   totalPaid: z
     .array(z.object({ currency: z.string(), amountMinor: z.number().int() }))
     .optional(),
+  /** Admin member list only: the member's community profile. */
+  profile: adminCommunityMemberProfileSchema.optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -2661,6 +2882,10 @@ export const learnerSchema = z.object({
   avatarMediaId: z.string().nullable(),
   image: z.string().url().nullable(),
   bio: z.string(),
+  /** Community profile: a one-line description shown under the name. */
+  headline: z.string(),
+  location: z.string(),
+  links: z.array(profileLinkSchema),
   emailUpdatesEnabled: z.boolean(),
   /** When the learner last asked the school to delete their account, if ever. */
   deletionRequestedAt: z.string().nullable(),
@@ -3023,6 +3248,10 @@ export const updateLearnerProfileBodySchema = z.object({
   avatarMediaId: z.string().nullable().optional(),
   image: z.string().url().nullable().optional(),
   bio: z.string().max(2_000).optional(),
+  headline: z.string().trim().max(PROFILE_HEADLINE_MAX).optional(),
+  location: z.string().trim().max(PROFILE_LOCATION_MAX).optional(),
+  /** Replaces all of the learner's profile links. */
+  links: z.array(profileLinkSchema).max(PROFILE_LINKS_MAX).optional(),
   emailUpdatesEnabled: z.boolean().optional(),
   /** The email updates switch's label as the learner saw it. */
   emailUpdatesWording: consentWordingSchema.optional(),
@@ -3516,6 +3745,33 @@ export const contract = c.router({
       404: platformErrorSchema,
     },
   },
+  getCommunityDirectorySettings: {
+    method: "GET",
+    path: "/v1/communities/:communityId/directory",
+    pathParams: z.object({ communityId: z.string() }),
+    summary: "The community's member directory settings and profile fields",
+    responses: {
+      200: communityDirectorySettingsSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateCommunityDirectorySettings: {
+    method: "PATCH",
+    path: "/v1/communities/:communityId/directory",
+    pathParams: z.object({ communityId: z.string() }),
+    body: updateCommunityDirectorySettingsBodySchema,
+    summary:
+      "Turn the member directory on or off, choose who may filter it by plan, and set the profile fields",
+    responses: {
+      200: communityDirectorySettingsSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
   listCommunityMembers: {
     method: "GET",
     path: "/v1/communities/:communityId/members",
@@ -3934,6 +4190,59 @@ export const contract = c.router({
     pathParams: z.object({ communityId: z.string() }),
     responses: {
       200: communitySchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  listLearnerCommunityMembers: {
+    method: "GET",
+    path: "/v1/learner/communities/:communityId/members",
+    pathParams: z.object({ communityId: z.string() }),
+    query: communityDirectoryQuerySchema,
+    summary:
+      "The community's member directory: members who chose to show in it, and the school's team",
+    responses: {
+      200: communityDirectorySchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getLearnerCommunityMember: {
+    method: "GET",
+    path: "/v1/learner/communities/:communityId/members/:memberId",
+    pathParams: z.object({ communityId: z.string(), memberId: z.string() }),
+    summary: "A member's profile, when they show in the community's directory",
+    responses: {
+      200: communityMemberProfileSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getLearnerCommunityProfile: {
+    method: "GET",
+    path: "/v1/learner/communities/:communityId/profile",
+    pathParams: z.object({ communityId: z.string() }),
+    summary: "The signed-in learner's directory choice and profile field answers",
+    responses: {
+      200: learnerCommunityProfileSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateLearnerCommunityProfile: {
+    method: "PATCH",
+    path: "/v1/learner/communities/:communityId/profile",
+    pathParams: z.object({ communityId: z.string() }),
+    body: updateLearnerCommunityProfileBodySchema,
+    summary: "Choose whether to show in the member directory, and answer profile fields",
+    responses: {
+      200: learnerCommunityProfileSchema,
+      400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,

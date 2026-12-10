@@ -57,6 +57,10 @@ import {
   refundAndStopCommunityMembershipBilling,
   refundCommunityPaymentsAtProvider,
 } from "./community-billing.js";
+import {
+  type AdminCommunityMemberProfileDto,
+  adminCommunityMemberProfiles,
+} from "./community-directory.js";
 import { notifyCommunityMemberLeft } from "./community-leave-notifications.js";
 import { notifyCommunityContentReported } from "./community-report-notifications.js";
 import { ensureLearnerAccountByEmail } from "./learners.js";
@@ -157,6 +161,8 @@ export type CommunityActorDto = {
   name: string;
   email: string | null;
   imageUrl: string | null;
+  /** The person's community profile id (their school account's public id). */
+  profileId?: string;
 };
 
 export type CommunityMembershipDto = {
@@ -189,6 +195,8 @@ export type CommunityMembershipDto = {
   postsCount?: number;
   /** Admin member list only: paid for this community, net of refunds, per currency. */
   totalPaid?: Array<{ currency: string; amountMinor: number }>;
+  /** Admin member list only: the member's community profile. */
+  profile?: AdminCommunityMemberProfileDto;
   createdAt: string;
   updatedAt: string;
 };
@@ -1319,6 +1327,7 @@ async function communityActorMap(
       name: row.name,
       email: options.includeEmail ? row.email : null,
       imageUrl: row.avatar?.url ?? null,
+      profileId: row.publicId,
     };
     actors.set(row.id, actor);
     actors.set(row.publicId, actor);
@@ -1936,6 +1945,9 @@ export async function createCommunity(
         autoAcceptMembers: input.autoAcceptMembers,
         joiningReasonText: input.joiningReasonText,
         enabled: false,
+        directoryEnabled: false,
+        directoryPlanFilter: false,
+        profileFields: [],
         deletedAt: null,
         createdBy: context.principalId,
         createdAt: now,
@@ -3004,7 +3016,10 @@ async function adminCommunityMemberDtos(
     pending,
     paidRequestIds,
   );
-  const stats = await communityMemberStats(db, schoolId, community.id, accountIds);
+  const [stats, profiles] = await Promise.all([
+    communityMemberStats(db, schoolId, community.id, accountIds),
+    adminCommunityMemberProfiles(db, schoolId, community.id, accountIds),
+  ]);
   // Admins see each member's subscription, as on main; learner-facing
   // membership responses leave it out.
   return rows.map((row) => {
@@ -3026,6 +3041,7 @@ async function adminCommunityMemberDtos(
       lastSeenAt: memberStats?.lastSeenAt?.toISOString() ?? null,
       postsCount: memberStats?.postsCount ?? 0,
       totalPaid: memberStats?.totalPaid ?? [],
+      profile: profiles.get(row.membership.schoolAccountId),
     };
   });
 }

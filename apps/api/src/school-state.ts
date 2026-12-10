@@ -38,6 +38,7 @@ const READ_ONLY_LEARNER_WRITES: ReadonlySet<string> = new Set([
   "consumeSchoolAuthTicket",
   "learnerSignOut",
   "updateLearnerProfile",
+  "updateLearnerCommunityProfile",
   "cancelLearnerProductSubscription",
   "learnerCompleteLesson",
   "evaluateLearnerQuiz",

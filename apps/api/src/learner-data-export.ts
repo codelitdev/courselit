@@ -910,6 +910,51 @@ async function communitySections(c: Collector) {
     followedAt: iso(f.row.createdAt),
   }));
 
+  const profiles = await db
+    .select({
+      communityId: schema.communities.publicId,
+      community: schema.communities.name,
+      profileFields: schema.communities.profileFields,
+      row: schema.communityMemberProfiles,
+    })
+    .from(schema.communityMemberProfiles)
+    .innerJoin(
+      schema.communities,
+      eq(schema.communities.id, schema.communityMemberProfiles.communityId),
+    )
+    .where(
+      and(
+        eq(schema.communityMemberProfiles.schoolId, schoolId),
+        eq(schema.communityMemberProfiles.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  // One row per answer, so the CSV stays flat; a profile with no answers
+  // still gets a row for its directory choice.
+  const communityProfiles: Row[] = capped(c, "communityProfiles", profiles).flatMap<Row>(
+    (p) => {
+      const base = {
+        communityId: p.communityId,
+        communityName: p.community,
+        showInDirectory: p.row.showInDirectory,
+        updatedAt: iso(p.row.updatedAt),
+      };
+      const labels = new Map(
+        (Array.isArray(p.profileFields) ? p.profileFields : []).map((field) => [
+          field.id,
+          field.label,
+        ]),
+      );
+      const answers = Object.entries(p.row.customFields ?? {});
+      if (answers.length === 0) return [{ ...base, field: null, answer: null }];
+      return answers.map(([id, answer]) => ({
+        ...base,
+        field: labels.get(id) ?? id,
+        answer,
+      }));
+    },
+  );
+
   return {
     communityPosts,
     communityComments,
@@ -917,6 +962,7 @@ async function communitySections(c: Collector) {
     communityReports,
     communityPostSubscriptions,
     spaceFollows,
+    communityProfiles,
   };
 }
 
@@ -1442,6 +1488,9 @@ export async function collectLearnerData(
     name: account.displayName,
     email: account.email,
     bio: account.bio,
+    headline: account.headline,
+    location: account.location,
+    profileLinks: account.profileLinks ?? [],
     avatar: account.avatar ?? null,
     status: account.status,
     registered: Boolean(account.learnerRegisteredAt),
@@ -1479,6 +1528,7 @@ export async function collectLearnerData(
     communityReports: community.communityReports,
     communityPostSubscriptions: community.communityPostSubscriptions,
     spaceFollows: community.spaceFollows,
+    communityProfiles: community.communityProfiles,
     notifications: settings.notifications,
     notificationPreferences: settings.notificationPreferences,
     notificationSettings: settings.notificationSettings,

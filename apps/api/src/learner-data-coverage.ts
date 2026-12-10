@@ -62,6 +62,7 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   community_reports: { section: "communityReports" },
   community_post_subscribers: { section: "communityPostSubscriptions" },
   space_followers: { section: "spaceFollows" },
+  community_member_profiles: { section: "communityProfiles" },
 
   // Notifications, uploads, mail, activity
   notifications: { section: "notifications" },

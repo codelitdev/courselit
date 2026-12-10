@@ -18,6 +18,10 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Changes a community's name, description, privacy or other settings.",
   deleteCommunity:
     "Permanently deletes a community and everything in it: posts, comments and memberships. Confirm with the user first.",
+  getCommunityDirectorySettings:
+    "Reads a community's member directory settings: whether the directory is on, whether members may filter it by plan, and the profile fields members can fill in. Needs the communityId from list_communities or get_school_community.",
+  updateCommunityDirectorySettings:
+    "Turns a community's member directory on or off, sets whether members may filter it by plan (which can reveal what people pay), and replaces its profile fields (text or single-choice, up to 10; keep a field's id to keep members' answers, leave a field out to remove it). Turning the directory on lets members see each other's profiles. Confirm with the user first.",
   listCommunityMembers:
     "Lists a community's members with their roles, membership status, last seen time, posts count and total paid. Filter by status, or search by name or email.",
   exportCommunityMembers:

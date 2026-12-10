@@ -2,6 +2,7 @@ import type {
   CodeSnippet,
   MediaRef,
   OptionalCookieCategory,
+  ProfileLink,
 } from "@courselit/api-contract";
 import { sql } from "drizzle-orm";
 import {
@@ -187,6 +188,11 @@ export const schoolAccounts = pgTable(
     email: text("email").notNull(),
     displayName: text("display_name").notNull(),
     bio: text("bio").notNull().default(""),
+    /** A one-line description shown under the name on community profiles. */
+    headline: text("headline").notNull().default(""),
+    location: text("location").notNull().default(""),
+    /** Links on the learner's community profile (http/https only). */
+    profileLinks: jsonb("profile_links").$type<ProfileLink[]>().notNull().default([]),
     avatar: jsonb("avatar").$type<MediaRef | null>(),
     status: text("status")
       .$type<"active" | "deactivated" | "deletion_pending">()

@@ -2,6 +2,10 @@ const communityParityExemptions = [
   ["listLearnerCommunities", "learner.communities.list"],
   ["listLearnerFeed", "learner.communities.feed.list"],
   ["getLearnerCommunity", "learner.communities.get"],
+  ["listLearnerCommunityMembers", "learner.communities.members.list"],
+  ["getLearnerCommunityMember", "learner.communities.members.get"],
+  ["getLearnerCommunityProfile", "learner.communities.profile.get"],
+  ["updateLearnerCommunityProfile", "learner.communities.profile.update"],
   ["getLearnerCommunityPost", "learner.communities.posts.get"],
   ["listLearnerCommunityComments", "learner.communities.comments.list"],
   ["createLearnerCommunityComment", "learner.communities.comments.create"],
@@ -1213,6 +1217,8 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   // rejecting a paid join request refunds the payment.
   "updateCommunityMembership",
   "bulkUpdateCommunityMembers",
+  // Turning the member directory on shows members' profiles to each other.
+  "updateCommunityDirectorySettings",
   "publishSchoolWebsitePage",
   "publishSchoolWebsiteBlog",
   "unpublishSchoolWebsiteBlog",

@@ -1,4 +1,4 @@
-import type { MediaRef } from "@courselit/api-contract";
+import type { CommunityProfileField, MediaRef } from "@courselit/api-contract";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -30,6 +30,18 @@ export const communities = pgTable(
     joiningReasonText: text("joining_reason_text").notNull().default(""),
     // Like main, a community stays hidden from learners until it is enabled.
     enabled: boolean("enabled").notNull().default(false),
+    /** The member directory, off until the owner turns it on. */
+    directoryEnabled: boolean("directory_enabled").notNull().default(false),
+    /**
+     * Whether members may filter the directory by plan. Off by default, since
+     * a plan can reveal what someone pays; the school's team always can.
+     */
+    directoryPlanFilter: boolean("directory_plan_filter").notNull().default(false),
+    /** Owner-defined fields members may fill in on their profile. */
+    profileFields: jsonb("profile_fields")
+      .$type<CommunityProfileField[]>()
+      .notNull()
+      .default([]),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdBy: text("created_by")
       .notNull()
@@ -216,6 +228,45 @@ export const communityReports = pgTable(
       table.communityId,
       table.contentType,
       table.contentId,
+      table.schoolAccountId,
+    ),
+  }),
+);
+
+/**
+ * A member's profile in one community: whether they show in its member
+ * directory (opt-in, off by default) and their answers to the community's
+ * profile fields.
+ */
+export const communityMemberProfiles = pgTable(
+  "community_member_profiles",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    communityId: uuid("community_id")
+      .notNull()
+      .references(() => communities.id, { onDelete: "cascade" }),
+    schoolAccountId: uuid("school_account_id")
+      .notNull()
+      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    showInDirectory: boolean("show_in_directory").notNull().default(false),
+    /** Field id to answer, for the community's `profileFields`. */
+    customFields: jsonb("custom_fields")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    communityAccount: uniqueIndex("community_member_profiles_account_uidx").on(
+      table.communityId,
+      table.schoolAccountId,
+    ),
+    accountLookup: index("community_member_profiles_school_account_idx").on(
+      table.schoolId,
       table.schoolAccountId,
     ),
   }),
