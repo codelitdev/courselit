@@ -1,6 +1,6 @@
 ---
 title: Community details
-description: Edit the name, featured image, description, welcome banner and sales page of your community.
+description: Edit the name, featured image, description, welcome banner, welcome message and sales page of your community.
 nav_order: 30
 ---
 
@@ -27,6 +27,31 @@ The name, image and description headline your community's sales page, which is a
 The **Welcome banner** card has a switch, **Show welcome banner**. Turn it on to pin a message to the top of Home, where members land after joining. Write the **Message** and click **Save message**.
 
 Change the message for launches, events or breaks. Members always see the newest version. Turning the switch off removes the banner from Home.
+
+## Welcome new members
+
+The **Welcome new members** card greets people as they join. Unlike the welcome banner, which everyone sees all the time, it is for new members only.
+
+**Welcome message** is plain text, up to 5,000 characters. Leave a blank line between paragraphs. Click **Save message**. Once it is saved:
+
+- Each new member is emailed the message when they join, from your school, with a **Go to the community** button. The email goes out once per member: leaving and joining again doesn't send it again. A member who needs your approval gets it when you approve them.
+- It is shown once on Home the first time they visit, until they click **Got it**.
+
+Leave the message empty to send and show nothing. Members who joined before you wrote it are not emailed.
+
+**Show a getting-started checklist** is on by default. New members see three steps on Home, ticked off as they do them:
+
+1. Add a photo and a short bio to their profile, with an **Edit profile** button.
+2. Introduce themselves in a post, with a **Write a post** button.
+3. Leave their first comment on a post.
+
+The checklist goes away when all three are done, or when the member dismisses it. With the switch off, members whose profile has no photo or bio still get a reminder to complete it, which they can dismiss too.
+
+Members who joined before the welcome flow existed don't see the message or the checklist.
+
+### A "Start here" post for each space
+
+To give each space an introduction, write a post in it, for example "Start here: how this space works", and pin it. Pinned posts stay at the top of their space's page, above newer posts. On Home, which mixes all spaces, they are marked as pinned but keep their place by date. To pin a post, open it on your school's website and choose **Pin post** from its menu. This needs a member of your team or a moderator, see [Moderation](/docs/communities/moderation).
 
 ## Who gets in
 

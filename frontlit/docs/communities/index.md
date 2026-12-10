@@ -14,7 +14,7 @@ The community screen has five tabs:
 
 | Tab | What you do there |
 | --- | --- |
-| Details | Set the name, picture, description, welcome banner, who gets in, the plans and the member directory. |
+| Details | Set the name, picture, description, welcome banner, how new members are welcomed, who gets in, the plans and the member directory. |
 | Members | Approve requests, invite people, change roles and remove members. |
 | Spaces | Organise discussions into spaces and decide who can see and post in each. |
 | Posts | Write drafts and schedule posts, once or every week. Needs `communities:moderate`. |

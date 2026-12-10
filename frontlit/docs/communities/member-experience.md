@@ -44,6 +44,14 @@ Pinned posts stay at the top in every order. **Load more** continues in the same
 
 Home and each space remember when the member last opened them. Posts written by others since then show a **New** badge, and posts with comments or replies by others since then show how many, such as "2 new comments". Home and every space keep their own last visit, and nothing is marked on a member's very first visit. The markers stay while the member changes the order, and clear on their next visit.
 
+## Getting started
+
+New members are welcomed on Home, as set in [Welcome new members](/docs/communities/details#welcome-new-members):
+
+- Your welcome message, the first time they visit, until they click **Got it**. They are also emailed it when they join.
+- Then the **Get started** checklist: add a photo and a short bio, introduce yourself in a post, and leave a first comment. Each step is ticked off once done. Clicking the cross hides the checklist for good.
+- If you turned the checklist off, a **Complete your profile** reminder instead, until their profile has a photo and a bio or they hide it.
+
 ## Posting
 
 Members who can post in a space see a **Write something…** box. It opens a dialog where they pick the space, add a title and write the post. Below the editor they can optionally:
