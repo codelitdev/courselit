@@ -67,6 +67,9 @@ export const communities = pgTable(
      * their first visit and emailed to them on joining. Plain text; blank
      * lines separate paragraphs. Empty sends and shows nothing.
      */
+    welcomeMessage: text("welcome_message").notNull().default(""),
+    /** Whether new members see the getting-started checklist on Home. */
+    onboardingChecklist: boolean("onboarding_checklist").notNull().default(true),
     /** Points, leaderboards, streaks and challenges (#993); off until the owner turns them on. */
     gamificationEnabled: boolean("gamification_enabled").notNull().default(false),
     /** The owner's point values by action; missing ones use the defaults. */
@@ -76,9 +79,6 @@ export const communities = pgTable(
       .default({}),
     /** The most points a member gets from reactions to their content in one day. */
     reactionPointsDailyCap: integer("reaction_points_daily_cap").notNull().default(20),
-    welcomeMessage: text("welcome_message").notNull().default(""),
-    /** Whether new members see the getting-started checklist on Home. */
-    onboardingChecklist: boolean("onboarding_checklist").notNull().default(true),
     /** Private 1:1 messages between members and with the team; off by default. */
     directMessagesEnabled: boolean("direct_messages_enabled").notNull().default(false),
     /**

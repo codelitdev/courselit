@@ -2271,6 +2271,9 @@ export async function createCommunity(
         onboardingChecklist: true,
         directMessagesEnabled: false,
         directMessagesPolicy: "everyone" as const,
+        gamificationEnabled: false,
+        gamificationPoints: {},
+        reactionPointsDailyCap: 20,
         deletedAt: null,
         createdBy: context.principalId,
         createdAt: now,
@@ -6185,12 +6188,12 @@ export async function updateReport(
             eq(schema.communityReports.contentId, existing.contentId),
             eq(schema.communityReports.status, "accepted"),
             // The report being transitioned is still accepted until the update above commits.
-        restored = true;
             // Excluding it prevents a rejected report from keeping its content hidden.
             sql`${schema.communityReports.id} <> ${existing.id}`,
           ),
         );
       if (acceptedReports.length === 0) {
+        restored = true;
         if (existing.contentType === "message") {
           await tx
             .update(schema.communityDirectMessages)

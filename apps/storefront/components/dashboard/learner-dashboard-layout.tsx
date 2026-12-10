@@ -19,7 +19,8 @@ export function LearnerDashboardLayout({ children }: { children: React.ReactNode
       pathname.startsWith("/dashboard/members/") ||
       pathname.startsWith("/dashboard/events") ||
       pathname === "/dashboard/saved" ||
-      pathname.startsWith("/dashboard/messages"));
+      pathname.startsWith("/dashboard/messages") ||
+      pathname === "/dashboard/leaderboard");
   if (!isDashboardContent) return <>{children}</>;
 
   return (
@@ -76,9 +77,9 @@ function LearnerDashboardContent({
         isProducts
           ? t("layout.products")
           : isMembers
+            ? tLayout("navMembers")
           : isLeaderboard
             ? tLayout("navLeaderboard")
-            ? tLayout("navMembers")
           : isEvents
             ? t("layout.events")
           : isSaved
