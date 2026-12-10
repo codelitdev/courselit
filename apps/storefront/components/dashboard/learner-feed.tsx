@@ -1083,99 +1083,122 @@ export function LearnerFeed({
   }
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-7">
-      {requestedSpaceId ? null : (
-        <LearnerCommunityMembershipBar
-          onWritePost={postableSpaces.length > 0 ? () => setComposeOpen(true) : undefined}
-        />
-      )}
-      {searching ? null : (
-        <>
-          {postableSpaces.length > 0 ? (
-            <FeedComposer onOpen={() => setComposeOpen(true)} />
-          ) : null}
-          <FeedAnnouncement banner={banner} />
-          {requestedSpaceId ? null : <LearnerGamificationHome />}
-          {requestedSpaceId ? null : <UpcomingEvents audience="community" />}
-        </>
-      )}
-      {spaces.length > 0 ? (
-        <LearnerFeedSearch
-          spaces={spaces}
-          spaceId={selectedSpaceId}
-          onActiveChange={setSearching}
-          controls={<FeedOrderControls order={order} onChange={setOrder} />}
-        />
-      ) : null}
-
-      {searching ? null : error ? (
-        <LearnerText2 className="text-destructive" role="alert">
-          {error}
-        </LearnerText2>
-      ) : null}
-
-      {searching ? null : loading ? (
-        <CourseLitLoading label={t("loading")} className="min-h-64" />
-      ) : (
-        <section className="grid gap-6" aria-label={t("feedLabel")}>
-          {posts.length === 0 ? (
-            <LearnerCard>
-              <LearnerCardContent className="grid justify-items-start gap-4">
-                <MessagesSquare
-                  className="size-8 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <LearnerHeader2>
-                  {selectedSpace ? t("emptySpaceTitle") : t("emptyTitle")}
-                </LearnerHeader2>
-                <LearnerText2 className="text-muted-foreground">
-                  {selectedSpace
-                    ? t("emptySpaceBody")
-                    : spaces.length
-                      ? t("emptyBody")
-                      : t("noSpacesBody")}
-                </LearnerText2>
-                {!spaces.length ? (
-                  <LearnerLink href="/join">{t("browseSpaces")}</LearnerLink>
-                ) : null}
-              </LearnerCardContent>
-            </LearnerCard>
-          ) : (
-            posts.map((post) => (
-              <FeedPostCard
-                key={post.id}
-                post={post}
-                space={spaceById.get(post.spaceId ?? post.space?.id ?? "")}
-                onReact={(emoji) => void toggleReaction(post, emoji)}
-                onOpen={() => openPost(post)}
-                onReply={() => openPost(post, true)}
-                onPollChange={(poll) =>
-                  setPosts((current) =>
-                    current.map((item) => (item.id === post.id ? { ...item, poll } : item)),
-                  )
-                }
-                onToggleSave={() => void toggleSave(post)}
-              />
-            ))
+    // On large screens the widgets (progress, challenges, events) sit in a
+    // column beside the feed; below that they stay above the feed on Home.
+    // The feed column is `display: contents` on small screens so `order` can
+    // slot the widgets between the composer and the feed without rendering
+    // them twice.
+    <div className="mx-auto grid w-full max-w-4xl gap-7 lg:items-start lg:has-[>aside>*]:max-w-7xl lg:has-[>aside>*]:grid-cols-[minmax(0,1fr)_18rem] xl:has-[>aside>*]:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="max-lg:contents lg:grid lg:min-w-0 lg:content-start lg:gap-7">
+        <div className="order-1 space-y-7 empty:hidden">
+          {requestedSpaceId ? null : (
+            <LearnerCommunityMembershipBar
+              onWritePost={
+                postableSpaces.length > 0 ? () => setComposeOpen(true) : undefined
+              }
+            />
           )}
-          {nextCursor ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="justify-self-center"
-              disabled={loadingMore}
-              aria-label={loadingMore ? t("loadingPosts") : t("loadMorePosts")}
-              onClick={() => void loadMore()}
-            >
-              {loadingMore ? (
-                <CourseLitLoadingIcon size={14} />
-              ) : (
-                t("loadMorePosts")
-              )}
-            </Button>
+          {searching ? null : (
+            <>
+              {postableSpaces.length > 0 ? (
+                <FeedComposer onOpen={() => setComposeOpen(true)} />
+              ) : null}
+              <FeedAnnouncement banner={banner} />
+            </>
+          )}
+        </div>
+        <div className="order-3 grid gap-7">
+          {spaces.length > 0 ? (
+            <LearnerFeedSearch
+              spaces={spaces}
+              spaceId={selectedSpaceId}
+              onActiveChange={setSearching}
+              controls={<FeedOrderControls order={order} onChange={setOrder} />}
+            />
           ) : null}
-        </section>
-      )}
+
+          {searching ? null : error ? (
+            <LearnerText2 className="text-destructive" role="alert">
+              {error}
+            </LearnerText2>
+          ) : null}
+
+          {searching ? null : loading ? (
+            <CourseLitLoading label={t("loading")} className="min-h-64" />
+          ) : (
+            <section className="grid gap-6" aria-label={t("feedLabel")}>
+              {posts.length === 0 ? (
+                <LearnerCard>
+                  <LearnerCardContent className="grid justify-items-start gap-4">
+                    <MessagesSquare
+                      className="size-8 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <LearnerHeader2>
+                      {selectedSpace ? t("emptySpaceTitle") : t("emptyTitle")}
+                    </LearnerHeader2>
+                    <LearnerText2 className="text-muted-foreground">
+                      {selectedSpace
+                        ? t("emptySpaceBody")
+                        : spaces.length
+                          ? t("emptyBody")
+                          : t("noSpacesBody")}
+                    </LearnerText2>
+                    {!spaces.length ? (
+                      <LearnerLink href="/join">{t("browseSpaces")}</LearnerLink>
+                    ) : null}
+                  </LearnerCardContent>
+                </LearnerCard>
+              ) : (
+                posts.map((post) => (
+                  <FeedPostCard
+                    key={post.id}
+                    post={post}
+                    space={spaceById.get(post.spaceId ?? post.space?.id ?? "")}
+                    onReact={(emoji) => void toggleReaction(post, emoji)}
+                    onOpen={() => openPost(post)}
+                    onReply={() => openPost(post, true)}
+                    onPollChange={(poll) =>
+                      setPosts((current) =>
+                        current.map((item) => (item.id === post.id ? { ...item, poll } : item)),
+                      )
+                    }
+                    onToggleSave={() => void toggleSave(post)}
+                  />
+                ))
+              )}
+              {nextCursor ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="justify-self-center"
+                  disabled={loadingMore}
+                  aria-label={loadingMore ? t("loadingPosts") : t("loadMorePosts")}
+                  onClick={() => void loadMore()}
+                >
+                  {loadingMore ? (
+                    <CourseLitLoadingIcon size={14} />
+                  ) : (
+                    t("loadMorePosts")
+                  )}
+                </Button>
+              ) : null}
+            </section>
+          )}
+        </div>
+      </div>
+      {/* Small screens show the widgets on Home only, and not over search results.
+          No base display class here or on the wrappers above: the page-builder
+          stylesheet loads after Tailwind, so its plain `.grid`/`.hidden` would
+          beat `max-lg:`/`empty:` variants. */}
+      <aside
+        className={`order-2 space-y-7 empty:hidden lg:col-start-2 lg:row-start-1 ${
+          requestedSpaceId || searching ? "max-lg:hidden" : ""
+        }`}
+      >
+        <LearnerGamificationHome />
+        <UpcomingEvents audience="community" />
+      </aside>
 
       <LearnerPostComposerDialog
         open={composeOpen}
