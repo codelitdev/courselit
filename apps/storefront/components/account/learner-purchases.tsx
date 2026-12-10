@@ -16,7 +16,13 @@ import {
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import { usePriceText } from "@/components/use-price-text";
 import { LearnerShell } from "@/components/layout/learner-shell";
-import { manageSubscriptionLink, partlyRefunded } from "@/lib/purchase-actions";
+import {
+  manageSubscriptionLink,
+  partlyRefunded,
+  purchaseGivesAccess,
+  trialDate,
+  trialEnded,
+} from "@/lib/purchase-actions";
 import {
   LearnerBadge,
   LearnerButton,
@@ -50,6 +56,8 @@ function PurchaseCard({ purchase }: { purchase: Purchase }) {
     manageMembership: t("manageMembership"),
     manageSubscription: t("manageSubscription"),
   });
+  const trial = purchase.status === "trialing";
+  const ended = trialEnded(purchase);
   return (
     <LearnerCard>
       <LearnerCardContent className="flex flex-wrap items-start justify-between gap-4">
@@ -61,6 +69,15 @@ function PurchaseCard({ purchase }: { purchase: Purchase }) {
               kind: t(`planKinds.${PLAN_KIND_KEYS[purchase.planKind]}`),
             })}
           </LearnerText2>
+          {trial && trialDate(purchase) ? (
+            <LearnerText2 className="text-muted-foreground">
+              {t(ended ? "trialEnded" : "trialEnds", {
+                date: format.dateTime(new Date(trialDate(purchase)!), {
+                  dateStyle: "long",
+                }),
+              })}
+            </LearnerText2>
+          ) : null}
           {purchase.items.length > 1 ? (
             <ul className="grid gap-0.5" aria-label={t("itemsLabel")}>
               {purchase.items.map((item) => (
@@ -88,9 +105,11 @@ function PurchaseCard({ purchase }: { purchase: Purchase }) {
           </LearnerText2>
         </div>
         <div className="flex flex-col items-end gap-2">
-          <LearnerText2 className="font-semibold">
-            {formatPrice(purchase.amountMinor, purchase.currency, { text })}
-          </LearnerText2>
+          {trial ? null : (
+            <LearnerText2 className="font-semibold">
+              {formatPrice(purchase.amountMinor, purchase.currency, { text })}
+            </LearnerText2>
+          )}
           {partlyRefunded(purchase) ? (
             <LearnerText2 className="text-muted-foreground">
               {t("refundedAmount", {
@@ -98,10 +117,16 @@ function PurchaseCard({ purchase }: { purchase: Purchase }) {
               })}
             </LearnerText2>
           ) : null}
-          <LearnerBadge variant={purchase.status === "paid" ? "secondary" : "outline"}>
-            {partlyRefunded(purchase) ? t("partlyRefunded") : t(`statuses.${purchase.status}`)}
+          <LearnerBadge
+            variant={purchaseGivesAccess(purchase) ? "secondary" : "outline"}
+          >
+            {partlyRefunded(purchase)
+              ? t("partlyRefunded")
+              : ended
+                ? t("trialEndedBadge")
+                : t(`statuses.${purchase.status}`)}
           </LearnerBadge>
-          {purchase.status === "paid" ? (
+          {purchaseGivesAccess(purchase) ? (
             <LearnerButton asChild size="sm" variant="outline">
               <Link href={purchaseHref(purchase)}>
                 {purchase.resourceType === "community"

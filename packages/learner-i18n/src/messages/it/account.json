@@ -103,10 +103,14 @@
       "paid": "Pagato",
       "refunded": "Rimborsato",
       "disputed": "Contestato",
-      "failed": "Non riuscito"
+      "failed": "Non riuscito",
+      "trialing": "Prova gratuita"
     },
     "manageMembership": "Gestisci l’iscrizione",
     "manageSubscription": "Gestisci l’abbonamento",
+    "trialEnds": "Prova gratuita, termina il {date}",
+    "trialEnded": "Prova gratuita, terminata il {date}",
+    "trialEndedBadge": "Prova terminata",
     "itemsLabel": "Articoli di questo ordine",
     "itemLine": "{title}: {amount}",
     "addOnItemLine": "{title} (aggiunta): {amount}"

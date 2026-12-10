@@ -45,6 +45,7 @@
     "paidBody": "Grazie per il tuo acquisto da {school}. Ora hai accesso a {item}.",
     "paidBodyWithAddOn": "Grazie per il tuo acquisto da {school}. Ora hai accesso a {item} e {addOn}.",
     "awaitingApprovalBody": "Grazie per il tuo pagamento a {school}. La tua richiesta di unirti a {item} è in attesa di approvazione e ti avviseremo appena sarà esaminata. Se verrà rifiutata, il pagamento ti sarà rimborsato.",
+    "trialConvertedBody": "La tua prova gratuita di {item} è terminata e il tuo abbonamento è iniziato. Grazie per il pagamento!",
     "item": "Articolo: {item} ({plan})",
     "itemWithAmount": "Articolo: {item} ({plan}), {amount}",
     "amount": "Importo: {amount}",
@@ -55,6 +56,21 @@
     "openItem": "Apri {item}",
     "goToCommunity": "Vai alla community",
     "footer": "I tuoi acquisti e le ricevute sono sempre nel tuo account."
+  },
+  "trialStarted": {
+    "subject": "La tua prova gratuita di {item} è iniziata",
+    "body": "La tua prova gratuita di {item} di {school} è iniziata. Hai accesso completo a tutto ciò che è incluso nel piano {plan} fino al {date}.",
+    "priceAfter": "{interval, select, year {Dopo la prova, il tuo abbonamento continua a {price} all’anno.} other {Dopo la prova, il tuo abbonamento continua a {price} al mese.}}",
+    "firstCharge": "Il tuo primo pagamento di {amount} verrà addebitato il {date}.",
+    "noCard": "Per mantenere l’accesso dopo il {date}, aggiungi un metodo di pagamento prima della fine della prova.",
+    "cancel": "Puoi annullare in qualsiasi momento prima del {date} dal tuo account, senza alcun addebito.",
+    "manage": "Gestisci il tuo abbonamento"
+  },
+  "trialEnded": {
+    "subject": "La tua prova gratuita di {item} è terminata",
+    "body": "La tua prova gratuita di {item} è terminata il {date}, quindi il tuo accesso è scaduto. Non ti è stato addebitato nulla.",
+    "subscribeHint": "Puoi abbonarti quando vuoi per riprendere da dove avevi lasciato.",
+    "subscribe": "Abbonati a {item}"
   },
   "communityLeft": {
     "subjectCancelled": "Il tuo abbonamento a {community} è stato annullato",

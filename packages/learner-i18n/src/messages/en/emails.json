@@ -45,6 +45,7 @@
     "paidBody": "Thank you for your purchase from {school}. You now have access to {item}.",
     "paidBodyWithAddOn": "Thank you for your purchase from {school}. You now have access to {item} and {addOn}.",
     "awaitingApprovalBody": "Thank you for your payment to {school}. Your request to join {item} is waiting for approval, and we'll let you know once it's reviewed. If it's declined, your payment will be refunded.",
+    "trialConvertedBody": "Your free trial of {item} has ended and your subscription has started. Thank you for your payment!",
     "item": "Item: {item} ({plan})",
     "itemWithAmount": "Item: {item} ({plan}), {amount}",
     "amount": "Amount: {amount}",
@@ -55,6 +56,21 @@
     "openItem": "Open {item}",
     "goToCommunity": "Go to the community",
     "footer": "Your purchases and receipts are always in your account."
+  },
+  "trialStarted": {
+    "subject": "Your free trial of {item} has started",
+    "body": "Your free trial of {item} from {school} has started. You have full access to everything on the {plan} plan until {date}.",
+    "priceAfter": "{interval, select, year {After your trial, your subscription continues at {price} a year.} other {After your trial, your subscription continues at {price} a month.}}",
+    "firstCharge": "Your first payment of {amount} will be taken on {date}.",
+    "noCard": "To keep your access after {date}, add a payment method before your trial ends.",
+    "cancel": "You can cancel any time before {date} from your account, and you won't be charged.",
+    "manage": "Manage your subscription"
+  },
+  "trialEnded": {
+    "subject": "Your free trial of {item} has ended",
+    "body": "Your free trial of {item} ended on {date}, so your access has ended. You haven't been charged.",
+    "subscribeHint": "You can subscribe any time to pick up where you left off.",
+    "subscribe": "Subscribe to {item}"
   },
   "communityLeft": {
     "subjectCancelled": "Your {community} subscription is cancelled",

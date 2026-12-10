@@ -103,10 +103,14 @@
       "paid": "Paid",
       "refunded": "Refunded",
       "disputed": "Disputed",
-      "failed": "Failed"
+      "failed": "Failed",
+      "trialing": "Free trial"
     },
     "manageMembership": "Manage membership",
     "manageSubscription": "Manage subscription",
+    "trialEnds": "Free trial, ends {date}",
+    "trialEnded": "Free trial, ended {date}",
+    "trialEndedBadge": "Trial ended",
     "itemsLabel": "Items in this order",
     "itemLine": "{title}: {amount}",
     "addOnItemLine": "{title} (add-on): {amount}"

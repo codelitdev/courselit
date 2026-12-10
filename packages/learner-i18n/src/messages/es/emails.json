@@ -45,6 +45,7 @@
     "paidBody": "Gracias por tu compra en {school}. Ahora tienes acceso a {item}.",
     "paidBodyWithAddOn": "Gracias por tu compra en {school}. Ahora tienes acceso a {item} y {addOn}.",
     "awaitingApprovalBody": "Gracias por tu pago a {school}. Tu solicitud para unirte a {item} está pendiente de aprobación y te avisaremos cuando se revise. Si se rechaza, te reembolsaremos el pago.",
+    "trialConvertedBody": "Tu prueba gratuita de {item} terminó y tu suscripción ya comenzó. ¡Gracias por tu pago!",
     "item": "Artículo: {item} ({plan})",
     "itemWithAmount": "Artículo: {item} ({plan}), {amount}",
     "amount": "Monto: {amount}",
@@ -55,6 +56,21 @@
     "openItem": "Abrir {item}",
     "goToCommunity": "Ir a la comunidad",
     "footer": "Tus compras y recibos siempre están en tu cuenta."
+  },
+  "trialStarted": {
+    "subject": "Tu prueba gratuita de {item} ha comenzado",
+    "body": "Tu prueba gratuita de {item} de {school} ha comenzado. Tienes acceso completo a todo lo incluido en el plan {plan} hasta el {date}.",
+    "priceAfter": "{interval, select, year {Después de la prueba, tu suscripción continúa por {price} al año.} other {Después de la prueba, tu suscripción continúa por {price} al mes.}}",
+    "firstCharge": "Tu primer pago de {amount} se cobrará el {date}.",
+    "noCard": "Para mantener tu acceso después del {date}, agrega un método de pago antes de que termine la prueba.",
+    "cancel": "Puedes cancelar en cualquier momento antes del {date} desde tu cuenta y no se te cobrará nada.",
+    "manage": "Gestionar tu suscripción"
+  },
+  "trialEnded": {
+    "subject": "Tu prueba gratuita de {item} terminó",
+    "body": "Tu prueba gratuita de {item} terminó el {date}, así que tu acceso ha finalizado. No se te cobró nada.",
+    "subscribeHint": "Puedes suscribirte cuando quieras para continuar donde lo dejaste.",
+    "subscribe": "Suscribirte a {item}"
   },
   "communityLeft": {
     "subjectCancelled": "Tu suscripción a {community} está cancelada",

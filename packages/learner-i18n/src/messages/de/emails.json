@@ -45,6 +45,7 @@
     "paidBody": "Danke für deinen Kauf bei {school}. Du hast jetzt Zugang zu {item}.",
     "paidBodyWithAddOn": "Danke für deinen Kauf bei {school}. Du hast jetzt Zugang zu {item} und {addOn}.",
     "awaitingApprovalBody": "Danke für deine Zahlung an {school}. Deine Anfrage, {item} beizutreten, wartet auf Freigabe. Wir melden uns, sobald sie geprüft wurde. Wird sie abgelehnt, erhältst du deine Zahlung zurück.",
+    "trialConvertedBody": "Deine kostenlose Testphase für {item} ist vorbei und dein Abo hat begonnen. Vielen Dank für deine Zahlung!",
     "item": "Artikel: {item} ({plan})",
     "itemWithAmount": "Artikel: {item} ({plan}), {amount}",
     "amount": "Betrag: {amount}",
@@ -55,6 +56,21 @@
     "openItem": "{item} öffnen",
     "goToCommunity": "Zur Community",
     "footer": "Deine Käufe und Quittungen findest du jederzeit in deinem Konto."
+  },
+  "trialStarted": {
+    "subject": "Deine kostenlose Testphase für {item} hat begonnen",
+    "body": "Deine kostenlose Testphase für {item} von {school} hat begonnen. Du hast bis zum {date} vollen Zugang zu allem, was im Tarif {plan} enthalten ist.",
+    "priceAfter": "{interval, select, year {Nach der Testphase läuft dein Abo für {price} pro Jahr weiter.} other {Nach der Testphase läuft dein Abo für {price} pro Monat weiter.}}",
+    "firstCharge": "Deine erste Zahlung von {amount} wird am {date} abgebucht.",
+    "noCard": "Damit du nach dem {date} weiter Zugang hast, füge vor dem Ende der Testphase eine Zahlungsmethode hinzu.",
+    "cancel": "Du kannst jederzeit vor dem {date} in deinem Konto kündigen, dann wird dir nichts berechnet.",
+    "manage": "Abo verwalten"
+  },
+  "trialEnded": {
+    "subject": "Deine kostenlose Testphase für {item} ist vorbei",
+    "body": "Deine kostenlose Testphase für {item} ist am {date} abgelaufen, daher ist dein Zugang beendet. Dir wurde nichts berechnet.",
+    "subscribeHint": "Du kannst jederzeit ein Abo abschließen und dort weitermachen, wo du aufgehört hast.",
+    "subscribe": "{item} abonnieren"
   },
   "communityLeft": {
     "subjectCancelled": "Dein Abo für {community} ist gekündigt",
