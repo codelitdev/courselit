@@ -39,6 +39,7 @@ import {
 import { toast } from "@/components/themed-sonner";
 import { LEARNER_ACCESS_CHANGED } from "@/lib/learner-access-events";
 import { type CommunityRestriction, communityRestriction } from "@/lib/community-moderation";
+import { LearnerCommunityWelcome } from "./learner-community-welcome";
 import { useCommunityRestrictionText } from "./learner-member-moderation";
 
 export { leaveCommunityDescription };
@@ -46,9 +47,15 @@ export { leaveCommunityDescription };
 /**
  * The school's community, shown at the top of the learner's feed with the
  * way out of it. A school has at most one community, so there is nothing to
- * list: a learner who is not a member sees nothing here.
+ * list: a learner who is not a member sees nothing here. An active member also
+ * gets the community's welcome message and getting-started checklist under it.
  */
-export function LearnerCommunityMembershipBar() {
+export function LearnerCommunityMembershipBar({
+  onWritePost,
+}: {
+  /** Opens the post composer, for the checklist's "introduce yourself" step. */
+  onWritePost?: () => void;
+} = {}) {
   const t = useTranslations("community");
   const format = useFormatter();
   const formatDate = (iso: string) =>
@@ -142,66 +149,71 @@ export function LearnerCommunityMembershipBar() {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <LearnerText2 component="span" className="min-w-0 truncate font-medium">
-        {community.name}
-      </LearnerText2>
-      {community.membership?.role === "moderator" ? (
-        <LearnerBadge variant="secondary">{t("membership.moderator")}</LearnerBadge>
-      ) : null}
-      {communityLeaveScheduled(community) ? (
-        <LearnerText2 component="span" className="text-muted-foreground" role="status">
-          {membershipEndsNotice(community, t, formatDate)}
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <LearnerText2 component="span" className="min-w-0 truncate font-medium">
+          {community.name}
         </LearnerText2>
+        {community.membership?.role === "moderator" ? (
+          <LearnerBadge variant="secondary">{t("membership.moderator")}</LearnerBadge>
+        ) : null}
+        {communityLeaveScheduled(community) ? (
+          <LearnerText2 component="span" className="text-muted-foreground" role="status">
+            {membershipEndsNotice(community, t, formatDate)}
+          </LearnerText2>
+        ) : null}
+        {community.canLeave && !communityLeaveScheduled(community) ? (
+          <LearnerDropdownMenu>
+            <LearnerDropdownMenuTrigger asChild>
+              <LearnerButton
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="ml-auto"
+                disabled={leaving}
+                aria-label={t("membership.options", { community: community.name })}
+              >
+                <EllipsisVertical />
+              </LearnerButton>
+            </LearnerDropdownMenuTrigger>
+            <LearnerDropdownMenuContent align="end">
+              <LearnerDropdownMenuItem onSelect={() => setConfirming(true)}>
+                <LogOut />
+                <LearnerText2 component="span">{t("membership.leave")}</LearnerText2>
+              </LearnerDropdownMenuItem>
+            </LearnerDropdownMenuContent>
+          </LearnerDropdownMenu>
+        ) : null}
+        <LearnerAlertDialog open={confirming} onOpenChange={setConfirming}>
+          <LearnerAlertDialogContent>
+            <LearnerAlertDialogHeader>
+              <LearnerAlertDialogTitle>
+                {t("membership.confirmTitle", { community: community.name })}
+              </LearnerAlertDialogTitle>
+              <LearnerAlertDialogDescription>
+                {leaveCommunityDescription(community, t, formatDate)}
+              </LearnerAlertDialogDescription>
+            </LearnerAlertDialogHeader>
+            <LearnerAlertDialogFooter>
+              <LearnerButton asChild variant="outline">
+                <LearnerAlertDialogCancel>{t("membership.stay")}</LearnerAlertDialogCancel>
+              </LearnerButton>
+              <LearnerButton asChild variant="destructive">
+                <LearnerAlertDialogAction onClick={() => void leave(community)}>
+                  {community.billing
+                    ? t("membership.leaveAndCancelBilling")
+                    : t("membership.leave")}
+                </LearnerAlertDialogAction>
+              </LearnerButton>
+            </LearnerAlertDialogFooter>
+          </LearnerAlertDialogContent>
+        </LearnerAlertDialog>
+        {restrictionNotice}
+      </div>
+      {community.membership?.status === "active" ? (
+        <LearnerCommunityWelcome communityId={community.id} onWritePost={onWritePost} />
       ) : null}
-      {community.canLeave && !communityLeaveScheduled(community) ? (
-        <LearnerDropdownMenu>
-          <LearnerDropdownMenuTrigger asChild>
-            <LearnerButton
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="ml-auto"
-              disabled={leaving}
-              aria-label={t("membership.options", { community: community.name })}
-            >
-              <EllipsisVertical />
-            </LearnerButton>
-          </LearnerDropdownMenuTrigger>
-          <LearnerDropdownMenuContent align="end">
-            <LearnerDropdownMenuItem onSelect={() => setConfirming(true)}>
-              <LogOut />
-              <LearnerText2 component="span">{t("membership.leave")}</LearnerText2>
-            </LearnerDropdownMenuItem>
-          </LearnerDropdownMenuContent>
-        </LearnerDropdownMenu>
-      ) : null}
-      <LearnerAlertDialog open={confirming} onOpenChange={setConfirming}>
-        <LearnerAlertDialogContent>
-          <LearnerAlertDialogHeader>
-            <LearnerAlertDialogTitle>
-              {t("membership.confirmTitle", { community: community.name })}
-            </LearnerAlertDialogTitle>
-            <LearnerAlertDialogDescription>
-              {leaveCommunityDescription(community, t, formatDate)}
-            </LearnerAlertDialogDescription>
-          </LearnerAlertDialogHeader>
-          <LearnerAlertDialogFooter>
-            <LearnerButton asChild variant="outline">
-              <LearnerAlertDialogCancel>{t("membership.stay")}</LearnerAlertDialogCancel>
-            </LearnerButton>
-            <LearnerButton asChild variant="destructive">
-              <LearnerAlertDialogAction onClick={() => void leave(community)}>
-                {community.billing
-                  ? t("membership.leaveAndCancelBilling")
-                  : t("membership.leave")}
-              </LearnerAlertDialogAction>
-            </LearnerButton>
-          </LearnerAlertDialogFooter>
-        </LearnerAlertDialogContent>
-      </LearnerAlertDialog>
-      {restrictionNotice}
-    </div>
+    </>
   );
 }
 

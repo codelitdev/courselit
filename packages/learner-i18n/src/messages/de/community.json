@@ -294,5 +294,27 @@
     "suspended": "Du bist bis {date} aus {community} gesperrt.",
     "muted": "Du bist in {community} stummgeschaltet: Du kannst mitlesen, aber nicht posten, kommentieren oder reagieren.",
     "mutedUntil": "Du bist in {community} bis {date} stummgeschaltet: Du kannst mitlesen, aber nicht posten, kommentieren oder reagieren."
+  },
+  "welcome": {
+    "title": "Willkommen bei {community}",
+    "gotIt": "Verstanden",
+    "checklistTitle": "Erste Schritte",
+    "checklistDescription": "Ein paar Dinge, die dir den Einstieg erleichtern.",
+    "progress": "{done} von {total} erledigt",
+    "steps": {
+      "completeProfile": "Füge ein Foto und eine kurze Bio hinzu",
+      "introduceYourself": "Stell dich in einem Beitrag vor",
+      "firstComment": "Schreib deinen ersten Kommentar zu einem Beitrag"
+    },
+    "editProfile": "Profil bearbeiten",
+    "writePost": "Beitrag schreiben",
+    "stepDone": "Erledigt",
+    "stepToDo": "Offen",
+    "dismiss": "Ausblenden",
+    "dismissChecklist": "Die Checkliste für die ersten Schritte ausblenden",
+    "profileTitle": "Vervollständige dein Profil",
+    "profileBody": "Füge ein Foto und eine kurze Bio hinzu, damit die anderen Mitglieder wissen, wer du bist.",
+    "dismissProfile": "Die Profil-Erinnerung ausblenden",
+    "saveFailed": "Das konnte nicht gespeichert werden. Bitte versuch es noch einmal."
   }
 }

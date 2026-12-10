@@ -294,5 +294,27 @@
     "suspended": "Tu es suspendu de {community} jusqu'au {date}.",
     "muted": "Tu es rendu muet dans {community} : tu peux lire, mais pas publier, commenter ni réagir.",
     "mutedUntil": "Tu es rendu muet dans {community} jusqu'au {date} : tu peux lire, mais pas publier, commenter ni réagir."
+  },
+  "welcome": {
+    "title": "Bienvenue dans {community}",
+    "gotIt": "Compris",
+    "checklistTitle": "Premiers pas",
+    "checklistDescription": "Quelques étapes pour bien démarrer.",
+    "progress": "{done} sur {total} terminées",
+    "steps": {
+      "completeProfile": "Ajoutez une photo et une courte bio",
+      "introduceYourself": "Présentez-vous dans une publication",
+      "firstComment": "Laissez votre premier commentaire sur une publication"
+    },
+    "editProfile": "Modifier le profil",
+    "writePost": "Écrire une publication",
+    "stepDone": "Terminé",
+    "stepToDo": "À faire",
+    "dismiss": "Masquer",
+    "dismissChecklist": "Masquer la liste des premiers pas",
+    "profileTitle": "Complétez votre profil",
+    "profileBody": "Ajoutez une photo et une courte bio pour que les autres membres sachent qui vous êtes.",
+    "dismissProfile": "Masquer le rappel du profil",
+    "saveFailed": "Impossible d'enregistrer. Veuillez réessayer."
   }
 }

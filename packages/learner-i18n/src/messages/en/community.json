@@ -294,5 +294,27 @@
     "suspended": "You're suspended from {community} until {date}.",
     "muted": "You're muted in {community}: you can read, but not post, comment or react.",
     "mutedUntil": "You're muted in {community} until {date}: you can read, but not post, comment or react."
+  },
+  "welcome": {
+    "title": "Welcome to {community}",
+    "gotIt": "Got it",
+    "checklistTitle": "Get started",
+    "checklistDescription": "A few things to help you settle in.",
+    "progress": "{done} of {total} done",
+    "steps": {
+      "completeProfile": "Add a photo and a short bio",
+      "introduceYourself": "Introduce yourself in a post",
+      "firstComment": "Leave your first comment on a post"
+    },
+    "editProfile": "Edit profile",
+    "writePost": "Write a post",
+    "stepDone": "Done",
+    "stepToDo": "To do",
+    "dismiss": "Dismiss",
+    "dismissChecklist": "Hide the getting-started checklist",
+    "profileTitle": "Complete your profile",
+    "profileBody": "Add a photo and a short bio so other members know who you are.",
+    "dismissProfile": "Hide the profile reminder",
+    "saveFailed": "Couldn't save that. Please try again."
   }
 }

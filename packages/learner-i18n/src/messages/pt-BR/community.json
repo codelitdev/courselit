@@ -294,5 +294,27 @@
     "suspended": "Você está suspenso de {community} até {date}.",
     "muted": "Você está silenciado em {community}: pode ler, mas não publicar, comentar nem reagir.",
     "mutedUntil": "Você está silenciado em {community} até {date}: pode ler, mas não publicar, comentar nem reagir."
+  },
+  "welcome": {
+    "title": "Boas-vindas a {community}",
+    "gotIt": "Entendi",
+    "checklistTitle": "Primeiros passos",
+    "checklistDescription": "Algumas coisas para você se sentir em casa.",
+    "progress": "{done} de {total} concluídos",
+    "steps": {
+      "completeProfile": "Adicione uma foto e uma bio curta",
+      "introduceYourself": "Apresente-se em uma publicação",
+      "firstComment": "Deixe seu primeiro comentário em uma publicação"
+    },
+    "editProfile": "Editar perfil",
+    "writePost": "Escrever uma publicação",
+    "stepDone": "Concluído",
+    "stepToDo": "Pendente",
+    "dismiss": "Ocultar",
+    "dismissChecklist": "Ocultar a lista de primeiros passos",
+    "profileTitle": "Complete seu perfil",
+    "profileBody": "Adicione uma foto e uma bio curta para que os outros membros saibam quem você é.",
+    "dismissProfile": "Ocultar o lembrete do perfil",
+    "saveFailed": "Não foi possível salvar. Tente novamente."
   }
 }

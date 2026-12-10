@@ -986,7 +986,11 @@ export function LearnerFeed({
 
   return (
     <div className="mx-auto grid w-full max-w-4xl gap-7">
-      {requestedSpaceId ? null : <LearnerCommunityMembershipBar />}
+      {requestedSpaceId ? null : (
+        <LearnerCommunityMembershipBar
+          onWritePost={postableSpaces.length > 0 ? () => setComposeOpen(true) : undefined}
+        />
+      )}
       {spaces.length > 0 ? (
         <LearnerFeedSearch
           spaces={spaces}
