@@ -352,6 +352,40 @@ export const OPERATION_POLICIES = {
     ...schoolOp([]),
     anyPermissions: ["communities:moderate", "products:write"],
   },
+  // Drafts and scheduled posts follow the same rule per space; the list shows
+  // only drafts in spaces the caller may post in.
+  listCommunityPostDrafts: {
+    ...schoolOp([]),
+    anyPermissions: ["communities:moderate", "products:write"],
+  },
+  createCommunityPostDraft: {
+    ...schoolOp([]),
+    anyPermissions: ["communities:moderate", "products:write"],
+  },
+  getCommunityPostDraft: {
+    ...schoolOp([]),
+    anyPermissions: ["communities:moderate", "products:write"],
+  },
+  updateCommunityPostDraft: {
+    ...schoolOp([]),
+    anyPermissions: ["communities:moderate", "products:write"],
+  },
+  deleteCommunityPostDraft: {
+    ...schoolOp([]),
+    anyPermissions: ["communities:moderate", "products:write"],
+  },
+  scheduleCommunityPostDraft: {
+    ...schoolOp([]),
+    anyPermissions: ["communities:moderate", "products:write"],
+  },
+  unscheduleCommunityPostDraft: {
+    ...schoolOp([]),
+    anyPermissions: ["communities:moderate", "products:write"],
+  },
+  publishCommunityPostDraft: {
+    ...schoolOp([]),
+    anyPermissions: ["communities:moderate", "products:write"],
+  },
 
   // Storefront & Website admin
   getSalesPage: schoolOp(["storefront:read"]),

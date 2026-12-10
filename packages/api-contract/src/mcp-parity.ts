@@ -1278,6 +1278,9 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   "updateCoupon",
   // Notifies, and may email, everyone following the space.
   "createSpacePost",
+  // Publishes the post now, or has the worker publish it (and notify) later.
+  "publishCommunityPostDraft",
+  "scheduleCommunityPostDraft",
   // Shows the event to its audience on the school's site and starts reminder emails.
   "publishEvent",
   // Emails everyone who said they were going.
@@ -1296,6 +1299,8 @@ export const MCP_OPEN_WORLD_OPERATIONS: ReadonlySet<string> = new Set([
   "grantLearnerMembership",
   "inviteCommunityMember",
   "createSpacePost",
+  "publishCommunityPostDraft",
+  "scheduleCommunityPostDraft",
   "searchUnsplash",
   "cancelEvent",
 ]);

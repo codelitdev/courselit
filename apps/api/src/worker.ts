@@ -1,5 +1,6 @@
 import { startBillingWorkers } from "@codelitdev/platform/billing";
 import { liftExpiredCommunityBans } from "./community-moderation.js";
+import { processScheduledCommunityPosts } from "./community-post-drafts.js";
 import { processDripEmails } from "./drip-emails.js";
 import { processEventReminders } from "./event-reminders.js";
 import { startIntegrationWorker } from "./integration-provisioning.js";
@@ -135,8 +136,26 @@ try {
       moderationRunning = false;
     }
   }, 60_000);
+  // Publishes scheduled community posts that are due, then sends their
+  // notifications. Each post is locked (FOR UPDATE SKIP LOCKED) while it is
+  // published, so several workers never publish one twice.
+  let scheduledPostsRunning = false;
+  const scheduledPostsTimer = setInterval(async () => {
+    if (scheduledPostsRunning) return;
+    scheduledPostsRunning = true;
+    try {
+      await processScheduledCommunityPosts(runtime.db, runtime.clock, {
+        logger: observability.logger,
+      });
+    } catch (error) {
+      observability.captureException({ error, source: "worker.scheduled_community_posts" });
+    } finally {
+      scheduledPostsRunning = false;
+    }
+  }, 60_000);
   await new Promise<void>((resolve) => {
     const stop = () => {
+      clearInterval(scheduledPostsTimer);
       clearInterval(moderationTimer);
       clearInterval(dripTimer);
       clearInterval(digestTimer);

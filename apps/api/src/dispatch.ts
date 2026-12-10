@@ -466,6 +466,7 @@ import { legacySubdomainsAmong } from "./legacy-schools.js";
 import { startLearnerSsoSignIn } from "./learner-sso-sign-in.js";
 import { usableLearnerMethods } from "./login-methods.js";
 import { handleSsoAdminRequest } from "./sso-admin-routes.js";
+import { handleCommunityPostDraftRequest } from "./community-post-draft-routes.js";
 import {
   handleAdminEventRequest,
   handleLearnerEventRequest,
@@ -4265,6 +4266,25 @@ export async function dispatch(
         school.value.schoolId,
       );
       if (eventResponse) return eventResponse;
+    }
+
+    if (
+      path === "/v1/community-post-drafts" ||
+      path.startsWith("/v1/community-post-drafts/")
+    ) {
+      const draftResponse = await handleCommunityPostDraftRequest(
+        deps,
+        request,
+        path,
+        query,
+        context,
+        {
+          schoolId: school.value.schoolId,
+          schoolPublicId: school.value.publicId,
+          schoolAccountId: school.value.schoolAccountId,
+        },
+      );
+      if (draftResponse) return draftResponse;
     }
 
     const adminCommunityViewer = { kind: "admin" as const, context };

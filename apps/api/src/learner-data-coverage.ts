@@ -146,4 +146,8 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   preview_grants: { excluded: SECRET },
   section_drip_emails: { excluded: STAFF_CONTENT },
   events: { excluded: STAFF_CONTENT },
+  community_post_drafts: {
+    excluded:
+      "A team member's unpublished or scheduled community post: school content, not data about a learner. Once published it is a community post.",
+  },
 };

@@ -76,6 +76,10 @@
       "types": "./src/community-search.ts",
       "import": "./src/community-search.ts"
     },
+    "./community-post-drafts": {
+      "types": "./src/community-post-drafts.ts",
+      "import": "./src/community-post-drafts.ts"
+    },
     "./community-mentions": {
       "types": "./src/community-mentions.ts",
       "import": "./src/community-mentions.ts"

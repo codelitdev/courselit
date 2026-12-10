@@ -97,6 +97,22 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Permanently deletes a space and its posts. Confirm with the user first.",
   createSpacePost:
     "Publishes a post in a space as the connected user, including a space where only admins can post (for announcements). Takes a spaceId from list_spaces, or a course's discussionSpaceId from get_product. The space's followers are notified and may be emailed. Confirm with the user first.",
+  listCommunityPostDrafts:
+    "Lists the team's unpublished community posts: drafts and scheduled posts (status 'draft' or 'scheduled'), with each one's space and scheduled time. Learners never see them.",
+  createCommunityPostDraft:
+    "Saves a community post as a draft in a space (spaceId from list_spaces) without publishing it or notifying anyone. Title and content may be left empty for now.",
+  getCommunityPostDraft:
+    "Reads one draft or scheduled community post by draftId (from list_community_post_drafts).",
+  updateCommunityPostDraft:
+    "Changes a draft or scheduled post's space, title or content. A scheduled post keeps its schedule.",
+  deleteCommunityPostDraft:
+    "Deletes a draft or scheduled post and its schedule. Published posts are not affected. Confirm with the user first.",
+  scheduleCommunityPostDraft:
+    "Schedules a draft to be published at scheduledAt (ISO 8601 with offset, in the future) in timeZone (IANA, such as Europe/Berlin); repeat 'weekly' publishes it again every week at the same local time. When it goes out, followers are notified and may be emailed. Confirm with the user first.",
+  unscheduleCommunityPostDraft:
+    "Cancels a post's schedule (including a weekly one) and keeps it as a draft.",
+  publishCommunityPostDraft:
+    "Publishes a draft or scheduled post now as the team member who wrote it. The space's followers are notified and may be emailed. A one-off draft is then removed; a weekly one stays scheduled. Confirm with the user first.",
 
   // Sales pages and analytics
   getSalesPage:

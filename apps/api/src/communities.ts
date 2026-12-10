@@ -435,7 +435,7 @@ function communityContext(context: AdminContext): { schoolId: string } | null {
   return context.tenantId ? { schoolId: context.tenantId } : null;
 }
 
-function communityContentHasText(value: string): boolean {
+export function communityContentHasText(value: string): boolean {
   if (!value.trim()) return false;
   try {
     const parsed: unknown = JSON.parse(value);

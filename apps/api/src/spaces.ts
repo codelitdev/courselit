@@ -660,7 +660,7 @@ export async function createSpace(
   });
 }
 
-async function loadSpace(db: AppDb, schoolId: string, publicId: string) {
+export async function loadSpace(db: AppDb, schoolId: string, publicId: string) {
   const rows = await db
     .select()
     .from(schema.spaces)
@@ -813,6 +813,17 @@ export async function deleteSpace(
         .update(schema.communityPosts)
         .set({ spaceId: destination.id, updatedAt: clock.now() })
         .where(eq(schema.communityPosts.spaceId, row.id));
+    }
+    if (destinationSpaceId && destinationSpaceId !== row.publicId) {
+      // Drafts and scheduled posts follow the posts; without a destination they
+      // lose their space and a due one goes back to being a draft.
+      const destination = await loadCommunitySpace(transaction, schoolId, destinationSpaceId);
+      if (destination) {
+        await transaction
+          .update(schema.communityPostDrafts)
+          .set({ spaceId: destination.id, updatedAt: clock.now() })
+          .where(eq(schema.communityPostDrafts.spaceId, row.id));
+      }
     }
     await transaction.delete(schema.spaces).where(eq(schema.spaces.id, row.id));
     return { ok: true, value: { id: row.publicId } };
@@ -982,7 +993,7 @@ export async function unfollowSpace(
   return { ok: true, value: { followed: false } };
 }
 
-type SpacePostInput = {
+export type SpacePostInput = {
   title: string;
   content: string;
   mediaIds?: readonly string[];
@@ -990,21 +1001,33 @@ type SpacePostInput = {
   videoUrls?: readonly string[];
 };
 
-type SpacePostAuthor = {
+export type SpacePostAuthor = {
   schoolId: string;
   schoolAccountId: string;
   kind: "learner" | "admin";
   authenticationMethod: SignInMethod;
 };
 
-/** Saves a post in a space, with its media, and tells staff and followers. */
-async function insertSpacePost(
+export type PersistedSpacePost = {
+  id: string;
+  publicId: string;
+  spaceId: string;
+  title: string;
+  content: string;
+};
+
+/**
+ * Saves a post in a space, with its media, without telling anyone: call
+ * `announceSpacePost` once it is committed. Scheduled posts persist inside the
+ * worker's transaction and announce after it (community-post-drafts.ts).
+ */
+export async function persistSpacePost(
   db: AppDb,
   author: SpacePostAuthor,
   space: typeof schema.spaces.$inferSelect,
   input: SpacePostInput,
   clock: Clock,
-): Promise<Result<{ id: string; spaceId: string; title: string; content: string }>> {
+): Promise<Result<PersistedSpacePost>> {
   const title = input.title.trim();
   if (!title) return validation("invalid_title");
   const community = await schoolCommunity(db, author.schoolId);
@@ -1058,21 +1081,52 @@ async function insertSpacePost(
       return references;
     }
   }
-  await notifySpacePost(db, author, space, row.publicId, clock);
+  return {
+    ok: true,
+    value: {
+      id: row.id,
+      publicId: row.publicId,
+      spaceId: space.publicId,
+      title,
+      content: input.content,
+    },
+  };
+}
+
+/** Tells staff, the space's followers and anyone @mentioned about a new post. */
+export async function announceSpacePost(
+  db: AppDb,
+  author: SpacePostAuthor,
+  space: { id: string; publicId: string; name: string },
+  post: PersistedSpacePost,
+  clock: Clock,
+) {
+  await notifySpacePost(db, author, space, post.publicId, clock);
   await notifyCommunityMentions(
     db,
     {
       schoolId: author.schoolId,
       authorAccountId: author.schoolAccountId,
-      post: { id: row.id, publicId: row.publicId, title, spaceId: space.id },
-      content: input.content,
+      post: { id: post.id, publicId: post.publicId, title: post.title, spaceId: space.id },
+      content: post.content,
     },
     clock,
   );
-  return {
-    ok: true,
-    value: { id: row.publicId, spaceId: space.publicId, title, content: input.content },
-  };
+}
+
+/** Saves a post in a space, with its media, and tells staff and followers. */
+async function insertSpacePost(
+  db: AppDb,
+  author: SpacePostAuthor,
+  space: typeof schema.spaces.$inferSelect,
+  input: SpacePostInput,
+  clock: Clock,
+): Promise<Result<{ id: string; spaceId: string; title: string; content: string }>> {
+  const persisted = await persistSpacePost(db, author, space, input, clock);
+  if (!persisted.ok) return persisted;
+  await announceSpacePost(db, author, space, persisted.value, clock);
+  const { publicId, spaceId, title, content } = persisted.value;
+  return { ok: true, value: { id: publicId, spaceId, title, content } };
 }
 
 export async function createLearnerSpacePost(

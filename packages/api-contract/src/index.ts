@@ -50,6 +50,12 @@ import {
   isValidTimeZone,
 } from "./events.js";
 export * from "./events.js";
+import {
+  COMMUNITY_POST_DRAFT_FAILURES,
+  COMMUNITY_POST_DRAFT_REPEATS,
+  COMMUNITY_POST_DRAFT_STATUSES,
+} from "./community-post-drafts.js";
+export * from "./community-post-drafts.js";
 import { COMMUNITY_CONTENT_MAX_LENGTH } from "./community-content.js";
 
 import {
@@ -2794,6 +2800,63 @@ export const createSpacePostBodySchema = z.object({
   videoUrls: communityVideoUrlsSchema,
 });
 
+/**
+ * A community post the team is still writing, or has scheduled. Learners never
+ * see one until it is published: it is not a post yet, so it is in no feed,
+ * search, notification or export.
+ */
+export const communityPostDraftSchema = z.object({
+  id: z.string(),
+  /** The space it will be posted in; null once that space was deleted. */
+  spaceId: z.string().nullable(),
+  spaceName: z.string().nullable(),
+  /** The team member it is posted as. */
+  author: z.object({ id: z.string(), name: z.string() }).nullable(),
+  title: z.string(),
+  /** Rich text (an editor document as JSON) or plain text. */
+  content: z.string(),
+  mediaIds: z.array(z.string()),
+  gifUrls: z.array(z.string()),
+  videoUrls: z.array(z.string()),
+  status: z.enum(COMMUNITY_POST_DRAFT_STATUSES),
+  /** UTC; set while scheduled. */
+  scheduledAt: z.string().nullable(),
+  /** The IANA time zone it was scheduled in. */
+  timeZone: z.string().nullable(),
+  repeat: z.enum(COMMUNITY_POST_DRAFT_REPEATS),
+  /** Why a due post could not go out and was turned back into a draft. */
+  failureReason: z.enum(COMMUNITY_POST_DRAFT_FAILURES).nullable(),
+  /** The post a weekly schedule published last. */
+  lastPublishedPostId: z.string().nullable(),
+  lastPublishedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export const listCommunityPostDraftsQuerySchema = z.object({
+  status: z.enum(COMMUNITY_POST_DRAFT_STATUSES).optional(),
+});
+/** A draft may be saved half-written; scheduling and publishing need a title and text. */
+export const createCommunityPostDraftBodySchema = z.object({
+  spaceId: z.string().min(1),
+  title: z.string().max(300).optional(),
+  content: z.string().max(COMMUNITY_CONTENT_MAX_LENGTH).optional(),
+  mediaIds: z.array(z.string().min(1)).max(10).optional(),
+  gifUrls: communityGifUrlsSchema,
+  videoUrls: communityVideoUrlsSchema,
+});
+export const updateCommunityPostDraftBodySchema = createCommunityPostDraftBodySchema.partial();
+export const scheduleCommunityPostDraftBodySchema = z.object({
+  /** When to publish, with an offset; must be in the future. */
+  scheduledAt: z.string().datetime({ offset: true }),
+  timeZone: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .refine(isValidTimeZone, "Use an IANA time zone, such as Europe/Berlin."),
+  repeat: z.enum(COMMUNITY_POST_DRAFT_REPEATS).optional(),
+});
+
 const eventUrlSchema = z
   .string()
   .trim()
@@ -4665,6 +4728,102 @@ export const contract = c.router({
     path: "/v1/spaces/:spaceId/posts",
     pathParams: z.object({ spaceId: z.string() }),
     body: createSpacePostBodySchema,
+    responses: {
+      201: communityPostSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  listCommunityPostDrafts: {
+    method: "GET",
+    path: "/v1/community-post-drafts",
+    query: listCommunityPostDraftsQuerySchema,
+    responses: {
+      200: z.object({ items: z.array(communityPostDraftSchema) }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+    },
+  },
+  createCommunityPostDraft: {
+    method: "POST",
+    path: "/v1/community-post-drafts",
+    body: createCommunityPostDraftBodySchema,
+    responses: {
+      201: communityPostDraftSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getCommunityPostDraft: {
+    method: "GET",
+    path: "/v1/community-post-drafts/:draftId",
+    pathParams: z.object({ draftId: z.string() }),
+    responses: {
+      200: communityPostDraftSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateCommunityPostDraft: {
+    method: "PATCH",
+    path: "/v1/community-post-drafts/:draftId",
+    pathParams: z.object({ draftId: z.string() }),
+    body: updateCommunityPostDraftBodySchema,
+    responses: {
+      200: communityPostDraftSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  deleteCommunityPostDraft: {
+    method: "DELETE",
+    path: "/v1/community-post-drafts/:draftId",
+    pathParams: z.object({ draftId: z.string() }),
+    responses: {
+      200: z.object({ id: z.string() }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  scheduleCommunityPostDraft: {
+    method: "POST",
+    path: "/v1/community-post-drafts/:draftId/schedule",
+    pathParams: z.object({ draftId: z.string() }),
+    body: scheduleCommunityPostDraftBodySchema,
+    responses: {
+      200: communityPostDraftSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  unscheduleCommunityPostDraft: {
+    method: "POST",
+    path: "/v1/community-post-drafts/:draftId/unschedule",
+    pathParams: z.object({ draftId: z.string() }),
+    body: c.noBody(),
+    responses: {
+      200: communityPostDraftSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  publishCommunityPostDraft: {
+    method: "POST",
+    path: "/v1/community-post-drafts/:draftId/publish",
+    pathParams: z.object({ draftId: z.string() }),
+    body: c.noBody(),
     responses: {
       201: communityPostSchema,
       400: platformErrorSchema,
