@@ -1,0 +1,401 @@
+import { describe, expect, it } from "bun:test";
+import { and, eq } from "drizzle-orm";
+import { communityPlanChange } from "./community-commerce.js";
+import * as schema from "./db/schema/index.js";
+import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
+import { type SeededWorld, seedWorld } from "./seed.js";
+import { lockedSpaceUpgrades } from "./space-access.js";
+import { dispatch } from "./test-learner-auth.js";
+import { MemoryPaymentProvider } from "./test-payment-provider.js";
+
+describe("lockedSpaceUpgrades", () => {
+  const base = {
+    communityPublicId: "com_1",
+    accessible: new Set<string>(["open"]),
+    productSpaces: new Set<string>(["course"]),
+    onSalePlanIds: new Set(["pln_paid", "pln_vip"]),
+  };
+
+  it("lists community spaces a plan on sale opens, with those plans", () => {
+    const upgrades = lockedSpaceUpgrades({
+      ...base,
+      spaces: [
+        { id: "open", showWhenLocked: true },
+        { id: "vip", showWhenLocked: true },
+        { id: "hidden", showWhenLocked: false },
+        { id: "course", showWhenLocked: true },
+        { id: "archived", showWhenLocked: true },
+        { id: "product", showWhenLocked: true },
+      ],
+      unlocks: [
+        { spaceId: "open", entityType: "community", entityId: "com_1", planIds: [] },
+        {
+          spaceId: "vip",
+          entityType: "community",
+          entityId: "com_1",
+          planIds: ["pln_paid", "pln_vip", "pln_gone"],
+        },
+        { spaceId: "hidden", entityType: "community", entityId: "com_1", planIds: ["pln_vip"] },
+        { spaceId: "course", entityType: "community", entityId: "com_1", planIds: ["pln_vip"] },
+        { spaceId: "archived", entityType: "community", entityId: "com_1", planIds: ["pln_gone"] },
+        { spaceId: "product", entityType: "product", entityId: "prd_1", planIds: ["pln_paid"] },
+      ],
+    });
+    expect([...upgrades.entries()]).toEqual([["vip", ["pln_paid", "pln_vip"]]]);
+  });
+
+  it("ignores another community's unlocks", () => {
+    const upgrades = lockedSpaceUpgrades({
+      ...base,
+      spaces: [{ id: "vip", showWhenLocked: true }],
+      unlocks: [
+        { spaceId: "vip", entityType: "community", entityId: "com_other", planIds: ["pln_vip"] },
+      ],
+    });
+    expect(upgrades.size).toBe(0);
+  });
+});
+
+describe("communityPlanChange", () => {
+  const member = {
+    status: "active" as const,
+    isIncludedInPlan: false,
+    paymentPlanId: "pln_free",
+    subscriptionId: null,
+  };
+  const paid = { publicId: "pln_paid", kind: "one_time" as const };
+
+  it("lets an active member without a subscription move to another paid plan", () => {
+    expect(communityPlanChange(member, paid)).toBe("allowed");
+  });
+
+  it("treats joins, rejoins, the same plan and free plans as ordinary checkouts", () => {
+    expect(communityPlanChange(null, paid)).toBe("none");
+    expect(communityPlanChange({ ...member, status: "expired" }, paid)).toBe("none");
+    expect(communityPlanChange({ ...member, isIncludedInPlan: true }, paid)).toBe("none");
+    expect(communityPlanChange({ ...member, paymentPlanId: "pln_paid" }, paid)).toBe("none");
+    expect(communityPlanChange(member, { publicId: "pln_free_2", kind: "free" })).toBe("none");
+  });
+
+  it("refuses a move away from a live subscription", () => {
+    expect(communityPlanChange({ ...member, subscriptionId: "sub_1" }, paid)).toBe("refused");
+  });
+});
+
+type Setup = {
+  runtime: Runtime;
+  world: SeededWorld;
+  adminHeaders: Record<string, string>;
+  learnerHeaders: Record<string, string>;
+  communityId: string;
+  freePlanId: string;
+  paidPlanId: string;
+  vipSpaceId: string;
+  email: string;
+};
+
+function learnerCookie(response: { headers?: Record<string, string> }) {
+  const value = response.headers?.["Set-Cookie"];
+  if (!value) throw new Error("missing_learner_cookie");
+  return value.split(";", 1)[0]!;
+}
+
+/** A community with a free and a paid plan, a space only the paid one opens,
+ * and a learner who joined on the free plan. */
+async function setUp(): Promise<Setup> {
+  const clock = freezeRuntimeClock(new Date("2026-03-10T00:00:00.000Z"));
+  const runtime = await createPgliteRuntime({
+    clock,
+    paymentProvider: new MemoryPaymentProvider(),
+  });
+  const world = await seedWorld(runtime, clock);
+  const adminHeaders = {
+    cookie: world.owner.sessionCookie,
+    "x-school-id": world.schoolA.publicId,
+  };
+  const [community] = await runtime.db
+    .select()
+    .from(schema.communities)
+    .where(eq(schema.communities.schoolId, world.schoolA.id));
+  await runtime.db
+    .update(schema.communities)
+    .set({ enabled: true })
+    .where(eq(schema.communities.id, community!.id));
+  const communityId = community!.publicId;
+  const createPlan = async (body: Record<string, unknown>) => {
+    const response = await dispatch(runtime, {
+      method: "POST",
+      path: `/v1/communities/${communityId}/plans`,
+      headers: adminHeaders,
+      body,
+    });
+    expect(response.status).toBe(201);
+    return (response.body as { id: string }).id;
+  };
+  const freePlanId = await createPlan({ name: "Free", kind: "free", type: "free" });
+  const paidPlanId = await createPlan({
+    name: "Pro",
+    kind: "one_time",
+    type: "onetime",
+    oneTimeAmount: 50,
+    amountMinor: 5000,
+  });
+  const vip = await dispatch(runtime, {
+    method: "POST",
+    path: "/v1/spaces",
+    headers: adminHeaders,
+    body: {
+      name: "Pro lounge",
+      description: "Office hours for Pro members",
+      unlocks: [{ entityType: "community", entityId: communityId, planIds: [paidPlanId] }],
+    },
+  });
+  expect(vip.status).toBe(201);
+  expect(vip.body).toMatchObject({ showWhenLocked: true });
+  const vipSpaceId = (vip.body as { id: string }).id;
+  const email = "free-member@example.com";
+  const signUp = await dispatch(runtime, {
+    method: "POST",
+    path: "/v1/learner/auth/sign-up",
+    headers: { "x-school-id": world.schoolA.publicId },
+    body: {
+      schoolId: world.schoolA.publicId,
+      email,
+      password: "learner-password-1",
+      name: "Free Member",
+    },
+  });
+  const learnerHeaders = {
+    cookie: learnerCookie(signUp),
+    "x-school-id": world.schoolA.publicId,
+  };
+  const join = await dispatch(runtime, {
+    method: "POST",
+    path: `/v1/learner/communities/${communityId}/checkout`,
+    headers: { ...learnerHeaders, "idempotency-key": "join-free" },
+    body: { planId: freePlanId },
+  });
+  expect(join.status).toBe(201);
+  return {
+    runtime,
+    world,
+    adminHeaders,
+    learnerHeaders,
+    communityId,
+    freePlanId,
+    paidPlanId,
+    vipSpaceId,
+    email,
+  };
+}
+
+type SpacesBody = {
+  items: Array<{ id: string; name: string }>;
+  locked: Array<Record<string, unknown>>;
+};
+
+async function learnerSpaces(setup: Setup): Promise<SpacesBody> {
+  const response = await dispatch(setup.runtime, {
+    method: "GET",
+    path: "/v1/learner/spaces",
+    headers: setup.learnerHeaders,
+  });
+  expect(response.status).toBe(200);
+  return response.body as SpacesBody;
+}
+
+async function communityMembership(setup: Setup) {
+  const [row] = await setup.runtime.db
+    .select({ membership: schema.learnerMemberships })
+    .from(schema.learnerMemberships)
+    .innerJoin(
+      schema.schoolAccounts,
+      eq(schema.schoolAccounts.id, schema.learnerMemberships.schoolAccountId),
+    )
+    .where(
+      and(
+        eq(schema.schoolAccounts.email, setup.email),
+        eq(schema.learnerMemberships.entityType, "community"),
+      ),
+    );
+  return row!.membership;
+}
+
+describe.serial("plan-locked spaces (#985)", () => {
+  it("lists a space the member's plan doesn't open, locked, without its posts", async () => {
+    const setup = await setUp();
+    const post = await dispatch(setup.runtime, {
+      method: "POST",
+      path: `/v1/spaces/${setup.vipSpaceId}/posts`,
+      headers: setup.adminHeaders,
+      body: { title: "Pro-only secret", content: "Only Pro members read this." },
+    });
+    expect(post.status).toBe(201);
+    const postId = (post.body as { id: string }).id;
+
+    const spaces = await learnerSpaces(setup);
+    expect(spaces.items.map((space) => space.id)).not.toContain(setup.vipSpaceId);
+    expect(spaces.locked).toEqual([
+      {
+        id: setup.vipSpaceId,
+        name: "Pro lounge",
+        slug: expect.any(String),
+        description: "Office hours for Pro members",
+        logo: expect.any(String),
+        featuredImage: null,
+        position: expect.any(Number),
+        communityId: setup.communityId,
+        upgradePlanIds: [setup.paidPlanId],
+      },
+    ]);
+
+    // Listing it opens nothing: its posts stay out of reach.
+    const opened = await dispatch(setup.runtime, {
+      method: "GET",
+      path: `/v1/learner/spaces/${setup.vipSpaceId}/posts/${postId}`,
+      headers: setup.learnerHeaders,
+    });
+    expect(opened.status).toBe(404);
+    const feed = await dispatch(setup.runtime, {
+      method: "GET",
+      path: `/v1/learner/feed?spaceId=${setup.vipSpaceId}`,
+      headers: setup.learnerHeaders,
+    });
+    expect(JSON.stringify(feed.body)).not.toContain("Pro-only secret");
+    const everything = await dispatch(setup.runtime, {
+      method: "GET",
+      path: "/v1/learner/feed",
+      headers: setup.learnerHeaders,
+    });
+    expect(JSON.stringify(everything.body)).not.toContain("Pro-only secret");
+    const follow = await dispatch(setup.runtime, {
+      method: "PUT",
+      path: `/v1/learner/spaces/${setup.vipSpaceId}/follow`,
+      headers: setup.learnerHeaders,
+    });
+    expect(follow.status).toBe(404);
+    const write = await dispatch(setup.runtime, {
+      method: "POST",
+      path: `/v1/learner/spaces/${setup.vipSpaceId}/posts`,
+      headers: setup.learnerHeaders,
+      body: { title: "Let me in", content: "Hello" },
+    });
+    expect(write.status).toBe(404);
+  });
+
+  it("hides a locked space the school chose not to show", async () => {
+    const setup = await setUp();
+    const updated = await dispatch(setup.runtime, {
+      method: "PATCH",
+      path: `/v1/spaces/${setup.vipSpaceId}`,
+      headers: setup.adminHeaders,
+      body: { showWhenLocked: false },
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.body).toMatchObject({ showWhenLocked: false });
+    expect((await learnerSpaces(setup)).locked).toEqual([]);
+  });
+
+  it("lists nothing locked to people who aren't members, or once the plan is archived", async () => {
+    const setup = await setUp();
+    const signUp = await dispatch(setup.runtime, {
+      method: "POST",
+      path: "/v1/learner/auth/sign-up",
+      headers: { "x-school-id": setup.world.schoolA.publicId },
+      body: {
+        schoolId: setup.world.schoolA.publicId,
+        email: "visitor@example.com",
+        password: "learner-password-1",
+        name: "Visitor",
+      },
+    });
+    const visitor = await dispatch(setup.runtime, {
+      method: "GET",
+      path: "/v1/learner/spaces",
+      headers: { cookie: learnerCookie(signUp), "x-school-id": setup.world.schoolA.publicId },
+    });
+    expect(visitor.body).toMatchObject({ items: [], locked: [] });
+
+    await setup.runtime.db
+      .update(schema.storefrontPlans)
+      .set({ status: "archived" })
+      .where(eq(schema.storefrontPlans.publicId, setup.paidPlanId));
+    expect((await learnerSpaces(setup)).locked).toEqual([]);
+  });
+
+  it("lets the member upgrade without losing access while they pay, then opens the space", async () => {
+    const setup = await setUp();
+    const before = await communityMembership(setup);
+    expect(before).toMatchObject({ status: "active", paymentPlanId: setup.freePlanId });
+
+    const checkout = await dispatch(setup.runtime, {
+      method: "POST",
+      path: `/v1/learner/communities/${setup.communityId}/checkout`,
+      headers: { ...setup.learnerHeaders, "idempotency-key": "upgrade-pro" },
+      body: { planId: setup.paidPlanId },
+    });
+    expect(checkout.status).toBe(201);
+    const checkoutId = (checkout.body as { id: string }).id;
+    // Still a member on the free plan until the payment lands.
+    expect(await communityMembership(setup)).toMatchObject({
+      status: "active",
+      paymentPlanId: setup.freePlanId,
+      role: before.role,
+    });
+    expect((await learnerSpaces(setup)).locked).toHaveLength(1);
+
+    const paid = await dispatch(setup.runtime, {
+      method: "POST",
+      path: "/v1/storefront/webhooks/stripe",
+      headers: { "stripe-event-id": "evt-upgrade-paid" },
+      rawBody: JSON.stringify({
+        type: "payment.succeeded",
+        data: {
+          payment_id: "pi_upgrade",
+          amount: 5000,
+          currency: "USD",
+          metadata: { courselit_community_checkout_id: checkoutId },
+        },
+      }),
+    });
+    expect(paid.status).toBe(200);
+    expect(await communityMembership(setup)).toMatchObject({
+      status: "active",
+      paymentPlanId: setup.paidPlanId,
+      role: before.role,
+    });
+    const spaces = await learnerSpaces(setup);
+    expect(spaces.items.map((space) => space.id)).toContain(setup.vipSpaceId);
+    expect(spaces.locked).toEqual([]);
+  });
+
+  it("keeps the member on their plan when the upgrade payment fails", async () => {
+    const setup = await setUp();
+    const checkout = await dispatch(setup.runtime, {
+      method: "POST",
+      path: `/v1/learner/communities/${setup.communityId}/checkout`,
+      headers: { ...setup.learnerHeaders, "idempotency-key": "upgrade-fails" },
+      body: { planId: setup.paidPlanId },
+    });
+    expect(checkout.status).toBe(201);
+    const failed = await dispatch(setup.runtime, {
+      method: "POST",
+      path: "/v1/storefront/webhooks/stripe",
+      headers: { "stripe-event-id": "evt-upgrade-failed" },
+      rawBody: JSON.stringify({
+        type: "payment.failed",
+        data: {
+          payment_id: "pi_upgrade_failed",
+          metadata: {
+            courselit_community_checkout_id: (checkout.body as { id: string }).id,
+          },
+        },
+      }),
+    });
+    expect(failed.status).toBe(200);
+    expect(await communityMembership(setup)).toMatchObject({
+      status: "active",
+      paymentPlanId: setup.freePlanId,
+    });
+  });
+});

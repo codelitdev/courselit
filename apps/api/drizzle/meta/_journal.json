@@ -99,6 +99,13 @@
       "when": 1796880029001,
       "tag": "0013_community_post_comments_locked",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796881761257,
+      "tag": "0014_space_show_when_locked",
+      "breakpoints": true
     }
   ]
 }

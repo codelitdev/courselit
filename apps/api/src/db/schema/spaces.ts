@@ -33,6 +33,11 @@ export const spaces = pgTable(
       .$type<"members" | "admin">()
       .notNull()
       .default("members"),
+    /**
+     * Whether members whose plan doesn't open the space still see it listed,
+     * locked, with a way to upgrade (issue #985).
+     */
+    showWhenLocked: boolean("show_when_locked").notNull().default(true),
     position: integer("position").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),

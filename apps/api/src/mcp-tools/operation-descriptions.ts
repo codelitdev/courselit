@@ -90,7 +90,7 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Creates a space. Its logo is an icon name from the space icon list (for example MessagesSquare, Megaphone, Lightbulb); it defaults to MessagesSquare.",
   getSpace: "Reads one space by spaceId.",
   updateSpace:
-    "Changes a space's name, description, icon (logo, an icon name from the space icon list) or visibility.",
+    "Changes a space's name, description, icon (logo, an icon name from the space icon list) or visibility, including whether members whose plan doesn't open it still see it listed as locked (showWhenLocked).",
   orderSpaces:
     "Sets the display order of the school's spaces. Pass every spaceId in the order wanted.",
   deleteSpace:

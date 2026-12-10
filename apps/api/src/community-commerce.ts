@@ -322,6 +322,27 @@ async function loadCheckout(
  * already let in stay in (renewals, a failed payment made good), a rejected
  * request stays rejected, and an admin invite is itself the approval.
  */
+/**
+ * Whether checking out `plan` moves an active member to another plan, so they
+ * can upgrade to one that opens a locked space (issue #985). "none" is an
+ * ordinary join or rejoin. Only a member with no live subscription can move,
+ * and only to a paid plan: switching between subscriptions would need the old
+ * one stopped and prorated, which checkout doesn't do.
+ */
+export function communityPlanChange(
+  membership: Pick<
+    LearnerMembershipRow,
+    "status" | "isIncludedInPlan" | "paymentPlanId" | "subscriptionId"
+  > | null,
+  plan: Pick<typeof schema.storefrontPlans.$inferSelect, "publicId" | "kind">,
+): "none" | "allowed" | "refused" {
+  if (!membership || membership.status !== "active" || membership.isIncludedInPlan) {
+    return "none";
+  }
+  if (membership.paymentPlanId === plan.publicId || plan.kind === "free") return "none";
+  return membership.subscriptionId ? "refused" : "allowed";
+}
+
 export function communityJoinStatus(input: {
   autoAcceptMembers: boolean;
   invited?: boolean;
@@ -389,7 +410,13 @@ export async function activateCommunityPlan(
       entityId: community.publicId,
       paymentPlanId: plan.publicId,
       status,
-      role: status === "active" ? "post" : "comment",
+      // A member changing plans keeps their role (a moderator stays one).
+      role:
+        existing?.status === "active" && status === "active"
+          ? existing.role
+          : status === "active"
+            ? "post"
+            : "comment",
       joiningReason: joiningReason || existing?.joiningReason || "",
       ...(options.invited ? { rejectionReason: null } : {}),
     },
@@ -651,10 +678,25 @@ export async function startLearnerCommunityCheckout(
     input.planPublicId,
   );
   if (!selected) return error("not_found");
+  const existingLearnerMembership = await findLearnerMembership(db, {
+    schoolId: context.schoolId,
+    learnerId: context.learnerId,
+    entityType: "community",
+    entityId: selected.community.publicId,
+  });
+  const planChange = communityPlanChange(existingLearnerMembership, selected.plan);
+  if (planChange === "refused") {
+    return error("conflict", { reason: "plan_change_unavailable" });
+  }
   // Staff read the answer when approving a request, so a community that
-  // approves its members asks for it on every plan, paid ones included.
+  // approves its members asks for it on every plan, paid ones included. A
+  // member moving to another plan was let in already.
   const normalizedJoiningReason = input.joiningReason.trim();
-  if (!selected.community.autoAcceptMembers && !normalizedJoiningReason) {
+  if (
+    !selected.community.autoAcceptMembers &&
+    !normalizedJoiningReason &&
+    planChange !== "allowed"
+  ) {
     return error("validation_failed", { reason: "joining_reason_required" });
   }
   // A banned or suspended person can't join or pay their way back in, with
@@ -705,12 +747,6 @@ export async function startLearnerCommunityCheckout(
       ),
     };
   }
-  const existingLearnerMembership = await findLearnerMembership(db, {
-    schoolId: context.schoolId,
-    learnerId: context.learnerId,
-    entityType: "community",
-    entityId: selected.community.publicId,
-  });
   if (existingLearnerMembership?.status === "rejected") {
     return error("conflict", { reason: "membership_rejected" });
   }
@@ -723,7 +759,7 @@ export async function startLearnerCommunityCheckout(
   if (selected.plan.kind !== "free" && !paymentProvider && !input.couponCode?.trim()) {
     return error("conflict", { reason: "provider_unavailable" });
   }
-  if (existingLearnerMembership?.status === "active") {
+  if (existingLearnerMembership?.status === "active" && planChange !== "allowed") {
     if (selected.plan.kind === "free") {
       return {
         ok: true,
@@ -780,7 +816,9 @@ export async function startLearnerCommunityCheckout(
       )
       .limit(1)
   )[0];
-  if (membership) return error("conflict", { reason: "already_member" });
+  if (membership && planChange !== "allowed") {
+    return error("conflict", { reason: "already_member" });
+  }
   const priced = await priceCheckoutWithCode(
     db,
     {
@@ -846,15 +884,21 @@ export async function startLearnerCommunityCheckout(
     },
     clock,
   );
-  const learnerMembership = await stageCommunityMembership(
-    db,
-    context,
-    selected.community,
-    selected.plan,
-    normalizedJoiningReason,
-    clock,
-    row.publicId,
-  );
+  // A member moving to another plan keeps the one they have until the new
+  // one is paid for: their membership isn't staged as a pending request, and
+  // a failed payment leaves it alone (this checkout doesn't own it).
+  const learnerMembership =
+    planChange === "allowed" && existingLearnerMembership
+      ? existingLearnerMembership
+      : await stageCommunityMembership(
+          db,
+          context,
+          selected.community,
+          selected.plan,
+          normalizedJoiningReason,
+          clock,
+          row.publicId,
+        );
   await db
     .update(schema.communityCheckoutAttempts)
     .set({ membershipId: learnerMembership.id, updatedAt: clock.now() })
@@ -1547,7 +1591,13 @@ export async function processCommunityPaymentEvent(
                 entityId: eventCheckout.community.publicId,
                 paymentPlanId: eventCheckout.plan.publicId,
                 status: membershipStatus,
-                role: membershipStatus === "active" ? "post" : "comment",
+                // A member changing plans keeps their role.
+                role:
+                  previousMembership?.status === "active" && membershipStatus === "active"
+                    ? previousMembership.role
+                    : membershipStatus === "active"
+                      ? "post"
+                      : "comment",
                 sessionId: current.publicId,
               },
               clock,

@@ -296,3 +296,140 @@ async function learnerSpaceIds(
   }
   return ids;
 }
+
+/**
+ * The plans that would open each locked space, for a member on a plan that
+ * doesn't (issue #985). A space is listed only when it is the community's (a
+ * course discussion is the course's to sell), the school lets it show while
+ * locked, the member can't open it already, and some plan on sale opens it.
+ * Unlocks through a product purchase have no plan to upgrade to, so they
+ * don't list a space.
+ */
+export function lockedSpaceUpgrades(input: {
+  communityPublicId: string;
+  spaces: Array<{ id: string; showWhenLocked: boolean }>;
+  accessible: Set<string>;
+  productSpaces: { has(id: string): boolean };
+  unlocks: Array<{
+    spaceId: string;
+    entityType: "community" | "product";
+    entityId: string | null;
+    planIds: string[];
+  }>;
+  /** Public ids of the community's plans on sale now. */
+  onSalePlanIds: Set<string>;
+}): Map<string, string[]> {
+  const upgrades = new Map<string, string[]>();
+  for (const space of input.spaces) {
+    if (!space.showWhenLocked) continue;
+    if (input.accessible.has(space.id)) continue;
+    if (input.productSpaces.has(space.id)) continue;
+    const planIds = new Set<string>();
+    for (const unlock of input.unlocks) {
+      if (unlock.spaceId !== space.id) continue;
+      if (unlock.entityType !== "community") continue;
+      if (unlock.entityId !== input.communityPublicId) continue;
+      for (const planId of unlock.planIds) {
+        if (input.onSalePlanIds.has(planId)) planIds.add(planId);
+      }
+    }
+    if (planIds.size > 0) upgrades.set(space.id, [...planIds]);
+  }
+  return upgrades;
+}
+
+/**
+ * The community spaces an active member can see but not open, with the plans
+ * that would open them (see `lockedSpaceUpgrades`). Null for anyone who isn't
+ * an active member of the school's launched community; a banned or suspended
+ * member's membership isn't active.
+ */
+export async function lockedSpacesFor(
+  db: AppDb,
+  schoolId: string,
+  schoolAccountId: string,
+  accessible: Set<string>,
+): Promise<{
+  communityPublicId: string;
+  spaces: Array<typeof schema.spaces.$inferSelect & { upgradePlanIds: string[] }>;
+} | null> {
+  const [community] = await db
+    .select({ publicId: schema.communities.publicId })
+    .from(schema.communities)
+    .where(
+      and(
+        eq(schema.communities.schoolId, schoolId),
+        isNull(schema.communities.deletedAt),
+        eq(schema.communities.enabled, true),
+      ),
+    )
+    .limit(1);
+  if (!community) return null;
+  const [membership] = await db
+    .select({ id: schema.learnerMemberships.id })
+    .from(schema.learnerMemberships)
+    .where(
+      and(
+        eq(schema.learnerMemberships.schoolId, schoolId),
+        eq(schema.learnerMemberships.schoolAccountId, schoolAccountId),
+        eq(schema.learnerMemberships.entityType, "community"),
+        eq(schema.learnerMemberships.entityId, community.publicId),
+        eq(schema.learnerMemberships.status, "active"),
+      ),
+    )
+    .limit(1);
+  if (!membership) return null;
+  const [spaces, unlockRows, planRows, plans, ownership] = await Promise.all([
+    db.select().from(schema.spaces).where(eq(schema.spaces.schoolId, schoolId)),
+    db.select().from(schema.spaceUnlocks).where(eq(schema.spaceUnlocks.schoolId, schoolId)),
+    db
+      .select({
+        unlockId: schema.spaceUnlockPlans.unlockId,
+        publicId: schema.storefrontPlans.publicId,
+      })
+      .from(schema.spaceUnlockPlans)
+      .innerJoin(
+        schema.storefrontPlans,
+        eq(schema.storefrontPlans.id, schema.spaceUnlockPlans.paymentPlanId),
+      )
+      .where(eq(schema.storefrontPlans.schoolId, schoolId)),
+    db
+      .select({ publicId: schema.storefrontPlans.publicId })
+      .from(schema.storefrontPlans)
+      .where(
+        and(
+          eq(schema.storefrontPlans.schoolId, schoolId),
+          eq(schema.storefrontPlans.entityType, "community"),
+          eq(schema.storefrontPlans.entityId, community.publicId),
+          eq(schema.storefrontPlans.status, "active"),
+        ),
+      ),
+    spaceOwnership(db, schoolId),
+  ]);
+  const plansByUnlock = new Map<string, string[]>();
+  for (const row of planRows) {
+    const list = plansByUnlock.get(row.unlockId) ?? [];
+    list.push(row.publicId);
+    plansByUnlock.set(row.unlockId, list);
+  }
+  const upgrades = lockedSpaceUpgrades({
+    communityPublicId: community.publicId,
+    spaces,
+    accessible,
+    productSpaces: ownership.productSpaces,
+    unlocks: unlockRows.map((row) => ({
+      spaceId: row.spaceId,
+      entityType: row.entityType,
+      entityId: row.entityId,
+      planIds: plansByUnlock.get(row.id) ?? [],
+    })),
+    onSalePlanIds: new Set(plans.map((row) => row.publicId)),
+  });
+  return {
+    communityPublicId: community.publicId,
+    spaces: spaces
+      .filter((space) => upgrades.has(space.id))
+      .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
+      .map((space) => ({ ...space, upgradePlanIds: upgrades.get(space.id)! })),
+  };
+}

@@ -45,6 +45,7 @@ import type { CourseLitPermission } from "./permissions.js";
 import {
   accessibleSpaceIds,
   learnerPostingRule,
+  lockedSpacesFor,
   moderatesSpace,
   spaceOwnership,
 } from "./space-access.js";
@@ -76,6 +77,7 @@ export type SpaceDto = {
   featuredImage: MediaRef | null;
   follow: boolean;
   whoCanPost: "members" | "admin";
+  showWhenLocked: boolean;
   position: number;
   unlocks: Array<{
     entityType: "community" | "product";
@@ -298,6 +300,7 @@ function toDto(
     featuredImage: row.featuredImage ?? null,
     follow: row.follow,
     whoCanPost: row.whoCanPost,
+    showWhenLocked: row.showWhenLocked,
     position: row.position,
     unlocks,
     ...(canPost === undefined ? {} : { canPost }),
@@ -582,6 +585,7 @@ export async function createSpace(
     unlocks?: SpaceUnlockInput[];
     follow?: boolean;
     whoCanPost?: "members" | "admin";
+    showWhenLocked?: boolean;
   },
   clock: Clock,
 ): Promise<Result<SpaceDto>> {
@@ -618,6 +622,7 @@ export async function createSpace(
       featuredImage: input.featuredImage ?? null,
       follow: input.follow ?? false,
       whoCanPost,
+      showWhenLocked: input.showWhenLocked ?? true,
       position: (max?.position ?? 0) + 1,
       createdAt: now,
       updatedAt: now,
@@ -682,6 +687,7 @@ export async function updateSpace(
     unlocks?: SpaceUnlockInput[];
     follow?: boolean;
     whoCanPost?: "members" | "admin";
+    showWhenLocked?: boolean;
   },
   clock: Clock,
 ): Promise<Result<SpaceDto>> {
@@ -707,6 +713,7 @@ export async function updateSpace(
       input.featuredImage === undefined ? row.featuredImage : input.featuredImage,
     follow: input.follow ?? row.follow,
     whoCanPost: input.whoCanPost ?? row.whoCanPost,
+    showWhenLocked: input.showWhenLocked ?? row.showWhenLocked,
     updatedAt: clock.now(),
   };
   const renamed = await db.transaction(async (tx) => {
@@ -798,12 +805,46 @@ export async function deleteSpace(
 
 export type LearnerSpaceDto = SpaceDto & { productId: string | null };
 
+/** A space the member's plan doesn't open: never its posts or unlock rules. */
+export type LockedLearnerSpaceDto = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  logo: string;
+  featuredImage: MediaRef | null;
+  position: number;
+  communityId: string;
+  upgradePlanIds: string[];
+};
+
+async function listLockedLearnerSpaces(
+  db: AppDb,
+  viewer: CommunityLearnerViewer,
+  accessible: Set<string>,
+): Promise<LockedLearnerSpaceDto[]> {
+  const locked = await lockedSpacesFor(db, viewer.schoolId, viewer.learnerId, accessible);
+  if (!locked) return [];
+  return locked.spaces.map((row) => ({
+    id: row.publicId,
+    name: row.name,
+    slug: row.slug,
+    description: row.description,
+    logo: row.logo,
+    featuredImage: row.featuredImage ?? null,
+    position: row.position,
+    communityId: locked.communityPublicId,
+    upgradePlanIds: row.upgradePlanIds,
+  }));
+}
+
 export async function listLearnerSpaces(
   db: AppDb,
   viewer: CommunityLearnerViewer,
-): Promise<Result<{ items: LearnerSpaceDto[] }>> {
+): Promise<Result<{ items: LearnerSpaceDto[]; locked: LockedLearnerSpaceDto[] }>> {
   const accessible = await accessibleSpaceIds(db, viewer.schoolId, viewer.learnerId, viewer.authenticationMethod);
-  if (accessible.size === 0) return { ok: true, value: { items: [] } };
+  const locked = await listLockedLearnerSpaces(db, viewer, accessible);
+  if (accessible.size === 0) return { ok: true, value: { items: [], locked } };
   const rows = await db
     .select()
     .from(schema.spaces)
@@ -868,6 +909,7 @@ export async function listLearnerSpaces(
         ),
         productId: courseBySpace.get(row.id) ?? null,
       })),
+      locked,
     },
   };
 }

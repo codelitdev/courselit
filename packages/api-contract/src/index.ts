@@ -2695,6 +2695,11 @@ export const spaceSchema = z.object({
   featuredImage: mediaRefSchema.nullable(),
   follow: z.boolean(),
   whoCanPost: z.enum(["members", "admin"]),
+  /**
+   * Whether community members whose plan doesn't open the space still see it
+   * listed, locked, with a way to upgrade to a plan that does.
+   */
+  showWhenLocked: z.boolean(),
   position: z.number().int(),
   unlocks: z.array(spaceUnlockSchema),
   canPost: z.boolean().optional(),
@@ -2707,6 +2712,23 @@ export const learnerSpaceSchema = spaceSchema.extend({
   /** The course whose discussion this space is, or null for a community space. */
   productId: z.string().nullable(),
 });
+/**
+ * A community space the member's plan doesn't open. Only what the listing
+ * needs: never its posts, followers or unlock rules.
+ */
+export const lockedLearnerSpaceSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  description: z.string(),
+  logo: z.string(),
+  featuredImage: mediaRefSchema.nullable(),
+  position: z.number().int(),
+  /** The community whose plans open the space. */
+  communityId: z.string(),
+  /** The community's plans, on sale now, that open the space. */
+  upgradePlanIds: z.array(z.string()),
+});
 export const createSpaceBodySchema = z.object({
   name: z.string().trim().min(1).max(100),
   description: z.string().max(8000).optional(),
@@ -2715,6 +2737,7 @@ export const createSpaceBodySchema = z.object({
   unlocks: z.array(spaceUnlockSchema).optional(),
   follow: z.boolean().optional(),
   whoCanPost: z.enum(["members", "admin"]).optional(),
+  showWhenLocked: z.boolean().optional(),
 });
 export const updateSpaceBodySchema = createSpaceBodySchema.partial();
 export const orderSpacesBodySchema = z.object({
@@ -4614,7 +4637,11 @@ export const contract = c.router({
     method: "GET",
     path: "/v1/learner/spaces",
     responses: {
-      200: z.object({ items: z.array(learnerSpaceSchema) }),
+      200: z.object({
+        items: z.array(learnerSpaceSchema),
+        /** Spaces the member's plan doesn't open, listed so they can upgrade. */
+        locked: z.array(lockedLearnerSpaceSchema),
+      }),
       401: platformErrorSchema,
     },
   },
