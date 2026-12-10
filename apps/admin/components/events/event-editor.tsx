@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformSegmentedFilter } from "@courselit/components-library";
 import type { Editor } from "@frontlit/text-editor";
 import { Users } from "lucide-react";
 import Link from "next/link";
@@ -13,7 +14,7 @@ import {
   useState,
 } from "react";
 import { toast } from "sonner";
-import { CommunityCard, SegmentedFilter } from "@/components/communities/community-shared";
+import { CommunityCard } from "@/components/communities/community-shared";
 import { EmptyState } from "@/components/empty-state";
 import { CourseLitLoading } from "@/components/loading";
 import { RichTextEditor } from "@/components/products/rich-text-editor";
@@ -147,7 +148,7 @@ function EventRsvps({ schoolId, eventId }: { schoolId: string; eventId: string }
       title="RSVPs"
       description="Who answered. Those going get reminder emails a day and an hour before the start."
       action={
-        <SegmentedFilter
+        <PlatformSegmentedFilter
           ariaLabel="RSVP answer"
           value={filter}
           onChange={setFilter}

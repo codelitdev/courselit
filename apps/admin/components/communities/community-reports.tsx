@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformSegmentedFilter } from "@courselit/components-library";
 import {
   Check,
   Flag,
@@ -33,7 +34,6 @@ import {
   initials,
   relativeDay,
   type Report,
-  SegmentedFilter,
   StatusBadge,
 } from "./community-shared";
 
@@ -199,7 +199,7 @@ export function CommunityReports({
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedFilter<ReportFilter>
+        <PlatformSegmentedFilter<ReportFilter>
           ariaLabel="Filter reports"
           value={filter}
           onChange={setFilter}

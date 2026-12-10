@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformSegmentedFilter } from "@courselit/components-library";
 import { formatMoney } from "@courselit/api-contract/money";
 import { Check, Clock, Copy, Download, Lock, Search, UserPlus } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
@@ -53,7 +54,6 @@ import {
   initials,
   type Membership,
   relativeDay,
-  SegmentedFilter,
   StatusBadge,
   type StorefrontPlan,
 } from "./community-shared";
@@ -407,7 +407,7 @@ export function CommunityMembers({
         </div>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedFilter<MemberFilter>
+        <PlatformSegmentedFilter<MemberFilter>
           ariaLabel="Filter members"
           value={filter}
           onChange={setFilter}

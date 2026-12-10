@@ -394,58 +394,6 @@ export function CommunityCard({
   );
 }
 
-/** Segmented filter used by the Members and Reports tabs. */
-export function SegmentedFilter<T extends string>({
-  value,
-  onChange,
-  items,
-  ariaLabel,
-}: {
-  value: T;
-  onChange: (value: T) => void;
-  items: { value: T; label: string; count?: number | string | null }[];
-  ariaLabel: string;
-}) {
-  return (
-    <div
-      role="tablist"
-      aria-label={ariaLabel}
-      className="inline-flex items-center gap-1 rounded-lg bg-muted p-1"
-    >
-      {items.map((item) => {
-        const active = item.value === value;
-        return (
-          <button
-            key={item.value}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(item.value)}
-            className={cn(
-              "inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm transition-colors",
-              active
-                ? "bg-card font-medium text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {item.label}
-            {item.count !== undefined && item.count !== null ? (
-              <span
-                className={cn(
-                  "rounded-full px-1.5 text-xs",
-                  active ? "bg-[var(--primary-soft)] text-primary" : "",
-                )}
-              >
-                {item.count}
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 export function StatusBadge({
   tone,
   children,

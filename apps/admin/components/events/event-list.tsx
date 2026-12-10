@@ -1,10 +1,11 @@
 "use client";
 
+import { PlatformSegmentedFilter } from "@courselit/components-library";
 import { CalendarDays, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { SegmentedFilter, StatusBadge } from "@/components/communities/community-shared";
+import { StatusBadge } from "@/components/communities/community-shared";
 import { EmptyState } from "@/components/empty-state";
 import { CourseLitLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
@@ -91,7 +92,7 @@ export function EventList({ schoolId, canWrite }: { schoolId: string; canWrite: 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedFilter
+        <PlatformSegmentedFilter
           ariaLabel="Events"
           value={filter}
           onChange={setFilter}

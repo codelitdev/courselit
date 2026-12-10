@@ -1,5 +1,6 @@
 "use client";
 
+import { PlatformSegmentedFilter } from "@courselit/components-library";
 import {
   CalendarClock,
   ChartBar,
@@ -58,7 +59,6 @@ import {
   type CommunityRequest,
   errorMessage,
   relativeDay,
-  SegmentedFilter,
   StatusBadge,
 } from "./community-shared";
 
@@ -198,7 +198,7 @@ export function CommunityPosts({
   const list = (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedFilter
+        <PlatformSegmentedFilter
           ariaLabel="Show posts"
           value={filter}
           onChange={setFilter}
