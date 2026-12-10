@@ -30,10 +30,14 @@ export class MemoryPaymentProvider implements PaymentProvider {
   /** What the provider reports as the end of a period-end cancellation. */
   periodEnd: Date | null = null;
 
+  /** Set to make every cancellation fail, as a gateway outage would. */
+  failCancellations = false;
+
   async cancelSubscription(
     providerSubscriptionId: string,
     options: CancelSubscriptionOptions = {},
   ): Promise<CancelSubscriptionResult> {
+    if (this.failCancellations) throw new Error("gateway_unavailable");
     this.cancelledSubscriptions.push(providerSubscriptionId);
     this.cancellations.push({
       id: providerSubscriptionId,

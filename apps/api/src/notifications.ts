@@ -45,6 +45,7 @@ export const STAFF_NOTIFICATION_TYPES = [
   "new_enrolment",
   "community_member_left",
   "checkout_refused",
+  "plan_change_cancel_failed",
   "account_deletion_requested",
 ] as const;
 export type StaffNotificationType = (typeof STAFF_NOTIFICATION_TYPES)[number];

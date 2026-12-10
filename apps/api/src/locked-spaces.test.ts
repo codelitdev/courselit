@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
+import { canReplaceCommunitySubscriptions } from "./community-billing.js";
 import { communityPlanChange } from "./community-commerce.js";
 import * as schema from "./db/schema/index.js";
 import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
@@ -77,13 +78,36 @@ describe("communityPlanChange", () => {
     expect(communityPlanChange(member, { publicId: "pln_free_2", kind: "free" })).toBe("none");
   });
 
-  it("refuses a move away from a live subscription", () => {
-    expect(communityPlanChange({ ...member, subscriptionId: "sub_1" }, paid)).toBe("refused");
+  it("lets a member on a subscription or installment plan move too", () => {
+    expect(
+      communityPlanChange({ ...member, paymentPlanId: "pln_monthly" }, paid),
+    ).toBe("allowed");
+  });
+});
+
+describe("canReplaceCommunitySubscriptions", () => {
+  const gateway = { name: "stripe" as const, cancelSubscription: async () => undefined };
+
+  it("allows a move when nothing still bills", () => {
+    expect(canReplaceCommunitySubscriptions([], null)).toBe(true);
+  });
+
+  it("allows a move off billing the school's gateway can cancel", () => {
+    expect(canReplaceCommunitySubscriptions([{ provider: "stripe" }], gateway)).toBe(true);
+  });
+
+  it("refuses a move off billing on another gateway, or one that can't cancel", () => {
+    expect(canReplaceCommunitySubscriptions([{ provider: "razorpay" }], gateway)).toBe(false);
+    expect(
+      canReplaceCommunitySubscriptions([{ provider: "stripe" }], { name: "stripe" }),
+    ).toBe(false);
+    expect(canReplaceCommunitySubscriptions([{ provider: "stripe" }], null)).toBe(false);
   });
 });
 
 type Setup = {
   runtime: Runtime;
+  provider: MemoryPaymentProvider;
   world: SeededWorld;
   adminHeaders: Record<string, string>;
   learnerHeaders: Record<string, string>;
@@ -104,10 +128,8 @@ function learnerCookie(response: { headers?: Record<string, string> }) {
  * and a learner who joined on the free plan. */
 async function setUp(): Promise<Setup> {
   const clock = freezeRuntimeClock(new Date("2026-03-10T00:00:00.000Z"));
-  const runtime = await createPgliteRuntime({
-    clock,
-    paymentProvider: new MemoryPaymentProvider(),
-  });
+  const provider = new MemoryPaymentProvider();
+  const runtime = await createPgliteRuntime({ clock, paymentProvider: provider });
   const world = await seedWorld(runtime, clock);
   const adminHeaders = {
     cookie: world.owner.sessionCookie,
@@ -178,6 +200,7 @@ async function setUp(): Promise<Setup> {
   expect(join.status).toBe(201);
   return {
     runtime,
+    provider,
     world,
     adminHeaders,
     learnerHeaders,
@@ -397,5 +420,323 @@ describe.serial("plan-locked spaces (#985)", () => {
       status: "active",
       paymentPlanId: setup.freePlanId,
     });
+  });
+});
+
+async function deliver(setup: Setup, eventId: string, type: string, data: Record<string, unknown>) {
+  const response = await dispatch(setup.runtime, {
+    method: "POST",
+    path: "/v1/storefront/webhooks/stripe",
+    headers: { "stripe-event-id": eventId },
+    rawBody: JSON.stringify({ type, data }),
+  });
+  expect(response.status).toBe(200);
+}
+
+async function checkout(setup: Setup, planId: string, key: string) {
+  return dispatch(setup.runtime, {
+    method: "POST",
+    path: `/v1/learner/communities/${setup.communityId}/checkout`,
+    headers: { ...setup.learnerHeaders, "idempotency-key": key },
+    body: { planId },
+  });
+}
+
+const RECURRING_PLANS = {
+  subscription: {
+    name: "Monthly",
+    kind: "subscription",
+    type: "subscription",
+    subscriptionMonthlyAmount: 10,
+    amountMinor: 1000,
+    billingInterval: "month",
+    providerProductId: "community-monthly",
+  },
+  installment: {
+    name: "Three payments",
+    kind: "installment",
+    amountMinor: 3000,
+    billingInterval: "month",
+    installmentCount: 3,
+    providerProductId: "community-installments",
+  },
+} as const;
+
+/** Moves the free member onto a paid recurring plan, billed as `sub_old`. */
+async function onRecurringPlan(setup: Setup, kind: "subscription" | "installment") {
+  const plan = await dispatch(setup.runtime, {
+    method: "POST",
+    path: `/v1/communities/${setup.communityId}/plans`,
+    headers: setup.adminHeaders,
+    body: RECURRING_PLANS[kind],
+  });
+  expect(plan.status).toBe(201);
+  const planId = (plan.body as { id: string }).id;
+  const started = await checkout(setup, planId, `join-${kind}`);
+  expect(started.status).toBe(201);
+  const checkoutId = (started.body as { id: string }).id;
+  await deliver(setup, `evt-${kind}-paid`, "payment.succeeded", {
+    payment_id: `pi_${kind}_1`,
+    subscription_id: "sub_old",
+    invoice_id: `in_${kind}_1`,
+    amount: RECURRING_PLANS[kind].amountMinor,
+    currency: "USD",
+    metadata: { courselit_community_checkout_id: checkoutId },
+  });
+  expect(await communityMembership(setup)).toMatchObject({
+    status: "active",
+    paymentPlanId: planId,
+    subscriptionId: "sub_old",
+  });
+  return { planId, checkoutId, amountMinor: RECURRING_PLANS[kind].amountMinor };
+}
+
+async function subscriptionRow(setup: Setup, providerSubscriptionId: string) {
+  const [row] = await setup.runtime.db
+    .select()
+    .from(schema.communitySubscriptions)
+    .where(eq(schema.communitySubscriptions.providerSubscriptionId, providerSubscriptionId));
+  return row!;
+}
+
+async function auditActions(setup: Setup, resourceId: string) {
+  const rows = await setup.runtime.db
+    .select({ action: schema.auditEvents.action })
+    .from(schema.auditEvents)
+    .where(eq(schema.auditEvents.resourceId, resourceId));
+  return rows.map((row) => row.action);
+}
+
+async function cancelFailedNotifications(setup: Setup) {
+  return setup.runtime.db
+    .select()
+    .from(schema.notifications)
+    .where(eq(schema.notifications.type, "plan_change_cancel_failed"));
+}
+
+/** Starts and pays the one-time Pro upgrade. */
+async function upgradeToPro(setup: Setup, key = "upgrade-pro") {
+  const started = await checkout(setup, setup.paidPlanId, key);
+  expect(started.status).toBe(201);
+  const checkoutId = (started.body as { id: string }).id;
+  await deliver(setup, `evt-${key}-paid`, "payment.succeeded", {
+    payment_id: `pi_${key}`,
+    amount: 5000,
+    currency: "USD",
+    metadata: { courselit_community_checkout_id: checkoutId },
+  });
+  return checkoutId;
+}
+
+describe.serial("upgrading from a subscription or installment plan", () => {
+  for (const kind of ["subscription", "installment"] as const) {
+    it(`moves a member off a ${kind} and cancels it once the new plan is paid`, async () => {
+      const setup = await setUp();
+      const old = await onRecurringPlan(setup, kind);
+      const before = await communityMembership(setup);
+
+      const started = await checkout(setup, setup.paidPlanId, "upgrade-pro");
+      expect(started.status).toBe(201);
+      // Nothing is cancelled, and the member stays on their plan, until the
+      // new payment lands.
+      expect(setup.provider.cancellations).toEqual([]);
+      expect(await communityMembership(setup)).toMatchObject({
+        status: "active",
+        paymentPlanId: old.planId,
+        subscriptionId: "sub_old",
+      });
+
+      await deliver(setup, "evt-upgrade-paid", "payment.succeeded", {
+        payment_id: "pi_upgrade",
+        amount: 5000,
+        currency: "USD",
+        metadata: { courselit_community_checkout_id: (started.body as { id: string }).id },
+      });
+      expect(await communityMembership(setup)).toMatchObject({
+        status: "active",
+        paymentPlanId: setup.paidPlanId,
+        subscriptionId: null,
+        role: before.role,
+      });
+      // Cancelled at once, not at the end of the period.
+      expect(setup.provider.cancellations).toEqual([{ id: "sub_old", atPeriodEnd: false }]);
+      const replaced = await subscriptionRow(setup, "sub_old");
+      expect(replaced.status).toBe("cancelled");
+      expect(replaced.supersededByCheckoutId).not.toBeNull();
+      expect(await auditActions(setup, replaced.publicId)).toContain(
+        "community_subscription.replaced",
+      );
+      expect((await learnerSpaces(setup)).items.map((space) => space.id)).toContain(
+        setup.vipSpaceId,
+      );
+
+      // The old subscription's own end never touches the new membership.
+      await deliver(setup, "evt-old-cancelled", "subscription.cancelled", {
+        subscription_id: "sub_old",
+      });
+      await deliver(setup, "evt-old-expired", "subscription.expired", {
+        subscription_id: "sub_old",
+      });
+      expect(await communityMembership(setup)).toMatchObject({
+        status: "active",
+        paymentPlanId: setup.paidPlanId,
+      });
+      // A duplicate of the upgrade's payment cancels nothing twice.
+      await deliver(setup, "evt-upgrade-paid-again", "payment.succeeded", {
+        payment_id: "pi_upgrade",
+        amount: 5000,
+        currency: "USD",
+        metadata: { courselit_community_checkout_id: (started.body as { id: string }).id },
+      });
+      expect(setup.provider.cancellations).toHaveLength(1);
+      expect(await cancelFailedNotifications(setup)).toEqual([]);
+    });
+  }
+
+  it("keeps the member on the new plan and tells the school once when the old one won't cancel", async () => {
+    const setup = await setUp();
+    const old = await onRecurringPlan(setup, "subscription");
+    setup.provider.failCancellations = true;
+    const upgradeId = await upgradeToPro(setup);
+
+    expect(await communityMembership(setup)).toMatchObject({
+      status: "active",
+      paymentPlanId: setup.paidPlanId,
+    });
+    const replaced = await subscriptionRow(setup, "sub_old");
+    expect(replaced.status).toBe("active");
+    expect(replaced.supersededByCheckoutId).not.toBeNull();
+    expect(await auditActions(setup, replaced.publicId)).toEqual([
+      "community_subscription.cancel_failed",
+    ]);
+    const alerts = await cancelFailedNotifications(setup);
+    expect(alerts.length).toBeGreaterThan(0);
+    expect(alerts[0]!.body).toContain("sub_old");
+    expect(alerts[0]!.body).toContain("Pro");
+
+    // The old subscription still renews at the gateway: the charge is
+    // recorded, but neither it nor the subscription's events move the member
+    // back to the old plan or end the membership.
+    await deliver(setup, "evt-old-renewed", "payment.succeeded", {
+      payment_id: "pi_old_renewal",
+      subscription_id: "sub_old",
+      invoice_id: "in_old_renewal",
+      amount: old.amountMinor,
+      currency: "USD",
+      metadata: { courselit_community_checkout_id: old.checkoutId },
+    });
+    await deliver(setup, "evt-old-active", "subscription.active", {
+      subscription_id: "sub_old",
+    });
+    expect(await communityMembership(setup)).toMatchObject({
+      status: "active",
+      paymentPlanId: setup.paidPlanId,
+      subscriptionId: null,
+    });
+    const [renewal] = await setup.runtime.db
+      .select()
+      .from(schema.communityPayments)
+      .where(eq(schema.communityPayments.providerPaymentId, "pi_old_renewal"));
+    expect(renewal).toMatchObject({ status: "succeeded", amountMinor: old.amountMinor });
+    // Retrying doesn't alert the team again.
+    expect(await cancelFailedNotifications(setup)).toHaveLength(alerts.length);
+
+    // Once the gateway recovers, the next event for the upgrade cancels it.
+    setup.provider.failCancellations = false;
+    await deliver(setup, "evt-upgrade-retry", "payment.succeeded", {
+      payment_id: "pi_upgrade-pro",
+      amount: 5000,
+      currency: "USD",
+      metadata: { courselit_community_checkout_id: upgradeId },
+    });
+    expect((await subscriptionRow(setup, "sub_old")).status).toBe("cancelled");
+    await deliver(setup, "evt-old-expired", "subscription.expired", {
+      subscription_id: "sub_old",
+    });
+    expect(await communityMembership(setup)).toMatchObject({
+      status: "active",
+      paymentPlanId: setup.paidPlanId,
+    });
+  });
+
+  it("changes nothing when the upgrade payment fails", async () => {
+    const setup = await setUp();
+    const old = await onRecurringPlan(setup, "subscription");
+    const started = await checkout(setup, setup.paidPlanId, "upgrade-fails");
+    expect(started.status).toBe(201);
+    await deliver(setup, "evt-upgrade-failed", "payment.failed", {
+      payment_id: "pi_upgrade_failed",
+      metadata: { courselit_community_checkout_id: (started.body as { id: string }).id },
+    });
+    expect(await communityMembership(setup)).toMatchObject({
+      status: "active",
+      paymentPlanId: old.planId,
+      subscriptionId: "sub_old",
+    });
+    expect(setup.provider.cancellations).toEqual([]);
+    expect(await subscriptionRow(setup, "sub_old")).toMatchObject({
+      status: "active",
+      supersededByCheckoutId: null,
+    });
+  });
+
+  it("moves to another subscription only once it is paid, then links it", async () => {
+    const setup = await setUp();
+    const old = await onRecurringPlan(setup, "subscription");
+    const yearly = await dispatch(setup.runtime, {
+      method: "POST",
+      path: `/v1/communities/${setup.communityId}/plans`,
+      headers: setup.adminHeaders,
+      body: {
+        ...RECURRING_PLANS.subscription,
+        name: "Premium",
+        subscriptionMonthlyAmount: 100,
+        amountMinor: 10000,
+        providerProductId: "community-premium",
+      },
+    });
+    expect(yearly.status).toBe(201);
+    const yearlyId = (yearly.body as { id: string }).id;
+    const started = await checkout(setup, yearlyId, "upgrade-yearly");
+    expect(started.status).toBe(201);
+    const checkoutId = (started.body as { id: string }).id;
+
+    // The gateway reports the new subscription before its payment.
+    await deliver(setup, "evt-new-active", "subscription.active", {
+      subscription_id: "sub_new",
+      metadata: { courselit_community_checkout_id: checkoutId },
+    });
+    expect(await communityMembership(setup)).toMatchObject({
+      paymentPlanId: old.planId,
+      subscriptionId: "sub_old",
+    });
+    expect(setup.provider.cancellations).toEqual([]);
+
+    await deliver(setup, "evt-new-paid", "payment.succeeded", {
+      payment_id: "pi_yearly",
+      subscription_id: "sub_new",
+      amount: 10000,
+      currency: "USD",
+      metadata: { courselit_community_checkout_id: checkoutId },
+    });
+    expect(await communityMembership(setup)).toMatchObject({
+      status: "active",
+      paymentPlanId: yearlyId,
+      subscriptionId: "sub_new",
+    });
+    expect(setup.provider.cancellations).toEqual([{ id: "sub_old", atPeriodEnd: false }]);
+    expect((await subscriptionRow(setup, "sub_new")).status).toBe("active");
+  });
+
+  it("refuses a move off billing on a gateway the school no longer uses", async () => {
+    const setup = await setUp();
+    const old = await onRecurringPlan(setup, "subscription");
+    await setup.runtime.db
+      .update(schema.communityCheckoutAttempts)
+      .set({ provider: "razorpay" })
+      .where(eq(schema.communityCheckoutAttempts.publicId, old.checkoutId));
+    const refused = await checkout(setup, setup.paidPlanId, "upgrade-other-gateway");
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ details: { reason: "plan_change_unavailable" } });
   });
 });

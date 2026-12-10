@@ -1,0 +1,2 @@
+ALTER TABLE "community_subscriptions" ADD COLUMN "superseded_by_checkout_id" uuid;--> statement-breakpoint
+ALTER TABLE "community_subscriptions" ADD CONSTRAINT "community_subscriptions_superseded_by_checkout_id_community_checkout_attempts_id_fk" FOREIGN KEY ("superseded_by_checkout_id") REFERENCES "public"."community_checkout_attempts"("id") ON DELETE set null ON UPDATE no action;

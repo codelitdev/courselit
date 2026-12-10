@@ -758,6 +758,57 @@ export async function notifyCheckoutRefused(
 }
 
 /**
+ * Staff notification type for a member's previous community subscription
+ * that the payment provider wouldn't cancel after they moved to another plan.
+ */
+export const PLAN_CHANGE_CANCEL_FAILED_NOTIFICATION_TYPE = "plan_change_cancel_failed";
+
+/**
+ * Tells the owner and everyone who manages payments that a member moved to
+ * another community plan but their previous subscription or installment plan
+ * couldn't be cancelled at the payment provider, so they cancel it by hand
+ * and the member isn't charged twice.
+ */
+export async function notifyPlanChangeCancelFailed(
+  db: AppDb,
+  input: {
+    schoolId: string;
+    provider: string;
+    communityName: string;
+    planName: string;
+    member: string;
+    providerSubscriptionId: string;
+  },
+  clock: Clock,
+) {
+  const members = await db
+    .select({
+      schoolAccountId: schema.memberships.schoolAccountId,
+      isOwner: schema.memberships.isOwner,
+      permissions: schema.memberships.permissions,
+    })
+    .from(schema.memberships)
+    .where(eq(schema.memberships.schoolId, input.schoolId));
+  const provider = PROVIDER_LABELS[input.provider] ?? input.provider;
+  for (const member of members) {
+    if (!member.isOwner && !parsePermissions(member.permissions).has("commerce:manage")) {
+      continue;
+    }
+    await createAdminNotification(
+      db,
+      { schoolId: input.schoolId, schoolAccountId: member.schoolAccountId },
+      {
+        type: PLAN_CHANGE_CANCEL_FAILED_NOTIFICATION_TYPE,
+        title: `Cancel a previous subscription in ${provider}`,
+        body: `${input.member} moved to the ${input.planName} plan in ${input.communityName}, but ${provider} didn't cancel their previous subscription (${input.providerSubscriptionId}). Cancel it in your ${provider} dashboard so they aren't charged twice.`,
+        href: "/community/memberships",
+      },
+      clock,
+    );
+  }
+}
+
+/**
  * Sends the learner's receipt and alerts the team about a sale, once per
  * payment. Call it after the payment's transaction has committed. First
  * purchases get a confirmation with a link to the item and alert the team

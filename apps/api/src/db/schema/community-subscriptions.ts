@@ -16,6 +16,15 @@ export const communitySubscriptions = pgTable(
       .notNull(),
     currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
     cancelAt: timestamp("cancel_at", { withTimezone: true }),
+    /**
+     * The checkout that moved the member to another plan and so replaced this
+     * subscription. Its later events never change the membership, and it is
+     * cancelled at the provider once the new plan is paid for.
+     */
+    supersededByCheckoutId: uuid("superseded_by_checkout_id").references(
+      () => communityCheckoutAttempts.id,
+      { onDelete: "set null" },
+    ),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },

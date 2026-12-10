@@ -134,6 +134,13 @@
       "when": 1796883522740,
       "tag": "0018_school_time_zone",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796885177066,
+      "tag": "0019_community_plan_change",
+      "breakpoints": true
     }
   ]
 }

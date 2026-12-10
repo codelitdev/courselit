@@ -5,10 +5,12 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, eq, gt, inArray, ne, or } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne, or } from "drizzle-orm";
 import { revokeAddOn } from "./checkout-add-on.js";
 import * as schema from "./db/schema/index.js";
 import { getPaymentProvider, type PaymentProvider } from "./payments.js";
+import { notifyPlanChangeCancelFailed } from "./purchase-notifications.js";
+import { reportError } from "./telemetry.js";
 import type { AppDb } from "./types.js";
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: PlatformError };
@@ -217,6 +219,9 @@ export async function learnerCommunityBillingMap(
     .where(
       and(
         eq(schema.communitySubscriptions.status, "active"),
+        // Billing a plan change replaced isn't the member's plan any more,
+        // even while it waits to be cancelled.
+        isNull(schema.communitySubscriptions.supersededByCheckoutId),
         eq(schema.communityCheckoutAttempts.schoolId, input.schoolId),
         eq(schema.communityCheckoutAttempts.schoolAccountId, input.schoolAccountId),
         inArray(schema.communityCheckoutAttempts.communityId, input.communityIds),
@@ -398,6 +403,215 @@ export async function liveCommunityMembershipSubscriptions(
       ),
     );
   return rows.map((row) => row.subscription);
+}
+
+/**
+ * The billing a member's move to another plan replaces: live subscriptions
+ * and installment plans behind the membership from any other checkout, with
+ * the gateway that charges each.
+ */
+export async function replacedCommunitySubscriptions(
+  db: AppDb,
+  input: { schoolId: string; membershipId: string; exceptCheckoutId?: string },
+): Promise<Array<{ subscription: ActiveCommunitySubscription; provider: string }>> {
+  const conditions = [
+    eq(schema.communityCheckoutAttempts.schoolId, input.schoolId),
+    or(
+      eq(schema.communitySubscriptions.membershipId, input.membershipId),
+      eq(schema.communityCheckoutAttempts.membershipId, input.membershipId),
+    ),
+    inArray(schema.communitySubscriptions.status, ["active", "past_due"]),
+  ];
+  if (input.exceptCheckoutId) {
+    conditions.push(ne(schema.communitySubscriptions.checkoutId, input.exceptCheckoutId));
+  }
+  return db
+    .select({
+      subscription: schema.communitySubscriptions,
+      provider: schema.communityCheckoutAttempts.provider,
+    })
+    .from(schema.communitySubscriptions)
+    .innerJoin(
+      schema.communityCheckoutAttempts,
+      eq(schema.communityCheckoutAttempts.id, schema.communitySubscriptions.checkoutId),
+    )
+    .where(and(...conditions));
+}
+
+/**
+ * Whether a member's live billing can be replaced by a new plan: the school's
+ * gateway must be the one charging it and able to cancel it. Otherwise the
+ * old subscription couldn't be stopped, and checkout refuses the move.
+ */
+export function canReplaceCommunitySubscriptions(
+  replaced: Array<{ provider: string }>,
+  paymentProvider: Pick<PaymentProvider, "name" | "cancelSubscription"> | null,
+): boolean {
+  if (replaced.length === 0) return true;
+  if (!paymentProvider?.cancelSubscription) return false;
+  return replaced.every((row) => row.provider === paymentProvider.name);
+}
+
+/**
+ * Marks the billing a plan change replaces, in the same transaction that
+ * moves the member to the new plan. From then on the old subscription's
+ * events (renewals, cancellation, expiry) never change the membership.
+ */
+export async function supersedeCommunitySubscriptions(
+  tx: AppDb,
+  input: { schoolId: string; membershipId: string; checkoutId: string },
+  clock: Clock,
+): Promise<void> {
+  const replaced = await replacedCommunitySubscriptions(tx, {
+    schoolId: input.schoolId,
+    membershipId: input.membershipId,
+    exceptCheckoutId: input.checkoutId,
+  });
+  if (replaced.length === 0) return;
+  await tx
+    .update(schema.communitySubscriptions)
+    .set({ supersededByCheckoutId: input.checkoutId, updatedAt: clock.now() })
+    .where(
+      inArray(
+        schema.communitySubscriptions.id,
+        replaced.map((row) => row.subscription.id),
+      ),
+    );
+}
+
+/**
+ * Cancels, at once and without proration, the billing a paid plan change
+ * replaced. Runs after the new plan's payment is recorded, and again on any
+ * later event for that checkout, so a cancellation that failed is retried.
+ * A gateway failure never undoes the move: it is recorded as an audit event
+ * and the team is told once to cancel it themselves, so the member is never
+ * charged twice without a trace.
+ */
+export async function cancelSupersededCommunitySubscriptions(
+  db: AppDb,
+  input: { schoolId: string; checkoutId: string; actorId: string; requestId: string },
+  clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
+): Promise<{ cancelled: number; failed: number }> {
+  const rows = await db
+    .select({
+      subscription: schema.communitySubscriptions,
+      provider: schema.communityCheckoutAttempts.provider,
+    })
+    .from(schema.communitySubscriptions)
+    .innerJoin(
+      schema.communityCheckoutAttempts,
+      eq(schema.communityCheckoutAttempts.id, schema.communitySubscriptions.checkoutId),
+    )
+    .where(
+      and(
+        eq(schema.communityCheckoutAttempts.schoolId, input.schoolId),
+        eq(schema.communitySubscriptions.supersededByCheckoutId, input.checkoutId),
+        inArray(schema.communitySubscriptions.status, ["active", "past_due"]),
+      ),
+    );
+  const result = { cancelled: 0, failed: 0 };
+  if (rows.length === 0) return result;
+  const paymentProvider = await getPaymentProvider(
+    db,
+    input.schoolId,
+    paymentProviderOverride,
+  );
+  for (const { subscription, provider } of rows) {
+    let failure: unknown = null;
+    if (!paymentProvider?.cancelSubscription || paymentProvider.name !== provider) {
+      failure = new Error("provider_unavailable");
+    } else {
+      try {
+        await paymentProvider.cancelSubscription(subscription.providerSubscriptionId);
+      } catch (thrown) {
+        failure = thrown;
+      }
+    }
+    const now = clock.now();
+    if (!failure) {
+      await db.transaction(async (tx) => {
+        await tx
+          .update(schema.communitySubscriptions)
+          .set({ status: "cancelled", cancelAt: now, updatedAt: now })
+          .where(eq(schema.communitySubscriptions.id, subscription.id));
+        await tx.insert(schema.auditEvents).values({
+          id: uuidv7(clock),
+          schoolId: input.schoolId,
+          actorId: input.actorId,
+          action: "community_subscription.replaced",
+          resourceType: "community_subscription",
+          resourceId: subscription.publicId,
+          requestId: input.requestId,
+          createdAt: now,
+        });
+      });
+      result.cancelled += 1;
+      continue;
+    }
+    result.failed += 1;
+    reportError(failure, "commerce.plan_change_cancel_failed", {
+      provider,
+      entity_type: "community",
+    });
+    const [reported] = await db
+      .select({ id: schema.auditEvents.id })
+      .from(schema.auditEvents)
+      .where(
+        and(
+          eq(schema.auditEvents.schoolId, input.schoolId),
+          eq(schema.auditEvents.action, "community_subscription.cancel_failed"),
+          eq(schema.auditEvents.resourceId, subscription.publicId),
+        ),
+      )
+      .limit(1);
+    if (reported) continue;
+    await db.insert(schema.auditEvents).values({
+      id: uuidv7(clock),
+      schoolId: input.schoolId,
+      actorId: input.actorId,
+      action: "community_subscription.cancel_failed",
+      resourceType: "community_subscription",
+      resourceId: subscription.publicId,
+      requestId: input.requestId,
+      createdAt: now,
+    });
+    const [details] = await db
+      .select({
+        communityName: schema.communities.name,
+        planName: schema.storefrontPlans.name,
+        memberName: schema.schoolAccounts.displayName,
+        memberEmail: schema.schoolAccounts.email,
+      })
+      .from(schema.communityCheckoutAttempts)
+      .innerJoin(
+        schema.communities,
+        eq(schema.communities.id, schema.communityCheckoutAttempts.communityId),
+      )
+      .innerJoin(
+        schema.storefrontPlans,
+        eq(schema.storefrontPlans.id, schema.communityCheckoutAttempts.planId),
+      )
+      .leftJoin(
+        schema.schoolAccounts,
+        eq(schema.schoolAccounts.id, schema.communityCheckoutAttempts.schoolAccountId),
+      )
+      .where(eq(schema.communityCheckoutAttempts.id, input.checkoutId))
+      .limit(1);
+    await notifyPlanChangeCancelFailed(
+      db,
+      {
+        schoolId: input.schoolId,
+        provider,
+        communityName: details?.communityName ?? "the community",
+        planName: details?.planName ?? "new",
+        member: details?.memberName || details?.memberEmail || "A member",
+        providerSubscriptionId: subscription.providerSubscriptionId,
+      },
+      clock,
+    );
+  }
+  return result;
 }
 
 /**
