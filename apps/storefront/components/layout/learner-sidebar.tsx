@@ -8,12 +8,14 @@ import {
   Package,
   Receipt,
   UserRound,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { CourseLitBadge } from "@/components/courselit-badge";
 import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import { CourseLitLoadingIcon } from "@/components/course-lit-loader";
+import { useLearnerCommunityDirectory } from "@/components/communities/use-learner-community-directory";
 import { LearnerSchoolLogo } from "@/components/layout/learner-school-logo";
 import { type NavItem, NavMain } from "@/components/layout/nav-main";
 import {
@@ -77,9 +79,14 @@ export function LearnerSidebar({
   const { isMobile } = useSidebar();
   const t = useTranslations("layout");
   const theme = useSchoolThemeStyle();
+  // The member directory shows only to members while the community has it on.
+  const { directory } = useLearnerCommunityDirectory(Boolean(user));
   const nav: NavItem[] = [
     { href: "/dashboard", label: t("navHome"), icon: Home },
     { href: "/dashboard/products", label: t("navProducts"), icon: Package },
+    ...(directory?.profile?.directoryEnabled
+      ? [{ href: "/dashboard/members", label: t("navMembers"), icon: Users }]
+      : []),
   ];
   const [spaces, setSpaces] = useState<LearnerSpace[]>([]);
   const { title: schoolTitle, subtitle: schoolSubtitle } = useSchoolBrand();

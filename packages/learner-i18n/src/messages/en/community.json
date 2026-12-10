@@ -205,5 +205,44 @@
   },
   "courseDiscussion": {
     "previewOnly": "Discussion space content is available to enrolled learners."
+  },
+  "directory": {
+    "title": "Members",
+    "subtitle": "Find and get to know other members of {community}.",
+    "searchLabel": "Search members",
+    "searchPlaceholder": "Search by name or headline",
+    "spaceFilter": "Space",
+    "allSpaces": "All spaces",
+    "planFilter": "Plan",
+    "allPlans": "All plans",
+    "loading": "Loading members…",
+    "loadMore": "Load more",
+    "loadingMore": "Loading…",
+    "empty": "No members to show yet.",
+    "emptyFiltered": "No members match your search.",
+    "off": "The member directory isn’t available right now.",
+    "forbidden": "Only members of the community can see the member directory.",
+    "noCommunity": "Join the community to see its members.",
+    "error": "Unable to load the member directory.",
+    "retry": "Try again",
+    "roleOwner": "Owner",
+    "roleModerator": "Moderator",
+    "team": "Team",
+    "memberSince": "Member since {date}",
+    "editProfile": "Edit your profile",
+    "photoAlt": "{name}’s photo"
+  },
+  "memberProfile": {
+    "loading": "Loading profile…",
+    "back": "All members",
+    "notPublic": "This member’s profile isn’t public.",
+    "error": "Unable to load this profile.",
+    "about": "About",
+    "links": "Links",
+    "details": "Details",
+    "recentPosts": "Recent posts",
+    "noPosts": "No posts to show yet.",
+    "untitledPost": "Untitled post",
+    "location": "Location"
   }
 }

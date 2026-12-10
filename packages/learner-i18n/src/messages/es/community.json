@@ -205,5 +205,44 @@
   },
   "courseDiscussion": {
     "previewOnly": "Solo las personas inscritas pueden ver el contenido de este espacio de conversación."
+  },
+  "directory": {
+    "title": "Miembros",
+    "subtitle": "Encuentra y conoce a otros miembros de {community}.",
+    "searchLabel": "Buscar miembros",
+    "searchPlaceholder": "Busca por nombre o titular",
+    "spaceFilter": "Espacio",
+    "allSpaces": "Todos los espacios",
+    "planFilter": "Plan",
+    "allPlans": "Todos los planes",
+    "loading": "Cargando miembros…",
+    "loadMore": "Cargar más",
+    "loadingMore": "Cargando…",
+    "empty": "Todavía no hay miembros para mostrar.",
+    "emptyFiltered": "Ningún miembro coincide con tu búsqueda.",
+    "off": "El directorio de miembros no está disponible por ahora.",
+    "forbidden": "Solo los miembros de la comunidad pueden ver el directorio de miembros.",
+    "noCommunity": "Únete a la comunidad para ver a sus miembros.",
+    "error": "No se pudo cargar el directorio de miembros.",
+    "retry": "Intentar de nuevo",
+    "roleOwner": "Propietario",
+    "roleModerator": "Moderador",
+    "team": "Equipo",
+    "memberSince": "Miembro desde {date}",
+    "editProfile": "Editar tu perfil",
+    "photoAlt": "Foto de {name}"
+  },
+  "memberProfile": {
+    "loading": "Cargando perfil…",
+    "back": "Todos los miembros",
+    "notPublic": "El perfil de este miembro no es público.",
+    "error": "No se pudo cargar este perfil.",
+    "about": "Acerca de",
+    "links": "Enlaces",
+    "details": "Detalles",
+    "recentPosts": "Publicaciones recientes",
+    "noPosts": "Todavía no hay publicaciones para mostrar.",
+    "untitledPost": "Publicación sin título",
+    "location": "Ubicación"
   }
 }

@@ -38,7 +38,23 @@
     "newsletter": "Newsletter and marketing emails",
     "newsletterNote": "Sign-in codes and receipts arrive either way.",
     "emailNameRequired": "Enter your name before changing email preferences.",
-    "emailUpdateError": "Unable to update your email preferences."
+    "emailUpdateError": "Unable to update your email preferences.",
+    "headline": "Headline",
+    "headlinePlaceholder": "What you do, in one line",
+    "location": "Location",
+    "locationPlaceholder": "City, country",
+    "links": "Links",
+    "linksHint": "Up to {max} links, such as your website or social profiles.",
+    "linkLabel": "Link label",
+    "linkLabelPlaceholder": "Website",
+    "linkUrl": "Link address",
+    "linkUrlPlaceholder": "https://example.com",
+    "addLink": "Add link",
+    "removeLink": "Remove link",
+    "linkLabelRequired": "Give this link a label.",
+    "linkUrlRequired": "Enter this link’s address.",
+    "linkUrlInvalid": "Links must start with http:// or https://.",
+    "linksInvalid": "Fix the links marked below."
   },
   "profilePhotoUpload": {
     "tooLarge": "Choose a photo under {size} MB.",
@@ -141,5 +157,24 @@
     "confirmTitle": "Ask to delete your account?",
     "confirmBody": "The school will be told. Once they delete your account, you lose your courses, communities, progress and certificates, and this can't be undone. Download your data first if you want a copy.",
     "confirmCancel": "Cancel"
+  },
+  "communityProfile": {
+    "eyebrow": "Community",
+    "title": "Community profile",
+    "body": "Choose whether other members can find you in the member directory of {community}.",
+    "showInDirectory": "Show me in the member directory",
+    "showInDirectoryNote": "Members see your name, photo, headline, location, bio, links and the answers below. Never your email.",
+    "alwaysShown": "As part of the school’s team, you always show in the directory while it is on.",
+    "directoryOff": "The member directory is off right now. Your choice is kept for when it is turned on.",
+    "fieldsTitle": "About you",
+    "fieldsBody": "Answer any of these to tell other members more about you.",
+    "selectPlaceholder": "Choose an option",
+    "noAnswer": "No answer",
+    "save": "Save community profile",
+    "saving": "Saving…",
+    "saved": "Community profile updated.",
+    "saveError": "Unable to update your community profile.",
+    "loadError": "Unable to load your community profile.",
+    "viewDirectory": "View member directory"
   }
 }

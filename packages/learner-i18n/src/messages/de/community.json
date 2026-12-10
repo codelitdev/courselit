@@ -205,5 +205,44 @@
   },
   "courseDiscussion": {
     "previewOnly": "Die Inhalte dieses Diskussionsbereichs sind nur für eingeschriebene Teilnehmende sichtbar."
+  },
+  "directory": {
+    "title": "Mitglieder",
+    "subtitle": "Finde andere Mitglieder von {community} und lerne sie kennen.",
+    "searchLabel": "Mitglieder suchen",
+    "searchPlaceholder": "Nach Name oder Kurzbeschreibung suchen",
+    "spaceFilter": "Bereich",
+    "allSpaces": "Alle Bereiche",
+    "planFilter": "Tarif",
+    "allPlans": "Alle Tarife",
+    "loading": "Mitglieder werden geladen…",
+    "loadMore": "Mehr laden",
+    "loadingMore": "Wird geladen…",
+    "empty": "Noch keine Mitglieder zum Anzeigen.",
+    "emptyFiltered": "Keine Mitglieder passen zu deiner Suche.",
+    "off": "Das Mitgliederverzeichnis ist gerade nicht verfügbar.",
+    "forbidden": "Nur Mitglieder der Community können das Mitgliederverzeichnis sehen.",
+    "noCommunity": "Tritt der Community bei, um ihre Mitglieder zu sehen.",
+    "error": "Das Mitgliederverzeichnis konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "roleOwner": "Inhaber",
+    "roleModerator": "Moderator",
+    "team": "Team",
+    "memberSince": "Mitglied seit {date}",
+    "editProfile": "Profil bearbeiten",
+    "photoAlt": "Foto von {name}"
+  },
+  "memberProfile": {
+    "loading": "Profil wird geladen…",
+    "back": "Alle Mitglieder",
+    "notPublic": "Das Profil dieses Mitglieds ist nicht öffentlich.",
+    "error": "Dieses Profil konnte nicht geladen werden.",
+    "about": "Über",
+    "links": "Links",
+    "details": "Details",
+    "recentPosts": "Neueste Beiträge",
+    "noPosts": "Noch keine Beiträge zum Anzeigen.",
+    "untitledPost": "Beitrag ohne Titel",
+    "location": "Ort"
   }
 }

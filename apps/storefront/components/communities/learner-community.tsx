@@ -80,6 +80,7 @@ import {
 } from "./learner-gif-picker";
 import { LEARNER_ACCESS_CHANGED } from "@/lib/learner-access-events";
 import { LearnerPostAttachments } from "./learner-post-attachments";
+import { LearnerAuthorName } from "./learner-author-name";
 import {
   LearnerYoutubePicker,
   MAX_POST_VIDEOS,
@@ -1533,10 +1534,12 @@ export function LearnerCommunity({
                           </LearnerAvatar>
                           <div className="min-w-0">
                             <LearnerText2 className="truncate font-medium">
-                              {post.author?.name ??
-                                (post.authorKind === "admin"
-                                  ? t("feed.admin")
-                                  : t("feed.member"))}
+                              <LearnerAuthorName profileId={post.author?.profileId}>
+                                {post.author?.name ??
+                                  (post.authorKind === "admin"
+                                    ? t("feed.admin")
+                                    : t("feed.member"))}
+                              </LearnerAuthorName>
                             </LearnerText2>
                             <LearnerText2 className="text-sm text-muted-foreground">
                               <CreatedDate value={post.createdAt} />
@@ -1734,10 +1737,14 @@ export function LearnerCommunity({
                                         component="span"
                                         className="font-medium text-foreground"
                                       >
-                                        {comment.author?.name ??
-                                          (comment.authorKind === "admin"
-                                            ? t("feed.admin")
-                                            : t("feed.member"))}
+                                        <LearnerAuthorName
+                                          profileId={comment.author?.profileId}
+                                        >
+                                          {comment.author?.name ??
+                                            (comment.authorKind === "admin"
+                                              ? t("feed.admin")
+                                              : t("feed.member"))}
+                                        </LearnerAuthorName>
                                       </LearnerText2>
                                       <span>
                                         <CreatedDate value={comment.createdAt} />

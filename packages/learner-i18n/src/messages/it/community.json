@@ -205,5 +205,44 @@
   },
   "courseDiscussion": {
     "previewOnly": "Il contenuto di questo spazio di discussione è riservato a chi è iscritto."
+  },
+  "directory": {
+    "title": "Membri",
+    "subtitle": "Trova e conosci gli altri membri di {community}.",
+    "searchLabel": "Cerca membri",
+    "searchPlaceholder": "Cerca per nome o titolo",
+    "spaceFilter": "Spazio",
+    "allSpaces": "Tutti gli spazi",
+    "planFilter": "Piano",
+    "allPlans": "Tutti i piani",
+    "loading": "Caricamento dei membri…",
+    "loadMore": "Carica altri",
+    "loadingMore": "Caricamento…",
+    "empty": "Ancora nessun membro da mostrare.",
+    "emptyFiltered": "Nessun membro corrisponde alla tua ricerca.",
+    "off": "L’elenco dei membri non è disponibile al momento.",
+    "forbidden": "Solo i membri della community possono vedere l’elenco dei membri.",
+    "noCommunity": "Unisciti alla community per vederne i membri.",
+    "error": "Impossibile caricare l’elenco dei membri.",
+    "retry": "Riprova",
+    "roleOwner": "Proprietario",
+    "roleModerator": "Moderatore",
+    "team": "Team",
+    "memberSince": "Membro dal {date}",
+    "editProfile": "Modifica il tuo profilo",
+    "photoAlt": "Foto di {name}"
+  },
+  "memberProfile": {
+    "loading": "Caricamento del profilo…",
+    "back": "Tutti i membri",
+    "notPublic": "Il profilo di questo membro non è pubblico.",
+    "error": "Impossibile caricare questo profilo.",
+    "about": "Informazioni",
+    "links": "Link",
+    "details": "Dettagli",
+    "recentPosts": "Post recenti",
+    "noPosts": "Ancora nessun post da mostrare.",
+    "untitledPost": "Post senza titolo",
+    "location": "Località"
   }
 }

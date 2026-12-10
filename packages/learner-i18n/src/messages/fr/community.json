@@ -205,5 +205,44 @@
   },
   "courseDiscussion": {
     "previewOnly": "Le contenu de cet espace de discussion est réservé aux personnes inscrites."
+  },
+  "directory": {
+    "title": "Membres",
+    "subtitle": "Trouvez et découvrez les autres membres de {community}.",
+    "searchLabel": "Rechercher des membres",
+    "searchPlaceholder": "Rechercher par nom ou titre",
+    "spaceFilter": "Espace",
+    "allSpaces": "Tous les espaces",
+    "planFilter": "Formule",
+    "allPlans": "Toutes les formules",
+    "loading": "Chargement des membres…",
+    "loadMore": "Charger plus",
+    "loadingMore": "Chargement…",
+    "empty": "Aucun membre à afficher pour le moment.",
+    "emptyFiltered": "Aucun membre ne correspond à votre recherche.",
+    "off": "L’annuaire des membres n’est pas disponible pour le moment.",
+    "forbidden": "Seuls les membres de la communauté peuvent voir l’annuaire des membres.",
+    "noCommunity": "Rejoignez la communauté pour voir ses membres.",
+    "error": "Impossible de charger l’annuaire des membres.",
+    "retry": "Réessayer",
+    "roleOwner": "Propriétaire",
+    "roleModerator": "Modérateur",
+    "team": "Équipe",
+    "memberSince": "Membre depuis {date}",
+    "editProfile": "Modifier votre profil",
+    "photoAlt": "Photo de {name}"
+  },
+  "memberProfile": {
+    "loading": "Chargement du profil…",
+    "back": "Tous les membres",
+    "notPublic": "Le profil de ce membre n’est pas public.",
+    "error": "Impossible de charger ce profil.",
+    "about": "À propos",
+    "links": "Liens",
+    "details": "Informations",
+    "recentPosts": "Publications récentes",
+    "noPosts": "Aucune publication à afficher pour le moment.",
+    "untitledPost": "Publication sans titre",
+    "location": "Lieu"
   }
 }

@@ -40,6 +40,7 @@ import { assertCommunityContentFits } from "@/lib/community-content";
 import { requestJson } from "@/lib/request-json";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 import { LearnerSpacePost } from "@/components/communities/learner-community";
+import { LearnerAuthorName } from "@/components/communities/learner-author-name";
 import { LearnerProducts } from "@/components/dashboard/learner-products";
 import { learnerHomeView } from "@/lib/learner-home";
 
@@ -72,6 +73,8 @@ const actorSchema = z.object({
   name: z.string(),
   email: z.string().nullable(),
   imageUrl: z.string().nullable(),
+  /** Their profile in the community's member directory, if any. */
+  profileId: z.string().optional(),
 });
 
 const reactionSchema = z.object({
@@ -200,7 +203,7 @@ function parseDate(value?: string | null): Date | null {
 
 function PostAuthor({ post }: { post: FeedPost }) {
   const t = useTranslations("dashboard.feed");
-  const name = post.author?.name || post.author?.email || t("learnerFallbackName");
+  const name = post.author?.name || t("learnerFallbackName");
   return (
     <LearnerAvatar className="size-12">
       {post.author?.imageUrl ? (
@@ -392,7 +395,7 @@ function FeedPostCard({
   const t = useTranslations("dashboard.feed");
   const format = useFormatter();
   const postSpace = post.space ?? space;
-  const authorName = post.author?.name || post.author?.email || t("learnerFallbackName");
+  const authorName = post.author?.name || t("learnerFallbackName");
   const postedAt = parseDate(post.createdAt ?? post.updatedAt);
   const date = postedAt
     ? format.dateTime(postedAt, { month: "short", day: "numeric", year: "numeric" })
@@ -425,7 +428,11 @@ function FeedPostCard({
         <div className="flex items-start gap-4">
           <PostAuthor post={post} />
           <div className="min-w-0 flex-1">
-            <LearnerText2 className="font-medium">{authorName}</LearnerText2>
+            <LearnerText2 className="font-medium">
+              <LearnerAuthorName profileId={post.author?.profileId}>
+                {authorName}
+              </LearnerAuthorName>
+            </LearnerText2>
             <LearnerText2 className="text-sm text-muted-foreground">
               {date ? `${date} · ` : null}
               {edited ? (

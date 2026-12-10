@@ -38,7 +38,23 @@
     "newsletter": "Newsletter et e-mails marketing",
     "newsletterNote": "Les codes de connexion et les reçus vous sont envoyés dans tous les cas.",
     "emailNameRequired": "Saisissez votre nom avant de modifier vos préférences e-mail.",
-    "emailUpdateError": "Impossible de mettre à jour vos préférences e-mail."
+    "emailUpdateError": "Impossible de mettre à jour vos préférences e-mail.",
+    "headline": "Titre",
+    "headlinePlaceholder": "Ce que vous faites, en une ligne",
+    "location": "Lieu",
+    "locationPlaceholder": "Ville, pays",
+    "links": "Liens",
+    "linksHint": "Jusqu’à {max} liens, comme votre site web ou vos profils sur les réseaux sociaux.",
+    "linkLabel": "Libellé du lien",
+    "linkLabelPlaceholder": "Site web",
+    "linkUrl": "Adresse du lien",
+    "linkUrlPlaceholder": "https://example.com",
+    "addLink": "Ajouter un lien",
+    "removeLink": "Supprimer le lien",
+    "linkLabelRequired": "Donnez un libellé à ce lien.",
+    "linkUrlRequired": "Saisissez l’adresse de ce lien.",
+    "linkUrlInvalid": "Les liens doivent commencer par http:// ou https://.",
+    "linksInvalid": "Corrigez les liens signalés ci-dessous."
   },
   "profilePhotoUpload": {
     "tooLarge": "Choisissez une photo de moins de {size} Mo.",
@@ -141,5 +157,24 @@
     "confirmTitle": "Demander la suppression de votre compte ?",
     "confirmBody": "L'école sera prévenue. Une fois votre compte supprimé, vous perdrez vos cours, communautés, progression et certificats, et cette action est irréversible. Téléchargez d'abord vos données si vous souhaitez en garder une copie.",
     "confirmCancel": "Annuler"
+  },
+  "communityProfile": {
+    "eyebrow": "Communauté",
+    "title": "Profil dans la communauté",
+    "body": "Choisissez si les autres membres peuvent vous trouver dans l’annuaire des membres de {community}.",
+    "showInDirectory": "M’afficher dans l’annuaire des membres",
+    "showInDirectoryNote": "Les membres voient votre nom, votre photo, votre titre, votre lieu, votre biographie, vos liens et les réponses ci-dessous. Jamais votre adresse e-mail.",
+    "alwaysShown": "En tant que membre de l’équipe de l’école, vous apparaissez toujours dans l’annuaire tant qu’il est activé.",
+    "directoryOff": "L’annuaire des membres est désactivé pour le moment. Votre choix est conservé pour sa réactivation.",
+    "fieldsTitle": "À propos de vous",
+    "fieldsBody": "Répondez à celles que vous voulez pour que les autres membres vous connaissent mieux.",
+    "selectPlaceholder": "Choisissez une option",
+    "noAnswer": "Pas de réponse",
+    "save": "Enregistrer le profil dans la communauté",
+    "saving": "Enregistrement…",
+    "saved": "Profil dans la communauté mis à jour.",
+    "saveError": "Impossible de mettre à jour votre profil dans la communauté.",
+    "loadError": "Impossible de charger votre profil dans la communauté.",
+    "viewDirectory": "Voir l’annuaire des membres"
   }
 }
