@@ -10,7 +10,7 @@ Every school has exactly one community. It is created together with your school,
 
 Open it from **Community** in the left-hand navigation. You need the `communities:read` permission to see the item. Most tasks need `communities:write`, and handling reports needs `communities:moderate`.
 
-The community screen has five tabs:
+The community screen has six tabs:
 
 | Tab | What you do there |
 | --- | --- |
@@ -19,6 +19,7 @@ The community screen has five tabs:
 | Spaces | Organise discussions into spaces and decide who can see and post in each. |
 | Posts | Write drafts and schedule posts, once or every week. Needs `communities:moderate`. |
 | Reports | Review content that members reported. |
+| Analytics | See active members, posts, joins and leaves, churn, revenue and MRR. Needs `analytics:read`. |
 
 <Cards>
 
@@ -73,6 +74,12 @@ Include courses and downloads with a community plan.
 <Card title="Moderate your community" href="/docs/communities/moderation" icon="Flag">
 
 Keep or remove reported posts and comments, and ban, suspend or mute members.
+
+</Card>
+
+<Card title="Community analytics" href="/docs/communities/analytics" icon="BarChart3">
+
+Active members, posts per week, top spaces, churn, revenue and MRR.
 
 </Card>
 
