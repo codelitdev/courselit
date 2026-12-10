@@ -5438,6 +5438,7 @@ export async function toggleReaction(
     entityId: entity.id,
     emoji: input.emoji,
     ...columns,
+    createdAt: clock.now(),
   });
   await recordActivity(
     db,

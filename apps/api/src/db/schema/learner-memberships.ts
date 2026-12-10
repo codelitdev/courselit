@@ -96,6 +96,13 @@ export const learnerMemberships = pgTable(
       table.schoolAccountId,
       table.status,
     ),
+    /** Members of one product or community, by status (community analytics). */
+    entityLookup: index("learner_memberships_entity_lookup_idx").on(
+      table.schoolId,
+      table.entityType,
+      table.entityId,
+      table.status,
+    ),
     parentLookup: index("learner_memberships_parent_lookup_idx").on(
       table.parentMembershipId,
       table.status,

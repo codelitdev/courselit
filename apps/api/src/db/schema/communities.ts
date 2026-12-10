@@ -174,6 +174,11 @@ export const communityComments = pgTable(
       table.createdAt,
       table.id,
     ),
+    /** Comments per week for community analytics. */
+    communityCreated: index("community_comments_community_created_idx").on(
+      table.communityId,
+      table.createdAt,
+    ),
     /** Full-text search over the comment's text (community-search.ts). */
     search: index("community_comments_search_idx").using(
       "gin",
@@ -199,6 +204,8 @@ export const communityReactions = pgTable(
     schoolAccountId: uuid("school_account_id")
       .notNull()
       .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    /** Null for reactions made before it was recorded. */
+    createdAt: timestamp("created_at", { withTimezone: true }),
   },
   (table) => ({
     accountReaction: uniqueIndex("community_reactions_account_uidx").on(

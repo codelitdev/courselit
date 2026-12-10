@@ -141,6 +141,13 @@
       "when": 1796885177066,
       "tag": "0019_community_plan_change",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796885183146,
+      "tag": "0020_community_analytics",
+      "breakpoints": true
     }
   ]
 }

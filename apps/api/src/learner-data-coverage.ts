@@ -86,6 +86,14 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   integration_outbox_jobs: { section: "emails" },
 
   // Left out
+  community_activity_days: {
+    excluded:
+      "The days the learner was active in the community, for the owner's active-member counts. Derived from posts, comments, reactions, feed visits and sign-ins, which are exported; deleted with the account.",
+  },
+  community_membership_changes: {
+    excluded:
+      "When a community membership started or ended, for the owner's join and churn counts. Derived from the membership, which is exported; detached from the learner when they are erased.",
+  },
   media_references: {
     excluded:
       "Links an upload to the post or page that uses it. It holds ids only, and the upload and the post are exported.",
