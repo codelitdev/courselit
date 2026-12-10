@@ -63,6 +63,7 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   community_post_subscribers: { section: "communityPostSubscriptions" },
   community_mentions: { section: "communityMentions" },
   space_followers: { section: "spaceFollows" },
+  space_feed_visits: { section: "feedVisits" },
   community_member_profiles: { section: "communityProfiles" },
   // A learner's answers to events, and which reminder emails went out.
   event_rsvps: { section: "eventRsvps" },

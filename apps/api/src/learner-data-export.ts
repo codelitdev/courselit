@@ -942,6 +942,28 @@ async function communitySections(c: Collector) {
     followedAt: iso(f.row.createdAt),
   }));
 
+  // When the learner last opened their home feed (no space) or a space's feed.
+  const visits = await db
+    .select({
+      spaceId: schema.spaces.publicId,
+      space: schema.spaces.name,
+      row: schema.spaceFeedVisits,
+    })
+    .from(schema.spaceFeedVisits)
+    .leftJoin(schema.spaces, eq(schema.spaces.id, schema.spaceFeedVisits.spaceId))
+    .where(
+      and(
+        eq(schema.spaceFeedVisits.schoolId, schoolId),
+        eq(schema.spaceFeedVisits.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const feedVisits: Row[] = capped(c, "feedVisits", visits).map((v) => ({
+    spaceId: v.spaceId,
+    spaceName: v.space,
+    lastSeenAt: iso(v.row.seenAt),
+  }));
+
   const profiles = await db
     .select({
       communityId: schema.communities.publicId,
@@ -1053,6 +1075,7 @@ async function communitySections(c: Collector) {
     communityPostSubscriptions,
     communityMentions,
     spaceFollows,
+    feedVisits,
     communityProfiles,
     eventRsvps,
     communityModeration,
@@ -1622,6 +1645,7 @@ export async function collectLearnerData(
     communityPostSubscriptions: community.communityPostSubscriptions,
     communityMentions: community.communityMentions,
     spaceFollows: community.spaceFollows,
+    feedVisits: community.feedVisits,
     communityProfiles: community.communityProfiles,
     eventRsvps: community.eventRsvps,
     communityModeration: community.communityModeration,
