@@ -100,8 +100,11 @@ export function LearnerPostPoll({
       : null;
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: keeps a click on the poll from opening the post card around it; the controls handle their own keys.
-    <div onClick={(event) => event.stopPropagation()}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: keeps clicks and keys (Space on a radio) in the poll from opening the post card around it; the controls handle their own keys.
+    <div
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => event.stopPropagation()}
+    >
       <LearnerCard>
         <LearnerCardContent className="grid gap-4">
           <div className="flex items-start gap-2">
