@@ -24,6 +24,7 @@ export * from "./youtube.js";
 export * from "./community-content.js";
 export * from "./member-profile.js";
 export * from "./community-welcome.js";
+export * from "./community-gamification.js";
 export * from "./community-mentions.js";
 export * from "./community-feed.js";
 import {
@@ -34,6 +35,16 @@ import {
 } from "./community-feed.js";
 import { MENTION_SUGGESTIONS_LIMIT } from "./community-mentions.js";
 import { COMMUNITY_WELCOME_MESSAGE_MAX } from "./community-welcome.js";
+import {
+  CHALLENGE_BONUS_POINTS_MAX,
+  CHALLENGE_DESCRIPTION_MAX,
+  CHALLENGE_GOAL_MAX,
+  CHALLENGE_TITLE_MAX,
+  COMMUNITY_CHALLENGE_GOALS,
+  COMMUNITY_LEADERBOARD_PERIODS,
+  COMMUNITY_POINTS_MAX,
+  REACTION_POINTS_DAILY_CAP_MAX,
+} from "./community-gamification.js";
 import {
   COMMUNITY_PROFILE_FIELD_OPTIONS_MAX,
   COMMUNITY_PROFILE_FIELD_VALUE_MAX,
@@ -2508,6 +2519,180 @@ export const updateLearnerCommunityWelcomeBodySchema = z.object({
   checklistDismissed: z.literal(true).optional(),
 });
 
+/** How many points each kind of activity is worth in a community. */
+export const communityPointValuesSchema = z.object({
+  post: z.number().int(),
+  comment: z.number().int(),
+  reactionReceived: z.number().int(),
+  pollVote: z.number().int(),
+  eventRsvp: z.number().int(),
+});
+
+const pointValueInput = z.number().int().min(0).max(COMMUNITY_POINTS_MAX);
+
+/** The community's gamification settings, as its owner sets them. */
+export const communityGamificationSettingsSchema = z.object({
+  communityId: z.string(),
+  /** Points, leaderboards, streaks and challenges; off until the owner turns them on. */
+  enabled: z.boolean(),
+  points: communityPointValuesSchema,
+  /** The most points a member gets from reactions to their content in one day. */
+  reactionPointsDailyCap: z.number().int(),
+});
+
+export const updateCommunityGamificationSettingsBodySchema = z.object({
+  enabled: z.boolean().optional(),
+  points: z
+    .object({
+      post: pointValueInput.optional(),
+      comment: pointValueInput.optional(),
+      reactionReceived: pointValueInput.optional(),
+      pollVote: pointValueInput.optional(),
+      eventRsvp: pointValueInput.optional(),
+    })
+    .optional(),
+  reactionPointsDailyCap: z.number().int().min(0).max(REACTION_POINTS_DAILY_CAP_MAX).optional(),
+});
+
+export const communityLeaderboardPeriodSchema = z.enum(COMMUNITY_LEADERBOARD_PERIODS);
+
+export const communityLeaderboardQuerySchema = z.object({
+  period: communityLeaderboardPeriodSchema.default("week"),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+});
+
+/** A member on a leaderboard. */
+export const communityLeaderboardMemberSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+});
+
+/** The community's leaderboard as the school's team sees it, with every member named. */
+export const communityLeaderboardSchema = z.object({
+  period: communityLeaderboardPeriodSchema,
+  /** The first day (in the school's time zone) the period counts; null for all time. */
+  since: z.string().nullable(),
+  items: z.array(
+    z.object({
+      rank: z.number().int(),
+      points: z.number().int(),
+      member: communityLeaderboardMemberSchema,
+    }),
+  ),
+});
+
+/** A leaderboard entry as members see it. */
+export const learnerLeaderboardEntrySchema = z.object({
+  rank: z.number().int(),
+  points: z.number().int(),
+  /**
+   * Null for a member who doesn't show in the member directory: they keep
+   * their place but appear as a hidden member.
+   */
+  member: communityLeaderboardMemberSchema.nullable(),
+  /** The entry is the viewer's own. */
+  isViewer: z.boolean(),
+});
+
+export const learnerLeaderboardSchema = z.object({
+  period: communityLeaderboardPeriodSchema,
+  since: z.string().nullable(),
+  items: z.array(learnerLeaderboardEntrySchema),
+  /** The viewer's own place; rank is null until they have points in the period. */
+  viewer: z.object({ rank: z.number().int().nullable(), points: z.number().int() }),
+});
+
+export const communityChallengeGoalSchema = z.enum(COMMUNITY_CHALLENGE_GOALS);
+export const communityChallengeStatusSchema = z.enum(["upcoming", "active", "ended"]);
+
+/** A time-boxed community challenge, as the school's team sees it. */
+export const communityChallengeSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string(),
+  startsAt: z.string(),
+  endsAt: z.string(),
+  /** Whether it counts posts or comments (replies included). */
+  goal: communityChallengeGoalSchema,
+  /** How many posts or comments complete it. */
+  goalCount: z.number().int(),
+  /** The space whose posts or comments count; null for any space. */
+  spaceId: z.string().nullable(),
+  spaceName: z.string().nullable(),
+  /** Points awarded on completion, while gamification is on. */
+  bonusPoints: z.number().int(),
+  status: communityChallengeStatusSchema,
+  participants: z.number().int(),
+  completions: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+const challengeFields = {
+  title: z.string().trim().min(1).max(CHALLENGE_TITLE_MAX),
+  description: z.string().max(CHALLENGE_DESCRIPTION_MAX),
+  startsAt: z.string().datetime({ offset: true }),
+  endsAt: z.string().datetime({ offset: true }),
+  goal: communityChallengeGoalSchema,
+  goalCount: z.number().int().min(1).max(CHALLENGE_GOAL_MAX),
+  spaceId: z.string().trim().min(1).max(100).nullable(),
+  bonusPoints: z.number().int().min(0).max(CHALLENGE_BONUS_POINTS_MAX),
+};
+
+export const createCommunityChallengeBodySchema = z.object({
+  ...challengeFields,
+  description: challengeFields.description.default(""),
+  spaceId: challengeFields.spaceId.optional(),
+  bonusPoints: challengeFields.bonusPoints.default(0),
+});
+
+export const updateCommunityChallengeBodySchema = z.object({
+  title: challengeFields.title.optional(),
+  description: challengeFields.description.optional(),
+  startsAt: challengeFields.startsAt.optional(),
+  endsAt: challengeFields.endsAt.optional(),
+  goal: challengeFields.goal.optional(),
+  goalCount: challengeFields.goalCount.optional(),
+  spaceId: challengeFields.spaceId.optional(),
+  bonusPoints: challengeFields.bonusPoints.optional(),
+});
+
+/** A challenge as a member sees it, with their own progress. */
+export const learnerCommunityChallengeSchema = communityChallengeSchema
+  .omit({ completions: true, createdAt: true, updatedAt: true })
+  .extend({
+    joined: z.boolean(),
+    /** The member's posts or comments that count so far (from the start). */
+    progress: z.number().int(),
+    completedAt: z.string().nullable(),
+  });
+
+/** The signed-in member's points, streak and the community's challenges. */
+export const learnerCommunityGamificationSchema = z.object({
+  communityId: z.string(),
+  /** Off: the community shows no points, leaderboards, streaks or challenges. */
+  enabled: z.boolean(),
+  pointValues: communityPointValuesSchema,
+  reactionPointsDailyCap: z.number().int(),
+  points: z.object({
+    week: z.number().int(),
+    month: z.number().int(),
+    allTime: z.number().int(),
+  }),
+  /** The member's place on this week's leaderboard; null without points this week. */
+  weekRank: z.number().int().nullable(),
+  streak: z.object({
+    current: z.number().int(),
+    longest: z.number().int(),
+    activeToday: z.boolean(),
+  }),
+  /** The top members this week. */
+  topThisWeek: z.array(learnerLeaderboardEntrySchema),
+  /** Challenges running now or starting later, soonest ending first. */
+  challenges: z.array(learnerCommunityChallengeSchema),
+});
+
 /** A member's profile as the school's team sees it in the member list. */
 export const adminCommunityMemberProfileSchema = z.object({
   headline: z.string(),
@@ -2972,6 +3157,7 @@ export const notificationPreferenceTypeSchema = z.enum([
   "community_direct_message",
   "community_membership_granted",
   "community_membership_rejected",
+  "community_challenge_completed",
 ]);
 export const notificationPreferenceSchema = z.object({
   type: notificationPreferenceTypeSchema,
@@ -4670,6 +4856,99 @@ export const contract = c.router({
       404: platformErrorSchema,
     },
   },
+  getCommunityGamificationSettings: {
+    method: "GET",
+    path: "/v1/communities/:communityId/gamification",
+    pathParams: z.object({ communityId: z.string() }),
+    summary: "The community's gamification switch and point values",
+    responses: {
+      200: communityGamificationSettingsSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateCommunityGamificationSettings: {
+    method: "PATCH",
+    path: "/v1/communities/:communityId/gamification",
+    pathParams: z.object({ communityId: z.string() }),
+    body: updateCommunityGamificationSettingsBodySchema,
+    summary:
+      "Turn points, leaderboards, streaks and challenges on or off, and set what each activity is worth",
+    responses: {
+      200: communityGamificationSettingsSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getCommunityLeaderboard: {
+    method: "GET",
+    path: "/v1/communities/:communityId/leaderboard",
+    pathParams: z.object({ communityId: z.string() }),
+    query: communityLeaderboardQuerySchema,
+    summary: "The community's top members by points this week, this month or of all time",
+    responses: {
+      200: communityLeaderboardSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  listCommunityChallenges: {
+    method: "GET",
+    path: "/v1/communities/:communityId/challenges",
+    pathParams: z.object({ communityId: z.string() }),
+    summary: "The community's challenges, latest starting first",
+    responses: {
+      200: z.object({ items: z.array(communityChallengeSchema) }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  createCommunityChallenge: {
+    method: "POST",
+    path: "/v1/communities/:communityId/challenges",
+    pathParams: z.object({ communityId: z.string() }),
+    body: createCommunityChallengeBodySchema,
+    summary: "Create a time-boxed challenge: N posts or comments, optionally in one space",
+    responses: {
+      201: communityChallengeSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateCommunityChallenge: {
+    method: "PATCH",
+    path: "/v1/communities/:communityId/challenges/:challengeId",
+    pathParams: z.object({ communityId: z.string(), challengeId: z.string() }),
+    body: updateCommunityChallengeBodySchema,
+    summary: "Change a challenge's title, description, dates, goal, space or bonus",
+    responses: {
+      200: communityChallengeSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  deleteCommunityChallenge: {
+    method: "DELETE",
+    path: "/v1/communities/:communityId/challenges/:challengeId",
+    pathParams: z.object({ communityId: z.string(), challengeId: z.string() }),
+    summary: "Delete a challenge; bonus points already awarded stay",
+    responses: {
+      200: z.object({ id: z.string() }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
   listCommunityMembers: {
     method: "GET",
     path: "/v1/communities/:communityId/members",
@@ -5732,6 +6011,61 @@ export const contract = c.router({
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
+    },
+  },
+  getLearnerCommunityGamification: {
+    method: "GET",
+    path: "/v1/learner/communities/:communityId/gamification",
+    pathParams: z.object({ communityId: z.string() }),
+    summary:
+      "The signed-in member's points, rank and streak, this week's top members and the open challenges",
+    responses: {
+      200: learnerCommunityGamificationSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getLearnerCommunityLeaderboard: {
+    method: "GET",
+    path: "/v1/learner/communities/:communityId/leaderboard",
+    pathParams: z.object({ communityId: z.string() }),
+    query: communityLeaderboardQuerySchema,
+    summary:
+      "The community's leaderboard; members who don't show in the directory appear as hidden",
+    responses: {
+      200: learnerLeaderboardSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  joinLearnerCommunityChallenge: {
+    method: "PUT",
+    path: "/v1/learner/communities/:communityId/challenges/:challengeId/participation",
+    pathParams: z.object({ communityId: z.string(), challengeId: z.string() }),
+    body: c.noBody(),
+    summary: "Join a challenge that hasn't ended; joining again changes nothing",
+    responses: {
+      200: learnerCommunityChallengeSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  leaveLearnerCommunityChallenge: {
+    method: "DELETE",
+    path: "/v1/learner/communities/:communityId/challenges/:challengeId/participation",
+    pathParams: z.object({ communityId: z.string(), challengeId: z.string() }),
+    summary: "Leave a challenge the member hasn't completed",
+    responses: {
+      200: learnerCommunityChallengeSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
     },
   },
   getLearnerCommunityPost: {
