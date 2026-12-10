@@ -63,7 +63,17 @@
     "lockedSpaceUpgrade": "Mejorar a {plan}",
     "lockedSpaceNoPlans": "Ahora mismo no hay a la venta ningún plan que incluya este espacio.",
     "lockedSpaceLoadingPlans": "Cargando planes…",
-    "lockedSpaceUpgradeFailed": "No se pudo iniciar la mejora. Inténtalo de nuevo."
+    "lockedSpaceUpgradeFailed": "No se pudo iniciar la mejora. Inténtalo de nuevo.",
+    "sortLabel": "Ordenar publicaciones",
+    "sortActivity": "Actividad reciente",
+    "sortNewest": "Más recientes",
+    "sortTop": "Destacadas",
+    "periodLabel": "Publicaciones destacadas de",
+    "periodWeek": "Esta semana",
+    "periodMonth": "Este mes",
+    "periodAll": "Siempre",
+    "newPost": "Nuevo",
+    "newComments": "{count, plural, one {# comentario nuevo} other {# comentarios nuevos}}"
   },
   "products": {
     "eyebrow": "Productos",

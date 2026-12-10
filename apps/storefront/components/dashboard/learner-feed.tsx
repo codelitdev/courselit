@@ -23,11 +23,18 @@ import {
   LearnerAvatar,
   LearnerAvatarFallback,
   LearnerAvatarImage,
+  LearnerBadge,
   LearnerCard,
   LearnerCardContent,
   LearnerHeader2,
+  LearnerLabel,
   LearnerLink,
   LearnerReactionPicker,
+  LearnerSelect,
+  LearnerSelectContent,
+  LearnerSelectItem,
+  LearnerSelectTrigger,
+  LearnerSelectValue,
   LearnerText2,
 } from "@/components/themed-page-builder";
 import { toast } from "@/components/themed-sonner";
@@ -49,6 +56,17 @@ import { LearnerFeedSearch } from "@/components/communities/learner-feed-search"
 import { LearnerProducts } from "@/components/dashboard/learner-products";
 import { UpcomingEvents } from "@/components/events/upcoming-events";
 import { learnerHomeView } from "@/lib/learner-home";
+import {
+  DEFAULT_LEARNER_FEED_ORDER,
+  type LearnerFeedOrder,
+  learnerFeedPath,
+} from "@/lib/learner-feed";
+import {
+  COMMUNITY_FEED_SORTS,
+  COMMUNITY_FEED_TOP_PERIODS,
+  isCommunityFeedSort,
+  isCommunityFeedTopPeriod,
+} from "@courselit/api-contract/community-feed";
 import {
   communityContentForReaders,
   type MentionedMember,
@@ -136,6 +154,10 @@ const feedPostSchema = z.object({
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
   editedAt: z.string().nullable().optional(),
+  /** Posted by someone else since the learner's last visit. */
+  isNew: z.boolean().optional(),
+  /** Comments by others since the learner's last visit. */
+  newCommentsCount: z.number().int().nonnegative().optional(),
   spaceId: z.string().nullable().optional(),
   space: z
     .object({
@@ -153,6 +175,7 @@ const feedResponseSchema = z.object({
   items: z.array(feedPostSchema),
   nextCursor: z.string().nullable(),
   banner: z.string().default(""),
+  lastSeenAt: z.string().nullable().default(null),
 });
 
 type LearnerSpace = z.infer<typeof spaceSchema>;
@@ -161,13 +184,6 @@ type Reaction = z.infer<typeof reactionSchema>;
 type CreatedPost = Pick<FeedPost, "id" | "title" | "content"> & {
   spaceId: string;
 };
-
-function learnerFeedPath(spaceId: string | null, cursor?: string | null) {
-  const params = new URLSearchParams({ limit: String(FEED_PAGE_SIZE) });
-  if (cursor) params.set("cursor", cursor);
-  if (spaceId) params.set("spaceId", spaceId);
-  return `/api/v1/learner/feed?${params.toString()}`;
-}
 
 function parseContent(value: string): TextEditorContent | null {
   try {
@@ -480,6 +496,7 @@ function FeedPostCard({
               {spaceName}
             </LearnerText2>
           </div>
+          {post.isNew ? <LearnerBadge>{t("newPost")}</LearnerBadge> : null}
           {post.pinned ? (
             <Pin className="size-5 shrink-0" aria-label={t("pinnedPost")} />
           ) : null}
@@ -493,7 +510,12 @@ function FeedPostCard({
           />
           <PostMedia post={post} />
         </div>
-        <div className="border-t pt-5">
+        <div className="grid gap-3 border-t pt-5">
+          {post.newCommentsCount ? (
+            <LearnerBadge variant="secondary" className="justify-self-start">
+              {t("newComments", { count: post.newCommentsCount })}
+            </LearnerBadge>
+          ) : null}
           <ReactionsBar
             reactions={post.reactions ?? []}
             commentsCount={post.commentsCount ?? 0}
@@ -503,6 +525,72 @@ function FeedPostCard({
         </div>
       </LearnerCardContent>
     </LearnerCard>
+  );
+}
+
+function FeedOrderControls({
+  order,
+  onChange,
+}: {
+  order: LearnerFeedOrder;
+  onChange: (order: LearnerFeedOrder) => void;
+}) {
+  const t = useTranslations("dashboard.feed");
+  const sortLabels = {
+    activity: t("sortActivity"),
+    newest: t("sortNewest"),
+    top: t("sortTop"),
+  } as const;
+  const periodLabels = {
+    week: t("periodWeek"),
+    month: t("periodMonth"),
+    all: t("periodAll"),
+  } as const;
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <div className="grid min-w-40 gap-2">
+        <LearnerLabel htmlFor="feed-sort">{t("sortLabel")}</LearnerLabel>
+        <LearnerSelect
+          value={order.sort}
+          onValueChange={(value) => {
+            if (isCommunityFeedSort(value)) onChange({ ...order, sort: value });
+          }}
+        >
+          <LearnerSelectTrigger id="feed-sort">
+            <LearnerSelectValue />
+          </LearnerSelectTrigger>
+          <LearnerSelectContent>
+            {COMMUNITY_FEED_SORTS.map((sort) => (
+              <LearnerSelectItem key={sort} value={sort}>
+                {sortLabels[sort]}
+              </LearnerSelectItem>
+            ))}
+          </LearnerSelectContent>
+        </LearnerSelect>
+      </div>
+      {order.sort === "top" ? (
+        <div className="grid min-w-40 gap-2">
+          <LearnerLabel htmlFor="feed-period">{t("periodLabel")}</LearnerLabel>
+          <LearnerSelect
+            value={order.period}
+            onValueChange={(value) => {
+              if (isCommunityFeedTopPeriod(value)) onChange({ ...order, period: value });
+            }}
+          >
+            <LearnerSelectTrigger id="feed-period">
+              <LearnerSelectValue />
+            </LearnerSelectTrigger>
+            <LearnerSelectContent>
+              {COMMUNITY_FEED_TOP_PERIODS.map((period) => (
+                <LearnerSelectItem key={period} value={period}>
+                  {periodLabels[period]}
+                </LearnerSelectItem>
+              ))}
+            </LearnerSelectContent>
+          </LearnerSelect>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -595,6 +683,13 @@ export function LearnerFeed({
   const [homeView, setHomeView] = useState<"feed" | "products">("feed");
   /** While a search is typed, its results replace the feed. */
   const [searching, setSearching] = useState(false);
+  const [order, setOrder] = useState<LearnerFeedOrder>(DEFAULT_LEARNER_FEED_ORDER);
+  /**
+   * The learner's previous visit to this feed, read on the first load. Later
+   * loads (another order, more pages) measure "new" from it too, though the
+   * visit itself is recorded as soon as the feed shows.
+   */
+  const visitRef = useRef<{ spaceId: string | null; since: string | null } | null>(null);
 
   const selectedSpaceId = useMemo(() => {
     if (!requestedSpaceId) return null;
@@ -650,15 +745,31 @@ export function LearnerFeed({
           ? requestedSpaceId
           : null;
         if (requestedSpaceId && !validSpaceId) router.replace("/dashboard");
-        return requestJson<unknown>(learnerFeedPath(validSpaceId));
+        const visit =
+          visitRef.current?.spaceId === validSpaceId ? visitRef.current : null;
+        return requestJson<unknown>(
+          learnerFeedPath(validSpaceId, order, {
+            limit: FEED_PAGE_SIZE,
+            since: visit?.since,
+          }),
+        ).then((feed) => ({ feed, spaceId: validSpaceId, firstVisit: !visit }));
       })
-      .then((body) => {
-        if (!active || !body) return;
-        const parsed = feedResponseSchema.safeParse(body);
+      .then((loaded) => {
+        if (!active || !loaded) return;
+        const parsed = feedResponseSchema.safeParse(loaded.feed);
         if (!parsed.success) throw new Error(t("loadFeedError"));
         setPosts(parsed.data.items);
         setBanner(parsed.data.banner);
         setNextCursor(parsed.data.nextCursor);
+        if (loaded.firstVisit) {
+          visitRef.current = { spaceId: loaded.spaceId, since: parsed.data.lastSeenAt };
+          void requestJson("/api/v1/learner/feed/seen", {
+            method: "POST",
+            body: JSON.stringify(loaded.spaceId ? { spaceId: loaded.spaceId } : {}),
+          }).catch(() => {
+            // Only the "new" markers depend on it; the feed still works.
+          });
+        }
       })
       .catch((caught) => {
         if (active) {
@@ -673,7 +784,7 @@ export function LearnerFeed({
     return () => {
       active = false;
     };
-  }, [feedRevision, requestedSpaceId, router, t]);
+  }, [feedRevision, order, requestedSpaceId, router, t]);
 
   useEffect(() => {
     if (!composeOpen && postableSpaces.length > 0) {
@@ -698,7 +809,12 @@ export function LearnerFeed({
     setError(null);
     try {
       const body = await requestJson<unknown>(
-        learnerFeedPath(selectedSpaceId, nextCursor),
+        learnerFeedPath(selectedSpaceId, order, {
+          limit: FEED_PAGE_SIZE,
+          cursor: nextCursor,
+          since:
+            visitRef.current?.spaceId === selectedSpaceId ? visitRef.current.since : null,
+        }),
       );
       const parsed = feedResponseSchema.safeParse(body);
       if (!parsed.success) throw new Error(t("loadMoreError"));
@@ -885,6 +1001,7 @@ export function LearnerFeed({
           ) : null}
           <FeedAnnouncement banner={banner} />
           {requestedSpaceId ? null : <UpcomingEvents audience="community" />}
+          {spaces.length > 0 ? <FeedOrderControls order={order} onChange={setOrder} /> : null}
         </>
       )}
 

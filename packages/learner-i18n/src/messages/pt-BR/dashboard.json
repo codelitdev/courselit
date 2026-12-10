@@ -63,7 +63,17 @@
     "lockedSpaceUpgrade": "Fazer upgrade para {plan}",
     "lockedSpaceNoPlans": "Nenhum plano que inclua este espaço está à venda no momento.",
     "lockedSpaceLoadingPlans": "Carregando planos…",
-    "lockedSpaceUpgradeFailed": "Não foi possível iniciar o upgrade. Tente novamente."
+    "lockedSpaceUpgradeFailed": "Não foi possível iniciar o upgrade. Tente novamente.",
+    "sortLabel": "Ordenar publicações",
+    "sortActivity": "Atividade recente",
+    "sortNewest": "Mais recentes",
+    "sortTop": "Em destaque",
+    "periodLabel": "Publicações em destaque de",
+    "periodWeek": "Esta semana",
+    "periodMonth": "Este mês",
+    "periodAll": "Todo o período",
+    "newPost": "Novo",
+    "newComments": "{count, plural, one {# comentário novo} other {# comentários novos}}"
   },
   "products": {
     "eyebrow": "Produtos",

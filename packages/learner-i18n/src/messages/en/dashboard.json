@@ -63,7 +63,17 @@
     "lockedSpaceUpgrade": "Upgrade to {plan}",
     "lockedSpaceNoPlans": "No plan that includes this space is on sale right now.",
     "lockedSpaceLoadingPlans": "Loading plans…",
-    "lockedSpaceUpgradeFailed": "Couldn't start the upgrade. Try again."
+    "lockedSpaceUpgradeFailed": "Couldn't start the upgrade. Try again.",
+    "sortLabel": "Sort posts",
+    "sortActivity": "Latest activity",
+    "sortNewest": "Newest",
+    "sortTop": "Top",
+    "periodLabel": "Top posts from",
+    "periodWeek": "This week",
+    "periodMonth": "This month",
+    "periodAll": "All time",
+    "newPost": "New",
+    "newComments": "{count, plural, one {# new comment} other {# new comments}}"
   },
   "products": {
     "eyebrow": "Products",

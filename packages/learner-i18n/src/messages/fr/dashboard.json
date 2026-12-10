@@ -63,7 +63,17 @@
     "lockedSpaceUpgrade": "Passer à {plan}",
     "lockedSpaceNoPlans": "Aucune formule incluant cet espace n'est en vente pour le moment.",
     "lockedSpaceLoadingPlans": "Chargement des formules…",
-    "lockedSpaceUpgradeFailed": "Impossible de lancer le changement de formule. Réessayez."
+    "lockedSpaceUpgradeFailed": "Impossible de lancer le changement de formule. Réessayez.",
+    "sortLabel": "Trier les publications",
+    "sortActivity": "Activité récente",
+    "sortNewest": "Plus récentes",
+    "sortTop": "Populaires",
+    "periodLabel": "Publications populaires de",
+    "periodWeek": "Cette semaine",
+    "periodMonth": "Ce mois-ci",
+    "periodAll": "Toujours",
+    "newPost": "Nouveau",
+    "newComments": "{count, plural, one {# nouveau commentaire} other {# nouveaux commentaires}}"
   },
   "products": {
     "eyebrow": "Produits",

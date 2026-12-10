@@ -63,7 +63,17 @@
     "lockedSpaceUpgrade": "Passa a {plan}",
     "lockedSpaceNoPlans": "Al momento non è in vendita nessun piano che includa questo spazio.",
     "lockedSpaceLoadingPlans": "Caricamento dei piani…",
-    "lockedSpaceUpgradeFailed": "Impossibile avviare il cambio di piano. Riprova."
+    "lockedSpaceUpgradeFailed": "Impossibile avviare il cambio di piano. Riprova.",
+    "sortLabel": "Ordina i post",
+    "sortActivity": "Attività recente",
+    "sortNewest": "Più recenti",
+    "sortTop": "Più popolari",
+    "periodLabel": "Post più popolari di",
+    "periodWeek": "Questa settimana",
+    "periodMonth": "Questo mese",
+    "periodAll": "Sempre",
+    "newPost": "Nuovo",
+    "newComments": "{count, plural, one {# nuovo commento} other {# nuovi commenti}}"
   },
   "products": {
     "eyebrow": "Prodotti",
