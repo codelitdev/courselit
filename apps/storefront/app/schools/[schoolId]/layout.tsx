@@ -50,6 +50,7 @@ const CLIENT_NAMESPACES = [
   "certificates",
   "blocks",
   "editor",
+  "events",
 ] as const satisfies readonly LearnerNamespace[];
 
 export async function generateMetadata({
