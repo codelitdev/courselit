@@ -105,6 +105,15 @@ When an upload is refused, the learner sees "This upload can't be added right no
 - They open a post to read its comments and replies, and to write their own. When a moderator has turned comments off, the post shows **Comments are turned off** instead of the comment box: its comments stay readable, but nobody can add new ones.
 - Members can turn notifications for a post on or off.
 
+## Saving posts for later
+
+Members click **Save** on a post in the feed, or on the post's page, to keep it for later. **Saved** turns it back off.
+
+- **Saved** in the sidebar lists the posts a member saved, the most recently saved first, with **Load more posts** at the end. It shows once the member can open a space.
+- The list is private: only the member sees what they saved, and saving a post doesn't notify its author or anyone else.
+- A saved post that the member can no longer open drops out of the list, for example when it was deleted, or when they lost access to its space by leaving, changing plan or losing a course. It comes back if they get access again, as long as the post still exists.
+- Saved posts are part of a member's [data export](/docs/learners/export-learner-data) and are deleted with their account.
+
 ## Editing, moving and deleting your own posts
 
 Open a post you wrote and use its actions menu (three dots):
