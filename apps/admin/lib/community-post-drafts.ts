@@ -4,6 +4,11 @@ import type {
   CommunityPostDraftStatus,
 } from "@courselit/api-contract/community-post-drafts";
 import {
+  COMMUNITY_POLL_MAX_DURATION_DAYS,
+  communityPollOptionLabels,
+  communityPollOptionsProblem,
+} from "@courselit/api-contract/community-polls";
+import {
   isValidTimeZone,
   utcToZonedWallTime,
   zonedWallTimeToUtc,
@@ -20,6 +25,12 @@ export type CommunityPostDraft = {
   mediaIds: string[];
   gifUrls: string[];
   videoUrls: string[];
+  poll: {
+    question?: string;
+    options: string[];
+    multipleChoice?: boolean;
+    durationDays?: number | null;
+  } | null;
   status: CommunityPostDraftStatus;
   scheduledAt: string | null;
   timeZone: string | null;
@@ -31,6 +42,14 @@ export type CommunityPostDraft = {
   updatedAt: string;
 };
 
+/** The poll in the composer; `durationDays` is the field's text, empty for no end. */
+export type DraftPollForm = {
+  question: string;
+  options: string[];
+  multipleChoice: boolean;
+  durationDays: string;
+};
+
 /** The composer: `scheduledAt` is wall-clock ("2026-03-16T09:00") in `timeZone`. */
 export type CommunityPostDraftForm = {
   spaceId: string;
@@ -40,7 +59,47 @@ export type CommunityPostDraftForm = {
   scheduledAt: string;
   timeZone: string;
   repeat: CommunityPostDraftRepeat;
+  /** Null when the post has no poll. */
+  poll: DraftPollForm | null;
 };
+
+export function emptyDraftPoll(): DraftPollForm {
+  return { question: "", options: ["", ""], multipleChoice: false, durationDays: "" };
+}
+
+/** Why the poll can't be saved yet, or null when it can (or there is none). */
+export function draftPollError(poll: DraftPollForm | null): string | null {
+  if (!poll) return null;
+  const problem = communityPollOptionsProblem(poll.options);
+  if (problem === "too_few_options") return "Fill in at least 2 poll options.";
+  if (problem === "too_many_options") return "A poll can have up to 10 options.";
+  if (problem === "option_too_long")
+    return "Keep each poll option under 100 characters.";
+  if (problem === "duplicate_options") return "Each poll option must be different.";
+  if (poll.durationDays.trim()) {
+    const days = Number(poll.durationDays);
+    if (
+      !Number.isInteger(days) ||
+      days < 1 ||
+      days > COMMUNITY_POLL_MAX_DURATION_DAYS
+    ) {
+      return `Voting can last 1 to ${COMMUNITY_POLL_MAX_DURATION_DAYS} days.`;
+    }
+  }
+  return null;
+}
+
+/** The `poll` of a draft's body: null removes it. */
+export function draftPollBody(poll: DraftPollForm | null) {
+  if (!poll) return null;
+  const question = poll.question.trim();
+  return {
+    ...(question ? { question } : {}),
+    options: communityPollOptionLabels(poll.options),
+    multipleChoice: poll.multipleChoice,
+    durationDays: poll.durationDays.trim() ? Number(poll.durationDays) : null,
+  };
+}
 
 /** A new post: a draft, with a schedule ready for tomorrow at 9:00 in the admin's zone. */
 export function emptyDraftForm(
@@ -60,6 +119,7 @@ export function emptyDraftForm(
     scheduledAt: `${tomorrow.slice(0, 10)}T09:00`,
     timeZone,
     repeat: "none",
+    poll: null,
   };
 }
 
@@ -81,12 +141,25 @@ export function draftToForm(
       : empty.scheduledAt,
     timeZone,
     repeat: draft.repeat,
+    poll: draft.poll
+      ? {
+          question: draft.poll.question ?? "",
+          options: draft.poll.options,
+          multipleChoice: draft.poll.multipleChoice === true,
+          durationDays: draft.poll.durationDays ? String(draft.poll.durationDays) : "",
+        }
+      : null,
   };
 }
 
 /** The body for `POST /v1/community-post-drafts` and `PATCH .../:draftId`. */
 export function draftContentBody(form: CommunityPostDraftForm) {
-  return { spaceId: form.spaceId, title: form.title.trim(), content: form.content };
+  return {
+    spaceId: form.spaceId,
+    title: form.title.trim(),
+    content: form.content,
+    poll: draftPollBody(form.poll),
+  };
 }
 
 /** The body for `POST .../:draftId/schedule`, or why the schedule isn't usable. */

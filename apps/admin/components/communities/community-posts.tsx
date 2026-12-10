@@ -1,6 +1,19 @@
 "use client";
 
-import { CalendarClock, FileText, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import {
+  CalendarClock,
+  ChartBar,
+  FileText,
+  Pencil,
+  Plus,
+  Send,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  COMMUNITY_POLL_MAX_DURATION_DAYS,
+  COMMUNITY_POLL_MAX_OPTIONS,
+} from "@courselit/api-contract/community-polls";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CourseLitLoading } from "@/components/loading";
 import { RichTextEditor } from "@/components/products/rich-text-editor";
@@ -26,12 +39,15 @@ import {
 import {
   type CommunityPostDraft,
   type CommunityPostDraftForm,
+  type DraftPollForm,
   draftContentBody,
   draftFailureMessage,
   draftFormIsComplete,
+  draftPollError,
   draftScheduleBody,
   draftToForm,
   emptyDraftForm,
+  emptyDraftPoll,
   formatDraftSchedule,
 } from "@/lib/community-post-drafts";
 import { scheduleTimeZone, timeZoneOptions } from "@/lib/events";
@@ -236,6 +252,7 @@ export function CommunityPosts({
                   <p className="text-xs text-muted-foreground">
                     {draft.spaceName ? `In ${draft.spaceName}` : "No space"}
                     {draft.author ? ` · As ${draft.author.name}` : ""}
+                    {draft.poll ? " · With a poll" : ""}
                     {schedule
                       ? ` · ${schedule}`
                       : ` · Edited ${relativeDay(draft.updatedAt)}`}
@@ -383,6 +400,11 @@ function DraftComposer({
 
   /** Saves the text, then the schedule (or its removal); returns the saved draft. */
   async function save(): Promise<CommunityPostDraft | null> {
+    const pollError = draftPollError(form.poll);
+    if (pollError) {
+      setError(pollError);
+      return null;
+    }
     const schedule = form.when === "schedule" ? draftScheduleBody(form) : null;
     if (schedule && !schedule.ok) {
       setError(schedule.error);
@@ -496,6 +518,8 @@ function DraftComposer({
         </div>
       </CommunityCard>
 
+      <DraftPollCard poll={form.poll} onChange={(poll) => update({ poll })} />
+
       <CommunityCard
         title="When"
         description="Members are notified when it's published, not before."
@@ -576,5 +600,131 @@ function DraftComposer({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** The post's poll: members vote once it is published. */
+function DraftPollCard({
+  poll,
+  onChange,
+}: {
+  poll: DraftPollForm | null;
+  onChange: (poll: DraftPollForm | null) => void;
+}) {
+  if (!poll) {
+    return (
+      <CommunityCard
+        title="Poll"
+        description="Ask members to vote, for example on a time for the next call."
+      >
+        <Button
+          type="button"
+          variant="outline"
+          className="w-fit"
+          onClick={() => onChange(emptyDraftPoll())}
+        >
+          <ChartBar /> Add a poll
+        </Button>
+      </CommunityCard>
+    );
+  }
+  const setOption = (index: number, value: string) =>
+    onChange({
+      ...poll,
+      options: poll.options.map((option, at) => (at === index ? value : option)),
+    });
+  return (
+    <CommunityCard
+      title="Poll"
+      description="Members see the results after they vote. Once anyone voted, the options can't change."
+    >
+      <div className="space-y-2">
+        <Label htmlFor="draft-poll-question">Question (optional)</Label>
+        <Input
+          id="draft-poll-question"
+          value={poll.question}
+          maxLength={300}
+          placeholder="Uses the post's title if left empty"
+          onChange={(change) => onChange({ ...poll, question: change.target.value })}
+        />
+      </div>
+      <div className="space-y-2">
+        <Label>Options</Label>
+        {poll.options.map((option, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: options are edited in place by position.
+          <div key={index} className="flex items-center gap-2">
+            <Input
+              value={option}
+              maxLength={100}
+              aria-label={`Option ${index + 1}`}
+              placeholder={`Option ${index + 1}`}
+              onChange={(change) => setOption(index, change.target.value)}
+            />
+            {poll.options.length > 2 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={`Remove option ${index + 1}`}
+                onClick={() =>
+                  onChange({
+                    ...poll,
+                    options: poll.options.filter((_, at) => at !== index),
+                  })
+                }
+              >
+                <X />
+              </Button>
+            ) : null}
+          </div>
+        ))}
+        {poll.options.length < COMMUNITY_POLL_MAX_OPTIONS ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onChange({ ...poll, options: [...poll.options, ""] })}
+          >
+            <Plus /> Add option
+          </Button>
+        ) : null}
+      </div>
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id="draft-poll-multiple"
+          checked={poll.multipleChoice}
+          onCheckedChange={(checked) =>
+            onChange({ ...poll, multipleChoice: checked === true })
+          }
+        />
+        <Label htmlFor="draft-poll-multiple">Members can pick more than one</Label>
+      </div>
+      <div className="space-y-2 sm:max-w-xs">
+        <Label htmlFor="draft-poll-days">Voting lasts (days, optional)</Label>
+        <Input
+          id="draft-poll-days"
+          type="number"
+          min={1}
+          max={COMMUNITY_POLL_MAX_DURATION_DAYS}
+          value={poll.durationDays}
+          placeholder="Until you end it"
+          onChange={(change) =>
+            onChange({ ...poll, durationDays: change.target.value })
+          }
+        />
+        <p className="text-xs text-muted-foreground">
+          Counted from when the post is published, so a weekly post gets a fresh poll
+          each week.
+        </p>
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        className="w-fit"
+        onClick={() => onChange(null)}
+      >
+        <Trash2 /> Remove poll
+      </Button>
+    </CommunityCard>
   );
 }

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import {
   type CommunityPostDraft,
+  draftContentBody,
   draftErrorMessage,
+  draftPollError,
+  emptyDraftPoll,
   draftFailureMessage,
   draftFormIsComplete,
   draftScheduleBody,
@@ -22,6 +25,7 @@ const draft: CommunityPostDraft = {
   mediaIds: [],
   gifUrls: [],
   videoUrls: [],
+  poll: null,
   status: "scheduled",
   scheduledAt: "2026-03-16T08:00:00.000Z",
   timeZone: "Europe/Berlin",
@@ -43,6 +47,38 @@ describe("community post draft forms", () => {
       scheduledAt: "2026-03-11T09:00",
       timeZone: "Europe/Berlin",
       repeat: "none",
+      poll: null,
+    });
+  });
+
+  it("sends the poll, or null to remove it, and checks it first", () => {
+    const form = {
+      ...emptyDraftForm("spc_1", "UTC", NOW),
+      title: " Hi ",
+      poll: { ...emptyDraftPoll(), options: [" Yes ", "No", ""], durationDays: "3" },
+    };
+    expect(draftContentBody(form)).toEqual({
+      spaceId: "spc_1",
+      title: "Hi",
+      content: "",
+      poll: { options: ["Yes", "No"], multipleChoice: false, durationDays: 3 },
+    });
+    expect(draftContentBody({ ...form, poll: null }).poll).toBeNull();
+    expect(draftPollError(form.poll)).toBeNull();
+    expect(draftPollError(emptyDraftPoll())).toBe("Fill in at least 2 poll options.");
+    expect(draftPollError({ ...form.poll, durationDays: "0" })).toMatch(/1 to 90 days/);
+    expect(draftPollError(null)).toBeNull();
+    expect(
+      draftToForm(
+        { ...draft, poll: { question: "Q?", options: ["A", "B"], durationDays: 2 } },
+        "UTC",
+        NOW,
+      ).poll,
+    ).toEqual({
+      question: "Q?",
+      options: ["A", "B"],
+      multipleChoice: false,
+      durationDays: "2",
     });
   });
 
