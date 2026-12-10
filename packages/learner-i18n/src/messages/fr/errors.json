@@ -37,6 +37,6 @@
     "cannot_moderate_self": "Tu ne peux pas te modérer toi-même.",
     "member_not_banned": "Ce membre n'est ni banni ni suspendu.",
     "member_not_muted": "Ce membre n'est pas rendu muet.",
-    "plan_change_unavailable": "Vous ne pouvez pas changer de formule tant qu'un abonnement est en cours. Résiliez-le dans Achats, puis passez à la formule supérieure."
+    "plan_change_unavailable": "Vous ne pouvez pas changer de formule tant que vous payez par abonnement ou en plusieurs fois. Contactez l'école pour changer de formule."
   }
 }
