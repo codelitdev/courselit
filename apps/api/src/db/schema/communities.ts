@@ -1,4 +1,19 @@
 import type { CommunityProfileField, MediaRef } from "@courselit/api-contract";
+
+/**
+ * A post's poll as saved: option ids are stable, so votes keep pointing at
+ * the right option when the question or end date changes.
+ */
+export type CommunityPostPoll = {
+  /** Empty when the post's title is the question. */
+  question: string;
+  options: Array<{ id: string; label: string }>;
+  multipleChoice: boolean;
+  /** ISO time voting ends; null to stay open until closed. */
+  endsAt: string | null;
+  /** ISO time the author or a moderator closed it early. */
+  closedAt: string | null;
+};
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -91,6 +106,8 @@ export const communityPosts = pgTable(
     gifUrls: jsonb("gif_urls").$type<string[]>().notNull().default([]),
     /** YouTube embed links pasted into the post; never media-library items. */
     videoUrls: jsonb("video_urls").$type<string[]>().notNull().default([]),
+    /** The post's poll, if any; votes are in `community_poll_votes`. */
+    poll: jsonb("poll").$type<CommunityPostPoll | null>(),
     pinned: boolean("pinned").notNull().default(false),
     /** Set by a moderator to stop new comments and replies; the post stays visible. */
     commentsLocked: boolean("comments_locked").notNull().default(false),
@@ -238,6 +255,40 @@ export const communityPostSubscribers = pgTable(
   (table) => ({
     accountSubscriber: uniqueIndex("community_subscribers_account_uidx").on(
       table.postId,
+      table.schoolAccountId,
+    ),
+  }),
+);
+
+/**
+ * A member's vote in a post's poll: one row per option they picked, so a
+ * multiple-choice vote has several. Changing a vote replaces the rows.
+ */
+export const communityPollVotes = pgTable(
+  "community_poll_votes",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => communityPosts.id, { onDelete: "cascade" }),
+    /** The option's id in the post's `poll.options`. */
+    optionId: text("option_id").notNull(),
+    schoolAccountId: uuid("school_account_id")
+      .notNull()
+      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    accountOption: uniqueIndex("community_poll_votes_account_uidx").on(
+      table.postId,
+      table.schoolAccountId,
+      table.optionId,
+    ),
+    account: index("community_poll_votes_account_idx").on(
+      table.schoolId,
       table.schoolAccountId,
     ),
   }),

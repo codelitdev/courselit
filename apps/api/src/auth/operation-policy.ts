@@ -541,6 +541,7 @@ export const OPERATION_POLICIES = {
   updateLearnerCommunityComment: learnerOp(),
   deleteLearnerCommunityComment: learnerOp(),
   toggleLearnerCommunityReaction: learnerOp(),
+  voteLearnerCommunityPoll: learnerOp(),
   toggleLearnerCommunityPostSubscription: learnerOp(),
   createLearnerCommunityReport: learnerOp(),
   listLearnerCommunityMedia: learnerOp(),

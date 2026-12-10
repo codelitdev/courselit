@@ -11,6 +11,7 @@ import {
 import {
   type CommunityFeedSort,
   type CommunityFeedTopPeriod,
+  type CommunityPollInput,
   communityFeedTopSince,
   DEFAULT_COMMUNITY_FEED_SORT,
   DEFAULT_COMMUNITY_FEED_TOP_PERIOD,
@@ -45,6 +46,7 @@ import {
   mapLearnerSpaceFeedPosts,
 } from "./communities.js";
 import { notifyCommunityMentions } from "./community-mentions.js";
+import { newCommunityPoll } from "./community-polls.js";
 import { communityRestrictionForAccount } from "./community-moderation.js";
 import * as schema from "./db/schema/index.js";
 import { upsertLearnerMembership } from "./learner-memberships.js";
@@ -999,6 +1001,7 @@ export type SpacePostInput = {
   mediaIds?: readonly string[];
   gifUrls?: readonly string[];
   videoUrls?: readonly string[];
+  poll?: CommunityPollInput;
 };
 
 export type SpacePostAuthor = {
@@ -1030,6 +1033,8 @@ export async function persistSpacePost(
 ): Promise<Result<PersistedSpacePost>> {
   const title = input.title.trim();
   if (!title) return validation("invalid_title");
+  const poll = input.poll ? newCommunityPoll(input.poll, clock) : null;
+  if (poll && !poll.ok) return poll;
   const community = await schoolCommunity(db, author.schoolId);
   if (!community) return notFound();
   const now = clock.now();
@@ -1044,6 +1049,7 @@ export async function persistSpacePost(
     content: input.content,
     gifUrls: communityGifUrls(input.gifUrls ?? []),
     videoUrls: communityVideoUrls(input.videoUrls ?? []),
+    poll: poll?.ok ? poll.value : null,
     pinned: false,
     commentsLocked: false,
     lastActivityAt: now,
@@ -1217,6 +1223,7 @@ export async function createSpacePost(
     { kind: "admin", context },
     { schoolId: author.schoolId, publicId: author.schoolPublicId },
     created.value.id,
+    clock.now(),
   );
 }
 
@@ -1355,7 +1362,7 @@ export async function listLearnerSpaceFeed(
     )
     .limit(options.limit + 1);
   const page = rows.slice(0, options.limit);
-  const mapped = await mapLearnerSpaceFeedPosts(db, viewer, page);
+  const mapped = await mapLearnerSpaceFeedPosts(db, viewer, page, clock.now());
   const newComments = await newCommentCounts(
     db,
     viewer.schoolId,
@@ -1433,6 +1440,7 @@ export async function searchLearnerFeed(
     cursor?: string;
     limit: number;
   },
+  now: Date = new Date(),
 ): Promise<
   Result<{
     items: Array<LearnerSpaceFeedPostDto & { match: CommunitySearchMatchDto }>;
@@ -1496,7 +1504,7 @@ export async function searchLearnerFeed(
     new Map(rows.map((row) => [row.post.id, row.post])),
     options.q,
   );
-  const items = await mapLearnerSpaceFeedPosts(db, viewer, ordered);
+  const items = await mapLearnerSpaceFeedPosts(db, viewer, ordered, now);
   const internalId = new Map(ordered.map((row) => [row.post.publicId, row.post.id]));
   return {
     ok: true,
@@ -1516,6 +1524,7 @@ export async function getLearnerSpacePost(
   viewer: CommunityLearnerViewer,
   spacePublicId: string,
   postPublicId: string,
+  now: Date = new Date(),
 ): Promise<Result<LearnerSpaceFeedPostDto>> {
   const space = await loadSpace(db, viewer.schoolId, spacePublicId);
   if (!space) return notFound();
@@ -1535,7 +1544,7 @@ export async function getLearnerSpacePost(
     .limit(1);
   const post = rows[0]?.post;
   if (!post) return notFound();
-  const [item] = await mapLearnerSpaceFeedPosts(db, viewer, [{ post, space }]);
+  const [item] = await mapLearnerSpaceFeedPosts(db, viewer, [{ post, space }], now);
   if (!item) return notFound();
   const canModerate = await moderatesSpace(db, viewer.schoolId, viewer.learnerId, space.id, viewer.authenticationMethod);
   return { ok: true, value: { ...item, canModerate } };

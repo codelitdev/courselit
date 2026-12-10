@@ -194,10 +194,15 @@ async function eraseCommunityContent(
           content: ERASED_POST_BODY,
           gifUrls: [],
           videoUrls: [],
+          // The poll's question and options are the learner's words too.
+          poll: null,
           editedAt: null,
           updatedAt: now,
         })
         .where(eq(schema.communityPosts.id, post.id));
+      await tx
+        .delete(schema.communityPollVotes)
+        .where(eq(schema.communityPollVotes.postId, post.id));
       clearedEntityIds.push(post.id);
     } else {
       // Nobody else took part: the post goes, with anything still beneath it.

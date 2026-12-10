@@ -108,6 +108,7 @@ import {
   updateCommunityPaymentPlanBodySchema,
   updateCommunityPostBodySchema,
   updateLearnerCommunityPostBodySchema,
+  voteCommunityPollBodySchema,
   updateCommunityReportBodySchema,
   updateContactBodySchema,
   updateContactMarketingBodySchema,
@@ -225,6 +226,7 @@ import {
   listProductDiscussionReports,
   listReports,
   togglePostSubscription,
+  voteInCommunityPoll,
   toggleReaction,
   updateComment,
   updateCommunity,
@@ -2114,6 +2116,7 @@ export async function dispatch(
           deps.db,
           learnerCommunityViewer,
           parsed.data,
+          deps.clock.now(),
         );
         return result.ok
           ? { status: 200, body: result.value }
@@ -2173,6 +2176,7 @@ export async function dispatch(
           learnerCommunityViewer,
           decodeURIComponent(learnerSpacePostDetailMatch[1]!),
           decodeURIComponent(learnerSpacePostDetailMatch[2]!),
+          deps.clock.now(),
         );
         return result.ok
           ? { status: 200, body: result.value }
@@ -2534,6 +2538,7 @@ export async function dispatch(
           learnerCommunityViewer,
           learnerCommunitySchool,
           decodeURIComponent(learnerCommunityPostMatch[1]!),
+          deps.clock.now(),
         );
         return result.ok
           ? { status: 200, body: result.value }
@@ -2645,6 +2650,24 @@ export async function dispatch(
           learnerCommunitySchool,
           decodeURIComponent(learnerCommunityReactionMatch[1]!),
           parsed.data,
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      const learnerPollVoteMatch =
+        /^\/v1\/learner\/community-posts\/([^/]+)\/poll\/vote$/.exec(path);
+      if (request.method === "PUT" && learnerPollVoteMatch) {
+        const parsed = voteCommunityPollBodySchema.safeParse(request.body ?? {});
+        if (!parsed.success)
+          return errorResponse(createPlatformError("validation_failed"));
+        const result = await voteInCommunityPoll(
+          deps.db,
+          learnerCommunityViewer,
+          learnerCommunitySchool,
+          decodeURIComponent(learnerPollVoteMatch[1]!),
+          parsed.data.optionIds,
           deps.clock,
         );
         return result.ok
@@ -4764,6 +4787,7 @@ export async function dispatch(
         communitySchool,
         decodeURIComponent(communityPostsMatch[1]!),
         parsed.data,
+        deps.clock.now(),
       );
       return result.ok
         ? { status: 200, body: result.value }

@@ -422,6 +422,35 @@ beforeAll(async () => {
     postId: theirPost.id,
     schoolAccountId: learner.accountId,
   });
+  // The owner's poll: the learner's pick is theirs to export, the other's is not.
+  await runtime.db
+    .update(schema.communityPosts)
+    .set({
+      poll: {
+        question: "Which day?",
+        options: [
+          { id: "opt_mon", label: "Monday" },
+          { id: "opt_tue", label: "Tuesday" },
+        ],
+        multipleChoice: false,
+        endsAt: null,
+        closedAt: null,
+      },
+    })
+    .where(eq(schema.communityPosts.id, theirPost.id));
+  for (const [accountId, optionId] of [
+    [learner.accountId, "opt_mon"],
+    [other.accountId, "opt_tue"],
+  ] as const) {
+    await runtime.db.insert(schema.communityPollVotes).values({
+      id: uuidv7(clock),
+      schoolId: world.schoolA.id,
+      postId: theirPost.id,
+      optionId,
+      schoolAccountId: accountId,
+      createdAt: now,
+    });
+  }
 
   // An upload, a notification with someone else's name in it, preferences.
   await runtime.db.insert(schema.media).values({
@@ -585,6 +614,9 @@ describe.serial("exporting one learner's data", () => {
       expect.objectContaining({ reason: "Reported for a test", targetType: "comment" }),
     ]);
     expect(s.communityPostSubscriptions).toHaveLength(1);
+    expect(s.communityPollVotes).toEqual([
+      expect.objectContaining({ option: "Monday" }),
+    ]);
     expect(s.uploads).toEqual([
       expect.objectContaining({
         fileName: "my-homework.pdf",

@@ -59,6 +59,8 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   community_posts: { section: "communityPosts" },
   community_comments: { section: "communityComments" },
   community_reactions: { section: "communityReactions" },
+  // Which options the learner picked in polls; their own polls are on their posts.
+  community_poll_votes: { section: "communityPollVotes" },
   community_reports: { section: "communityReports" },
   community_post_subscribers: { section: "communityPostSubscriptions" },
   community_mentions: { section: "communityMentions" },

@@ -698,6 +698,37 @@ describe.serial("community content of an erased learner", () => {
     await reaction("post", lonely.id, owner, "like");
     await reaction("post", discussed.id, owner, "like");
     await reaction("post", ownersPost.id, me, "like");
+    // The learner's poll on their discussed post, and their vote in the owner's poll.
+    const poll = (label: string) => ({
+      question: `${label}?`,
+      options: [
+        { id: "opt_a", label: `${label} A` },
+        { id: "opt_b", label: `${label} B` },
+      ],
+      multipleChoice: false,
+      endsAt: null,
+      closedAt: null,
+    });
+    await runtime.db
+      .update(schema.communityPosts)
+      .set({ poll: poll("Learner poll") })
+      .where(eq(schema.communityPosts.id, discussed.id));
+    await runtime.db
+      .update(schema.communityPosts)
+      .set({ poll: poll("Owner poll") })
+      .where(eq(schema.communityPosts.id, ownersPost.id));
+    const pollVote = (postId: string, accountId: string, optionId: string) =>
+      runtime.db.insert(schema.communityPollVotes).values({
+        id: uuidv7(clock),
+        schoolId: world.schoolA.id,
+        postId,
+        optionId,
+        schoolAccountId: accountId,
+        createdAt: clock.now(),
+      });
+    await pollVote(discussed.id, owner, "opt_a");
+    await pollVote(ownersPost.id, me, "opt_b");
+    await pollVote(ownersPost.id, owner, "opt_a");
     await runtime.db.insert(schema.communityReports).values({
       id: uuidv7(clock),
       publicId: createPublicId("rep", clock),
@@ -731,8 +762,15 @@ describe.serial("community content of an erased learner", () => {
       content: ERASED_POST_BODY,
       gifUrls: [],
       videoUrls: [],
+      poll: null,
       schoolAccountId: null,
     });
+    // The learner's vote goes, and so do the votes in their own erased poll.
+    const votes = await runtime.db.select().from(schema.communityPollVotes);
+    expect(votes.map((row) => [row.postId, row.schoolAccountId])).toEqual([
+      [ownersPost.id, owner],
+    ]);
+    expect((await post(ownersPost.id))?.poll?.question).toBe("Owner poll?");
     expect(await comment(ownersReply.id)).toMatchObject({ content: "Here is the answer" });
     // The learner's follow-up had no replies, so it is gone.
     expect(await comment(myFollowUp.id)).toBeUndefined();

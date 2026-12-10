@@ -1,3 +1,4 @@
+import type { CommunityPostDraftPoll } from "@courselit/api-contract";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -41,6 +42,8 @@ export const communityPostDrafts = pgTable(
     mediaIds: jsonb("media_ids").$type<string[]>().notNull().default([]),
     gifUrls: jsonb("gif_urls").$type<string[]>().notNull().default([]),
     videoUrls: jsonb("video_urls").$type<string[]>().notNull().default([]),
+    /** The poll to publish with it; it closes `durationDays` after publishing. */
+    poll: jsonb("poll").$type<CommunityPostDraftPoll | null>(),
     status: text("status").$type<"draft" | "scheduled">().notNull().default("draft"),
     /** UTC; set while scheduled. */
     scheduledAt: timestamp("scheduled_at", { withTimezone: true }),

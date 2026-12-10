@@ -783,6 +783,16 @@ async function communitySections(c: Collector) {
     spaceName: p.spaceId ? (postSpaces.get(p.spaceId)?.name ?? null) : null,
     gifUrls: p.gifUrls,
     videoUrls: p.videoUrls,
+    // The learner's own poll, without anyone's votes.
+    poll: p.poll
+      ? {
+          question: p.poll.question,
+          options: p.poll.options.map((option) => option.label),
+          multipleChoice: p.poll.multipleChoice,
+          endsAt: p.poll.endsAt,
+          closedAt: p.poll.closedAt,
+        }
+      : null,
     createdAt: iso(p.createdAt),
     editedAt: iso(p.editedAt),
     deletedAt: iso(p.deletedAt),
@@ -874,6 +884,35 @@ async function communitySections(c: Collector) {
     status: r.status,
     reportedAt: iso(r.createdAt),
   }));
+
+  // The options the learner picked in polls, by their words, never anyone else's picks.
+  const pollVotes = await db
+    .select({
+      postId: schema.communityPosts.publicId,
+      poll: schema.communityPosts.poll,
+      optionId: schema.communityPollVotes.optionId,
+      votedAt: schema.communityPollVotes.createdAt,
+    })
+    .from(schema.communityPollVotes)
+    .innerJoin(
+      schema.communityPosts,
+      eq(schema.communityPosts.id, schema.communityPollVotes.postId),
+    )
+    .where(
+      and(
+        eq(schema.communityPollVotes.schoolId, schoolId),
+        eq(schema.communityPollVotes.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const communityPollVotes: Row[] = capped(c, "communityPollVotes", pollVotes).map(
+    (v) => ({
+      postId: v.postId,
+      option:
+        v.poll?.options.find((option) => option.id === v.optionId)?.label ?? null,
+      votedAt: iso(v.votedAt),
+    }),
+  );
 
   const subscriptions = await db
     .select({ postId: schema.communityPosts.publicId })
@@ -1074,6 +1113,7 @@ async function communitySections(c: Collector) {
     communityPosts,
     communityComments,
     communityReactions,
+    communityPollVotes,
     communityReports,
     communityPostSubscriptions,
     communityMentions,
@@ -1644,6 +1684,7 @@ export async function collectLearnerData(
     communityPosts: community.communityPosts,
     communityComments: community.communityComments,
     communityReactions: community.communityReactions,
+    communityPollVotes: community.communityPollVotes,
     communityReports: community.communityReports,
     communityPostSubscriptions: community.communityPostSubscriptions,
     communityMentions: community.communityMentions,

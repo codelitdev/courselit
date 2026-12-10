@@ -16,6 +16,7 @@ import {
   type BulkUpdateCommunityMembersBody,
   type BulkUpdateCommunityMembersResult,
   type CommunityMembersExport,
+  type CommunityPollInput,
   isAllowedGifUrl,
   type MediaRef,
   youtubeEmbedUrl,
@@ -82,6 +83,15 @@ import {
 import { notifyCommunityMemberLeft } from "./community-leave-notifications.js";
 import { notifyCommunityContentReported } from "./community-report-notifications.js";
 import { attachMentions, notifyCommunityMentions } from "./community-mentions.js";
+import {
+  type CommunityPollDto,
+  communityPollHasVotes,
+  communityPollTallies,
+  communityPollView,
+  communityPollVoteProblem,
+  editedCommunityPoll,
+  saveCommunityPollVote,
+} from "./community-polls.js";
 import type { MentionedMember } from "@courselit/api-contract/community-mentions";
 import { ensureLearnerAccountByEmail } from "./learners.js";
 import { queueCommunityInviteEmail } from "./school-emails.js";
@@ -245,6 +255,8 @@ export type CommunityPostDto = {
   media: CommunityMediaDto[];
   gifUrls: string[];
   videoUrls: string[];
+  /** The post's poll as the viewer sees it (see `attachPolls`). */
+  poll: CommunityPollDto | null;
   /** Members @mentioned in the content, as the viewer sees them. */
   mentions: MentionedMember[];
   reactions: CommunityReactionDto[];
@@ -884,6 +896,7 @@ function postToDto(
     media,
     gifUrls: communityGifUrls(row.gifUrls),
     videoUrls: communityVideoUrls(row.videoUrls),
+    poll: null,
     mentions: [],
     reactions,
     commentsCount,
@@ -1600,6 +1613,56 @@ async function communityPostSubscriptionSet(
   return new Set(rows.map((row) => row.postId));
 }
 
+/**
+ * Fills in the posts' polls as the viewer sees them: totals once they voted
+ * or the poll closed, and always for the post's author, the space's
+ * moderators and the school's team. `rows` are the posts' rows.
+ */
+async function attachPolls<T extends { id: string; poll: CommunityPollDto | null }>(
+  db: AppDb,
+  schoolId: string,
+  viewer: CommunityViewer,
+  items: T[],
+  rows: ReadonlyArray<typeof schema.communityPosts.$inferSelect>,
+  now: Date,
+): Promise<T[]> {
+  const withPoll = rows.filter((row) => row.poll);
+  if (withPoll.length === 0) return items;
+  const tallies = await communityPollTallies(
+    db,
+    schoolId,
+    withPoll.map((row) => row.id),
+    viewer.kind === "learner" ? viewer.learnerId : null,
+  );
+  const moderation = new Map<string, Promise<boolean>>();
+  const moderates = (row: typeof schema.communityPosts.$inferSelect) => {
+    if (viewer.kind === "admin") return Promise.resolve(true);
+    const key = `${row.communityId}:${row.spaceId ?? ""}`;
+    let known = moderation.get(key);
+    if (!known) {
+      known = canModerateCommunity(db, schoolId, row.communityId, viewer, row.spaceId);
+      moderation.set(key, known);
+    }
+    return known;
+  };
+  const byPublicId = new Map(withPoll.map((row) => [row.publicId, row]));
+  for (const item of items) {
+    const row = byPublicId.get(item.id);
+    if (!row?.poll) continue;
+    item.poll = communityPollView(
+      row.poll,
+      tallies.get(row.id),
+      {
+        isLearner: viewer.kind === "learner",
+        isAuthor: viewer.kind === "learner" && row.schoolAccountId === viewer.learnerId,
+        isModerator: await moderates(row),
+      },
+      now,
+    );
+  }
+  return items;
+}
+
 export async function listCommunities(
   db: AppDb,
   context: AdminContext,
@@ -1925,6 +1988,7 @@ export async function listLearnerFeed(
     };
   });
   await attachMentions(db, viewer.schoolId, viewer, items);
+  await attachPolls(db, viewer.schoolId, viewer, items, postRows, new Date());
 
   return {
     ok: true,
@@ -4139,6 +4203,7 @@ export async function mapLearnerSpaceFeedPosts(
     post: typeof schema.communityPosts.$inferSelect;
     space: typeof schema.spaces.$inferSelect;
   }>,
+  now: Date = new Date(),
 ): Promise<LearnerSpaceFeedPostDto[]> {
   if (rows.length === 0) return [];
 
@@ -4234,6 +4299,7 @@ export async function mapLearnerSpaceFeedPosts(
       },
     ];
   });
+  await attachPolls(db, viewer.schoolId, viewer, items, postRows, now);
   return attachMentions(db, viewer.schoolId, viewer, items);
 }
 
@@ -4260,6 +4326,7 @@ export async function listPosts(
     authorId?: string;
     sort?: CommunitySearchSort;
   },
+  now: Date = new Date(),
 ): Promise<
   Result<{
     items: Array<CommunityPostDto & { match?: CommunitySearchMatchDto }>;
@@ -4330,7 +4397,14 @@ export async function listPosts(
       return row ? [row] : [];
     });
     const matches = await communitySearchMatches(db, viewer, pageHits, postById, search);
-    const items = await communityPostDtos(db, viewer, school.schoolId, community, page);
+    const items = await communityPostDtos(
+      db,
+      viewer,
+      school.schoolId,
+      community,
+      page,
+      now,
+    );
     return {
       ok: true,
       value: {
@@ -4390,7 +4464,7 @@ export async function listPosts(
   return {
     ok: true,
     value: {
-      items: await communityPostDtos(db, viewer, school.schoolId, community, page),
+      items: await communityPostDtos(db, viewer, school.schoolId, community, page, now),
       nextCursor:
         rows.length > options.limit && page.at(-1)
           ? encodeCommunityPostCursor(page.at(-1)!)
@@ -4406,6 +4480,7 @@ async function communityPostDtos(
   schoolId: string,
   community: { id: string; publicId: string },
   page: (typeof schema.communityPosts.$inferSelect)[],
+  now: Date = new Date(),
 ): Promise<CommunityPostDto[]> {
   const ids = await resolveLearnerMapForPosts(db, page);
   const actors = await communityActorMap(
@@ -4438,7 +4513,7 @@ async function communityPostDtos(
     viewer,
   );
   const spaceIds = await spacePublicIdMap(db, page);
-  return attachMentions(
+  const items = await attachMentions(
     db,
     schoolId,
     viewer,
@@ -4456,6 +4531,7 @@ async function communityPostDtos(
       ),
     ),
   );
+  return attachPolls(db, schoolId, viewer, items, page, now);
 }
 
 export async function getPost(
@@ -4463,6 +4539,7 @@ export async function getPost(
   viewer: CommunityViewer,
   school: { schoolId: string; publicId: string },
   postPublicId: string,
+  now: Date = new Date(),
 ): Promise<Result<CommunityPostDto>> {
   const row = await loadPost(db, school.schoolId, postPublicId);
   if (!row || row.deletedAt) return notFound();
@@ -4471,7 +4548,7 @@ export async function getPost(
   ) {
     return forbidden();
   }
-  return { ok: true, value: await postDto(db, viewer, school, row) };
+  return { ok: true, value: await postDto(db, viewer, school, row, now) };
 }
 
 /**
@@ -4484,10 +4561,11 @@ export async function getWrittenPost(
   viewer: CommunityViewer,
   school: { schoolId: string; publicId: string },
   postPublicId: string,
+  now: Date = new Date(),
 ): Promise<Result<CommunityPostDto>> {
   const row = await loadPost(db, school.schoolId, postPublicId);
   if (!row || row.deletedAt) return notFound();
-  return { ok: true, value: await postDto(db, viewer, school, row) };
+  return { ok: true, value: await postDto(db, viewer, school, row, now) };
 }
 
 async function postDto(
@@ -4495,6 +4573,7 @@ async function postDto(
   viewer: CommunityViewer,
   school: { schoolId: string; publicId: string },
   row: typeof schema.communityPosts.$inferSelect,
+  now: Date,
 ): Promise<CommunityPostDto> {
   const [learnerIds, media, reactions, commentsCount, subscriptions, actors] =
     await Promise.all([
@@ -4528,6 +4607,7 @@ async function postDto(
       await spacePublicIdMap(db, [row]),
     ),
   ]);
+  await attachPolls(db, school.schoolId, viewer, [post!], [row], now);
   return post!;
 }
 
@@ -4553,6 +4633,10 @@ export async function updatePost(
     mediaIds?: readonly string[];
     gifUrls?: readonly string[];
     videoUrls?: readonly string[];
+    /** Replaces the poll; null removes it (see `editedCommunityPoll`). */
+    poll?: CommunityPollInput | null;
+    /** Ends the poll's voting now; the author or a moderator. */
+    closePoll?: boolean;
     /** A space's public id: a learner moving their own post there. */
     spaceId?: string;
   },
@@ -4579,12 +4663,15 @@ export async function updatePost(
     input.content !== undefined ||
     input.mediaIds !== undefined ||
     input.gifUrls !== undefined ||
-    input.videoUrls !== undefined;
+    input.videoUrls !== undefined ||
+    input.poll !== undefined;
   const changesPin = input.pinned !== undefined && input.pinned !== existing.pinned;
   const changesLock =
     input.commentsLocked !== undefined &&
     input.commentsLocked !== existing.commentsLocked;
   const moderates = changesPin || changesLock;
+  // The author or a moderator may end a poll early.
+  const closesPoll = input.closePoll === true;
   const move =
     input.spaceId === undefined
       ? null
@@ -4592,13 +4679,11 @@ export async function updatePost(
   if (move && !move.ok) return move;
   const targetSpaceId = move?.ok ? move.value : existing.spaceId;
   const changesSpace = targetSpaceId !== existing.spaceId;
-  if (
-    (changesContent || changesSpace || !moderates) &&
-    !(await authorCanChange(viewer, existing.schoolAccountId))
-  )
+  const isAuthor = await authorCanChange(viewer, existing.schoolAccountId);
+  if ((changesContent || changesSpace || (!moderates && !closesPoll)) && !isAuthor)
     return forbidden();
   if (
-    moderates &&
+    (moderates || (closesPoll && !isAuthor)) &&
     !(await canModerateCommunity(
       db,
       school.schoolId,
@@ -4608,6 +4693,19 @@ export async function updatePost(
     ))
   )
     return forbidden();
+  const pollEdit =
+    input.poll !== undefined || closesPoll
+      ? editedCommunityPoll(
+          existing.poll,
+          { input: input.poll, close: closesPoll },
+          input.poll !== undefined && existing.poll
+            ? await communityPollHasVotes(db, existing.id)
+            : false,
+          clock,
+        )
+      : null;
+  if (pollEdit && !pollEdit.ok) return pollEdit;
+  const pollChanged = input.poll !== undefined && pollEdit?.ok === true && pollEdit.value.changed;
   const now = clock.now();
   const next = {
     title: input.title?.trim() ?? existing.title,
@@ -4622,6 +4720,7 @@ export async function updatePost(
       input.videoUrls === undefined
         ? communityVideoUrls(existing.videoUrls)
         : communityVideoUrls(input.videoUrls),
+    poll: pollEdit?.ok ? pollEdit.value.poll : existing.poll,
     spaceId: targetSpaceId,
     // Pinning or turning comments off isn't an edit, so the post keeps its date. Moving it isn't an
     // edit of what it says either, so it gets no "Edited" note for that alone.
@@ -4658,7 +4757,7 @@ export async function updatePost(
     next,
     { before: mediaBefore, after: input.mediaIds },
   );
-  const saved = { ...next, editedAt: edited ? now : existing.editedAt };
+  const saved = { ...next, editedAt: edited || pollChanged ? now : existing.editedAt };
   const richTextMediaIds =
     input.content !== undefined
       ? await mediaIdsForRichTextContent(db, school.schoolId, input.content)
@@ -4742,7 +4841,64 @@ export async function updatePost(
       await spacePublicIdMap(db, [{ spaceId: saved.spaceId }]),
     ),
   ]);
+  await attachPolls(db, school.schoolId, viewer, [post!], [{ ...existing, ...saved }], now);
   return { ok: true, value: post! };
+}
+
+/**
+ * A member votes in a post's poll, changes their vote, or takes it back (no
+ * options), while the poll is open. Anyone who may react to the post may vote.
+ */
+export async function voteInCommunityPoll(
+  db: AppDb,
+  viewer: CommunityViewer,
+  school: { schoolId: string; publicId: string },
+  postPublicId: string,
+  optionIds: readonly string[],
+  clock: Clock,
+): Promise<Result<{ poll: CommunityPollDto }>> {
+  if (viewer.kind === "admin") return forbidden();
+  const post = await loadPost(db, school.schoolId, postPublicId);
+  if (!post || post.deletedAt || !post.poll) return notFound();
+  if (
+    !(await canReadCommunity(db, school.schoolId, post.communityId, viewer, post.spaceId))
+  )
+    return notFound();
+  if (
+    !(await canWriteCommunity(db, school.schoolId, post.communityId, viewer, post.spaceId))
+  )
+    return forbidden();
+  if (await mutedIn(db, school.schoolId, viewer, post.spaceId, clock.now())) return muted();
+  const problem = communityPollVoteProblem(post.poll, optionIds, clock.now());
+  if (problem === "poll_closed")
+    return {
+      ok: false,
+      error: createPlatformError("conflict", { safeDetails: { reason: problem } }),
+    };
+  if (problem)
+    return {
+      ok: false,
+      error: createPlatformError("validation_failed", { safeDetails: { reason: problem } }),
+    };
+  await saveCommunityPollVote(
+    db,
+    {
+      schoolId: school.schoolId,
+      postId: post.id,
+      schoolAccountId: viewer.learnerId,
+      optionIds,
+    },
+    clock,
+  );
+  const [item] = await attachPolls(
+    db,
+    school.schoolId,
+    viewer,
+    [{ id: post.publicId, poll: null as CommunityPollDto | null }],
+    [post],
+    clock.now(),
+  );
+  return { ok: true, value: { poll: item!.poll! } };
 }
 
 /**

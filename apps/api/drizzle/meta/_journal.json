@@ -148,6 +148,13 @@
       "when": 1796885183146,
       "tag": "0020_community_analytics",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796885192308,
+      "tag": "0021_community_polls",
+      "breakpoints": true
     }
   ]
 }

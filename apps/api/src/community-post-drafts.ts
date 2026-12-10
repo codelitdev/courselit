@@ -9,6 +9,7 @@ import {
 } from "@codelitdev/platform";
 import {
   type CommunityPostDraftFailure,
+  type CommunityPostDraftPoll,
   type CommunityPostDraftRepeat,
   type CommunityPostDraftStatus,
   nextWeeklyOccurrence,
@@ -22,6 +23,7 @@ import {
   communityVideoUrls,
   getWrittenPost,
 } from "./communities.js";
+import { communityPollInputFromDraft } from "./community-polls.js";
 import * as schema from "./db/schema/index.js";
 import type { CourseLitPermission } from "./permissions.js";
 import { spaceOwnership } from "./space-access.js";
@@ -49,6 +51,7 @@ export type CommunityPostDraftDto = {
   mediaIds: string[];
   gifUrls: string[];
   videoUrls: string[];
+  poll: CommunityPostDraftPoll | null;
   status: CommunityPostDraftStatus;
   scheduledAt: string | null;
   timeZone: string | null;
@@ -67,6 +70,8 @@ export type CommunityPostDraftInput = {
   mediaIds?: readonly string[];
   gifUrls?: readonly string[];
   videoUrls?: readonly string[];
+  /** Null removes the poll. */
+  poll?: CommunityPostDraftPoll | null;
 };
 
 export type CommunityPostDraftAuthor = {
@@ -162,6 +167,7 @@ async function draftDtos(
       mediaIds: row.mediaIds,
       gifUrls: row.gifUrls,
       videoUrls: row.videoUrls,
+      poll: row.poll ?? null,
       status: row.status,
       scheduledAt: row.scheduledAt ? serializeDate(row.scheduledAt) : null,
       timeZone: row.timeZone,
@@ -292,6 +298,7 @@ export async function createCommunityPostDraft(
     mediaIds: [...new Set(input.mediaIds ?? [])],
     gifUrls: communityGifUrls(input.gifUrls ?? []),
     videoUrls: communityVideoUrls(input.videoUrls ?? []),
+    poll: input.poll ?? null,
     status: "draft",
     scheduledAt: null,
     timeZone: null,
@@ -339,6 +346,7 @@ export async function updateCommunityPostDraft(
   if (input.gifUrls !== undefined) changes.gifUrls = communityGifUrls(input.gifUrls);
   if (input.videoUrls !== undefined)
     changes.videoUrls = communityVideoUrls(input.videoUrls);
+  if (input.poll !== undefined) changes.poll = input.poll;
   const next = { ...row.value, ...changes };
   // A scheduled post must stay publishable.
   if (next.status === "scheduled" && !draftIsComplete(next))
@@ -488,6 +496,7 @@ async function publishDraftRow(
       mediaIds: row.mediaIds,
       gifUrls: row.gifUrls,
       videoUrls: row.videoUrls,
+      poll: row.poll ? communityPollInputFromDraft(row.poll, clock.now()) : undefined,
     },
     clock,
   );
@@ -573,6 +582,7 @@ export async function publishCommunityPostDraft(
     { kind: "admin", context },
     { schoolId: author.schoolId, publicId: author.schoolPublicId },
     outcome.post.publicId,
+    clock.now(),
   );
 }
 
