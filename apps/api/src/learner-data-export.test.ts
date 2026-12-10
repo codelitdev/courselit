@@ -451,6 +451,13 @@ beforeAll(async () => {
       createdAt: now,
     });
   }
+  await runtime.db.insert(schema.communitySavedPosts).values({
+    id: uuidv7(clock),
+    schoolId: world.schoolA.id,
+    schoolAccountId: learner.accountId,
+    postId: theirPost.id,
+    savedAt: now,
+  });
 
   // An upload, a notification with someone else's name in it, preferences.
   await runtime.db.insert(schema.media).values({
@@ -616,6 +623,9 @@ describe.serial("exporting one learner's data", () => {
     expect(s.communityPostSubscriptions).toHaveLength(1);
     expect(s.communityPollVotes).toEqual([
       expect.objectContaining({ option: "Monday" }),
+    ]);
+    expect(s.savedPosts).toEqual([
+      expect.objectContaining({ postId: expect.any(String), savedAt: expect.any(String) }),
     ]);
     expect(s.uploads).toEqual([
       expect.objectContaining({

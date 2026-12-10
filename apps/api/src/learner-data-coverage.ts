@@ -63,6 +63,7 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   community_poll_votes: { section: "communityPollVotes" },
   community_reports: { section: "communityReports" },
   community_post_subscribers: { section: "communityPostSubscriptions" },
+  community_saved_posts: { section: "savedPosts" },
   community_mentions: { section: "communityMentions" },
   space_followers: { section: "spaceFollows" },
   space_feed_visits: { section: "feedVisits" },

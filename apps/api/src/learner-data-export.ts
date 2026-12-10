@@ -934,6 +934,26 @@ async function communitySections(c: Collector) {
     subscriptions,
   ).map((s) => ({ postId: s.postId }));
 
+  // Posts the learner saved to read later.
+  const savedRows = await db
+    .select({ postId: schema.communityPosts.publicId, savedAt: schema.communitySavedPosts.savedAt })
+    .from(schema.communitySavedPosts)
+    .innerJoin(
+      schema.communityPosts,
+      eq(schema.communityPosts.id, schema.communitySavedPosts.postId),
+    )
+    .where(
+      and(
+        eq(schema.communitySavedPosts.schoolId, schoolId),
+        eq(schema.communitySavedPosts.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const savedPosts: Row[] = capped(c, "savedPosts", savedRows).map((s) => ({
+    postId: s.postId,
+    savedAt: iso(s.savedAt),
+  }));
+
   // Posts and comments the learner was @mentioned in (and told about).
   const mentions = await db
     .select({
@@ -1116,6 +1136,7 @@ async function communitySections(c: Collector) {
     communityPollVotes,
     communityReports,
     communityPostSubscriptions,
+    savedPosts,
     communityMentions,
     spaceFollows,
     feedVisits,
@@ -1687,6 +1708,7 @@ export async function collectLearnerData(
     communityPollVotes: community.communityPollVotes,
     communityReports: community.communityReports,
     communityPostSubscriptions: community.communityPostSubscriptions,
+    savedPosts: community.savedPosts,
     communityMentions: community.communityMentions,
     spaceFollows: community.spaceFollows,
     feedVisits: community.feedVisits,

@@ -729,6 +729,18 @@ describe.serial("community content of an erased learner", () => {
     await pollVote(discussed.id, owner, "opt_a");
     await pollVote(ownersPost.id, me, "opt_b");
     await pollVote(ownersPost.id, owner, "opt_a");
+    // Saved posts: the learner's own list, and the owner's save of the lonely post.
+    const save = (accountId: string, postId: string) =>
+      runtime.db.insert(schema.communitySavedPosts).values({
+        id: uuidv7(clock),
+        schoolId: world.schoolA.id,
+        schoolAccountId: accountId,
+        postId,
+        savedAt: clock.now(),
+      });
+    await save(me, ownersPost.id);
+    await save(owner, lonely.id);
+    await save(owner, discussed.id);
     await runtime.db.insert(schema.communityReports).values({
       id: uuidv7(clock),
       publicId: createPublicId("rep", clock),
@@ -795,6 +807,11 @@ describe.serial("community content of an erased learner", () => {
     expect(reactions.filter((row) => row.entityId === lonely.id)).toHaveLength(0);
     expect(reactions.filter((row) => row.entityId === discussed.id)).toHaveLength(1);
     expect(reactions.filter((row) => row.schoolAccountId === me)).toHaveLength(0);
+    const savedRows = await runtime.db.select().from(schema.communitySavedPosts);
+    expect(savedRows.filter((row) => row.schoolAccountId === me)).toHaveLength(0);
+    // A save of a deleted post goes with it; one of a kept thread stays.
+    expect(savedRows.filter((row) => row.postId === lonely.id)).toHaveLength(0);
+    expect(savedRows.filter((row) => row.postId === discussed.id)).toHaveLength(1);
     expect(
       await runtime.db
         .select()
