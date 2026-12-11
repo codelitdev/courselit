@@ -2,6 +2,10 @@ import { type Clock, createPublicId, uuidv7 } from "@codelitdev/platform";
 import { and, eq, isNull } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { queueMembershipEvents } from "./membership-events.js";
+import {
+  autoFollowCommunitySpaces,
+  autoFollowForMembershipChange,
+} from "./space-auto-follow.js";
 import { getPaymentProvider, type PaymentProvider } from "./payments.js";
 import type { AppDb } from "./types.js";
 
@@ -107,6 +111,35 @@ export type MembershipWriteOptions = {
   skipWelcomeEmail?: boolean;
 };
 
+/**
+ * Follows the community's auto-follow spaces when a write lets a member in, or
+ * moves them to a plan that opens more spaces (see space-auto-follow.ts). It
+ * runs for silent writes too: following isn't a mailing event.
+ */
+async function applyAutoFollow(
+  db: AppDb,
+  previous: Pick<LearnerMembershipRow, "status" | "paymentPlanId"> | null,
+  next: Pick<
+    LearnerMembershipRow,
+    | "schoolId"
+    | "entityType"
+    | "entityId"
+    | "isIncludedInPlan"
+    | "status"
+    | "schoolAccountId"
+    | "paymentPlanId"
+  >,
+  clock: Clock,
+): Promise<void> {
+  const member = autoFollowForMembershipChange(previous, next);
+  if (!member) return;
+  await autoFollowCommunitySpaces(
+    db,
+    { schoolId: next.schoolId, communityPublicId: next.entityId, members: [member] },
+    clock,
+  );
+}
+
 /** Create or update one relationship, keeping checkout retries idempotent. */
 export async function upsertLearnerMembership(
   db: AppDb,
@@ -172,6 +205,7 @@ export async function upsertLearnerMembership(
       .set({ ...values, ...lifted })
       .where(eq(schema.learnerMemberships.id, existing.id));
     const updated = { ...existing, ...values, ...lifted };
+    await applyAutoFollow(db, existing, updated, clock);
     if (options.silent) return updated;
     await queueMembershipEvents(db, {
       membership: updated,
@@ -201,6 +235,7 @@ export async function upsertLearnerMembership(
     createdAt: now,
   } satisfies typeof schema.learnerMemberships.$inferInsert;
   await db.insert(schema.learnerMemberships).values(row);
+  await applyAutoFollow(db, null, row, clock);
   if (options.silent) return row;
   await queueMembershipEvents(db, {
     membership: row,

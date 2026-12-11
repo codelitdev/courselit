@@ -3182,6 +3182,7 @@ export const notificationPreferenceTypeSchema = z.enum([
   "community_comment_liked",
   "community_reply",
   "community_reply_liked",
+  "community_thread_activity",
   "community_mention",
   "community_direct_message",
   "community_membership_granted",
@@ -4357,6 +4358,29 @@ export const newsletterConfirmBodySchema = z.object({
   token: z.string().trim().min(1).max(200),
 });
 export type NewsletterConfirmBody = z.infer<typeof newsletterConfirmBodySchema>;
+/** The token in a learner notification email's unsubscribe link. */
+export const notificationEmailTokenPathParams = z.object({
+  schoolId: z.string().min(1).max(64),
+  token: z.string().min(1).max(200),
+});
+export const notificationEmailUnsubscribeSchema = z.object({
+  status: z.literal("unsubscribed"),
+  /** The school's name, which the confirmation page names. */
+  schoolName: z.string(),
+  /** `type`: one kind of notification email; `all`: all community email
+   * (a digest's link). */
+  scope: z.enum(["type", "all"]),
+  /** The notification type turned off, when `scope` is `type`. */
+  type: z.string().nullable(),
+  /** The types whose email this turned off, for an undo. */
+  changedTypes: z.array(z.string()),
+});
+export type NotificationEmailUnsubscribe = z.infer<typeof notificationEmailUnsubscribeSchema>;
+export const notificationEmailResubscribeBodySchema = z.object({
+  /** For a link to all community email: the types to turn back on, usually
+   * the `changedTypes` the unsubscribe returned. All of them when absent. */
+  types: z.array(z.string().max(64)).max(32).optional(),
+});
 export const leadMagnetSignUpBodySchema = z.object({
   productId: z.string().min(1),
   email: z.string().trim().email(),
@@ -7162,6 +7186,37 @@ export const contract = c.router({
       400: platformErrorSchema,
       409: platformErrorSchema,
       429: platformErrorSchema,
+      500: platformErrorSchema,
+    },
+  },
+  /**
+   * Turns off the learner notification email a signed link is about. It is
+   * the `List-Unsubscribe` one-click target (RFC 8058): mailbox providers
+   * POST `List-Unsubscribe=One-Click` as a form, which is ignored, and the
+   * school site's unsubscribe page posts here too. Needs no sign-in.
+   */
+  unsubscribeNotificationEmails: {
+    method: "POST",
+    path: "/v1/public/:schoolId/notification-emails/unsubscribe/:token",
+    pathParams: notificationEmailTokenPathParams,
+    body: c.noBody(),
+    responses: {
+      200: notificationEmailUnsubscribeSchema,
+      400: platformErrorSchema,
+      404: platformErrorSchema,
+      500: platformErrorSchema,
+    },
+  },
+  /** Undoes `unsubscribeNotificationEmails` from the same link. */
+  resubscribeNotificationEmails: {
+    method: "POST",
+    path: "/v1/public/:schoolId/notification-emails/resubscribe/:token",
+    pathParams: notificationEmailTokenPathParams,
+    body: notificationEmailResubscribeBodySchema,
+    responses: {
+      200: z.object({ status: z.literal("resubscribed"), types: z.array(z.string()) }),
+      400: platformErrorSchema,
+      404: platformErrorSchema,
       500: platformErrorSchema,
     },
   },

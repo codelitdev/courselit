@@ -1097,6 +1097,28 @@ async function communitySections(c: Collector) {
     followedAt: iso(f.row.createdAt),
   }));
 
+  // Spaces the learner chose to stop following, which auto-follow leaves alone.
+  const unfollows = await db
+    .select({
+      spaceId: schema.spaces.publicId,
+      space: schema.spaces.name,
+      row: schema.spaceUnfollows,
+    })
+    .from(schema.spaceUnfollows)
+    .innerJoin(schema.spaces, eq(schema.spaces.id, schema.spaceUnfollows.spaceId))
+    .where(
+      and(
+        eq(schema.spaceUnfollows.schoolId, schoolId),
+        eq(schema.spaceUnfollows.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const spaceUnfollows: Row[] = capped(c, "spaceUnfollows", unfollows).map((u) => ({
+    spaceId: u.spaceId,
+    spaceName: u.space,
+    unfollowedAt: iso(u.row.createdAt),
+  }));
+
   // When the learner last opened their home feed (no space) or a space's feed.
   const visits = await db
     .select({
@@ -1318,6 +1340,7 @@ async function communitySections(c: Collector) {
     communityChallenges,
     communityMentions,
     spaceFollows,
+    spaceUnfollows,
     feedVisits,
     communityProfiles,
     eventRsvps,
@@ -1896,6 +1919,7 @@ export async function collectLearnerData(
     communityChallenges: community.communityChallenges,
     communityMentions: community.communityMentions,
     spaceFollows: community.spaceFollows,
+    spaceUnfollows: community.spaceUnfollows,
     feedVisits: community.feedVisits,
     communityProfiles: community.communityProfiles,
     eventRsvps: community.eventRsvps,

@@ -125,6 +125,9 @@ export const learnerNotificationDigestItems = pgTable(
     title: text("title").notNull(),
     body: text("body").notNull(),
     href: text("href"),
+    /** A short quote of what was written (a post's or comment's opening
+     * words), listed under the item in the digest. */
+    detail: text("detail"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     /** The digest that took the item; null while it waits. */
     digestId: uuid("digest_id"),

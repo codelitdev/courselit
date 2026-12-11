@@ -15,6 +15,12 @@ import {
   holdsForDigest,
   learnerEmailDelivery,
 } from "./notification-digest.js";
+import {
+  effectiveEmailEnabled,
+  LEARNER_NOTIFICATION_TYPES,
+  type NotificationEmailPriority,
+  notificationEmailPriority,
+} from "./notification-email-policy.js";
 import { publishNotification } from "./notification-stream.js";
 import {
   EMAIL_BATCH_SIZE,
@@ -25,19 +31,7 @@ import {
 import { type NotificationEmailContent, queueNotificationEmail } from "./school-emails.js";
 import type { AppDb } from "./types.js";
 
-export const LEARNER_NOTIFICATION_TYPES = [
-  "community_post_created",
-  "community_post_liked",
-  "community_comment",
-  "community_comment_liked",
-  "community_reply",
-  "community_reply_liked",
-  "community_mention",
-  "community_direct_message",
-  "community_membership_granted",
-  "community_membership_rejected",
-  "community_challenge_completed",
-] as const;
+export { LEARNER_NOTIFICATION_TYPES };
 export type LearnerNotificationType = (typeof LEARNER_NOTIFICATION_TYPES)[number];
 
 /** What staff are notified about. */
@@ -204,7 +198,7 @@ export async function createAdminNotification(
     readAt: null,
     createdAt: now,
   };
-  if (preference?.emailEnabled ?? true) {
+  if (effectiveEmailEnabled("staff", input.type, preference?.emailEnabled)) {
     await queueNotificationEmail(
       db,
       {
@@ -212,6 +206,7 @@ export async function createAdminNotification(
         schoolAccountId: accountId,
         audience: "admin",
         notificationId: row.publicId,
+        type: row.type,
         title: row.title,
         body: row.body,
         href: row.href,
@@ -275,6 +270,12 @@ export async function createLearnerNotification(
     title: string;
     body: string;
     href?: string | null;
+    /** Richer content for the email than the in-app title and body. */
+    email?: NotificationEmailContent;
+    /** A quote of what was written, listed with the notification in a digest. */
+    detail?: string | null;
+    /** How the email competes for the school's daily cap; by type when unset. */
+    emailPriority?: NotificationEmailPriority;
   },
   clock: Clock,
 ) {
@@ -309,7 +310,11 @@ export async function createLearnerNotification(
     createdAt: now,
   };
   const emailTarget = { schoolId: target.schoolId, schoolAccountId: row.schoolAccountId };
-  const emailEnabled = preference[0]?.emailEnabled ?? true;
+  const emailEnabled = effectiveEmailEnabled(
+    "learner",
+    input.type,
+    preference[0]?.emailEnabled,
+  );
   // Learners on the daily digest get community activity in one email a day.
   const heldForDigest =
     emailEnabled &&
@@ -325,6 +330,7 @@ export async function createLearnerNotification(
         title: row.title,
         body: row.body,
         href: row.href,
+        detail: input.detail ?? null,
       },
       clock,
     );
@@ -336,9 +342,12 @@ export async function createLearnerNotification(
         schoolAccountId: row.schoolAccountId,
         audience: "learner",
         notificationId: row.publicId,
+        type: row.type,
         title: row.title,
         body: row.body,
         href: row.href,
+        email: input.email,
+        priority: input.emailPriority ?? notificationEmailPriority(input.type),
       },
       clock,
     );
@@ -375,6 +384,12 @@ export type LearnerNotificationInput = {
   title: string;
   body: string;
   href?: string | null;
+  /** Richer content for the email than the in-app title and body. */
+  email?: NotificationEmailContent;
+  /** A quote of what was written, listed with the notification in a digest. */
+  detail?: string | null;
+  /** How the email competes for the school's daily cap; by type when unset. */
+  emailPriority?: NotificationEmailPriority;
 };
 
 export type CreatedLearnerNotifications = {
@@ -470,7 +485,7 @@ export async function createLearnerNotifications(
       readAt: null,
       createdAt: now,
     };
-    const emailEnabled = preference?.emailEnabled ?? true;
+    const emailEnabled = effectiveEmailEnabled("learner", input.type, preference?.emailEnabled);
     // Learners on the daily digest get community activity in one email a day.
     const heldForDigest =
       emailEnabled &&
@@ -486,6 +501,7 @@ export async function createLearnerNotifications(
         title: row.title,
         body: row.body,
         href: row.href,
+        detail: input.detail ?? null,
         createdAt: now,
         digestId: null,
         digestedAt: null,
@@ -495,9 +511,12 @@ export async function createLearnerNotifications(
       emails.push({
         schoolAccountId: input.schoolAccountId,
         notificationId: row.publicId,
+        type: row.type,
         title: row.title,
         body: row.body,
         href: row.href,
+        email: input.email,
+        priority: input.emailPriority ?? notificationEmailPriority(input.type),
       });
     }
     if (preference && !preference.appEnabled) continue;
@@ -602,7 +621,7 @@ export async function listLearnerNotificationPreferences(
     items: LEARNER_NOTIFICATION_TYPES.map((type) => ({
       type,
       appEnabled: preferences.get(type)?.appEnabled ?? true,
-      emailEnabled: preferences.get(type)?.emailEnabled ?? true,
+      emailEnabled: effectiveEmailEnabled("learner", type, preferences.get(type)?.emailEnabled),
     })),
   };
 }
@@ -694,7 +713,7 @@ export async function listStaffNotificationPreferences(
       items: STAFF_NOTIFICATION_TYPES.map((type) => ({
         type,
         appEnabled: preferences.get(type)?.appEnabled ?? true,
-        emailEnabled: preferences.get(type)?.emailEnabled ?? true,
+        emailEnabled: effectiveEmailEnabled("staff", type, preferences.get(type)?.emailEnabled),
       })),
     },
   };

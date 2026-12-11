@@ -6,7 +6,10 @@ import { runQueuedNotificationFanouts } from "./notification-fanout-jobs.js";
 import { dispatch } from "./dispatch.js";
 import { learnerCodeEmail } from "./learner-sign-in.js";
 import { processNextSystemEmailJob } from "./integration-provisioning.js";
-import { createLearnerNotification } from "./notifications.js";
+import {
+  createLearnerNotification,
+  updateLearnerNotificationPreference,
+} from "./notifications.js";
 import { createLearnerSpacePost, followSpace } from "./spaces.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import type { SendSchoolEmailPayload } from "./school-emails.js";
@@ -325,7 +328,7 @@ describe("school emails", () => {
     await runtime.close();
   });
 
-  it("lets team members turn notification emails off", async () => {
+  it("lets team members turn notification emails on and off", async () => {
     const { runtime, adminHeaders } = await setUp();
     const listed = await dispatch(runtime, {
       method: "GET",
@@ -333,17 +336,21 @@ describe("school emails", () => {
       headers: adminHeaders,
     });
     expect(listed.status).toBe(200);
-    expect((listed.body as { items: unknown[] }).items).toContainEqual({
-      type: "community_post_created",
-      appEnabled: true,
-      emailEnabled: true,
-    });
+    // Every post, comment and reply shows in the app, but isn't emailed
+    // until the team member asks for it; mentions and messages are.
+    const items = (listed.body as { items: unknown[] }).items;
+    for (const type of ["community_post_created", "community_comment", "community_reply"]) {
+      expect(items).toContainEqual({ type, appEnabled: true, emailEnabled: false });
+    }
+    for (const type of ["community_mention", "community_direct_message", "new_sale"]) {
+      expect(items).toContainEqual({ type, appEnabled: true, emailEnabled: true });
+    }
 
     const updated = await dispatch(runtime, {
       method: "PATCH",
       path: "/v1/notification-preferences/community_post_created",
       headers: adminHeaders,
-      body: { appEnabled: true, emailEnabled: false },
+      body: { appEnabled: true, emailEnabled: true },
     });
     expect(updated.status).toBe(200);
     const relisted = await dispatch(runtime, {
@@ -354,8 +361,15 @@ describe("school emails", () => {
     expect((relisted.body as { items: unknown[] }).items).toContainEqual({
       type: "community_post_created",
       appEnabled: true,
-      emailEnabled: false,
+      emailEnabled: true,
     });
+    const off = await dispatch(runtime, {
+      method: "PATCH",
+      path: "/v1/notification-preferences/community_post_created",
+      headers: adminHeaders,
+      body: { appEnabled: true, emailEnabled: false },
+    });
+    expect(off.status).toBe(200);
 
     const invalid = await dispatch(runtime, {
       method: "PATCH",
@@ -398,7 +412,7 @@ describe("space post notifications", () => {
       .select()
       .from(schema.spaces)
       .where(eq(schema.spaces.schoolId, world.schoolA.id));
-    const viewers = [];
+    const viewers: Parameters<typeof createLearnerSpacePost>[1][] = [];
     for (const account of learners) {
       const now = clock.now();
       await runtime.db.insert(schema.learnerMemberships).values({
@@ -435,13 +449,33 @@ describe("space post notifications", () => {
       .set({ locale: "es" })
       .where(eq(schema.schools.id, world.schoolA.id));
 
-    const posted = await createLearnerSpacePost(
+    // New-post email is off by default, for followers and staff alike.
+    const post = (title: string, content: string) =>
+      createLearnerSpacePost(runtime.db, viewers[0]!, space!.publicId, { title, content }, clock);
+    expect((await post("Quiet", "Nothing to email")).ok).toBe(true);
+    await runQueuedNotificationFanouts(runtime.db, clock);
+    expect(await queuedEmails(runtime)).toEqual([]);
+
+    // Both ask for it.
+    await updateLearnerNotificationPreference(
       runtime.db,
-      viewers[0]!,
-      space!.publicId,
-      { title: "Hello", content: "<p>Hi</p>" },
+      { schoolId: world.schoolA.id, schoolAccountId: learners[1]!.id },
+      "community_post_created",
+      true,
+      true,
       clock,
     );
+    expect(
+      (
+        await dispatch(runtime, {
+          method: "PATCH",
+          path: "/v1/notification-preferences/community_post_created",
+          headers: adminHeaders,
+          body: { appEnabled: true, emailEnabled: true },
+        })
+      ).status,
+    ).toBe(200);
+    const posted = await post("Hello <b>all</b>", "<p>Hi</p> & welcome");
     expect(posted.ok).toBe(true);
     // Followers are notified from the worker's queue.
     await runQueuedNotificationFanouts(runtime.db, clock);
@@ -450,15 +484,34 @@ describe("space post notifications", () => {
     expect(recipients).toContain("follower@example.com");
     expect(recipients).not.toContain("author@example.com");
     const followerEmail = emails.find((email) => email.to === "follower@example.com");
-    expect(followerEmail?.subject).toBe("Nueva publicación en un espacio | School A");
-    expect(followerEmail?.html).toContain("Alguien publicó en «");
+    // The post's title, its author and its opening words, escaped.
+    expect(followerEmail?.subject).toBe(
+      `Nueva publicación en ${space!.name}: Hello <b>all</b> | School A`,
+    );
+    expect(followerEmail?.html).toContain(
+      `author@example.com publicó «Hello &lt;b&gt;all&lt;/b&gt;» en «${space!.name}».`,
+    );
+    expect(followerEmail?.html).toContain("&lt;p&gt;Hi&lt;/p&gt; &amp; welcome</blockquote>");
+    expect(followerEmail?.html).not.toContain("<b>all</b>");
+    expect(followerEmail?.text).toContain("> <p>Hi</p> & welcome");
     expect(followerEmail?.html).toContain('<html lang="es">');
     expect(followerEmail?.html).toContain("Ver notificación");
-    // Staff get a link to the post on the school site.
+    // One click unsubscribes from new-post email only.
+    expect(followerEmail?.headers?.["List-Unsubscribe-Post"]).toBe(
+      "List-Unsubscribe=One-Click",
+    );
+    expect(followerEmail?.headers?.["List-Unsubscribe"]).toMatch(
+      /^<https:\/\/[^>]+\/unsubscribe\/u1\.[^.]+\.community_post_created\.[^.>]+>$/,
+    );
+    expect(followerEmail?.html).toContain("Cancelar la suscripción a estos correos");
+    // Staff get a link to the post on the school site, and no unsubscribe
+    // token: they manage email in the admin app.
     const staffEmail = emails.find((email) => email.to !== "follower@example.com");
     expect(staffEmail?.subject).toBe("New space post | School A");
     expect(staffEmail?.html).toContain("View notification");
     expect(staffEmail?.html).toContain(`/dashboard/s/${space!.publicId}/`);
+    expect(staffEmail?.html).toContain("/settings/notifications");
+    expect(staffEmail?.headers).toBeUndefined();
     await runtime.close();
   });
 });

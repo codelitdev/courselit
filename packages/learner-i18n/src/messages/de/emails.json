@@ -9,14 +9,16 @@
   "notification": {
     "button": "Benachrichtigung ansehen",
     "footer": "Du erhältst diese E-Mail aufgrund deiner Benachrichtigungseinstellungen.",
-    "manage": "Benachrichtigungs-E-Mails verwalten"
+    "manage": "Benachrichtigungs-E-Mails verwalten",
+    "unsubscribe": "Diese E-Mails abbestellen"
   },
   "notificationDigest": {
     "subject": "Deine tägliche Community-Zusammenfassung",
     "intro": "{count, plural, one {Hier ist # Neuigkeit} other {Hier sind # Neuigkeiten}} aus der Community seit deiner letzten Zusammenfassung.",
     "more": "{count, plural, one {Und # weitere Neuigkeit.} other {Und # weitere Neuigkeiten.}}",
     "open": "Öffnen",
-    "button": "Alle Benachrichtigungen ansehen"
+    "button": "Alle Benachrichtigungen ansehen",
+    "unsubscribe": "Community-E-Mails abbestellen"
   },
   "accessGranted": {
     "subject": "Du wurdest zu {product} eingeladen",
@@ -97,6 +99,8 @@
   "learnerNotifications": {
     "newSpacePostTitle": "Neuer Beitrag in einem Bereich",
     "newSpacePostBody": "Jemand hat in „{space}“ etwas gepostet.",
+    "newSpacePostByAuthorBody": "{author} hat „{post}“ in „{space}“ gepostet.",
+    "newSpacePostSubject": "Neuer Beitrag in {space}: {post}",
     "membershipApprovedTitle": "Community-Mitgliedschaft bestätigt",
     "membershipApprovedBody": "Deine Anfrage, der Community beizutreten, wurde angenommen.",
     "membershipRejectedTitle": "Community-Mitgliedschaftsanfrage abgelehnt",
@@ -106,8 +110,10 @@
     "membershipRejectedRefunded": "Deine Zahlung wurde erstattet.",
     "newCommentTitle": "Neuer Kommentar",
     "newCommentBody": "Jemand hat „{post}“ kommentiert.",
+    "newCommentByAuthorBody": "{author} hat „{post}“ kommentiert.",
     "newReplyTitle": "Neue Antwort",
     "newReplyBody": "Jemand hat auf „{post}“ geantwortet.",
+    "newReplyByAuthorBody": "{author} hat auf „{post}“ geantwortet.",
     "newReactionTitle": "Neue Reaktion",
     "newReactionBody": "{kind, select, post {Jemand hat auf deinen Community-Beitrag reagiert.} reply {Jemand hat auf deine Antwort in der Community reagiert.} other {Jemand hat auf deinen Kommentar in der Community reagiert.}}",
     "mentionTitle": "Du wurdest erwähnt",

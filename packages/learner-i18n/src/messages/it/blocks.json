@@ -104,6 +104,23 @@
     "invalid": "Questo link di conferma non è valido o è scaduto. Iscriviti di nuovo per riceverne uno nuovo.",
     "failed": "Non è stato possibile confermare l’iscrizione in questo momento. Riprova più tardi."
   },
+  "notificationUnsubscribe": {
+    "title": "Preferenze email",
+    "working": "Aggiornamento delle impostazioni email…",
+    "doneTitle": "Iscrizione annullata",
+    "doneType": "Non riceverai più email da {school} su «{activity}».",
+    "doneAll": "Non riceverai più email della community da {school}.",
+    "appStill": "Continuerai a vedere questa attività nelle notifiche del sito.",
+    "settings": "Gestisci le impostazioni di notifica",
+    "undo": "Annulla",
+    "undoing": "Annullamento…",
+    "undoneTitle": "Sei di nuovo iscritto",
+    "undoneType": "Riceverai di nuovo email da {school} su «{activity}».",
+    "undoneAll": "Riceverai di nuovo le email della community da {school}.",
+    "invalid": "Questo link per annullare l’iscrizione non è valido.",
+    "failed": "Non è stato possibile aggiornare le impostazioni email in questo momento. Riprova più tardi.",
+    "retry": "Riprova"
+  },
   "captchaFailed": "Non siamo riusciti a confermare che non sei un robot. Riprova.",
   "joinTheCommunity": "Unisciti alla community",
   "getTheDownload": "Scarica ora",

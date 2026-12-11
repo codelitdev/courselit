@@ -104,6 +104,23 @@
     "invalid": "Este link de confirmação é inválido ou expirou. Assine novamente para receber um novo.",
     "failed": "Não foi possível confirmar sua assinatura agora. Tente novamente mais tarde."
   },
+  "notificationUnsubscribe": {
+    "title": "Preferências de e-mail",
+    "working": "Atualizando suas configurações de e-mail…",
+    "doneTitle": "Inscrição cancelada",
+    "doneType": "Você não receberá mais e-mails de {school} sobre “{activity}”.",
+    "doneAll": "Você não receberá mais e-mails da comunidade de {school}.",
+    "appStill": "Você continuará vendo essa atividade nas suas notificações no site.",
+    "settings": "Gerenciar configurações de notificação",
+    "undo": "Desfazer",
+    "undoing": "Desfazendo…",
+    "undoneTitle": "Você está inscrito novamente",
+    "undoneType": "Você voltará a receber e-mails de {school} sobre “{activity}”.",
+    "undoneAll": "Você voltará a receber e-mails da comunidade de {school}.",
+    "invalid": "Este link de cancelamento de inscrição é inválido.",
+    "failed": "Não foi possível atualizar suas configurações de e-mail agora. Tente novamente mais tarde.",
+    "retry": "Tentar novamente"
+  },
   "captchaFailed": "Não conseguimos confirmar que você não é um robô. Tente novamente.",
   "joinTheCommunity": "Participar da comunidade",
   "getTheDownload": "Baixar agora",

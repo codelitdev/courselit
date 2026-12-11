@@ -7,6 +7,12 @@ import { schoolLearnerTranslator } from "./learner-translator.js";
 import { updateLearnerNotificationSettings } from "./notification-digest.js";
 import { NOTIFICATION_FANOUT_JOB } from "./notification-fanout.js";
 import {
+  commentNotificationContent,
+  notificationExcerpt,
+  spacePostNotificationContent,
+} from "./notification-content.js";
+import type { NotificationEmailPriority } from "./notification-email-policy.js";
+import {
   runNotificationFanoutJob,
   runQueuedNotificationFanouts,
 } from "./notification-fanout-jobs.js";
@@ -172,6 +178,7 @@ async function written(exclude: { notifications: string[]; digest: string[]; out
         title: row.title,
         body: row.body,
         href: row.href,
+        detail: row.detail,
       })),
     ),
     emails: sort(
@@ -245,7 +252,18 @@ async function oldNotifySpacePost(
     .select({ schoolAccountId: schema.spaceFollowers.schoolAccountId })
     .from(schema.spaceFollowers)
     .where(eq(schema.spaceFollowers.spaceId, space.id));
-  const { t } = await schoolLearnerTranslator(runtime.db, schoolId);
+  const translator = await schoolLearnerTranslator(runtime.db, schoolId);
+  const post = await postRow(postPublicId);
+  const [authorRow] = await runtime.db
+    .select({ name: schema.schoolAccounts.displayName })
+    .from(schema.schoolAccounts)
+    .where(eq(schema.schoolAccounts.id, author.schoolAccountId));
+  const content = spacePostNotificationContent(translator, {
+    author: authorRow?.name.trim() || null,
+    post: post.title,
+    space: space.name,
+    excerpt: notificationExcerpt(post.content),
+  });
   for (const { schoolAccountId } of followers) {
     if (schoolAccountId === author.schoolAccountId) continue;
     const accessible = await accessibleSpaceIds(
@@ -258,12 +276,7 @@ async function oldNotifySpacePost(
     await createLearnerNotification(
       runtime.db,
       { schoolId, schoolAccountId },
-      {
-        type: "community_post_created",
-        title: t("emails.learnerNotifications.newSpacePostTitle"),
-        body: t("emails.learnerNotifications.newSpacePostBody", { space: space.name }),
-        href,
-      },
+      { type: "community_post_created", ...content, href },
       clock,
     );
   }
@@ -446,11 +459,25 @@ beforeAll(async () => {
     });
   }
   const target = (key: string) => ({ schoolId: world.schoolA.id, schoolAccountId: people[key]!.id });
-  for (const type of ["community_post_created", "community_comment", "community_mention"]) {
+  for (const type of [
+    "community_post_created",
+    "community_comment",
+    "community_thread_activity",
+    "community_mention",
+  ]) {
     await updateLearnerNotificationPreference(runtime.db, target("appOff"), type, false, true, clock);
     await updateLearnerNotificationPreference(runtime.db, target("emailOff"), type, true, false, clock);
   }
   await updateLearnerNotificationSettings(runtime.db, target("daily"), "daily", clock);
+  // New-post email is off by default; the digest learner asked for it.
+  await updateLearnerNotificationPreference(
+    runtime.db,
+    target("daily"),
+    "community_post_created",
+    true,
+    true,
+    clock,
+  );
   await runtime.db
     .update(schema.schoolAccounts)
     .set({ status: "deletion_pending" })
@@ -645,15 +672,26 @@ describe("comment fan-out", () => {
       const recipients = new Set<string>([post.schoolAccountId!]);
       for (const row of subscribers) recipients.add(row.id);
       recipients.delete(comment!.schoolAccountId!);
-      const { t } = await schoolLearnerTranslator(runtime.db, world.schoolA.id);
+      const content = commentNotificationContent(
+        await schoolLearnerTranslator(runtime.db, world.schoolA.id),
+        {
+          isReply: false,
+          author: people.emailOff!.name,
+          post: post.title,
+          excerpt: notificationExcerpt(comment!.content),
+        },
+      );
       for (const schoolAccountId of recipients) {
         await createLearnerNotification(
           runtime.db,
           { schoolId: world.schoolA.id, schoolAccountId },
           {
-            type: "community_comment",
-            title: t("emails.learnerNotifications.newCommentTitle"),
-            body: t("emails.learnerNotifications.newCommentBody", { post: post.title }),
+            // Only the post's author is involved; subscribers follow along.
+            type:
+              schoolAccountId === post.schoolAccountId
+                ? "community_comment"
+                : "community_thread_activity",
+            ...content,
             href: `/dashboard/s/${spaces.general.publicId}/${post.publicId}#${comment!.publicId}`,
           },
           clock,
@@ -681,13 +719,131 @@ describe("comment fan-out", () => {
         .map((row) => row.type)
         .sort();
     // A mentioned subscriber hears about both, as before.
-    expect(kinds("active")).toEqual(["community_comment", "community_mention"]);
+    expect(kinds("active")).toEqual(["community_mention", "community_thread_activity"]);
     expect(kinds("vip")).toEqual(["community_mention"]);
     expect(kinds("owner")).toEqual(["community_mention"]);
     expect(kinds("author")).toEqual(["community_comment"]);
     expect(kinds("emailOff")).toEqual([]);
     expect(kinds("appOff")).toEqual([]);
     expect(kinds("pending")).toEqual([]);
+  });
+});
+
+describe("comment notification types", () => {
+  it("tells followers about thread activity apart from comments on their own words", async () => {
+    const created = await request(
+      "POST",
+      `/v1/learner/spaces/${spaces.general.publicId}/posts`,
+      people.author!.headers,
+      { title: "Split thread", content: doc("Talk here") },
+    );
+    expect(created.status).toBe(201);
+    const post = await postRow((created.body as { id: string }).id);
+    await runQueuedNotificationFanouts(runtime.db, clock);
+    const comment = async (key: string, text: string, parentCommentId?: string) => {
+      const response = await request(
+        "POST",
+        `/v1/learner/community-posts/${post.publicId}/comments`,
+        people[key]!.headers,
+        { content: doc(text), parentCommentId },
+      );
+      expect(response.status).toBe(201);
+      await runQueuedNotificationFanouts(runtime.db, clock);
+      return (response.body as { id: string }).id;
+    };
+    const typesFor = async (key: string, commentPublicId: string) =>
+      (
+        await runtime.db
+          .select({ type: schema.notifications.type })
+          .from(schema.notifications)
+          .where(
+            and(
+              eq(schema.notifications.schoolAccountId, people[key]!.id),
+              eq(
+                schema.notifications.href,
+                `/dashboard/s/${spaces.general.publicId}/${post.publicId}#${commentPublicId}`,
+              ),
+            ),
+          )
+      ).map((row) => row.type);
+    const emailsTo = async (key: string) =>
+      (
+        await runtime.db
+          .select({ payload: schema.integrationOutboxJobs.payload })
+          .from(schema.integrationOutboxJobs)
+          .where(eq(schema.integrationOutboxJobs.type, "send_system_email"))
+      )
+        .map((row) => row.payload as SendSchoolEmailPayload)
+        .filter(
+          (payload) =>
+            payload.to === `${key}@fanout.test` && payload.html.includes("Split thread"),
+        );
+
+    // Abe comments on Ann's post: a comment on her post, emailed by default.
+    const first = await comment("active", "First");
+    expect(await typesFor("author", first)).toEqual(["community_comment"]);
+    expect(await emailsTo("author")).toHaveLength(1);
+
+    // Val comments too. Ann's post again; Abe only follows the thread now,
+    // so he sees it in the app without an email.
+    const second = await comment("vip", "Second");
+    expect(await typesFor("author", second)).toEqual(["community_comment"]);
+    expect(await typesFor("active", second)).toEqual(["community_thread_activity"]);
+    expect(await emailsTo("active")).toHaveLength(0);
+    expect(await emailsTo("author")).toHaveLength(2);
+
+    // Ann replies to Abe: a reply to him, emailed; Val only follows.
+    const reply = await comment("author", "Thanks", first);
+    expect(await typesFor("active", reply)).toEqual(["community_reply"]);
+    expect(await typesFor("vip", reply)).toEqual(["community_thread_activity"]);
+    expect(await emailsTo("active")).toHaveLength(1);
+    expect(await emailsTo("vip")).toHaveLength(0);
+
+    // Ann's own choice about comments still means comments on her posts, and
+    // says nothing about threads she follows; Abe asks for thread email.
+    const target = (key: string) => ({
+      schoolId: world.schoolA.id,
+      schoolAccountId: people[key]!.id,
+    });
+    await updateLearnerNotificationPreference(
+      runtime.db,
+      target("author"),
+      "community_comment",
+      true,
+      false,
+      clock,
+    );
+    await updateLearnerNotificationPreference(
+      runtime.db,
+      target("active"),
+      "community_thread_activity",
+      true,
+      true,
+      clock,
+    );
+    const third = await comment("vip", "Third");
+    expect(await typesFor("author", third)).toEqual(["community_comment"]);
+    expect(await emailsTo("author")).toHaveLength(2);
+    expect(await typesFor("active", third)).toEqual(["community_thread_activity"]);
+    const activeEmails = await emailsTo("active");
+    expect(activeEmails).toHaveLength(2);
+    expect(activeEmails[1]!.headers?.["List-Unsubscribe"]).toContain(
+      ".community_thread_activity.",
+    );
+
+    for (const [key, type] of [
+      ["author", "community_comment"],
+      ["active", "community_thread_activity"],
+    ] as const) {
+      await runtime.db
+        .delete(schema.learnerNotificationPreferences)
+        .where(
+          and(
+            eq(schema.learnerNotificationPreferences.schoolAccountId, people[key]!.id),
+            eq(schema.learnerNotificationPreferences.type, type),
+          ),
+        );
+    }
   });
 });
 
@@ -789,8 +945,16 @@ describe("createLearnerNotifications", () => {
     const input = {
       type: "community_comment",
       title: "New comment",
-      body: "Someone commented.",
+      body: "Ann commented on “Thread”.",
       href: "/dashboard",
+      email: {
+        subject: "Ann on Thread",
+        paragraphs: ["Ann commented on “Thread”."],
+        quote: "<i>first</i> words",
+        steps: [],
+      },
+      detail: "<i>first</i> words",
+      emailPriority: "broadcast" as const,
     };
     const empty = { notifications: [], digest: [], outbox: [] };
     const base = await written(empty);
@@ -847,17 +1011,35 @@ describe("queueSchoolEmails", () => {
       ...extra,
     }));
 
-  for (const [label, stream, used, extra] of [
-    ["notifications within the cap", "notifications", 0, {}],
-    ["notifications across the cap", "notifications", 497, {}],
-    ["transactional across the cap", "transactional", 197, {}],
+  const mixed: NotificationEmailPriority[] = [
+    "broadcast",
+    "direct",
+    "broadcast",
+    "digest",
+    "broadcast",
+    "direct",
+  ];
+  for (const [label, stream, used, extra, priorities] of [
+    ["notifications within the cap", "notifications", 0, {}, []],
+    ["notifications across the cap", "notifications", 497, {}, Array(6).fill("digest")],
+    ["broadcast across its share of the cap", "notifications", 297, {}, mixed],
+    ["direct across its share of the cap", "notifications", 447, {}, mixed],
+    [
+      "notifications with unsubscribe headers",
+      "notifications",
+      0,
+      { headers: { "List-Unsubscribe": "<https://x.test/unsubscribe/t>" } },
+      [],
+    ],
+    ["transactional across the cap", "transactional", 197, {}, []],
     [
       "time-bound transactional across the cap",
       "transactional",
       197,
       { expiresAt: "2026-03-10T12:00:00.000Z" },
+      [],
     ],
-    ["already expired mail", "transactional", 0, { expiresAt: "2026-03-09T00:00:00.000Z" }],
+    ["already expired mail", "transactional", 0, { expiresAt: "2026-03-09T00:00:00.000Z" }, []],
   ] as const) {
     it(`queues what queueSchoolEmail would: ${label}`, async () => {
       const billingMode = process.env.BILLING_MODE;
@@ -889,8 +1071,17 @@ describe("queueSchoolEmails", () => {
         const existing = (await outbox([])).map((row) => row.id);
         await prefill();
         const single: string[] = [];
-        for (const payload of list) {
-          single.push(await queueSchoolEmail(runtime.db, world.schoolA.id, payload, clock, stream));
+        for (const [index, payload] of list.entries()) {
+          single.push(
+            await queueSchoolEmail(
+              runtime.db,
+              world.schoolA.id,
+              payload,
+              clock,
+              stream,
+              (priorities as readonly NotificationEmailPriority[])[index],
+            ),
+          );
         }
         const fromSingle = await outbox(existing);
         const rateSingle = (await runtime.db.select().from(schema.rateLimitEvents)).map(
@@ -904,7 +1095,14 @@ describe("queueSchoolEmails", () => {
             ),
           );
         await prefill();
-        const batch = await queueSchoolEmails(runtime.db, world.schoolA.id, list, clock, stream);
+        const batch = await queueSchoolEmails(
+          runtime.db,
+          world.schoolA.id,
+          list,
+          clock,
+          stream,
+          priorities as readonly NotificationEmailPriority[],
+        );
         const fromBatch = await outbox(existing);
         const rateBatch = (await runtime.db.select().from(schema.rateLimitEvents)).map(
           (row) => `${row.scope}:${row.action}`,

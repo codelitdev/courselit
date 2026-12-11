@@ -106,6 +106,11 @@ import { ensureLearnerAccountByEmail } from "./learners.js";
 import { queueCommunityInviteEmail } from "./school-emails.js";
 import { claimInvitedMemberWelcome } from "./community-welcome.js";
 import { queueMembershipEvents, schoolSiteUrl } from "./membership-events.js";
+import {
+  type AutoFollowMember,
+  autoFollowCommunitySpaces,
+  autoFollowForMembershipChange,
+} from "./space-auto-follow.js";
 import * as schema from "./db/schema/index.js";
 import { commentWasEdited, postWasEdited } from "./community-edits.js";
 import { commentThreadPage } from "./community-comment-threads.js";
@@ -127,6 +132,10 @@ import {
   createSchoolAdminNotifications,
   type LearnerNotificationInput,
 } from "./notifications.js";
+import {
+  commentNotificationContent,
+  notificationExcerpt,
+} from "./notification-content.js";
 import { queueNotificationFanout } from "./notification-fanout.js";
 import {
   paymentProviderRequiredToGoLive,
@@ -3719,6 +3728,8 @@ export async function bulkUpdateCommunityMembers(
   const results: BulkUpdateCommunityMembersResult["results"] = [];
   // Approval and rejection notices go out together from one fan-out job.
   const notices: LearnerNotificationInput[] = [];
+  // Approved members' auto-follows go in together, in one statement.
+  const autoFollows: AutoFollowMember[] = [];
   for (const membershipId of membershipIds) {
     const status = statuses.get(membershipId);
     if (!status) {
@@ -3753,7 +3764,10 @@ export async function bulkUpdateCommunityMembers(
         : { status: "rejected", rejectionReason },
       clock,
       paymentProviderOverride,
-      { deferLearnerNotice: (notice) => notices.push(notice) },
+      {
+        deferLearnerNotice: (notice) => notices.push(notice),
+        deferAutoFollow: (member) => autoFollows.push(member),
+      },
     );
     results.push(
       updated.ok
@@ -3761,6 +3775,11 @@ export async function bulkUpdateCommunityMembers(
         : { membershipId, ok: false, error: toPublicHttpError(updated.error).body },
     );
   }
+  await autoFollowCommunitySpaces(
+    db,
+    { schoolId: school.schoolId, communityPublicId: community.publicId, members: autoFollows },
+    clock,
+  );
   if (notices.length > 0) {
     await queueNotificationFanout(
       db,
@@ -4016,6 +4035,9 @@ export async function updateMembership(
     /** Takes the learner's approval or rejection notice instead of sending
      * it, so a bulk change can send them all from one fan-out job. */
     deferLearnerNotice?: (notice: LearnerNotificationInput) => void;
+    /** Takes the member's auto-follow instead of applying it, so a bulk
+     * approval follows spaces for everyone in one statement. */
+    deferAutoFollow?: (member: AutoFollowMember) => void;
   } = {},
 ): Promise<Result<CommunityMembershipDto>> {
   const school = communityContext(context);
@@ -4204,6 +4226,19 @@ export async function updateMembership(
       .update(schema.learnerMemberships)
       .set(next)
       .where(eq(schema.learnerMemberships.id, existing.id));
+    const autoFollow = autoFollowForMembershipChange(existing, { ...existing, ...next });
+    if (autoFollow && options.deferAutoFollow) options.deferAutoFollow(autoFollow);
+    else if (autoFollow) {
+      await autoFollowCommunitySpaces(
+        txDb,
+        {
+          schoolId: school.schoolId,
+          communityPublicId: existing.entityId,
+          members: [autoFollow],
+        },
+        clock,
+      );
+    }
     await queueMembershipEvents(txDb, {
       membership: existing,
       previousStatus: existing.status,
@@ -4454,6 +4489,12 @@ export async function fanOutCommentNotifications(
         .limit(1)
     : [];
   const fragment = `#${encodeURIComponent(comment.publicId)}`;
+  const [actor] = await db
+    .select({ name: schema.schoolAccounts.displayName })
+    .from(schema.schoolAccounts)
+    .where(eq(schema.schoolAccounts.id, actorId))
+    .limit(1);
+  const actorName = actor?.name.trim() || null;
   await createSchoolAdminNotifications(
     db,
     schoolId,
@@ -4462,15 +4503,22 @@ export async function fanOutCommentNotifications(
       type: isReply ? "community_reply" : "community_comment",
       title: isReply ? "New space reply" : "New space comment",
       body: isReply
-        ? `A learner replied to “${post.title}”.`
-        : `A learner commented on “${post.title}”.`,
+        ? `${actorName ?? "A learner"} replied to “${post.title}”.`
+        : `${actorName ?? "A learner"} commented on “${post.title}”.`,
       href: await staffPostHref(db, schoolId, post.publicId, fragment),
     },
     clock,
   );
   const recipients = new Set<string>();
-  if (post.schoolAccountId) recipients.add(post.schoolAccountId);
-  if (parent?.schoolAccountId) recipients.add(parent.schoolAccountId);
+  // The post's author and the author of the comment replied to hear about
+  // activity on their own words (`community_comment`, `community_reply`);
+  // other subscribers only follow the thread and get
+  // `community_thread_activity`, a broadcast type whose email is off by
+  // default (notification-email-policy.ts).
+  const involved = new Set<string>();
+  if (post.schoolAccountId) involved.add(post.schoolAccountId);
+  if (parent?.schoolAccountId) involved.add(parent.schoolAccountId);
+  for (const id of involved) recipients.add(id);
   const subscribers = await db
     .select({ schoolAccountId: schema.communityPostSubscribers.schoolAccountId })
     .from(schema.communityPostSubscribers)
@@ -4481,21 +4529,26 @@ export async function fanOutCommentNotifications(
   recipients.delete(actorId);
   if (recipients.size > 0) {
     const learnerPostUrl = await learnerPostHref(db, schoolId, post.publicId, fragment);
-    const { t } = await schoolLearnerTranslator(db, schoolId);
-    const title = isReply
-      ? t("emails.learnerNotifications.newReplyTitle")
-      : t("emails.learnerNotifications.newCommentTitle");
-    const body = isReply
-      ? t("emails.learnerNotifications.newReplyBody", { post: post.title })
-      : t("emails.learnerNotifications.newCommentBody", { post: post.title });
+    const content = commentNotificationContent(
+      await schoolLearnerTranslator(db, schoolId),
+      {
+        isReply,
+        author: actorName,
+        post: post.title,
+        excerpt: notificationExcerpt(comment.content),
+      },
+    );
     const created = await createLearnerNotifications(
       db,
       schoolId,
       [...recipients].map((schoolAccountId) => ({
         schoolAccountId,
-        type: isReply ? "community_reply" : "community_comment",
-        title,
-        body,
+        type: involved.has(schoolAccountId)
+          ? isReply
+            ? ("community_reply" as const)
+            : ("community_comment" as const)
+          : ("community_thread_activity" as const),
+        ...content,
         href: learnerPostUrl,
       })),
       clock,

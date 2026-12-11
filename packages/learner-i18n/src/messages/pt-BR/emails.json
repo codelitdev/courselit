@@ -9,14 +9,16 @@
   "notification": {
     "button": "Ver notificação",
     "footer": "Você está recebendo este e-mail por causa das suas configurações de notificação.",
-    "manage": "Gerenciar e-mails de notificação"
+    "manage": "Gerenciar e-mails de notificação",
+    "unsubscribe": "Cancelar a inscrição nestes e-mails"
   },
   "notificationDigest": {
     "subject": "Seu resumo diário da comunidade",
     "intro": "{count, plural, one {Aqui está # novidade} other {Aqui estão # novidades}} da comunidade desde o seu último resumo.",
     "more": "{count, plural, one {E mais # novidade.} other {E mais # novidades.}}",
     "open": "Abrir",
-    "button": "Ver todas as notificações"
+    "button": "Ver todas as notificações",
+    "unsubscribe": "Cancelar a inscrição nos e-mails da comunidade"
   },
   "accessGranted": {
     "subject": "Convite para {product}",
@@ -97,6 +99,8 @@
   "learnerNotifications": {
     "newSpacePostTitle": "Nova publicação em um espaço",
     "newSpacePostBody": "Alguém publicou em “{space}”.",
+    "newSpacePostByAuthorBody": "{author} publicou “{post}” em “{space}”.",
+    "newSpacePostSubject": "Nova publicação em {space}: {post}",
     "membershipApprovedTitle": "Participação na comunidade aprovada",
     "membershipApprovedBody": "Seu pedido para participar da comunidade foi aprovado.",
     "membershipRejectedTitle": "Pedido de participação na comunidade recusado",
@@ -106,8 +110,10 @@
     "membershipRejectedRefunded": "Seu pagamento foi reembolsado.",
     "newCommentTitle": "Novo comentário",
     "newCommentBody": "Alguém comentou em “{post}”.",
+    "newCommentByAuthorBody": "{author} comentou em “{post}”.",
     "newReplyTitle": "Nova resposta",
     "newReplyBody": "Alguém respondeu a “{post}”.",
+    "newReplyByAuthorBody": "{author} respondeu a “{post}”.",
     "newReactionTitle": "Nova reação",
     "newReactionBody": "{kind, select, post {Alguém reagiu à sua publicação na comunidade.} reply {Alguém reagiu à sua resposta na comunidade.} other {Alguém reagiu ao seu comentário na comunidade.}}",
     "mentionTitle": "Você foi mencionado",

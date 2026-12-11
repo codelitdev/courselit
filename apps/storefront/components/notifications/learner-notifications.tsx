@@ -32,13 +32,14 @@ const preferenceChannels = [
 ] as const satisfies ReadonlyArray<{ key: PreferenceChannel; label: string }>;
 
 /** Message keys (`account.notifications.types.*`) for each activity. */
-const preferenceTitleKeys = {
+export const preferenceTitleKeys = {
   community_post_created: "communityPostCreated",
   community_post_liked: "communityPostLiked",
   community_comment: "communityComment",
   community_comment_liked: "communityCommentLiked",
   community_reply: "communityReply",
   community_reply_liked: "communityReplyLiked",
+  community_thread_activity: "communityThreadActivity",
   community_mention: "communityMention",
   community_direct_message: "communityDirectMessage",
   community_membership_granted: "communityMembershipGranted",

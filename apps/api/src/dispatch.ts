@@ -92,6 +92,7 @@ import {
   mediaCategorySchema,
   leadMagnetSignUpBodySchema,
   newsletterConfirmBodySchema,
+  notificationEmailResubscribeBodySchema,
   newsletterSubscribeBodySchema,
   notificationListQuerySchema,
   notificationPreferenceTypeSchema,
@@ -322,6 +323,10 @@ import {
 } from "./learner-deletion-request.js";
 import { publicCaptchaConfig, verifyCaptcha } from "./captcha.js";
 import * as schema from "./db/schema/index.js";
+import {
+  resubscribeNotificationEmails,
+  unsubscribeNotificationEmails,
+} from "./notification-unsubscribe.js";
 import { API_VERSION } from "./version.js";
 import type { DispatchDeps } from "./deps.js";
 import { createLearnerDownloadLink } from "./downloads.js";
@@ -1348,6 +1353,32 @@ export async function dispatch(
             email: value.email,
           }));
         }
+        // A learner's notification email unsubscribe link: the token is the
+        // credential. A mailbox provider's one-click POST carries a form body,
+        // which is ignored.
+        if ((routeMatch = /^\/notification-emails\/unsubscribe\/([^/]+)$/.exec(route))) {
+          const result = await unsubscribeNotificationEmails(
+            deps.db,
+            school.id,
+            segment(1),
+            deps.clock,
+          );
+          return respond(result);
+        }
+        if ((routeMatch = /^\/notification-emails\/resubscribe\/([^/]+)$/.exec(route))) {
+          const parsed = notificationEmailResubscribeBodySchema.safeParse(request.body ?? {});
+          if (!parsed.success) {
+            return errorResponse(createPlatformError("validation_failed"));
+          }
+          const result = await resubscribeNotificationEmails(
+            deps.db,
+            school.id,
+            segment(1),
+            parsed.data.types,
+            deps.clock,
+          );
+          return respond(result);
+        }
         if (route === "/newsletter/confirm") {
           const parsed = newsletterConfirmBodySchema.safeParse(request.body ?? {});
           if (!parsed.success) {
@@ -2188,7 +2219,12 @@ export async function dispatch(
             : errorResponse(result.error);
         }
         if (request.method === "DELETE") {
-          const result = await unfollowSpace(deps.db, learnerCommunityViewer, spaceId);
+          const result = await unfollowSpace(
+            deps.db,
+            learnerCommunityViewer,
+            spaceId,
+            deps.clock,
+          );
           return result.ok
             ? { status: 200, body: result.value }
             : errorResponse(result.error);

@@ -17,6 +17,7 @@ import {
 import {
   createLearnerNotification,
   LEARNER_NOTIFICATION_TYPES,
+  updateLearnerNotificationPreference,
 } from "./notifications.js";
 import { createPgliteRuntime } from "./runtime.js";
 import {
@@ -209,6 +210,15 @@ describe("daily notification digest", () => {
     expect(saved.status).toBe(200);
     expect(saved.body).toEqual({ emailDelivery: "daily" });
 
+    // New-post email is off by default; Ana turned it on.
+    await updateLearnerNotificationPreference(
+      runtime.db,
+      ana.target,
+      "community_post_created",
+      true,
+      true,
+      clock,
+    );
     // Community activity waits for the digest; the in-app feed is unchanged.
     await notify(ana.target, "community_post_created", "New space post");
     clock.advance(60_000);
@@ -365,6 +375,15 @@ describe("daily notification digest", () => {
     const { runtime, learner, notify, emailsTo, clock } = await setUp();
     const ana = await learner("ana@example.com");
     await updateLearnerNotificationSettings(runtime.db, ana.target, "daily", clock);
+    // Like emails are off by default; Ana turned them on.
+    await updateLearnerNotificationPreference(
+      runtime.db,
+      ana.target,
+      "community_post_liked",
+      true,
+      true,
+      clock,
+    );
     for (let index = 0; index < 23; index += 1) {
       await notify(ana.target, "community_post_liked", `Like ${index}`);
       clock.advance(1_000);
@@ -502,6 +521,41 @@ describe("daily notification digest", () => {
         await runtime.close();
       });
     });
+  });
+
+  it("leaves out waiting items whose email is now off by default and was never turned on", async () => {
+    const { runtime, learner, notify, emailsTo, clock } = await setUp();
+    const ana = await learner("ana@example.com");
+    await updateLearnerNotificationSettings(runtime.db, ana.target, "daily", clock);
+    // Held before new-post email went off by default.
+    await runtime.db.insert(schema.learnerNotificationDigestItems).values({
+      id: uuidv7(clock),
+      ...ana.target,
+      notificationId: "ntf_old_default",
+      type: "community_post_created",
+      title: "New space post",
+      body: "Someone posted in “General”.",
+      href: null,
+      createdAt: clock.now(),
+    });
+    // Off by default, but new-post email is not held any more.
+    await notify(ana.target, "community_post_created", "Another post");
+    await notify(ana.target, "community_reply", "New reply");
+    clock.advance(DAY);
+    expect((await processNotificationDigests(runtime.db, clock)).sent).toBe(1);
+    const [digest] = await emailsTo(ana.email);
+    expect(digest!.text).toContain("Here is 1 update");
+    expect(digest!.text).not.toContain("General");
+    expect(digest!.headers).toMatchObject({
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    });
+    expect(digest!.headers!["List-Unsubscribe"]).toMatch(/^<https:\/\/.+\/unsubscribe\/u1\..+\.all\..+>$/);
+    const items = await runtime.db.select().from(schema.learnerNotificationDigestItems);
+    expect(items.map((item) => [item.type, item.included]).sort()).toEqual([
+      ["community_post_created", false],
+      ["community_reply", true],
+    ]);
+    await runtime.close();
   });
 
   it("leaves out items that waited longer than a week, so they never pile up", async () => {

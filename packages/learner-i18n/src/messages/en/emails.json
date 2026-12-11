@@ -9,14 +9,16 @@
   "notification": {
     "button": "View notification",
     "footer": "You're receiving this because of your notification settings.",
-    "manage": "Manage notification emails"
+    "manage": "Manage notification emails",
+    "unsubscribe": "Unsubscribe from these emails"
   },
   "notificationDigest": {
     "subject": "Your daily community digest",
     "intro": "{count, plural, one {Here is # update} other {Here are # updates}} from the community since your last digest.",
     "more": "{count, plural, one {And # more update.} other {And # more updates.}}",
     "open": "Open",
-    "button": "View all notifications"
+    "button": "View all notifications",
+    "unsubscribe": "Unsubscribe from community emails"
   },
   "accessGranted": {
     "subject": "You have been invited to {product}",
@@ -97,6 +99,8 @@
   "learnerNotifications": {
     "newSpacePostTitle": "New space post",
     "newSpacePostBody": "Someone posted in “{space}”.",
+    "newSpacePostByAuthorBody": "{author} posted “{post}” in “{space}”.",
+    "newSpacePostSubject": "New post in {space}: {post}",
     "membershipApprovedTitle": "Community membership approved",
     "membershipApprovedBody": "Your request to join the community was approved.",
     "membershipRejectedTitle": "Community membership request declined",
@@ -106,8 +110,10 @@
     "membershipRejectedRefunded": "Your payment has been refunded.",
     "newCommentTitle": "New comment",
     "newCommentBody": "Someone commented on “{post}”.",
+    "newCommentByAuthorBody": "{author} commented on “{post}”.",
     "newReplyTitle": "New reply",
     "newReplyBody": "Someone replied to “{post}”.",
+    "newReplyByAuthorBody": "{author} replied to “{post}”.",
     "newReactionTitle": "New space reaction",
     "newReactionBody": "{kind, select, post {Someone reacted to your community post.} reply {Someone reacted to your community reply.} other {Someone reacted to your community comment.}}",
     "mentionTitle": "You were mentioned",

@@ -11,11 +11,15 @@ import type { AppDb } from "./types.js";
  *
  * - `skipped`: a notification email over the notification cap; the learner
  *   still has it in the app.
+ * - `throttled`: a broadcast notification email (a new post, a like) held
+ *   back once the day's notification mail reached broadcast's share of the
+ *   cap, to keep room for replies, mentions, messages and digests
+ *   (notification-email-policy.ts). The learner still has it in the app.
  * - `deferred`: transactional mail over its cap, sent the next UTC day.
  * - `expired`: time-bound mail (an event reminder or cancellation) that
  *   could only have gone out after it stopped being useful, so it was dropped.
  */
-export type HeldMailOutcome = "skipped" | "deferred" | "expired";
+export type HeldMailOutcome = "skipped" | "throttled" | "deferred" | "expired";
 
 export const HELD_MAIL_SCOPE = "platform_mail_held";
 
@@ -47,7 +51,7 @@ export async function heldMailToday(
       ),
     )
     .groupBy(schema.rateLimitEvents.action);
-  const counts: HeldMailCounts = { skipped: 0, deferred: 0, expired: 0 };
+  const counts: HeldMailCounts = { skipped: 0, throttled: 0, deferred: 0, expired: 0 };
   for (const row of rows) {
     const outcome = row.action.split(":")[1] as HeldMailOutcome | undefined;
     if (outcome && outcome in counts) counts[outcome] += Number(row.count);
@@ -59,9 +63,15 @@ export async function heldMailToday(
 export function heldMailNoticeBody(counts: HeldMailCounts): string {
   const parts: string[] = [];
   const emails = (n: number) => `${n} ${n === 1 ? "email" : "emails"}`;
+  const were = (n: number) => (n === 1 ? "wasn't" : "weren't");
+  if (counts.throttled > 0) {
+    parts.push(
+      `${emails(counts.throttled)} about new posts and likes ${were(counts.throttled)} sent, to keep room for replies, mentions and messages (learners still see them in the app)`,
+    );
+  }
   if (counts.skipped > 0) {
     parts.push(
-      `${emails(counts.skipped)} about community activity weren't sent (learners still see them in the app)`,
+      `${emails(counts.skipped)} about community activity ${were(counts.skipped)} sent (learners still see them in the app)`,
     );
   }
   if (counts.deferred > 0) {
@@ -69,11 +79,28 @@ export function heldMailNoticeBody(counts: HeldMailCounts): string {
   }
   if (counts.expired > 0) {
     parts.push(
-      `${emails(counts.expired)} about events weren't sent because they would have arrived too late`,
+      `${emails(counts.expired)} about events ${were(counts.expired)} sent because they would have arrived too late`,
     );
   }
-  return `Your school reached today's email limit for its plan. So far today: ${parts.join("; ")}. The limit resets at midnight UTC.`;
+  const reached =
+    counts.skipped + counts.deferred + counts.expired > 0
+      ? "Your school reached today's email limit for its plan."
+      : "Your school has used most of today's email limit for its plan.";
+  return `${reached} So far today: ${parts.join("; ")}. The limit resets at midnight UTC.`;
 }
+
+/**
+ * The notice's email. It goes out once, when the first email of the day is
+ * held back, while the in-app notice keeps counting; so the email gives no
+ * count that would soon be wrong, and points to the notice instead.
+ */
+export const HELD_MAIL_NOTICE_EMAIL = {
+  paragraphs: [
+    "Your school is reaching today's email limit for its plan, so some emails are being held back.",
+    "Open the notification in your admin dashboard for today's up-to-date count. The limit resets at midnight UTC.",
+  ],
+  steps: [],
+};
 
 /**
  * Counts one held email and creates or refreshes the day's notice to the
@@ -150,6 +177,7 @@ async function recordHeld(
         title: "Some emails were held back today",
         body,
         href: "/account/billing",
+        email: HELD_MAIL_NOTICE_EMAIL,
       },
       clock,
     );

@@ -60,6 +60,10 @@ import {
   createSchoolAdminNotifications,
 } from "./notifications.js";
 import { queueNotificationFanout } from "./notification-fanout.js";
+import {
+  notificationExcerpt,
+  spacePostNotificationContent,
+} from "./notification-content.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import type { CourseLitPermission } from "./permissions.js";
 import {
@@ -975,6 +979,15 @@ export async function followSpace(
       createdAt: clock.now(),
     });
   }
+  // Following again takes back an earlier "stop following".
+  await db
+    .delete(schema.spaceUnfollows)
+    .where(
+      and(
+        eq(schema.spaceUnfollows.spaceId, row.id),
+        eq(schema.spaceUnfollows.schoolAccountId, viewer.learnerId),
+      ),
+    );
   return { ok: true, value: { followed: true } };
 }
 
@@ -982,6 +995,7 @@ export async function unfollowSpace(
   db: AppDb,
   viewer: CommunityLearnerViewer,
   spacePublicId: string,
+  clock: Clock,
 ): Promise<Result<{ followed: false }>> {
   const row = await loadSpace(db, viewer.schoolId, spacePublicId);
   if (!row) return notFound();
@@ -995,6 +1009,20 @@ export async function unfollowSpace(
         eq(schema.spaceFollowers.schoolAccountId, viewer.learnerId),
       ),
     );
+  // Remembered, so auto-follow (rejoining, a plan that opens more spaces)
+  // never follows it back.
+  await db
+    .insert(schema.spaceUnfollows)
+    .values({
+      id: uuidv7(clock),
+      schoolId: viewer.schoolId,
+      spaceId: row.id,
+      schoolAccountId: viewer.learnerId,
+      createdAt: clock.now(),
+    })
+    .onConflictDoNothing({
+      target: [schema.spaceUnfollows.spaceId, schema.spaceUnfollows.schoolAccountId],
+    });
   return { ok: true, value: { followed: false } };
 }
 
@@ -1170,7 +1198,14 @@ export async function fanOutSpacePost(
     .limit(1);
   if (!row || row.deletedAt) return;
   const fullAuthor = { ...author, schoolId };
-  await notifySpacePost(db, fullAuthor, row.space, row.publicId, clock, deliverLater);
+  await notifySpacePost(
+    db,
+    fullAuthor,
+    row.space,
+    { publicId: row.publicId, title: row.title, content: row.content },
+    clock,
+    deliverLater,
+  );
   await notifyCommunityMentions(
     db,
     {
@@ -1291,18 +1326,29 @@ export async function createSpacePost(
   );
 }
 
-/** Tells staff and the space's followers about a new post. */
+/**
+ * Tells staff and the space's followers about a new post. The email names the
+ * author and the post and quotes its opening words; the in-app notification
+ * and digest line name the author and the post.
+ */
 async function notifySpacePost(
   db: AppDb,
   author: SpacePostAuthor,
   space: { id: string; publicId: string; name: string },
-  postPublicId: string,
+  post: { publicId: string; title: string; content: string },
   clock: Clock,
   deliverLater: (deliver: () => void) => void,
 ) {
-  const href = `/dashboard/s/${encodeURIComponent(space.publicId)}/${encodeURIComponent(postPublicId)}`;
+  const href = `/dashboard/s/${encodeURIComponent(space.publicId)}/${encodeURIComponent(post.publicId)}`;
   // The admin app has no post view, so staff go to the post on the school site.
   const siteUrl = await schoolSiteUrl(db, author.schoolId);
+  const [authorAccount] = await db
+    .select({ name: schema.schoolAccounts.displayName })
+    .from(schema.schoolAccounts)
+    .where(eq(schema.schoolAccounts.id, author.schoolAccountId))
+    .limit(1);
+  const authorName = authorAccount?.name.trim() || null;
+  const excerpt = notificationExcerpt(post.content);
   await createSchoolAdminNotifications(
     db,
     author.schoolId,
@@ -1310,10 +1356,7 @@ async function notifySpacePost(
       excludeSchoolAccountId: author.schoolAccountId,
       type: "community_post_created",
       title: "New space post",
-      body:
-        author.kind === "admin"
-          ? `A team member posted in “${space.name}”.`
-          : `A learner posted in “${space.name}”.`,
+      body: `${authorName ?? (author.kind === "admin" ? "A team member" : "A learner")} posted “${post.title}” in “${space.name}”.`,
       href: siteUrl ? `${siteUrl}${href}` : null,
     },
     clock,
@@ -1337,17 +1380,22 @@ async function notifySpacePost(
   );
   const recipients = followers.filter((id) => access.get(id)?.has(space.id));
   if (recipients.length === 0) return;
-  const { t } = await schoolLearnerTranslator(db, author.schoolId);
-  const title = t("emails.learnerNotifications.newSpacePostTitle");
-  const body = t("emails.learnerNotifications.newSpacePostBody", { space: space.name });
+  const content = spacePostNotificationContent(
+    await schoolLearnerTranslator(db, author.schoolId),
+    {
+      author: authorName,
+      post: post.title,
+      space: space.name,
+      excerpt,
+    },
+  );
   const created = await createLearnerNotifications(
     db,
     author.schoolId,
     recipients.map((schoolAccountId) => ({
       schoolAccountId,
       type: "community_post_created",
-      title,
-      body,
+      ...content,
       href,
     })),
     clock,

@@ -282,6 +282,22 @@ const mcpParityOverrides = [
       reviewBy: "2027-09-01",
     },
   },
+  ...(
+    [
+      ["unsubscribeNotificationEmails", "public.notificationEmails.unsubscribe"],
+      ["resubscribeNotificationEmails", "public.notificationEmails.resubscribe"],
+    ] as const
+  ).map(([operationId, capability]) => ({
+    capability,
+    rest: { operationId },
+    parity: "exempt" as const,
+    exemption: {
+      reason:
+        "A learner's one-click unsubscribe link (and its undo) is authenticated by the signed token in their notification email, not by an OAuth or API-key credential; mailbox providers and the learner's own click call it, and an agent must not change a learner's email on their behalf.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  })),
   {
     capability: "public.newsletter.confirm",
     rest: { operationId: "confirmNewsletterSubscription" },

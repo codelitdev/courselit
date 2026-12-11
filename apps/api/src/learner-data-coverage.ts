@@ -72,6 +72,7 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   community_challenges: { excluded: STAFF_CONTENT },
   community_mentions: { section: "communityMentions" },
   space_followers: { section: "spaceFollows" },
+  space_unfollows: { section: "spaceUnfollows" },
   space_feed_visits: { section: "feedVisits" },
   community_member_profiles: { section: "communityProfiles" },
   // Direct messages: the learner's conversations, the messages they sent (not

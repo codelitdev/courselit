@@ -1012,6 +1012,7 @@ async function deliverSystemEmailJob(
       stream: payload.stream ?? "transactional",
       ...(payload.fromName ? { fromName: payload.fromName } : {}),
       idempotencyKey: payload.idempotencyKey ?? job.id,
+      ...(payload.headers ? { headers: payload.headers } : {}),
     });
     await finishJob(db, job, clock);
     // Every platform send is traceable to its school, so a complaint about

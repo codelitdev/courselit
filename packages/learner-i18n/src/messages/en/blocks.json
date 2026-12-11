@@ -104,6 +104,23 @@
     "invalid": "This confirmation link is invalid or has expired. Sign up again to get a new one.",
     "failed": "We couldn't confirm your subscription right now. Please try again later."
   },
+  "notificationUnsubscribe": {
+    "title": "Email preferences",
+    "working": "Updating your email settings…",
+    "doneTitle": "You're unsubscribed",
+    "doneType": "You won't get emails about “{activity}” from {school} anymore.",
+    "doneAll": "You won't get community emails from {school} anymore.",
+    "appStill": "You'll still see this activity in your notifications on the site.",
+    "settings": "Manage notification settings",
+    "undo": "Undo",
+    "undoing": "Undoing…",
+    "undoneTitle": "You're subscribed again",
+    "undoneType": "You'll get emails about “{activity}” from {school} again.",
+    "undoneAll": "You'll get community emails from {school} again.",
+    "invalid": "This unsubscribe link is invalid.",
+    "failed": "We couldn't update your email settings right now. Please try again later.",
+    "retry": "Try again"
+  },
   "captchaFailed": "We couldn't confirm you're not a robot. Please try again.",
   "joinTheCommunity": "Join the community",
   "getTheDownload": "Get the download",

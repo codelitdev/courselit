@@ -279,6 +279,15 @@ describe.serial("legacy community migration", () => {
           ),
         ),
     ).toHaveLength(1);
+    // An imported active member follows the community's auto-follow spaces
+    // (categories become spaces with auto-follow on), like a member who joins.
+    const follows = await runtime.db
+      .select({ spaceId: schema.spaceFollowers.spaceId })
+      .from(schema.spaceFollowers)
+      .where(eq(schema.spaceFollowers.schoolAccountId, learnerId));
+    expect(follows.map((row) => row.spaceId).sort()).toEqual(
+      [spaceIdByName.get("General")!, spaceIdByName.get("Questions")!].sort(),
+    );
     expect(
       await runtime.db
         .select()

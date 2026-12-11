@@ -2,13 +2,20 @@ import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { Logger } from "pino";
 import * as schema from "./db/schema/index.js";
-import { queueNotificationDigestEmail } from "./school-emails.js";
+import { learnerEmailOffTypes } from "./notification-email-policy.js";
+import {
+  notificationCapRemaining,
+  queueNotificationDigestEmail,
+} from "./school-emails.js";
 import type { AppDb } from "./types.js";
 
 /**
  * Daily digests of community notification emails.
  *
  * A learner picks `instant` (one email per activity, the default) or `daily`.
+ * Digest emails have the last share of the school's daily notification cap
+ * to themselves (notification-email-policy.ts), so busy days of new posts
+ * never starve them.
  * With `daily`, a community notification whose email is on is stored as a
  * digest item instead of being emailed. The worker's digest pass then sends
  * each learner whose last digest is about a day old one email listing their
@@ -27,6 +34,7 @@ export const DIGEST_NOTIFICATION_TYPES: ReadonlySet<string> = new Set([
   "community_comment_liked",
   "community_reply",
   "community_reply_liked",
+  "community_thread_activity",
   "community_mention",
   "community_challenge_completed",
   // Direct messages are throttled per conversation too (community-direct-messages.ts).
@@ -147,6 +155,7 @@ export async function holdNotificationForDigest(
     title: string;
     body: string;
     href: string | null;
+    detail?: string | null;
   },
   clock: Clock,
 ): Promise<void> {
@@ -159,6 +168,7 @@ export async function holdNotificationForDigest(
     title: notification.title,
     body: notification.body,
     href: notification.href,
+    detail: notification.detail ?? null,
     createdAt: clock.now(),
     digestId: null,
     digestedAt: null,
@@ -237,8 +247,11 @@ export async function sendLearnerDigest(
       .for("update");
     if (items.length === 0) return "empty";
 
-    const offRows = await tx
-      .select({ type: schema.learnerNotificationPreferences.type })
+    const preferenceRows = await tx
+      .select({
+        type: schema.learnerNotificationPreferences.type,
+        emailEnabled: schema.learnerNotificationPreferences.emailEnabled,
+      })
       .from(schema.learnerNotificationPreferences)
       .where(
         and(
@@ -247,12 +260,12 @@ export async function sendLearnerDigest(
             schema.learnerNotificationPreferences.schoolAccountId,
             target.schoolAccountId,
           ),
-          eq(schema.learnerNotificationPreferences.emailEnabled, false),
         ),
       );
+    // Off explicitly, or off by default and never turned on.
     const { included, dropped } = partitionDigestItems(
       items,
-      new Set(offRows.map((row) => row.type)),
+      learnerEmailOffTypes(preferenceRows),
     );
     const digestId = uuidv7(clock);
     const stamp = async (ids: string[], wasIncluded: boolean) => {
@@ -325,9 +338,13 @@ export async function processNotificationDigests(
   const settings = schema.learnerNotificationSettings;
   let sent = 0;
   let held = 0;
-  // Schools whose cap held a digest back: their other learners would be held
-  // too, so they wait for the next pass.
+  // Schools whose daily notification cap has no room left for digests: their
+  // other learners would be held too, so they wait for the next pass. A school
+  // is only skipped once its cap is actually used up, not because one of its
+  // digests was held back.
   const capped = new Set<string>();
+  const exhausted = async (schoolId: string) =>
+    (await notificationCapRemaining(db, schoolId, "digest", clock.now())) === 0;
   // Walks learners in id order, so a busy or failing one is not picked again
   // in this pass and the loop ends.
   let after: string | null = null;
@@ -366,7 +383,7 @@ export async function processNotificationDigests(
         if (outcome === "sent") sent += 1;
         if (outcome === "held") {
           held += 1;
-          capped.add(target.schoolId);
+          if (await exhausted(target.schoolId)) capped.add(target.schoolId);
         }
       } catch (error) {
         options.logger?.error(

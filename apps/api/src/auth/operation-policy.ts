@@ -494,6 +494,8 @@ export const OPERATION_POLICIES = {
   verifyCertificate: publicOp(),
   subscribeNewsletter: publicOp(),
   confirmNewsletterSubscription: publicOp(),
+  unsubscribeNotificationEmails: publicOp(),
+  resubscribeNotificationEmails: publicOp(),
 
   // Storefront application endpoints
   createLearnerMembership: learnerOp(),

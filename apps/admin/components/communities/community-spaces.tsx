@@ -714,10 +714,22 @@ export function CommunitySpaces() {
             </div>
 
             <div className="space-y-4 border-t pt-6">
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="space-follow">Auto-follow on join</Label>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <Label htmlFor="space-follow">Auto-follow on join</Label>
+                  <p
+                    id="space-follow-help"
+                    className="mt-1 text-xs text-muted-foreground"
+                  >
+                    New members follow this space automatically when they join,
+                    or when their plan opens it, and are notified of its new
+                    posts. Existing members aren&apos;t changed, and anyone who
+                    stops following it stays unfollowed.
+                  </p>
+                </div>
                 <Switch
                   id="space-follow"
+                  aria-describedby="space-follow-help"
                   checked={follow}
                   onCheckedChange={setFollow}
                 />

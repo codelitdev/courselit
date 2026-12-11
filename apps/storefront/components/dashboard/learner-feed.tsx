@@ -4,6 +4,8 @@ import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import type { SelectedMedia } from "@frontlit/media-uploader";
 import { type TextEditorContent, TextRenderer } from "@frontlit/text-editor";
 import {
+  Bell,
+  BellRing,
   Bookmark,
   BookmarkCheck,
   Megaphone,
@@ -92,6 +94,7 @@ import {
   type MentionedMember,
 } from "@/lib/community-mentions";
 import { savePostRequest, withSavedFlag } from "@/lib/saved-posts";
+import { spaceFollowRequest, withFollowedFlag } from "@/lib/space-follow";
 import { LARGE_SCREEN_QUERY, useMediaQuery } from "@/lib/use-media-query";
 
 /** Community members can attend public events too, so the feed lists both. */
@@ -726,6 +729,53 @@ function FeedAnnouncement({ banner }: { banner: string }) {
   );
 }
 
+/**
+ * The open space's name and description, with the member's Follow toggle:
+ * followers hear about the space's new posts.
+ */
+function SpaceFeedHeader({
+  space,
+  pending,
+  onToggleFollow,
+}: {
+  space: LearnerSpace;
+  pending: boolean;
+  onToggleFollow: () => void;
+}) {
+  const t = useTranslations("dashboard.feed");
+  const followed = space.followed === true;
+  return (
+    <LearnerCard>
+      <LearnerCardContent className="flex flex-wrap items-start justify-between gap-4">
+        <div className="grid min-w-0 flex-1 gap-1">
+          <LearnerHeader2 className="break-words">{space.name}</LearnerHeader2>
+          {space.description ? (
+            <LearnerText2 className="text-muted-foreground">{space.description}</LearnerText2>
+          ) : null}
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant={followed ? "secondary" : "outline"}
+          aria-pressed={followed}
+          // A toggle keeps one name; aria-pressed says whether it's on.
+          aria-label={t("followSpaceLabel", { name: space.name })}
+          disabled={pending}
+          onClick={onToggleFollow}
+          className="shrink-0"
+        >
+          {followed ? (
+            <BellRing className="size-4" aria-hidden="true" />
+          ) : (
+            <Bell className="size-4" aria-hidden="true" />
+          )}
+          {followed ? t("followingSpace") : t("followSpace")}
+        </Button>
+      </LearnerCardContent>
+    </LearnerCard>
+  );
+}
+
 export function LearnerFeed({
   spaceId,
   embeddedPostDetails = false,
@@ -767,6 +817,7 @@ export function LearnerFeed({
   const [postVideos, setPostVideos] = useState<string[]>([]);
   const [postPoll, setPostPoll] = useState<PollDraft | null>(null);
   const [publishing, setPublishing] = useState(false);
+  const [followPending, setFollowPending] = useState(false);
   const [feedRevision, setFeedRevision] = useState(0);
   const [homeView, setHomeView] = useState<"feed" | "products">("feed");
   /** While a search is typed, its results replace the feed. */
@@ -962,6 +1013,29 @@ export function LearnerFeed({
     }
   }
 
+  async function toggleSpaceFollow(space: LearnerSpace) {
+    if (followPending) return;
+    const previous = space.followed === true;
+    const next = !previous;
+    // Optimistic: show the new state now, put the old one back on failure.
+    setSpaces((current) => withFollowedFlag(current, space.id, next));
+    setFollowPending(true);
+    const request = spaceFollowRequest(space.id, next);
+    try {
+      await requestJson(request.path, { method: request.method });
+      toast.success(
+        next
+          ? t("followedSpaceToast", { name: space.name })
+          : t("unfollowedSpaceToast", { name: space.name }),
+      );
+    } catch (caught) {
+      setSpaces((current) => withFollowedFlag(current, space.id, previous));
+      toast.error(errorText(caught, t("followSpaceError")));
+    } finally {
+      setFollowPending(false);
+    }
+  }
+
   async function publishPost(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!composeSpaceId || !title.trim() || !contentHasText(content) || publishing)
@@ -1100,6 +1174,13 @@ export function LearnerFeed({
     <div className="mx-auto grid w-full max-w-4xl gap-7 lg:items-start lg:has-[>aside>*]:max-w-7xl lg:has-[>aside>*]:grid-cols-[minmax(0,1fr)_18rem] xl:has-[>aside>*]:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="contents lg:grid lg:min-w-0 lg:content-start lg:gap-7">
         <div className="order-1 grid gap-7 empty:hidden">
+          {selectedSpace ? (
+            <SpaceFeedHeader
+              space={selectedSpace}
+              pending={followPending}
+              onToggleFollow={() => void toggleSpaceFollow(selectedSpace)}
+            />
+          ) : null}
           {requestedSpaceId ? null : (
             <LearnerCommunityMembershipBar
               onWritePost={

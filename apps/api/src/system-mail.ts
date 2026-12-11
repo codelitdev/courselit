@@ -41,6 +41,8 @@ export type SystemMailMessage = {
   stream?: MailStream;
   /** Lets SendLit drop a retried duplicate. */
   idempotencyKey?: string;
+  /** Extra headers, e.g. `List-Unsubscribe` and `List-Unsubscribe-Post`. */
+  headers?: Record<string, string>;
 };
 
 export type SystemMailDelivery = "sendlit" | "smtp" | "console";
@@ -125,6 +127,7 @@ export async function sendSystemMail(
         ...(message.fromName ? { fromName: message.fromName } : {}),
         ...(message.replyTo ? { replyTo: message.replyTo } : {}),
         ...(message.idempotencyKey ? { idempotencyKey: message.idempotencyKey } : {}),
+        ...(hasHeaders(message.headers) ? { headers: message.headers } : {}),
       },
       { config: sendLitConfig(env), fetcher: options.fetcher },
     );
@@ -152,6 +155,7 @@ export async function sendSystemMail(
         text: message.text,
         html: message.html ?? textAsHtml(message.text),
         ...(message.replyTo ? { replyTo: message.replyTo } : {}),
+        ...(hasHeaders(message.headers) ? { headers: message.headers } : {}),
       });
       return "smtp";
     } catch (error) {
@@ -167,6 +171,10 @@ export async function sendSystemMail(
 
   console.info("[CourseLit] System email", message); // eslint-disable-line no-console
   return "console";
+}
+
+function hasHeaders(headers: Record<string, string> | undefined): headers is Record<string, string> {
+  return Boolean(headers && Object.keys(headers).length > 0);
 }
 
 /** `EMAIL_FROM` with its name replaced by `fromName`, keeping the address. */

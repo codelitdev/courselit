@@ -26,7 +26,7 @@ See [Checkout and purchases](/docs/learners/purchases) for the checkout page. In
 Members use the same dashboard as learners, see [The learner dashboard](/docs/learners/learner-dashboard):
 
 - **Home** shows the community's name, your welcome banner and the posts from every space they can open, with a search box above them (see [Searching](#searching)).
-- Each space has its own page from the **Spaces** group in the sidebar.
+- Each space has its own page from the **Spaces** group in the sidebar. Its header shows the space's name and description and a **Follow** button: members who follow a space are notified of its new posts. Click **Following** to stop. Spaces with auto-follow on are followed for them when they join, and a space they stopped following stays that way, even if they leave and join again.
 - Spaces their plan doesn't include are listed there too, with a lock icon, unless you hid them. Opening one shows its name and description and an **Upgrade to** button for each plan that includes it (see [Upgrading to another plan](#upgrading-to-another-plan)).
 - Pinned posts are marked and stay at the top.
 - When you turn on [direct messages](/docs/communities/direct-messages), **Messages** in the sidebar opens their private conversations.

@@ -4,8 +4,15 @@ import { and, count, eq, gte, inArray, ne } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import {
+  type NotificationEmailPriority,
+  notificationCapLimit,
+} from "./notification-email-policy.js";
+import { learnerUnsubscribe } from "./notification-unsubscribe.js";
+import {
   emailExpiry,
   emailShowsCourseLitBadge,
+  isUnsubscribeScope,
+  type NotificationEmailContent,
   PLATFORM_MAIL_DAILY_CAPS,
   platformMailTier,
   renderSchoolEmail,
@@ -59,6 +66,8 @@ export async function insertInBatches<T>(
  * mail waits for the next UTC day (or is dropped when it would only arrive
  * after its `expiresAt`), and every held email is counted for the owners'
  * notice (platform-mail-held.ts), whose notice is refreshed once per outcome.
+ * `priorities` gives each notification email's priority, in order, as
+ * `queueSchoolEmail` takes it (`direct` when not given).
  */
 export async function queueSchoolEmails(
   db: AppDb,
@@ -66,6 +75,7 @@ export async function queueSchoolEmails(
   payloads: readonly SendSchoolEmailPayload[],
   clock: Clock,
   stream: MailStream = "transactional",
+  priorities: readonly NotificationEmailPriority[] = [],
 ): Promise<Array<"queued" | "deferred" | "skipped">> {
   if (payloads.length === 0) return [];
   const now = clock.now();
@@ -107,10 +117,15 @@ export async function queueSchoolEmails(
   const fromName = stream !== "staff" ? senderName(school.name) : null;
   const badge = stream !== "staff" && emailShowsCourseLitBadge(school);
   const outcomes: Array<"queued" | "deferred" | "skipped"> = [];
-  const heldCounts: Record<HeldMailOutcome, number> = { skipped: 0, deferred: 0, expired: 0 };
+  const heldCounts: Record<HeldMailOutcome, number> = {
+    skipped: 0,
+    throttled: 0,
+    deferred: 0,
+    expired: 0,
+  };
   const nextDay = new Date(startOfUtcDay(now).getTime() + 24 * 60 * 60 * 1000);
   const jobs: Array<typeof schema.integrationOutboxJobs.$inferInsert> = [];
-  for (const payload of payloads) {
+  for (const [index, payload] of payloads.entries()) {
     const expiresAt = emailExpiry(payload);
     // Already too late to be useful: not a cap's doing, so nothing to report.
     if (expiresAt && expiresAt <= now) {
@@ -118,12 +133,16 @@ export async function queueSchoolEmails(
       continue;
     }
     let nextAttemptAt = now;
+    if (
+      capped &&
+      stream === "notifications" &&
+      used >= notificationCapLimit(cap, priorities[index] ?? "direct")
+    ) {
+      heldCounts[used >= cap ? "skipped" : "throttled"] += 1;
+      outcomes.push("skipped");
+      continue;
+    }
     if (capped && used >= cap) {
-      if (stream === "notifications") {
-        heldCounts.skipped += 1;
-        outcomes.push("skipped");
-        continue;
-      }
       nextAttemptAt = nextDay;
       if (expiresAt && expiresAt <= nextAttemptAt) {
         heldCounts.expired += 1;
@@ -192,7 +211,7 @@ export async function queueSchoolEmails(
   await insertInBatches(jobs, (batch) => db.insert(schema.integrationOutboxJobs).values(batch));
   // Count every held email, then refresh the owners' notice once per outcome
   // (`recordHeldPlatformMail` counts the last one itself).
-  for (const outcome of ["skipped", "deferred", "expired"] as const) {
+  for (const outcome of ["skipped", "throttled", "deferred", "expired"] as const) {
     const held = heldCounts[outcome];
     if (held === 0) continue;
     await insertInBatches(
@@ -216,9 +235,14 @@ export async function queueSchoolEmails(
 export type LearnerNotificationEmail = {
   schoolAccountId: string;
   notificationId: string;
+  /** The notification's type, which the email's unsubscribe link turns off. */
+  type: string;
   title: string;
   body: string;
   href: string | null;
+  /** Richer content for the email than the in-app title and body. */
+  email?: NotificationEmailContent;
+  priority: NotificationEmailPriority;
 };
 
 /**
@@ -259,35 +283,47 @@ export async function queueLearnerNotificationEmails(
   if (!origin) return;
   const { locale, t } = createLearnerTranslator(school.locale);
   const settingsUrl = `${origin}/dashboard/account/notifications`;
-  // Most fan-outs send everyone the same text; render each distinct one once.
-  const rendered = new Map<string, { html: string; text: string }>();
   const payloads: SendSchoolEmailPayload[] = [];
+  const priorities: NotificationEmailPriority[] = [];
   for (const item of items) {
     const to = recipients.get(item.schoolAccountId);
     if (!to) continue;
-    const key = JSON.stringify([item.body, item.href]);
-    let email = rendered.get(key);
-    if (!email) {
-      email = renderSchoolEmail({
-        schoolName: school.name,
-        lang: locale,
-        paragraphs: [item.body],
-        button: item.href
-          ? { label: t("emails.notification.button"), url: absoluteUrl(origin, item.href) }
-          : undefined,
-        footer: {
-          text: t("emails.notification.footer"),
-          link: { label: t("emails.notification.manage"), url: settingsUrl },
-        },
-      });
-      rendered.set(key, email);
-    }
+    // Rendered per recipient: each carries its own unsubscribe link.
+    const unsubscribe = isUnsubscribeScope(item.type)
+      ? learnerUnsubscribe(origin, {
+          schoolId,
+          schoolAccountId: item.schoolAccountId,
+          scope: item.type,
+        })
+      : null;
+    const email = renderSchoolEmail({
+      schoolName: school.name,
+      lang: locale,
+      paragraphs: item.email?.paragraphs ?? [item.body],
+      quote: item.email?.quote,
+      steps: item.email?.steps?.map((step) => ({
+        text: step.text,
+        link: { label: step.link.label, url: absoluteUrl(origin, step.link.href) },
+      })),
+      button: item.href
+        ? { label: t("emails.notification.button"), url: absoluteUrl(origin, item.href) }
+        : undefined,
+      footer: {
+        text: t("emails.notification.footer"),
+        link: { label: t("emails.notification.manage"), url: settingsUrl },
+        ...(unsubscribe
+          ? { unsubscribe: { label: t("emails.notification.unsubscribe"), url: unsubscribe.url } }
+          : {}),
+      },
+    });
     payloads.push({
       to,
-      subject: item.title,
+      subject: item.email?.subject ?? item.title,
       ...email,
       idempotencyKey: `notification:${item.notificationId}`,
+      ...(unsubscribe ? { headers: unsubscribe.headers } : {}),
     });
+    priorities.push(item.priority);
   }
-  await queueSchoolEmails(db, schoolId, payloads, clock, "notifications");
+  await queueSchoolEmails(db, schoolId, payloads, clock, "notifications", priorities);
 }

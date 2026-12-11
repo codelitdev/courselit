@@ -3,6 +3,12 @@ import { createLearnerTranslator, type LearnerTranslator } from "@courselit/lear
 import { and, count, eq, gte } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { schoolSiteUrl } from "./membership-events.js";
+import {
+  LEARNER_NOTIFICATION_TYPES,
+  type NotificationEmailPriority,
+  notificationCapLimit,
+} from "./notification-email-policy.js";
+import { learnerUnsubscribe, type UnsubscribeScope } from "./notification-unsubscribe.js";
 import { recordHeldPlatformMail } from "./platform-mail-held.js";
 import { senderName } from "./sendlit-sender.js";
 import {
@@ -35,6 +41,8 @@ export type SendSchoolEmailPayload = {
    * Stored as an ISO string.
    */
   expiresAt?: Date | string;
+  /** Extra headers, e.g. `List-Unsubscribe` on learner notification mail. */
+  headers?: Record<string, string>;
 };
 
 /**
@@ -128,19 +136,68 @@ function startOfUtcDay(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }
 
+async function platformMailUsedToday(
+  db: AppDb,
+  schoolId: string,
+  stream: "transactional" | "notifications",
+  now: Date,
+): Promise<number> {
+  const [row] = await db
+    .select({ count: count() })
+    .from(schema.rateLimitEvents)
+    .where(
+      and(
+        eq(schema.rateLimitEvents.schoolId, schoolId),
+        eq(schema.rateLimitEvents.scope, "platform_mail"),
+        eq(schema.rateLimitEvents.action, stream),
+        gte(schema.rateLimitEvents.createdAt, startOfUtcDay(now)),
+      ),
+    );
+  return Number(row?.count ?? 0);
+}
+
+/**
+ * How many more notification emails of `priority` the school may send today;
+ * null when it is uncapped. Zero means mail of that priority is held back.
+ */
+export async function notificationCapRemaining(
+  db: AppDb,
+  schoolId: string,
+  priority: NotificationEmailPriority,
+  now: Date,
+): Promise<number | null> {
+  const [school] = await db
+    .select({ lastPlan: schema.schools.lastPlan })
+    .from(schema.schools)
+    .where(eq(schema.schools.id, schoolId))
+    .limit(1);
+  if (!school) return 0;
+  const tier = platformMailTier(school.lastPlan);
+  if (!tier) return null;
+  const limit = notificationCapLimit(PLATFORM_MAIL_DAILY_CAPS.notifications[tier], priority);
+  return Math.max(0, limit - (await platformMailUsedToday(db, schoolId, "notifications", now)));
+}
+
 type EmailBody = {
   schoolName: string;
   /** The email's language, for `<html lang>`. */
   lang?: string;
   paragraphs: string[];
+  /** A short quote of what someone wrote, set off under the paragraphs. */
+  quote?: string;
   /** A one-time code, shown large under the paragraphs. */
   code?: string;
   /** A short list of things to do next, each with a link, under the
    * paragraphs. */
   steps?: { text: string; link: { label: string; url: string } }[];
   button?: { label: string; url: string };
-  /** Small print under the button, e.g. where to change email settings. */
-  footer?: { text: string; link?: { label: string; url: string } };
+  /** Small print under the button, e.g. where to change email settings, and
+   * a link to unsubscribe from this kind of email. */
+  footer?: {
+    text: string;
+    link?: { label: string; url: string };
+    unsubscribe?: { label: string; url: string };
+  };
 };
 
 export function renderSchoolEmail(body: EmailBody): { html: string; text: string } {
@@ -150,6 +207,9 @@ export function renderSchoolEmail(body: EmailBody): { html: string; text: string
         `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#111827">${escapeHtml(paragraph)}</p>`,
     )
     .join("");
+  const quote = body.quote
+    ? `<blockquote style="margin:0 0 16px;padding:8px 12px;border-left:3px solid #d1d5db;font-size:15px;line-height:1.6;color:#374151">${escapeHtml(body.quote)}</blockquote>`
+    : "";
   const steps = body.steps?.length
     ? `<ul style="margin:0 0 16px;padding-left:20px">${body.steps
         .map(
@@ -169,12 +229,17 @@ export function renderSchoolEmail(body: EmailBody): { html: string; text: string
         body.footer.link
           ? ` <a href="${escapeHtml(body.footer.link.url)}" style="color:#6b7280">${escapeHtml(body.footer.link.label)}</a>`
           : ""
+      }${
+        body.footer.unsubscribe
+          ? ` · <a href="${escapeHtml(body.footer.unsubscribe.url)}" style="color:#6b7280">${escapeHtml(body.footer.unsubscribe.label)}</a>`
+          : ""
       }</p>`
     : "";
-  const html = `<!doctype html><html lang="${escapeHtml(body.lang ?? "en")}"><body style="margin:0;padding:24px;background:#ffffff;font-family:Arial,sans-serif"><div style="max-width:560px;margin:0 auto">${paragraphs}${steps}${code}${button}<p style="margin:0;font-size:14px;color:#374151">${escapeHtml(body.schoolName)}</p>${footer}</div></body></html>`;
+  const html = `<!doctype html><html lang="${escapeHtml(body.lang ?? "en")}"><body style="margin:0;padding:24px;background:#ffffff;font-family:Arial,sans-serif"><div style="max-width:560px;margin:0 auto">${paragraphs}${quote}${steps}${code}${button}<p style="margin:0;font-size:14px;color:#374151">${escapeHtml(body.schoolName)}</p>${footer}</div></body></html>`;
 
   const text = [
     ...body.paragraphs,
+    ...(body.quote ? [`> ${body.quote}`] : []),
     ...(body.steps ?? []).map(
       (step) => `- ${step.text} ${step.link.label}: ${step.link.url}`,
     ),
@@ -186,6 +251,9 @@ export function renderSchoolEmail(body: EmailBody): { html: string; text: string
           body.footer.link
             ? `${body.footer.text} ${body.footer.link.label}: ${body.footer.link.url}`
             : body.footer.text,
+          ...(body.footer.unsubscribe
+            ? [`${body.footer.unsubscribe.label}: ${body.footer.unsubscribe.url}`]
+            : []),
         ]
       : []),
   ].join("\n\n");
@@ -238,6 +306,10 @@ export async function schoolEmailSender(
  * notifications over theirs are skipped and stay in-app. Every email held
  * back is counted and shown to the school's owners (platform-mail-held.ts).
  * Sign-in codes and staff mail are never capped.
+ *
+ * Notification mail shares its cap by `priority` (notification-email-policy.ts):
+ * broadcast mail stops once the day's notification mail reaches its share,
+ * leaving the rest for mail about the recipient and for digests.
  */
 export async function queueSchoolEmail(
   db: AppDb,
@@ -245,6 +317,7 @@ export async function queueSchoolEmail(
   payload: SendSchoolEmailPayload,
   clock: Clock,
   stream: MailStream = "transactional",
+  priority: NotificationEmailPriority = "direct",
 ): Promise<"queued" | "deferred" | "skipped"> {
   const now = clock.now();
   const [school] = await db
@@ -270,23 +343,16 @@ export async function queueSchoolEmail(
     if (tier) {
       const cap = PLATFORM_MAIL_DAILY_CAPS[stream][tier];
       const dayStart = startOfUtcDay(now);
-      const [row] = await db
-        .select({ count: count() })
-        .from(schema.rateLimitEvents)
-        .where(
-          and(
-            eq(schema.rateLimitEvents.schoolId, schoolId),
-            eq(schema.rateLimitEvents.scope, "platform_mail"),
-            eq(schema.rateLimitEvents.action, stream),
-            gte(schema.rateLimitEvents.createdAt, dayStart),
-          ),
+      const used = await platformMailUsedToday(db, schoolId, stream, now);
+      if (stream === "notifications" && used >= notificationCapLimit(cap, priority)) {
+        await recordHeldPlatformMail(
+          db,
+          { schoolId, stream, outcome: used >= cap ? "skipped" : "throttled" },
+          clock,
         );
-      const used = Number(row?.count ?? 0);
+        return "skipped";
+      }
       if (used >= cap) {
-        if (stream === "notifications") {
-          await recordHeldPlatformMail(db, { schoolId, stream, outcome: "skipped" }, clock);
-          return "skipped";
-        }
         nextAttemptAt = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
         if (expiresAt && expiresAt <= nextAttemptAt) {
           await recordHeldPlatformMail(db, { schoolId, stream, outcome: "expired" }, clock);
@@ -398,7 +464,11 @@ async function loadRecipient(db: AppDb, schoolId: string, schoolAccountId: strin
 /** A notification email's own content, for notifications that say more by
  * email than fits in the app. */
 export type NotificationEmailContent = {
+  /** The email's subject instead of the notification's title. */
+  subject?: string;
   paragraphs: string[];
+  /** A short quote of what was written, e.g. a post's opening words. */
+  quote?: string;
   steps: { text: string; link: { label: string; href: string } }[];
 };
 
@@ -411,12 +481,16 @@ export async function queueNotificationEmail(
     schoolAccountId: string;
     audience: "learner" | "admin";
     notificationId: string;
+    /** The notification's type, which a learner's unsubscribe link turns off. */
+    type: string;
     title: string;
     body: string;
     href: string | null;
     /** Replaces the body in the email with richer content: paragraphs and a
      * list of next steps whose links are admin or site paths. */
     email?: NotificationEmailContent;
+    /** How this email competes for the school's daily notification cap. */
+    priority?: NotificationEmailPriority;
   },
   clock: Clock,
 ): Promise<void> {
@@ -435,11 +509,21 @@ export async function queueNotificationEmail(
     input.audience === "admin"
       ? `${origin}/settings/notifications`
       : `${origin}/dashboard/account/notifications`;
+  // Staff are signed-in team members and manage their email in the admin app.
+  const unsubscribe =
+    input.audience === "learner" && isUnsubscribeScope(input.type)
+      ? learnerUnsubscribe(origin, {
+          schoolId: input.schoolId,
+          schoolAccountId: input.schoolAccountId,
+          scope: input.type,
+        })
+      : null;
   const rendered = renderSchoolEmail({
     schoolName: school.name,
     lang: locale,
     paragraphs: input.email?.paragraphs ?? [input.body],
-    steps: input.email?.steps.map((step) => ({
+    quote: input.email?.quote,
+    steps: input.email?.steps?.map((step) => ({
       text: step.text,
       link: { label: step.link.label, url: absoluteUrl(origin, step.link.href) },
     })),
@@ -449,6 +533,9 @@ export async function queueNotificationEmail(
     footer: {
       text: t("emails.notification.footer"),
       link: { label: t("emails.notification.manage"), url: settingsUrl },
+      ...(unsubscribe
+        ? { unsubscribe: { label: t("emails.notification.unsubscribe"), url: unsubscribe.url } }
+        : {}),
     },
   });
   await queueSchoolEmail(
@@ -456,13 +543,28 @@ export async function queueNotificationEmail(
     input.schoolId,
     {
       to: recipient.email,
-      subject: input.title,
+      subject: input.email?.subject ?? input.title,
       ...rendered,
       idempotencyKey: `notification:${input.notificationId}`,
+      ...(unsubscribe ? { headers: unsubscribe.headers } : {}),
     },
     clock,
     input.audience === "admin" ? "staff" : "notifications",
+    input.priority ?? "direct",
   );
+}
+
+const UNSUBSCRIBABLE_TYPES: ReadonlySet<string> = new Set(LEARNER_NOTIFICATION_TYPES);
+
+/** Whether a learner notification type has its own unsubscribe link. */
+export function isUnsubscribeScope(type: string): type is UnsubscribeScope {
+  return UNSUBSCRIBABLE_TYPES.has(type);
+}
+
+/** One digest or notification line: the activity, then a short quote of
+ * what was written, when there is one. */
+export function notificationLine(text: string, detail: string | null | undefined): string {
+  return detail ? `${text} — ${detail}` : text;
 }
 
 /** How many notifications a digest email lists; the rest are counted. */
@@ -479,7 +581,7 @@ export async function queueNotificationDigestEmail(
     schoolId: string;
     schoolAccountId: string;
     digestId: string;
-    items: { title: string; body: string; href: string | null }[];
+    items: { title: string; body: string; href: string | null; detail?: string | null }[];
   },
   clock: Clock,
 ): Promise<"queued" | "deferred" | "skipped" | "undeliverable"> {
@@ -495,6 +597,12 @@ export async function queueNotificationDigestEmail(
   const listed = input.items.slice(0, DIGEST_EMAIL_MAX_ITEMS);
   const hidden = input.items.length - listed.length;
   const notificationsUrl = `${origin}/dashboard/notifications`;
+  // The digest sums up all community email, so its link turns all of it off.
+  const unsubscribe = learnerUnsubscribe(origin, {
+    schoolId: input.schoolId,
+    schoolAccountId: input.schoolAccountId,
+    scope: "all",
+  });
   const rendered = renderSchoolEmail({
     schoolName: school.name,
     lang: locale,
@@ -503,7 +611,7 @@ export async function queueNotificationDigestEmail(
     ],
     steps: [
       ...listed.map((item) => ({
-        text: `${item.title}: ${item.body}`,
+        text: notificationLine(`${item.title}: ${item.body}`, item.detail),
         link: {
           label: t("emails.notificationDigest.open"),
           url: item.href ? absoluteUrl(origin, item.href) : notificationsUrl,
@@ -528,6 +636,14 @@ export async function queueNotificationDigestEmail(
         label: t("emails.notification.manage"),
         url: `${origin}/dashboard/account/notifications`,
       },
+      ...(unsubscribe
+        ? {
+            unsubscribe: {
+              label: t("emails.notificationDigest.unsubscribe"),
+              url: unsubscribe.url,
+            },
+          }
+        : {}),
     },
   });
   return queueSchoolEmail(
@@ -538,9 +654,11 @@ export async function queueNotificationDigestEmail(
       subject: t("emails.notificationDigest.subject"),
       ...rendered,
       idempotencyKey: `notification-digest:${input.digestId}`,
+      ...(unsubscribe ? { headers: unsubscribe.headers } : {}),
     },
     clock,
     "notifications",
+    "digest",
   );
 }
 

@@ -139,6 +139,41 @@ export const spaceFollowers = pgTable(
 );
 
 /**
+ * A member's explicit "stop following" of a space. Auto-follow (a space's
+ * `follow` setting, applied when someone joins the community or their plan
+ * opens the space) never follows a space back while this row exists; following
+ * the space again removes it.
+ */
+export const spaceUnfollows = pgTable(
+  "space_unfollows",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    spaceId: uuid("space_id")
+      .notNull()
+      .references(() => spaces.id, { onDelete: "cascade" }),
+    schoolAccountId: uuid("school_account_id")
+      .notNull()
+      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    uniqueUnfollow: uniqueIndex("space_unfollows_space_account_uidx").on(
+      table.spaceId,
+      table.schoolAccountId,
+    ),
+    // Account first, so deleting an account (and its cascades) can use it.
+    accountLookup: index("space_unfollows_account_idx").on(
+      table.schoolAccountId,
+      table.schoolId,
+      table.spaceId,
+    ),
+  }),
+);
+
+/**
  * When a member last looked at a feed: the home feed (no space) or one space's.
  * Posts and comments after it show as new to them.
  */

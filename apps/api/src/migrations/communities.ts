@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { communityGifUrls, communityVideoUrls } from "../communities.js";
 import { bumpPostActivity } from "../community-feed.js";
 import * as schema from "../db/schema/index.js";
+import { type AutoFollowMember, autoFollowCommunitySpaces } from "../space-auto-follow.js";
 import { ensureCommunitySpace } from "../spaces.js";
 import { majorToMinor } from "@courselit/api-contract/money";
 import type { AppDb } from "../types.js";
@@ -882,6 +883,12 @@ export async function importLegacyCommunities(
       return mappedOrReject(COLLECTIONS.communities, communitySourceId, "communities");
     };
 
+    // Imported active members follow the community's auto-follow spaces,
+    // like members who join; one statement per community.
+    const importedActive = new Map<
+      string,
+      { schoolId: string; communityPublicId: string; members: AutoFollowMember[] }
+    >();
     for (const raw of data.memberships) {
       const record = asRecord(raw);
       const sourceId = sourceIdFor(record, "membershipId", "_id", "id");
@@ -957,6 +964,22 @@ export async function importLegacyCommunities(
       await addMapping(db, { clock: input.clock, runId, sourceSystem, sourceCollection: COLLECTIONS.memberships, sourceId, targetTable: "learnerMemberships", targetId, schoolId: communityRow.schoolId });
       counts.imported += 1;
       counts.membershipsImported += 1;
+      if (status === "active") {
+        const key = `${communityRow.schoolId}:${communityRow.publicId}`;
+        const group = importedActive.get(key) ?? {
+          schoolId: communityRow.schoolId,
+          communityPublicId: communityRow.publicId,
+          members: [],
+        };
+        group.members.push({
+          schoolAccountId: identity.schoolAccountId!,
+          paymentPlanId: paymentPlan[0]?.publicId ?? null,
+        });
+        importedActive.set(key, group);
+      }
+    }
+    for (const group of importedActive.values()) {
+      await autoFollowCommunitySpaces(db, group, input.clock);
     }
 
     for (const raw of data.posts) {

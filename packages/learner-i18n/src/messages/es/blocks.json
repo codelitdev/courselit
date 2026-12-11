@@ -104,6 +104,23 @@
     "invalid": "Este enlace de confirmación no es válido o ha caducado. Vuelve a suscribirte para recibir uno nuevo.",
     "failed": "No pudimos confirmar tu suscripción en este momento. Inténtalo de nuevo más tarde."
   },
+  "notificationUnsubscribe": {
+    "title": "Preferencias de correo",
+    "working": "Actualizando tu configuración de correo…",
+    "doneTitle": "Se canceló tu suscripción",
+    "doneType": "Ya no recibirás correos de {school} sobre «{activity}».",
+    "doneAll": "Ya no recibirás correos de la comunidad de {school}.",
+    "appStill": "Seguirás viendo esta actividad en tus notificaciones del sitio.",
+    "settings": "Administrar la configuración de notificaciones",
+    "undo": "Deshacer",
+    "undoing": "Deshaciendo…",
+    "undoneTitle": "Vuelves a estar suscrito",
+    "undoneType": "Volverás a recibir correos de {school} sobre «{activity}».",
+    "undoneAll": "Volverás a recibir correos de la comunidad de {school}.",
+    "invalid": "Este enlace para cancelar la suscripción no es válido.",
+    "failed": "No pudimos actualizar tu configuración de correo en este momento. Inténtalo de nuevo más tarde.",
+    "retry": "Intentar de nuevo"
+  },
   "captchaFailed": "No pudimos confirmar que no eres un robot. Inténtalo de nuevo.",
   "joinTheCommunity": "Unirte a la comunidad",
   "getTheDownload": "Obtener la descarga",

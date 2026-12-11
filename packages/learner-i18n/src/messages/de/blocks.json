@@ -104,6 +104,23 @@
     "invalid": "Dieser Bestätigungslink ist ungültig oder abgelaufen. Melde dich erneut an, um einen neuen zu erhalten.",
     "failed": "Wir konnten dein Abo gerade nicht bestätigen. Bitte versuche es später erneut."
   },
+  "notificationUnsubscribe": {
+    "title": "E-Mail-Einstellungen",
+    "working": "Deine E-Mail-Einstellungen werden aktualisiert …",
+    "doneTitle": "Du bist abgemeldet",
+    "doneType": "Du erhältst von {school} keine E-Mails mehr zu „{activity}“.",
+    "doneAll": "Du erhältst von {school} keine Community-E-Mails mehr.",
+    "appStill": "Diese Aktivitäten siehst du weiterhin in deinen Benachrichtigungen auf der Website.",
+    "settings": "Benachrichtigungseinstellungen verwalten",
+    "undo": "Rückgängig machen",
+    "undoing": "Wird rückgängig gemacht …",
+    "undoneTitle": "Du bist wieder angemeldet",
+    "undoneType": "Du erhältst von {school} wieder E-Mails zu „{activity}“.",
+    "undoneAll": "Du erhältst von {school} wieder Community-E-Mails.",
+    "invalid": "Dieser Abmeldelink ist ungültig.",
+    "failed": "Wir konnten deine E-Mail-Einstellungen gerade nicht ändern. Bitte versuche es später erneut.",
+    "retry": "Erneut versuchen"
+  },
   "captchaFailed": "Wir konnten nicht bestätigen, dass du kein Roboter bist. Bitte versuche es erneut.",
   "joinTheCommunity": "Der Community beitreten",
   "getTheDownload": "Download holen",
