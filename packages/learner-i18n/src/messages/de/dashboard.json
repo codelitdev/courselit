@@ -122,6 +122,7 @@
     "installmentsPaid": "{paid} von {count, plural, one {# Rate} other {# Raten}} bezahlt",
     "installmentsPaidOverdue": "{paid} von {count, plural, one {# Rate} other {# Raten}} bezahlt – Zahlung überfällig",
     "activeRenews": "Abo aktiv – verlängert sich am {date}",
+    "trialEnds": "Kostenloser Testzeitraum – endet am {date}",
     "active": "Abo aktiv",
     "cancellingUntil": "Gekündigt – Zugriff bis {date}",
     "cancelling": "Gekündigt – Zugriff bis zum Ende des Abrechnungszeitraums",

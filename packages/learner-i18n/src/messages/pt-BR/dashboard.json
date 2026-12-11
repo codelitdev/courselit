@@ -122,6 +122,7 @@
     "installmentsPaid": "{paid} de {count, plural, one {# parcela paga} other {# parcelas pagas}}",
     "installmentsPaidOverdue": "{paid} de {count, plural, one {# parcela paga} other {# parcelas pagas}}: pagamento em atraso",
     "activeRenews": "Assinatura ativa: renova em {date}",
+    "trialEnds": "Teste grátis: termina em {date}",
     "active": "Assinatura ativa",
     "cancellingUntil": "Cancelada: acesso até {date}",
     "cancelling": "Cancelada: acesso até o fim do período de cobrança",

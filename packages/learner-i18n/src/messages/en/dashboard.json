@@ -122,6 +122,7 @@
     "installmentsPaid": "{paid} of {count, plural, one {# installment} other {# installments}} paid",
     "installmentsPaidOverdue": "{paid} of {count, plural, one {# installment} other {# installments}} paid — payment overdue",
     "activeRenews": "Subscription active — renews on {date}",
+    "trialEnds": "Free trial — ends on {date}",
     "active": "Subscription active",
     "cancellingUntil": "Cancelled — access until {date}",
     "cancelling": "Cancelled — access until the end of the billing period",
