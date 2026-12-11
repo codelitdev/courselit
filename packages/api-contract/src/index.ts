@@ -3578,6 +3578,26 @@ export const eventCalendarFileSchema = z.object({
   content: z.string(),
 });
 
+/**
+ * A page of a post's comments, in thread order: `limit` top-level comments,
+ * oldest first, each followed by all of its replies. `commentId` returns the
+ * page that starts with that comment's thread (for links to one comment);
+ * `before` returns the threads just before a page's `previousCursor`.
+ */
+export const communityCommentListQuerySchema = communityListQuerySchema
+  .omit({ spaceId: true })
+  .extend({
+    before: z.string().max(500).optional(),
+    commentId: z.string().trim().min(1).max(100).optional(),
+  });
+
+export const communityCommentPageSchema = z.object({
+  items: z.array(communityCommentSchema),
+  nextCursor: z.string().nullable(),
+  /** Pass as `before` to load the threads ahead of this page; null at the start. */
+  previousCursor: z.string().nullable().optional(),
+});
+
 export const communityMembershipListQuerySchema = communityListQuerySchema.extend({
   status: z
     .enum(["active", "payment_failed", "expired", "pending", "rejected", "paused", "banned"])
@@ -3585,6 +3605,18 @@ export const communityMembershipListQuerySchema = communityListQuerySchema.exten
   /** Matches the member's name or email, ignoring case. */
   search: z.string().trim().max(200).optional(),
 });
+
+/** How many of a community's members have each status, for the list's search. */
+export const communityMemberStatusCountsSchema = z.object({
+  active: z.number().int().nonnegative(),
+  payment_failed: z.number().int().nonnegative(),
+  expired: z.number().int().nonnegative(),
+  pending: z.number().int().nonnegative(),
+  rejected: z.number().int().nonnegative(),
+  paused: z.number().int().nonnegative(),
+  banned: z.number().int().nonnegative(),
+});
+export type CommunityMemberStatusCounts = z.infer<typeof communityMemberStatusCountsSchema>;
 
 export const communityMembersExportQuerySchema = z.object({
   status: communityMembershipListQuerySchema.shape.status,
@@ -3609,13 +3641,27 @@ export const COMMUNITY_MEMBERS_BULK_LIMIT = 100;
  * One decision for several members at once. `approve` lets waiting people in,
  * `reject` turns down waiting people, `remove` takes active members out.
  * Rejecting and removing need a reason, which the learners are told.
+ *
+ * Name the members with `membershipIds`, or pass `match` to act on every
+ * member matching the list's status and search filters. A `match` call handles
+ * up to {@link COMMUNITY_MEMBERS_BULK_LIMIT} members (oldest first) and
+ * returns a `nextCursor`; call again with it as `cursor` until it is null.
  */
 export const bulkUpdateCommunityMembersBodySchema = z.object({
   action: z.enum(["approve", "reject", "remove"]),
   membershipIds: z
     .array(z.string().min(1).max(100))
     .min(1)
-    .max(COMMUNITY_MEMBERS_BULK_LIMIT),
+    .max(COMMUNITY_MEMBERS_BULK_LIMIT)
+    .optional(),
+  match: z
+    .object({
+      status: communityMembershipListQuerySchema.shape.status,
+      search: communityMembershipListQuerySchema.shape.search,
+    })
+    .optional(),
+  /** With `match`: the `nextCursor` of the previous call. */
+  cursor: z.string().max(500).optional(),
   rejectionReason: z.string().trim().max(2_000).optional(),
 });
 export type BulkUpdateCommunityMembersBody = z.infer<
@@ -3634,6 +3680,8 @@ export const bulkUpdateCommunityMembersResultSchema = z.object({
   ),
   succeeded: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),
+  /** With `match`: pass as `cursor` to handle the next members; null when done. */
+  nextCursor: z.string().nullable().optional(),
 });
 export type BulkUpdateCommunityMembersResult = z.infer<
   typeof bulkUpdateCommunityMembersResultSchema
@@ -4990,6 +5038,8 @@ export const contract = c.router({
       200: z.object({
         items: z.array(communityMembershipSchema),
         nextCursor: z.string().nullable(),
+        /** On the first page: how many members have each status, for the search. */
+        statusCounts: communityMemberStatusCountsSchema.optional(),
       }),
       401: platformErrorSchema,
       403: platformErrorSchema,
@@ -5180,12 +5230,9 @@ export const contract = c.router({
     method: "GET",
     path: "/v1/community-posts/:postId/comments",
     pathParams: z.object({ postId: z.string() }),
-    query: communityListQuerySchema,
+    query: communityCommentListQuerySchema,
     responses: {
-      200: z.object({
-        items: z.array(communityCommentSchema),
-        nextCursor: z.string().nullable(),
-      }),
+      200: communityCommentPageSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
@@ -6142,12 +6189,9 @@ export const contract = c.router({
     method: "GET",
     path: "/v1/learner/community-posts/:postId/comments",
     pathParams: z.object({ postId: z.string() }),
-    query: communityListQuerySchema,
+    query: communityCommentListQuerySchema,
     responses: {
-      200: z.object({
-        items: z.array(communityCommentSchema),
-        nextCursor: z.string().nullable(),
-      }),
+      200: communityCommentPageSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,

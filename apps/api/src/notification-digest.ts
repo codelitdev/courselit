@@ -166,15 +166,24 @@ export async function holdNotificationForDigest(
   });
 }
 
-export type DigestOutcome = "sent" | "empty" | "not_due" | "busy";
+/** `held`: the email couldn't be queued (the school's daily notification
+ * cap); the items keep waiting for a later pass. */
+export type DigestOutcome = "sent" | "empty" | "not_due" | "busy" | "held";
+
+/**
+ * How long an item waits for a digest before it is left out. Items wait
+ * while the school's notification cap holds digests back; past this they
+ * are taken without being emailed, so they never pile up.
+ */
+export const DIGEST_ITEM_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Sends one learner's digest if it is due, in a single transaction: lock the
  * learner's settings row (skipping it when another worker holds it), check
  * the digest is still due, take every waiting item, queue the email and move
  * the clock. A second worker, or a rerun, finds the items taken and the
- * clock moved, so nothing is sent twice; a failure rolls everything back, so
- * nothing is lost.
+ * clock moved, so nothing is sent twice; a failure, or an email the daily
+ * cap holds back, leaves the items waiting, so nothing is lost.
  */
 export async function sendLearnerDigest(
   db: AppDb,
@@ -253,26 +262,51 @@ export async function sendLearnerDigest(
         .set({ digestId, digestedAt: now, included: wasIncluded })
         .where(inArray(itemsTable.id, ids));
     };
-    await stamp(
-      included.map((item) => item.id),
-      true,
-    );
+    // Items the learner turned email off for are taken either way.
     await stamp(
       dropped.map((item) => item.id),
       false,
     );
     if (included.length === 0) return "empty";
 
-    await queueNotificationDigestEmail(
+    // Too old to be worth emailing: taken without being listed, so a learner
+    // held back by the cap for days gets a digest of recent activity, not a
+    // backlog. They stay in the app.
+    const staleBefore = now.getTime() - DIGEST_ITEM_MAX_AGE_MS;
+    const stale = included.filter((item) => item.createdAt.getTime() < staleBefore);
+    const fresh = included.filter((item) => item.createdAt.getTime() >= staleBefore);
+    if (fresh.length === 0) {
+      await stamp(
+        stale.map((item) => item.id),
+        false,
+      );
+      return "empty";
+    }
+
+    // Items are only taken once the email is queued. Over the school's daily
+    // notification cap the email is skipped, so they stay waiting and roll
+    // into the next pass, and the clock stays put so that pass tries again.
+    const queued = await queueNotificationDigestEmail(
       tx,
-      { ...target, digestId, items: included },
+      { ...target, digestId, items: fresh },
       clock,
+    );
+    if (queued === "skipped" || queued === "deferred") return "held";
+    // Undeliverable (the account is being deleted, or the school has no
+    // site): taken without an email, as no later pass could send one.
+    await stamp(
+      fresh.map((item) => item.id),
+      queued === "queued",
+    );
+    await stamp(
+      stale.map((item) => item.id),
+      false,
     );
     await tx
       .update(settingsTable)
       .set({ lastDigestAt: now, updatedAt: now })
       .where(eq(settingsTable.id, settings.id));
-    return "sent";
+    return queued === "queued" ? "sent" : "empty";
   });
 }
 
@@ -284,12 +318,16 @@ export async function processNotificationDigests(
   db: AppDb,
   clock: Clock,
   options: { logger?: Pick<Logger, "error" | "info">; batchSize?: number } = {},
-): Promise<{ sent: number }> {
+): Promise<{ sent: number; held: number }> {
   const batchSize = options.batchSize ?? DIGEST_BATCH_SIZE;
   const cutoff = new Date(clock.now().getTime() - DIGEST_DUE_AFTER_MS);
   const items = schema.learnerNotificationDigestItems;
   const settings = schema.learnerNotificationSettings;
   let sent = 0;
+  let held = 0;
+  // Schools whose cap held a digest back: their other learners would be held
+  // too, so they wait for the next pass.
+  const capped = new Set<string>();
   // Walks learners in id order, so a busy or failing one is not picked again
   // in this pass and the loop ends.
   let after: string | null = null;
@@ -319,8 +357,17 @@ export async function processNotificationDigests(
     if (due.length === 0) break;
     for (const target of due) {
       after = target.schoolAccountId;
+      if (capped.has(target.schoolId)) {
+        held += 1;
+        continue;
+      }
       try {
-        if ((await sendLearnerDigest(db, target, clock)) === "sent") sent += 1;
+        const outcome = await sendLearnerDigest(db, target, clock);
+        if (outcome === "sent") sent += 1;
+        if (outcome === "held") {
+          held += 1;
+          capped.add(target.schoolId);
+        }
       } catch (error) {
         options.logger?.error(
           {
@@ -333,5 +380,5 @@ export async function processNotificationDigests(
     }
     if (due.length < batchSize) break;
   }
-  return { sent };
+  return { sent, held };
 }

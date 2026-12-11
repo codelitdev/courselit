@@ -3,6 +3,7 @@ import { type Clock, frozenClock } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import { processScheduledCommunityPosts } from "./community-post-drafts.js";
 import * as schema from "./db/schema/index.js";
+import { runQueuedNotificationFanouts } from "./notification-fanout-jobs.js";
 import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
@@ -77,6 +78,8 @@ async function postsTitled(title: string) {
 }
 
 async function learnerNotifications() {
+  // Followers hear about new posts from the worker's queue; run it first.
+  await runQueuedNotificationFanouts(runtime.db, runtime.clock);
   return runtime.db
     .select({ type: schema.notifications.type, href: schema.notifications.href })
     .from(schema.notifications)

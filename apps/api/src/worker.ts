@@ -1,6 +1,7 @@
 import { startBillingWorkers } from "@codelitdev/platform/billing";
 import { liftExpiredCommunityBans } from "./community-moderation.js";
 import { processScheduledCommunityPosts } from "./community-post-drafts.js";
+import { DATA_RETENTION_INTERVAL_MS, runDataRetention } from "./data-retention.js";
 import { processDripEmails } from "./drip-emails.js";
 import { processEventReminders } from "./event-reminders.js";
 import { startIntegrationWorker } from "./integration-provisioning.js";
@@ -8,6 +9,7 @@ import {
   DIGEST_PASS_INTERVAL_MS,
   processNotificationDigests,
 } from "./notification-digest.js";
+import { startNotificationBus } from "./notification-stream.js";
 import {
   createCourseLitObservability,
   setTelemetrySink,
@@ -36,6 +38,14 @@ const runtime = await createPostgresRuntime({
   apiKeyPepper,
   publicApiUrl: process.env.PUBLIC_API_URL ?? "http://127.0.0.1:4000",
   observability,
+});
+// Notifications the worker creates reach browsers connected to the API.
+const stopNotificationBus = await startNotificationBus({
+  db: runtime.db,
+  pool: runtime.client,
+  databaseUrl,
+  listen: false,
+  logger: observability.logger,
 });
 try {
   // Catalog verification, webhook inbox, reconciliation, deadlines and retention.
@@ -153,8 +163,27 @@ try {
       scheduledPostsRunning = false;
     }
   }, 60_000);
+  // Ages out read and old notifications, finished jobs, expired counters and
+  // sign-in leftovers (data-retention.ts has the defaults). Batches lock with
+  // SKIP LOCKED, so several workers can run it. First pass five minutes in.
+  let retentionRunning = false;
+  const retention = async () => {
+    if (retentionRunning) return;
+    retentionRunning = true;
+    try {
+      await runDataRetention(runtime.db, runtime.clock, { logger: observability.logger });
+    } catch (error) {
+      observability.captureException({ error, source: "worker.data_retention" });
+    } finally {
+      retentionRunning = false;
+    }
+  };
+  const firstRetention = setTimeout(retention, 5 * 60_000);
+  const retentionTimer = setInterval(retention, DATA_RETENTION_INTERVAL_MS);
   await new Promise<void>((resolve) => {
     const stop = () => {
+      clearTimeout(firstRetention);
+      clearInterval(retentionTimer);
       clearInterval(scheduledPostsTimer);
       clearInterval(moderationTimer);
       clearInterval(dripTimer);
@@ -171,6 +200,7 @@ try {
   observability.captureException({ error, source: "worker.maintenance" });
   throw error;
 } finally {
+  await stopNotificationBus();
   await Promise.all([observability.shutdown(1_000), productEvents.shutdown(1_000)]);
   await runtime.close();
 }

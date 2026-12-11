@@ -1,13 +1,16 @@
 import type { Clock } from "@codelitdev/platform";
 import { dueEventReminder, EVENT_REMINDERS } from "@courselit/api-contract";
-import { and, asc, eq, gt, isNull, lte, ne, or } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lte, ne, or } from "drizzle-orm";
 import type { Logger } from "pino";
 import * as schema from "./db/schema/index.js";
 import { canAttendEvent, loadEventAccessFacts } from "./event-access.js";
 import { renderEventReminderEmail } from "./events.js";
 import { schoolSiteUrl } from "./membership-events.js";
-import { queueSchoolEmail } from "./school-emails.js";
+import { queueSchoolEmails } from "./school-email-batch.js";
 import type { AppDb } from "./types.js";
+
+/** Reminders claimed and queued per transaction. */
+const REMINDER_BATCH_SIZE = 500;
 
 const LONGEST_REMINDER_MS = Math.max(...EVENT_REMINDERS.map((r) => r.beforeMs));
 
@@ -115,54 +118,72 @@ export async function processEventReminders(
     );
     const email = renderEventReminderEmail(school, event);
 
-    for (const { rsvp, account, kind } of due) {
-      if (sent >= limit) break;
-      const access = facts.get(rsvp.schoolAccountId);
-      if (!access || !canAttendEvent(rule, access)) continue;
+    // Those who still may attend, up to this pass's limit, claimed and queued
+    // in batches: one conditional update claims a batch, and its emails are
+    // queued in the same transaction.
+    const allowed = due
+      .filter(({ rsvp }) => {
+        const access = facts.get(rsvp.schoolAccountId);
+        return Boolean(access && canAttendEvent(rule, access));
+      })
+      .slice(0, Math.max(0, limit - sent));
+    for (const kind of ["24h", "1h"] as const) {
+      const ofKind = allowed.filter((item) => item.kind === kind);
       const column =
         kind === "24h"
           ? schema.eventRsvps.reminder24hSentAt
           : schema.eventRsvps.reminder1hSentAt;
-      try {
-        const claimed = await db.transaction(async (tx) => {
-          const [row] = await tx
-            .update(schema.eventRsvps)
-            .set(
-              kind === "24h" ? { reminder24hSentAt: now } : { reminder1hSentAt: now },
-            )
-            .where(
-              and(
-                eq(schema.eventRsvps.id, rsvp.id),
-                eq(schema.eventRsvps.response, "going"),
-                isNull(column),
-              ),
-            )
-            .returning({ id: schema.eventRsvps.id });
-          if (!row) return false;
-          await queueSchoolEmail(
-            tx,
-            event.schoolId,
+      for (let i = 0; i < ofKind.length; i += REMINDER_BATCH_SIZE) {
+        const batch = ofKind.slice(i, i + REMINDER_BATCH_SIZE);
+        try {
+          sent += await db.transaction(async (tx) => {
+            const claimed = new Set(
+              (
+                await tx
+                  .update(schema.eventRsvps)
+                  .set(
+                    kind === "24h" ? { reminder24hSentAt: now } : { reminder1hSentAt: now },
+                  )
+                  .where(
+                    and(
+                      inArray(
+                        schema.eventRsvps.id,
+                        batch.map(({ rsvp }) => rsvp.id),
+                      ),
+                      eq(schema.eventRsvps.response, "going"),
+                      isNull(column),
+                    ),
+                  )
+                  .returning({ id: schema.eventRsvps.id })
+              ).map((row) => row.id),
+            );
+            const accounts = batch
+              .filter(({ rsvp }) => claimed.has(rsvp.id))
+              .map(({ account }) => account);
+            await queueSchoolEmails(
+              tx as unknown as AppDb,
+              event.schoolId,
+              accounts.map((account) => ({
+                to: account.email,
+                subject: email.subject,
+                html: email.html,
+                text: email.text,
+                idempotencyKey: `event-reminder:${event.publicId}:${kind}:${account.publicId}:${event.startsAt.getTime()}`,
+              })),
+              clock,
+            );
+            return accounts.length;
+          });
+        } catch (error) {
+          options.logger?.warn(
             {
-              to: account.email,
-              subject: email.subject,
-              html: email.html,
-              text: email.text,
-              idempotencyKey: `event-reminder:${event.publicId}:${kind}:${account.publicId}:${event.startsAt.getTime()}`,
+              schoolId: event.schoolId,
+              eventId: event.publicId,
+              error: error instanceof Error ? error.message : String(error),
             },
-            clock,
+            "event reminder failed",
           );
-          return true;
-        });
-        if (claimed) sent += 1;
-      } catch (error) {
-        options.logger?.warn(
-          {
-            schoolId: event.schoolId,
-            eventId: event.publicId,
-            error: error instanceof Error ? error.message : String(error),
-          },
-          "event reminder failed",
-        );
+        }
       }
     }
   }

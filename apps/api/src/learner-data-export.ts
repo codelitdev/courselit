@@ -983,7 +983,12 @@ async function communitySections(c: Collector) {
         eq(schema.communityPointEvents.schoolAccountId, account.id),
       ),
     )
-    .orderBy(schema.communityPointEvents.createdAt, schema.communityPointEvents.id)
+    // An award comes before its take-back even when both share a timestamp.
+    .orderBy(
+      schema.communityPointEvents.createdAt,
+      sql`${schema.communityPointEvents.revokesId} is not null`,
+      schema.communityPointEvents.id,
+    )
     .limit(LIMIT);
   const communityPoints: Row[] = capped(c, "communityPoints", pointRows).map((p) => ({
     action: p.action,

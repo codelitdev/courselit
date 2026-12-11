@@ -7881,6 +7881,48 @@
                     "nextCursor": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "statusCounts": {
+                      "type": "object",
+                      "properties": {
+                        "active": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "payment_failed": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "expired": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "pending": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "rejected": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "paused": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "banned": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "active",
+                        "payment_failed",
+                        "expired",
+                        "pending",
+                        "rejected",
+                        "paused",
+                        "banned"
+                      ]
                     }
                   },
                   "required": [
@@ -8943,14 +8985,38 @@
                     "minItems": 1,
                     "maxItems": 100
                   },
+                  "match": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "active",
+                          "payment_failed",
+                          "expired",
+                          "pending",
+                          "rejected",
+                          "paused",
+                          "banned"
+                        ]
+                      },
+                      "search": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    }
+                  },
+                  "cursor": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
                   "rejectionReason": {
                     "type": "string",
                     "maxLength": 2000
                   }
                 },
                 "required": [
-                  "action",
-                  "membershipIds"
+                  "action"
                 ]
               }
             }
@@ -9269,6 +9335,10 @@
                     "failed": {
                       "type": "integer",
                       "minimum": 0
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -14885,7 +14955,15 @@
             }
           },
           {
-            "name": "spaceId",
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "commentId",
             "in": "query",
             "schema": {
               "type": "string",
@@ -15105,6 +15183,10 @@
                       }
                     },
                     "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "previousCursor": {
                       "type": "string",
                       "nullable": true
                     }
@@ -30577,11 +30659,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "public",
-                "community",
-                "product"
-              ]
+              "maxLength": 100
             }
           },
           {
@@ -30681,9 +30759,15 @@
                           "joinOpensAt": {
                             "type": "string"
                           },
+                          "signInToJoin": {
+                            "type": "boolean"
+                          },
                           "recordingUrl": {
                             "type": "string",
                             "nullable": true
+                          },
+                          "signInToWatch": {
+                            "type": "boolean"
                           },
                           "rsvp": {
                             "type": "string",
@@ -30712,7 +30796,9 @@
                           "product",
                           "joinUrl",
                           "joinOpensAt",
+                          "signInToJoin",
                           "recordingUrl",
+                          "signInToWatch",
                           "rsvp",
                           "canRsvp",
                           "googleCalendarUrl"
@@ -30928,9 +31014,15 @@
                     "joinOpensAt": {
                       "type": "string"
                     },
+                    "signInToJoin": {
+                      "type": "boolean"
+                    },
                     "recordingUrl": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "signInToWatch": {
+                      "type": "boolean"
                     },
                     "rsvp": {
                       "type": "string",
@@ -30959,7 +31051,9 @@
                     "product",
                     "joinUrl",
                     "joinOpensAt",
+                    "signInToJoin",
                     "recordingUrl",
+                    "signInToWatch",
                     "rsvp",
                     "canRsvp",
                     "googleCalendarUrl"
@@ -31186,9 +31280,15 @@
                     "joinOpensAt": {
                       "type": "string"
                     },
+                    "signInToJoin": {
+                      "type": "boolean"
+                    },
                     "recordingUrl": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "signInToWatch": {
+                      "type": "boolean"
                     },
                     "rsvp": {
                       "type": "string",
@@ -31217,7 +31317,9 @@
                     "product",
                     "joinUrl",
                     "joinOpensAt",
+                    "signInToJoin",
                     "recordingUrl",
+                    "signInToWatch",
                     "rsvp",
                     "canRsvp",
                     "googleCalendarUrl"
@@ -42709,7 +42811,15 @@
             }
           },
           {
-            "name": "spaceId",
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "commentId",
             "in": "query",
             "schema": {
               "type": "string",
@@ -42929,6 +43039,10 @@
                       }
                     },
                     "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "previousCursor": {
                       "type": "string",
                       "nullable": true
                     }
@@ -57296,9 +57410,15 @@
                           "joinOpensAt": {
                             "type": "string"
                           },
+                          "signInToJoin": {
+                            "type": "boolean"
+                          },
                           "recordingUrl": {
                             "type": "string",
                             "nullable": true
+                          },
+                          "signInToWatch": {
+                            "type": "boolean"
                           },
                           "rsvp": {
                             "type": "string",
@@ -57327,7 +57447,9 @@
                           "product",
                           "joinUrl",
                           "joinOpensAt",
+                          "signInToJoin",
                           "recordingUrl",
+                          "signInToWatch",
                           "rsvp",
                           "canRsvp",
                           "googleCalendarUrl"
@@ -57609,9 +57731,15 @@
                     "joinOpensAt": {
                       "type": "string"
                     },
+                    "signInToJoin": {
+                      "type": "boolean"
+                    },
                     "recordingUrl": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "signInToWatch": {
+                      "type": "boolean"
                     },
                     "rsvp": {
                       "type": "string",
@@ -57640,7 +57768,9 @@
                     "product",
                     "joinUrl",
                     "joinOpensAt",
+                    "signInToJoin",
                     "recordingUrl",
+                    "signInToWatch",
                     "rsvp",
                     "canRsvp",
                     "googleCalendarUrl"

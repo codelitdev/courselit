@@ -128,9 +128,11 @@ export const spaceFollowers = pgTable(
       table.spaceId,
       table.schoolAccountId,
     ),
+    // Account first, so deleting an account (and its cascades) can use it;
+    // the school stays in it for index-only reads.
     accountLookup: index("space_followers_account_idx").on(
-      table.schoolId,
       table.schoolAccountId,
+      table.schoolId,
       table.spaceId,
     ),
   }),

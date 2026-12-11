@@ -45,11 +45,11 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   updateCommunityMessagingSettings:
     "Turns private direct messages between community members on or off, and sets whom members may message: everyone in the community, or only the school's team (the team can always message anyone, and members can always write back to it). Messages stay private; staff only see a message when a member reports it. Confirm with the user first.",
   listCommunityMembers:
-    "Lists a community's members with their roles, membership status, last seen time, posts count and total paid. Filter by status, or search by name or email.",
+    "Lists a community's members with their roles, membership status, last seen time, posts count and total paid. Filter by status, or search by name or email. The first page also gives statusCounts: how many members have each status for the search.",
   exportCommunityMembers:
     "Exports a community's members as CSV text (name, email, status, role, plan, joined, last seen, posts, total paid), with the same status and search filters as list_community_members. Holds up to 10,000 members; truncated says when there were more.",
   bulkUpdateCommunityMembers:
-    "Approves, rejects or removes up to 100 community members at once, each exactly as update_community_membership would, and returns a result per member. approve and reject apply to waiting join requests, remove to active members; reject and remove need a rejectionReason, which learners are told. Rejecting paid requests refunds them; removing members cancels their community billing. Confirm with the user first.",
+    "Approves, rejects or removes community members, each exactly as update_community_membership would, and returns a result per member. Name up to 100 members with membershipIds, or pass match (the list's status and search filters) to act on every matching member: each match call handles up to 100 and returns nextCursor, so call again with it as cursor until it is null. approve and reject apply to waiting join requests, remove to active members; reject and remove need a rejectionReason, which learners are told. Rejecting paid requests refunds them; removing members cancels their community billing. Confirm with the user first.",
   inviteCommunityMember:
     "Invites a person to a community by email. They receive an invitation.",
   updateCommunityMembership:
@@ -72,7 +72,8 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Edits a community post's title or body, pins it, or turns its comments off or on.",
   deleteCommunityPost:
     "Permanently deletes a community post and its comments. Confirm with the user first.",
-  listCommunityComments: "Lists the comments on a community post.",
+  listCommunityComments:
+    "Lists the comments on a community post in thread order: limit top-level comments, oldest first, each followed by its replies. Pass commentId to get the page that starts with that comment's thread, nextCursor as cursor for later threads, or previousCursor as before for earlier ones.",
   createCommunityComment:
     "Adds a comment (or a reply, when a parent comment is given) to a community post.",
   updateCommunityComment: "Edits a community comment's text.",

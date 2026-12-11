@@ -2,6 +2,7 @@ import { DEFAULT_SPACE_ICON, SPACE_ICONS } from "@courselit/api-contract/space-i
 import { describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { runQueuedNotificationFanouts } from "./notification-fanout-jobs.js";
 import { dispatch } from "./test-learner-auth.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
@@ -1311,6 +1312,8 @@ describe.serial("school spaces and included products", () => {
       expect((feed.body as { items: Array<{ id: string }> }).items.map((item) => item.id)).toEqual([
         announcedId,
       ]);
+      // Followers hear about it from the worker's queue.
+      await runQueuedNotificationFanouts(runtime.db, runtime.clock);
       const notified = await runtime.db
         .select({ type: schema.notifications.type, href: schema.notifications.href })
         .from(schema.notifications)

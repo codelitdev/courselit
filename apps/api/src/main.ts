@@ -1,4 +1,5 @@
 import { createExpressApp } from "./express-app.js";
+import { startNotificationBus } from "./notification-stream.js";
 import {
   createCourseLitObservability,
   setTelemetrySink,
@@ -33,6 +34,16 @@ const runtime = await createPostgresRuntime({
   authSecret,
   apiKeyPepper,
   serviceName: "courselit-api",
+});
+
+// Live notification streams hear about notifications other processes (the
+// worker, other API replicas) create.
+const stopNotificationBus = await startNotificationBus({
+  db: runtime.db,
+  pool: runtime.client,
+  databaseUrl,
+  listen: true,
+  logger,
 });
 
 const app = createExpressApp(runtime);
@@ -80,7 +91,11 @@ if (process.env.SEED === "1") {
 
 const shutdown = () => {
   server.close(() => {
-    void Promise.all([observability.shutdown(1000), productEvents.shutdown(1000)])
+    void Promise.all([
+      stopNotificationBus(),
+      observability.shutdown(1000),
+      productEvents.shutdown(1000),
+    ])
       .then(() => runtime.close())
       .finally(() => process.exit(0));
   });

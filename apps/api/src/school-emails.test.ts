@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { runQueuedNotificationFanouts } from "./notification-fanout-jobs.js";
 import { dispatch } from "./dispatch.js";
 import { learnerCodeEmail } from "./learner-sign-in.js";
 import { processNextSystemEmailJob } from "./integration-provisioning.js";
@@ -442,6 +443,8 @@ describe("space post notifications", () => {
       clock,
     );
     expect(posted.ok).toBe(true);
+    // Followers are notified from the worker's queue.
+    await runQueuedNotificationFanouts(runtime.db, clock);
     const emails = await queuedEmails(runtime);
     const recipients = emails.map((email) => email.to).sort();
     expect(recipients).toContain("follower@example.com");

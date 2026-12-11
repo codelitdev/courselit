@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  index,
   integer,
   numeric,
   pgTable,
@@ -202,6 +203,8 @@ export const storefrontCheckoutAttempts = pgTable(
     providerCheckout: uniqueIndex("storefront_checkout_provider_checkout_uidx")
       .on(table.providerCheckoutId)
       .where(sql`${table.providerCheckoutId} IS NOT NULL`),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    account: index("storefront_checkout_attempts_account_idx").on(table.schoolAccountId),
   }),
 );
 
@@ -264,6 +267,8 @@ export const storefrontCheckoutSessions = pgTable(
       "storefront_checkout_sessions_resource_check",
       sql`(${table.entityType} = 'product' AND ${table.productId} IS NOT NULL AND ${table.communityId} IS NULL) OR (${table.entityType} = 'community' AND ${table.productId} IS NULL AND ${table.communityId} IS NOT NULL)`,
     ),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    account: index("storefront_checkout_sessions_account_idx").on(table.schoolAccountId),
   }),
 );
 

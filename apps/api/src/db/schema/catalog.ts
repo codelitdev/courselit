@@ -59,6 +59,8 @@ export const media = pgTable(
       table.schoolId,
       table.mediaLitId,
     ),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    createdByAccount: index("media_created_by_account_idx").on(table.createdBySchoolAccountId),
   }),
 );
 
@@ -190,9 +192,11 @@ export const downloadLinks = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => ({
+    // Account first, so deleting an account (and its cascades) can use it;
+    // the school stays in it for index-only reads.
     activeLookup: index("download_links_active_lookup_idx").on(
-      table.schoolId,
       table.schoolAccountId,
+      table.schoolId,
       table.productId,
       table.expiresAt,
     ),
@@ -276,6 +280,8 @@ export const lessonEvaluations = pgTable(
       table.schoolId,
       table.lessonId,
     ),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    account: index("lesson_evaluations_account_idx").on(table.schoolAccountId),
   }),
 );
 
@@ -398,5 +404,7 @@ export const sectionDripEmailDeliveries = pgTable(
       table.sectionId,
       table.membershipId,
     ),
+    // Deleting a learner membership cascades by it.
+    membership: index("section_drip_email_deliveries_membership_idx").on(table.membershipId),
   }),
 );

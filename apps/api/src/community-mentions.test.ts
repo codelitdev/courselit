@@ -3,6 +3,7 @@ import { mentionTextNode } from "@courselit/api-contract/community-mentions";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { DIGEST_NOTIFICATION_TYPES, holdsForDigest } from "./notification-digest.js";
+import { runQueuedNotificationFanouts } from "./notification-fanout-jobs.js";
 import {
   LEARNER_NOTIFICATION_TYPES,
   STAFF_NOTIFICATION_TYPES,
@@ -30,13 +31,16 @@ function cookieOf(response: { headers?: Record<string, string> }) {
   return value.split(";", 1)[0]!;
 }
 
-function request(
+async function request(
   method: string,
   path: string,
   headers: Headers,
   body?: Record<string, unknown>,
 ) {
-  return dispatch(runtime, { method, path, headers, body });
+  const response = await dispatch(runtime, { method, path, headers, body });
+  // Posts and comments notify from the worker's queue; run it as it would.
+  await runQueuedNotificationFanouts(runtime.db, runtime.clock);
+  return response;
 }
 
 async function signUp(key: string, name: string) {

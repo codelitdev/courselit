@@ -487,3 +487,75 @@ describe.serial("moderators turn comments off on a post (#1047)", () => {
     }
   });
 });
+
+describe.serial("comment pages keep replies with their thread", () => {
+  it("pages top-level threads, opens at a linked comment, and pages back", async () => {
+    const t = await setup();
+    try {
+      const postId = await t.createPost("Big thread");
+      let minute = 0;
+      const add = async (content: string, parentCommentId?: string) => {
+        minute += 1;
+        t.clock.set(new Date(Date.UTC(2026, 2, 4, 1, minute)));
+        const created = await dispatch(t.runtime, {
+          method: "POST",
+          path: `/v1/learner/community-posts/${postId}/comments`,
+          headers: t.other.headers,
+          body: { content, ...(parentCommentId ? { parentCommentId } : {}) },
+        });
+        expect(created.status).toBe(201);
+        return (created.body as { id: string }).id;
+      };
+      const c1 = await add("one");
+      const c2 = await add("two");
+      const c3 = await add("three");
+      // Replies come later than every top-level comment but stay with c1.
+      const r1 = await add("reply to one", c1);
+      const rr = await add("reply to the reply", r1);
+
+      const list = async (params: Record<string, string>) => {
+        const query = new URLSearchParams(params).toString();
+        const listed = await dispatch(t.runtime, {
+          method: "GET",
+          path: `/v1/learner/community-posts/${postId}/comments?${query}`,
+          headers: t.other.headers,
+        });
+        expect(listed.status).toBe(200);
+        const body = listed.body as {
+          items: Array<{ id: string }>;
+          nextCursor: string | null;
+          previousCursor?: string | null;
+        };
+        return { ...body, ids: body.items.map((item) => item.id) };
+      };
+
+      const first = await list({ limit: "2" });
+      expect(first.ids).toEqual([c1, r1, rr, c2]);
+      expect(first.previousCursor).toBeNull();
+      const second = await list({ limit: "2", cursor: first.nextCursor! });
+      expect(second.ids).toEqual([c3]);
+      expect(second.nextCursor).toBeNull();
+
+      // A link to a reply opens its whole thread.
+      expect((await list({ limit: "2", commentId: rr })).ids).toEqual([c1, r1, rr, c2]);
+      // A link to a later comment starts there, and can page back.
+      const linked = await list({ limit: "1", commentId: c3 });
+      expect(linked.ids).toEqual([c3]);
+      expect(linked.nextCursor).toBeNull();
+      const earlier = await list({ limit: "1", before: linked.previousCursor! });
+      expect(earlier.ids).toEqual([c2]);
+      const earliest = await list({ limit: "5", before: earlier.previousCursor! });
+      expect(earliest.ids).toEqual([c1, r1, rr]);
+      expect(earliest.previousCursor).toBeNull();
+      // An unknown comment gives the first page.
+      expect((await list({ limit: "2", commentId: "cmt_missing" })).ids).toEqual([
+        c1,
+        r1,
+        rr,
+        c2,
+      ]);
+    } finally {
+      await t.runtime.close();
+    }
+  });
+});

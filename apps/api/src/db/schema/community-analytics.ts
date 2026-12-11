@@ -34,6 +34,8 @@ export const communityActivityDays = pgTable(
       name: "community_activity_days_pk",
       columns: [table.schoolId, table.day, table.schoolAccountId],
     }),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    account: index("community_activity_days_account_idx").on(table.schoolAccountId),
   }),
 );
 
@@ -77,5 +79,7 @@ export const communityMembershipChanges = pgTable(
       "community_membership_changes_change_check",
       sql`${table.change} IN ('joined', 'left')`,
     ),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    account: index("community_membership_changes_account_idx").on(table.schoolAccountId),
   }),
 );

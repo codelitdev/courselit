@@ -147,9 +147,11 @@ export const communityChallengeParticipants = pgTable(
       table.challengeId,
       table.schoolAccountId,
     ),
+    // Account first, so deleting an account (and its cascades) can use it;
+    // the school stays in it for index-only reads.
     account: index("community_challenge_participants_account_idx").on(
-      table.schoolId,
       table.schoolAccountId,
+      table.schoolId,
     ),
   }),
 );

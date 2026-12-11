@@ -22,6 +22,8 @@ import {
 import {
   type BulkUpdateCommunityMembersBody,
   type BulkUpdateCommunityMembersResult,
+  COMMUNITY_MEMBERS_BULK_LIMIT,
+  type CommunityMemberStatusCounts,
   type CommunityMembersExport,
   type CommunityPollInput,
   isAllowedGifUrl,
@@ -106,6 +108,7 @@ import { claimInvitedMemberWelcome } from "./community-welcome.js";
 import { queueMembershipEvents, schoolSiteUrl } from "./membership-events.js";
 import * as schema from "./db/schema/index.js";
 import { commentWasEdited, postWasEdited } from "./community-edits.js";
+import { commentThreadPage } from "./community-comment-threads.js";
 import {
   findLearnerMembership,
   type LearnerMembershipStatus,
@@ -120,8 +123,11 @@ import {
 } from "./media.js";
 import {
   createLearnerNotification,
+  createLearnerNotifications,
   createSchoolAdminNotifications,
+  type LearnerNotificationInput,
 } from "./notifications.js";
+import { queueNotificationFanout } from "./notification-fanout.js";
 import {
   paymentProviderRequiredToGoLive,
   schoolAcceptsPayments,
@@ -3425,7 +3431,13 @@ export async function listMemberships(
     cursor?: string;
     limit: number;
   },
-): Promise<Result<{ items: CommunityMembershipDto[]; nextCursor: string | null }>> {
+): Promise<
+  Result<{
+    items: CommunityMembershipDto[];
+    nextCursor: string | null;
+    statusCounts?: CommunityMemberStatusCounts;
+  }>
+> {
   const school = communityContext(context);
   if (!school || !adminCan(context, "communities:read")) return forbidden();
   const community = await loadCommunity(db, school.schoolId, communityPublicId);
@@ -3434,21 +3446,64 @@ export async function listMemberships(
   if (options.cursor && !cursor) {
     return { ok: false, error: createPlatformError("validation_failed") };
   }
-  const { page, next } = await communityMemberPage(
-    db,
-    school.schoolId,
-    community.publicId,
-    options,
-    cursor,
-    options.limit,
-  );
+  const [{ page, next }, statusCounts] = await Promise.all([
+    communityMemberPage(
+      db,
+      school.schoolId,
+      community.publicId,
+      options,
+      cursor,
+      options.limit,
+    ),
+    // The first page says how many match, so the list can offer to act on all.
+    cursor
+      ? Promise.resolve(undefined)
+      : communityMemberStatusCounts(db, school.schoolId, community.publicId, options.search),
+  ]);
   return {
     ok: true,
     value: {
       items: await adminCommunityMemberDtos(db, school.schoolId, community, page),
       nextCursor: next ? encodeCursor(next.date, next.id) : null,
+      ...(statusCounts ? { statusCounts } : {}),
     },
   };
+}
+
+/** How many of the community's members have each status, for one search. */
+async function communityMemberStatusCounts(
+  db: AppDb,
+  schoolId: string,
+  communityPublicId: string,
+  search: string | undefined,
+): Promise<CommunityMemberStatusCounts> {
+  const rows = await db
+    .select({
+      status: schema.learnerMemberships.status,
+      count: count(schema.learnerMemberships.id),
+    })
+    .from(schema.learnerMemberships)
+    .leftJoin(
+      schema.schoolAccounts,
+      eq(schema.schoolAccounts.id, schema.learnerMemberships.schoolAccountId),
+    )
+    .where(and(...communityMemberConditions(schoolId, communityPublicId, { search })))
+    .groupBy(schema.learnerMemberships.status);
+  const counts: CommunityMemberStatusCounts = {
+    active: 0,
+    payment_failed: 0,
+    expired: 0,
+    pending: 0,
+    rejected: 0,
+    paused: 0,
+    banned: 0,
+  };
+  for (const row of rows) {
+    if (row.status in counts) {
+      counts[row.status as keyof CommunityMemberStatusCounts] = Number(row.count);
+    }
+  }
+  return counts;
 }
 
 /** The most members one export holds. */
@@ -3610,7 +3665,41 @@ export async function bulkUpdateCommunityMembers(
       }),
     };
   }
-  const membershipIds = [...new Set(input.membershipIds)];
+  if (Boolean(input.match) === Boolean(input.membershipIds)) {
+    return { ok: false, error: createPlatformError("validation_failed") };
+  }
+  const fromStatus = BULK_ACTION_FROM_STATUS[input.action];
+  let nextCursor: string | null | undefined;
+  let membershipIds: string[];
+  if (input.match) {
+    const cursor = decodeCursor(input.cursor);
+    if (input.cursor && !cursor) {
+      return { ok: false, error: createPlatformError("validation_failed") };
+    }
+    const matched = await bulkMatchedMembershipIds(
+      db,
+      school.schoolId,
+      community.publicId,
+      input.action,
+      input.match,
+      cursor,
+    );
+    membershipIds = matched.membershipIds;
+    nextCursor = matched.nextCursor;
+  } else {
+    membershipIds = [...new Set(input.membershipIds)];
+  }
+  if (membershipIds.length === 0) {
+    return {
+      ok: true,
+      value: {
+        results: [],
+        succeeded: 0,
+        failed: 0,
+        ...(nextCursor !== undefined ? { nextCursor } : {}),
+      },
+    };
+  }
   const existing = await db
     .select({
       publicId: schema.learnerMemberships.publicId,
@@ -3627,8 +3716,9 @@ export async function bulkUpdateCommunityMembers(
       ),
     );
   const statuses = new Map(existing.map((row) => [row.publicId, row.status]));
-  const fromStatus = BULK_ACTION_FROM_STATUS[input.action];
   const results: BulkUpdateCommunityMembersResult["results"] = [];
+  // Approval and rejection notices go out together from one fan-out job.
+  const notices: LearnerNotificationInput[] = [];
   for (const membershipId of membershipIds) {
     const status = statuses.get(membershipId);
     if (!status) {
@@ -3663,6 +3753,7 @@ export async function bulkUpdateCommunityMembers(
         : { status: "rejected", rejectionReason },
       clock,
       paymentProviderOverride,
+      { deferLearnerNotice: (notice) => notices.push(notice) },
     );
     results.push(
       updated.ok
@@ -3670,10 +3761,79 @@ export async function bulkUpdateCommunityMembers(
         : { membershipId, ok: false, error: toPublicHttpError(updated.error).body },
     );
   }
+  if (notices.length > 0) {
+    await queueNotificationFanout(
+      db,
+      school.schoolId,
+      { kind: "learner_notifications", items: notices },
+      clock,
+    );
+  }
   const succeeded = results.filter((result) => result.ok).length;
   return {
     ok: true,
-    value: { results, succeeded, failed: results.length - succeeded },
+    value: {
+      results,
+      succeeded,
+      failed: results.length - succeeded,
+      ...(nextCursor !== undefined ? { nextCursor } : {}),
+    },
+  };
+}
+
+/**
+ * The next members (up to {@link COMMUNITY_MEMBERS_BULK_LIMIT}, oldest first)
+ * that match the list's filters and that the action applies to. Like the
+ * list's own checkboxes, it leaves out the school's owners and, for approve,
+ * requests whose payment never arrived.
+ */
+async function bulkMatchedMembershipIds(
+  db: AppDb,
+  schoolId: string,
+  communityPublicId: string,
+  action: keyof typeof BULK_ACTION_FROM_STATUS,
+  match: { status?: CommunityMemberFilters["status"]; search?: string },
+  cursor: { date: Date; id: string } | null,
+): Promise<{ membershipIds: string[]; nextCursor: string | null }> {
+  const fromStatus = BULK_ACTION_FROM_STATUS[action];
+  if (match.status && match.status !== fromStatus) {
+    return { membershipIds: [], nextCursor: null };
+  }
+  const { page, next } = await communityMemberPage(
+    db,
+    schoolId,
+    communityPublicId,
+    { status: fromStatus, search: match.search },
+    cursor,
+    COMMUNITY_MEMBERS_BULK_LIMIT,
+  );
+  const accountIds = page.map((row) => row.membership.schoolAccountId);
+  const owners =
+    accountIds.length > 0
+      ? await db
+          .select({ schoolAccountId: schema.memberships.schoolAccountId })
+          .from(schema.memberships)
+          .where(
+            and(
+              eq(schema.memberships.schoolId, schoolId),
+              eq(schema.memberships.isOwner, true),
+              inArray(schema.memberships.schoolAccountId, accountIds),
+            ),
+          )
+      : [];
+  const ownerIds = new Set(owners.map((row) => row.schoolAccountId));
+  const candidates = page
+    .map((row) => row.membership)
+    .filter((membership) => !ownerIds.has(membership.schoolAccountId));
+  const awaitingPayment =
+    action === "approve"
+      ? await communityRequestsAwaitingPayment(db, schoolId, candidates)
+      : new Set<string>();
+  return {
+    membershipIds: candidates
+      .filter((membership) => !awaitingPayment.has(membership.id))
+      .map((membership) => membership.publicId),
+    nextCursor: next ? encodeCursor(next.date, next.id) : null,
   };
 }
 
@@ -3852,6 +4012,11 @@ export async function updateMembership(
   },
   clock: Clock,
   paymentProviderOverride?: PaymentProvider,
+  options: {
+    /** Takes the learner's approval or rejection notice instead of sending
+     * it, so a bulk change can send them all from one fan-out job. */
+    deferLearnerNotice?: (notice: LearnerNotificationInput) => void;
+  } = {},
 ): Promise<Result<CommunityMembershipDto>> {
   const school = communityContext(context);
   if (!school || !adminCan(context, "communities:moderate")) return forbidden();
@@ -4163,32 +4328,42 @@ export async function updateMembership(
     rows[0]?.communityPublicId
   ) {
     const { t } = await schoolLearnerTranslator(db, school.schoolId);
-    await createLearnerNotification(
-      db,
-      { schoolId: school.schoolId, schoolAccountId: existing.schoolAccountId },
-      {
-        type: "community_membership_granted",
-        title: t("emails.learnerNotifications.membershipApprovedTitle"),
-        body: t("emails.learnerNotifications.membershipApprovedBody"),
-        href: "/dashboard",
-      },
-      clock,
-    );
+    const notice = {
+      type: "community_membership_granted",
+      title: t("emails.learnerNotifications.membershipApprovedTitle"),
+      body: t("emails.learnerNotifications.membershipApprovedBody"),
+      href: "/dashboard",
+    };
+    if (options.deferLearnerNotice) {
+      options.deferLearnerNotice({ schoolAccountId: existing.schoolAccountId, ...notice });
+    } else {
+      await createLearnerNotification(
+        db,
+        { schoolId: school.schoolId, schoolAccountId: existing.schoolAccountId },
+        notice,
+        clock,
+      );
+    }
   }
   if (rejectsRequest && existing.schoolAccountId) {
     // Tell the learner their request was turned down, and that any payment
     // they made for it has been given back.
     const { t } = await schoolLearnerTranslator(db, school.schoolId);
-    await createLearnerNotification(
-      db,
-      { schoolId: school.schoolId, schoolAccountId: existing.schoolAccountId },
-      communityRejectionNotice(t, {
-        communityName: rows[0]?.communityName,
-        reason: next.rejectionReason,
-        refunded: refundedRequest,
-      }),
-      clock,
-    );
+    const notice = communityRejectionNotice(t, {
+      communityName: rows[0]?.communityName,
+      reason: next.rejectionReason,
+      refunded: refundedRequest,
+    });
+    if (options.deferLearnerNotice) {
+      options.deferLearnerNotice({ schoolAccountId: existing.schoolAccountId, ...notice });
+    } else {
+      await createLearnerNotification(
+        db,
+        { schoolId: school.schoolId, schoolAccountId: existing.schoolAccountId },
+        notice,
+        clock,
+      );
+    }
   }
   return {
     ok: true,
@@ -4236,6 +4411,114 @@ async function learnerPostHref(
   const spacePublicId = rows[0]?.spacePublicId;
   if (!spacePublicId) return "/dashboard";
   return `/dashboard/s/${encodeURIComponent(spacePublicId)}/${encodeURIComponent(postPublicId)}${fragment ?? ""}`;
+}
+
+/**
+ * The `post_comment` fan-out: tells staff, the post's author, the author of
+ * the comment replied to and everyone subscribed to the post (all but the
+ * commenter) about a new comment or reply, then anyone @mentioned in it.
+ * Nothing is sent for a comment or post deleted since. Learner notifications
+ * reach streams and devices through `deliverLater`, once committed.
+ */
+export async function fanOutCommentNotifications(
+  db: AppDb,
+  schoolId: string,
+  commentId: string,
+  clock: Clock,
+  deliverLater: (deliver: () => void) => void,
+): Promise<void> {
+  const [comment] = await db
+    .select()
+    .from(schema.communityComments)
+    .where(
+      and(
+        eq(schema.communityComments.schoolId, schoolId),
+        eq(schema.communityComments.id, commentId),
+      ),
+    )
+    .limit(1);
+  if (!comment || comment.deletedAt || !comment.schoolAccountId) return;
+  const [post] = await db
+    .select()
+    .from(schema.communityPosts)
+    .where(eq(schema.communityPosts.id, comment.postId))
+    .limit(1);
+  if (!post || post.deletedAt) return;
+  const actorId = comment.schoolAccountId;
+  const isReply = Boolean(comment.parentCommentId);
+  const [parent] = comment.parentCommentId
+    ? await db
+        .select({ schoolAccountId: schema.communityComments.schoolAccountId })
+        .from(schema.communityComments)
+        .where(eq(schema.communityComments.id, comment.parentCommentId))
+        .limit(1)
+    : [];
+  const fragment = `#${encodeURIComponent(comment.publicId)}`;
+  await createSchoolAdminNotifications(
+    db,
+    schoolId,
+    {
+      excludeSchoolAccountId: actorId,
+      type: isReply ? "community_reply" : "community_comment",
+      title: isReply ? "New space reply" : "New space comment",
+      body: isReply
+        ? `A learner replied to “${post.title}”.`
+        : `A learner commented on “${post.title}”.`,
+      href: await staffPostHref(db, schoolId, post.publicId, fragment),
+    },
+    clock,
+  );
+  const recipients = new Set<string>();
+  if (post.schoolAccountId) recipients.add(post.schoolAccountId);
+  if (parent?.schoolAccountId) recipients.add(parent.schoolAccountId);
+  const subscribers = await db
+    .select({ schoolAccountId: schema.communityPostSubscribers.schoolAccountId })
+    .from(schema.communityPostSubscribers)
+    .where(eq(schema.communityPostSubscribers.postId, post.id));
+  for (const subscriber of subscribers) {
+    if (subscriber.schoolAccountId) recipients.add(subscriber.schoolAccountId);
+  }
+  recipients.delete(actorId);
+  if (recipients.size > 0) {
+    const learnerPostUrl = await learnerPostHref(db, schoolId, post.publicId, fragment);
+    const { t } = await schoolLearnerTranslator(db, schoolId);
+    const title = isReply
+      ? t("emails.learnerNotifications.newReplyTitle")
+      : t("emails.learnerNotifications.newCommentTitle");
+    const body = isReply
+      ? t("emails.learnerNotifications.newReplyBody", { post: post.title })
+      : t("emails.learnerNotifications.newCommentBody", { post: post.title });
+    const created = await createLearnerNotifications(
+      db,
+      schoolId,
+      [...recipients].map((schoolAccountId) => ({
+        schoolAccountId,
+        type: isReply ? "community_reply" : "community_comment",
+        title,
+        body,
+        href: learnerPostUrl,
+      })),
+      clock,
+    );
+    deliverLater(created.deliver);
+  }
+  await notifyCommunityMentions(
+    db,
+    {
+      schoolId,
+      authorAccountId: actorId,
+      post: {
+        id: post.id,
+        publicId: post.publicId,
+        title: post.title,
+        spaceId: post.spaceId,
+      },
+      comment: { id: comment.id, publicId: comment.publicId },
+      content: comment.content,
+    },
+    clock,
+    { deliverLater },
+  );
 }
 
 /** The admin app has no post view, so staff go to the post on the school
@@ -5074,12 +5357,17 @@ export async function deletePost(
  * A deleted comment stays visible, as a "Deleted" placeholder, only while a live reply
  * sits somewhere beneath it; with none left it disappears from the thread.
  */
-async function visibleCommentIds(db: AppDb, schoolId: string, postId: string) {
+/**
+ * The post's comments that show: live ones, and deleted ones that still have
+ * a live reply under them (shown as "deleted" so the thread reads right).
+ */
+async function visibleCommentRows(db: AppDb, schoolId: string, postId: string) {
   const rows = await db
     .select({
       id: schema.communityComments.id,
       parentCommentId: schema.communityComments.parentCommentId,
       deletedAt: schema.communityComments.deletedAt,
+      createdAt: schema.communityComments.createdAt,
     })
     .from(schema.communityComments)
     .where(
@@ -5098,16 +5386,27 @@ async function visibleCommentIds(db: AppDb, schoolId: string, postId: string) {
       id = parentOf.get(id);
     }
   }
-  return visible;
+  return rows.filter((row) => visible.has(row.id));
 }
 
+/**
+ * A page of a post's comments in thread order: `limit` top-level comments,
+ * each followed by all of its replies, so replies stay with their comment.
+ * `commentId` gives the page starting at that comment's thread.
+ */
 export async function listComments(
   db: AppDb,
   viewer: CommunityViewer,
   school: { schoolId: string; publicId: string },
   postPublicId: string,
-  options: { cursor?: string; limit: number },
-): Promise<Result<{ items: CommunityCommentDto[]; nextCursor: string | null }>> {
+  options: { cursor?: string; before?: string; commentId?: string; limit: number },
+): Promise<
+  Result<{
+    items: CommunityCommentDto[];
+    nextCursor: string | null;
+    previousCursor: string | null;
+  }>
+> {
   const post = await loadPost(db, school.schoolId, postPublicId);
   if (!post || post.deletedAt) return notFound();
   if (
@@ -5121,31 +5420,48 @@ export async function listComments(
   )
     return forbidden();
   const cursor = decodeCursor(options.cursor);
-  if (options.cursor && !cursor)
+  const before = decodeCursor(options.before);
+  if ((options.cursor && !cursor) || (options.before && !before))
     return { ok: false, error: createPlatformError("validation_failed") };
-  const conditions = [
-    eq(schema.communityComments.schoolId, school.schoolId),
-    eq(schema.communityComments.postId, post.id),
-  ];
-  if (cursor) {
-    conditions.push(
-      or(
-        gt(schema.communityComments.createdAt, cursor.date),
+  const visibleRows = await visibleCommentRows(db, school.schoolId, post.id);
+  let anchorId: string | null = null;
+  if (options.commentId) {
+    const [anchor] = await db
+      .select({ id: schema.communityComments.id })
+      .from(schema.communityComments)
+      .where(
         and(
-          eq(schema.communityComments.createdAt, cursor.date),
-          gt(schema.communityComments.id, cursor.id),
+          eq(schema.communityComments.schoolId, school.schoolId),
+          eq(schema.communityComments.postId, post.id),
+          eq(schema.communityComments.publicId, options.commentId),
         ),
-      )!,
-    );
+      )
+      .limit(1);
+    anchorId = anchor?.id ?? null;
   }
-  const rows = await db
-    .select()
-    .from(schema.communityComments)
-    .where(and(...conditions))
-    .orderBy(asc(schema.communityComments.createdAt), asc(schema.communityComments.id))
-    .limit(options.limit + 1);
-  const visible = await visibleCommentIds(db, school.schoolId, post.id);
-  const page = rows.slice(0, options.limit).filter((row) => visible.has(row.id));
+  const threadPage = commentThreadPage(visibleRows, {
+    limit: options.limit,
+    after: cursor,
+    before,
+    anchorId,
+  });
+  const fullRows =
+    threadPage.ids.length > 0
+      ? await db
+          .select()
+          .from(schema.communityComments)
+          .where(
+            and(
+              eq(schema.communityComments.schoolId, school.schoolId),
+              inArray(schema.communityComments.id, threadPage.ids),
+            ),
+          )
+      : [];
+  const byId = new Map(fullRows.map((row) => [row.id, row]));
+  const page = threadPage.ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [row] : [];
+  });
   const ids = await resolveLearnerMapForComments(db, page);
   const actors = await communityActorMap(
     db,
@@ -5174,12 +5490,24 @@ export async function listComments(
     viewer,
   );
   const communityPublicId = await publicCommunityId(db, post.communityId);
-  const parentPublicIds = await Promise.all(
-    page.map((row) =>
-      row.parentCommentId
-        ? publicContentId(db, "comment", row.parentCommentId)
-        : Promise.resolve(null),
-    ),
+  const parentIds = [
+    ...new Set(page.flatMap((row) => (row.parentCommentId ? [row.parentCommentId] : []))),
+  ];
+  const parentPublicIdMap = new Map(
+    parentIds.length > 0
+      ? (
+          await db
+            .select({
+              id: schema.communityComments.id,
+              publicId: schema.communityComments.publicId,
+            })
+            .from(schema.communityComments)
+            .where(inArray(schema.communityComments.id, parentIds))
+        ).map((row) => [row.id, row.publicId])
+      : [],
+  );
+  const parentPublicIds = page.map((row) =>
+    row.parentCommentId ? (parentPublicIdMap.get(row.parentCommentId) ?? null) : null,
   );
   return {
     ok: true,
@@ -5201,10 +5529,12 @@ export async function listComments(
           ),
         ),
       ),
-      nextCursor:
-        rows.length > options.limit && page.at(-1)
-          ? encodeCursor(page.at(-1)!.createdAt, page.at(-1)!.id)
-          : null,
+      nextCursor: threadPage.next
+        ? encodeCursor(threadPage.next.date, threadPage.next.id)
+        : null,
+      previousCursor: threadPage.previous
+        ? encodeCursor(threadPage.previous.date, threadPage.previous.id)
+        : null,
     },
   };
 }
@@ -5327,25 +5657,6 @@ export async function createComment(
     },
     clock,
   );
-  await createSchoolAdminNotifications(
-    db,
-    school.schoolId,
-    {
-      excludeSchoolAccountId: viewer.learnerId,
-      type: parentCommentId ? "community_reply" : "community_comment",
-      title: parentCommentId ? "New space reply" : "New space comment",
-      body: parentCommentId
-        ? `A learner replied to “${post.title}”.`
-        : `A learner commented on “${post.title}”.`,
-      href: await staffPostHref(
-        db,
-        school.schoolId,
-        post.publicId,
-        `#${encodeURIComponent(row.publicId)}`,
-      ),
-    },
-    clock,
-  );
   await db
     .insert(schema.communityPostSubscribers)
     .values({
@@ -5356,57 +5667,13 @@ export async function createComment(
       schoolAccountId: viewer.learnerId,
     })
     .onConflictDoNothing();
-  const recipients = new Set<string>();
-  if (post.schoolAccountId) recipients.add(post.schoolAccountId);
-  if (parentLearnerId) recipients.add(parentLearnerId);
-  const subscribers = await db
-    .select({ schoolAccountId: schema.communityPostSubscribers.schoolAccountId })
-    .from(schema.communityPostSubscribers)
-    .where(eq(schema.communityPostSubscribers.postId, post.id));
-  for (const subscriber of subscribers) {
-    if (subscriber.schoolAccountId) recipients.add(subscriber.schoolAccountId);
-  }
-  recipients.delete(viewer.learnerId);
-  const learnerPostUrl = await learnerPostHref(
+  // Staff, the post's subscribers and anyone @mentioned hear about it from
+  // the worker (`fanOutCommentNotifications`), so a busy thread never holds
+  // up the comment.
+  await queueNotificationFanout(
     db,
     school.schoolId,
-    post.publicId,
-    `#${encodeURIComponent(row.publicId)}`,
-  );
-  const { t } = await schoolLearnerTranslator(db, school.schoolId);
-  await Promise.all(
-    [...recipients].map((schoolAccountId) =>
-      createLearnerNotification(
-        db,
-        { schoolId: school.schoolId, schoolAccountId },
-        {
-          type: parentCommentId ? "community_reply" : "community_comment",
-          title: parentCommentId
-            ? t("emails.learnerNotifications.newReplyTitle")
-            : t("emails.learnerNotifications.newCommentTitle"),
-          body: parentCommentId
-            ? t("emails.learnerNotifications.newReplyBody", { post: post.title })
-            : t("emails.learnerNotifications.newCommentBody", { post: post.title }),
-          href: learnerPostUrl,
-        },
-        clock,
-      ),
-    ),
-  );
-  await notifyCommunityMentions(
-    db,
-    {
-      schoolId: school.schoolId,
-      authorAccountId: viewer.learnerId,
-      post: {
-        id: post.id,
-        publicId: post.publicId,
-        title: post.title,
-        spaceId: post.spaceId,
-      },
-      comment: { id: row.id, publicId: row.publicId },
-      content: row.content,
-    },
+    { kind: "post_comment", commentId: row.id },
     clock,
   );
   const reactions = await communityReactionMap(
@@ -6063,15 +6330,59 @@ async function reportsPage(
     db,
     page.map((row) => row.schoolAccountId),
   );
-  const contentIds = await Promise.all(
-    page.map((row) => publicContentId(db, row.contentType, row.contentId)),
+  // Two lookups for the whole page, not two per report.
+  const postIds = page.flatMap((row) => (row.contentType === "post" ? [row.contentId] : []));
+  const messageIds = page.flatMap((row) =>
+    row.contentType === "message" ? [row.contentId] : [],
   );
-  const parentIds = await Promise.all(
-    page.map((row) =>
-      row.contentParentId
-        ? publicContentId(db, "comment", row.contentParentId)
-        : Promise.resolve(null),
+  const commentIds = [
+    ...new Set(
+      page.flatMap((row) => [
+        ...(row.contentType === "comment" || row.contentType === "reply"
+          ? [row.contentId]
+          : []),
+        ...(row.contentParentId ? [row.contentParentId] : []),
+      ]),
     ),
+  ];
+  const [postPublicIds, commentPublicIds, messagePublicIds] = await Promise.all([
+    postIds.length > 0
+      ? db
+          .select({ id: schema.communityPosts.id, publicId: schema.communityPosts.publicId })
+          .from(schema.communityPosts)
+          .where(inArray(schema.communityPosts.id, postIds))
+      : Promise.resolve([]),
+    commentIds.length > 0
+      ? db
+          .select({
+            id: schema.communityComments.id,
+            publicId: schema.communityComments.publicId,
+          })
+          .from(schema.communityComments)
+          .where(inArray(schema.communityComments.id, commentIds))
+      : Promise.resolve([]),
+    messageIds.length > 0
+      ? db
+          .select({
+            id: schema.communityDirectMessages.id,
+            publicId: schema.communityDirectMessages.publicId,
+          })
+          .from(schema.communityDirectMessages)
+          .where(inArray(schema.communityDirectMessages.id, messageIds))
+      : Promise.resolve([]),
+  ]);
+  const messagePublicIdMap = new Map(messagePublicIds.map((row) => [row.id, row.publicId]));
+  const postPublicIdMap = new Map(postPublicIds.map((row) => [row.id, row.publicId]));
+  const commentPublicIdMap = new Map(commentPublicIds.map((row) => [row.id, row.publicId]));
+  const contentIds = page.map((row) =>
+    row.contentType === "post"
+      ? (postPublicIdMap.get(row.contentId) ?? null)
+      : row.contentType === "message"
+        ? (messagePublicIdMap.get(row.contentId) ?? null)
+        : (commentPublicIdMap.get(row.contentId) ?? null),
+  );
+  const parentIds = page.map((row) =>
+    row.contentParentId ? (commentPublicIdMap.get(row.contentParentId) ?? null) : null,
   );
   const contents = await reportContentMap(db, school.schoolId, page, {
     includeEmail: true,

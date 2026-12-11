@@ -3,6 +3,7 @@ import { uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import { communityMembersCsv, formatMemberTotalPaid } from "./communities.js";
 import * as schema from "./db/schema/index.js";
+import { runQueuedNotificationFanouts } from "./notification-fanout-jobs.js";
 import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
@@ -422,12 +423,88 @@ describe.serial("community members table", () => {
         .sort(),
     ).toEqual(["alice@studio.test", "carol@sample.org", setup.world.owner.email]);
 
-    // Each member's change is the single update, so the approvals notified them.
+    // Each member's change is the single update, but their notices go out
+    // together from one fan-out job on the worker's queue.
+    const queued = await setup.runtime.db
+      .select({ payload: schema.integrationOutboxJobs.payload })
+      .from(schema.integrationOutboxJobs)
+      .where(eq(schema.integrationOutboxJobs.type, "notification_fanout"));
+    expect(queued.length).toBeGreaterThan(0);
+    for (const job of queued) {
+      expect((job.payload as { kind: string }).kind).toBe("learner_notifications");
+    }
+    expect(await runQueuedNotificationFanouts(setup.runtime.db, setup.runtime.clock)).toBe(
+      queued.length,
+    );
     const notifications = await setup.runtime.db
       .select({ type: schema.notifications.type })
       .from(schema.notifications)
       .where(eq(schema.notifications.type, "community_membership_granted"));
     expect(notifications).toHaveLength(3);
+  });
+
+  it("counts members per status on the first page, for the search", async () => {
+    const setup = await setUp();
+    const first = (await listMembers(setup, { limit: "1" })) as {
+      statusCounts?: Record<string, number>;
+      nextCursor: string | null;
+    };
+    expect(first.statusCounts).toMatchObject({ pending: 3, active: 1, rejected: 0 });
+    const searched = (await listMembers(setup, { search: "studio.test" })) as {
+      statusCounts?: Record<string, number>;
+    };
+    expect(searched.statusCounts).toMatchObject({ pending: 2, active: 0 });
+    // Later pages leave the counts out.
+    const second = (await listMembers(setup, {
+      limit: "1",
+      cursor: first.nextCursor!,
+    })) as { statusCounts?: unknown };
+    expect(second.statusCounts).toBeUndefined();
+  });
+
+  it("acts on every member matching the filters, a page at a time", async () => {
+    const setup = await setUp();
+    // Exactly one of membershipIds and match.
+    expect((await bulk(setup, { action: "approve" })).status).toBe(400);
+    expect(
+      (
+        await bulk(setup, {
+          action: "approve",
+          membershipIds: ["lm_x"],
+          match: { status: "pending" },
+        })
+      ).status,
+    ).toBe(400);
+
+    // The filter's status must be the one the action applies to.
+    const mismatch = await bulk(setup, { action: "approve", match: { status: "active" } });
+    expect(mismatch.body).toMatchObject({ succeeded: 0, failed: 0, nextCursor: null });
+
+    // The search narrows it: only the two studio.test applicants are approved.
+    const approved = await bulk(setup, {
+      action: "approve",
+      match: { status: "pending", search: "studio.test" },
+    });
+    expect(approved.status).toBe(200);
+    expect(approved.body).toMatchObject({ succeeded: 2, failed: 0, nextCursor: null });
+    expect(
+      (await listMembers(setup, { status: "pending" })).items.map(
+        (item) => item.member?.email,
+      ),
+    ).toEqual(["carol@sample.org"]);
+
+    // Removing "all" active members leaves the school owner alone.
+    const removed = await bulk(setup, {
+      action: "remove",
+      match: {},
+      rejectionReason: "Closing the group",
+    });
+    expect(removed.body).toMatchObject({ succeeded: 2, failed: 0, nextCursor: null });
+    expect(
+      (await listMembers(setup, { status: "active" })).items.map(
+        (item) => item.member?.email,
+      ),
+    ).toEqual([setup.world.owner.email]);
   });
 });
 

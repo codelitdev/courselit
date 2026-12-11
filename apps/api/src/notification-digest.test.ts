@@ -1,11 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import type { Clock } from "@codelitdev/platform";
+import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { LEARNER_LOCALES, createLearnerTranslator } from "@courselit/learner-i18n";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import {
   DIGEST_DUE_AFTER_MS,
+  DIGEST_ITEM_MAX_AGE_MS,
   DIGEST_NOTIFICATION_TYPES,
   holdsForDigest,
   isDigestDue,
@@ -18,7 +19,11 @@ import {
   LEARNER_NOTIFICATION_TYPES,
 } from "./notifications.js";
 import { createPgliteRuntime } from "./runtime.js";
-import type { SendSchoolEmailPayload } from "./school-emails.js";
+import {
+  PLATFORM_MAIL_DAILY_CAPS,
+  type SendSchoolEmailPayload,
+} from "./school-emails.js";
+import { MAIL_LIMIT_NOTIFICATION_TYPE } from "./platform-mail-held.js";
 import { seedWorld } from "./seed.js";
 import { signUpLearner } from "./test-learner-auth.js";
 
@@ -388,6 +393,136 @@ describe("daily notification digest", () => {
     expect(await runtime.db.select().from(schema.learnerNotificationSettings)).toEqual(
       [],
     );
+    await runtime.close();
+  });
+
+  describe("over the school's daily notification email cap", () => {
+    /** Uses up today's notification emails for School A, as a busy day would. */
+    async function useUpNotificationCap(
+      runtime: Awaited<ReturnType<typeof setUp>>["runtime"],
+      schoolId: string,
+      clock: Clock,
+    ) {
+      const cap = PLATFORM_MAIL_DAILY_CAPS.notifications.trial;
+      await runtime.db.insert(schema.rateLimitEvents).values(
+        Array.from({ length: cap }, () => ({
+          id: uuidv7(clock),
+          schoolId,
+          userId: "system",
+          scope: "platform_mail",
+          action: "notifications",
+          subjectId: schoolId,
+          fingerprint: null,
+          createdAt: clock.now(),
+        })),
+      );
+    }
+
+    async function withCappedBilling<T>(run: () => Promise<T>): Promise<T> {
+      const previous = process.env.BILLING_MODE;
+      process.env.BILLING_MODE = "cloud";
+      try {
+        return await run();
+      } finally {
+        if (previous === undefined) delete process.env.BILLING_MODE;
+        else process.env.BILLING_MODE = previous;
+      }
+    }
+
+    it("keeps the items waiting and sends them in the next day's digest", async () => {
+      await withCappedBilling(async () => {
+        const { runtime, world, learner, notify, emailsTo, clock } = await setUp();
+        const ana = await learner("ana@example.com");
+        await updateLearnerNotificationSettings(runtime.db, ana.target, "daily", clock);
+        await notify(ana.target, "community_reply", "New reply");
+        clock.advance(DAY);
+        await useUpNotificationCap(runtime, world.schoolA.id, clock);
+
+        // Held: no email, nothing taken, the clock stays put.
+        const settingsBefore = await runtime.db
+          .select()
+          .from(schema.learnerNotificationSettings);
+        expect(await processNotificationDigests(runtime.db, clock)).toEqual({
+          sent: 0,
+          held: 1,
+        });
+        expect(await emailsTo(ana.email)).toEqual([]);
+        const [waiting] = await runtime.db
+          .select()
+          .from(schema.learnerNotificationDigestItems);
+        expect(waiting!.digestId).toBeNull();
+        expect(await runtime.db.select().from(schema.learnerNotificationSettings)).toEqual(
+          settingsBefore,
+        );
+        // The owner is told; the count is kept.
+        const notices = await runtime.db
+          .select()
+          .from(schema.notifications)
+          .where(eq(schema.notifications.type, MAIL_LIMIT_NOTIFICATION_TYPE));
+        expect(notices).toHaveLength(1);
+        expect(notices[0]!.body).toContain("1 email about community activity");
+
+        // More activity the same day joins the waiting items.
+        await notify(ana.target, "community_comment", "New comment");
+        clock.advance(HOUR);
+        expect((await processNotificationDigests(runtime.db, clock)).sent).toBe(0);
+
+        // After midnight UTC the cap resets and one digest lists both.
+        clock.advance(DAY);
+        expect((await processNotificationDigests(runtime.db, clock)).sent).toBe(1);
+        const [digest] = await emailsTo(ana.email);
+        expect(digest!.text).toContain("Here are 2 updates");
+        expect(digest!.text).toContain("New reply");
+        expect(digest!.text).toContain("New comment");
+        const items = await runtime.db.select().from(schema.learnerNotificationDigestItems);
+        expect(items.every((item) => item.digestId && item.included)).toBe(true);
+        await runtime.close();
+      });
+    });
+
+    it("holds the rest of the school's learners in the same pass without retrying each", async () => {
+      await withCappedBilling(async () => {
+        const { runtime, world, learner, notify, clock } = await setUp();
+        for (const email of ["ana@example.com", "ben@example.com", "cy@example.com"]) {
+          const person = await learner(email);
+          await updateLearnerNotificationSettings(runtime.db, person.target, "daily", clock);
+          await notify(person.target, "community_reply", "New reply");
+        }
+        clock.advance(DAY);
+        await useUpNotificationCap(runtime, world.schoolA.id, clock);
+        expect(await processNotificationDigests(runtime.db, clock)).toEqual({
+          sent: 0,
+          held: 3,
+        });
+        const held = await runtime.db
+          .select()
+          .from(schema.rateLimitEvents)
+          .where(eq(schema.rateLimitEvents.scope, "platform_mail_held"));
+        expect(held).toHaveLength(1);
+        await runtime.close();
+      });
+    });
+  });
+
+  it("leaves out items that waited longer than a week, so they never pile up", async () => {
+    const { runtime, learner, notify, emailsTo, clock } = await setUp();
+    const ana = await learner("ana@example.com");
+    await updateLearnerNotificationSettings(runtime.db, ana.target, "daily", clock);
+    await notify(ana.target, "community_reply", "Old reply");
+    clock.advance(DIGEST_ITEM_MAX_AGE_MS + HOUR);
+    await notify(ana.target, "community_comment", "Fresh comment");
+    expect((await processNotificationDigests(runtime.db, clock)).sent).toBe(1);
+    const [digest] = await emailsTo(ana.email);
+    expect(digest!.text).toContain("Fresh comment");
+    expect(digest!.text).not.toContain("Old reply");
+    const items = await runtime.db.select().from(schema.learnerNotificationDigestItems);
+    expect(items.every((item) => item.digestId !== null)).toBe(true);
+    expect(
+      items.map((item) => [item.title, item.included]).sort(),
+    ).toEqual([
+      ["Fresh comment", true],
+      ["Old reply", false],
+    ]);
     await runtime.close();
   });
 });

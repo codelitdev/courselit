@@ -32,9 +32,9 @@ import {
 } from "./community-directory.js";
 import { schoolLearnerTranslator } from "./learner-translator.js";
 import { schoolSiteUrl } from "./membership-events.js";
-import { createAdminNotification, createLearnerNotification } from "./notifications.js";
+import { createAdminNotification, createLearnerNotifications } from "./notifications.js";
 import type { SignInMethod } from "./sign-in-policy.js";
-import { accessibleSpaceIds } from "./space-access.js";
+import { accessibleSpaceIds, accessibleSpaceIdsForAccounts } from "./space-access.js";
 import type { AppDb } from "./types.js";
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: PlatformError };
@@ -266,12 +266,16 @@ export type MentionSource = {
 
 /**
  * Notifies the people newly mentioned in a post or comment, after it is
- * created or edited. Returns the school account ids notified.
+ * created or edited. Returns the school account ids notified. Access and the
+ * at-most-once records are checked for everyone mentioned at once. The new
+ * notifications reach open streams and devices right away, or through
+ * `options.deliverLater` when the caller commits a transaction first.
  */
 export async function notifyCommunityMentions(
   db: AppDb,
   source: MentionSource,
   clock: Clock,
+  options: { deliverLater?: (deliver: () => void) => void } = {},
 ): Promise<string[]> {
   const ids = extractMentionIds(source.content);
   if (ids.length === 0 || !source.post.spaceId) return [];
@@ -301,6 +305,16 @@ export async function notifyCommunityMentions(
     ? `#${encodeURIComponent(source.comment.publicId)}`
     : "";
   const learnerHref = `/dashboard/s/${encodeURIComponent(space.publicId)}/${encodeURIComponent(source.post.publicId)}${fragment}`;
+  // Only people who can open the post's space hear about it. A mention from
+  // the API might name anyone in the school.
+  const access = await accessibleSpaceIdsForAccounts(
+    db,
+    source.schoolId,
+    candidates,
+    "email",
+  );
+  const reachable = candidates.filter((id) => access.get(id)?.has(spaceId));
+  if (reachable.length === 0) return [];
   const staff = new Set(
     (
       await db
@@ -309,43 +323,40 @@ export async function notifyCommunityMentions(
         .where(
           and(
             eq(schema.memberships.schoolId, source.schoolId),
-            inArray(schema.memberships.schoolAccountId, candidates),
+            inArray(schema.memberships.schoolAccountId, reachable),
           ),
         )
     ).map((row) => row.schoolAccountId),
   );
   const contentId = source.comment?.id ?? source.post.id;
-  let translator: Awaited<ReturnType<typeof schoolLearnerTranslator>> | null = null;
-  let siteUrl: string | null | undefined;
-  const notified: string[] = [];
-  for (const schoolAccountId of candidates) {
-    // Only people who can open the post's space hear about it. A mention
-    // from the API might name anyone in the school.
-    const access = await accessibleSpaceIds(
-      db,
-      source.schoolId,
-      schoolAccountId,
-      "email",
-    );
-    if (!access.has(spaceId)) continue;
-    // At most once per person and post or comment, edits included.
-    const recorded = await db
-      .insert(schema.communityMentions)
-      .values({
-        id: uuidv7(clock),
-        schoolId: source.schoolId,
-        postId: source.post.id,
-        commentId: source.comment?.id ?? null,
-        contentId,
-        schoolAccountId,
-        createdAt: clock.now(),
-      })
-      .onConflictDoNothing()
-      .returning({ id: schema.communityMentions.id });
-    if (recorded.length === 0) continue;
-    if (staff.has(schoolAccountId)) {
-      // The admin app has no post view, so staff go to the post on the site.
-      if (siteUrl === undefined) siteUrl = await schoolSiteUrl(db, source.schoolId);
+  // At most once per person and post or comment, edits included.
+  const recorded = new Set(
+    (
+      await db
+        .insert(schema.communityMentions)
+        .values(
+          reachable.map((schoolAccountId) => ({
+            id: uuidv7(clock),
+            schoolId: source.schoolId,
+            postId: source.post.id,
+            commentId: source.comment?.id ?? null,
+            contentId,
+            schoolAccountId,
+            createdAt: clock.now(),
+          })),
+        )
+        .onConflictDoNothing()
+        .returning({ schoolAccountId: schema.communityMentions.schoolAccountId })
+    ).map((row) => row.schoolAccountId),
+  );
+  const notified = reachable.filter((id) => recorded.has(id));
+  if (notified.length === 0) return [];
+
+  const staffNotified = notified.filter((id) => staff.has(id));
+  if (staffNotified.length > 0) {
+    // The admin app has no post view, so staff go to the post on the site.
+    const siteUrl = await schoolSiteUrl(db, source.schoolId);
+    for (const schoolAccountId of staffNotified) {
       await createAdminNotification(
         db,
         { schoolId: source.schoolId, schoolAccountId },
@@ -359,28 +370,31 @@ export async function notifyCommunityMentions(
         },
         clock,
       );
-    } else {
-      translator ??= await schoolLearnerTranslator(db, source.schoolId);
-      const { t } = translator;
-      await createLearnerNotification(
-        db,
-        { schoolId: source.schoolId, schoolAccountId },
-        {
-          type: COMMUNITY_MENTION_NOTIFICATION_TYPE,
-          title: t("emails.learnerNotifications.mentionTitle"),
-          body: source.comment
-            ? t("emails.learnerNotifications.mentionCommentBody", {
-                post: source.post.title,
-              })
-            : t("emails.learnerNotifications.mentionPostBody", {
-                post: source.post.title,
-              }),
-          href: learnerHref,
-        },
-        clock,
-      );
     }
-    notified.push(schoolAccountId);
+  }
+  const learners = notified.filter((id) => !staff.has(id));
+  if (learners.length > 0) {
+    const { t } = await schoolLearnerTranslator(db, source.schoolId);
+    const created = await createLearnerNotifications(
+      db,
+      source.schoolId,
+      learners.map((schoolAccountId) => ({
+        schoolAccountId,
+        type: COMMUNITY_MENTION_NOTIFICATION_TYPE,
+        title: t("emails.learnerNotifications.mentionTitle"),
+        body: source.comment
+          ? t("emails.learnerNotifications.mentionCommentBody", {
+              post: source.post.title,
+            })
+          : t("emails.learnerNotifications.mentionPostBody", {
+              post: source.post.title,
+            }),
+        href: learnerHref,
+      })),
+      clock,
+    );
+    if (options.deliverLater) options.deliverLater(created.deliver);
+    else created.deliver();
   }
   return notified;
 }

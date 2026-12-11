@@ -78,5 +78,7 @@ export const communityPostDrafts = pgTable(
       "community_post_drafts_schedule_check",
       sql`(${table.status} = 'scheduled') = (${table.scheduledAt} IS NOT NULL AND ${table.timeZone} IS NOT NULL)`,
     ),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    account: index("community_post_drafts_account_idx").on(table.schoolAccountId),
   }),
 );

@@ -91,9 +91,11 @@ export const learnerMemberships = pgTable(
         table.parentMembershipId,
       )
       .where(sql`${table.isIncludedInPlan} = true`),
+    // Account first, so deleting an account (and its cascades) can use it;
+    // the school stays in it for index-only reads.
     schoolAccountLookup: index("learner_memberships_school_account_lookup_idx").on(
-      table.schoolId,
       table.schoolAccountId,
+      table.schoolId,
       table.status,
     ),
     /** Members of one product or community, by status (community analytics). */

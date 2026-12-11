@@ -56,13 +56,15 @@ import {
   reconcileMediaReferencesInTransaction,
 } from "./media.js";
 import {
-  createLearnerNotification,
+  createLearnerNotifications,
   createSchoolAdminNotifications,
 } from "./notifications.js";
+import { queueNotificationFanout } from "./notification-fanout.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import type { CourseLitPermission } from "./permissions.js";
 import {
   accessibleSpaceIds,
+  accessibleSpaceIdsForAccounts,
   learnerPostingRule,
   lockedSpacesFor,
   moderatesSpace,
@@ -1105,24 +1107,80 @@ export async function persistSpacePost(
   };
 }
 
-/** Tells staff, the space's followers and anyone @mentioned about a new post. */
+/**
+ * Queues the notifications for a new post: staff, the space's followers and
+ * anyone @mentioned hear about it from the worker (`fanOutSpacePost`), so
+ * the request never waits on a big space's followers.
+ */
 export async function announceSpacePost(
   db: AppDb,
   author: SpacePostAuthor,
-  space: { id: string; publicId: string; name: string },
+  _space: { id: string; publicId: string; name: string },
   post: PersistedSpacePost,
   clock: Clock,
 ) {
-  await notifySpacePost(db, author, space, post.publicId, clock);
+  await queueNotificationFanout(
+    db,
+    author.schoolId,
+    {
+      kind: "space_post",
+      postId: post.id,
+      author: {
+        schoolAccountId: author.schoolAccountId,
+        kind: author.kind,
+        authenticationMethod: author.authenticationMethod,
+      },
+    },
+    clock,
+  );
+}
+
+/**
+ * The `space_post` fan-out: tells staff, the space's followers and anyone
+ * @mentioned about a new post. Nothing is sent for a post deleted since.
+ * Learner notifications reach streams and devices through `deliverLater`,
+ * once the caller has committed.
+ */
+export async function fanOutSpacePost(
+  db: AppDb,
+  schoolId: string,
+  postId: string,
+  author: Omit<SpacePostAuthor, "schoolId">,
+  clock: Clock,
+  deliverLater: (deliver: () => void) => void,
+) {
+  const [row] = await db
+    .select({
+      id: schema.communityPosts.id,
+      publicId: schema.communityPosts.publicId,
+      title: schema.communityPosts.title,
+      content: schema.communityPosts.content,
+      deletedAt: schema.communityPosts.deletedAt,
+      space: {
+        id: schema.spaces.id,
+        publicId: schema.spaces.publicId,
+        name: schema.spaces.name,
+      },
+    })
+    .from(schema.communityPosts)
+    .innerJoin(schema.spaces, eq(schema.spaces.id, schema.communityPosts.spaceId))
+    .where(
+      and(eq(schema.communityPosts.schoolId, schoolId), eq(schema.communityPosts.id, postId)),
+    )
+    .limit(1);
+  if (!row || row.deletedAt) return;
+  const fullAuthor = { ...author, schoolId };
+  await notifySpacePost(db, fullAuthor, row.space, row.publicId, clock, deliverLater);
   await notifyCommunityMentions(
     db,
     {
-      schoolId: author.schoolId,
+      schoolId,
       authorAccountId: author.schoolAccountId,
-      post: { id: post.id, publicId: post.publicId, title: post.title, spaceId: space.id },
-      content: post.content,
+      post: { id: row.id, publicId: row.publicId, title: row.title, spaceId: row.space.id },
+      content: row.content,
     },
     clock,
+    { deliverLater },
   );
 }
 
@@ -1240,6 +1298,7 @@ async function notifySpacePost(
   space: { id: string; publicId: string; name: string },
   postPublicId: string,
   clock: Clock,
+  deliverLater: (deliver: () => void) => void,
 ) {
   const href = `/dashboard/s/${encodeURIComponent(space.publicId)}/${encodeURIComponent(postPublicId)}`;
   // The admin app has no post view, so staff go to the post on the school site.
@@ -1259,28 +1318,41 @@ async function notifySpacePost(
     },
     clock,
   );
-  const followers = await db
-    .select({ schoolAccountId: schema.spaceFollowers.schoolAccountId })
-    .from(schema.spaceFollowers)
-    .where(eq(schema.spaceFollowers.spaceId, space.id));
+  const followers = (
+    await db
+      .select({ schoolAccountId: schema.spaceFollowers.schoolAccountId })
+      .from(schema.spaceFollowers)
+      .where(eq(schema.spaceFollowers.spaceId, space.id))
+  )
+    .map((row) => row.schoolAccountId)
+    .filter((id) => id !== author.schoolAccountId);
+  if (followers.length === 0) return;
+  // Following outlives access; only notify people who can still read it.
+  // Access is judged with the author's sign-in method, as it always was.
+  const access = await accessibleSpaceIdsForAccounts(
+    db,
+    author.schoolId,
+    followers,
+    author.authenticationMethod,
+  );
+  const recipients = followers.filter((id) => access.get(id)?.has(space.id));
+  if (recipients.length === 0) return;
   const { t } = await schoolLearnerTranslator(db, author.schoolId);
-  for (const { schoolAccountId } of followers) {
-    if (schoolAccountId === author.schoolAccountId) continue;
-    // Following outlives access; only notify people who can still read it.
-    const accessible = await accessibleSpaceIds(db, author.schoolId, schoolAccountId, author.authenticationMethod);
-    if (!accessible.has(space.id)) continue;
-    await createLearnerNotification(
-      db,
-      { schoolId: author.schoolId, schoolAccountId },
-      {
-        type: "community_post_created",
-        title: t("emails.learnerNotifications.newSpacePostTitle"),
-        body: t("emails.learnerNotifications.newSpacePostBody", { space: space.name }),
-        href,
-      },
-      clock,
-    );
-  }
+  const title = t("emails.learnerNotifications.newSpacePostTitle");
+  const body = t("emails.learnerNotifications.newSpacePostBody", { space: space.name });
+  const created = await createLearnerNotifications(
+    db,
+    author.schoolId,
+    recipients.map((schoolAccountId) => ({
+      schoolAccountId,
+      type: "community_post_created",
+      title,
+      body,
+      href,
+    })),
+    clock,
+  );
+  deliverLater(created.deliver);
 }
 
 export type LearnerFeedItemDto = LearnerSpaceFeedPostDto & {

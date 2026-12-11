@@ -269,6 +269,8 @@ export const communityReactions = pgTable(
       table.emoji,
       table.schoolAccountId,
     ),
+    // Reactions on a post or comment being deleted or erased.
+    entity: index("community_reactions_entity_idx").on(table.entityId),
   }),
 );
 
@@ -294,6 +296,8 @@ export const communityPostSubscribers = pgTable(
       table.postId,
       table.schoolAccountId,
     ),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    account: index("community_post_subscribers_account_idx").on(table.schoolAccountId),
   }),
 );
 
@@ -324,9 +328,11 @@ export const communityPollVotes = pgTable(
       table.schoolAccountId,
       table.optionId,
     ),
+    // Account first, so deleting an account (and its cascades) can use it;
+    // the school stays in it for index-only reads.
     account: index("community_poll_votes_account_idx").on(
-      table.schoolId,
       table.schoolAccountId,
+      table.schoolId,
     ),
   }),
 );
@@ -360,6 +366,8 @@ export const communitySavedPosts = pgTable(
       table.savedAt,
       table.id,
     ),
+    // Deleting a post cascades by it.
+    post: index("community_saved_posts_post_idx").on(table.postId),
   }),
 );
 
@@ -392,10 +400,15 @@ export const communityMentions = pgTable(
       table.contentId,
       table.schoolAccountId,
     ),
+    // Account first, so deleting an account (and its cascades) can use it;
+    // the school stays in it for index-only reads.
     account: index("community_mentions_account_idx").on(
-      table.schoolId,
       table.schoolAccountId,
+      table.schoolId,
     ),
+    // Deleting a post or comment cascades by these.
+    post: index("community_mentions_post_idx").on(table.postId),
+    comment: index("community_mentions_comment_idx").on(table.commentId),
   }),
 );
 
@@ -435,6 +448,10 @@ export const communityReports = pgTable(
       table.contentId,
       table.schoolAccountId,
     ),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    account: index("community_reports_account_idx").on(table.schoolAccountId),
+    // Reports on content being deleted.
+    content: index("community_reports_content_idx").on(table.contentId),
   }),
 );
 
@@ -470,9 +487,11 @@ export const communityMemberProfiles = pgTable(
       table.communityId,
       table.schoolAccountId,
     ),
+    // Account first, so deleting an account (and its cascades) can use it;
+    // the school stays in it for index-only reads.
     accountLookup: index("community_member_profiles_school_account_idx").on(
-      table.schoolId,
       table.schoolAccountId,
+      table.schoolId,
     ),
   }),
 );
@@ -530,6 +549,9 @@ export const communityModerationActions = pgTable(
       table.membershipId,
       table.createdAt,
     ),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    account: index("community_moderation_actions_account_idx").on(table.schoolAccountId),
+    actorAccount: index("community_moderation_actions_actor_account_idx").on(table.actorSchoolAccountId),
   }),
 );
 
@@ -640,6 +662,8 @@ export const communityDirectMessages = pgTable(
       table.createdAt,
       table.id,
     ),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    sender: index("community_direct_messages_sender_idx").on(table.senderAccountId),
   }),
 );
 

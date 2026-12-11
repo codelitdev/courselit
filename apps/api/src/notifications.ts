@@ -6,9 +6,9 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, count, desc, eq, isNull, lt, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
-import { pushLearnerNotification } from "./learner-push.js";
+import { getLearnerPushConfig, pushLearnerNotification } from "./learner-push.js";
 import {
   DIGEST_NOTIFICATION_TYPES,
   holdNotificationForDigest,
@@ -16,6 +16,12 @@ import {
   learnerEmailDelivery,
 } from "./notification-digest.js";
 import { publishNotification } from "./notification-stream.js";
+import {
+  EMAIL_BATCH_SIZE,
+  insertInBatches,
+  type LearnerNotificationEmail,
+  queueLearnerNotificationEmails,
+} from "./school-email-batch.js";
 import { type NotificationEmailContent, queueNotificationEmail } from "./school-emails.js";
 import type { AppDb } from "./types.js";
 
@@ -361,6 +367,209 @@ export async function createLearnerNotification(
     },
   );
   return notification;
+}
+
+export type LearnerNotificationInput = {
+  schoolAccountId: string;
+  type: string;
+  title: string;
+  body: string;
+  href?: string | null;
+};
+
+export type CreatedLearnerNotifications = {
+  /** The in-app notifications written, one per recipient whose app channel is on. */
+  notifications: Array<{ schoolAccountId: string; notification: NotificationDto }>;
+  /** Publishes them to open notification streams and sends push. Call once
+   * the writes are committed. */
+  deliver(): void;
+};
+
+/**
+ * `createLearnerNotification` for many learners of one school, in a fixed
+ * number of queries: preferences, digest settings and recipients are read
+ * for everyone at once, and notifications, digest items and emails are
+ * written in batches. Each learner gets exactly what the one-at-a-time
+ * function would give them (notification-fanout.test.ts compares them). The
+ * caller delivers the result (stream and push) after committing.
+ */
+export async function createLearnerNotifications(
+  db: AppDb,
+  schoolId: string,
+  inputs: readonly LearnerNotificationInput[],
+  clock: Clock,
+): Promise<CreatedLearnerNotifications> {
+  const created: CreatedLearnerNotifications["notifications"] = [];
+  if (inputs.length === 0) return { notifications: created, deliver() {} };
+  const accountIds = [...new Set(inputs.map((input) => input.schoolAccountId))];
+  const types = [...new Set(inputs.map((input) => input.type))];
+  const batches: string[][] = [];
+  for (let i = 0; i < accountIds.length; i += EMAIL_BATCH_SIZE) {
+    batches.push(accountIds.slice(i, i + EMAIL_BATCH_SIZE));
+  }
+  const preferences = new Map<string, { appEnabled: boolean; emailEnabled: boolean }>();
+  const daily = new Set<string>();
+  const needsDelivery = types.some((type) => DIGEST_NOTIFICATION_TYPES.has(type));
+  for (const batch of batches) {
+    const [preferenceRows, settingRows] = await Promise.all([
+      db
+        .select({
+          schoolAccountId: schema.learnerNotificationPreferences.schoolAccountId,
+          type: schema.learnerNotificationPreferences.type,
+          appEnabled: schema.learnerNotificationPreferences.appEnabled,
+          emailEnabled: schema.learnerNotificationPreferences.emailEnabled,
+        })
+        .from(schema.learnerNotificationPreferences)
+        .where(
+          and(
+            eq(schema.learnerNotificationPreferences.schoolId, schoolId),
+            inArray(schema.learnerNotificationPreferences.schoolAccountId, batch),
+            inArray(schema.learnerNotificationPreferences.type, types),
+          ),
+        ),
+      needsDelivery
+        ? db
+            .select({
+              schoolAccountId: schema.learnerNotificationSettings.schoolAccountId,
+              emailDelivery: schema.learnerNotificationSettings.emailDelivery,
+            })
+            .from(schema.learnerNotificationSettings)
+            .where(
+              and(
+                eq(schema.learnerNotificationSettings.schoolId, schoolId),
+                inArray(schema.learnerNotificationSettings.schoolAccountId, batch),
+              ),
+            )
+        : Promise.resolve([]),
+    ]);
+    for (const row of preferenceRows) {
+      // One row per account and type; the first wins, as with `.limit(1)`.
+      const key = `${row.schoolAccountId}:${row.type}`;
+      if (!preferences.has(key)) preferences.set(key, row);
+    }
+    for (const row of settingRows) {
+      if (row.emailDelivery === "daily") daily.add(row.schoolAccountId);
+    }
+  }
+
+  const now = clock.now();
+  const rows: Array<typeof schema.notifications.$inferInsert & { publicId: string }> = [];
+  const digestItems: Array<typeof schema.learnerNotificationDigestItems.$inferInsert> = [];
+  const emails: LearnerNotificationEmail[] = [];
+  for (const input of inputs) {
+    const preference = preferences.get(`${input.schoolAccountId}:${input.type}`);
+    const row = {
+      id: uuidv7(clock),
+      publicId: createPublicId("ntf", clock),
+      schoolId,
+      schoolAccountId: input.schoolAccountId,
+      type: input.type,
+      title: input.title,
+      body: input.body,
+      href: input.href ?? null,
+      readAt: null,
+      createdAt: now,
+    };
+    const emailEnabled = preference?.emailEnabled ?? true;
+    // Learners on the daily digest get community activity in one email a day.
+    const heldForDigest =
+      emailEnabled &&
+      DIGEST_NOTIFICATION_TYPES.has(input.type) &&
+      holdsForDigest(input.type, daily.has(input.schoolAccountId) ? "daily" : "instant");
+    if (heldForDigest) {
+      digestItems.push({
+        id: uuidv7(clock),
+        schoolId,
+        schoolAccountId: input.schoolAccountId,
+        notificationId: row.publicId,
+        type: row.type,
+        title: row.title,
+        body: row.body,
+        href: row.href,
+        createdAt: now,
+        digestId: null,
+        digestedAt: null,
+        included: null,
+      });
+    } else if (emailEnabled) {
+      emails.push({
+        schoolAccountId: input.schoolAccountId,
+        notificationId: row.publicId,
+        title: row.title,
+        body: row.body,
+        href: row.href,
+      });
+    }
+    if (preference && !preference.appEnabled) continue;
+    rows.push(row);
+    created.push({ schoolAccountId: input.schoolAccountId, notification: toDto(row) });
+  }
+  await insertInBatches(digestItems, (batch) =>
+    db.insert(schema.learnerNotificationDigestItems).values(batch),
+  );
+  await queueLearnerNotificationEmails(db, schoolId, emails, clock);
+  await insertInBatches(rows, (batch) => db.insert(schema.notifications).values(batch));
+
+  return {
+    notifications: created,
+    deliver() {
+      for (const { schoolAccountId, notification } of created) {
+        publishNotification({
+          audience: "learner",
+          schoolId,
+          recipientId: schoolAccountId,
+          notification,
+        });
+      }
+      if (created.length > 0 && getLearnerPushConfig().enabled) {
+        // Push follows the in-app channel; only learners with a device are
+        // looked up one by one. Not awaited, as in `createLearnerNotification`.
+        void pushToSubscribed(db, schoolId, created);
+      }
+    },
+  };
+}
+
+async function pushToSubscribed(
+  db: AppDb,
+  schoolId: string,
+  created: CreatedLearnerNotifications["notifications"],
+): Promise<void> {
+  try {
+    const accountIds = [...new Set(created.map((item) => item.schoolAccountId))];
+    const subscribed = new Set<string>();
+    for (let i = 0; i < accountIds.length; i += EMAIL_BATCH_SIZE) {
+      const rows = await db
+        .selectDistinct({ schoolAccountId: schema.learnerPushSubscriptions.schoolAccountId })
+        .from(schema.learnerPushSubscriptions)
+        .where(
+          and(
+            eq(schema.learnerPushSubscriptions.schoolId, schoolId),
+            inArray(
+              schema.learnerPushSubscriptions.schoolAccountId,
+              accountIds.slice(i, i + EMAIL_BATCH_SIZE),
+            ),
+          ),
+        );
+      for (const row of rows) subscribed.add(row.schoolAccountId);
+    }
+    for (const { schoolAccountId, notification } of created) {
+      if (!subscribed.has(schoolAccountId)) continue;
+      void pushLearnerNotification(
+        db,
+        { schoolId, schoolAccountId },
+        {
+          id: notification.id,
+          type: notification.type,
+          title: notification.title,
+          body: notification.body,
+          href: notification.href,
+        },
+      );
+    }
+  } catch {
+    // Push is best effort; `pushLearnerNotification` reports its own errors.
+  }
 }
 
 export async function listLearnerNotificationPreferences(

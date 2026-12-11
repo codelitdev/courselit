@@ -3,6 +3,7 @@ import { createLearnerTranslator, type LearnerTranslator } from "@courselit/lear
 import { and, count, eq, gte } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { schoolSiteUrl } from "./membership-events.js";
+import { recordHeldPlatformMail } from "./platform-mail-held.js";
 import { senderName } from "./sendlit-sender.js";
 import {
   lastKnownPlan,
@@ -27,7 +28,31 @@ export type SendSchoolEmailPayload = {
   stream?: MailStream;
   /** The From name: the school's, on learner mail; set by `queueSchoolEmail`. */
   fromName?: string;
+  /**
+   * When the email stops being useful, e.g. an event's start for its
+   * reminder or cancellation. Mail that could only go out after it (held by
+   * the daily cap, or retried too long) is dropped instead of sent late.
+   * Stored as an ISO string.
+   */
+  expiresAt?: Date | string;
 };
+
+/**
+ * When a queued email stops being useful: its own `expiresAt`, else, for an
+ * event reminder, the event's start, which its idempotency key carries
+ * (`event-reminder:<event>:<kind>:<account>:<startsAt ms>`).
+ */
+export function emailExpiry(payload: {
+  expiresAt?: Date | string | null;
+  idempotencyKey?: string | null;
+}): Date | null {
+  if (payload.expiresAt) {
+    const date = new Date(payload.expiresAt);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+  const reminder = /^event-reminder:.*:(\d{10,})$/.exec(payload.idempotencyKey ?? "");
+  return reminder ? new Date(Number(reminder[1])) : null;
+}
 
 /**
  * Daily caps per school on platform mail (docs/wip/plan-limits.md, S14 and
@@ -208,8 +233,11 @@ export async function schoolEmailSender(
  * Learner mail goes out under the school's name, at the platform's address.
  * The subject names the school too, so the mail is recognisable wherever the
  * From name isn't shown. Transactional mail over the
- * school's daily cap waits for the next UTC day; notifications over theirs
- * are skipped and stay in-app.
+ * school's daily cap waits for the next UTC day, unless it would only arrive
+ * after its `expiresAt` (see `emailExpiry`), when it is dropped;
+ * notifications over theirs are skipped and stay in-app. Every email held
+ * back is counted and shown to the school's owners (platform-mail-held.ts).
+ * Sign-in codes and staff mail are never capped.
  */
 export async function queueSchoolEmail(
   db: AppDb,
@@ -232,6 +260,10 @@ export async function queueSchoolEmail(
     .limit(1);
   if (!school) return "skipped";
 
+  const expiresAt = emailExpiry(payload);
+  // Already too late to be useful: not a cap's doing, so nothing to report.
+  if (expiresAt && expiresAt <= now) return "skipped";
+
   let nextAttemptAt = now;
   if (stream === "transactional" || stream === "notifications") {
     const tier = platformMailTier(school.lastPlan);
@@ -251,8 +283,16 @@ export async function queueSchoolEmail(
         );
       const used = Number(row?.count ?? 0);
       if (used >= cap) {
-        if (stream === "notifications") return "skipped";
+        if (stream === "notifications") {
+          await recordHeldPlatformMail(db, { schoolId, stream, outcome: "skipped" }, clock);
+          return "skipped";
+        }
         nextAttemptAt = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+        if (expiresAt && expiresAt <= nextAttemptAt) {
+          await recordHeldPlatformMail(db, { schoolId, stream, outcome: "expired" }, clock);
+          return "skipped";
+        }
+        await recordHeldPlatformMail(db, { schoolId, stream, outcome: "deferred" }, clock);
       }
       if (used + 1 === Math.ceil(cap * 0.8)) {
         console.warn(
@@ -298,6 +338,7 @@ export async function queueSchoolEmail(
       ...body,
       subject,
       stream,
+      ...(expiresAt ? { expiresAt: expiresAt.toISOString() } : {}),
       // Staff mail is CourseLit's own, so it keeps CourseLit's name.
       ...(stream !== "staff" && senderName(school.name)
         ? { fromName: senderName(school.name)! }
@@ -441,13 +482,15 @@ export async function queueNotificationDigestEmail(
     items: { title: string; body: string; href: string | null }[];
   },
   clock: Clock,
-): Promise<"queued" | "deferred" | "skipped"> {
-  if (input.items.length === 0) return "skipped";
+): Promise<"queued" | "deferred" | "skipped" | "undeliverable"> {
+  // `undeliverable`: no email can ever go (no items, recipient or site);
+  // `skipped`: the school's daily notification cap held it back.
+  if (input.items.length === 0) return "undeliverable";
   const recipient = await loadRecipient(db, input.schoolId, input.schoolAccountId);
   const school = await loadSchool(db, input.schoolId);
-  if (!recipient || !school) return "skipped";
+  if (!recipient || !school) return "undeliverable";
   const origin = await schoolSiteUrl(db, input.schoolId);
-  if (!origin) return "skipped";
+  if (!origin) return "undeliverable";
   const { locale, t } = school.i18n;
   const listed = input.items.slice(0, DIGEST_EMAIL_MAX_ITEMS);
   const hidden = input.items.length - listed.length;

@@ -7,6 +7,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { memberships, schoolAccounts, schools } from "./schools.js";
 
 export const notifications = pgTable(
@@ -28,12 +29,18 @@ export const notifications = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => ({
+    // Account first, so deleting an account (and its cascades) can use it;
+    // the school stays in it for index-only reads.
     feed: index("notifications_feed_idx").on(
-      table.schoolId,
       table.schoolAccountId,
+      table.schoolId,
       table.createdAt,
       table.id,
     ),
+    // The unread badge and "mark all read".
+    unread: index("notifications_unread_idx").on(table.schoolAccountId, table.schoolId).where(sql`read_at IS NULL`),
+    // Retention (data-retention.ts) and recent-notice checks.
+    createdAt: index("notifications_created_at_idx").on(table.createdAt),
   }),
 );
 
@@ -59,6 +66,8 @@ export const learnerNotificationPreferences = pgTable(
       table.schoolAccountId,
       table.type,
     ),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    account: index("learner_notification_preferences_account_idx").on(table.schoolAccountId),
   }),
 );
 
@@ -89,6 +98,8 @@ export const learnerNotificationSettings = pgTable(
       table.schoolId,
       table.schoolAccountId,
     ),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    accountLookup: index("learner_notification_settings_account_idx").on(table.schoolAccountId),
   }),
 );
 
@@ -123,12 +134,16 @@ export const learnerNotificationDigestItems = pgTable(
     included: boolean("included"),
   },
   (table) => ({
+    // Account first, so deleting an account (and its cascades) can use it;
+    // the school stays in it for index-only reads.
     pending: index("learner_notification_digest_items_pending_idx").on(
-      table.schoolId,
       table.schoolAccountId,
+      table.schoolId,
       table.digestId,
       table.createdAt,
     ),
+    // Retention of items already sent in a digest.
+    digested: index("learner_notification_digest_items_digested_idx").on(table.digestedAt).where(sql`digest_id IS NOT NULL`),
   }),
 );
 
@@ -184,9 +199,11 @@ export const learnerPushSubscriptions = pgTable(
       table.schoolId,
       table.endpoint,
     ),
+    // Account first, so deleting an account (and its cascades) can use it;
+    // the school stays in it for index-only reads.
     account: index("learner_push_subscriptions_account_idx").on(
-      table.schoolId,
       table.schoolAccountId,
+      table.schoolId,
     ),
   }),
 );

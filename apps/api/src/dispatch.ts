@@ -26,6 +26,7 @@ import {
   learnerSavedPostsQuerySchema,
   markLearnerFeedSeenBodySchema,
   communityMembershipListQuerySchema,
+  communityCommentListQuerySchema,
   communityDirectoryQuerySchema,
   updateCommunityDirectorySettingsBodySchema,
   updateCommunityWelcomeSettingsBodySchema,
@@ -2689,9 +2690,11 @@ export async function dispatch(
       const learnerCommunityCommentsMatch =
         /^\/v1\/learner\/community-posts\/([^/]+)\/comments$/.exec(path);
       if (learnerCommunityCommentsMatch && request.method === "GET") {
-        const parsed = communityListQuerySchema.safeParse({
+        const parsed = communityCommentListQuerySchema.safeParse({
           cursor: query.get("cursor") ?? undefined,
           limit: query.get("limit") ?? undefined,
+          before: query.get("before") ?? undefined,
+          commentId: query.get("commentId") ?? undefined,
         });
         if (!parsed.success)
           return errorResponse(createPlatformError("validation_failed"));
@@ -5240,9 +5243,11 @@ export async function dispatch(
     const communityPostCommentsMatch =
       /^\/v1\/community-posts\/([^/]+)\/comments$/.exec(path);
     if (communityPostCommentsMatch && request.method === "GET") {
-      const parsed = communityListQuerySchema.safeParse({
+      const parsed = communityCommentListQuerySchema.safeParse({
         cursor: query.get("cursor") ?? undefined,
         limit: query.get("limit") ?? undefined,
+        before: query.get("before") ?? undefined,
+        commentId: query.get("commentId") ?? undefined,
       });
       if (!parsed.success)
         return errorResponse(createPlatformError("validation_failed"));

@@ -51,7 +51,9 @@ import {
 } from "./event-access.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import type { CourseLitPermission } from "./permissions.js";
-import { queueSchoolEmail, renderSchoolEmail } from "./school-emails.js";
+import { queueNotificationFanout } from "./notification-fanout.js";
+import { queueSchoolEmails } from "./school-email-batch.js";
+import { renderSchoolEmail } from "./school-emails.js";
 import type { SignInMethod } from "./sign-in-policy.js";
 import type { AppDb } from "./types.js";
 
@@ -652,7 +654,16 @@ export async function cancelEvent(
       .where(and(eq(schema.events.id, row.id), eq(schema.events.status, "published")))
       .returning();
     if (!updated) return invalid("event_cancelled");
-    if (row.endsAt > now) await queueEventCancelledEmails(tx, updated, clock);
+    // Everyone going is emailed by the worker (`sendEventCancelledEmails`);
+    // the job is saved with the cancellation.
+    if (row.endsAt > now) {
+      await queueNotificationFanout(
+        tx,
+        schoolId,
+        { kind: "event_cancelled", eventId: updated.id },
+        clock,
+      );
+    }
     await audit(tx, context, schoolId, "event.cancelled", row.publicId, clock);
     const [dto] = await toAdminDtos(tx, [updated]);
     return { ok: true, value: dto! };
@@ -1239,7 +1250,22 @@ export function renderEventCancelledEmail(
   };
 }
 
-async function queueEventCancelledEmails(tx: AppDb, event: EventRow, clock: Clock) {
+/**
+ * The `event_cancelled` fan-out: emails everyone going to a cancelled event,
+ * in batches. Nothing is sent if the event was not cancelled after all.
+ */
+export async function sendEventCancelledEmails(
+  tx: AppDb,
+  schoolId: string,
+  eventId: string,
+  clock: Clock,
+) {
+  const [event] = await tx
+    .select()
+    .from(schema.events)
+    .where(and(eq(schema.events.schoolId, schoolId), eq(schema.events.id, eventId)))
+    .limit(1);
+  if (!event || event.status !== "cancelled") return;
   const school = await loadEmailSchool(tx, event.schoolId);
   if (!school) return;
   const attendees = await tx
@@ -1261,18 +1287,18 @@ async function queueEventCancelledEmails(tx: AppDb, event: EventRow, clock: Cloc
     );
   if (attendees.length === 0) return;
   const email = renderEventCancelledEmail(school, event);
-  for (const attendee of attendees) {
-    await queueSchoolEmail(
-      tx,
-      event.schoolId,
-      {
-        to: attendee.email,
-        subject: email.subject,
-        html: email.html,
-        text: email.text,
-        idempotencyKey: `event-cancelled:${event.publicId}:${attendee.publicId}`,
-      },
-      clock,
-    );
-  }
+  await queueSchoolEmails(
+    tx,
+    event.schoolId,
+    attendees.map((attendee) => ({
+      to: attendee.email,
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
+      idempotencyKey: `event-cancelled:${event.publicId}:${attendee.publicId}`,
+      // A cancellation held past the start time is no longer useful.
+      expiresAt: event.startsAt,
+    })),
+    clock,
+  );
 }

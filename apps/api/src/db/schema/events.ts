@@ -133,9 +133,11 @@ export const eventRsvps = pgTable(
       table.eventId,
       table.schoolAccountId,
     ),
+    // Account first, so deleting an account (and its cascades) can use it;
+    // the school stays in it for index-only reads.
     accountLookup: index("event_rsvps_account_idx").on(
-      table.schoolId,
       table.schoolAccountId,
+      table.schoolId,
     ),
     responseCheck: check(
       "event_rsvps_response_check",

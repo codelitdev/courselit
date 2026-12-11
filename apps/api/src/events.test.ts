@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import type { Clock } from "@codelitdev/platform";
 import { eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { runQueuedNotificationFanouts } from "./notification-fanout-jobs.js";
 import {
   canAttendEvent,
   canManageEventAudience,
@@ -1067,6 +1068,9 @@ describe.serial("scheduled events", () => {
       expect(cancelled.body).toMatchObject({ status: "cancelled" });
       const again = await admin("POST", `/v1/events/${id}/cancel`);
       expect(again.body).toMatchObject({ details: { reason: "event_cancelled" } });
+      // The worker sends them; cancelling only queues the job.
+      expect(await outboxEmails(runtime)).toEqual([]);
+      expect(await runQueuedNotificationFanouts(runtime.db, clock)).toBe(1);
       const emails = await outboxEmails(runtime);
       expect(emails).toEqual([
         expect.objectContaining({
@@ -1104,6 +1108,7 @@ describe.serial("scheduled events", () => {
       });
       clock.set("2026-03-11T00:00:00.000Z");
       await admin("POST", `/v1/events/${pastId}/cancel`);
+      expect(await runQueuedNotificationFanouts(runtime.db, clock)).toBe(0);
       expect(await outboxEmails(runtime)).toHaveLength(1);
     } finally {
       await runtime.close();

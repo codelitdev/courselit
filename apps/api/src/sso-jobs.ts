@@ -10,6 +10,8 @@ import {
   SYNC_PLAN_INCLUDED_PRODUCTS_JOB,
 } from "./plan-included-products.js";
 import { cleanupSsoRequests } from "./learner-sso-sign-in.js";
+import { NOTIFICATION_FANOUT_JOB } from "./notification-fanout.js";
+import { runNotificationFanoutJob } from "./notification-fanout-jobs.js";
 import { DELETE_MEDIA_ASSET_JOB, runDeleteMediaAssetJob } from "./learner-erasure.js";
 import { schoolsWithSendLitTeams, syncMarketingQuota } from "./marketing-quota.js";
 import { evaluateSchoolLifecycle, schoolsForLifecycleSweep } from "./school-lifecycle.js";
@@ -32,7 +34,9 @@ const DOMAIN_RECHECK_INTERVAL_MS = 6.5 * 24 * 60 * 60 * 1000;
  * Drain the platform jobs the billing hook and SendLit provisioning queued
  * (`sync_plan_features`): SSO connections, then the SendLit marketing quota.
  * Also runs `sync_plan_included_products`, the fan-out that keeps community
- * plan members' included products in step with publishes and plan edits.
+ * plan members' included products in step with publishes and plan edits,
+ * and `notification_fanout`, which notifies everyone a new post, comment or
+ * cancelled event concerns.
  */
 export async function processPlatformJobs(
   db: AppDb,
@@ -47,6 +51,10 @@ export async function processPlatformJobs(
     await processNextPlatformJob(db, clock, logger, async (job) => {
       if (job.type === DELETE_MEDIA_ASSET_JOB) {
         await runDeleteMediaAssetJob(mediaLit, job.schoolId, job.payload);
+        return;
+      }
+      if (job.type === NOTIFICATION_FANOUT_JOB) {
+        await runNotificationFanoutJob(db, job.schoolId, job.payload, clock);
         return;
       }
       if (job.type === SYNC_PLAN_INCLUDED_PRODUCTS_JOB) {

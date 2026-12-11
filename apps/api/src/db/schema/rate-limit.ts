@@ -32,5 +32,7 @@ export const rateLimitEvents = pgTable(
       table.fingerprint,
       table.createdAt,
     ),
+    // Retention (data-retention.ts).
+    createdAt: index("rate_limit_events_created_at_idx").on(table.createdAt),
   }),
 );
