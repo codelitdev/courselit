@@ -107,6 +107,12 @@ export type StorefrontPlan = {
   recommended?: boolean;
   /** The add-on offered at checkout; only staff plan lists include it. */
   orderBump?: PlanOrderBump | null;
+  /** Subscription plans only: the free trial's length in days, or null for none. */
+  trialDays?: number | null;
+  /** False lets a learner start the trial without a card. */
+  trialRequiresPaymentMethod?: boolean;
+  /** Staff plan lists only: why checkout can't offer this plan's trial now. */
+  trialIssue?: string | null;
 };
 
 export type School = {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Package, PackagePlus, Plus, Star } from "lucide-react";
+import { AlertTriangle, Archive, Package, PackagePlus, Plus, Star } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/codelit/button";
 import {
@@ -23,6 +23,7 @@ import {
 } from "@/lib/order-bump";
 import type { School, StorefrontPlan } from "./product-types";
 import type { PlanResourceKind } from "@/lib/plan-name-placeholder";
+import { trialIssueText, trialSummary } from "@/lib/plan-trial";
 
 /**
  * What a learner pays, from the plan's amount in the minor unit (what checkout
@@ -30,6 +31,8 @@ import type { PlanResourceKind } from "@/lib/plan-name-placeholder";
  */
 function formatPlan(plan: StorefrontPlan, currency: string) {
   if (plan.type === "free" || plan.kind === "free") return "Free";
+  const trial = trialSummary(plan, currency);
+  if (trial) return trial;
   const amount = formatMoney(plan.amountMinor, currency);
   if (plan.type === "emi" || plan.kind === "installment") {
     return `${amount} × ${plan.emiTotalInstallments ?? plan.installmentCount ?? 0}`;
@@ -68,6 +71,7 @@ export function PaymentPlanList({
   description = "Manage your product's pricing plans",
   entityLabel = "product",
   resourceKind,
+  communityRequiresApproval,
   id,
   highlighted,
   badge,
@@ -91,6 +95,8 @@ export function PaymentPlanList({
   entityLabel?: "product" | "community";
   /** What the plans sell, for the plan-name example. */
   resourceKind?: PlanResourceKind;
+  /** Community plans: new members need approval, so trials can't be turned on. */
+  communityRequiresApproval?: boolean;
   id?: string;
   highlighted?: boolean;
   /** Shown after the title, e.g. "Needed to go live". */
@@ -194,6 +200,7 @@ export function PaymentPlanList({
         <div className="flex flex-col gap-2">
           {activePlans.map((plan) => {
             const shownFirst = plan.isDefault && activePlans.length > 1;
+            const trialWarning = trialIssueText(plan.trialIssue);
             return (
               <div
                 key={plan.id}
@@ -232,6 +239,15 @@ export function PaymentPlanList({
                       <OrderBumpPill plan={plan} currency={currency} />
                     ) : null}
                   </span>
+                  {trialWarning ? (
+                    <span
+                      className="flex items-start gap-1.5 text-xs text-[var(--warning)]"
+                      role="status"
+                    >
+                      <AlertTriangle className="mt-px size-3.5 shrink-0" />
+                      {trialWarning}
+                    </span>
+                  ) : null}
                 </button>
                 {orderBumpPath && (canHaveOrderBump(plan) || plan.orderBump) ? (
                   <Button
@@ -322,6 +338,7 @@ export function PaymentPlanList({
         onSaved={onPlanSaved}
         entityLabel={entityLabel}
         resourceKind={resourceKind}
+        communityRequiresApproval={communityRequiresApproval}
       />
 
       {orderBumpPath ? (

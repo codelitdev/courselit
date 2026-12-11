@@ -176,6 +176,17 @@ export function CommunityDetails({
     }
   }
 
+  async function reloadPlans() {
+    try {
+      const body = await request<{ items?: StorefrontPlan[] }>(
+        `/api/v1/communities/${encodeURIComponent(community.id)}/plans`,
+      );
+      setPlans(body.items ?? []);
+    } catch {
+      // The list refreshes on the next load; the setting itself was saved.
+    }
+  }
+
   async function changeAutoAccept(value: boolean) {
     if (value === community.autoAcceptMembers) return;
     const previous = autoAcceptMembers;
@@ -185,7 +196,12 @@ export function CommunityDetails({
       { autoAcceptMembers: value },
       value ? "Everyone who joins gets in." : "New members now need your approval.",
     );
-    if (!updated) setAutoAcceptMembers(previous);
+    if (!updated) {
+      setAutoAcceptMembers(previous);
+      return;
+    }
+    // Whether checkout can offer a plan's trial depends on approval.
+    if (plans.some((plan) => plan.trialDays)) await reloadPlans();
   }
 
   async function saveQuestion() {
@@ -369,6 +385,7 @@ export function CommunityDetails({
           title="Plans"
           description="Several can be active at once. The starred plan is shown first. Archiving stops new sign-ups; current members keep their access and price."
           entityLabel="community"
+          communityRequiresApproval={!autoAcceptMembers}
         />
       </div>
       <div className="space-y-3 lg:sticky lg:top-6">

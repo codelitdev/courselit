@@ -1,8 +1,9 @@
 "use client";
 
-import { BadgeCheck, DollarSign, Info, Package, Save } from "lucide-react";
+import { AlertTriangle, BadgeCheck, DollarSign, Info, Package, Save } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { hasConfiguredPaymentProvider } from "@courselit/api-contract/payment-readiness";
+import type { TrialCapability } from "@courselit/api-contract/payment-trials";
 import { Button } from "@/components/ui/codelit/button";
 import { CourseLitLoadingIcon } from "@/components/loading";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/codelit/dialog";
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
+import { Checkbox } from "@/components/ui/codelit/checkbox";
 import { Switch } from "@/components/ui/codelit/switch";
 import {
   Select,
@@ -43,7 +45,17 @@ import {
 } from "./included-products";
 import { type IncludableProduct, IncludedProductsPicker } from "./included-products-picker";
 import type { School, StorefrontPlan } from "./product-types";
-import { type PlanResourceKind, planNamePlaceholder } from "@/lib/plan-name-placeholder";
+import {
+  type PlanResourceKind,
+  planNamePlaceholder,
+} from "@/lib/plan-name-placeholder";
+import {
+  initialTrialForm,
+  planTrialCapability,
+  type TrialFormState,
+  trialBody,
+  trialControls,
+} from "@/lib/plan-trial";
 
 export type PlanRequest = <T>(path: string, init?: RequestInit) => Promise<T>;
 
@@ -61,6 +73,8 @@ type PaymentPlanDialogProps = {
   initialKind?: StorefrontPlan["kind"];
   /** What the plan sells, for the plan-name example. */
   resourceKind?: PlanResourceKind;
+  /** Community plans: new members need approval, so trials can't be turned on. */
+  communityRequiresApproval?: boolean;
 };
 
 type PlanKind = StorefrontPlan["kind"];
@@ -76,7 +90,11 @@ export type PaymentSettings = {
     keyId?: string;
     secretConfigured?: boolean;
   };
+  /** What the selected provider can do for free trials. */
+  trials?: TrialCapability;
 };
+
+const NO_TRIALS: TrialCapability = { supported: false, reason: "no_payment_provider" };
 
 /** The same rule the API enforces before it saves a paid plan. */
 export { hasConfiguredPaymentProvider };
@@ -165,6 +183,7 @@ export function PaymentPlanDialog({
   entityLabel = "product",
   initialKind = "free",
   resourceKind,
+  communityRequiresApproval = false,
 }: PaymentPlanDialogProps) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -181,6 +200,10 @@ export function PaymentPlanDialog({
   const [products, setProducts] = useState<IncludableProduct[]>([]);
   const [productsLoading, setProductsLoading] = useState(false);
   const [recommended, setRecommended] = useState(false);
+  const [trialCapability, setTrialCapability] = useState<TrialCapability>(NO_TRIALS);
+  const [trialForm, setTrialForm] = useState<TrialFormState>(() =>
+    initialTrialForm(null),
+  );
   const showIncludedProducts = entityLabel === "community";
 
   useEffect(() => {
@@ -194,6 +217,7 @@ export function PaymentPlanDialog({
     setInterval(plan?.billingInterval ?? "month");
     setInstallments(String(plan?.installmentCount ?? 3));
     setRecommended(plan?.recommended ?? false);
+    setTrialForm(initialTrialForm(plan));
     setError(null);
   }, [open, plan, initialKind, school.currency]);
 
@@ -201,14 +225,18 @@ export function PaymentPlanDialog({
     if (!open) return;
     let active = true;
     setPaymentProviderConfigured(false);
+    setTrialCapability(NO_TRIALS);
     setPaymentSettingsLoading(true);
     void request<PaymentSettings>("/api/v1/school/payment-settings")
       .then((settings) => {
-        if (active)
-          setPaymentProviderConfigured(hasConfiguredPaymentProvider(settings));
+        if (!active) return;
+        setPaymentProviderConfigured(hasConfiguredPaymentProvider(settings));
+        setTrialCapability(planTrialCapability(settings));
       })
       .catch(() => {
-        if (active) setPaymentProviderConfigured(false);
+        if (!active) return;
+        setPaymentProviderConfigured(false);
+        setTrialCapability(NO_TRIALS);
       })
       .finally(() => {
         if (active) setPaymentSettingsLoading(false);
@@ -292,6 +320,18 @@ export function PaymentPlanDialog({
       setError("Installments must be a whole number between 2 and 60.");
       return;
     }
+    const trialFields = trialBody({
+      kind,
+      capability: trialCapability,
+      form: trialForm,
+      hadTrial: Boolean(plan?.trialDays),
+      initial: initialTrialForm(plan),
+      blocked: trialBlocked,
+    });
+    if ("error" in trialFields) {
+      setError(trialFields.error);
+      return;
+    }
 
     setSaving(true);
     setError(null);
@@ -314,6 +354,7 @@ export function PaymentPlanDialog({
         // adapter default internally, while subscriptions expose frequency.
         kind === "subscription" ? interval : null,
       installmentCount: kind === "installment" ? parsedInstallments : null,
+      ...trialFields.body,
       ...(showIncludedProducts
         ? { ...includedProductsBody(includedMode, includedProducts), recommended }
         : {}),
@@ -343,6 +384,12 @@ export function PaymentPlanDialog({
   const currency = school.currency || "USD";
   const symbol = getCurrencySymbol(currency);
   const paidPlanTypesDisabled = paymentSettingsLoading || !paymentProviderConfigured;
+  const trial = trialControls({
+    kind,
+    capability: trialCapability,
+    communityRequiresApproval,
+  });
+  const trialBlocked = trial.show && trial.blockedReason !== null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -475,6 +522,21 @@ export function PaymentPlanDialog({
                     }
                   />
                 </div>
+                <TrialFields
+                  controls={trial}
+                  form={trialForm}
+                  onChange={setTrialForm}
+                  orphanedTrialDays={
+                    // Only once the provider is known: while settings load, or
+                    // when they failed to, the trial may be fine.
+                    !trial.show &&
+                    trialForm.enabled &&
+                    !paymentSettingsLoading &&
+                    paymentProviderConfigured
+                      ? (plan?.trialDays ?? null)
+                      : null
+                  }
+                />
               </div>
             ) : null}
             {kind === "installment" ? (
@@ -649,5 +711,111 @@ export function PaymentPlanDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function TrialFields({
+  controls,
+  form,
+  onChange,
+  orphanedTrialDays,
+}: {
+  controls: ReturnType<typeof trialControls>;
+  form: TrialFormState;
+  onChange: (form: TrialFormState) => void;
+  /** A trial saved earlier that the current provider can't offer. */
+  orphanedTrialDays: number | null;
+}) {
+  if (!controls.show) {
+    if (!orphanedTrialDays) return null;
+    return (
+      <div
+        className="flex items-start gap-2 rounded-md bg-[var(--warning-soft)] px-3 py-2.5 text-sm text-[var(--warning)]"
+        role="status"
+      >
+        <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+        <div className="space-y-1.5">
+          <p>
+            This plan has a {orphanedTrialDays}-day free trial your payment provider
+            can't offer, so checkout sells it without the trial.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onChange({ ...form, enabled: false })}
+          >
+            Remove the trial
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  // A blocked trial can still be turned off, never on.
+  const toggleDisabled = controls.blockedReason !== null && !form.enabled;
+  return (
+    <div className="space-y-3 rounded-[var(--radius)] border p-4">
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-0.5">
+          <Label htmlFor="payment-plan-trial">Free trial</Label>
+          <p className="text-xs text-muted-foreground">
+            Learners get access free for a while, then pay. Changes apply to new
+            sign-ups only.
+          </p>
+        </div>
+        <Switch
+          id="payment-plan-trial"
+          checked={form.enabled}
+          disabled={toggleDisabled}
+          onCheckedChange={(enabled) => onChange({ ...form, enabled })}
+        />
+      </div>
+      {controls.blockedReason ? (
+        <p className="text-xs text-muted-foreground" role="note">
+          {controls.blockedReason}
+        </p>
+      ) : null}
+      {form.enabled && !controls.blockedReason ? (
+        <>
+          <div className="space-y-1.5">
+            <Label htmlFor="payment-plan-trial-days">Length (days)</Label>
+            <Input
+              id="payment-plan-trial-days"
+              type="number"
+              min="1"
+              max={controls.maxDays}
+              step="1"
+              value={form.days}
+              onChange={(event) => onChange({ ...form, days: event.target.value })}
+              className="max-w-32"
+            />
+            <p className="text-xs text-muted-foreground">
+              From 1 to {controls.maxDays} days.
+            </p>
+          </div>
+          {controls.showCardOption ? (
+            <div className="flex items-start gap-2.5">
+              <Checkbox
+                id="payment-plan-trial-card"
+                className="mt-0.5"
+                checked={form.requiresCard}
+                onCheckedChange={(checked) =>
+                  onChange({ ...form, requiresCard: checked === true })
+                }
+              />
+              <div className="space-y-0.5">
+                <Label htmlFor="payment-plan-trial-card">
+                  Require a card to start the trial
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Without a card, learners who don't add one lose access when the trial
+                  ends.
+                </p>
+              </div>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </div>
   );
 }

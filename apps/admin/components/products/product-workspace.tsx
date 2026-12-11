@@ -48,6 +48,7 @@ import { ANALYTICS_RANGES, type AnalyticsRange } from "@/lib/analytics";
 import { GO_LIVE_REASON_MESSAGES } from "@/lib/go-live-errors";
 import { INVITE_LIMIT_COPY } from "@/lib/invite-errors";
 import { ORDER_BUMP_REASON_MESSAGES } from "@/lib/order-bump";
+import { TRIAL_REASON_MESSAGES, trialErrorMessage } from "@/lib/plan-trial";
 import {
   canGoLive,
   coursePreviewPath,
@@ -78,13 +79,14 @@ export type WorkspaceRequest = <T>(path: string, init?: RequestInit) => Promise<
 
 type ApiError = {
   message?: string;
-  details?: { reason?: string };
+  details?: { reason?: string; message?: string };
 };
 
 const REASON_MESSAGES: Record<string, string> = {
   ...INVITE_LIMIT_COPY,
   ...GO_LIVE_REASON_MESSAGES,
   ...ORDER_BUMP_REASON_MESSAGES,
+  ...TRIAL_REASON_MESSAGES,
   payment_plan_required: "Add a payment plan before going live.",
   section_not_empty: "This section has lessons. Delete them before proceeding.",
   download_last_section: "A digital download must keep at least one section.",
@@ -180,7 +182,8 @@ export function ProductWorkspace({
       if (!response.ok) {
         const reason = body?.details?.reason;
         throw new Error(
-          (reason && REASON_MESSAGES[reason]) ??
+          trialErrorMessage(body?.details) ??
+            (reason && REASON_MESSAGES[reason]) ??
             body?.message ??
             "The request could not be completed.",
         );
