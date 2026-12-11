@@ -113,7 +113,26 @@
             "postcss": "^8.5.32",
             "zod@4": "^4.6.7",
             "@opentelemetry/propagator-jaeger": "^2.12.1",
-            "prosemirror-model": "^1.22.3"
+            "prosemirror-model": "^1.22.3",
+            "dompurify@<3.5.0": "^3.5.0",
+            "ws@>=8.0.0 <8.23.0": "^8.23.0",
+            "yauzl@=3.2.0": "^3.2.1",
+            "postcss-selector-parser@>=7.0.0 <7.1.6": "^7.1.6",
+            "postcss-selector-parser@>=6.0.0 <6.1.5": "^6.1.5",
+            "yaml@>=1.0.0 <1.10.3": "^1.10.3",
+            "yaml@>=2.0.0 <2.8.3": "^2.8.3",
+            "qs@<6.16.1": "^6.16.1",
+            "ajv@<6.14.0": "^6.14.0",
+            "diff@>=4.0.0 <4.0.4": "^4.0.4",
+            "@babel/core@<=7.29.0": "^7.29.6",
+            "baseline-browser-mapping@<2.11.0": "^2.11.0",
+            "@humanfs/node@<0.16.8": "^0.16.8",
+            "@tootallnate/once@<2.0.1": "^2.0.1",
+            "@smithy/config-resolver@<4.4.0": "^4.4.0",
+            "fast-xml-parser@>=5.0.0 <=5.12.0": "^5.12.1",
+            "mongoose@>=8.0.0 <8.24.10": "^8.24.10",
+            "mongodb@>=6.7.0 <6.22.0": "^6.22.0",
+            "cross-spawn@>=7.0.0 <7.1.1": "^7.1.1"
         }
     }
 }
