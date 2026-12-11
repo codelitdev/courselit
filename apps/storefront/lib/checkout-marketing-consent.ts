@@ -1,7 +1,8 @@
 /**
- * The optional "email me news and offers" box at checkout. It starts
- * unticked; the API subscribes the learner only when it was ticked, and keeps
- * the label they saw as the wording of their consent.
+ * The "email me about other courses" box at checkout and on the free enroll
+ * button. It starts ticked and the learner can untick it (the existing-customer
+ * basis for marketing email). The API subscribes the learner only when it is
+ * still ticked, and keeps the label they saw in their consent history.
  */
 
 type Translate = (

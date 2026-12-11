@@ -16,9 +16,17 @@ export const MarketingConsentSource = {
   NEWSLETTER_SIGNUP: "newsletter_signup",
   /** A free lead-magnet product claimed with an email address. */
   LEAD_MAGNET: "lead_magnet",
-  /** The optional marketing box at checkout, ticked by a signed-in learner
-   * buying or joining a product or community. */
+  /** The marketing box at checkout or on the free enroll button, shown
+   * unticked by the school's choice and ticked by the learner: an explicit
+   * opt-in. */
   CHECKOUT: "checkout",
+  /** The "email me about other courses" box at checkout or when enrolling
+   * in a free product, shown ticked (the school's default) and kept ticked
+   * by the learner, who could untick it. So
+   * the basis is the existing-customer exemption (ePrivacy Art. 13(2)):
+   * the address came from a purchase or signup, and every marketing email
+   * carries an unsubscribe link. */
+  CHECKOUT_CUSTOMER: "checkout_customer",
   /** The learner's own email updates switch on their profile. */
   LEARNER_PROFILE: "learner_profile",
   /** An admin adding a contact. */

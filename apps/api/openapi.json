@@ -59721,6 +59721,14 @@
                     },
                     "blockAiTraining": {
                       "type": "boolean"
+                    },
+                    "checkoutMarketingBox": {
+                      "type": "string",
+                      "enum": [
+                        "ticked",
+                        "unticked",
+                        "hidden"
+                      ]
                     }
                   },
                   "required": [
@@ -59738,7 +59746,8 @@
                     "hasPublishedOffers",
                     "locale",
                     "hideFromSearch",
-                    "blockAiTraining"
+                    "blockAiTraining",
+                    "checkoutMarketingBox"
                   ]
                 }
               }
@@ -101520,6 +101529,13 @@
                   "productId": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "marketingConsent": {
+                    "type": "boolean"
+                  },
+                  "consentWording": {
+                    "type": "string",
+                    "maxLength": 2000
                   }
                 },
                 "required": [
@@ -106906,6 +106922,14 @@
                           "blockAiTraining": {
                             "type": "boolean"
                           },
+                          "checkoutMarketingBox": {
+                            "type": "string",
+                            "enum": [
+                              "ticked",
+                              "unticked",
+                              "hidden"
+                            ]
+                          },
                           "learnerUploadLimitBytes": {
                             "type": "integer"
                           },
@@ -106996,6 +107020,7 @@
                           "hideCourseLitBranding",
                           "hideFromSearch",
                           "blockAiTraining",
+                          "checkoutMarketingBox",
                           "learnerUploadLimitBytes"
                         ]
                       }
@@ -107243,6 +107268,14 @@
                     "blockAiTraining": {
                       "type": "boolean"
                     },
+                    "checkoutMarketingBox": {
+                      "type": "string",
+                      "enum": [
+                        "ticked",
+                        "unticked",
+                        "hidden"
+                      ]
+                    },
                     "learnerUploadLimitBytes": {
                       "type": "integer"
                     },
@@ -107336,6 +107369,7 @@
                     "hideCourseLitBranding",
                     "hideFromSearch",
                     "blockAiTraining",
+                    "checkoutMarketingBox",
                     "learnerUploadLimitBytes"
                   ]
                 }
@@ -121234,6 +121268,14 @@
                   "blockAiTraining": {
                     "type": "boolean"
                   },
+                  "checkoutMarketingBox": {
+                    "type": "string",
+                    "enum": [
+                      "ticked",
+                      "unticked",
+                      "hidden"
+                    ]
+                  },
                   "learnerUploadLimitBytes": {
                     "type": "integer",
                     "minimum": 1048576,
@@ -121309,6 +121351,14 @@
                     },
                     "blockAiTraining": {
                       "type": "boolean"
+                    },
+                    "checkoutMarketingBox": {
+                      "type": "string",
+                      "enum": [
+                        "ticked",
+                        "unticked",
+                        "hidden"
+                      ]
                     },
                     "learnerUploadLimitBytes": {
                       "type": "integer"
@@ -121400,6 +121450,7 @@
                     "hideCourseLitBranding",
                     "hideFromSearch",
                     "blockAiTraining",
+                    "checkoutMarketingBox",
                     "learnerUploadLimitBytes"
                   ]
                 }

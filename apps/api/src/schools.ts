@@ -6,6 +6,7 @@ import {
   uuidv7,
 } from "@codelitdev/platform";
 import {
+  type CheckoutMarketingBox,
   type CodeSnippetInput,
   type MediaRef,
   type SchoolCodeInjection,
@@ -75,6 +76,7 @@ export type SchoolDto = {
   hideCourseLitBranding: boolean;
   hideFromSearch: boolean;
   blockAiTraining: boolean;
+  checkoutMarketingBox: CheckoutMarketingBox;
   learnerUploadLimitBytes: number;
   permissions?: CourseLitPermission[];
   /** Whether the caller owns this school (owner-only settings such as API keys). */
@@ -127,6 +129,7 @@ export function toSchoolDto(
     hideCourseLitBranding: row.hideCourseLitBranding,
     hideFromSearch: row.hideFromSearch,
     blockAiTraining: row.blockAiTraining,
+    checkoutMarketingBox: checkoutMarketingBoxOf(row.checkoutMarketingBox),
     learnerUploadLimitBytes: row.learnerUploadLimitBytes,
     ...(permissions === undefined ? {} : { permissions: [...permissions] }),
     ...(selected === undefined ? {} : { selected }),
@@ -211,6 +214,7 @@ export async function createSchool(
     hideCourseLitBranding: false,
     hideFromSearch: false,
     blockAiTraining: true,
+    checkoutMarketingBox: "ticked",
     learnerUploadLimitBytes: LEARNER_UPLOAD_LIMIT_DEFAULT,
     graceEndsAt: null,
     suspendedReason: null,
@@ -479,6 +483,14 @@ export async function resolveSchoolByHost(db: AppDb, rawHost: string) {
  * CourseLit badge, and how search engines and AI crawlers treat its site.
  * The caller checks the plan before turning the badge off.
  */
+/** The school's checkout marketing box, read from free text in the table:
+ * anything unexpected falls back to the default, a ticked box. */
+export function checkoutMarketingBoxOf(
+  value: string | null | undefined,
+): CheckoutMarketingBox {
+  return value === "unticked" || value === "hidden" ? value : "ticked";
+}
+
 export async function updateSchool(
   db: AppDb,
   input: {
@@ -491,6 +503,7 @@ export async function updateSchool(
     hideCourseLitBranding?: boolean;
     hideFromSearch?: boolean;
     blockAiTraining?: boolean;
+    checkoutMarketingBox?: CheckoutMarketingBox;
     learnerUploadLimitBytes?: number;
     requestId?: string;
   },
@@ -542,6 +555,9 @@ export async function updateSchool(
         ...(input.blockAiTraining === undefined
           ? {}
           : { blockAiTraining: input.blockAiTraining }),
+        ...(input.checkoutMarketingBox === undefined
+          ? {}
+          : { checkoutMarketingBox: input.checkoutMarketingBox }),
         ...(input.learnerUploadLimitBytes === undefined
           ? {}
           : { learnerUploadLimitBytes: input.learnerUploadLimitBytes }),

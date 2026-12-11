@@ -30,6 +30,30 @@ export function publicApiPath(schoolId: string, suffix: string): string {
   return `/api/v1/public/${encodeURIComponent(schoolId)}${suffix}`;
 }
 
+export type CheckoutMarketingBox = "ticked" | "unticked" | "hidden";
+
+const CheckoutMarketingBoxContext = createContext<CheckoutMarketingBox>("ticked");
+
+/** How checkout and the free enroll button show the "email me about other
+ * courses" box, as the school set it. */
+export function CheckoutMarketingBoxProvider({
+  value,
+  children,
+}: {
+  value: CheckoutMarketingBox | null | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <CheckoutMarketingBoxContext.Provider value={value ?? "ticked"}>
+      {children}
+    </CheckoutMarketingBoxContext.Provider>
+  );
+}
+
+export function useCheckoutMarketingBox(): CheckoutMarketingBox {
+  return useContext(CheckoutMarketingBoxContext);
+}
+
 export type LegalPages = { terms: boolean; privacy: boolean };
 
 const LegalPagesContext = createContext<LegalPages>({ terms: false, privacy: false });

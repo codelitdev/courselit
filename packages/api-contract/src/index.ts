@@ -1180,14 +1180,29 @@ export const storefrontCheckoutSessionSchema = z.object({
    */
   trialVerificationAmountMinor: z.number().int().nonnegative().nullable(),
 });
+/** How checkout and the free enroll button show the "email me about other
+ * courses" box: ticked (learners untick it to say no), unticked (learners
+ * tick it to opt in), or hidden (checkout never subscribes anyone). */
+export const checkoutMarketingBoxSchema = z.enum(["ticked", "unticked", "hidden"]);
+export type CheckoutMarketingBox = z.infer<typeof checkoutMarketingBoxSchema>;
+
 export const startCheckoutSessionBodySchema = z.object({
   returnUrl: z.string().url().optional(),
   joiningReason: z.string().max(2_000).optional(),
-  /** The learner ticked the optional "email me news and offers" box. Leaving
-   * it unticked never changes an existing subscription. */
+  /** The "email me about other courses" box was ticked when the learner
+   * submitted. Leaving it unticked never changes an existing subscription,
+   * and it is ignored while the school hides the box. */
   marketingConsent: z.boolean().optional(),
   /** The box's label as the learner saw it, kept in their consent history. */
   consentWording: z.string().max(2_000).optional(),
+});
+
+/** Enrolling in a free product without a checkout. It carries the same
+ * "email me about other courses" box as checkout. */
+export const createLearnerMembershipBodySchema = z.object({
+  productId: z.string().min(1),
+  marketingConsent: startCheckoutSessionBodySchema.shape.marketingConsent,
+  consentWording: startCheckoutSessionBodySchema.shape.consentWording,
 });
 
 export const entitlementSchema = z.object({
@@ -1229,6 +1244,8 @@ export const schoolSchema = z.object({
   /** The storefront's robots.txt blocks AI training crawlers; AI search
    * crawlers stay allowed. On by default. */
   blockAiTraining: z.boolean(),
+  /** The "email me about other courses" box at checkout. */
+  checkoutMarketingBox: checkoutMarketingBoxSchema,
   /** How much each learner may upload, in bytes. */
   learnerUploadLimitBytes: z.number().int(),
   permissions: z.array(z.string()).optional(),
@@ -1648,6 +1665,8 @@ export const publicSiteSettingsSchema = z.object({
   hideFromSearch: z.boolean(),
   /** robots.txt blocks AI training crawlers. */
   blockAiTraining: z.boolean(),
+  /** The "email me about other courses" box at checkout. */
+  checkoutMarketingBox: checkoutMarketingBoxSchema,
 });
 /** One entry in a school's audit log. */
 export const auditEventSchema = z.object({
@@ -1797,6 +1816,9 @@ export const updateSchoolBodySchema = z
     hideFromSearch: z.boolean().optional(),
     /** Block AI training crawlers; AI search crawlers stay allowed. */
     blockAiTraining: z.boolean().optional(),
+    /** Show the "email me about other courses" box at checkout ticked,
+     * unticked, or not at all. */
+    checkoutMarketingBox: checkoutMarketingBoxSchema.optional(),
     /** Each learner's upload budget: 1 MB to 1 GB. */
     learnerUploadLimitBytes: z
       .number()
@@ -1814,6 +1836,7 @@ export const updateSchoolBodySchema = z
       value.hideCourseLitBranding !== undefined ||
       value.hideFromSearch !== undefined ||
       value.blockAiTraining !== undefined ||
+      value.checkoutMarketingBox !== undefined ||
       value.learnerUploadLimitBytes !== undefined,
   );
 export const schoolHostSchema = z.object({
@@ -8412,7 +8435,7 @@ export const contract = c.router({
   createLearnerMembership: {
     method: "POST",
     path: "/v1/learner/memberships",
-    body: z.object({ productId: z.string().min(1) }),
+    body: createLearnerMembershipBodySchema,
     responses: {
       201: learnerMembershipSchema,
       400: platformErrorSchema,

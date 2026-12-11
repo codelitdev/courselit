@@ -107,6 +107,7 @@ import {
   scormRuntimeUpdateBodySchema,
   searchUnsplashQuerySchema,
   startCheckoutSessionBodySchema,
+  createLearnerMembershipBodySchema,
   updateCertificateTemplateBodySchema,
   updateCommunityBodySchema,
   updateCommunityCommentBodySchema,
@@ -403,6 +404,7 @@ import {
   assertLearnerSchool,
   authenticateLearner,
   clearLearnerSessionCookieHeader,
+  type LearnerSession,
   completeLesson,
   ensureLearnerProductMembershipForPublicSignup,
   getLearnerLessonMedia,
@@ -505,6 +507,7 @@ import {
   verifySchoolCustomHost,
 } from "./school-hosts.js";
 import {
+  checkoutMarketingBoxOf,
   createSchool,
   getSchoolCodeInjection,
   getSchoolPaymentSettings,
@@ -643,6 +646,44 @@ import {
 } from "./coupons.js";
 
 export type { DispatchDeps };
+
+/**
+ * Records the "email me about other courses" box a learner submitted at
+ * checkout or when enrolling in a free product. The school decides how the
+ * box shows: while it is hidden nothing is recorded; the consent source
+ * says whether the learner kept a ticked box or ticked an empty one. A
+ * failure is logged and never blocks the purchase or the enrolment.
+ */
+async function recordLearnerMarketingChoice(
+  deps: DispatchDeps,
+  learner: Pick<LearnerSession, "school" | "learner">,
+  headers: IncomingRequest["headers"],
+  choice: { marketingConsent?: boolean; consentWording?: string },
+) {
+  const box = checkoutMarketingBoxOf(learner.school.checkoutMarketingBox);
+  if (box === "hidden") return;
+  try {
+    await recordCheckoutMarketingConsent(deps.db, {
+      schoolId: learner.school.id,
+      schoolAccountId: learner.learner.id,
+      marketingConsent: choice.marketingConsent,
+      consent: personConsent(
+        box === "ticked"
+          ? MarketingConsentSource.CHECKOUT_CUSTOMER
+          : MarketingConsentSource.CHECKOUT,
+        headers,
+        choice.consentWording,
+      ),
+      clock: deps.clock,
+    });
+  } catch (consentErr) {
+    console.error("[recordCheckoutMarketingConsent error]", consentErr);
+    deps.observability?.captureException({
+      error: consentErr,
+      source: "checkout.marketing_consent",
+    });
+  }
+}
 
 /** Invite limits apply on courselit.app only (S6); OSS sends its own mail. */
 async function inviteLimitCheck(
@@ -1136,6 +1177,7 @@ export async function dispatch(
             locale: resolveLearnerLocale(school.locale),
             hideFromSearch: school.hideFromSearch,
             blockAiTraining: school.blockAiTraining,
+            checkoutMarketingBox: checkoutMarketingBoxOf(school.checkoutMarketingBox),
           });
         }
         if (route === "/site/sitemap") {
@@ -3059,13 +3101,9 @@ export async function dispatch(
         };
       }
       if (request.method === "POST" && path === "/v1/learner/memberships") {
-        const productId =
-          request.body &&
-          typeof request.body === "object" &&
-          typeof (request.body as { productId?: unknown }).productId === "string"
-            ? (request.body as { productId: string }).productId
-            : "";
-        if (!productId) return errorResponse(createPlatformError("validation_failed"));
+        const parsed = createLearnerMembershipBodySchema.safeParse(request.body ?? {});
+        if (!parsed.success) return errorResponse(createPlatformError("validation_failed"));
+        const productId = parsed.data.productId;
         const result = await ensureLearnerProductMembershipForPublicSignup(
           deps.db,
           {
@@ -3079,6 +3117,12 @@ export async function dispatch(
           deps.clock,
         );
         if (!result.ok) return errorResponse(result.error);
+        await recordLearnerMarketingChoice(
+          deps,
+          learnerAuth.value,
+          request.headers,
+          parsed.data,
+        );
         return { status: 201, body: result.value };
       }
       const learnerDownloadLinkMatch =
@@ -3134,27 +3178,14 @@ export async function dispatch(
           deps.paymentProvider,
         );
         if (result.ok) {
-          // Consent is its own choice, made when the learner submits the
-          // form, whether or not the payment goes through afterwards.
-          try {
-            await recordCheckoutMarketingConsent(deps.db, {
-              schoolId: learnerAuth.value.school.id,
-              schoolAccountId: learnerAuth.value.learner.id,
-              marketingConsent: parsed.data.marketingConsent,
-              consent: personConsent(
-                MarketingConsentSource.CHECKOUT,
-                request.headers,
-                parsed.data.consentWording,
-              ),
-              clock: deps.clock,
-            });
-          } catch (consentErr) {
-            console.error("[recordCheckoutMarketingConsent error]", consentErr);
-            deps.observability?.captureException({
-              error: consentErr,
-              source: "checkout.marketing_consent",
-            });
-          }
+          // The marketing choice is its own, made when the learner submits
+          // the form, whether or not the payment goes through afterwards.
+          await recordLearnerMarketingChoice(
+            deps,
+            learnerAuth.value,
+            request.headers,
+            parsed.data,
+          );
         }
         return result.ok
           ? { status: 201, body: result.value }
@@ -4006,6 +4037,7 @@ export async function dispatch(
           hideCourseLitBranding: parsed.data.hideCourseLitBranding,
           hideFromSearch: parsed.data.hideFromSearch,
           blockAiTraining: parsed.data.blockAiTraining,
+          checkoutMarketingBox: parsed.data.checkoutMarketingBox,
           learnerUploadLimitBytes: parsed.data.learnerUploadLimitBytes,
           requestId: context.requestId,
         },

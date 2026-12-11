@@ -36,6 +36,7 @@ import { StorageSettings } from "@/components/settings/storage-settings";
 import { TimeZoneSettings } from "@/components/settings/time-zone-settings";
 import { BrandingSettings } from "@/components/settings/branding-settings";
 import { EmailDeliveryNotice } from "@/components/mails/email-delivery-notice";
+import { CheckoutMarketingBoxSettings } from "@/components/mails/checkout-marketing-box-settings";
 import { NewsletterSignupSettings } from "@/components/mails/newsletter-signup-settings";
 import {
   MailDeliverySettings,
@@ -176,7 +177,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
         : mode === "mails"
           ? {
               title: "Mail settings",
-              description: "Set the mailing address used to meet email compliance requirements, and how newsletter signups are subscribed.",
+              description: "Set the mailing address used to meet email compliance requirements, and how newsletter signups and buyers are subscribed.",
             }
           : {
               title: "Settings",
@@ -406,7 +407,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                     { value: "delivery", label: "Mail delivery", icon: <Mail className="size-4" /> },
                     {
                       value: "signups",
-                      label: "Newsletter signups",
+                      label: "Signups",
                       icon: <MailCheck className="size-4" />,
                     },
                   ]
@@ -673,7 +674,10 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
 
           <PlatformTabsContent value="signups" className="w-full">
           {mode === "mails" && selectedTab === "signups" ? (
-            <NewsletterSignupSettings schoolId={schoolId} />
+            <div className="space-y-4">
+              <NewsletterSignupSettings schoolId={schoolId} />
+              <CheckoutMarketingBoxSettings schoolId={schoolId} />
+            </div>
           ) : null}
           </PlatformTabsContent>
 
