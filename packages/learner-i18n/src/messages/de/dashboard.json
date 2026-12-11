@@ -134,6 +134,7 @@
     "cancelError": "Das Abo konnte nicht gekündigt werden.",
     "confirmTitle": "Abo kündigen",
     "confirmBodyUntil": "Für {product} wird dir nichts mehr berechnet. Du behältst den Zugriff bis {date}, danach endet er.",
+    "confirmBodyTrial": "Für {product} wird dir nichts berechnet. Dein kostenloser Testzeitraum läuft bis {date}, danach endet der Zugriff.",
     "confirmBody": "Für {product} wird dir nichts mehr berechnet. Du behältst den Zugriff bis zum Ende des aktuellen Abrechnungszeitraums, danach endet er.",
     "keep": "Abo behalten"
   },

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ProductSubscription } from "@courselit/api-contract";
-import { subscriptionSummaryMessage } from "./learner-products";
+import { cancelConfirmMessage, subscriptionSummaryMessage } from "./learner-products";
 
 function subscription(overrides: Partial<ProductSubscription> = {}): ProductSubscription {
   return {
@@ -59,5 +59,28 @@ describe("subscriptionSummaryMessage", () => {
         subscription({ planKind: "installment", installmentCount: 3, installmentsPaid: 1 }),
       ),
     ).toEqual({ key: "installmentsPaid", paid: 1, count: 3 });
+  });
+});
+
+describe("cancelConfirmMessage", () => {
+  test("during a free trial it says the trial runs to its end", () => {
+    expect(
+      cancelConfirmMessage(
+        subscription({ trialing: true, trialEndsAt: "2026-12-21T00:00:00.000Z" }),
+      ),
+    ).toEqual({ key: "confirmBodyTrial", date: "2026-12-21T00:00:00.000Z" });
+  });
+
+  test("a paying subscription keeps access to the period's end", () => {
+    expect(cancelConfirmMessage(subscription())).toEqual({
+      key: "confirmBodyUntil",
+      date: "2027-01-10T00:00:00.000Z",
+    });
+  });
+
+  test("without a period end it falls back to the general body", () => {
+    expect(cancelConfirmMessage(subscription({ currentPeriodEnd: null }))).toEqual({
+      key: "confirmBody",
+    });
   });
 });

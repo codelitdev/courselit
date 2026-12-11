@@ -134,6 +134,7 @@
     "cancelError": "No se pudo cancelar la suscripción.",
     "confirmTitle": "Cancelar suscripción",
     "confirmBodyUntil": "No se te volverá a cobrar por {product}. Mantienes el acceso hasta el {date}; después, el acceso termina.",
+    "confirmBodyTrial": "No se te cobrará por {product}. Tu prueba gratuita sigue hasta el {date}; después, el acceso termina.",
     "confirmBody": "No se te volverá a cobrar por {product}. Mantienes el acceso hasta el final del período de facturación actual; después, el acceso termina.",
     "keep": "Mantener suscripción"
   },

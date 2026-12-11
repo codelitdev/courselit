@@ -104,6 +104,23 @@ export function subscriptionSummaryMessage(subscription: ProductSubscription):
   }
 }
 
+/**
+ * The cancel dialog's body as a message key under `dashboard.subscription`.
+ * During a free trial nothing has been charged yet, so it says the trial
+ * runs to its end rather than "won't be charged again".
+ */
+export function cancelConfirmMessage(subscription: ProductSubscription): {
+  key: "confirmBodyTrial" | "confirmBodyUntil" | "confirmBody";
+  date?: string;
+} {
+  if (subscription.trialing && subscription.trialEndsAt) {
+    return { key: "confirmBodyTrial", date: subscription.trialEndsAt };
+  }
+  return subscription.currentPeriodEnd
+    ? { key: "confirmBodyUntil", date: subscription.currentPeriodEnd }
+    : { key: "confirmBody" };
+}
+
 function useSubscriptionSummary() {
   const t = useTranslations("dashboard.subscription");
   const formatDate = useLongDate();
@@ -184,12 +201,13 @@ function ProductSubscriptionDetails({
           <LearnerAlertDialogHeader>
             <LearnerAlertDialogTitle>{t("confirmTitle")}</LearnerAlertDialogTitle>
             <LearnerAlertDialogDescription>
-              {subscription.currentPeriodEnd
-                ? t("confirmBodyUntil", {
-                    product: product.title,
-                    date: formatDate(subscription.currentPeriodEnd),
-                  })
-                : t("confirmBody", { product: product.title })}
+              {(() => {
+                const { key, date } = cancelConfirmMessage(subscription);
+                return t(key, {
+                  product: product.title,
+                  ...(date ? { date: formatDate(date) } : {}),
+                });
+              })()}
             </LearnerAlertDialogDescription>
           </LearnerAlertDialogHeader>
           <LearnerAlertDialogFooter>

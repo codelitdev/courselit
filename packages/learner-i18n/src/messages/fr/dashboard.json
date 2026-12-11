@@ -134,6 +134,7 @@
     "cancelError": "Impossible de résilier l’abonnement.",
     "confirmTitle": "Résilier l’abonnement",
     "confirmBodyUntil": "Aucun autre prélèvement ne sera effectué pour {product}. Vous conservez l’accès jusqu’au {date}, puis l’accès prend fin.",
+    "confirmBodyTrial": "Aucun prélèvement ne sera effectué pour {product}. Votre essai gratuit continue jusqu’au {date}, puis l’accès prend fin.",
     "confirmBody": "Aucun autre prélèvement ne sera effectué pour {product}. Vous conservez l’accès jusqu’à la fin de la période de facturation en cours, puis l’accès prend fin.",
     "keep": "Conserver l’abonnement"
   },

@@ -134,6 +134,7 @@
     "cancelError": "Não foi possível cancelar a assinatura.",
     "confirmTitle": "Cancelar assinatura",
     "confirmBodyUntil": "Não haverá novas cobranças por {product}. Você mantém o acesso até {date}; depois disso, o acesso termina.",
+    "confirmBodyTrial": "Você não será cobrado por {product}. Seu teste grátis continua até {date}; depois disso, o acesso termina.",
     "confirmBody": "Não haverá novas cobranças por {product}. Você mantém o acesso até o fim do período de cobrança atual; depois disso, o acesso termina.",
     "keep": "Manter assinatura"
   },
