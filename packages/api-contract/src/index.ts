@@ -1183,11 +1183,19 @@ export const storefrontCheckoutSessionSchema = z.object({
 export const startCheckoutSessionBodySchema = z.object({
   returnUrl: z.string().url().optional(),
   joiningReason: z.string().max(2_000).optional(),
-  /** The learner ticked the optional "email me news and offers" box. Leaving
-   * it unticked never changes an existing subscription. */
+  /** The learner left the "email me about other courses" box ticked. It
+   * starts ticked; unticking it never changes an existing subscription. */
   marketingConsent: z.boolean().optional(),
   /** The box's label as the learner saw it, kept in their consent history. */
   consentWording: z.string().max(2_000).optional(),
+});
+
+/** Enrolling in a free product without a checkout. It carries the same
+ * "email me about other courses" box as checkout. */
+export const createLearnerMembershipBodySchema = z.object({
+  productId: z.string().min(1),
+  marketingConsent: startCheckoutSessionBodySchema.shape.marketingConsent,
+  consentWording: startCheckoutSessionBodySchema.shape.consentWording,
 });
 
 export const entitlementSchema = z.object({
@@ -8412,7 +8420,7 @@ export const contract = c.router({
   createLearnerMembership: {
     method: "POST",
     path: "/v1/learner/memberships",
-    body: z.object({ productId: z.string().min(1) }),
+    body: createLearnerMembershipBodySchema,
     responses: {
       201: learnerMembershipSchema,
       400: platformErrorSchema,

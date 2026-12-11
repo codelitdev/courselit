@@ -12,28 +12,28 @@ describe("marketingConsentLabel", () => {
 
   it("names the school", () => {
     expect(marketingConsentLabel(checkoutT, "  Acme Academy ")).toBe(
-      "Email me news and offers from Acme Academy",
+      "Email me about other courses from Acme Academy",
     );
   });
 
   it("still reads well when the school has no name", () => {
-    expect(marketingConsentLabel(checkoutT, null)).toBe("Email me news and offers");
-    expect(marketingConsentLabel(checkoutT, " ")).toBe("Email me news and offers");
+    expect(marketingConsentLabel(checkoutT, null)).toBe("Email me about other courses");
+    expect(marketingConsentLabel(checkoutT, " ")).toBe("Email me about other courses");
   });
 });
 
 describe("checkoutMarketingConsentBody", () => {
   it("sends the consent and the wording the learner saw when ticked", () => {
     expect(
-      checkoutMarketingConsentBody(true, "Email me news and offers from Acme"),
+      checkoutMarketingConsentBody(true, "Email me about other courses from Acme"),
     ).toEqual({
       marketingConsent: true,
-      consentWording: "Email me news and offers from Acme",
+      consentWording: "Email me about other courses from Acme",
     });
   });
 
   it("sends no wording when unticked", () => {
-    expect(checkoutMarketingConsentBody(false, "Email me news and offers")).toEqual({
+    expect(checkoutMarketingConsentBody(false, "Email me about other courses")).toEqual({
       marketingConsent: false,
     });
   });

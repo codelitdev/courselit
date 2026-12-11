@@ -101520,6 +101520,13 @@
                   "productId": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "marketingConsent": {
+                    "type": "boolean"
+                  },
+                  "consentWording": {
+                    "type": "string",
+                    "maxLength": 2000
                   }
                 },
                 "required": [

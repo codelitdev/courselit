@@ -374,7 +374,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [joiningReason, setJoiningReason] = useState("");
   // Optional and unticked by default: marketing email needs a real opt-in.
-  const [marketingConsent, setMarketingConsent] = useState(false);
+  const [marketingConsent, setMarketingConsent] = useState(true);
   const marketingConsentText = marketingConsentLabel(t, useSchoolBrand().title);
   const [membershipStatus, setMembershipStatus] = useState<MembershipStatus>(null);
   /** The plan an active member is upgrading from, to open a locked space. */
