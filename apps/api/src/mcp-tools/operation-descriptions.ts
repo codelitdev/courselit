@@ -45,7 +45,7 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   updateCommunityMessagingSettings:
     "Turns private direct messages between community members on or off, and sets whom members may message: everyone in the community, or only the school's team (the team can always message anyone, and members can always write back to it). Messages stay private; staff only see a message when a member reports it. Confirm with the user first.",
   listCommunityMembers:
-    "Lists a community's members with their roles, membership status, last seen time, posts count and total paid. Filter by status, or search by name or email. The first page also gives statusCounts: how many members have each status for the search.",
+    "Lists a community's members with their roles, membership status, last seen time, posts count and total paid. Filter by status, or search by name or email. The first page also gives statusCounts: how many members have each status for the search. Each member also says whether they are on a free trial (trialing, trialEndsAt, trialConvertedAt); pass trialing 'true' to list only active members on a free trial.",
   exportCommunityMembers:
     "Exports a community's members as CSV text (name, email, status, role, plan, joined, last seen, posts, total paid), with the same status and search filters as list_community_members. Holds up to 10,000 members; truncated says when there were more.",
   bulkUpdateCommunityMembers:
@@ -141,11 +141,11 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   getSalesPage:
     "Reads the sales page for a product or community: resourceType is 'product' or 'community', resourceId is its id.",
   getProductAnalytics:
-    "Reads enrolment, completion and revenue figures for one product.",
+    "Reads enrolment, completion and revenue figures for one product, plus free trials started and converted in the period and their conversion rate.",
   getCommunityAnalytics:
     "Reads the community's health for a period (range: 1d, 7d, 30d, 90d, 1y or lifetime; default 30d), optionally for members on one plan (planId): members now; daily, weekly and monthly active members (posted, commented, reacted, opened a feed or signed in); posts, comments, joins and leaves with growth on the previous period; churn rate; per-week counts; the busiest spaces; community revenue less refunds, revenue per member, and MRR. Money is in the school's currency's minor unit.",
   getSchoolOverview:
-    "Reads the school's headline numbers: customers, products, revenue and recent activity.",
+    "Reads the school's headline numbers: customers, products, revenue and recent activity, plus free trials started and converted in the period and their conversion rate. A trial counts as revenue only once it converts.",
 
   // Contacts and segments
   createContact: "Adds a contact (a person on the school's mailing list) by email.",
@@ -228,7 +228,8 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Stops offering the add-on at checkout for a community plan. Past purchases are unaffected. Confirm with the user first.",
 
   // Customers
-  listProductCustomers: "Lists the customers enrolled in a product.",
+  listProductCustomers:
+    "Lists the customers enrolled in a product. Each shows whether it is on a free trial (trialing, trialEndsAt, trialConvertedAt); pass trialing 'true' to list only customers on a free trial.",
   getProductCustomerProgress:
     "Reads one customer's lesson-by-lesson progress through a product.",
   cancelProductCustomerSubscription:

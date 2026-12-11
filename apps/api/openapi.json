@@ -462,6 +462,17 @@
                                   "customFields"
                                 ]
                               },
+                              "trialing": {
+                                "type": "boolean"
+                              },
+                              "trialEndsAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "trialConvertedAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
                               "createdAt": {
                                 "type": "string"
                               },
@@ -1005,6 +1016,17 @@
                             "showInDirectory",
                             "customFields"
                           ]
+                        },
+                        "trialing": {
+                          "type": "boolean"
+                        },
+                        "trialEndsAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "trialConvertedAt": {
+                          "type": "string",
+                          "nullable": true
                         },
                         "createdAt": {
                           "type": "string"
@@ -1616,6 +1638,17 @@
                             "showInDirectory",
                             "customFields"
                           ]
+                        },
+                        "trialing": {
+                          "type": "boolean"
+                        },
+                        "trialEndsAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "trialConvertedAt": {
+                          "type": "string",
+                          "nullable": true
                         },
                         "createdAt": {
                           "type": "string"
@@ -2262,6 +2295,17 @@
                             "showInDirectory",
                             "customFields"
                           ]
+                        },
+                        "trialing": {
+                          "type": "boolean"
+                        },
+                        "trialEndsAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "trialConvertedAt": {
+                          "type": "string",
+                          "nullable": true
                         },
                         "createdAt": {
                           "type": "string"
@@ -7634,6 +7678,17 @@
               "type": "string",
               "maxLength": 200
             }
+          },
+          {
+            "name": "trialing",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
           }
         ],
         "responses": {
@@ -7851,6 +7906,17 @@
                               "showInDirectory",
                               "customFields"
                             ]
+                          },
+                          "trialing": {
+                            "type": "boolean"
+                          },
+                          "trialEndsAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "trialConvertedAt": {
+                            "type": "string",
+                            "nullable": true
                           },
                           "createdAt": {
                             "type": "string"
@@ -8366,6 +8432,17 @@
                         "showInDirectory",
                         "customFields"
                       ]
+                    },
+                    "trialing": {
+                      "type": "boolean"
+                    },
+                    "trialEndsAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "trialConvertedAt": {
+                      "type": "string",
+                      "nullable": true
                     },
                     "createdAt": {
                       "type": "string"
@@ -9247,6 +9324,17 @@
                                   "customFields"
                                 ]
                               },
+                              "trialing": {
+                                "type": "boolean"
+                              },
+                              "trialEndsAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "trialConvertedAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
                               "createdAt": {
                                 "type": "string"
                               },
@@ -9845,6 +9933,17 @@
                         "customFields"
                       ]
                     },
+                    "trialing": {
+                      "type": "boolean"
+                    },
+                    "trialEndsAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "trialConvertedAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -10363,6 +10462,17 @@
                             "showInDirectory",
                             "customFields"
                           ]
+                        },
+                        "trialing": {
+                          "type": "boolean"
+                        },
+                        "trialEndsAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "trialConvertedAt": {
+                          "type": "string",
+                          "nullable": true
                         },
                         "createdAt": {
                           "type": "string"
@@ -10950,6 +11060,17 @@
                             "showInDirectory",
                             "customFields"
                           ]
+                        },
+                        "trialing": {
+                          "type": "boolean"
+                        },
+                        "trialEndsAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "trialConvertedAt": {
+                          "type": "string",
+                          "nullable": true
                         },
                         "createdAt": {
                           "type": "string"
@@ -11542,6 +11663,17 @@
                             "customFields"
                           ]
                         },
+                        "trialing": {
+                          "type": "boolean"
+                        },
+                        "trialEndsAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "trialConvertedAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
                         "createdAt": {
                           "type": "string"
                         },
@@ -12129,6 +12261,17 @@
                             "customFields"
                           ]
                         },
+                        "trialing": {
+                          "type": "boolean"
+                        },
+                        "trialEndsAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "trialConvertedAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
                         "createdAt": {
                           "type": "string"
                         },
@@ -12715,6 +12858,17 @@
                             "showInDirectory",
                             "customFields"
                           ]
+                        },
+                        "trialing": {
+                          "type": "boolean"
+                        },
+                        "trialEndsAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "trialConvertedAt": {
+                          "type": "string",
+                          "nullable": true
                         },
                         "createdAt": {
                           "type": "string"
@@ -19700,6 +19854,17 @@
                                   "customFields"
                                 ]
                               },
+                              "trialing": {
+                                "type": "boolean"
+                              },
+                              "trialEndsAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "trialConvertedAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
                               "createdAt": {
                                 "type": "string"
                               },
@@ -19752,13 +19917,27 @@
                               "accessEndsAt": {
                                 "type": "string",
                                 "nullable": true
+                              },
+                              "trialing": {
+                                "type": "boolean"
+                              },
+                              "trialEndsAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "trialConvertedAt": {
+                                "type": "string",
+                                "nullable": true
                               }
                             },
                             "required": [
                               "kind",
                               "planName",
                               "currentPeriodEnd",
-                              "accessEndsAt"
+                              "accessEndsAt",
+                              "trialing",
+                              "trialEndsAt",
+                              "trialConvertedAt"
                             ],
                             "nullable": true
                           },
@@ -37205,6 +37384,17 @@
                             "customFields"
                           ]
                         },
+                        "trialing": {
+                          "type": "boolean"
+                        },
+                        "trialEndsAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "trialConvertedAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
                         "createdAt": {
                           "type": "string"
                         },
@@ -38438,6 +38628,17 @@
                             "showInDirectory",
                             "customFields"
                           ]
+                        },
+                        "trialing": {
+                          "type": "boolean"
+                        },
+                        "trialEndsAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "trialConvertedAt": {
+                          "type": "string",
+                          "nullable": true
                         },
                         "createdAt": {
                           "type": "string"
@@ -50268,6 +50469,17 @@
                               },
                               "learnerCanCancel": {
                                 "type": "boolean"
+                              },
+                              "trialing": {
+                                "type": "boolean"
+                              },
+                              "trialEndsAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "trialConvertedAt": {
+                                "type": "string",
+                                "nullable": true
                               }
                             },
                             "required": [
@@ -50279,7 +50491,10 @@
                               "accessUntil",
                               "installmentCount",
                               "installmentsPaid",
-                              "learnerCanCancel"
+                              "learnerCanCancel",
+                              "trialing",
+                              "trialEndsAt",
+                              "trialConvertedAt"
                             ],
                             "nullable": true
                           }
@@ -50516,6 +50731,17 @@
                     },
                     "learnerCanCancel": {
                       "type": "boolean"
+                    },
+                    "trialing": {
+                      "type": "boolean"
+                    },
+                    "trialEndsAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "trialConvertedAt": {
+                      "type": "string",
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -50527,7 +50753,10 @@
                     "accessUntil",
                     "installmentCount",
                     "installmentsPaid",
-                    "learnerCanCancel"
+                    "learnerCanCancel",
+                    "trialing",
+                    "trialEndsAt",
+                    "trialConvertedAt"
                   ]
                 }
               }
@@ -57271,6 +57500,17 @@
                                   "customFields"
                                 ]
                               },
+                              "trialing": {
+                                "type": "boolean"
+                              },
+                              "trialEndsAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "trialConvertedAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
                               "createdAt": {
                                 "type": "string"
                               },
@@ -58567,6 +58807,17 @@
                             "showInDirectory",
                             "customFields"
                           ]
+                        },
+                        "trialing": {
+                          "type": "boolean"
+                        },
+                        "trialEndsAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "trialConvertedAt": {
+                          "type": "string",
+                          "nullable": true
                         },
                         "createdAt": {
                           "type": "string"
@@ -84170,6 +84421,20 @@
                         "growth"
                       ]
                     },
+                    "trialsStarted": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "trialsConverted": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "trialConversionRate": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "nullable": true
+                    },
                     "orderBump": {
                       "type": "object",
                       "properties": {
@@ -84222,6 +84487,9 @@
                     "customers",
                     "completions",
                     "downloads",
+                    "trialsStarted",
+                    "trialsConverted",
+                    "trialConversionRate",
                     "orderBump"
                   ]
                 }
@@ -84486,6 +84754,17 @@
             }
           },
           {
+            "name": "trialing",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "schema": {
@@ -84659,6 +84938,17 @@
                               },
                               "learnerCanCancel": {
                                 "type": "boolean"
+                              },
+                              "trialing": {
+                                "type": "boolean"
+                              },
+                              "trialEndsAt": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "trialConvertedAt": {
+                                "type": "string",
+                                "nullable": true
                               }
                             },
                             "required": [
@@ -84670,7 +84960,10 @@
                               "accessUntil",
                               "installmentCount",
                               "installmentsPaid",
-                              "learnerCanCancel"
+                              "learnerCanCancel",
+                              "trialing",
+                              "trialEndsAt",
+                              "trialConvertedAt"
                             ],
                             "nullable": true
                           },
@@ -84706,6 +84999,17 @@
                           },
                           "downloaded": {
                             "type": "boolean"
+                          },
+                          "trialing": {
+                            "type": "boolean"
+                          },
+                          "trialEndsAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "trialConvertedAt": {
+                            "type": "string",
+                            "nullable": true
                           }
                         },
                         "required": [
@@ -84722,7 +85026,10 @@
                           "signedUpAt",
                           "lastActiveAt",
                           "progress",
-                          "downloaded"
+                          "downloaded",
+                          "trialing",
+                          "trialEndsAt",
+                          "trialConvertedAt"
                         ]
                       }
                     },
@@ -85453,6 +85760,17 @@
                     },
                     "learnerCanCancel": {
                       "type": "boolean"
+                    },
+                    "trialing": {
+                      "type": "boolean"
+                    },
+                    "trialEndsAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "trialConvertedAt": {
+                      "type": "string",
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -85464,7 +85782,10 @@
                     "accessUntil",
                     "installmentCount",
                     "installmentsPaid",
-                    "learnerCanCancel"
+                    "learnerCanCancel",
+                    "trialing",
+                    "trialEndsAt",
+                    "trialConvertedAt"
                   ]
                 }
               }
@@ -85808,6 +86129,17 @@
                         },
                         "learnerCanCancel": {
                           "type": "boolean"
+                        },
+                        "trialing": {
+                          "type": "boolean"
+                        },
+                        "trialEndsAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "trialConvertedAt": {
+                          "type": "string",
+                          "nullable": true
                         }
                       },
                       "required": [
@@ -85819,7 +86151,10 @@
                         "accessUntil",
                         "installmentCount",
                         "installmentsPaid",
-                        "learnerCanCancel"
+                        "learnerCanCancel",
+                        "trialing",
+                        "trialEndsAt",
+                        "trialConvertedAt"
                       ],
                       "nullable": true
                     }
@@ -86201,6 +86536,20 @@
                         "count",
                         "growth"
                       ]
+                    },
+                    "trialsStarted": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "trialsConverted": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "trialConversionRate": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -86209,7 +86558,10 @@
                     "sales",
                     "customers",
                     "communityMembers",
-                    "subscribers"
+                    "subscribers",
+                    "trialsStarted",
+                    "trialsConverted",
+                    "trialConversionRate"
                   ]
                 }
               }
@@ -132777,6 +133129,17 @@
                             "showInDirectory",
                             "customFields"
                           ]
+                        },
+                        "trialing": {
+                          "type": "boolean"
+                        },
+                        "trialEndsAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "trialConvertedAt": {
+                          "type": "string",
+                          "nullable": true
                         },
                         "createdAt": {
                           "type": "string"

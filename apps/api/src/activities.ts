@@ -12,6 +12,7 @@ import {
 import { type AnalyticsRange, analyticsWindow } from "./analytics-range.js";
 import { productEventForActivity, trackSchoolEvent } from "./product-events.js";
 import { schoolRevenueEvents } from "./revenue.js";
+import { schoolTrialStats, type TrialStats } from "./trial-stats.js";
 import type { AppDb } from "./types.js";
 
 export { ActivityType } from "./activity-types.js";
@@ -181,6 +182,8 @@ export async function getSchoolOverview(
     const key = event.date.toISOString().slice(0, 10);
     if (points.has(key)) points.set(key, (points.get(key) ?? 0) + event.value);
   }
+  // Trials add nothing to sales above: revenue comes from payments only.
+  const trials = await schoolTrialStats(db, { schoolId, from: currentStart });
 
   return {
     ok: true,
@@ -195,6 +198,7 @@ export async function getSchoolOverview(
       customers,
       communityMembers: metric(ActivityType.COMMUNITY_JOINED),
       subscribers: metric(ActivityType.NEWSLETTER_SUBSCRIBED),
+      ...trials,
     },
   };
 }
@@ -210,5 +214,5 @@ export type SchoolOverview = {
   customers: PeriodMetric;
   communityMembers: PeriodMetric;
   subscribers: PeriodMetric;
-};
+} & TrialStats;
 

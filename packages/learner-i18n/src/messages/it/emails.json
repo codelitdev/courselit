@@ -85,6 +85,13 @@
     "subscribeHint": "Puoi abbonarti quando vuoi per riprendere da dove avevi lasciato.",
     "subscribe": "Abbonati a {item}"
   },
+  "trialReminder": {
+    "subject": "La tua prova gratuita di {item} termina il {date}",
+    "body": "La tua prova gratuita di {item} di {school} termina il {date}.",
+    "firstCharge": "Se non annulli, il tuo primo pagamento di {amount} verrà addebitato il {date}.",
+    "cancel": "Non vuoi continuare? Annulla prima del {date} dal tuo account, senza alcun addebito.",
+    "noCard": "Per mantenere l’accesso dopo il {date}, aggiungi un metodo di pagamento prima della fine della prova. Altrimenti l’accesso terminerà in quella data, senza alcun addebito."
+  },
   "communityLeft": {
     "subjectCancelled": "Il tuo abbonamento a {community} è stato annullato",
     "cancelledBody": "Hai lasciato {community}. Il tuo abbonamento è stato annullato e non ti verrà addebitato più nulla.",

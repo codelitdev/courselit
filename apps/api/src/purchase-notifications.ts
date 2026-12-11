@@ -1229,7 +1229,7 @@ function manageSubscriptionUrl(origin: string, trial: TrialCheckout): string {
 }
 
 /** Trials this short get no reminder, so the start email names the charge. */
-const SHORT_TRIAL_DAYS = 3;
+export const SHORT_TRIAL_DAYS = 3;
 
 async function queueTrialStartedEmail(
   tx: AppDb,
@@ -1431,6 +1431,83 @@ export async function queueTrialEndedEmail(
       subject: t("emails.trialEnded.subject", { item }),
       ...rendered,
       idempotencyKey: `trial-ended:${subscription.id}`,
+    },
+    clock,
+  );
+  return true;
+}
+
+/**
+ * Queues the "your trial ends on {date}" reminder for a running, unconverted
+ * trial: the first charge's amount and date with a link to cancel, or, for a
+ * trial without a card, a reminder to add one. Runs inside the trial-reminder
+ * job's transaction, which has already claimed the subscription's
+ * `trial_reminder_sent_at`, so it goes out once. Returns whether an email was
+ * queued (not for an erased learner, a converted or ended trial, or a school
+ * without a site).
+ */
+export async function queueTrialReminderEmail(
+  tx: AppDb,
+  input: { resourceType: "product" | "community"; subscriptionId: string },
+  clock: Clock,
+): Promise<boolean> {
+  const subscription = await loadTrialSubscription(tx, input.resourceType, {
+    subscriptionId: input.subscriptionId,
+  });
+  if (!subscription?.trialEndsAt || subscription.trialConvertedAt) return false;
+  if (subscription.trialEndsAt.getTime() <= clock.now().getTime()) return false;
+  const trial = await loadTrialCheckout(
+    tx,
+    input.resourceType,
+    subscription.checkoutId,
+  );
+  if (!trial) return false;
+  const to = await learnerEmail(tx, trial.schoolAccountId);
+  if (!to) return false;
+  const origin = await schoolSiteUrl(tx, trial.schoolId);
+  if (!origin) return false;
+  const { locale, t, format } = createLearnerTranslator(trial.schoolLocale);
+  const item = trial.title;
+  const date = format.dateTime(subscription.trialEndsAt, {
+    dateStyle: "long",
+    timeZone: "UTC",
+  });
+  const amount = formatMoney(trial.amountMinor, trial.currency, { locale });
+  const rendered = renderSchoolEmail({
+    schoolName: trial.schoolName,
+    lang: locale,
+    paragraphs: [
+      t("emails.trialReminder.body", { item, school: trial.schoolName, date }),
+      ...(trial.requiresPaymentMethod
+        ? [
+            t("emails.trialReminder.firstCharge", { amount, date }),
+            t("emails.trialStarted.priceAfter", {
+              interval: trial.billingInterval ?? "month",
+              price: amount,
+            }),
+            t("emails.trialReminder.cancel", { date }),
+          ]
+        : [
+            t("emails.trialReminder.noCard", { date }),
+            t("emails.trialStarted.priceAfter", {
+              interval: trial.billingInterval ?? "month",
+              price: amount,
+            }),
+          ]),
+    ],
+    button: {
+      label: t("emails.trialStarted.manage"),
+      url: manageSubscriptionUrl(origin, trial),
+    },
+  });
+  await queueSchoolEmail(
+    tx,
+    trial.schoolId,
+    {
+      to,
+      subject: t("emails.trialReminder.subject", { item, date }),
+      ...rendered,
+      idempotencyKey: `trial-reminder:${subscription.id}`,
     },
     clock,
   );

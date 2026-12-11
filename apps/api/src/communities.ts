@@ -73,12 +73,14 @@ import {
   cancelCommunitySubscriptionsAtProvider,
   communitySubscriptionPlanKinds,
   scheduleCommunitySubscriptionsCancellation,
+  communityMembershipTrials,
   type LearnerCommunityBilling,
   learnerCommunityBillingMap,
   markCommunitySubscriptionsCancelled,
   refundableCommunityPayments,
   refundAndStopCommunityMembershipBilling,
   refundCommunityPaymentsAtProvider,
+  trialingCommunityMembershipWhere,
 } from "./community-billing.js";
 import {
   type AdminCommunityMemberProfileDto,
@@ -1836,7 +1838,8 @@ export async function listCommunities(
 export async function listLearnerCommunities(
   db: AppDb,
   viewer: CommunityLearnerViewer,
-  options: { cursor?: string; limit: number },
+  /** `now` decides whether a free trial is still running. */
+  options: { cursor?: string; limit: number; now?: Date },
 ): Promise<
   Result<{ items: LearnerCommunityMembershipDto[]; nextCursor: string | null }>
 > {
@@ -1897,6 +1900,7 @@ export async function listLearnerCommunities(
     schoolId: viewer.schoolId,
     schoolAccountId: viewer.learnerId,
     communityIds: page.map((row) => row.community.id),
+    now: options.now ?? new Date(),
   });
   // Leaving is refused for team members (see `leaveCommunity`).
   const [team] = await db
@@ -3156,13 +3160,20 @@ export async function communityRequestsAwaitingPayment(
 type CommunityMemberFilters = {
   status?: "active" | "payment_failed" | "expired" | "pending" | "rejected" | "paused" | "banned";
   search?: string;
+  /** Only active members on a free trial (the list's "On trial" tab). */
+  trialing?: boolean;
 };
 
-/** The admin member list's filters, as conditions on learner memberships. */
+/**
+ * The admin member list's filters, as conditions on learner memberships.
+ * `trial` is needed only for the `trialing` filter: it decides whether a free
+ * trial is still running.
+ */
 function communityMemberConditions(
   schoolId: string,
   communityPublicId: string,
   filters: CommunityMemberFilters,
+  trial?: { db: AppDb; now: Date },
 ): SQL[] {
   const conditions: SQL[] = [
     eq(schema.learnerMemberships.schoolId, schoolId),
@@ -3182,6 +3193,9 @@ function communityMemberConditions(
         ilike(schema.schoolAccounts.email, term),
       )!,
     );
+  }
+  if (filters.trialing && trial) {
+    conditions.push(trialingCommunityMembershipWhere(trial.db, trial.now)!);
   }
   return conditions;
 }
@@ -3328,6 +3342,8 @@ async function adminCommunityMemberDtos(
   schoolId: string,
   community: { id: string; publicId: string },
   rows: CommunityMemberRow[],
+  /** Decides whether a free trial is still running. */
+  now: Date = new Date(),
 ): Promise<CommunityMembershipDto[]> {
   if (rows.length === 0) return [];
   const accountIds = rows.map((row) => row.membership.schoolAccountId);
@@ -3357,9 +3373,14 @@ async function adminCommunityMemberDtos(
     pending,
     paidRequestIds,
   );
-  const [stats, profiles] = await Promise.all([
+  const [stats, profiles, trials] = await Promise.all([
     communityMemberStats(db, schoolId, community.id, accountIds),
     adminCommunityMemberProfiles(db, schoolId, community.id, accountIds),
+    communityMembershipTrials(
+      db,
+      rows.map((row) => row.membership),
+      now,
+    ),
   ]);
   // Admins see each member's subscription, as on main; learner-facing
   // membership responses leave it out.
@@ -3383,6 +3404,7 @@ async function adminCommunityMemberDtos(
       postsCount: memberStats?.postsCount ?? 0,
       totalPaid: memberStats?.totalPaid ?? [],
       profile: profiles.get(row.membership.schoolAccountId),
+      ...trials.get(row.membership.id),
     };
   });
 }
@@ -3395,8 +3417,12 @@ async function communityMemberPage(
   filters: CommunityMemberFilters,
   cursor: { date: Date; id: string } | null,
   limit: number,
+  now: Date = new Date(),
 ) {
-  const conditions = communityMemberConditions(schoolId, communityPublicId, filters);
+  const conditions = communityMemberConditions(schoolId, communityPublicId, filters, {
+    db,
+    now,
+  });
   if (cursor) {
     conditions.push(
       or(
@@ -3440,6 +3466,8 @@ export async function listMemberships(
     cursor?: string;
     limit: number;
   },
+  /** Decides whether a free trial is still running. */
+  now: Date = new Date(),
 ): Promise<
   Result<{
     items: CommunityMembershipDto[];
@@ -3463,6 +3491,7 @@ export async function listMemberships(
       options,
       cursor,
       options.limit,
+      now,
     ),
     // The first page says how many match, so the list can offer to act on all.
     cursor
@@ -3472,7 +3501,7 @@ export async function listMemberships(
   return {
     ok: true,
     value: {
-      items: await adminCommunityMemberDtos(db, school.schoolId, community, page),
+      items: await adminCommunityMemberDtos(db, school.schoolId, community, page, now),
       nextCursor: next ? encodeCursor(next.date, next.id) : null,
       ...(statusCounts ? { statusCounts } : {}),
     },
@@ -4400,15 +4429,20 @@ export async function updateMembership(
       );
     }
   }
+  const updated = { ...existing, ...next };
+  const trials = await communityMembershipTrials(db, [updated], clock.now());
   return {
     ok: true,
-    value: membershipToDto(
-      { ...existing, ...next },
-      rows[0]?.learnerPublicId,
-      rows[0]?.communityPublicId,
-      existing.schoolAccountId ? (actors.get(existing.schoolAccountId) ?? null) : null,
-      staffMembership?.isOwner === true,
-    ),
+    value: {
+      ...membershipToDto(
+        updated,
+        rows[0]?.learnerPublicId,
+        rows[0]?.communityPublicId,
+        existing.schoolAccountId ? (actors.get(existing.schoolAccountId) ?? null) : null,
+        staffMembership?.isOwner === true,
+      ),
+      ...trials.get(updated.id),
+    },
   };
 }
 

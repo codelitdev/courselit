@@ -13,6 +13,7 @@ import {
   productCustomerRows,
 } from "./analytics-metrics.js";
 import { type AnalyticsRange, analyticsWindow } from "./analytics-range.js";
+import { productTrialStats, type TrialStats } from "./trial-stats.js";
 
 export type { AnalyticsRange };
 
@@ -106,7 +107,7 @@ export async function getProductAnalytics(
         completions: { count: number; growth: number | null };
         downloads: { count: number; growth: number | null };
         orderBump: ReturnType<typeof orderBumpMetric>;
-      };
+      } & TrialStats;
     }
   | { ok: false; error: PlatformError }
 > {
@@ -152,6 +153,12 @@ export async function getProductAnalytics(
     productPublicId: product.publicId,
     currency,
     from: previousStart,
+  });
+  // Trials add nothing to sales: `productSales` reads payments only.
+  const trials = await productTrialStats(db, {
+    schoolId: ctx.tenantId,
+    productId: product.id,
+    from: currentPeriodStart,
   });
   const customerRows = await productCustomerRows(db, {
     schoolId: ctx.tenantId,
@@ -240,6 +247,7 @@ export async function getProductAnalytics(
       completions: periodMetric(completionEvents, currentPeriodStart, previousStart),
       downloads: periodMetric(downloadEvents, currentPeriodStart, previousStart),
       orderBump: orderBumpMetric(orderBumpActivity, currentPeriodStart, previousStart),
+      ...trials,
     },
   };
 }

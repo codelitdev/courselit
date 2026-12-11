@@ -85,6 +85,13 @@
     "subscribeHint": "Vous pouvez vous abonner à tout moment pour reprendre là où vous vous étiez arrêté.",
     "subscribe": "S’abonner à {item}"
   },
+  "trialReminder": {
+    "subject": "Votre essai gratuit de {item} se termine le {date}",
+    "body": "Votre essai gratuit de {item} proposé par {school} se termine le {date}.",
+    "firstCharge": "Sauf si vous annulez, votre premier paiement de {amount} sera prélevé le {date}.",
+    "cancel": "Vous ne souhaitez pas continuer ? Annulez avant le {date} depuis votre compte, sans aucun prélèvement.",
+    "noCard": "Pour garder votre accès après le {date}, ajoutez un moyen de paiement avant la fin de votre essai. Sinon, votre accès prendra fin à cette date, sans aucun prélèvement."
+  },
   "communityLeft": {
     "subjectCancelled": "Votre abonnement à {community} est annulé",
     "cancelledBody": "Vous avez quitté {community}. Votre abonnement a été annulé et plus aucun montant ne sera prélevé.",

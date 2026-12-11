@@ -41,8 +41,12 @@ export async function listProductCustomers(
   input: {
     productPublicId: string;
     query?: string;
+    /** Only customers on a free trial that still gives access. */
+    trialing?: boolean;
     page: number;
     limit: number;
+    /** Decides whether a free trial is still running. */
+    now: Date;
   },
 ): Promise<
   | {
@@ -148,7 +152,7 @@ export async function listProductCustomers(
   }
 
   const query = input.query?.trim().toLowerCase() ?? "";
-  const filtered = [...customers.values()]
+  const matching = [...customers.values()]
     .filter(({ account }) => {
       if (!query) return true;
       return (
@@ -161,15 +165,33 @@ export async function listProductCustomers(
       const rightName = right.account.displayName || right.account.email;
       return leftName.localeCompare(rightName);
     });
+  // The trial filter needs every match's subscription; otherwise only the
+  // page's are read.
+  const subscriptions = input.trialing
+    ? await productSubscriptionsForMemberships(
+        db,
+        matching.map(({ selected }) => selected),
+        input.now,
+      )
+    : null;
+  const filtered = subscriptions
+    ? matching.filter(
+        ({ selected }) =>
+          selected.status === "active" && subscriptions.get(selected.id)?.trialing,
+      )
+    : matching;
 
   const total = filtered.length;
   const start = (input.page - 1) * input.limit;
   const page = filtered.slice(start, start + input.limit);
   const totalLessons = lessons.length;
-  const subscriptions = await productSubscriptionsForMemberships(
-    db,
-    page.map(({ selected }) => selected),
-  );
+  const pageSubscriptions =
+    subscriptions ??
+    (await productSubscriptionsForMemberships(
+      db,
+      page.map(({ selected }) => selected),
+      input.now,
+    ));
   // A download counts once its link has been used, as on main.
   const downloadedAccounts = new Set<string>();
   if (product.kind === "download" && page.length > 0) {
@@ -204,6 +226,7 @@ export async function listProductCustomers(
           }
         }
         const completedLessons = Math.min(completedLessonIds.size, totalLessons);
+        const subscription = pageSubscriptions.get(selected.id) ?? null;
         return {
           id: account.publicId,
           membershipId: selected.publicId,
@@ -215,7 +238,7 @@ export async function listProductCustomers(
           membershipStatus: selected.status as Exclude<Membership["status"], "banned">,
           subscriptionMethod: selected.subscriptionMethod,
           subscriptionId: selected.subscriptionId,
-          subscription: subscriptions.get(selected.id) ?? null,
+          subscription,
           signedUpAt: serializeDate(selected.createdAt),
           lastActiveAt: account.lastActiveAt ? serializeDate(account.lastActiveAt) : null,
           progress: {
@@ -225,6 +248,9 @@ export async function listProductCustomers(
               totalLessons === 0 ? 0 : Math.round((completedLessons / totalLessons) * 100),
           },
           downloaded: downloadedAccounts.has(account.id),
+          trialing: selected.status === "active" && (subscription?.trialing ?? false),
+          trialEndsAt: subscription?.trialEndsAt ?? null,
+          trialConvertedAt: subscription?.trialConvertedAt ?? null,
         };
       }),
     },

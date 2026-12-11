@@ -85,6 +85,13 @@
     "subscribeHint": "Você pode assinar quando quiser para continuar de onde parou.",
     "subscribe": "Assinar {item}"
   },
+  "trialReminder": {
+    "subject": "Seu teste grátis de {item} termina em {date}",
+    "body": "Seu teste grátis de {item} de {school} termina em {date}.",
+    "firstCharge": "Se você não cancelar, seu primeiro pagamento de {amount} será cobrado em {date}.",
+    "cancel": "Não quer continuar? Cancele antes de {date} pela sua conta, sem nenhuma cobrança.",
+    "noCard": "Para manter seu acesso depois de {date}, adicione uma forma de pagamento antes do fim do teste. Se não fizer isso, seu acesso termina nessa data, sem nenhuma cobrança."
+  },
   "communityLeft": {
     "subjectCancelled": "Sua assinatura de {community} foi cancelada",
     "cancelledBody": "Você saiu de {community}. Sua assinatura foi cancelada e nenhuma nova cobrança será feita.",
