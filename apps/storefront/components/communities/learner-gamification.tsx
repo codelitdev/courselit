@@ -45,8 +45,28 @@ import {
   withChallenge,
 } from "@/lib/community-gamification";
 import { useLearnerErrorMessage } from "@/lib/learner-errors";
-import { onCommunityActivity } from "@/lib/learner-community-activity";
+import { coalesceRequests, onCommunityActivity } from "@/lib/learner-community-activity";
 import { requestJson } from "@/lib/request-json";
+
+/** How long activity must pause before the points reload. */
+const ACTIVITY_REFRESH_WAIT_MS = 1_500;
+const activityRefreshes = new Map<string, () => Promise<LearnerGamification>>();
+
+/**
+ * One reload per community after a burst of activity: reacting to five posts
+ * in a row, with Home and the header chip both listening, makes one request.
+ */
+function refreshAfterActivity(communityId: string) {
+  let refresh = activityRefreshes.get(communityId);
+  if (!refresh) {
+    refresh = coalesceRequests(
+      () => requestJson<LearnerGamification>(gamificationPath(communityId)),
+      ACTIVITY_REFRESH_WAIT_MS,
+    );
+    activityRefreshes.set(communityId, refresh);
+  }
+  return refresh();
+}
 
 /**
  * The member's points, streak and challenges (#993), loaded once the
@@ -89,7 +109,7 @@ function useLearnerGamification() {
   useEffect(() => {
     if (!communityId || !enabled) return;
     return onCommunityActivity(() => {
-      void requestJson<LearnerGamification>(gamificationPath(communityId))
+      void refreshAfterActivity(communityId)
         .then(setSummary)
         .catch(() => undefined);
     });

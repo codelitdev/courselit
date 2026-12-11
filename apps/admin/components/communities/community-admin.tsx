@@ -89,8 +89,17 @@ function communityApiErrorMessage(error: ApiError | null, fallback: string) {
   return inviteErrorMessage(error, fallback);
 }
 
-/** "3", or "10+" when there are more pending items than one page. */
-function pendingLabel(body: { items?: unknown[]; nextCursor?: string | null }) {
+/**
+ * "3", or "10+" when there are more pending items than one page. The member
+ * list's first page carries exact counts, which win when present.
+ */
+function pendingLabel(body: {
+  items?: unknown[];
+  nextCursor?: string | null;
+  statusCounts?: { pending?: number };
+}) {
+  const exact = body.statusCounts?.pending;
+  if (typeof exact === "number") return exact > 0 ? exact.toLocaleString() : null;
   const count = body.items?.length ?? 0;
   if (count === 0) return null;
   return body.nextCursor ? `${count}+` : String(count);
@@ -191,8 +200,13 @@ export function CommunityAdmin() {
     async (communityId: string) => {
       const base = `/api/v1/communities/${encodeURIComponent(communityId)}`;
       const [members, reports] = await Promise.all([
-        request<{ items?: unknown[]; nextCursor?: string | null }>(
-          communityPagePath(`${base}/members`, null, { status: "pending" }),
+        request<{
+          items?: unknown[];
+          nextCursor?: string | null;
+          statusCounts?: { pending?: number };
+        }>(
+          // One row is enough: the exact count comes with the first page.
+          communityPagePath(`${base}/members`, null, { status: "pending", limit: "1" }),
         ).catch(() => ({ items: [] })),
         request<{ items?: unknown[]; nextCursor?: string | null }>(
           communityPagePath(`${base}/reports`, null, { status: "pending" }),

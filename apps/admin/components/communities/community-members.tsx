@@ -10,11 +10,20 @@ import { Button } from "@/components/ui/codelit/button";
 import { Checkbox } from "@/components/ui/codelit/checkbox";
 import {
   type BulkMemberAction,
+  type BulkResponse,
+  type BulkTotals,
+  type MemberStatusCounts,
   bulkActionTargets,
+  bulkProgressLabel,
   bulkRejectDialogCopy,
   bulkResultNotice,
   canApproveRequest,
+  canOfferSelectAllMatching,
   canSelectMember,
+  matchingBulkTargets,
+  matchingMemberCount,
+  runBulkInChunks,
+  runBulkOnMatching,
   formatTotalPaid,
   paymentMethodLabel,
   rejectDialogCopy,
@@ -48,6 +57,7 @@ import {
 } from "@/components/ui/table";
 import {
   type Community,
+  COMMUNITY_TABLE_PAGE_SIZE,
   communityPagePath,
   type CommunityRequest,
   errorMessage,
@@ -162,11 +172,15 @@ export function CommunityMembers({
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  /** Every member matching the filter and search is selected, loaded or not. */
+  const [allMatching, setAllMatching] = useState(false);
+  const [statusCounts, setStatusCounts] = useState<MemberStatusCounts | null>(null);
   const [bulkReject, setBulkReject] = useState<{
     action: "reject" | "remove";
-    ids: string[];
+    ids: string[] | "matching";
   } | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -216,8 +230,13 @@ export function CommunityMembers({
 
   const load = useCallback(
     async (cursor?: string | null) => {
-      const body = await request<{ items?: Membership[]; nextCursor?: string | null }>(
+      const body = await request<{
+        items?: Membership[];
+        nextCursor?: string | null;
+        statusCounts?: MemberStatusCounts;
+      }>(
         communityPagePath(membersPath, cursor, {
+          limit: String(COMMUNITY_TABLE_PAGE_SIZE),
           status: filter === "all" ? undefined : filter,
           search: search || undefined,
         }),
@@ -226,7 +245,11 @@ export function CommunityMembers({
         cursor ? [...items, ...(body.items ?? [])] : (body.items ?? []),
       );
       setNextCursor(body.nextCursor ?? null);
-      if (!cursor) setSelectedIds(new Set());
+      if (!cursor) {
+        setSelectedIds(new Set());
+        setAllMatching(false);
+        setStatusCounts(body.statusCounts ?? null);
+      }
     },
     [filter, membersPath, request, search],
   );
@@ -268,8 +291,33 @@ export function CommunityMembers({
     selectableMembers.length > 0 &&
     selectableMembers.every((member) => selectedIds.has(member.id));
   const bulkTargets = bulkActionTargets(members, selectedIds);
+  const matchingCount = matchingMemberCount(statusCounts, filter);
+  const matchingTargets = matchingBulkTargets(statusCounts, filter);
+  /** How many members each action reaches with the current selection. */
+  const targetCounts: Record<BulkMemberAction, number> = allMatching
+    ? matchingTargets
+    : {
+        approve: bulkTargets.approve.length,
+        reject: bulkTargets.reject.length,
+        remove: bulkTargets.remove.length,
+      };
+  const offerAllMatching =
+    !allMatching &&
+    canOfferSelectAllMatching({
+      allLoadedSelected: allSelected,
+      loadedCount: selectableMembers.length,
+      matchingCount,
+    });
+  const selectionCount = allMatching ? (matchingCount ?? 0) : selectedIds.size;
+
+  function clearSelection() {
+    setSelectedIds(new Set());
+    setAllMatching(false);
+  }
 
   function toggleSelected(id: string, checked: boolean) {
+    // Unticking one member ends "everyone matching"; the loaded ones stay ticked.
+    setAllMatching(false);
     setSelectedIds((current) => {
       const next = new Set(current);
       if (checked) next.add(id);
@@ -278,22 +326,58 @@ export function CommunityMembers({
     });
   }
 
-  async function runBulk(action: BulkMemberAction, ids: string[], rejectionReason?: string) {
-    if (bulkBusy || ids.length === 0) return false;
+  /**
+   * Sends a bulk action: named members go in requests of at most 100, and
+   * "everyone matching" lets the API walk the filter a page at a time.
+   */
+  async function runBulk(
+    action: BulkMemberAction,
+    target: string[] | "matching",
+    rejectionReason?: string,
+  ) {
+    if (bulkBusy || (target !== "matching" && target.length === 0)) return false;
     setBulkBusy(true);
-    try {
-      const result = await request<{
-        results: Array<{ ok: boolean; error?: { message?: string } }>;
-        succeeded: number;
-        failed: number;
-      }>(`${membersPath}/bulk`, {
+    const bulkPath = `${membersPath}/bulk`;
+    const send = (body: Record<string, unknown>) =>
+      request<BulkResponse>(bulkPath, {
         method: "POST",
-        body: JSON.stringify({ action, membershipIds: ids, rejectionReason }),
+        body: JSON.stringify({ action, rejectionReason, ...body }),
       });
-      const notice = bulkResultNotice(action, result);
-      if (result.failed > 0) {
-        const firstError = result.results.find((item) => !item.ok)?.error?.message;
-        setError(firstError ? `${notice} ${firstError}` : notice);
+    try {
+      let totals: BulkTotals;
+      let skipped = 0;
+      if (target === "matching") {
+        const expected = matchingTargets[action];
+        setBulkProgress(bulkProgressLabel(action, 0, expected));
+        totals = await runBulkOnMatching(
+          (cursor) =>
+            send({
+              match: {
+                status: filter === "all" ? undefined : filter,
+                search: search || undefined,
+              },
+              cursor: cursor ?? undefined,
+            }),
+          (done) => setBulkProgress(bulkProgressLabel(action, done, expected)),
+        );
+        // The API leaves out requests still waiting on payment and the owner.
+        if (!totals.requestError) {
+          skipped = Math.max(0, expected - totals.succeeded - totals.failed);
+        }
+      } else {
+        totals = await runBulkInChunks(
+          target,
+          (membershipIds) => send({ membershipIds }),
+          (done, total) => setBulkProgress(bulkProgressLabel(action, done, total)),
+        );
+      }
+      const notice = bulkResultNotice(action, totals, skipped);
+      if (totals.requestError) {
+        setError(
+          `${notice} ${errorMessage(totals.requestError, "The rest couldn't be updated.")}`,
+        );
+      } else if (totals.failed > 0) {
+        setError(totals.firstError ? `${notice} ${totals.firstError}` : notice);
       } else {
         setNotice(notice);
       }
@@ -305,6 +389,7 @@ export function CommunityMembers({
       return false;
     } finally {
       setBulkBusy(false);
+      setBulkProgress(null);
     }
   }
 
@@ -364,7 +449,12 @@ export function CommunityMembers({
   }
 
   const rejectCopy = bulkReject
-    ? bulkRejectDialogCopy(bulkReject.action, bulkReject.ids.length)
+    ? bulkRejectDialogCopy(
+        bulkReject.action,
+        bulkReject.ids === "matching"
+          ? matchingTargets[bulkReject.action]
+          : bulkReject.ids.length,
+      )
     : rejectDialogCopy({
         removing: toReject?.removing ?? false,
         paymentReceived: toReject?.member.paymentReceived,
@@ -454,59 +544,107 @@ export function CommunityMembers({
           Search
         </Button>
       </form>
-      {selectedIds.size > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/40 px-4 py-2 text-sm">
-          <span className="font-medium">{selectedIds.size} selected</span>
-          <div className="flex flex-wrap gap-1">
-            {bulkTargets.approve.length > 0 ? (
+      {selectionCount > 0 ? (
+        <div className="space-y-2 rounded-xl border bg-muted/40 px-4 py-2 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="font-medium" aria-live="polite">
+              {bulkProgress ??
+                (allMatching
+                  ? `All ${selectionCount.toLocaleString()} matching selected`
+                  : `${selectionCount.toLocaleString()} selected`)}
+            </span>
+            <div className="flex flex-wrap gap-1">
+              {targetCounts.approve > 0 ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={bulkBusy}
+                  onClick={() =>
+                    void runBulk("approve", allMatching ? "matching" : bulkTargets.approve)
+                  }
+                >
+                  <Check /> Approve ({targetCounts.approve.toLocaleString()})
+                </Button>
+              ) : null}
+              {targetCounts.reject > 0 ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={bulkBusy}
+                  onClick={() => {
+                    setReason("");
+                    setBulkReject({
+                      action: "reject",
+                      ids: allMatching ? "matching" : bulkTargets.reject,
+                    });
+                  }}
+                >
+                  Reject ({targetCounts.reject.toLocaleString()})
+                </Button>
+              ) : null}
+              {targetCounts.remove > 0 ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={bulkBusy}
+                  onClick={() => {
+                    setReason("");
+                    setBulkReject({
+                      action: "remove",
+                      ids: allMatching ? "matching" : bulkTargets.remove,
+                    });
+                  }}
+                >
+                  Remove ({targetCounts.remove.toLocaleString()})
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 disabled={bulkBusy}
-                onClick={() => void runBulk("approve", bulkTargets.approve)}
+                onClick={clearSelection}
               >
-                <Check /> Approve ({bulkTargets.approve.length})
+                Clear
               </Button>
-            ) : null}
-            {bulkTargets.reject.length > 0 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={bulkBusy}
-                onClick={() => {
-                  setReason("");
-                  setBulkReject({ action: "reject", ids: bulkTargets.reject });
-                }}
-              >
-                Reject ({bulkTargets.reject.length})
-              </Button>
-            ) : null}
-            {bulkTargets.remove.length > 0 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={bulkBusy}
-                onClick={() => {
-                  setReason("");
-                  setBulkReject({ action: "remove", ids: bulkTargets.remove });
-                }}
-              >
-                Remove ({bulkTargets.remove.length})
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={bulkBusy}
-              onClick={() => setSelectedIds(new Set())}
-            >
-              Clear
-            </Button>
+            </div>
           </div>
+          {offerAllMatching ? (
+            <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
+              All {selectedIds.size.toLocaleString()} loaded members are selected.{" "}
+              <Button
+                type="button"
+                variant="soft"
+                size="sm"
+                disabled={bulkBusy}
+                onClick={() => setAllMatching(true)}
+              >
+                Select all {(matchingCount ?? 0).toLocaleString()} members matching this
+                {search ? " search" : " filter"}
+              </Button>
+            </p>
+          ) : allMatching ? (
+            <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
+              Actions apply to every member matching this{search ? " search" : " filter"},
+              including ones not loaded yet.
+              {targetCounts.approve > 0
+                ? " Approve skips requests still waiting on payment."
+                : ""}
+              {targetCounts.remove > 0 ? " The owner is never removed." : ""}{" "}
+              <Button
+                type="button"
+                variant="soft"
+                size="sm"
+                disabled={bulkBusy}
+                onClick={clearSelection}
+              >
+                Clear selection
+              </Button>
+            </p>
+          ) : null}
         </div>
       ) : null}
       {loading ? (
@@ -532,15 +670,16 @@ export function CommunityMembers({
               <TableHead className="w-10">
                 <Checkbox
                   aria-label="Select all members"
-                  checked={allSelected}
-                  disabled={selectableMembers.length === 0}
-                  onCheckedChange={(checked) =>
+                  checked={allSelected || allMatching}
+                  disabled={selectableMembers.length === 0 || bulkBusy}
+                  onCheckedChange={(checked) => {
+                    setAllMatching(false);
                     setSelectedIds(
                       checked === true
                         ? new Set(selectableMembers.map((member) => member.id))
                         : new Set(),
-                    )
-                  }
+                    );
+                  }}
                 />
               </TableHead>
               <TableHead>Member</TableHead>
@@ -571,7 +710,8 @@ export function CommunityMembers({
                       <Checkbox
                         className="mt-2.5"
                         aria-label={`Select ${name}`}
-                        checked={selectedIds.has(member.id)}
+                        checked={allMatching || selectedIds.has(member.id)}
+                        disabled={bulkBusy}
                         onCheckedChange={(checked) =>
                           toggleSelected(member.id, checked === true)
                         }

@@ -27,6 +27,7 @@ import {
   CommunityGifPreview,
   CommunityVideoPreview,
   CommunityMediaPreview,
+  COMMUNITY_TABLE_PAGE_SIZE,
   communityPagePath,
   CommunityPostContent,
   type CommunityRequest,
@@ -85,6 +86,7 @@ export function CommunityReports({
     (cursor?: string | null) =>
       request<{ items?: Report[]; nextCursor?: string | null }>(
         communityPagePath(reportsPath, cursor, {
+          limit: String(COMMUNITY_TABLE_PAGE_SIZE),
           status: filter === "all" ? undefined : filter,
         }),
       ),

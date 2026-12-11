@@ -16,7 +16,7 @@ import {
   communityWelcomeView,
   type LearnerCommunityWelcome as WelcomeState,
 } from "@/lib/community-welcome";
-import { onCommunityActivity } from "@/lib/learner-community-activity";
+import { coalesceRequests, onCommunityActivity } from "@/lib/learner-community-activity";
 import { requestJson } from "@/lib/request-json";
 
 const PROFILE_PATH = "/dashboard/account/profile";
@@ -50,8 +50,19 @@ export function LearnerCommunityWelcome({
           // Without it Home just has no welcome; the feed still works.
         });
     load();
-    // A first post or comment ticks off a checklist step.
-    const stop = onCommunityActivity(load);
+    // A first post or comment ticks off a checklist step. A burst of activity
+    // (several reactions in a row) reloads once.
+    const reloadAfterActivity = coalesceRequests(
+      () => requestJson<WelcomeState>(path),
+      1_500,
+    );
+    const stop = onCommunityActivity(() => {
+      void reloadAfterActivity()
+        .then((body) => {
+          if (active) setWelcome(body);
+        })
+        .catch(() => undefined);
+    });
     return () => {
       active = false;
       stop();

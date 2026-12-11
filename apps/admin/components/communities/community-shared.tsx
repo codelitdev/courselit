@@ -149,6 +149,8 @@ export type CommunityRequest = <T>(path: string, init?: RequestInit) => Promise<
 export type { SalesPage, StorefrontPlan };
 
 export const COMMUNITY_PAGE_SIZE = 10;
+/** Page size for the admin's moderation tables (members, reports). */
+export const COMMUNITY_TABLE_PAGE_SIZE = 50;
 
 export function communityPagePath(
   path: string,

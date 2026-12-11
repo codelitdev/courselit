@@ -82,6 +82,12 @@ import {
 } from "@/lib/community-media-uploader";
 import { openRazorpayCheckout } from "@/lib/razorpay";
 import { assertCommunityContentFits } from "@/lib/community-content";
+import {
+  commentIdFromHash,
+  insertComment,
+  mergeCommentPage,
+  removeComment,
+} from "@/lib/community-comments";
 import { RequestError, requestJson } from "@/lib/request-json";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 import {
@@ -184,11 +190,21 @@ type MediaAttachment = {
 const COMMUNITY_MEDIA_ACCEPTED_TYPES = ["image/*", "video/*", "application/pdf"];
 const COMMUNITY_PAGE_SIZE = 10;
 
-function communityPagePath(path: string, cursor?: string | null) {
+function communityPagePath(
+  path: string,
+  cursor?: string | null,
+  extra?: Record<string, string | null | undefined>,
+) {
   const params = new URLSearchParams({ limit: String(COMMUNITY_PAGE_SIZE) });
   if (cursor) params.set("cursor", cursor);
+  for (const [key, value] of Object.entries(extra ?? {})) {
+    if (value) params.set(key, value);
+  }
   return `${path}?${params.toString()}`;
 }
+
+/** Which page of a post's comments to load: the first, the next, an earlier one, or the one holding a comment. */
+type CommentPageRequest = { cursor?: string | null; before?: string | null; commentId?: string | null };
 
 function selectedMediaType(media: LearnerCommunityMedia): CommunityMediaType {
   if (media.mimeType === "application/pdf") return "pdf";
@@ -774,6 +790,15 @@ export function LearnerCommunity({
   const [commentNextCursors, setCommentNextCursors] = useState<
     Record<string, string | null>
   >({});
+  /** Per post, the cursor for the threads ahead of the loaded ones (after opening a link to a later comment). */
+  const [commentPreviousCursors, setCommentPreviousCursors] = useState<
+    Record<string, string | null>
+  >({});
+  const [loadingEarlierCommentsPostId, setLoadingEarlierCommentsPostId] = useState<
+    string | null
+  >(null);
+  /** The linked comment already fetched for, so a missing one isn't asked for again. */
+  const linkedCommentRequested = useRef<string | null>(null);
   const [loadingMoreCommentsPostId, setLoadingMoreCommentsPostId] = useState<
     string | null
   >(null);
@@ -798,6 +823,7 @@ export function LearnerCommunity({
       setPlans(planBody.items);
       setComments({});
       setCommentNextCursors({});
+      setCommentPreviousCursors({});
       setPosts([initialPost]);
       setSubscribedPostIds(initialPost.subscribed ? new Set([initialPost.id]) : new Set());
       setSavedPostIds(initialPost.saved ? new Set([initialPost.id]) : new Set());
@@ -1021,23 +1047,36 @@ export function LearnerCommunity({
     void checkout(joinPlan, joiningReasonRef.current.trim());
   }
 
-  const loadComments = useCallback(async (postId: string, cursor?: string | null) => {
+  const loadComments = useCallback(async (postId: string, page: CommentPageRequest = {}) => {
     setError(null);
     try {
       const body = await requestJson<{
         items: CommunityComment[];
         nextCursor: string | null;
+        previousCursor?: string | null;
       }>(
         communityPagePath(
           `/api/v1/learner/community-posts/${encodeURIComponent(postId)}/comments`,
-          cursor,
+          page.cursor,
+          { before: page.before, commentId: page.commentId },
         ),
       );
+      const mode = page.cursor ? "after" : page.before ? "before" : "replace";
       setComments((current) => ({
         ...current,
-        [postId]: cursor ? [...(current[postId] ?? []), ...body.items] : body.items,
+        [postId]: mergeCommentPage(current[postId] ?? [], body.items, mode),
       }));
-      setCommentNextCursors((current) => ({ ...current, [postId]: body.nextCursor }));
+      // An earlier page keeps the loaded pages' next cursor; a later one
+      // keeps their previous cursor.
+      if (mode !== "before") {
+        setCommentNextCursors((current) => ({ ...current, [postId]: body.nextCursor }));
+      }
+      if (mode !== "after") {
+        setCommentPreviousCursors((current) => ({
+          ...current,
+          [postId]: body.previousCursor ?? null,
+        }));
+      }
       setExpandedPostId(postId);
     } catch (caught) {
       setError(errorText(caught, t("errors.loadComments")));
@@ -1048,7 +1087,10 @@ export function LearnerCommunity({
     if (!requestedPostId || !activeMember || expandedPostId === requestedPostId) return;
     const visiblePost = posts.find((post) => post.id === requestedPostId);
     if (visiblePost) {
-      void loadComments(visiblePost.id);
+      // A link to one comment opens the page holding it, however far down.
+      const linked = commentIdFromHash(window.location.hash);
+      linkedCommentRequested.current = linked;
+      void loadComments(visiblePost.id, { commentId: linked });
       return;
     }
 
@@ -1088,6 +1130,18 @@ export function LearnerCommunity({
     return () => window.removeEventListener("hashchange", updateCommentTarget);
   }, []);
 
+  // A link to a comment that isn't loaded (the hash changed on this page)
+  // loads the page holding it.
+  useEffect(() => {
+    if (!commentTargetId || !requestedPostId || expandedPostId !== requestedPostId)
+      return;
+    const loaded = comments[requestedPostId];
+    if (!loaded || loaded.some((comment) => comment.id === commentTargetId)) return;
+    if (linkedCommentRequested.current === commentTargetId) return;
+    linkedCommentRequested.current = commentTargetId;
+    void loadComments(requestedPostId, { commentId: commentTargetId });
+  }, [comments, commentTargetId, expandedPostId, loadComments, requestedPostId]);
+
   useEffect(() => {
     if (!commentTargetId || !requestedPostId || expandedPostId !== requestedPostId)
       return;
@@ -1119,11 +1173,22 @@ export function LearnerCommunity({
     if (!cursor || loadingMoreCommentsPostId) return;
     setLoadingMoreCommentsPostId(postId);
     try {
-      await loadComments(postId, cursor);
+      await loadComments(postId, { cursor });
     } catch {
       // loadComments reports the request error in the shared error state.
     } finally {
       setLoadingMoreCommentsPostId(null);
+    }
+  }
+
+  async function loadEarlierComments(postId: string) {
+    const before = commentPreviousCursors[postId];
+    if (!before || loadingEarlierCommentsPostId) return;
+    setLoadingEarlierCommentsPostId(postId);
+    try {
+      await loadComments(postId, { before });
+    } finally {
+      setLoadingEarlierCommentsPostId(null);
     }
   }
 
@@ -1133,7 +1198,7 @@ export function LearnerCommunity({
     setBusy(true);
     try {
       assertCommunityContentFits(draft);
-      await requestJson(
+      const created = await requestJson<CommunityComment>(
         `/api/v1/learner/community-posts/${encodeURIComponent(postId)}/comments`,
         {
           method: "POST",
@@ -1148,7 +1213,12 @@ export function LearnerCommunity({
       updateCommentMedia(postId, []);
       announceCommunityActivity();
       setReplyToCommentId(null);
-      await loadComments(postId);
+      // Shown in place (a reply under its comment), with no reload: on a long
+      // thread the first page wouldn't hold it.
+      setComments((current) => ({
+        ...current,
+        [postId]: insertComment(current[postId] ?? [], created),
+      }));
       setPosts((current) =>
         current.map((post) =>
           post.id === postId
@@ -1348,7 +1418,10 @@ export function LearnerCommunity({
             : post,
         ),
       );
-      await loadComments(postId);
+      setComments((current) => ({
+        ...current,
+        [postId]: removeComment(current[postId] ?? [], commentId, new Date().toISOString()),
+      }));
     } catch (caught) {
       setError(
         errorText(caught, t("errors.deleteComment")),
@@ -1987,6 +2060,21 @@ export function LearnerCommunity({
                       </div>
                       {expandedPostId === post.id ? (
                         <div className="grid gap-4 border-t pt-4">
+                          {commentPreviousCursors[post.id] ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={loadingEarlierCommentsPostId === post.id}
+                              onClick={() => void loadEarlierComments(post.id)}
+                            >
+                              {loadingEarlierCommentsPostId === post.id ? (
+                                <CourseLitLoadingIcon size={14} />
+                              ) : (
+                                t("feed.loadEarlierComments")
+                              )}
+                            </Button>
+                          ) : null}
                           {(comments[post.id] ?? []).map((comment) => (
                             <div
                               key={comment.id}
