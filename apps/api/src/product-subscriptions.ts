@@ -11,7 +11,7 @@ import type {
 } from "@courselit/api-contract";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
-import { isTrialing } from "./learner-trials.js";
+import { isTrialing, subscriptionTrialFields } from "./learner-trials.js";
 import {
   findLearnerMembership,
   type LearnerMembershipRow,
@@ -46,7 +46,7 @@ function failure(code: "not_found" | "forbidden"): { ok: false; error: PlatformE
   return { ok: false, error: createPlatformError(code) };
 }
 
-function toDto(record: SubscriptionRecord): ProductSubscription | null {
+function toDto(record: SubscriptionRecord, now: Date): ProductSubscription | null {
   const { subscription, attempt, plan, installmentsPaid } = record;
   if (plan.kind !== "subscription" && plan.kind !== "installment") return null;
   const paidOff =
@@ -81,6 +81,7 @@ function toDto(record: SubscriptionRecord): ProductSubscription | null {
     installmentsPaid: plan.kind === "installment" ? installmentsPaid : null,
     learnerCanCancel:
       plan.kind === "subscription" && (status === "active" || status === "past_due"),
+    ...subscriptionTrialFields(subscription, now),
   };
 }
 
@@ -164,15 +165,19 @@ async function subscriptionRecordsFor(
   return result;
 }
 
-/** Subscription state for each membership, for learner and admin listings. */
+/**
+ * Subscription state for each membership, for learner and admin listings.
+ * `now` decides whether a free trial is still running.
+ */
 export async function productSubscriptionsForMemberships(
   db: AppDb,
   memberships: readonly LearnerMembershipRow[],
+  now: Date,
 ): Promise<Map<string, ProductSubscription>> {
   const records = await subscriptionRecordsFor(db, memberships);
   const result = new Map<string, ProductSubscription>();
   for (const [membershipId, record] of records) {
-    const dto = toDto(record);
+    const dto = toDto(record, now);
     if (dto) result.set(membershipId, dto);
   }
   return result;
@@ -269,7 +274,10 @@ async function scheduleCancellation(
       createdAt: now,
     });
   });
-  const dto = toDto({ ...record, subscription: { ...record.subscription, ...next } });
+  const dto = toDto(
+    { ...record, subscription: { ...record.subscription, ...next } },
+    now,
+  );
   return dto ? { ok: true, value: dto } : failure("not_found");
 }
 
@@ -301,7 +309,7 @@ export async function cancelLearnerProductSubscription(
   });
   if (!membership || membership.status !== "active") return failure("not_found");
   const record = await subscriptionRecordFor(db, membership);
-  const dto = record ? toDto(record) : null;
+  const dto = record ? toDto(record, clock.now()) : null;
   if (!record || !dto) return failure("not_found");
   if (dto.planKind === "installment")
     return conflict("installment_plan_not_cancellable");
@@ -393,7 +401,7 @@ export async function cancelProductCustomerSubscription(
   const { membership } = loaded.value;
   if (!membership) return failure("not_found");
   const record = await subscriptionRecordFor(db, membership);
-  const dto = record ? toDto(record) : null;
+  const dto = record ? toDto(record, clock.now()) : null;
   if (!record || !dto) return failure("not_found");
   if (dto.status === "cancelling") return { ok: true, value: dto };
   if (dto.status !== "active" && dto.status !== "past_due") {
@@ -493,6 +501,7 @@ export async function removeProductCustomerAccess(
                   subscription: { ...record.subscription, ...subscriptionUpdate },
                 }
               : record,
+            now,
           )
         : null,
     },

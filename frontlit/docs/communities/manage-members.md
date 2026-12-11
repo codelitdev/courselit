@@ -10,7 +10,7 @@ A number on the tab shows how many join requests are waiting for you. When there
 
 ## Read the member list
 
-Use the filter above the list to switch between **All**, **Waiting**, **Active**, **Rejected** and **Banned** members. To find someone, type part of their name or email in the search box and click **Search**; the search works together with the filter. **Load more members** shows the next page.
+Use the filter above the list to switch between **All**, **Waiting**, **Active**, **Rejected** and **Banned** members. **On trial** shows only members in a [free trial](/docs/sales/free-trials). A member in a trial has a **Trial** badge with the end date under their status, such as "Trial · ends 16 Dec", and a member whose trial turned into a paid subscription shows "Converted from trial" under their plan. To find someone, type part of their name or email in the search box and click **Search**; the search works together with the filter. **Load more members** shows the next page.
 
 | Column | What it shows |
 | --- | --- |

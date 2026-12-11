@@ -85,6 +85,13 @@
     "subscribeHint": "You can subscribe any time to pick up where you left off.",
     "subscribe": "Subscribe to {item}"
   },
+  "trialReminder": {
+    "subject": "Your free trial of {item} ends on {date}",
+    "body": "Your free trial of {item} from {school} ends on {date}.",
+    "firstCharge": "Unless you cancel, your first payment of {amount} will be taken on {date}.",
+    "cancel": "Don't want to continue? Cancel before {date} from your account, and you won't be charged.",
+    "noCard": "To keep your access after {date}, add a payment method before your trial ends. If you don't, your access ends then and you won't be charged."
+  },
   "communityLeft": {
     "subjectCancelled": "Your {community} subscription is cancelled",
     "cancelledBody": "You left {community}. Your subscription has been cancelled and you won't be charged again.",

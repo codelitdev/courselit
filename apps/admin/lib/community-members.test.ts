@@ -226,7 +226,16 @@ describe("bulk member actions over many members", () => {
       approve: 0,
       reject: 0,
       remove: 0,
-    });
+    });    // Status counts can't say who is on a trial, so the "On trial" tab never
+    // offers to act on every match (that would reach all active members).
+    expect(matchingMemberCount(counts, "trialing")).toBe(0);
+    expect(
+      canOfferSelectAllMatching({
+        allLoadedSelected: true,
+        loadedCount: 50,
+        matchingCount: matchingMemberCount(counts, "trialing"),
+      }),
+    ).toBe(false);
   });
 
   it("offers select-all-matching only when more match than are loaded", () => {

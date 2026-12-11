@@ -52,6 +52,28 @@ export function orderedPlans(plans: StorefrontPlan[]) {
     .sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
 }
 
+/**
+ * The free trial the sales page offers on this plan, in days, or null. Checkout
+ * drops the trial when the community approves members or the plan's trial has
+ * an issue (`trialIssue`), so the preview does too.
+ */
+export function previewTrialDays(
+  plan: StorefrontPlan | undefined,
+  autoAcceptMembers: boolean,
+): number | null {
+  if (!plan || plan.kind !== "subscription" || !autoAcceptMembers) return null;
+  if (plan.trialIssue) return null;
+  return plan.trialDays || null;
+}
+
+/** The line under the join button for a plan with a free trial, as learners see it. */
+export function trialNote(plan: StorefrontPlan | undefined, autoAcceptMembers: boolean) {
+  const days = previewTrialDays(plan, autoAcceptMembers);
+  if (!days) return null;
+  const interval = plan?.billingInterval === "year" ? "yearly" : "monthly";
+  return `Free for ${days} ${days === 1 ? "day" : "days"}, then billed ${interval}. Cancel any time.`;
+}
+
 export function joinCaption(
   plan: StorefrontPlan | undefined,
   currency: string,
@@ -59,6 +81,7 @@ export function joinCaption(
 ) {
   if (!plan) return "Join";
   if (plan.kind === "free") return autoAcceptMembers ? "Join for free" : "Request to join";
+  if (previewTrialDays(plan, autoAcceptMembers)) return "Start free trial";
   const { price, unit } = planSummary(plan, currency);
   if (plan.kind === "subscription") {
     return `Join for ${price} a ${unit === "per year" ? "year" : "month"}`;
@@ -127,6 +150,7 @@ export function SalesPagePreview({
   const visiblePlans = orderedPlans(plans);
   const selected = visiblePlans[0];
   const freeNeedsApproval = selected?.kind === "free" && !autoAcceptMembers;
+  const trial = trialNote(selected, autoAcceptMembers);
 
   return (
     <BrowserFrame address={address}>
@@ -201,6 +225,7 @@ export function SalesPagePreview({
             The team reviews each request before letting people in.
           </p>
         ) : null}
+        {trial ? <p className="text-center text-xs text-muted-foreground">{trial}</p> : null}
       </div>
     </BrowserFrame>
   );

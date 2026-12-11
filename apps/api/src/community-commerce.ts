@@ -940,10 +940,11 @@ export async function startLearnerCommunityCheckout(
     entityPublicId: selected.community.publicId,
     entityId: selected.community.id,
   };
-  // A free trial: never for a free checkout or with an order bump, and only
-  // while the learner hasn't had one of this community.
+  // A free trial: never for a free checkout, with an order bump or for a
+  // member moving to another plan (a trial is for joining), and only while the
+  // learner hasn't had one of this community.
   const offered =
-    !pricing.free && paymentProvider && !bump
+    !pricing.free && paymentProvider && !bump && planChange !== "allowed"
       ? offeredTrial(selected.plan, paymentProvider.trials, {
           requiresApproval: !selected.community.autoAcceptMembers,
           hasDiscount: pricing.discountAmountMinor > 0,
@@ -1495,7 +1496,7 @@ async function startCommunityTrial(
       membershipId: learnerMembership.id,
       status: "active" as const,
       currentPeriodEnd: dateValue(
-        data.current_period_end ?? data.next_billing_date ?? data.period_end,
+        data.current_period_end,
       ),
       cancelAt: dateValue(data.cancel_at),
       trialEndsAt: endsAt,
@@ -1767,9 +1768,10 @@ async function ensureCommunitySubscription(
   membershipId?: string | null,
 ) {
   const now = clock.now();
-  const currentPeriodEnd = dateValue(
-    data.current_period_end ?? data.next_billing_date ?? data.period_end,
-  );
+  // Only the subscription's own period end counts. A Stripe invoice's
+  // `period_end` is the end of the period it bills (for the first charge
+  // after a trial, the trial's end), not when access runs to.
+  const currentPeriodEnd = dateValue(data.current_period_end);
   const cancelAt = dateValue(data.cancel_at ?? data.cancelled_at);
   const existing = (
     await tx
@@ -2545,7 +2547,7 @@ export async function processCommunityPaymentEvent(
         providerSubscriptionId,
         status: "active",
         currentPeriodEnd: dateValue(
-          data.current_period_end ?? data.next_billing_date ?? data.period_end,
+          data.current_period_end,
         ),
         cancelAt: dateValue(data.cancel_at ?? data.cancelled_at),
         createdAt: now,
@@ -2570,7 +2572,7 @@ export async function processCommunityPaymentEvent(
               ? "past_due"
               : "active";
     const currentPeriodEnd =
-      dateValue(data.current_period_end ?? data.next_billing_date ?? data.period_end) ??
+      dateValue(data.current_period_end) ??
       subscription.subscription.currentPeriodEnd;
     const reportedCancelAt =
       eventType === "subscription.cancel_scheduled"

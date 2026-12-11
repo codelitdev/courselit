@@ -4,13 +4,13 @@
  * (`commerce.ts`) and community (`community-commerce.ts`) checkouts; see
  * docs/trial-period-during-checkouts.md.
  */
-import { type Clock, uuidv7 } from "@codelitdev/platform";
+import { type Clock, serializeDate, uuidv7 } from "@codelitdev/platform";
 import {
   type TrialCapability,
   type TrialCheckoutRequest,
   trialRefusal,
 } from "@courselit/api-contract";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import type { AppDb } from "./types.js";
 
@@ -85,6 +85,61 @@ export function isTrialing(subscription: SubscriptionTrial, now: Date): boolean 
   return (
     isUnconvertedTrial(subscription) &&
     subscription.trialEndsAt!.getTime() > now.getTime()
+  );
+}
+
+type SubscriptionAccess = SubscriptionTrial & {
+  status: string;
+  cancelAt: Date | null;
+};
+
+/**
+ * In a free trial that still gives access: trialing, and not ended early by
+ * staff removing the member (`cancelAt` already passed) or by the provider
+ * expiring it. A learner's own cancel keeps the trial until its end
+ * (`cancelAt` is the trial end), even when the provider already cancelled it.
+ * Callers that know the membership also require it to be active.
+ */
+export function isCurrentTrial(subscription: SubscriptionAccess, now: Date): boolean {
+  return (
+    isTrialing(subscription, now) &&
+    subscription.status !== "expired" &&
+    !(subscription.cancelAt && subscription.cancelAt.getTime() <= now.getTime())
+  );
+}
+
+/** The trial fields on customer, member and subscription responses. */
+export function subscriptionTrialFields(
+  subscription: SubscriptionAccess | null | undefined,
+  now: Date,
+  options: { accessActive?: boolean } = {},
+): { trialing: boolean; trialEndsAt: string | null; trialConvertedAt: string | null } {
+  if (!subscription) return { trialing: false, trialEndsAt: null, trialConvertedAt: null };
+  return {
+    trialing: (options.accessActive ?? true) && isCurrentTrial(subscription, now),
+    trialEndsAt: subscription.trialEndsAt ? serializeDate(subscription.trialEndsAt) : null,
+    trialConvertedAt: subscription.trialConvertedAt
+      ? serializeDate(subscription.trialConvertedAt)
+      : null,
+  };
+}
+
+/**
+ * SQL for `isCurrentTrial` on a storefront or community subscription row, for
+ * the "trialing" list filters.
+ */
+export function currentTrialWhere(
+  subscriptions:
+    | typeof schema.storefrontSubscriptions
+    | typeof schema.communitySubscriptions,
+  now: Date,
+) {
+  return and(
+    isNotNull(subscriptions.trialEndsAt),
+    isNull(subscriptions.trialConvertedAt),
+    gt(subscriptions.trialEndsAt, now),
+    ne(subscriptions.status, "expired"),
+    or(isNull(subscriptions.cancelAt), gt(subscriptions.cancelAt, now)),
   );
 }
 

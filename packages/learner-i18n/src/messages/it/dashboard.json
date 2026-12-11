@@ -122,6 +122,7 @@
     "installmentsPaid": "{paid} di {count, plural, one {# rata pagata} other {# rate pagate}}",
     "installmentsPaidOverdue": "{paid} di {count, plural, one {# rata pagata} other {# rate pagate}}: pagamento scaduto",
     "activeRenews": "Abbonamento attivo: si rinnova il {date}",
+    "trialEnds": "Prova gratuita: termina il {date}",
     "active": "Abbonamento attivo",
     "cancellingUntil": "Annullato: accesso fino al {date}",
     "cancelling": "Annullato: accesso fino alla fine del periodo di fatturazione",
@@ -133,6 +134,7 @@
     "cancelError": "Impossibile annullare l’abbonamento.",
     "confirmTitle": "Annulla abbonamento",
     "confirmBodyUntil": "Non ti verrà più addebitato nulla per {product}. Mantieni l’accesso fino al {date}, poi l’accesso termina.",
+    "confirmBodyTrial": "Non ti verrà addebitato nulla per {product}. La tua prova gratuita continua fino al {date}, poi l’accesso termina.",
     "confirmBody": "Non ti verrà più addebitato nulla per {product}. Mantieni l’accesso fino alla fine del periodo di fatturazione in corso, poi l’accesso termina.",
     "keep": "Mantieni abbonamento"
   },

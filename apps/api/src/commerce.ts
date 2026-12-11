@@ -26,6 +26,7 @@ import {
 } from "./checkout-add-on.js";
 import { insertMainCheckoutItem, ORDER_BUMP_SHOWN_ACTION } from "./checkout-items.js";
 import {
+  communityPlanChange,
   processCommunityPaymentEvent,
   startLearnerCommunityCheckout,
   type CommunityCheckoutDto,
@@ -496,6 +497,22 @@ async function dropSessionCode(db: AppDb, row: CheckoutSessionView, clock: Clock
     );
 }
 
+/** Whether checking out moves the viewer, already a member, to another plan. */
+async function changesCommunityPlan(
+  db: AppDb,
+  row: CheckoutSessionView,
+  viewerId: string,
+): Promise<boolean> {
+  if (!row.community) return false;
+  const membership = await findLearnerMembership(db, {
+    schoolId: row.session.schoolId,
+    schoolAccountId: viewerId,
+    entityType: "community",
+    entityId: row.community.publicId,
+  });
+  return communityPlanChange(membership, row.plan) === "allowed";
+}
+
 /**
  * The trial a checkout session shows. A started checkout shows the trial it
  * started with. An open one shows the trial checkout would start now: the
@@ -547,6 +564,10 @@ async function sessionTrial(
     };
   }
   if (!offered) return NO_SESSION_TRIAL;
+  // A member moving to another plan gets no trial; start doesn't give one.
+  if (viewerId && row.community && (await changesCommunityPlan(db, row, viewerId))) {
+    return NO_SESSION_TRIAL;
+  }
   // Nobody signed in: the trial is advertised (`trialDays`, not available).
   const eligible =
     Boolean(viewerId) && (await isTrialAvailable(db, trialEntityOf(row, viewerId!)));

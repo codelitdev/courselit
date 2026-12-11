@@ -44,6 +44,26 @@ describe("leaving a community", () => {
     ).toContain("until the end of your current billing period");
   });
 
+  test("a learner on a free trial isn't told they won't be charged again", () => {
+    const trial = {
+      ...subscription,
+      trialing: true,
+      trialEndsAt: "2026-04-03T00:00:00.000Z",
+      trialConvertedAt: null,
+    };
+    expect(leaveCommunityDescription(community(trial), t, formatDate)).toBe(
+      "You won't be charged for Makers. Your free trial ends and you keep access, including its spaces, discussions, and any products included with your membership, until <2026-04-03>.",
+    );
+    // A converted trial is an ordinary subscription again.
+    expect(
+      leaveCommunityDescription(
+        community({ ...trial, trialing: false, trialConvertedAt: "2026-04-03T00:00:00.000Z" }),
+        t,
+        formatDate,
+      ),
+    ).toContain("won't be charged again");
+  });
+
   test("free and installment memberships end at once", () => {
     expect(leaveCommunityDescription(community(null), t, formatDate)).toContain(
       "right away",

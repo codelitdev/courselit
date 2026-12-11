@@ -13,7 +13,7 @@ export type FormatDate = (iso: string) => string;
 
 /**
  * What happens when the learner leaves. A subscription stops renewing and
- * access lasts until the paid period ends; installments are cancelled and
+ * access lasts until the paid period (or the free trial) ends; installments are cancelled and
  * free or one-time memberships end straight away.
  */
 export function leaveCommunityDescription(
@@ -25,6 +25,13 @@ export function leaveCommunityDescription(
   if (!community.billing) return t("membership.loseAccess", values);
   if (community.billing.kind === "installment") {
     return t("membership.loseAccessInstallments", values);
+  }
+  // Nothing has been charged yet during a free trial, so "again" would be wrong.
+  if (community.billing.trialing && community.billing.trialEndsAt) {
+    return t("membership.loseAccessTrial", {
+      ...values,
+      date: formatDate(community.billing.trialEndsAt),
+    });
   }
   return community.billing.currentPeriodEnd
     ? t("membership.loseAccessSubscriptionUntil", {

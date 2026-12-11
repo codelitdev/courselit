@@ -1,6 +1,15 @@
 "use client";
 
-import { DollarSign, ExternalLink, Mail, UserPlus, Users } from "lucide-react";
+import {
+  BadgeCheck,
+  DollarSign,
+  ExternalLink,
+  Hourglass,
+  Mail,
+  Percent,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { Line, LineChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -37,6 +46,11 @@ import {
   salesAxisTicks,
 } from "../lib/analytics";
 import { storefrontUrl } from "../lib/storefront-url";
+import {
+  formatTrialConversionRate,
+  type TrialStatsFields,
+  trialStats,
+} from "../lib/trial-visibility";
 
 
 const SALES_CHART_CONFIG = {
@@ -46,7 +60,7 @@ const SALES_CHART_CONFIG = {
   },
 } satisfies ChartConfig;
 
-type SchoolOverview = {
+type SchoolOverview = Required<TrialStatsFields> & {
   range: AnalyticsRange;
   currency: string;
   sales: {
@@ -96,6 +110,7 @@ export default function HomePage() {
   }, [overviewRange, selectedSchoolId]);
 
   const firstName = account?.name?.trim().split(/\s+/)[0];
+  const trials = trialStats(overview);
 
   return (
     <AuthGate>
@@ -180,6 +195,28 @@ export default function HomePage() {
                     }
                   />
                 </div>
+                {trials ? (
+                  <div className="grid gap-4 md:grid-cols-3">
+                    <OverviewMetric
+                      title="Trials started"
+                      icon={<Hourglass className="size-4 text-muted-foreground" />}
+                      value={trials.started.toLocaleString()}
+                      comparison={null}
+                    />
+                    <OverviewMetric
+                      title="Trials converted"
+                      icon={<BadgeCheck className="size-4 text-muted-foreground" />}
+                      value={trials.converted.toLocaleString()}
+                      comparison="Counted as sales once they convert"
+                    />
+                    <OverviewMetric
+                      title="Trial conversion rate"
+                      icon={<Percent className="size-4 text-muted-foreground" />}
+                      value={formatTrialConversionRate(trials.conversionRate)}
+                      comparison={null}
+                    />
+                  </div>
+                ) : null}
                 <SalesActivityChart
                   points={overview.sales.points}
                   currency={overview.currency}

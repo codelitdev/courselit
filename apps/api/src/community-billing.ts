@@ -5,10 +5,14 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, eq, gt, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, exists, gt, inArray, isNull, ne, or } from "drizzle-orm";
 import { revokeAddOn } from "./checkout-add-on.js";
 import * as schema from "./db/schema/index.js";
-import { isTrialing } from "./learner-trials.js";
+import {
+  currentTrialWhere,
+  isTrialing,
+  subscriptionTrialFields,
+} from "./learner-trials.js";
 import { getPaymentProvider, type PaymentProvider } from "./payments.js";
 import { notifyPlanChangeCancelFailed } from "./purchase-notifications.js";
 import { reportError } from "./telemetry.js";
@@ -211,7 +215,87 @@ export type LearnerCommunityBilling = {
    * stopped and the membership ends at this time.
    */
   accessEndsAt: string | null;
+  trialing: boolean;
+  trialEndsAt: string | null;
+  trialConvertedAt: string | null;
 };
+
+type TrialFields = ReturnType<typeof subscriptionTrialFields>;
+
+/**
+ * The free trial behind each community membership, keyed by membership id:
+ * from the subscription of the checkout that gave the current access (else
+ * the membership's latest subscription). `trialing` only while the membership
+ * is active. Memberships without a subscription get no trial.
+ */
+export async function communityMembershipTrials(
+  db: AppDb,
+  memberships: ReadonlyArray<Pick<typeof schema.learnerMemberships.$inferSelect, "id" | "status" | "sessionId">>,
+  now: Date,
+): Promise<Map<string, TrialFields>> {
+  const result = new Map<string, TrialFields>();
+  if (memberships.length === 0) return result;
+  const rows = await db
+    .select({
+      membershipId: schema.communityCheckoutAttempts.membershipId,
+      attemptPublicId: schema.communityCheckoutAttempts.publicId,
+      subscription: schema.communitySubscriptions,
+    })
+    .from(schema.communitySubscriptions)
+    .innerJoin(
+      schema.communityCheckoutAttempts,
+      eq(schema.communityCheckoutAttempts.id, schema.communitySubscriptions.checkoutId),
+    )
+    .where(
+      inArray(
+        schema.communityCheckoutAttempts.membershipId,
+        memberships.map((membership) => membership.id),
+      ),
+    )
+    .orderBy(desc(schema.communitySubscriptions.createdAt));
+  for (const membership of memberships) {
+    const candidates = rows.filter((row) => row.membershipId === membership.id);
+    const chosen =
+      candidates.find((row) => row.attemptPublicId === membership.sessionId) ??
+      candidates[0];
+    result.set(
+      membership.id,
+      subscriptionTrialFields(chosen?.subscription, now, {
+        accessActive: membership.status === "active",
+      }),
+    );
+  }
+  return result;
+}
+
+/**
+ * SQL: the community membership is active on a free trial that still gives
+ * access, held by the checkout that gave it (the "trialing" member filter).
+ */
+export function trialingCommunityMembershipWhere(db: AppDb, now: Date) {
+  return and(
+    eq(schema.learnerMemberships.status, "active"),
+    exists(
+      db
+        .select({ id: schema.communitySubscriptions.id })
+        .from(schema.communitySubscriptions)
+        .innerJoin(
+          schema.communityCheckoutAttempts,
+          eq(
+            schema.communityCheckoutAttempts.id,
+            schema.communitySubscriptions.checkoutId,
+          ),
+        )
+        .where(
+          and(
+            eq(schema.communityCheckoutAttempts.membershipId, schema.learnerMemberships.id),
+            eq(schema.communityCheckoutAttempts.publicId, schema.learnerMemberships.sessionId),
+            currentTrialWhere(schema.communitySubscriptions, now),
+          ),
+        ),
+    ),
+  );
+}
 
 /**
  * What each community still charges a learner, keyed by the community's
@@ -219,7 +303,13 @@ export type LearnerCommunityBilling = {
  */
 export async function learnerCommunityBillingMap(
   db: AppDb,
-  input: { schoolId: string; schoolAccountId: string; communityIds: string[] },
+  input: {
+    schoolId: string;
+    schoolAccountId: string;
+    communityIds: string[];
+    /** Decides whether a free trial is still running. */
+    now: Date;
+  },
 ): Promise<Map<string, LearnerCommunityBilling>> {
   const billing = new Map<string, LearnerCommunityBilling>();
   if (input.communityIds.length === 0) return billing;
@@ -230,6 +320,9 @@ export async function learnerCommunityBillingMap(
       planName: schema.storefrontPlans.name,
       currentPeriodEnd: schema.communitySubscriptions.currentPeriodEnd,
       cancelAt: schema.communitySubscriptions.cancelAt,
+      status: schema.communitySubscriptions.status,
+      trialEndsAt: schema.communitySubscriptions.trialEndsAt,
+      trialConvertedAt: schema.communitySubscriptions.trialConvertedAt,
     })
     .from(schema.communitySubscriptions)
     .innerJoin(
@@ -259,6 +352,7 @@ export async function learnerCommunityBillingMap(
       currentPeriodEnd: row.currentPeriodEnd ? serializeDate(row.currentPeriodEnd) : null,
       accessEndsAt:
         kind === "subscription" && row.cancelAt ? serializeDate(row.cancelAt) : null,
+      ...subscriptionTrialFields(row, input.now),
     });
   }
   return billing;

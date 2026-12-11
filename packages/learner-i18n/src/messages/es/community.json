@@ -171,6 +171,7 @@
     "stay": "Quedarme",
     "leaveAndCancelBilling": "Salir y cancelar la facturación",
     "loseAccessSubscriptionUntil": "Tu suscripción se cancelará y no se te volverá a cobrar. Mantienes el acceso a {community}, incluidos sus espacios, conversaciones y los productos incluidos en tu membresía, hasta el {date}.",
+    "loseAccessTrial": "No se te cobrará por {community}. Tu prueba gratuita termina y mantienes el acceso, incluidos sus espacios, conversaciones y los productos incluidos en tu membresía, hasta el {date}.",
     "leftScheduled": "Tu suscripción a {community} está cancelada. Mantienes el acceso hasta el {date}.",
     "leftScheduledPeriodEnd": "Tu suscripción a {community} está cancelada. Mantienes el acceso hasta el final de tu período de facturación actual.",
     "endsOn": "Tu membresía termina el {date}.",

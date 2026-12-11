@@ -32,7 +32,21 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/codelit/dropdown-menu";
 import { Input } from "@/components/ui/codelit/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/codelit/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { StatusBadge } from "@/components/communities/community-shared";
+import {
+  customersQuery,
+  type TrialRowFields,
+  trialBadgeText,
+  trialConvertedText,
+} from "@/lib/trial-visibility";
 import type { ProductKind, School } from "./product-types";
 
 type CustomerSubscription = {
@@ -49,7 +63,7 @@ type CustomerSubscription = {
 
 type CustomerAction = { kind: "cancel" | "remove"; customer: ProductCustomer };
 
-type ProductCustomer = {
+type ProductCustomer = Required<TrialRowFields> & {
   id: string;
   membershipId: string;
   name: string;
@@ -148,6 +162,11 @@ function initials(customer: ProductCustomer) {
   return (customer.name.trim() || customer.email).slice(0, 1).toUpperCase();
 }
 
+function CustomerTrialBadge({ customer }: { customer: ProductCustomer }) {
+  const text = trialBadgeText(customer);
+  return text ? <StatusBadge tone="warning">{text}</StatusBadge> : null;
+}
+
 export function ProductCustomers({ productId }: { productId: string }) {
   const [product, setProduct] = useState<ProductSummary | null>(null);
   const [customers, setCustomers] = useState<ProductCustomer[]>([]);
@@ -155,6 +174,7 @@ export function ProductCustomers({ productId }: { productId: string }) {
   const [search, setSearch] = useState("");
   const [submittedSearch, setSubmittedSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [trialingOnly, setTrialingOnly] = useState(false);
   const [schoolId, setSchoolId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -235,8 +255,12 @@ export function ProductCustomers({ productId }: { productId: string }) {
         const selected = body.items?.find((item) => item.selected) ?? body.items?.[0];
         if (!selected) throw new Error("Create a school before viewing customers.");
         setSchoolId(selected.id);
-        const query = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
-        if (submittedSearch) query.set("q", submittedSearch);
+        const query = customersQuery({
+          page,
+          limit: PAGE_SIZE,
+          search: submittedSearch,
+          trialing: trialingOnly,
+        });
         const [productResponse, customersResponse] = await Promise.all([
           fetch(`/api/v1/products/${encodeURIComponent(productId)}`, {
             credentials: "include",
@@ -244,7 +268,7 @@ export function ProductCustomers({ productId }: { productId: string }) {
             headers: { "x-school-id": selected.id },
           }),
           fetch(
-            `/api/v1/products/${encodeURIComponent(productId)}/customers?${query.toString()}`,
+            `/api/v1/products/${encodeURIComponent(productId)}/customers?${query}`,
             {
               credentials: "include",
               cache: "no-store",
@@ -278,7 +302,7 @@ export function ProductCustomers({ productId }: { productId: string }) {
     return () => {
       active = false;
     };
-  }, [page, productId, submittedSearch]);
+  }, [page, productId, submittedSearch, trialingOnly]);
 
   const breadcrumbs = useMemo(
     () => [
@@ -344,18 +368,35 @@ export function ProductCustomers({ productId }: { productId: string }) {
           }
         />
 
-        <form className="flex max-w-xl gap-2" onSubmit={submitSearch}>
-          <Input
-            aria-label="Search customers"
-            placeholder="Search customers…"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          <Button type="submit" variant="primary">
-            <Search className="size-4" />
-            Search
-          </Button>
-        </form>
+        <div className="flex flex-wrap items-center gap-2">
+          <form className="flex w-full max-w-xl gap-2" onSubmit={submitSearch}>
+            <Input
+              aria-label="Search customers"
+              placeholder="Search customers…"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <Button type="submit" variant="primary">
+              <Search className="size-4" />
+              Search
+            </Button>
+          </form>
+          <Select
+            value={trialingOnly ? "trialing" : "all"}
+            onValueChange={(value) => {
+              setPage(1);
+              setTrialingOnly(value === "trialing");
+            }}
+          >
+            <SelectTrigger className="w-[180px]" aria-label="Filter customers">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All customers</SelectItem>
+              <SelectItem value="trialing">On a free trial</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
 
         {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
 
@@ -364,9 +405,13 @@ export function ProductCustomers({ productId }: { productId: string }) {
         ) : customers.length === 0 ? (
           <div className="rounded-xl border border-dashed bg-card p-12 text-center">
             <Users className="mx-auto size-6 text-muted-foreground" />
-            <h2 className="mt-3 text-sm font-semibold">No customers found</h2>
+            <h2 className="mt-3 text-sm font-semibold">
+              {trialingOnly ? "No customers on a free trial" : "No customers found"}
+            </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Customers with access to this product will appear here.
+              {trialingOnly
+                ? "Customers on a free trial of this product will appear here."
+                : "Customers with access to this product will appear here."}
             </p>
           </div>
         ) : (
@@ -404,9 +449,12 @@ export function ProductCustomers({ productId }: { productId: string }) {
                       <p className="truncate text-xs text-muted-foreground">{customer.email}</p>
                     </div>
                   </Link>
-                  <span className="w-fit rounded-full border px-2.5 py-1 text-xs capitalize">
-                    {statusLabel(customer.membershipStatus)}
-                  </span>
+                  <div className="flex flex-col items-start gap-1">
+                    <span className="w-fit rounded-full border px-2.5 py-1 text-xs capitalize">
+                      {statusLabel(customer.membershipStatus)}
+                    </span>
+                    <CustomerTrialBadge customer={customer} />
+                  </div>
                   {product?.kind === "download" ? (
                     <span className="text-muted-foreground">
                       {customer.downloaded ? "Yes" : "Not yet"}
@@ -440,6 +488,9 @@ export function ProductCustomers({ productId }: { productId: string }) {
                     title={customer.subscriptionMethod ?? undefined}
                   >
                     {subscriptionLabel(customer)}
+                    {trialConvertedText(customer) ? (
+                      <span className="block text-xs">{trialConvertedText(customer)}</span>
+                    ) : null}
                   </span>
                   {canCancelSubscription(customer) || canRemoveAccess(customer) ? (
                     <DropdownMenu>

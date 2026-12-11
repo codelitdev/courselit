@@ -21,6 +21,7 @@ The button at the bottom depends on the plan:
 | Situation | Button |
 | --- | --- |
 | A paid plan | **Complete Purchase** |
+| A subscription plan with a [free trial](/docs/sales/free-trials) the learner can still use | **Start free trial** |
 | A free course or download | **Get for free** |
 | A free community plan that lets everyone in | **Join for free** |
 | A free community plan that needs your approval | **Request to join** |
@@ -51,7 +52,7 @@ Learners open **Purchases** from the menu at the bottom of the dashboard sidebar
 - The title, the plan name and the plan type: **Free**, **One-time payment**, **Subscription** or **Installments**.
 - The date and the **Order** number.
 - The amount, and how much was refunded for partly refunded orders.
-- A status: **Paid**, **Refunded**, **Disputed**, **Failed** or **Partly refunded**.
+- A status: **Paid**, **Refunded**, **Disputed**, **Failed**, **Partly refunded** or **Free trial**.
 - A button to **Open course**, **Open download** or **Go to the community**, shown for paid purchases.
 - **Manage subscription** or **Manage membership** for paid subscriptions.
 
@@ -66,6 +67,38 @@ The order number is the reference your learners can quote when they contact you.
 | Community subscription | Leaving the community cancels the billing and ends access right away. See [What members see](/docs/communities/member-experience). |
 
 You can also cancel a customer's subscription yourself, or remove access, from the product's [Customers](/docs/learners/product-customers) screen.
+
+## Free trials
+
+A subscription plan can have a [free trial](/docs/sales/free-trials). The learner gets full access straight away and pays nothing until the trial ends.
+
+### At checkout
+
+The plan shows the trial, for example "Free for 7 days, then $29.00 / month". The order summary shows **Due today** with no amount to pay, the date of the first payment ("First charge on" and the date), and "Cancel any time before then and you won't be charged." The button reads **Start free trial**.
+
+- With Stripe, the learner enters a card, unless the school lets learners start without one. Then checkout says "No card needed to start your trial."
+- With Razorpay, the learner approves a small payment that Razorpay refunds straight away, for example "A refundable ₹5 check confirms your payment method."
+- A discount code can't be used together with a trial: "This code can't be used with a free trial."
+- A learner who has already had a trial of the same product or community, or has paid for it before, sees "Your free trial has already been used." and pays the normal price straight away.
+
+After checkout, the page says "Your free trial has started!", and the learner gets an email with the trial's end date, the price after the trial and how to cancel.
+
+### Cancel before the first payment
+
+The learner isn't charged if they cancel before the trial ends:
+
+- For a product, they select **Cancel subscription** on the product's card on their **Products** page.
+- For a community, they leave the community.
+
+Access continues until the trial ends, then stops. For trials longer than 3 days, a reminder email arrives 3 days before the trial ends, with the date and amount of the first payment and a link to cancel.
+
+If the learner doesn't cancel, the first payment is taken when the trial ends, and the learner gets a normal receipt. If the learner started without a card and doesn't add one, access stops when the trial ends, and they get an email saying the trial has ended, with a link to subscribe.
+
+### On the Purchases page
+
+A trial has its own card on **Purchases**, with the status **Free trial** and the line "Free trial, ends" followed by the date. While the trial runs, the card has a button to open the course, download or community, and **Manage subscription** for a product or **Manage membership** for a community. These lead to where the learner cancels.
+
+A trial whose access ended without a payment shows "Free trial, ended" and the date, with a **Trial ended** badge. Once the first payment succeeds, the purchase shows as a normal paid purchase.
 
 ## Refunds and failed payments
 

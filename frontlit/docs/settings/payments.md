@@ -65,7 +65,7 @@ After you save your keys, a **Payment confirmation webhook** card shows whether 
 | "Not connected yet. Save your keys to connect it." | Save your keys to start the connection. |
 | A red error message | The connection failed, for example because a key is wrong. Fix the keys and save again, or click **Try again**. |
 
-CourseLit creates the webhook on your provider account itself. You don't need to create one by hand.
+CourseLit creates the webhook on your provider account itself. You don't need to create one by hand. When you add your school's first [free trial](/docs/sales/free-trials), CourseLit updates the webhook so that it also sends the events that trials need.
 
 ## Reset the payment method
 

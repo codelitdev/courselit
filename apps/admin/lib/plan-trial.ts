@@ -116,10 +116,12 @@ export type TrialBody = {
  * community that approves members (`blocked`): a trial can't be turned on
  * there, and one set earlier is kept until the creator removes it.
  *
- * A trial the creator didn't touch (`form` still equals `initial`) is left out
- * too. Otherwise renaming a plan whose trial checkout drops (the school
- * switched to a provider that always needs a card) would send the trial again
- * and quietly turn it back on.
+ * A trial the creator didn't touch (`touched` is false and `form` still
+ * equals `initial`) is left out too. Otherwise renaming a plan whose trial
+ * checkout drops (the school switched to a provider that always needs a card)
+ * would send the trial again and quietly turn it back on. Any edit to the
+ * trial controls, even one the creator undid (turning the trial off and on
+ * again), counts as touching it, so that one save sends the trial again.
  */
 export function trialBody({
   kind,
@@ -127,6 +129,7 @@ export function trialBody({
   form,
   hadTrial,
   initial,
+  touched = false,
   blocked = false,
 }: {
   kind: string;
@@ -135,12 +138,15 @@ export function trialBody({
   hadTrial: boolean;
   /** The form as the plan was loaded; omit for a new plan. */
   initial?: TrialFormState;
+  /** The creator changed a trial control while editing. */
+  touched?: boolean;
   blocked?: boolean;
 }): { body: TrialBody } | { error: string } {
   if (kind !== "subscription") return { body: { trialDays: null } };
   if (
     hadTrial &&
     initial &&
+    !touched &&
     form.enabled === initial.enabled &&
     form.days.trim() === initial.days &&
     form.requiresCard === initial.requiresCard

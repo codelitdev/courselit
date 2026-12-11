@@ -234,8 +234,10 @@ function stripeInvoice(
     amount_paid: input.status === "open" ? 0 : input.amount,
     currency: "usd",
     customer: "cus_1",
-    period_start: TRIAL_END_SECONDS,
-    period_end: PERIOD_END_SECONDS,
+    // As Stripe sends it: the invoice charged when a trial ends bills the
+    // trial's period, so its period_end is the trial end, not the next renewal.
+    period_start: TRIAL_END_SECONDS - 7 * 86_400,
+    period_end: TRIAL_END_SECONDS,
     payment_intent: input.id.replace(/^in_/, "pi_"),
     subscription: input.subscription,
     subscription_details: { metadata },
@@ -630,6 +632,53 @@ describe.serial("community trials: checkout start", () => {
     await env.runtime.close();
   });
 
+  it("offers no trial to a member moving from another plan", async () => {
+    const env = await setup("stripe");
+    const freePlan = await dispatch(env.runtime, {
+      method: "POST",
+      path: `/v1/communities/${env.communityId}/plans`,
+      headers: env.admin,
+      body: { name: "Free", kind: "free", type: "free" },
+    });
+    expect(freePlan.status).toBe(201);
+    const learner = await env.signUp("upgrade@example.com");
+    const joined = await dispatch(env.runtime, {
+      method: "POST",
+      path: `/v1/learner/communities/${env.communityId}/checkout`,
+      headers: { ...learner.headers, "idempotency-key": "join-free" },
+      body: { planId: (freePlan.body as { id: string }).id, joiningReason: "Learning" },
+    });
+    expect(joined.status).toBe(201);
+    expect((await state(env, learner)).membership?.status).toBe("active");
+
+    // The checkout page shows the plan without the trial.
+    const session = await dispatch(env.runtime, {
+      method: "POST",
+      path: `/v1/public/${env.world.schoolA.publicId}/checkout-sessions`,
+      headers: { host: "courselit-api:4000" },
+      body: { communityId: env.communityId, planId: env.planId },
+    });
+    expect(session.status).toBe(201);
+    const viewed = await dispatch(env.runtime, {
+      method: "GET",
+      path: `/v1/public/${env.world.schoolA.publicId}/checkout-sessions/${(session.body as { id: string }).id}`,
+      headers: learner.headers,
+    });
+    expect(viewed.body).toMatchObject({ trialDays: null, trialAvailable: false });
+
+    // And the upgrade is charged straight away, keeping the learner's trial.
+    const checkout = await startCheckout(env, learner, "upgrade");
+    expect(checkout.response.status).toBe(201);
+    expect(
+      new URLSearchParams(checkoutCall().body).get("subscription_data[trial_period_days]"),
+    ).toBeNull();
+    const current = await state(env, learner);
+    expect(current.attempts.find((attempt) => attempt.planId !== current.attempt?.planId)).toBeDefined();
+    expect(current.attempts.every((attempt) => attempt.trialDays === null)).toBe(true);
+    expect(current.usages).toHaveLength(0);
+    await env.runtime.close();
+  });
+
   it("gives the trial back when the provider refuses the checkout", async () => {
     const env = await setup("stripe");
     const learner = await env.signUp("refused@example.com");
@@ -751,8 +800,20 @@ describe.serial("community trials: Stripe lifecycle", () => {
     expect(current.membership?.status).toBe("active");
     expect(current.payments).toHaveLength(0);
 
-    // The first charge after the trial converts it.
+    // The first charge after the trial converts it. Stripe moves the
+    // subscription to its first paid period first; the invoice arriving after
+    // must not pull the period end back to the trial's end.
     env.clock.set(new Date(TRIAL_END.getTime() + 3_600_000));
+    expectProcessed(
+      await env.deliver(
+        stripeEvent(
+          "customer.subscription.updated",
+          stripeSubscription(checkout.metadata, "sub_trial", "active", {
+            current_period_end: PERIOD_END_SECONDS,
+          }),
+        ),
+      ),
+    );
     expectProcessed(
       await env.deliver(
         stripeEvent(
@@ -772,6 +833,7 @@ describe.serial("community trials: Stripe lifecycle", () => {
     expect(current.subscriptions[0]).toMatchObject({
       status: "active",
       trialConvertedAt: convertedAt,
+      currentPeriodEnd: new Date(PERIOD_END_SECONDS * 1000),
     });
     expect(current.payments).toMatchObject([
       { amountMinor: AMOUNT, status: "succeeded" },

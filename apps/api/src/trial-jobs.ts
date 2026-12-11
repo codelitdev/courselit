@@ -1,15 +1,20 @@
 /**
- * The trial-end job: ends access for free trials that were cancelled (by the
- * learner, or already at the provider) once their end has passed without a
- * payment, and tells the learner. See "Jobs" in
- * docs/trial-period-during-checkouts.md. The reminder job is Phase 4.
+ * The trial jobs. Trial end: ends access for free trials that were cancelled
+ * (by the learner, or already at the provider) once their end has passed
+ * without a payment, and tells the learner. Trial reminder: emails the
+ * learner 3 days before a running trial ends. See "Jobs" in
+ * docs/trial-period-during-checkouts.md.
  */
 import type { Clock } from "@codelitdev/platform";
-import { and, asc, eq, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
 import { revokeStorefrontAccess } from "./commerce.js";
 import { revokeCommunityAccess } from "./community-commerce.js";
 import * as schema from "./db/schema/index.js";
-import { queueTrialEndedEmail } from "./purchase-notifications.js";
+import {
+  queueTrialEndedEmail,
+  queueTrialReminderEmail,
+  SHORT_TRIAL_DAYS,
+} from "./purchase-notifications.js";
 import { reportError } from "./telemetry.js";
 import type { AppDb } from "./types.js";
 
@@ -252,4 +257,154 @@ export async function processTrialEnds(
   for (const { id } of products) await run("product", id, endProductTrial);
   for (const { id } of communities) await run("community", id, endCommunityTrial);
   return ended;
+}
+
+/** How long before a trial's end its reminder goes out. */
+export const TRIAL_REMINDER_LEAD_MS = 3 * 86_400_000;
+
+/**
+ * Running, unconverted trials longer than `SHORT_TRIAL_DAYS` that end within
+ * the reminder lead time and haven't had their reminder. Not for trials the
+ * learner cancelled before the end (no charge is coming) or that the provider
+ * already ended, and only while this checkout's access is active.
+ */
+function dueReminderWhere(
+  subscriptions:
+    | typeof schema.storefrontSubscriptions
+    | typeof schema.communitySubscriptions,
+  attempts:
+    | typeof schema.storefrontCheckoutAttempts
+    | typeof schema.communityCheckoutAttempts,
+  now: Date,
+) {
+  return and(
+    isNotNull(subscriptions.trialEndsAt),
+    isNull(subscriptions.trialConvertedAt),
+    isNull(subscriptions.trialReminderSentAt),
+    gt(subscriptions.trialEndsAt, now),
+    lte(subscriptions.trialEndsAt, new Date(now.getTime() + TRIAL_REMINDER_LEAD_MS)),
+    eq(subscriptions.status, "active"),
+    // A cancel at a later period end still converts first, so it gets one.
+    or(isNull(subscriptions.cancelAt), gt(subscriptions.cancelAt, subscriptions.trialEndsAt)),
+    gt(attempts.trialDays, SHORT_TRIAL_DAYS),
+    eq(schema.learnerMemberships.status, "active"),
+    eq(schema.learnerMemberships.sessionId, attempts.publicId),
+  );
+}
+
+type ReminderTables = {
+  subscriptions:
+    | typeof schema.storefrontSubscriptions
+    | typeof schema.communitySubscriptions;
+  attempts:
+    | typeof schema.storefrontCheckoutAttempts
+    | typeof schema.communityCheckoutAttempts;
+};
+
+function reminderTables(resourceType: "product" | "community"): ReminderTables {
+  return resourceType === "product"
+    ? {
+        subscriptions: schema.storefrontSubscriptions,
+        attempts: schema.storefrontCheckoutAttempts,
+      }
+    : {
+        subscriptions: schema.communitySubscriptions,
+        attempts: schema.communityCheckoutAttempts,
+      };
+}
+
+/** The ids of subscriptions whose reminder is due, earliest end first. */
+async function dueReminders(
+  db: AppDb,
+  resourceType: "product" | "community",
+  now: Date,
+  limit: number,
+): Promise<string[]> {
+  const { subscriptions, attempts } = reminderTables(resourceType);
+  const rows = await db
+    .select({ id: subscriptions.id })
+    .from(subscriptions)
+    .innerJoin(attempts, eq(attempts.id, subscriptions.checkoutId))
+    .innerJoin(
+      schema.learnerMemberships,
+      eq(schema.learnerMemberships.id, attempts.membershipId),
+    )
+    .where(dueReminderWhere(subscriptions, attempts, now))
+    .orderBy(asc(subscriptions.trialEndsAt))
+    .limit(limit);
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Sends one trial's reminder, if it is still due. The row is locked (skipping
+ * one another worker holds) and `trial_reminder_sent_at` is set in the same
+ * transaction that queues the email, guarded on it still being null, so the
+ * reminder goes out once however many workers run. An email that fails to
+ * queue rolls the claim back, and the next run retries it.
+ */
+async function sendTrialReminder(
+  db: AppDb,
+  resourceType: "product" | "community",
+  subscriptionId: string,
+  clock: Clock,
+): Promise<boolean> {
+  const { subscriptions, attempts } = reminderTables(resourceType);
+  return db.transaction(async (rawTx) => {
+    const tx = rawTx as unknown as AppDb;
+    const now = clock.now();
+    const [row] = await tx
+      .select({ id: subscriptions.id })
+      .from(subscriptions)
+      .innerJoin(attempts, eq(attempts.id, subscriptions.checkoutId))
+      .innerJoin(
+        schema.learnerMemberships,
+        eq(schema.learnerMemberships.id, attempts.membershipId),
+      )
+      .where(and(eq(subscriptions.id, subscriptionId), dueReminderWhere(subscriptions, attempts, now)))
+      .limit(1)
+      .for("update", { of: subscriptions, skipLocked: true });
+    if (!row) return false;
+    const claimed = await tx
+      .update(subscriptions)
+      .set({ trialReminderSentAt: now })
+      .where(and(eq(subscriptions.id, subscriptionId), isNull(subscriptions.trialReminderSentAt)))
+      .returning({ id: subscriptions.id });
+    if (!claimed[0]) return false;
+    await queueTrialReminderEmail(tx, { resourceType, subscriptionId }, clock);
+    return true;
+  });
+}
+
+/**
+ * Emails every learner whose free trial ends within the next 3 days, products
+ * and communities alike, once per trial. Safe to run from several workers at
+ * once. Returns how many reminders it claimed.
+ */
+export async function processTrialReminders(
+  db: AppDb,
+  clock: Clock,
+  options: { limit?: number; logger?: Logger } = {},
+): Promise<number> {
+  const limit = options.limit ?? 100;
+  const now = clock.now();
+  let sent = 0;
+  for (const resourceType of ["product", "community"] as const) {
+    for (const subscriptionId of await dueReminders(db, resourceType, now, limit)) {
+      try {
+        if (await sendTrialReminder(db, resourceType, subscriptionId, clock)) sent += 1;
+      } catch (error) {
+        // One bad row must not hold up the rest; it is retried next run.
+        options.logger?.warn(
+          {
+            resourceType,
+            subscriptionId,
+            error: error instanceof Error ? error.message : String(error),
+          },
+          "trial reminder failed",
+        );
+        reportError(error, "commerce.trial_reminder");
+      }
+    }
+  }
+  return sent;
 }

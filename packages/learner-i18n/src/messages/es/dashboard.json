@@ -122,6 +122,7 @@
     "installmentsPaid": "{paid} de {count, plural, one {# cuota pagada} other {# cuotas pagadas}}",
     "installmentsPaidOverdue": "{paid} de {count, plural, one {# cuota pagada} other {# cuotas pagadas}}: pago vencido",
     "activeRenews": "Suscripción activa: se renueva el {date}",
+    "trialEnds": "Prueba gratuita: termina el {date}",
     "active": "Suscripción activa",
     "cancellingUntil": "Cancelada: acceso hasta el {date}",
     "cancelling": "Cancelada: acceso hasta el final del período de facturación",
@@ -133,6 +134,7 @@
     "cancelError": "No se pudo cancelar la suscripción.",
     "confirmTitle": "Cancelar suscripción",
     "confirmBodyUntil": "No se te volverá a cobrar por {product}. Mantienes el acceso hasta el {date}; después, el acceso termina.",
+    "confirmBodyTrial": "No se te cobrará por {product}. Tu prueba gratuita sigue hasta el {date}; después, el acceso termina.",
     "confirmBody": "No se te volverá a cobrar por {product}. Mantienes el acceso hasta el final del período de facturación actual; después, el acceso termina.",
     "keep": "Mantener suscripción"
   },

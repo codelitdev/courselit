@@ -171,6 +171,7 @@
     "stay": "Rester",
     "leaveAndCancelBilling": "Quitter et annuler la facturation",
     "loseAccessSubscriptionUntil": "Votre abonnement sera annulé et plus aucun montant ne sera prélevé. Vous gardez l'accès à {community}, y compris à ses espaces, à ses discussions et aux produits inclus dans votre adhésion, jusqu'au {date}.",
+    "loseAccessTrial": "Aucun montant ne vous sera prélevé pour {community}. Votre essai gratuit prend fin et vous gardez l'accès, y compris à ses espaces, à ses discussions et aux produits inclus dans votre adhésion, jusqu'au {date}.",
     "leftScheduled": "Votre abonnement à {community} est annulé. Vous gardez l'accès jusqu'au {date}.",
     "leftScheduledPeriodEnd": "Votre abonnement à {community} est annulé. Vous gardez l'accès jusqu'à la fin de votre période de facturation en cours.",
     "endsOn": "Votre adhésion prend fin le {date}.",

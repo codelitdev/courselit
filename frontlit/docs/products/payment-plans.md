@@ -27,6 +27,8 @@ Learner payments go to your own payment account, not through CourseLit.
 
 To sell a paid plan for less for a while, for a launch or a sale, create a [discount code](/docs/sales/discount-codes) instead of changing the plan's price.
 
+To let learners try a subscription before they pay, add a [free trial](/docs/sales/free-trials) to the plan.
+
 ## Add a plan
 
 <Steps>
@@ -54,7 +56,7 @@ Enter a **Name** and an optional **Description**. Both are shown to learners at 
 Pick a **Payment type** and fill in the amount.
 
 - **One time**: enter the **One-time Amount**.
-- **Subscription**: pick a **Subscription Type** (**Monthly** or **Yearly**) and enter the amount.
+- **Subscription**: pick a **Subscription Type** (**Monthly** or **Yearly**) and enter the amount. To offer a trial, turn on **Free trial** and enter the **Length (days)**. See [Free trials](/docs/sales/free-trials).
 - **EMI / installments**: enter the number of payments and the amount of each one. The dialog shows the **Total**.
 
 </Step>
@@ -154,7 +156,7 @@ The product's own **Sales** figure counts only its share of each order, so the a
 
 ## What learners see
 
-On the sales page, learners see the price of the plan shown first, and a button: **Start learning for free** for a free plan, or **Buy now** for a paid one. When there are several plans, they can switch between them by name before they continue to checkout.
+On the sales page, learners see the price of the plan shown first, and a button: **Start learning for free** for a free plan, **Buy now** for a paid one, or **Start free trial** for a subscription with a [free trial](/docs/sales/free-trials). When there are several plans, they can switch between them by name before they continue to checkout.
 
 ## Plans and other features
 

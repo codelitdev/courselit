@@ -191,6 +191,24 @@ export const publicProductListItemSchema = productSchema.extend({
 });
 
 /**
+ * A subscription's free trial: `trialing` while an unconverted trial still
+ * gives access (its end is ahead, and staff haven't removed it), with the
+ * trial's end and when it converted to a paid subscription. All three are
+ * false or null for a subscription that never had a trial.
+ */
+const subscriptionTrialFields = {
+  trialing: z.boolean(),
+  trialEndsAt: z.string().nullable(),
+  trialConvertedAt: z.string().nullable(),
+};
+
+/**
+ * Lists only members on a free trial that still gives access (`true`); query
+ * strings carry booleans as text.
+ */
+const trialingFilterSchema = z.enum(["true", "false"]).optional();
+
+/**
  * A learner's recurring payment for a product. `cancelling` means renewal
  * stopped and access lasts until `accessUntil` (null when the provider did
  * not report a date: until the end of the billing period). `completed` is a
@@ -214,6 +232,7 @@ export const productSubscriptionSchema = z.object({
   installmentsPaid: z.number().int().nonnegative().nullable(),
   /** Learners may stop a subscription; installment plans cannot be stopped. */
   learnerCanCancel: z.boolean(),
+  ...subscriptionTrialFields,
 });
 export type ProductSubscription = z.infer<typeof productSubscriptionSchema>;
 
@@ -484,6 +503,14 @@ export const productAnalyticsSchema = z.object({
   completions: productAnalyticsMetricSchema,
   downloads: productAnalyticsMetricSchema,
   /**
+   * Free trials that started in the period, how many of those have converted
+   * to a paid subscription so far, and converted ÷ started (0 to 1; null when
+   * none started). A trial adds nothing to sales until it converts.
+   */
+  trialsStarted: z.number().int().nonnegative(),
+  trialsConverted: z.number().int().nonnegative(),
+  trialConversionRate: z.number().min(0).max(1).nullable(),
+  /**
    * The order bump on this product's plans, for the period. Null when the
    * product has no offer and no order bump activity.
    */
@@ -531,6 +558,11 @@ export const productCustomerSchema = z.object({
   }),
   /** Download products: whether the customer has downloaded the files. */
   downloaded: z.boolean(),
+  /**
+   * The free trial behind the customer's access, from `subscription`;
+   * `trialing` only while that access is active.
+   */
+  ...subscriptionTrialFields,
 });
 export type ProductCustomer = z.infer<typeof productCustomerSchema>;
 
@@ -563,6 +595,8 @@ export type ProductCustomerProgress = z.infer<typeof productCustomerProgressSche
 
 export const listProductCustomersQuerySchema = z.object({
   q: z.string().optional(),
+  /** `true` lists only customers on a free trial. */
+  trialing: trialingFilterSchema,
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });
@@ -586,6 +620,14 @@ export const schoolOverviewSchema = z.object({
   customers: activityMetricSchema,
   communityMembers: activityMetricSchema,
   subscribers: activityMetricSchema,
+  /**
+   * Free trials that started in the period, how many of those have converted
+   * to a paid subscription so far, and converted ÷ started (0 to 1; null when
+   * none started). A trial adds nothing to sales until it converts.
+   */
+  trialsStarted: z.number().int().nonnegative(),
+  trialsConverted: z.number().int().nonnegative(),
+  trialConversionRate: z.number().min(0).max(1).nullable(),
 });
 
 export const communityAnalyticsQuerySchema = z.object({
@@ -2860,6 +2902,13 @@ export const communityMembershipSchema = z.object({
     .optional(),
   /** Admin member list only: the member's community profile. */
   profile: adminCommunityMemberProfileSchema.optional(),
+  /**
+   * Admin member list only: the free trial behind the membership, as on a
+   * product customer. `trialing` only while the membership is active.
+   */
+  trialing: z.boolean().optional(),
+  trialEndsAt: z.string().nullable().optional(),
+  trialConvertedAt: z.string().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -2899,6 +2948,8 @@ export const learnerCommunityMembershipSchema = communitySchema.extend({
        * stopped and the membership ends at this time.
        */
       accessEndsAt: z.string().nullable(),
+      /** The subscription's free trial, if it had one. */
+      ...subscriptionTrialFields,
     })
     .nullable(),
   /** False for a member of the school's team, who stays in the community. */
@@ -3693,6 +3744,8 @@ export const communityMembershipListQuerySchema = communityListQuerySchema.exten
     .optional(),
   /** Matches the member's name or email, ignoring case. */
   search: z.string().trim().max(200).optional(),
+  /** `true` lists only active members on a free trial. */
+  trialing: trialingFilterSchema,
 });
 
 /** How many of a community's members have each status, for the list's search. */

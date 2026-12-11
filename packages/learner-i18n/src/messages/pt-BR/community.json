@@ -171,6 +171,7 @@
     "stay": "Ficar",
     "leaveAndCancelBilling": "Sair e cancelar a cobrança",
     "loseAccessSubscriptionUntil": "Sua assinatura será cancelada e nenhuma nova cobrança será feita. Você mantém o acesso a {community}, incluindo seus espaços, discussões e todos os produtos incluídos na sua participação, até {date}.",
+    "loseAccessTrial": "Você não será cobrado por {community}. Seu teste grátis termina e você mantém o acesso, incluindo seus espaços, discussões e todos os produtos incluídos na sua participação, até {date}.",
     "leftScheduled": "Sua assinatura de {community} foi cancelada. Você mantém o acesso até {date}.",
     "leftScheduledPeriodEnd": "Sua assinatura de {community} foi cancelada. Você mantém o acesso até o fim do período de cobrança atual.",
     "endsOn": "Sua participação termina em {date}.",

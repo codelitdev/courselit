@@ -171,6 +171,7 @@
     "stay": "Resta",
     "leaveAndCancelBilling": "Lascia e annulla la fatturazione",
     "loseAccessSubscriptionUntil": "Il tuo abbonamento verrà annullato e non ti verrà addebitato più nulla. Mantieni l'accesso a {community}, inclusi i suoi spazi, le discussioni e tutti i prodotti inclusi nella tua iscrizione, fino al {date}.",
+    "loseAccessTrial": "Non ti verrà addebitato nulla per {community}. La tua prova gratuita termina e mantieni l'accesso, inclusi i suoi spazi, le discussioni e tutti i prodotti inclusi nella tua iscrizione, fino al {date}.",
     "leftScheduled": "Il tuo abbonamento a {community} è stato annullato. Mantieni l'accesso fino al {date}.",
     "leftScheduledPeriodEnd": "Il tuo abbonamento a {community} è stato annullato. Mantieni l'accesso fino alla fine del periodo di fatturazione in corso.",
     "endsOn": "La tua iscrizione termina il {date}.",

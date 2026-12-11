@@ -204,6 +204,7 @@ export function PaymentPlanDialog({
   const [trialForm, setTrialForm] = useState<TrialFormState>(() =>
     initialTrialForm(null),
   );
+  const [trialTouched, setTrialTouched] = useState(false);
   const showIncludedProducts = entityLabel === "community";
 
   useEffect(() => {
@@ -218,6 +219,7 @@ export function PaymentPlanDialog({
     setInstallments(String(plan?.installmentCount ?? 3));
     setRecommended(plan?.recommended ?? false);
     setTrialForm(initialTrialForm(plan));
+    setTrialTouched(false);
     setError(null);
   }, [open, plan, initialKind, school.currency]);
 
@@ -326,6 +328,7 @@ export function PaymentPlanDialog({
       form: trialForm,
       hadTrial: Boolean(plan?.trialDays),
       initial: initialTrialForm(plan),
+      touched: trialTouched,
       blocked: trialBlocked,
     });
     if ("error" in trialFields) {
@@ -525,7 +528,10 @@ export function PaymentPlanDialog({
                 <TrialFields
                   controls={trial}
                   form={trialForm}
-                  onChange={setTrialForm}
+                  onChange={(next) => {
+                    setTrialForm(next);
+                    setTrialTouched(true);
+                  }}
                   orphanedTrialDays={
                     // Only once the provider is known: while settings load, or
                     // when they failed to, the trial may be fine.

@@ -122,6 +122,7 @@
     "installmentsPaid": "{paid} sur {count, plural, one {# échéance réglée} other {# échéances réglées}}",
     "installmentsPaidOverdue": "{paid} sur {count, plural, one {# échéance réglée} other {# échéances réglées}} : paiement en retard",
     "activeRenews": "Abonnement actif : renouvellement le {date}",
+    "trialEnds": "Essai gratuit : se termine le {date}",
     "active": "Abonnement actif",
     "cancellingUntil": "Résilié : accès jusqu’au {date}",
     "cancelling": "Résilié : accès jusqu’à la fin de la période de facturation",
@@ -133,6 +134,7 @@
     "cancelError": "Impossible de résilier l’abonnement.",
     "confirmTitle": "Résilier l’abonnement",
     "confirmBodyUntil": "Aucun autre prélèvement ne sera effectué pour {product}. Vous conservez l’accès jusqu’au {date}, puis l’accès prend fin.",
+    "confirmBodyTrial": "Aucun prélèvement ne sera effectué pour {product}. Votre essai gratuit continue jusqu’au {date}, puis l’accès prend fin.",
     "confirmBody": "Aucun autre prélèvement ne sera effectué pour {product}. Vous conservez l’accès jusqu’à la fin de la période de facturation en cours, puis l’accès prend fin.",
     "keep": "Conserver l’abonnement"
   },

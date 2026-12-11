@@ -67,34 +67,69 @@ function useLongDate() {
     format.dateTime(new Date(value), { day: "numeric", month: "long", year: "numeric" });
 }
 
+/**
+ * The card's one-line summary of a subscription, as a message key under
+ * `dashboard.subscription` with its values. Dates stay ISO strings for the
+ * caller to format. A free trial that still gives access names its end, not
+ * a renewal, so the learner doesn't read it as already paying.
+ */
+export function subscriptionSummaryMessage(subscription: ProductSubscription):
+  | { key: string; date?: string; paid?: number; count?: number } {
+  if (subscription.planKind === "installment") {
+    if (subscription.status === "completed") return { key: "installmentsPaidInFull" };
+    const values = {
+      paid: subscription.installmentsPaid ?? 0,
+      count: subscription.installmentCount ?? 0,
+    };
+    return subscription.status === "past_due"
+      ? { key: "installmentsPaidOverdue", ...values }
+      : { key: "installmentsPaid", ...values };
+  }
+  switch (subscription.status) {
+    case "active":
+      if (subscription.trialing && subscription.trialEndsAt) {
+        return { key: "trialEnds", date: subscription.trialEndsAt };
+      }
+      return subscription.currentPeriodEnd
+        ? { key: "activeRenews", date: subscription.currentPeriodEnd }
+        : { key: "active" };
+    case "cancelling":
+      return subscription.accessUntil
+        ? { key: "cancellingUntil", date: subscription.accessUntil }
+        : { key: "cancelling" };
+    case "past_due":
+      return { key: "pastDue" };
+    default:
+      return { key: "ended" };
+  }
+}
+
+/**
+ * The cancel dialog's body as a message key under `dashboard.subscription`.
+ * During a free trial nothing has been charged yet, so it says the trial
+ * runs to its end rather than "won't be charged again".
+ */
+export function cancelConfirmMessage(subscription: ProductSubscription): {
+  key: "confirmBodyTrial" | "confirmBodyUntil" | "confirmBody";
+  date?: string;
+} {
+  if (subscription.trialing && subscription.trialEndsAt) {
+    return { key: "confirmBodyTrial", date: subscription.trialEndsAt };
+  }
+  return subscription.currentPeriodEnd
+    ? { key: "confirmBodyUntil", date: subscription.currentPeriodEnd }
+    : { key: "confirmBody" };
+}
+
 function useSubscriptionSummary() {
   const t = useTranslations("dashboard.subscription");
   const formatDate = useLongDate();
   return (subscription: ProductSubscription): string => {
-    if (subscription.planKind === "installment") {
-      if (subscription.status === "completed") return t("installmentsPaidInFull");
-      const values = {
-        paid: subscription.installmentsPaid ?? 0,
-        count: subscription.installmentCount ?? 0,
-      };
-      return subscription.status === "past_due"
-        ? t("installmentsPaidOverdue", values)
-        : t("installmentsPaid", values);
-    }
-    switch (subscription.status) {
-      case "active":
-        return subscription.currentPeriodEnd
-          ? t("activeRenews", { date: formatDate(subscription.currentPeriodEnd) })
-          : t("active");
-      case "cancelling":
-        return subscription.accessUntil
-          ? t("cancellingUntil", { date: formatDate(subscription.accessUntil) })
-          : t("cancelling");
-      case "past_due":
-        return t("pastDue");
-      default:
-        return t("ended");
-    }
+    const { key, date, ...values } = subscriptionSummaryMessage(subscription);
+    return t(key as Parameters<typeof t>[0], {
+      ...values,
+      ...(date ? { date: formatDate(date) } : {}),
+    });
   };
 }
 
@@ -166,12 +201,13 @@ function ProductSubscriptionDetails({
           <LearnerAlertDialogHeader>
             <LearnerAlertDialogTitle>{t("confirmTitle")}</LearnerAlertDialogTitle>
             <LearnerAlertDialogDescription>
-              {subscription.currentPeriodEnd
-                ? t("confirmBodyUntil", {
-                    product: product.title,
-                    date: formatDate(subscription.currentPeriodEnd),
-                  })
-                : t("confirmBody", { product: product.title })}
+              {(() => {
+                const { key, date } = cancelConfirmMessage(subscription);
+                return t(key, {
+                  product: product.title,
+                  ...(date ? { date: formatDate(date) } : {}),
+                });
+              })()}
             </LearnerAlertDialogDescription>
           </LearnerAlertDialogHeader>
           <LearnerAlertDialogFooter>

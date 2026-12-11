@@ -391,6 +391,8 @@ export async function listLearnerProducts(
     publicSchoolId: string;
     schoolAccountId?: string;
     learnerId?: string;
+    /** Decides whether a free trial is still running. */
+    now?: Date;
   },
 ): Promise<LearnerProductDto[]> {
   const accountId = input.schoolAccountId ?? input.learnerId!;
@@ -422,6 +424,7 @@ export async function listLearnerProducts(
   const subscriptionsByMembership = await productSubscriptionsForMemberships(
     db,
     rows.map((row) => row.membership),
+    input.now ?? new Date(),
   );
 
   return Promise.all(

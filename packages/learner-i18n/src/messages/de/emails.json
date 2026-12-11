@@ -85,6 +85,13 @@
     "subscribeHint": "Du kannst jederzeit ein Abo abschließen und dort weitermachen, wo du aufgehört hast.",
     "subscribe": "{item} abonnieren"
   },
+  "trialReminder": {
+    "subject": "Deine kostenlose Testphase für {item} endet am {date}",
+    "body": "Deine kostenlose Testphase für {item} von {school} endet am {date}.",
+    "firstCharge": "Wenn du nicht kündigst, wird deine erste Zahlung von {amount} am {date} abgebucht.",
+    "cancel": "Du möchtest nicht weitermachen? Kündige vor dem {date} in deinem Konto, dann wird dir nichts berechnet.",
+    "noCard": "Damit du nach dem {date} weiter Zugang hast, füge vor dem Ende der Testphase eine Zahlungsmethode hinzu. Sonst endet dein Zugang dann, und dir wird nichts berechnet."
+  },
   "communityLeft": {
     "subjectCancelled": "Dein Abo für {community} ist gekündigt",
     "cancelledBody": "Du hast {community} verlassen. Dein Abo wurde gekündigt und dir wird nichts mehr berechnet.",

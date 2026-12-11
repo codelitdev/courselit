@@ -122,6 +122,7 @@
     "installmentsPaid": "{paid} of {count, plural, one {# installment} other {# installments}} paid",
     "installmentsPaidOverdue": "{paid} of {count, plural, one {# installment} other {# installments}} paid — payment overdue",
     "activeRenews": "Subscription active — renews on {date}",
+    "trialEnds": "Free trial — ends on {date}",
     "active": "Subscription active",
     "cancellingUntil": "Cancelled — access until {date}",
     "cancelling": "Cancelled — access until the end of the billing period",
@@ -133,6 +134,7 @@
     "cancelError": "Unable to cancel the subscription.",
     "confirmTitle": "Cancel subscription",
     "confirmBodyUntil": "You won’t be charged again for {product}. You keep access until {date}, after which access ends.",
+    "confirmBodyTrial": "You won’t be charged for {product}. Your free trial continues until {date}, then access ends.",
     "confirmBody": "You won’t be charged again for {product}. You keep access until the end of the current billing period, after which access ends.",
     "keep": "Keep subscription"
   },

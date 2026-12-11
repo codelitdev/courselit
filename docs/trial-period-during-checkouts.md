@@ -410,7 +410,7 @@ Tests drive this phase through commerce directly, since no plan can be given a t
 Decisions made while building Phase 3:
 
 - **Plan errors.** Besides the reasons above, a trial on a plan that isn't a subscription is refused with `trial_needs_subscription`. Changing a plan's kind away from subscription clears its trial, unless the same request also sets one. A failed webhook re-sync is a 409 with reason `payment_webhook_failed` and the provider's own words in `details.message`.
-- **Unchanged trials aren't checked again.** The rules run only when the trial length or card setting changes. After a provider switch, or once a community starts requiring approval, other edits still save; the staff plan list flags the problem in `trialIssue`, and checkout drops the trial. The admin sends trial fields only when the creator changed them, so a rename never turns a dropped trial back on.
+- **Unchanged trials aren't checked again.** The rules run only when the trial length or card setting changes. After a provider switch, or once a community starts requiring approval, other edits still save; the staff plan list flags the problem in `trialIssue`, and checkout drops the trial. The admin sends trial fields only when the creator touched the trial controls, so a rename never turns a dropped trial back on, while turning the trial off and on again in one save re-sends it.
 - **The webhook re-sync** runs before the plan is saved and outside the database transaction. It writes back only the provider's webhook fields, re-read under a row lock, and skips the write if the provider or its keys changed meanwhile.
 - **A code applied before sign-in.** A link code (`?coupon=`) waits until the learner is known. If a signed-in learner whose trial is available views or starts a session that carries a code, the code is removed and the trial kept, and the page says "This code can't be used with a free trial". The session shows `trialAvailable: false` with `trialDays` set only when the learner really used the trial; when the trial is dropped for another reason, `trialDays` is null, so the storefront never says "already used" wrongly.
 - **Razorpay's ₹5 check** comes from the capability table (`verification`), and the checkout session carries it as `trialVerificationAmountMinor` (only in INR).
@@ -425,6 +425,14 @@ Decisions made while building Phase 3:
 3. The "Trial" badge and filter in the Customers and community Members tables.
 4. Trial counts on `getSchoolOverview` and `getProductAnalytics`.
 5. `trialEndsAt`, `trialConvertedAt` and `trialing` on the membership, customer and subscription responses.
+
+Decisions made while building Phase 4:
+
+- **Who is "trialing".** An unconverted trial whose end is ahead, that the provider hasn't expired and that staff haven't ended early (`cancelAt` already passed). A learner who cancels during the trial stays trialing until its end. Customer and member rows also need an active membership.
+- **The reminder** goes 3 days before the end, once (`trial_reminder_sent_at` claimed under a row lock in the transaction that queues the email), only for trials longer than 3 days, and not for trials the learner cancelled before the end. A no-card trial's reminder asks for a payment method instead of naming a charge.
+- **Owner notifications** needed no change: Phase 2 already sends "New trial" and "Trial converted" alerts.
+- **Trial counts** use the period's start: `trialsStarted` counts subscriptions with a trial created in the period, `trialsConverted` those of them that have converted, and `trialConversionRate` is null when none started. A trial adds no revenue until its first payment.
+- **Filters.** `trialing=true` on `listProductCustomers` and `listCommunityMembers`. The admin's Customers table has an "On a free trial" filter and the Members table an "On trial" tab.
 
 ### Phase 5: Docs and verification
 

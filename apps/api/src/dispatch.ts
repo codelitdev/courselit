@@ -2138,7 +2138,7 @@ export async function dispatch(
         const result = await listLearnerCommunities(
           deps.db,
           learnerCommunityViewer,
-          parsed.data,
+          { ...parsed.data, now: deps.clock.now() },
         );
         return result.ok
           ? { status: 200, body: result.value }
@@ -2294,6 +2294,7 @@ export async function dispatch(
               schoolId: learnerAuth.value.school.id,
               publicSchoolId: learnerAuth.value.school.publicId,
               learnerId: learnerAuth.value.learner.id,
+              now: deps.clock.now(),
             }),
           },
         };
@@ -5119,6 +5120,7 @@ export async function dispatch(
         limit: query.get("limit") ?? undefined,
         status: query.get("status") ?? undefined,
         search: query.get("search") ?? undefined,
+        trialing: query.get("trialing") ?? undefined,
       });
       if (!parsed.success)
         return errorResponse(createPlatformError("validation_failed"));
@@ -5126,7 +5128,8 @@ export async function dispatch(
         deps.db,
         context,
         decodeURIComponent(communityMembersMatch[1]!),
-        parsed.data,
+        { ...parsed.data, trialing: parsed.data.trialing === "true" },
+        deps.clock.now(),
       );
       return result.ok
         ? { status: 200, body: result.value }
@@ -7041,11 +7044,17 @@ export async function dispatch(
       ) {
         return errorResponse(createPlatformError("validation_failed"));
       }
+      const trialing = query.get("trialing");
+      if (trialing !== null && trialing !== "true" && trialing !== "false") {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
       const result = await listProductCustomers(deps.db, context, {
         productPublicId: decodeURIComponent(productCustomersMatch[1]!),
         query: query.get("q") ?? undefined,
+        trialing: trialing === "true",
         page,
         limit,
+        now: deps.clock.now(),
       });
       return result.ok
         ? { status: 200, body: result.value }

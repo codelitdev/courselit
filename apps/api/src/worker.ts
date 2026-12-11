@@ -16,7 +16,7 @@ import {
   telemetrySinkFrom,
 } from "./telemetry.js";
 import { startSsoJobs } from "./sso-jobs.js";
-import { processTrialEnds } from "./trial-jobs.js";
+import { processTrialEnds, processTrialReminders } from "./trial-jobs.js";
 import { createPostgresRuntime } from "./runtime.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -196,6 +196,21 @@ try {
       trialEndRunning = false;
     }
   }, 60_000);
+  // Reminds learners 3 days before their free trial ends.
+  let trialReminderRunning = false;
+  const trialReminderTimer = setInterval(async () => {
+    if (trialReminderRunning) return;
+    trialReminderRunning = true;
+    try {
+      await processTrialReminders(runtime.db, runtime.clock, {
+        logger: observability.logger,
+      });
+    } catch (error) {
+      observability.captureException({ error, source: "worker.trial_reminders" });
+    } finally {
+      trialReminderRunning = false;
+    }
+  }, 60_000);
   await new Promise<void>((resolve) => {
     const stop = () => {
       clearTimeout(firstRetention);
@@ -206,6 +221,7 @@ try {
       clearInterval(digestTimer);
       clearInterval(reminderTimer);
       clearInterval(trialEndTimer);
+      clearInterval(trialReminderTimer);
       stopIntegrationWorker();
       stopSsoJobs();
       void (billingWorkers?.stop() ?? Promise.resolve()).finally(resolve);

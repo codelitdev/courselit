@@ -1,6 +1,15 @@
 "use client";
 
-import { DollarSign, Download, GraduationCap, PackagePlus, Percent, Users } from "lucide-react";
+import {
+  BadgeCheck,
+  DollarSign,
+  Download,
+  GraduationCap,
+  Hourglass,
+  PackagePlus,
+  Percent,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MetricCard } from "@/components/analytics/metric-card";
@@ -15,10 +24,15 @@ import {
   salesAxisTicks,
 } from "@/lib/analytics";
 import { orderBumpTakeRateDetail, orderBumpTakeRateText } from "@/lib/order-bump";
+import {
+  formatTrialConversionRate,
+  type TrialStatsFields,
+  trialStats,
+} from "@/lib/trial-visibility";
 import type { Product, School } from "./product-types";
 
 type Metric = { count: number; growth: number | null };
-type Analytics = {
+type Analytics = Required<TrialStatsFields> & {
   productId: string;
   range: AnalyticsRange;
   currency: string;
@@ -201,6 +215,7 @@ export function ProductAnalytics({
   const CompletionIcon = productKind === "course" ? GraduationCap : Download;
 
   const points = data?.sales.points ?? [];
+  const trials = trialStats(data);
 
   return (
     <div className="space-y-5">
@@ -261,6 +276,31 @@ export function ProductAnalytics({
             icon={PackagePlus}
             value={formatMinorCurrency(data.orderBump.revenue.amountMinor, currency)}
             comparison={compare ? formatGrowth(data.orderBump.revenue.growth) : null}
+            loading={loading}
+          />
+        </div>
+      ) : null}
+      {trials ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <MetricCard
+            title="Trials started"
+            icon={Hourglass}
+            value={trials.started.toLocaleString()}
+            comparison={null}
+            loading={loading}
+          />
+          <MetricCard
+            title="Trials converted"
+            icon={BadgeCheck}
+            value={trials.converted.toLocaleString()}
+            comparison="Counted as sales once they convert"
+            loading={loading}
+          />
+          <MetricCard
+            title="Trial conversion rate"
+            icon={Percent}
+            value={formatTrialConversionRate(trials.conversionRate)}
+            comparison={null}
             loading={loading}
           />
         </div>
