@@ -104,7 +104,7 @@ export function CheckoutMarketingBoxSettings({ schoolId }: { schoolId: string | 
           </p>
         </div>
         <Select
-          value={box ?? undefined}
+          value={box ?? ""}
           disabled={!schoolId || box === null || saving}
           onValueChange={(value) => {
             if (isBox(value)) void save(value);
