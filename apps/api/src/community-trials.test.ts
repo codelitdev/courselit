@@ -234,8 +234,10 @@ function stripeInvoice(
     amount_paid: input.status === "open" ? 0 : input.amount,
     currency: "usd",
     customer: "cus_1",
-    period_start: TRIAL_END_SECONDS,
-    period_end: PERIOD_END_SECONDS,
+    // As Stripe sends it: the invoice charged when a trial ends bills the
+    // trial's period, so its period_end is the trial end, not the next renewal.
+    period_start: TRIAL_END_SECONDS - 7 * 86_400,
+    period_end: TRIAL_END_SECONDS,
     payment_intent: input.id.replace(/^in_/, "pi_"),
     subscription: input.subscription,
     subscription_details: { metadata },
@@ -798,8 +800,20 @@ describe.serial("community trials: Stripe lifecycle", () => {
     expect(current.membership?.status).toBe("active");
     expect(current.payments).toHaveLength(0);
 
-    // The first charge after the trial converts it.
+    // The first charge after the trial converts it. Stripe moves the
+    // subscription to its first paid period first; the invoice arriving after
+    // must not pull the period end back to the trial's end.
     env.clock.set(new Date(TRIAL_END.getTime() + 3_600_000));
+    expectProcessed(
+      await env.deliver(
+        stripeEvent(
+          "customer.subscription.updated",
+          stripeSubscription(checkout.metadata, "sub_trial", "active", {
+            current_period_end: PERIOD_END_SECONDS,
+          }),
+        ),
+      ),
+    );
     expectProcessed(
       await env.deliver(
         stripeEvent(
@@ -819,6 +833,7 @@ describe.serial("community trials: Stripe lifecycle", () => {
     expect(current.subscriptions[0]).toMatchObject({
       status: "active",
       trialConvertedAt: convertedAt,
+      currentPeriodEnd: new Date(PERIOD_END_SECONDS * 1000),
     });
     expect(current.payments).toMatchObject([
       { amountMinor: AMOUNT, status: "succeeded" },
