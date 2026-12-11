@@ -18,10 +18,19 @@
   "joinForFree": "Join for free",
   "getForFree": "Get for free",
   "completePurchase": "Complete Purchase",
+  "startFreeTrial": "Start free trial",
   "marketingConsent": "Email me news and offers from {school}",
   "marketingConsentWithoutSchool": "Email me news and offers",
   "orderSummary": "Order summary",
   "total": "Total",
+  "dueToday": "Due today",
+  "trial": {
+    "firstCharge": "First charge on {date}",
+    "cancelBeforeCharge": "Cancel any time before then and you won't be charged.",
+    "noCardNeeded": "No card needed to start your trial.",
+    "verificationCharge": "A refundable {amount} check confirms your payment method.",
+    "alreadyUsed": "Your free trial has already been used."
+  },
   "orderBump": {
     "defaultHeadline": "Add {product} to your order",
     "specialPrice": "Special price",
@@ -52,6 +61,7 @@
       "coupon_customer_limit_reached": "You've already used this code.",
       "coupon_not_applicable": "This code can't be used with this plan.",
       "coupon_gateway_unsupported": "This code can't be used with this plan.",
+      "coupon_trial_unsupported": "This code can't be used with a free trial.",
       "rate_limited": "Too many attempts. Please wait a few minutes and try again.",
       "generic": "Unable to apply this code."
     }

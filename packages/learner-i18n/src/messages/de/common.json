@@ -11,5 +11,6 @@
   "free": "Kostenlos",
   "pricePerMonth": "{price} / Monat",
   "pricePerYear": "{price} / Jahr",
-  "priceInstallments": "{price} × {count}"
+  "priceInstallments": "{price} × {count}",
+  "priceFreeTrial": "{days, plural, one {# Tag kostenlos, dann {price}} other {# Tage kostenlos, dann {price}}}"
 }

@@ -27,11 +27,19 @@ import {
 import { Package } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslations } from "use-intl";
+import { useFormatter, useTranslations } from "use-intl";
 import { CheckoutCouponField } from "@/components/checkout-coupon-field";
 import { CheckoutLoginForm } from "@/components/checkout-login-form";
 import { CheckoutOrderBump } from "@/components/checkout-order-bump";
 import { checkoutRenderState, checkoutSubmitLabel } from "@/lib/checkout-render-state";
+import {
+  type CheckoutTrialState,
+  checkoutTrialNotes,
+  checkoutTrialState,
+  dueTodayMinor,
+  pickerPlan,
+  startsTrial,
+} from "@/lib/checkout-trial";
 import {
   type CheckoutAttemptStatus,
   checkoutSucceeded,
@@ -57,6 +65,7 @@ import {
   clearCouponCookie,
   couponErrorReason,
   couponToApply,
+  couponWaitsForSignIn,
   forgetsLinkCoupon,
   readCouponCookie,
 } from "@/lib/checkout-coupon";
@@ -106,6 +115,13 @@ type CheckoutSession = {
   orderBump: OrderBumpOffer | null;
   /** What the order holds: the plan, and the add-on when ticked. */
   items: CheckoutItemLine[];
+  /** The free trial on offer, in days; with it, `amountMinor` is the price after. */
+  trialDays: number | null;
+  /** The signed-in learner can still start the trial. */
+  trialAvailable: boolean;
+  firstChargeAt: string | null;
+  trialRequiresPaymentMethod: boolean;
+  trialVerificationAmountMinor: number | null;
 };
 
 type Product = {
@@ -129,6 +145,8 @@ type Plan = {
   /** Community plans: every published product comes with the plan. */
   includesAllProducts?: boolean;
   includedProductSummaries?: IncludedProduct[];
+  /** Subscription plans: the free trial on offer, in days. */
+  trialDays?: number | null;
 };
 
 type IncludedProduct = {
@@ -171,6 +189,7 @@ function fallbackPlan(session: CheckoutSession): Plan {
     billingInterval: session.billingInterval,
     installmentCount: session.installmentCount,
     isDefault: true,
+    trialDays: session.trialDays,
   };
 }
 
@@ -361,6 +380,8 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   /** The plan an active member is upgrading from, to open a locked space. */
   const [upgradeFromPlanId, setUpgradeFromPlanId] = useState<string | null>(null);
   const tCoupon = useTranslations("checkout.coupon");
+  const tTrial = useTranslations("checkout.trial");
+  const format = useFormatter();
   const [couponBusy, setCouponBusy] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
   // Checkout sessions a code was already tried on (see couponToApply).
@@ -654,9 +675,15 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   }
 
   // Carry the learner's code to a newly chosen plan, or apply one a shared
-  // link left behind (see lib/checkout-coupon.ts).
+  // link left behind (see lib/checkout-coupon.ts). On a checkout with a free
+  // trial the code waits until the learner has signed in: the trial comes
+  // first while theirs is left, and a code still applies once it's used.
+  const learnerKnown = learner ? true : learnerChecked ? false : undefined;
   useEffect(() => {
     if (!session) return;
+    if (couponWaitsForSignIn(checkoutTrialState(session, { signedIn: learnerKnown }))) {
+      return;
+    }
     const next = couponToApply({
       session,
       wantedCode: wantedCoupon.current,
@@ -665,7 +692,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     });
     couponTried.current.add(session.id);
     if (next) void applyCoupon(next.code, session, { fromLink: next.fromLink });
-  }, [applyCoupon, session]);
+  }, [applyCoupon, session, learnerKnown]);
 
   async function createSessionForPlan(plan: Plan) {
     if (!session) throw new Error(t("errors.unavailable"));
@@ -745,6 +772,11 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         } | null;
         const couponReason = couponErrorReason(body);
         if (couponReason) {
+          // A code applied before signing in gives way to the learner's
+          // trial: the API took it off, so show the trial price.
+          if (couponReason === "coupon_trial_unsupported") {
+            await loadSession(activeSession.id).catch(() => {});
+          }
           setCouponError(tCoupon(`errors.${couponReason}`));
           return;
         }
@@ -830,10 +862,11 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
 
   // An upgrading member picks among the paid plans other than their own.
   const visiblePlans = upgradeCheckoutPlans(plans, upgradeFromPlanId);
+  const signedIn = learnerKnown;
   const view = checkoutRenderState({
     sessionSettled: !loading,
     hasSession: Boolean(session),
-    signedIn: learner ? true : learnerChecked ? false : undefined,
+    signedIn,
     loginMethodsLoaded,
     plansLoaded,
     planCount: visiblePlans.length,
@@ -861,6 +894,15 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
       resourceType: session.resourceType,
       autoAcceptMembers: product?.autoAcceptMembers,
     });
+  // Whether the learner's trial is left holds for the whole product or
+  // community; what the summary says holds only for the session's own plan.
+  const resourceTrial = checkoutTrialState(session, { signedIn });
+  const trial: CheckoutTrialState = sessionMatchesPlan
+    ? resourceTrial
+    : { kind: "none" };
+  const trialNotes = checkoutTrialNotes(trial, {
+    verificationAmountMinor: session.trialVerificationAmountMinor,
+  });
   const orderBump = visibleOrderBump(session, { sessionMatchesPlan });
   const itemLines = sessionMatchesPlan ? summaryItemLines(session) : [];
 
@@ -870,6 +912,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     plansLoaded,
     freePlan: freeCheckout,
     needsJoiningReason,
+    startsTrial: startsTrial(trial),
   });
 
   // A checkout this session already started shows its own result, even once
@@ -957,10 +1000,15 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
               ssoDisplayName={ssoDisplayName}
               googleProviderId={googleProviderId}
               onComplete={(signedIn) => {
-                setLearner(signedIn);
-                // Prices and the add-on offer depend on who is buying: an
-                // add-on the learner already owns isn't offered.
-                void loadSession(session.id).catch(() => {});
+                // Prices, the trial and the add-on offer depend on who is
+                // buying (an add-on the learner already owns isn't offered,
+                // a code gives way to their trial). The learner counts as
+                // signed in once the session says what they get, so the page
+                // never shows the anonymous session as theirs, and a waiting
+                // code is applied to the session as they see it.
+                void loadSession(session.id)
+                  .catch(() => {})
+                  .finally(() => setLearner(signedIn));
               }}
             />
           )}
@@ -1028,7 +1076,9 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
                         </Text2>
                       ) : null}
                       <Text2 theme={theme} component="span" className="font-semibold">
-                        {formatPlanPrice(plan, { text: priceText })}
+                        {formatPlanPrice(pickerPlan(plan, resourceTrial), {
+                          text: priceText,
+                        })}
                       </Text2>
                       <IncludedProducts
                         products={plan.includedProductSummaries}
@@ -1211,7 +1261,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
             <div className="flex items-end justify-between gap-4 border-t border-border pt-4">
               <div className="flex flex-col gap-1">
                 <Text2 theme={theme} component="span" className="font-semibold">
-                  {t("total")}
+                  {startsTrial(trial) ? t("dueToday") : t("total")}
                 </Text2>
                 <Caption theme={theme}>
                   {selectedPlan?.type === "free" ? t("freePlan") : selectedPlan?.name}
@@ -1222,9 +1272,46 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
                   ? formatPrice(selectedPlan.amountMinor, selectedPlan.currency, {
                       text: priceText,
                     })
-                  : formatPrice(session.amountMinor, session.currency, { text: priceText })}
+                  : startsTrial(trial)
+                    ? // Nothing is due today: "$0.00", not "Free".
+                      formatMoney(dueTodayMinor(session, trial), session.currency, {
+                        locale: priceText.locale,
+                      })
+                    : formatPrice(session.amountMinor, session.currency, {
+                        text: priceText,
+                      })}
               </Text2>
             </div>
+            {trial.kind === "available" ? (
+              <Text2 theme={theme} component="span" className="font-semibold">
+                {formatPlanPrice(
+                  {
+                    type: session.planType,
+                    amountMinor: session.amountMinor,
+                    currency: session.currency,
+                    billingInterval: session.billingInterval,
+                    trialDays: trial.days,
+                  },
+                  { text: priceText },
+                )}
+              </Text2>
+            ) : null}
+            {trialNotes.map((note) => (
+              <Caption key={note.key} theme={theme}>
+                {note.key === "firstCharge"
+                  ? tTrial("firstCharge", {
+                      date: format.dateTime(note.date, { dateStyle: "long" }),
+                    })
+                  : note.key === "verificationCharge"
+                    ? tTrial("verificationCharge", {
+                        amount: formatMoney(note.amountMinor, session.currency, {
+                          compact: true,
+                          locale: priceText.locale,
+                        }),
+                      })
+                    : tTrial(note.key)}
+              </Caption>
+            ))}
             {sessionMatchesPlan &&
             recurring &&
             session.coupon &&

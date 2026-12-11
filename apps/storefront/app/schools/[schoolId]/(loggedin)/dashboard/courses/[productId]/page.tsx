@@ -60,6 +60,8 @@ type Plan = {
   installmentCount: number | null;
   status: "active" | "archived";
   isDefault: boolean;
+  /** Subscription plans: the free trial on offer, in days. */
+  trialDays?: number | null;
 };
 
 function ProductDescription({ value }: { value: string }) {

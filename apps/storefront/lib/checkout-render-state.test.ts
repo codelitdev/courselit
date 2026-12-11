@@ -110,6 +110,14 @@ describe("checkoutSubmitLabel", () => {
     );
   });
 
+  it("starts a free trial instead of completing a purchase", () => {
+    expect(checkoutSubmitLabel({ ...ready, startsTrial: true })).toBe("startFreeTrial");
+    expect(checkoutSubmitLabel({ ...ready, startsTrial: false })).toBe("completePurchase");
+    expect(checkoutSubmitLabel({ ...ready, startsTrial: true, busy: true })).toBe(
+      "pleaseWait",
+    );
+  });
+
   it("says please wait while busy", () => {
     expect(checkoutSubmitLabel({ ...ready, busy: true, freePlan: null })).toBe("pleaseWait");
   });

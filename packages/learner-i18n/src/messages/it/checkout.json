@@ -18,10 +18,19 @@
   "joinForFree": "Unisciti gratis",
   "getForFree": "Ottieni gratis",
   "completePurchase": "Completa l’acquisto",
+  "startFreeTrial": "Inizia la prova gratuita",
   "marketingConsent": "Voglio ricevere via email novità e offerte da {school}",
   "marketingConsentWithoutSchool": "Voglio ricevere via email novità e offerte",
   "orderSummary": "Riepilogo dell’ordine",
   "total": "Totale",
+  "dueToday": "Da pagare oggi",
+  "trial": {
+    "firstCharge": "Primo addebito il {date}",
+    "cancelBeforeCharge": "Annulla in qualsiasi momento prima di quella data e non ti verrà addebitato nulla.",
+    "noCardNeeded": "Non serve una carta per iniziare la prova.",
+    "verificationCharge": "Un addebito di verifica rimborsabile di {amount} conferma il tuo metodo di pagamento.",
+    "alreadyUsed": "Hai già usato la tua prova gratuita."
+  },
   "orderBump": {
     "defaultHeadline": "Aggiungi {product} al tuo ordine",
     "specialPrice": "Prezzo speciale",
@@ -52,6 +61,7 @@
       "coupon_customer_limit_reached": "Hai già usato questo codice.",
       "coupon_not_applicable": "Questo codice non può essere usato con questo piano.",
       "coupon_gateway_unsupported": "Questo codice non può essere usato con questo piano.",
+      "coupon_trial_unsupported": "Questo codice non può essere usato con una prova gratuita.",
       "rate_limited": "Troppi tentativi. Attendi qualche minuto e riprova.",
       "generic": "Impossibile applicare questo codice."
     }

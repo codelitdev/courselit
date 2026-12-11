@@ -119,10 +119,15 @@ export function buyOptionCopy(
         price,
         unit: unitFor(plan, text),
         detail: plan.description || t("cancelAnyTime"),
-        cta: t("buyNow"),
+        cta: trialDays(plan) ? t("startFreeTrial") : t("buyNow"),
         finePrint: paymentTerms(plan, price, text),
       };
   }
+}
+
+/** The free trial a subscription plan offers, in days, or 0 for none. */
+function trialDays(plan: CourseLitPlan): number {
+  return plan.type === "subscription" && plan.trialDays ? plan.trialDays : 0;
 }
 
 function unitFor(plan: CourseLitPlan, { t }: BlocksText) {
@@ -136,6 +141,14 @@ function unitFor(plan: CourseLitPlan, { t }: BlocksText) {
 
 /** What the plan charges, with the secure-checkout note, as one sentence. */
 function paymentTerms(plan: CourseLitPlan, price: string, { t }: BlocksText) {
+  const days = trialDays(plan);
+  if (days) {
+    return t("trialTermsSecure", {
+      days,
+      price,
+      interval: plan.billingInterval === "year" ? "year" : "month",
+    });
+  }
   if (plan.type === "subscription") {
     return t("subscriptionTermsSecure", {
       price,

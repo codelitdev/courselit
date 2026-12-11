@@ -3,9 +3,11 @@ import {
   couponErrorReason,
   couponFromParam,
   couponToApply,
+  couponWaitsForSignIn,
   forgetsLinkCoupon,
   readCouponCookie,
 } from "./checkout-coupon";
+import { type CheckoutTrialSession, checkoutTrialState } from "./checkout-trial";
 
 describe("checkout discount codes", () => {
   it("accepts only what can be a code from a link", () => {
@@ -92,6 +94,57 @@ describe("checkout discount codes", () => {
       expect(forgetsLinkCoupon("coupon_not_applicable")).toBe(true);
       expect(forgetsLinkCoupon(null)).toBe(true);
       expect(forgetsLinkCoupon("rate_limited")).toBe(false);
+    });
+
+    it("keeps a link code refused only because a free trial is on offer", () => {
+      expect(forgetsLinkCoupon("coupon_trial_unsupported")).toBe(false);
+    });
+
+    it("reads the free-trial refusal from the API's error body", () => {
+      expect(
+        couponErrorReason({ details: { reason: "coupon_trial_unsupported" } }),
+      ).toBe("coupon_trial_unsupported");
+    });
+  });
+
+  describe("couponWaitsForSignIn", () => {
+    const trialPlan: CheckoutTrialSession = {
+      planType: "subscription",
+      trialDays: 7,
+      trialAvailable: false,
+      firstChargeAt: null,
+      trialRequiresPaymentMethod: true,
+    };
+
+    it("holds a code back while it isn't known whose trial it is", () => {
+      // Before sign-in, and while the sign-in check is still running.
+      expect(
+        couponWaitsForSignIn(checkoutTrialState(trialPlan, { signedIn: false })),
+      ).toBe(true);
+      expect(
+        couponWaitsForSignIn(checkoutTrialState(trialPlan, { signedIn: undefined })),
+      ).toBe(true);
+    });
+
+    it("tries the code once the learner is known, or when there's no trial", () => {
+      // Trial used: the code applies as usual.
+      expect(
+        couponWaitsForSignIn(checkoutTrialState(trialPlan, { signedIn: true })),
+      ).toBe(false);
+      // Trial left: the API refuses the code and the page says why.
+      expect(
+        couponWaitsForSignIn(
+          checkoutTrialState(
+            { ...trialPlan, trialAvailable: true },
+            { signedIn: true },
+          ),
+        ),
+      ).toBe(false);
+      expect(
+        couponWaitsForSignIn(
+          checkoutTrialState({ ...trialPlan, trialDays: null }, { signedIn: false }),
+        ),
+      ).toBe(false);
     });
   });
 });

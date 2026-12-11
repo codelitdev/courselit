@@ -25,6 +25,8 @@ export type ProductPlan = {
   billingInterval: "month" | "year" | null;
   installmentCount: number | null;
   isDefault?: boolean;
+  /** Subscription plans: the free trial on offer, in days. */
+  trialDays?: number | null;
 };
 
 type ProductCurriculum = {

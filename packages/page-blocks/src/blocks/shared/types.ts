@@ -18,6 +18,8 @@ export type CourseLitPlan = {
   includedProductSummaries?: Array<{ id: string; title: string }>;
   /** Community plans only: the community spaces the plan opens. */
   unlockedSpaces?: Array<{ id: string; name: string }>;
+  /** Subscription plans: the free trial the storefront offers now, in days. */
+  trialDays?: number | null;
 };
 
 export type CourseLitProductPreview = {
