@@ -10,7 +10,7 @@ The status tells you whether the learner currently has access. Only an **Active*
 
 | Status | Learner has access | What it means |
 | --- | --- | --- |
-| Active | Yes | The learner has access. Free plans, successful payments, invites, and approved community requests all end up here. |
+| Active | Yes | The learner has access. Free plans, successful payments, invites, approved community requests and [free trials](/docs/sales/free-trials) all end up here. |
 | Pending | No | Access is not decided yet. For a product this is a checkout that has started but is not paid. For your community it is a request waiting for your approval. |
 | Payment failed | No | A recurring payment, such as a subscription or an installment, was not collected. |
 | Expired | No | Access ended. See below for the common reasons. |

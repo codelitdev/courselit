@@ -85,6 +85,8 @@ If a code can't be used, the field explains why: the code doesn't exist, hasn't 
 
 A code that takes the whole price off gives the learner access straight away, without a payment.
 
+A code can't be combined with a [free trial](/docs/sales/free-trials). While the learner can still start the plan's trial, the field says "This code can't be used with a free trial." A learner who has already used their trial pays the normal price and can use a code.
+
 When the learner also adds an [order bump](/docs/products/payment-plans#offer-an-add-on-at-checkout-order-bump), the code discounts only the plan, not the add-on. A code that takes the whole price off the plan still leaves the add-on to pay for, so the learner goes through payment for it.
 
 ## Codes and payment providers

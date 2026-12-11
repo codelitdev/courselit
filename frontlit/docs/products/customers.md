@@ -10,18 +10,18 @@ The **Customers** page for a product lists everyone who has, or has asked for, a
 
 Open the product, then open the **More actions** menu (three dots) in the header and choose **Customers**. You can also select the **Customers** tile on the Overview tab. For a course the page reads "View learners and their course progress." For a download it reads "View customers with access to this product."
 
-Use **Search customers…** and select **Search** to find someone by name or email. The list shows 25 people per page.
+Use **Search customers…** and select **Search** to find someone by name or email. The list shows 25 people per page. To see only learners in a [free trial](/docs/sales/free-trials), change the filter next to the search from **All customers** to **On a free trial**.
 
 ## What the list shows
 
 | Column | Meaning |
 | --- | --- |
 | Name | The customer's name and email. Select it to open their contact record. |
-| Status | The state of their access, such as active, pending or expired. |
+| Status | The state of their access, such as active, pending or expired. A learner in a [free trial](/docs/sales/free-trials) also has a **Trial** badge with the end date, such as "Trial · ends 16 Dec". |
 | Progress (Downloaded for a download) | A progress bar and percentage for a course, with a **View** link. For a download, **Yes** or **Not yet**. |
 | Signed up | When they joined. |
 | Last active | When they were last active. |
-| Subscription | For paid plans: **Active**, **Past due**, **Ended**, or the number of instalments paid such as "2/6 paid". |
+| Subscription | For paid plans: **Active**, **Past due**, **Ended**, or the number of instalments paid such as "2/6 paid". After a free trial turns into a paid subscription, it also says "Converted from trial". |
 
 Select **View** next to a course progress bar to open "Progress" for that learner. It lists every live lesson with a tick for each one they completed.
 

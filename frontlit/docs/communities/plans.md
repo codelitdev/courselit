@@ -31,6 +31,7 @@ Paid plans are only available once a payment provider is connected. Until then, 
    | Payment type | **Free**, **One time**, **Subscription** or **EMI / installments**. |
    | One-time Amount | For **One time**. Must be above zero. |
    | Subscription Type and Monthly Amount or Yearly Amount | For **Subscription**. Choose **Monthly** or **Yearly**, then the amount. |
+| Free trial | For **Subscription**. Turn it on and enter the **Length (days)** to let learners try the community before they pay. See [Free trials](/docs/sales/free-trials). |
    | Monthly Payments | For **EMI / installments**. Enter the number of payments (2 to 60) and the amount of each. The dialog shows the **Total**. |
    | Included Products | **All products**, every published product including ones you publish later, or **Selected products**, the courses and downloads you choose. See [Grant access to additional products](/docs/communities/included-products). |
    | Recommended | Optional. Badges the plan **Recommended** on the join page. See [Recommend a plan](#recommend-a-plan). |
@@ -91,5 +92,6 @@ A plan decides how people pay. Whether they get in straight away or wait for you
 
 - A free plan on a community that requires approval creates a request that waits for you.
 - A paid plan activates the membership when the payment is confirmed.
+- A plan with a [free trial](/docs/sales/free-trials) needs **Who gets in** to let everyone in. A community that approves its members can't offer trials.
 
 Learners see the full flow in [Checkout and purchases](/docs/learners/purchases).
