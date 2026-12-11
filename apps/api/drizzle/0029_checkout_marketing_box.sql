@@ -1,0 +1,1 @@
+ALTER TABLE "schools" ADD COLUMN "checkout_marketing_box" text DEFAULT 'ticked' NOT NULL;

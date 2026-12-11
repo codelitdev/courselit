@@ -507,6 +507,7 @@ import {
   verifySchoolCustomHost,
 } from "./school-hosts.js";
 import {
+  checkoutMarketingBoxOf,
   createSchool,
   getSchoolCodeInjection,
   getSchoolPaymentSettings,
@@ -648,8 +649,10 @@ export type { DispatchDeps };
 
 /**
  * Records the "email me about other courses" box a learner submitted at
- * checkout or when enrolling in a free product. A failure is logged and
- * never blocks the purchase or the enrolment.
+ * checkout or when enrolling in a free product. The school decides how the
+ * box shows: while it is hidden nothing is recorded; the consent source
+ * says whether the learner kept a ticked box or ticked an empty one. A
+ * failure is logged and never blocks the purchase or the enrolment.
  */
 async function recordLearnerMarketingChoice(
   deps: DispatchDeps,
@@ -657,13 +660,17 @@ async function recordLearnerMarketingChoice(
   headers: IncomingRequest["headers"],
   choice: { marketingConsent?: boolean; consentWording?: string },
 ) {
+  const box = checkoutMarketingBoxOf(learner.school.checkoutMarketingBox);
+  if (box === "hidden") return;
   try {
     await recordCheckoutMarketingConsent(deps.db, {
       schoolId: learner.school.id,
       schoolAccountId: learner.learner.id,
       marketingConsent: choice.marketingConsent,
       consent: personConsent(
-        MarketingConsentSource.CHECKOUT_CUSTOMER,
+        box === "ticked"
+          ? MarketingConsentSource.CHECKOUT_CUSTOMER
+          : MarketingConsentSource.CHECKOUT,
         headers,
         choice.consentWording,
       ),
@@ -1170,6 +1177,7 @@ export async function dispatch(
             locale: resolveLearnerLocale(school.locale),
             hideFromSearch: school.hideFromSearch,
             blockAiTraining: school.blockAiTraining,
+            checkoutMarketingBox: checkoutMarketingBoxOf(school.checkoutMarketingBox),
           });
         }
         if (route === "/site/sitemap") {
@@ -4029,6 +4037,7 @@ export async function dispatch(
           hideCourseLitBranding: parsed.data.hideCourseLitBranding,
           hideFromSearch: parsed.data.hideFromSearch,
           blockAiTraining: parsed.data.blockAiTraining,
+          checkoutMarketingBox: parsed.data.checkoutMarketingBox,
           learnerUploadLimitBytes: parsed.data.learnerUploadLimitBytes,
           requestId: context.requestId,
         },

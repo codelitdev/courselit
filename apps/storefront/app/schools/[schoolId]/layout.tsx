@@ -11,7 +11,11 @@ import { CodeInjector } from "../../../components/code-injector";
 import { CookieSettingsLinkProvider } from "../../../components/cookie-settings-link";
 import { CourseLitBadgeProvider } from "../../../components/courselit-badge";
 import { LearnerIntlProvider } from "../../../components/learner-intl-provider";
-import { LegalPagesProvider, SchoolProvider } from "../../../components/school-context";
+import {
+  CheckoutMarketingBoxProvider,
+  LegalPagesProvider,
+  SchoolProvider,
+} from "../../../components/school-context";
 import { SchoolThemeProvider } from "../../../components/school-theme-provider";
 import { LearnerTooltipProvider } from "../../../components/themed-page-builder";
 import { cookieConsentActive } from "../../../lib/cookie-consent";
@@ -161,7 +165,9 @@ async function ConfiguredStorefront({
           active={cookieConsentActive(settings?.cookieConsent)}
         >
           <CourseLitBadgeProvider url={settings?.courseLitBadgeUrl ?? null}>
-            {children}
+            <CheckoutMarketingBoxProvider value={settings?.checkoutMarketingBox}>
+              {children}
+            </CheckoutMarketingBoxProvider>
           </CourseLitBadgeProvider>
         </CookieSettingsLinkProvider>
         {/* Inside the theme, so the cookie banner wears the school's theme. */}

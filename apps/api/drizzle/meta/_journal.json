@@ -204,6 +204,13 @@
       "when": 1796959116197,
       "tag": "0028_space_unfollows",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796995126905,
+      "tag": "0029_checkout_marketing_box",
+      "breakpoints": true
     }
   ]
 }

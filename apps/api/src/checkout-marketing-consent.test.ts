@@ -86,6 +86,15 @@ async function checkoutWorld() {
     });
   };
 
+  /** Changes how the school shows the checkout marketing box. */
+  const setBox = (checkoutMarketingBox: string) =>
+    dispatch(runtime, {
+      method: "PATCH",
+      path: `/v1/schools/${world.schoolA.publicId}`,
+      headers: adminHeaders,
+      body: { checkoutMarketingBox },
+    });
+
   /** Enrolls the learner in the product without a checkout. */
   const enroll = (body: Record<string, unknown>) =>
     dispatch(runtime, {
@@ -118,7 +127,16 @@ async function checkoutWorld() {
       .filter((payload) => payload.schoolAccountId === account!.id);
   };
 
-  return { runtime, clock, world, account: account!, checkout, enroll, pendingSync };
+  return {
+    runtime,
+    clock,
+    world,
+    account: account!,
+    checkout,
+    enroll,
+    setBox,
+    pendingSync,
+  };
 }
 
 describe.serial("marketing consent at checkout", () => {
@@ -234,6 +252,57 @@ describe.serial("marketing consent at checkout", () => {
     const bare = await enroll({});
     expect(bare.status).toBe(201);
     expect(await enroll({ productId: "" })).toMatchObject({ status: 400 });
+    await runtime.close();
+  });
+
+  it("records an explicit opt-in when the school shows the box unticked", async () => {
+    const { runtime, checkout, setBox, pendingSync } = await checkoutWorld();
+    expect(await setBox("unticked")).toMatchObject({
+      status: 200,
+      body: { checkoutMarketingBox: "unticked" },
+    });
+    const started = await checkout({ marketingConsent: true, consentWording: WORDING });
+    expect(started.status).toBe(201);
+    const [sync] = await pendingSync();
+    expect(sync).toMatchObject({
+      subscribed: true,
+      consent: { source: MarketingConsentSource.CHECKOUT, wording: WORDING },
+    });
+    await runtime.close();
+  });
+
+  it("subscribes nobody while the school hides the box", async () => {
+    const { runtime, checkout, enroll, setBox, pendingSync } = await checkoutWorld();
+    expect((await setBox("hidden")).status).toBe(200);
+    expect(
+      (await checkout({ marketingConsent: true, consentWording: WORDING })).status,
+    ).toBe(201);
+    expect((await enroll({ marketingConsent: true, consentWording: WORDING })).status).toBe(
+      201,
+    );
+    for (const sync of await pendingSync()) {
+      expect(sync.subscribed).toBeUndefined();
+    }
+    await runtime.close();
+  });
+
+  it("tells the storefront how to show the box and rejects unknown values", async () => {
+    const { runtime, world, setBox } = await checkoutWorld();
+    const publicSettings = () =>
+      dispatch(runtime, {
+        method: "GET",
+        path: `/v1/public/${world.schoolA.publicId}/site/settings`,
+        headers: {},
+      });
+    expect(await publicSettings()).toMatchObject({
+      status: 200,
+      body: { checkoutMarketingBox: "ticked" },
+    });
+    expect((await setBox("sometimes")).status).toBe(400);
+    expect((await setBox("hidden")).status).toBe(200);
+    expect(await publicSettings()).toMatchObject({
+      body: { checkoutMarketingBox: "hidden" },
+    });
     await runtime.close();
   });
 

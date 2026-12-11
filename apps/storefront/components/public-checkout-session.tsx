@@ -12,7 +12,12 @@ import {
 } from "@/lib/locked-spaces";
 import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { formatPlanPrice, formatPrice, isFreePlan } from "@/lib/price";
-import { publicApiPath, useLegalPages, useSchoolId } from "@/components/school-context";
+import {
+  publicApiPath,
+  useCheckoutMarketingBox,
+  useLegalPages,
+  useSchoolId,
+} from "@/components/school-context";
 import type { MediaRef } from "@courselit/api-contract";
 import { formatMoney } from "@courselit/api-contract/money";
 import {
@@ -374,7 +379,8 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [joiningReason, setJoiningReason] = useState("");
   // Optional and unticked by default: marketing email needs a real opt-in.
-  const [marketingConsent, setMarketingConsent] = useState(true);
+  const marketingBox = useCheckoutMarketingBox();
+  const [marketingConsent, setMarketingConsent] = useState(marketingBox === "ticked");
   const marketingConsentText = marketingConsentLabel(t, useSchoolBrand().title);
   const [membershipStatus, setMembershipStatus] = useState<MembershipStatus>(null);
   /** The plan an active member is upgrading from, to open a locked space. */
@@ -762,7 +768,9 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
             })
               ? joiningReason.trim()
               : "",
-            ...checkoutMarketingConsentBody(marketingConsent, marketingConsentText),
+            ...(marketingBox !== "hidden"
+              ? checkoutMarketingConsentBody(marketingConsent, marketingConsentText)
+              : {}),
           }),
         },
       );
@@ -1133,18 +1141,20 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
             </LearnerLabel>
           ) : null}
 
-          <div className="flex items-start gap-3">
-            <LearnerCheckbox
-              id="checkout-marketing-consent"
-              checked={marketingConsent}
-              disabled={!learner || busy}
-              onCheckedChange={(checked) => setMarketingConsent(checked === true)}
-              className="mt-0.5"
-            />
-            <LearnerLabel htmlFor="checkout-marketing-consent">
-              {marketingConsentText}
-            </LearnerLabel>
-          </div>
+          {marketingBox !== "hidden" ? (
+            <div className="flex items-start gap-3">
+              <LearnerCheckbox
+                id="checkout-marketing-consent"
+                checked={marketingConsent}
+                disabled={!learner || busy}
+                onCheckedChange={(checked) => setMarketingConsent(checked === true)}
+                className="mt-0.5"
+              />
+              <LearnerLabel htmlFor="checkout-marketing-consent">
+                {marketingConsentText}
+              </LearnerLabel>
+            </div>
+          ) : null}
 
           {notice ? <Text2 theme={theme}>{notice}</Text2> : null}
           {error ? (

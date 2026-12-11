@@ -1,7 +1,11 @@
 "use client";
 
 import { formatPlanPrice, formatPrice } from "@/lib/price";
-import { publicApiPath, useSchoolId } from "@/components/school-context";
+import {
+  publicApiPath,
+  useCheckoutMarketingBox,
+  useSchoolId,
+} from "@/components/school-context";
 import type { MediaRef } from "@courselit/api-contract";
 // Course viewing is protected, except for explicit preview tokens.
 import type { TextEditorContent } from "@frontlit/text-editor";
@@ -96,7 +100,8 @@ export default function CoursePage() {
   const t = useTranslations("course");
   const tCheckout = useTranslations("checkout");
   const marketingConsentText = marketingConsentLabel(tCheckout, useSchoolBrand().title);
-  const [marketingConsent, setMarketingConsent] = useState(true);
+  const marketingBox = useCheckoutMarketingBox();
+  const [marketingConsent, setMarketingConsent] = useState(marketingBox === "ticked");
   const format = useFormatter();
   const priceText = usePriceText();
   const params = useParams<{ productId: string }>();
@@ -206,7 +211,9 @@ export default function CoursePage() {
       headers: learnerHeaders({ "content-type": "application/json" }),
       body: JSON.stringify({
         productId,
-        ...checkoutMarketingConsentBody(marketingConsent, marketingConsentText),
+        ...(marketingBox !== "hidden"
+          ? checkoutMarketingConsentBody(marketingConsent, marketingConsentText)
+          : {}),
       }),
     });
     if (!response.ok) {
@@ -377,17 +384,21 @@ export default function CoursePage() {
                   </div>
                 ) : product?.kind !== "download" ? (
                   <div className="flex flex-col items-start gap-3">
-                    <div className="flex items-start gap-3">
-                      <LearnerCheckbox
-                        id="enroll-marketing-consent"
-                        checked={marketingConsent}
-                        onCheckedChange={(checked) => setMarketingConsent(checked === true)}
-                        className="mt-0.5"
-                      />
-                      <LearnerLabel htmlFor="enroll-marketing-consent">
-                        {marketingConsentText}
-                      </LearnerLabel>
-                    </div>
+                    {marketingBox !== "hidden" ? (
+                      <div className="flex items-start gap-3">
+                        <LearnerCheckbox
+                          id="enroll-marketing-consent"
+                          checked={marketingConsent}
+                          onCheckedChange={(checked) =>
+                            setMarketingConsent(checked === true)
+                          }
+                          className="mt-0.5"
+                        />
+                        <LearnerLabel htmlFor="enroll-marketing-consent">
+                          {marketingConsentText}
+                        </LearnerLabel>
+                      </div>
+                    ) : null}
                     <Button type="button" onClick={() => void enroll()}>
                       {t("access.enroll")}
                     </Button>

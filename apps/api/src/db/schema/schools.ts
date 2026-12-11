@@ -108,6 +108,9 @@ export const schools = pgTable("schools", {
   hideFromSearch: boolean("hide_from_search").notNull().default(false),
   /** robots.txt blocks AI training crawlers; AI search crawlers stay allowed. */
   blockAiTraining: boolean("block_ai_training").notNull().default(true),
+  /** The "email me about other courses" box at checkout and on the free
+   * enroll button: `ticked` (the default), `unticked`, or `hidden`. */
+  checkoutMarketingBox: text("checkout_marketing_box").notNull().default("ticked"),
   /** Each learner's upload budget (S2): 100 MB unless the school changes it, up to 1 GB. */
   learnerUploadLimitBytes: bigint("learner_upload_limit_bytes", { mode: "number" })
     .notNull()

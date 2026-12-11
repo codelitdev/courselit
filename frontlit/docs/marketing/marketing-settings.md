@@ -48,7 +48,7 @@ Until a mailing address is saved, broadcasts can't be sent and sequences can't b
 
 By default, anyone who submits a **Newsletter signup** block on your website is subscribed straight away. With double opt-in, they get an email with a confirmation link first and are subscribed only after they click it and press **Confirm subscription**. This keeps mistyped addresses, fake signups and spam traps off your list, which protects your sender reputation. Some countries' laws, such as Germany's, expect it.
 
-To turn it on, open **Marketing** then **Settings**, go to the **Newsletter signups** tab and check **Double opt-in**. You need the `contacts:write` permission.
+To turn it on, open **Marketing** then **Settings**, go to the **Signups** tab and check **Double opt-in**. You need the `contacts:write` permission.
 
 - The confirmation email is sent from your school, with your school's name, and its link opens a confirmation page on your own website. Nothing happens until the visitor presses **Confirm subscription** there, so email security scanners that open links can't subscribe anyone.
 - The email and the confirmation page are in your [site language](/docs/website/site-language). A **Confirmation message** you wrote yourself in the block stays as you wrote it.
@@ -60,6 +60,20 @@ To turn it on, open **Marketing** then **Settings**, go to the **Newsletter sign
 - A person who signs up appears in [Contacts](/docs/marketing/contacts) as **Newsletter only**, and shows as **Subscribed** once they confirm.
 
 Double opt-in applies only to newsletter signup blocks. It doesn't change how learners subscribe from their account profile or how you subscribe a contact by hand.
+
+## Email opt-in at checkout
+
+Checkout, and the **Enroll** button of free courses, show an **Email me about other courses from** your school box. Choose how it shows in **Marketing** then **Settings**, on the **Signups** tab, under **Email opt-in at checkout**. You need the `school:write` permission.
+
+| Option | What buyers see | Who is subscribed |
+| --- | --- | --- |
+| **Show it ticked** (default) | The box, already ticked | Every buyer who leaves it ticked |
+| **Show it unticked** | The box, empty | Only buyers who tick it |
+| **Don't show it** | No box | Nobody is subscribed at checkout |
+
+The ticked box lets you email the people who bought from you about your other courses, which EU and UK rules allow for your own customers as long as they could say no when they bought and every email has an unsubscribe link. CourseLit adds that link to every marketing email. If your customers are elsewhere or you want explicit consent, show the box unticked.
+
+Unticking the box never unsubscribes someone who opted in before. Each subscription is kept in the contact's [Consent history](/docs/marketing/contact-details#consent-history), with whether the box was shown ticked or unticked.
 
 ## The delivery notice
 

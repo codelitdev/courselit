@@ -20,13 +20,13 @@ You can see each contact's state as a badge on the [Contacts](/docs/marketing/co
 | --- | --- |
 | A visitor submits a **Newsletter signup** block on your site | They become a contact and are subscribed. With [double opt-in](/docs/marketing/marketing-settings#double-opt-in-for-newsletter-signups) on, they are subscribed only after they click the link in the confirmation email. |
 | A visitor claims a free product that asks for their email address | They become a contact and are subscribed. |
-| A learner checks out, or enrolls in a free course, with **Email me about other courses from** your school ticked | They are subscribed, whether or not the payment goes through. The box starts ticked and the learner can untick it; unticking it doesn't change an existing subscription. |
+| A learner checks out, or enrolls in a free course, with **Email me about other courses from** your school ticked | They are subscribed, whether or not the payment goes through. By default the box starts ticked; you can [show it unticked or hide it](/docs/marketing/marketing-settings#email-opt-in-at-checkout). Unticking it doesn't change an existing subscription. |
 | A learner turns on **Newsletter and marketing emails** in their account profile on your site | They are subscribed. |
 | You turn on **Mailing subscription** on the contact's page | They are subscribed. |
 
 Signing in, registering or being invited doesn't subscribe a contact by itself. These people are added as **Not subscribed** contacts until they opt in. Buyers who untick the box at checkout are added as **Not subscribed** too. Learners who sign in to check out have already proved they own their address, so the checkout box subscribes them without a confirmation email, even with double opt-in on.
 
-The checkout box starts ticked because the people who buy from you are your customers. Data protection rules in the EU and UK let you email customers about your own similar courses, as long as they could say no when they bought (by unticking the box) and every email has an unsubscribe link, which CourseLit adds to every marketing email.
+By default the checkout box starts ticked because the people who buy from you are your customers. Data protection rules in the EU and UK let you email customers about your own similar courses, as long as they could say no when they bought (by unticking the box) and every email has an unsubscribe link, which CourseLit adds to every marketing email.
 
 ## Consent records
 
