@@ -258,7 +258,11 @@ export async function runBulkOnMatching(
 }
 
 export type MemberStatusCounts = Partial<Record<string, number>>;
-export type MemberListFilter = "all" | "pending" | "active" | "rejected" | "banned";
+/**
+ * The member list's tabs. "trialing" (active members on a free trial) has no
+ * status count, so it never offers "select all matching".
+ */
+export type MemberListFilter = "all" | "pending" | "active" | "trialing" | "rejected" | "banned";
 
 /**
  * How many members matching the list's filter can be selected: waiting

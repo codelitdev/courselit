@@ -92,6 +92,10 @@ export type Membership = {
   totalPaid?: Array<{ currency: string; amountMinor: number }>;
   /** The member's community profile. */
   profile?: AdminCommunityMemberProfile;
+  /** On a free trial that hasn't converted yet. */
+  trialing?: boolean;
+  trialEndsAt?: string | null;
+  trialConvertedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 };

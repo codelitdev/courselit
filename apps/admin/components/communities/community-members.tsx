@@ -31,6 +31,12 @@ import {
   shortSubscriptionId,
 } from "@/lib/community-members";
 import {
+  matchesMemberFilter,
+  memberFilterParams,
+  trialBadgeText,
+  trialConvertedText,
+} from "@/lib/trial-visibility";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -71,7 +77,7 @@ import { mutedLabel, restrictionLabel } from "@/lib/community-moderation";
 import { MemberModerationMenu } from "./community-member-moderation";
 import { MemberProfileSummary } from "./community-member-profile";
 
-type MemberFilter = "all" | "pending" | "active" | "rejected" | "banned";
+type MemberFilter = "all" | "pending" | "active" | "trialing" | "rejected" | "banned";
 
 const shortDate = (iso: string) =>
   new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(iso));
@@ -120,6 +126,9 @@ function MemberStatus({ member }: { member: Membership }) {
         <MembershipStatusBadge status={member.status} />
       )}
       {muted ? <StatusBadge tone="warning">{muted}</StatusBadge> : null}
+      {trialBadgeText(member) ? (
+        <StatusBadge tone="warning">{trialBadgeText(member)}</StatusBadge>
+      ) : null}
     </div>
   );
 }
@@ -237,7 +246,7 @@ export function CommunityMembers({
       }>(
         communityPagePath(membersPath, cursor, {
           limit: String(COMMUNITY_TABLE_PAGE_SIZE),
-          status: filter === "all" ? undefined : filter,
+          ...memberFilterParams(filter),
           search: search || undefined,
         }),
       );
@@ -353,7 +362,7 @@ export function CommunityMembers({
           (cursor) =>
             send({
               match: {
-                status: filter === "all" ? undefined : filter,
+                status: memberFilterParams(filter).status,
                 search: search || undefined,
               },
               cursor: cursor ?? undefined,
@@ -435,7 +444,7 @@ export function CommunityMembers({
       setMembers((items) =>
         items
           .map((item) => (item.id === updated.id ? updated : item))
-          .filter((item) => filter === "all" || item.status === filter),
+          .filter((item) => matchesMemberFilter(item, filter)),
       );
       if (update.status) onPendingChanged();
       setNotice(notice);
@@ -505,6 +514,7 @@ export function CommunityMembers({
             { value: "all", label: "All" },
             { value: "pending", label: "Waiting", count: pendingCount },
             { value: "active", label: "Active" },
+            { value: "trialing", label: "On trial" },
             { value: "rejected", label: "Rejected" },
             { value: "banned", label: "Banned" },
           ]}
@@ -661,7 +671,9 @@ export function CommunityMembers({
                 ? "No rejected members."
                 : filter === "banned"
                   ? "Nobody is banned or suspended."
-                  : "No members yet. Share your sales page to invite learners."}
+                  : filter === "trialing"
+                    ? "Nobody is on a free trial."
+                    : "No members yet. Share your sales page to invite learners."}
         </div>
       ) : (
         <Table>
@@ -784,6 +796,9 @@ export function CommunityMembers({
                         method={member.subscriptionMethod ?? null}
                         onCopied={() => setNotice("Subscription ID copied.")}
                       />
+                    ) : null}
+                    {trialConvertedText(member) ? (
+                      <p className="mt-1 text-xs">{trialConvertedText(member)}</p>
                     ) : null}
                   </TableCell>
                   <TableCell>
@@ -909,7 +924,7 @@ export function CommunityMembers({
                                 .map((item) =>
                                   item.id === updated.id ? { ...item, ...updated } : item,
                                 )
-                                .filter((item) => filter === "all" || item.status === filter),
+                                .filter((item) => matchesMemberFilter(item, filter)),
                             )
                           }
                         />

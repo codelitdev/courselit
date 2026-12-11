@@ -129,6 +129,17 @@ describe("trialBody", () => {
         hadTrial: true,
       }),
     ).toEqual({ body: {} });
+    // Turning it off and on again before saving sends it, with a card.
+    expect(
+      trialBody({
+        kind: "subscription",
+        capability: razorpay,
+        form: initial,
+        initial,
+        touched: true,
+        hadTrial: true,
+      }),
+    ).toEqual({ body: { trialDays: 7, trialRequiresPaymentMethod: true } });
     // Changing it sends it, with the card the provider needs.
     expect(
       trialBody({
