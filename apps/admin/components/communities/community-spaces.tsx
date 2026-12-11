@@ -46,6 +46,8 @@ type Space = {
   logo: string;
   follow: boolean;
   whoCanPost: "members" | "admin";
+  /** Members whose plan doesn't open the space still see it, locked. */
+  showWhenLocked: boolean;
   position: number;
   unlocks: SpaceUnlock[];
 };
@@ -164,6 +166,7 @@ export function CommunitySpaces() {
   const [logo, setLogo] = useState("MessagesSquare");
   const [follow, setFollow] = useState(false);
   const [whoCanPost, setWhoCanPost] = useState<"members" | "admin">("members");
+  const [showWhenLocked, setShowWhenLocked] = useState(true);
   const [accessMode, setAccessMode] = useState<AccessMode>("all_members");
   const [selectedCommunityPlanIds, setSelectedCommunityPlanIds] = useState<string[]>(
     [],
@@ -343,6 +346,7 @@ export function CommunitySpaces() {
     setLogo("MessagesSquare");
     setFollow(false);
     setWhoCanPost("members");
+    setShowWhenLocked(true);
     setAccessMode("all_members");
     setSelectedCommunityPlanIds([]);
     setSelectedProductUnlocks({});
@@ -357,6 +361,7 @@ export function CommunitySpaces() {
     setLogo(space.logo);
     setFollow(space.follow);
     setWhoCanPost(space.whoCanPost);
+    setShowWhenLocked(space.showWhenLocked ?? true);
     const communityUnlock = space.unlocks.find(
       (unlock) => unlock.entityType === "community",
     );
@@ -505,6 +510,7 @@ export function CommunitySpaces() {
         logo,
         follow,
         whoCanPost,
+        showWhenLocked,
         unlocks: unlocks(),
       };
       if (editing) {
@@ -562,7 +568,12 @@ export function CommunitySpaces() {
         ? `${productName} members`
         : `${productName}: ${unlock.planIds.length} plan${unlock.planIds.length === 1 ? "" : "s"}`;
     });
-    return labels.length > 0 ? ` · ${labels.join(" or ")}` : " · Staff only";
+    if (labels.length === 0) return " · Staff only";
+    const planLocked = space.unlocks.some(
+      (unlock) => unlock.entityType === "community" && unlock.planIds.length > 0,
+    );
+    const hidden = planLocked && space.showWhenLocked === false ? " · Hidden from other plans" : "";
+    return ` · ${labels.join(" or ")}${hidden}`;
   }
 
   return (
@@ -703,10 +714,22 @@ export function CommunitySpaces() {
             </div>
 
             <div className="space-y-4 border-t pt-6">
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="space-follow">Auto-follow on join</Label>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <Label htmlFor="space-follow">Auto-follow on join</Label>
+                  <p
+                    id="space-follow-help"
+                    className="mt-1 text-xs text-muted-foreground"
+                  >
+                    New members follow this space automatically when they join,
+                    or when their plan opens it, and are notified of its new
+                    posts. Existing members aren&apos;t changed, and anyone who
+                    stops following it stays unfollowed.
+                  </p>
+                </div>
                 <Switch
                   id="space-follow"
+                  aria-describedby="space-follow-help"
                   checked={follow}
                   onCheckedChange={setFollow}
                 />
@@ -962,6 +985,25 @@ export function CommunitySpaces() {
                       A learner gets access when any selected community plan or
                       product rule matches an active membership.
                     </p>
+
+                    <div className="flex items-start justify-between gap-3 border-t pt-4">
+                      <div>
+                        <Label htmlFor="space-show-when-locked">
+                          Show to members on other plans
+                        </Label>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Community members whose plan doesn&apos;t include this
+                          space see its name and description, locked, with an
+                          option to upgrade to a selected plan. They never see
+                          its posts.
+                        </p>
+                      </div>
+                      <Switch
+                        id="space-show-when-locked"
+                        checked={showWhenLocked}
+                        onCheckedChange={setShowWhenLocked}
+                      />
+                    </div>
                   </div>
                 ) : null}
               </div>

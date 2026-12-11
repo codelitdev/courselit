@@ -1,0 +1,279 @@
+/* The theme-picker font faces from @frontlit/page-builder's styles.css.
+ * We generate the package's utilities in our own Tailwind build (see
+ * globals.css) instead of loading its precompiled stylesheet, so these faces
+ * are the only part of it we need. Copied from @frontlit/page-builder 0.5.0;
+ * drop this file once the package ships them as its own fonts.css. A face
+ * downloads only when a school theme uses it. */
+@font-face {
+  font-family: Inter;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/inter/inter-latin-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Open Sans";
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/open-sans/open-sans-latin-variable.woff2") format("woff2");
+  font-weight: 300 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/source-sans-3/source-sans-3-latin-variable.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Sans";
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/noto-sans/noto-sans-latin-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Roboto;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/roboto/roboto-latin-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Mulish;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/mulish/mulish-latin-variable.woff2") format("woff2");
+  font-weight: 200 1000;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Nunito;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/nunito/nunito-latin-variable.woff2") format("woff2");
+  font-weight: 200 1000;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Work Sans";
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/work-sans/work-sans-latin-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Merriweather;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/merriweather/merriweather-latin-variable.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Alegreya;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/alegreya/alegreya-latin-variable.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Playfair Display";
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/playfair-display/playfair-display-latin-variable.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Roboto Slab";
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/roboto-slab/roboto-slab-latin-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/source-serif-4/source-serif-4-latin-variable.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Montserrat;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/montserrat/montserrat-latin-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Poppins;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/poppins/poppins-latin-100-normal.woff2") format("woff2");
+  font-weight: 100;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Poppins;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/poppins/poppins-latin-200-normal.woff2") format("woff2");
+  font-weight: 200;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Poppins;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/poppins/poppins-latin-300-normal.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Poppins;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/poppins/poppins-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Poppins;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/poppins/poppins-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Poppins;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/poppins/poppins-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Poppins;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/poppins/poppins-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Poppins;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/poppins/poppins-latin-800-normal.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Poppins;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/poppins/poppins-latin-900-normal.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Raleway;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/raleway/raleway-latin-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Rubik;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/rubik/rubik-latin-variable.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Oswald;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/oswald/oswald-latin-variable.woff2") format("woff2");
+  font-weight: 200 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bebas Neue";
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/bebas-neue/bebas-neue-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Lato;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/lato/lato-latin-100-normal.woff2") format("woff2");
+  font-weight: 100;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Lato;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/lato/lato-latin-300-normal.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Lato;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/lato/lato-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Lato;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/lato/lato-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Lato;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/lato/lato-latin-900-normal.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "PT Sans";
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/pt-sans/pt-sans-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "PT Sans";
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/pt-sans/pt-sans-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Quicksand;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/quicksand/quicksand-latin-variable.woff2") format("woff2");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Archivo;
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/archivo/archivo-latin-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/jetbrains-mono/jetbrains-mono-latin-variable.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/hanken-grotesk/hanken-grotesk-latin-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Spline Sans Mono";
+  src: url("../node_modules/@frontlit/page-builder/dist/fonts/spline-sans-mono/spline-sans-mono-latin-variable.woff2") format("woff2");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}

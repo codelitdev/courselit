@@ -102,6 +102,57 @@ describe("system mail delivery", () => {
     expect(body.fromName).toBe("Yoga with Nalini");
   });
 
+  it("passes custom headers, such as List-Unsubscribe, to SendLit and to SMTP", async () => {
+    const headers = {
+      "List-Unsubscribe": "<https://school.example/unsubscribe/u1.x.all.y>",
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    };
+    let body: Record<string, unknown> | null = null;
+    await sendSystemMail(
+      { ...message, headers },
+      {
+        env: {
+          NODE_ENV: "production",
+          SENDLIT_SERVER: "https://sendlit.example.test",
+          SENDLIT_PLATFORM_TEAM_API_KEY: "sl_platform_key",
+        },
+        fetcher: async (_input, init) => {
+          body = JSON.parse((init as RequestInit).body as string);
+          return new Response(JSON.stringify({ txeId: "txe_1", status: "queued" }), {
+            status: 202,
+            headers: { "content-type": "application/json" },
+          });
+        },
+      },
+    );
+    expect((body as unknown as { headers: unknown }).headers).toEqual(headers);
+
+    let sent: Record<string, unknown> | null = null;
+    await sendSystemMail(
+      { ...message, headers },
+      {
+        env: { NODE_ENV: "production", EMAIL_HOST: "smtp.example.test" },
+        transportFactory: () => ({
+          sendMail: async (input) => {
+            sent = input;
+          },
+        }),
+      },
+    );
+    expect((sent as unknown as { headers: unknown }).headers).toEqual(headers);
+
+    // No headers: none are sent.
+    await sendSystemMail(message, {
+      env: { NODE_ENV: "production", EMAIL_HOST: "smtp.example.test" },
+      transportFactory: () => ({
+        sendMail: async (input) => {
+          sent = input;
+        },
+      }),
+    });
+    expect(sent).not.toHaveProperty("headers");
+  });
+
   it("keeps the SMTP address and swaps in the From name", () => {
     expect(smtpFrom("CourseLit <noreply@example.test>", "Yoga with Nalini")).toEqual({
       name: "Yoga with Nalini",

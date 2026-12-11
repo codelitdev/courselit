@@ -24,6 +24,24 @@
     "too_large": "Ce fichier est trop volumineux.",
     "upload_not_allowed": "Ce fichier ne peut pas être importé.",
     "order_bump_already_owned": "Vous possédez déjà l'option. Nous l'avons retirée de votre commande.",
-    "order_bump_unavailable": "L'option n'est plus proposée. Nous l'avons retirée de votre commande."
+    "order_bump_unavailable": "L'option n'est plus proposée. Nous l'avons retirée de votre commande.",
+    "report_exists": "Vous l’avez déjà signalé. Le signalement attend d’être examiné.",
+    "content_too_long": "C’est trop long. Raccourcissez-le et réessayez.",
+    "body_too_large": "C’est trop long. Raccourcissez-le et réessayez.",
+    "member_banned": "Tu ne peux pas rejoindre cette communauté : tu en as été banni ou suspendu.",
+    "community_member_muted": "Tu es rendu muet dans cette communauté : tu ne peux pas publier, commenter ni réagir.",
+    "community_post_comments_locked": "Les commentaires sont désactivés pour cette publication.",
+    "cannot_moderate_owner": "Le propriétaire de l'école ne peut pas être modéré.",
+    "cannot_moderate_team_member": "Les membres de l'équipe de l'école ne peuvent pas être modérés ici.",
+    "cannot_moderate_moderator": "Les autres modérateurs ne peuvent pas être modérés ici.",
+    "cannot_moderate_self": "Tu ne peux pas te modérer toi-même.",
+    "member_not_banned": "Ce membre n'est ni banni ni suspendu.",
+    "member_not_muted": "Ce membre n'est pas rendu muet.",
+    "plan_change_unavailable": "Votre formule actuelle ne peut pas être changée en ligne, car elle est facturée par un prestataire de paiement que l'école n'utilise plus. Contactez l'école pour changer de formule.",
+    "poll_closed": "Le vote de ce sondage est terminé.",
+    "poll_has_votes": "Des membres ont déjà voté, les options ne peuvent donc plus changer. Vous pouvez toujours terminer le vote.",
+    "poll_ends_in_past": "Choisissez une fin dans le futur.",
+    "single_choice_poll": "Choisissez une seule option dans ce sondage.",
+    "invalid_poll_option": "Cette option ne fait plus partie du sondage. Actualisez la page et réessayez."
   }
 }

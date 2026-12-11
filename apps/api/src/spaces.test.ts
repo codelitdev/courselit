@@ -2,6 +2,7 @@ import { DEFAULT_SPACE_ICON, SPACE_ICONS } from "@courselit/api-contract/space-i
 import { describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { runQueuedNotificationFanouts } from "./notification-fanout-jobs.js";
 import { dispatch } from "./test-learner-auth.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
@@ -436,6 +437,33 @@ describe.serial("school spaces and included products", () => {
       headers: productOnlyHeaders,
     });
     expect(productOnlyComments.status).toBe(200);
+    // Learners never see an author's email; the school's team does (#1038).
+    for (const item of feedBody.items as unknown as Array<{
+      author: { email: string | null } | null;
+    }>) {
+      expect(item.author).not.toBeNull();
+      expect(item.author!.email).toBeNull();
+    }
+    expect(
+      (postDetail.body as { author: { email: string | null } | null }).author?.email,
+    ).toBeNull();
+    type CommentList = { items: Array<{ author: { email: string | null } | null }> };
+    const adminComments = await dispatch(runtime, {
+      method: "GET",
+      path: `/v1/community-posts/${postedId}/comments`,
+      headers: adminHeaders,
+    });
+    expect(adminComments.status).toBe(200);
+    expect((adminComments.body as CommentList).items[0]?.author?.email).toBe(
+      "space-learner@example.com",
+    );
+    const learnerComments = await dispatch(runtime, {
+      method: "GET",
+      path: `/v1/learner/community-posts/${postedId}/comments`,
+      headers: learnerHeaders,
+    });
+    expect(learnerComments.status).toBe(200);
+    expect((learnerComments.body as CommentList).items[0]?.author?.email).toBeNull();
     const productOnlyComment = await dispatch(runtime, {
       method: "POST",
       path: `/v1/learner/community-posts/${productOnlyPostId}/comments`,
@@ -734,6 +762,7 @@ describe.serial("school spaces and included products", () => {
     });
     expect(lastCommunitySpace.status).toBe(400);
     expect(lastCommunitySpace.body).toMatchObject({ details: { reason: "last_space" } });
+    await runtime.close();
   });
 
   it("opens course discussions to product managers and community spaces to moderators on the team", async () => {
@@ -886,6 +915,15 @@ describe.serial("school spaces and included products", () => {
       body: { contentType: "post", contentId: welcomeId, reason: "Off topic" },
     });
     expect(reported.status).toBe(201);
+    // Reporting it again is a conflict, not a server error (#1041).
+    const reportedAgain = await dispatch(runtime, {
+      method: "POST",
+      path: `/v1/learner/spaces/${courseRow!.publicId}/reports`,
+      headers: buyerHeaders,
+      body: { contentType: "post", contentId: welcomeId, reason: "Still off topic" },
+    });
+    expect(reportedAgain.status).toBe(409);
+    expect(reportedAgain.body).toMatchObject({ details: { reason: "report_exists" } });
 
     // The report is handled from the course, not from the community.
     const courseReports = await dispatch(runtime, {
@@ -1040,6 +1078,7 @@ describe.serial("school spaces and included products", () => {
     await grant(["communities:moderate"]);
     expect(await spaceIds()).toEqual([general!.publicId]);
     expect(posted.status).toBe(201);
+    await runtime.close();
   });
 
   it("keeps a space's icon to the shared icon list", async () => {
@@ -1128,6 +1167,288 @@ describe.serial("school spaces and included products", () => {
         (space) => space.name,
       );
       expect(names.filter((name) => name.toLowerCase() === "general")).toHaveLength(1);
+
+      // A double submit creates one space, not "Ideas" and "ideas-2" (#1040).
+      const submits = await Promise.all(
+        [0, 1, 2].map(() => call("POST", "/v1/spaces", { name: "Ideas" })),
+      );
+      expect(submits.map((response) => response.status).sort()).toEqual([201, 409, 409]);
+      const afterDoubleSubmit = await call("GET", "/v1/spaces");
+      expect(
+        (afterDoubleSubmit.body as { items: Array<{ name: string }> }).items.filter(
+          (space) => space.name === "Ideas",
+        ),
+      ).toHaveLength(1);
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("lets the team post into a space, admin-only ones too, with the right permission (#994)", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-03T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({
+      clock,
+      paymentProvider: new MemoryPaymentProvider(),
+    });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const ownerHeaders = {
+        cookie: world.owner.sessionCookie,
+        "x-school-id": world.schoolA.publicId,
+      };
+      const memberHeaders = {
+        cookie: world.member.sessionCookie,
+        "x-school-id": world.schoolA.publicId,
+      };
+      const [memberAccount] = await runtime.db
+        .select({ id: schema.schoolAccounts.id })
+        .from(schema.schoolAccounts)
+        .where(
+          and(
+            eq(schema.schoolAccounts.schoolId, world.schoolA.id),
+            eq(schema.schoolAccounts.userId, world.member.id),
+          ),
+        );
+      const setMemberPermissions = (permissions: string[]) =>
+        runtime.db
+          .update(schema.memberships)
+          .set({ permissions })
+          .where(eq(schema.memberships.schoolAccountId, memberAccount!.id));
+      const post = (headers: Record<string, string>, spaceId: string, title: string) =>
+        dispatch(runtime, {
+          method: "POST",
+          path: `/v1/spaces/${spaceId}/posts`,
+          headers,
+          body: { title, content: "Read this first." },
+        });
+
+      await runtime.db
+        .update(schema.communities)
+        .set({ enabled: true })
+        .where(eq(schema.communities.schoolId, world.schoolA.id));
+      const announcements = await dispatch(runtime, {
+        method: "POST",
+        path: "/v1/spaces",
+        headers: ownerHeaders,
+        body: {
+          name: "Announcements",
+          whoCanPost: "admin",
+          unlocks: [{ entityType: "community", planIds: [] }],
+        },
+      });
+      expect(announcements.status).toBe(201);
+      const announcementsId = (announcements.body as { id: string }).id;
+
+      // A community member can read the space and follows it, but can't post.
+      const signedUp = await dispatch(runtime, {
+        method: "POST",
+        path: "/v1/learner/auth/sign-up",
+        headers: { "x-school-id": world.schoolA.publicId },
+        body: {
+          schoolId: world.schoolA.publicId,
+          email: "announcement-reader@example.com",
+          password: "learner-password-1",
+          name: "Reader",
+        },
+      });
+      expect(signedUp.status).toBe(201);
+      const learnerHeaders = {
+        cookie: learnerCookie(signedUp),
+        "x-school-id": world.schoolA.publicId,
+      };
+      const [learner] = await runtime.db
+        .select({ id: schema.schoolAccounts.id })
+        .from(schema.schoolAccounts)
+        .where(eq(schema.schoolAccounts.email, "announcement-reader@example.com"));
+      const [community] = await runtime.db
+        .select({ publicId: schema.communities.publicId })
+        .from(schema.communities)
+        .where(eq(schema.communities.schoolId, world.schoolA.id));
+      await runtime.db.insert(schema.learnerMemberships).values({
+        id: "77777777-7777-4777-8777-777777777771",
+        publicId: "lrm_announcement_reader",
+        schoolId: world.schoolA.id,
+        schoolAccountId: learner!.id,
+        entityType: "community",
+        entityId: community!.publicId,
+        paymentPlanId: null,
+        status: "active",
+        role: "post",
+        isIncludedInPlan: false,
+        parentMembershipId: null,
+        joiningReason: "",
+        createdAt: clock.now(),
+        updatedAt: clock.now(),
+      });
+      const followed = await dispatch(runtime, {
+        method: "PUT",
+        path: `/v1/learner/spaces/${announcementsId}/follow`,
+        headers: learnerHeaders,
+      });
+      expect(followed.status).toBe(200);
+      const learnerPost = await dispatch(runtime, {
+        method: "POST",
+        path: `/v1/learner/spaces/${announcementsId}/posts`,
+        headers: learnerHeaders,
+        body: { title: "Me too", content: "Hello" },
+      });
+      expect(learnerPost.status).toBe(403);
+
+      // The owner announces in the admin-only space.
+      const announced = await post(ownerHeaders, announcementsId, "Welcome");
+      expect(announced.status).toBe(201);
+      expect(announced.body).toMatchObject({
+        title: "Welcome",
+        content: "Read this first.",
+        spaceId: announcementsId,
+        authorKind: "admin",
+        pinned: false,
+      });
+      const announcedId = (announced.body as { id: string }).id;
+      const feed = await dispatch(runtime, {
+        method: "GET",
+        path: `/v1/learner/feed?spaceId=${announcementsId}`,
+        headers: learnerHeaders,
+      });
+      expect(feed.status).toBe(200);
+      expect((feed.body as { items: Array<{ id: string }> }).items.map((item) => item.id)).toEqual([
+        announcedId,
+      ]);
+      // Followers hear about it from the worker's queue.
+      await runQueuedNotificationFanouts(runtime.db, runtime.clock);
+      const notified = await runtime.db
+        .select({ type: schema.notifications.type, href: schema.notifications.href })
+        .from(schema.notifications)
+        .where(eq(schema.notifications.schoolAccountId, learner!.id));
+      expect(notified).toEqual([
+        {
+          type: "community_post_created",
+          href: `/dashboard/s/${announcementsId}/${announcedId}`,
+        },
+      ]);
+
+      // Writing communities isn't enough; moderating them is.
+      await setMemberPermissions(["communities:read", "communities:write"]);
+      const refused = await post(memberHeaders, announcementsId, "Not allowed");
+      expect(refused.status).toBe(403);
+      await setMemberPermissions(["communities:read", "communities:moderate"]);
+      const moderatorPost = await post(memberHeaders, announcementsId, "From a moderator");
+      expect(moderatorPost.status).toBe(201);
+
+      // A course's discussion space follows products:write instead.
+      const course = await dispatch(runtime, {
+        method: "POST",
+        path: "/v1/products",
+        headers: ownerHeaders,
+        body: { kind: "course", title: "Pottery" },
+      });
+      expect(course.status).toBe(201);
+      const courseId = (course.body as { id: string }).id;
+      const discussions = await dispatch(runtime, {
+        method: "PATCH",
+        path: `/v1/products/${courseId}`,
+        headers: ownerHeaders,
+        body: { discussions: true },
+      });
+      expect(discussions.status).toBe(200);
+      const courseRead = await dispatch(runtime, {
+        method: "GET",
+        path: `/v1/products/${courseId}`,
+        headers: ownerHeaders,
+      });
+      const courseSpaceId = (courseRead.body as { discussionSpaceId: string })
+        .discussionSpaceId;
+      expect(courseSpaceId).toBeTruthy();
+      const notCourseManager = await post(memberHeaders, courseSpaceId, "Course news");
+      expect(notCourseManager.status).toBe(403);
+      await setMemberPermissions(["products:write"]);
+      const courseManagerPost = await post(memberHeaders, courseSpaceId, "Course news");
+      expect(courseManagerPost.status).toBe(201);
+      expect(courseManagerPost.body).toMatchObject({ spaceId: courseSpaceId });
+      const notModerator = await post(memberHeaders, announcementsId, "Not allowed");
+      expect(notModerator.status).toBe(403);
+
+      const missing = await post(ownerHeaders, "spc_missing", "Nowhere");
+      expect(missing.status).toBe(404);
+      const untitled = await dispatch(runtime, {
+        method: "POST",
+        path: `/v1/spaces/${announcementsId}/posts`,
+        headers: ownerHeaders,
+        body: { content: "No title" },
+      });
+      expect(untitled.status).toBe(400);
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("models discussions with spaces only, without legacy categories (#1053)", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-04T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({
+      clock,
+      paymentProvider: new MemoryPaymentProvider(),
+    });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const headers = {
+        cookie: world.owner.sessionCookie,
+        "x-school-id": world.schoolA.publicId,
+      };
+      const call = (method: string, path: string, body?: unknown) =>
+        dispatch(runtime, { method, path, headers, body });
+
+      const community = await call("GET", "/v1/community");
+      expect(community.status).toBe(200);
+      expect(community.body).not.toHaveProperty("categories");
+      const communityId = (community.body as { id: string }).id;
+      // The category and community-post operations are gone, so no route answers.
+      const removed = [
+        ["POST", `/v1/communities/${communityId}/categories`, { category: "Q&A" }],
+        ["DELETE", `/v1/communities/${communityId}/categories/General`, {}],
+        [
+          "POST",
+          `/v1/communities/${communityId}/posts`,
+          { title: "Hello", content: "World", category: "General" },
+        ],
+      ] as const;
+      for (const [method, path, body] of removed) {
+        const response = await call(method, path, body);
+        expect(response.status).toBeGreaterThanOrEqual(400);
+      }
+
+      const spaces = (await call("GET", "/v1/spaces")).body as {
+        items: Array<{ id: string; name: string }>;
+      };
+      const generalId = spaces.items.find((space) => space.name === "General")!.id;
+      const ideas = await call("POST", "/v1/spaces", { name: "Ideas" });
+      expect(ideas.status).toBe(201);
+      const ideasId = (ideas.body as { id: string }).id;
+      const inGeneral = await call("POST", `/v1/spaces/${generalId}/posts`, {
+        title: "In General",
+        content: "Hello",
+      });
+      expect(inGeneral.status).toBe(201);
+      expect(inGeneral.body).not.toHaveProperty("category");
+      const inIdeas = await call("POST", `/v1/spaces/${ideasId}/posts`, {
+        title: "In Ideas",
+        content: "Hello",
+      });
+      expect(inIdeas.status).toBe(201);
+
+      const listed = await call("GET", `/v1/communities/${communityId}/posts?spaceId=${ideasId}`);
+      expect(listed.status).toBe(200);
+      expect(
+        (listed.body as { items: Array<{ title: string; spaceId: string }> }).items.map(
+          (post) => [post.title, post.spaceId],
+        ),
+      ).toEqual([["In Ideas", ideasId]]);
+      const all = await call("GET", `/v1/communities/${communityId}/posts`);
+      expect((all.body as { items: unknown[] }).items).toHaveLength(2);
+      const unknownSpace = await call(
+        "GET",
+        `/v1/communities/${communityId}/posts?spaceId=spc_missing`,
+      );
+      expect(unknownSpace.status).toBe(404);
     } finally {
       await runtime.close();
     }

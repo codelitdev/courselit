@@ -27,7 +27,16 @@ import type { MediaLitAsset, MediaLitClient, MediaLitDerivatives } from "./media
 import { type ProductDto, productFeaturedImageFor } from "./products.js";
 import { productSubscriptionsForMemberships } from "./product-subscriptions.js";
 import { loadSchoolByPublicId } from "./schools.js";
-import { type MediaRef, type ProductSubscription } from "@courselit/api-contract";
+import {
+  isProfileLinkUrl,
+  type MediaRef,
+  PROFILE_HEADLINE_MAX,
+  PROFILE_LINKS_MAX,
+  PROFILE_LOCATION_MAX,
+  type ProductSubscription,
+  type ProfileLink,
+} from "@courselit/api-contract";
+import { safeProfileLinks } from "./community-directory.js";
 import {
   hasLessonQuiz,
   lastLiveSessionStart,
@@ -76,6 +85,9 @@ export type LearnerDto = {
   avatarMediaId: string | null;
   image: string | null;
   bio: string;
+  headline: string;
+  location: string;
+  links: ProfileLink[];
   emailUpdatesEnabled: boolean;
   deletionRequestedAt: string | null;
 };
@@ -86,7 +98,7 @@ export type LearnerMembershipDto = {
   entityType: "product" | "community";
   entityId: string;
   paymentPlanId: string | null;
-  status: "active" | "payment_failed" | "expired" | "pending" | "rejected" | "paused";
+  status: "active" | "payment_failed" | "expired" | "pending" | "rejected" | "paused" | "banned";
   role: "comment" | "post" | "moderate" | null;
   subscriptionId: string | null;
   subscriptionMethod: string | null;
@@ -580,6 +592,9 @@ export function toLearnerDto(
     avatarMediaId: profile?.avatarMediaId ?? avatarObj?.mediaId ?? null,
     image: profile?.image ?? avatarObj?.url ?? avatarString ?? null,
     bio: account.bio || profile?.bio || "",
+    headline: account.headline ?? "",
+    location: account.location ?? "",
+    links: safeProfileLinks(account.profileLinks),
     emailUpdatesEnabled: profile?.emailUpdatesEnabled ?? false,
     deletionRequestedAt: account.deletionRequestedAt
       ? serializeDate(account.deletionRequestedAt)
@@ -1876,6 +1891,9 @@ export async function updateLearnerProfile(
     image?: string | null;
     avatarMediaId?: string | null;
     bio?: string;
+    headline?: string;
+    location?: string;
+    links?: ProfileLink[];
     emailUpdatesEnabled?: boolean;
     /** How the learner changed `emailUpdatesEnabled`, for the consent history. */
     emailUpdatesConsent?: MarketingConsent;
@@ -1889,6 +1907,17 @@ export async function updateLearnerProfile(
     return { ok: false, error: createPlatformError("validation_failed") };
   }
   if ((input.bio ?? "").length > 2_000) {
+    return { ok: false, error: createPlatformError("validation_failed") };
+  }
+  if (
+    (input.headline ?? "").trim().length > PROFILE_HEADLINE_MAX ||
+    (input.location ?? "").trim().length > PROFILE_LOCATION_MAX ||
+    (input.links !== undefined &&
+      (input.links.length > PROFILE_LINKS_MAX ||
+        input.links.some(
+          (link) => !link.label.trim() || !isProfileLinkUrl(link.url.trim()),
+        )))
+  ) {
     return { ok: false, error: createPlatformError("validation_failed") };
   }
 
@@ -1919,6 +1948,14 @@ export async function updateLearnerProfile(
     };
     if (name !== session.schoolAccount.displayName) updates.displayName = name;
     if (input.bio !== undefined) updates.bio = input.bio.trim();
+    if (input.headline !== undefined) updates.headline = input.headline.trim();
+    if (input.location !== undefined) updates.location = input.location.trim();
+    if (input.links !== undefined) {
+      updates.profileLinks = input.links.map((link) => ({
+        label: link.label.trim(),
+        url: link.url.trim(),
+      }));
+    }
     if (input.image !== undefined || input.avatarMediaId !== undefined) {
       const existingAvatar = session.schoolAccount.avatar;
       const mediaId =

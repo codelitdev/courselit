@@ -1,6 +1,6 @@
 ---
 title: Community plans
-description: Create free, one-time, subscription and installment plans for your community, choose which plan is shown first and archive old plans.
+description: Create free, one-time, subscription and installment plans for your community, choose which plan is shown first and which is recommended, and archive old plans.
 nav_order: 40
 ---
 
@@ -33,6 +33,7 @@ Paid plans are only available once a payment provider is connected. Until then, 
    | Subscription Type and Monthly Amount or Yearly Amount | For **Subscription**. Choose **Monthly** or **Yearly**, then the amount. |
    | Monthly Payments | For **EMI / installments**. Enter the number of payments (2 to 60) and the amount of each. The dialog shows the **Total**. |
    | Included Products | **All products**, every published product including ones you publish later, or **Selected products**, the courses and downloads you choose. See [Grant access to additional products](/docs/communities/included-products). |
+   | Recommended | Optional. Badges the plan **Recommended** on the join page. See [Recommend a plan](#recommend-a-plan). |
 
 3. Click **Save**.
 
@@ -41,6 +42,25 @@ The first plan you add is starred automatically. Prices must fit the currency, f
 ## Choose which plan is shown first
 
 Click the star on a plan to show it first on the sales page. A **Shown first** badge appears when you have more than one active plan. Only one plan is starred at a time.
+
+Starring a plan only changes the order. It doesn't badge the plan as recommended.
+
+## Recommend a plan
+
+Turn on **Recommended** in a plan's dialog to badge it **Recommended** on the join page. No plan is recommended until you choose one, and only one plan can be recommended at a time: recommending a plan takes the badge off the others. A **Recommended** badge also shows on the plan in the **Plans** card.
+
+## What learners see on the join page
+
+Each plan on the join page lists what it unlocks besides the community:
+
+- The courses and downloads it includes, or "Every course and download" for a plan that includes all products. Only published products are named.
+- The community spaces it opens: spaces unlocked for that plan, and spaces unlocked for everyone in the community. See [Spaces](/docs/communities/spaces).
+
+A yearly subscription plan shows how much it saves over the monthly plan that unlocks the same products and spaces, for example "Save $20 a year (17%)". The saving shows only when exactly one monthly plan matches it.
+
+## Members changing plans
+
+Members can move to another of your paid plans themselves, including from a subscription or installment plan. Their old billing is cancelled once the new plan is paid, without proration. See [Upgrading to another plan](/docs/communities/member-experience#upgrading-to-another-plan).
 
 ## Edit a plan
 

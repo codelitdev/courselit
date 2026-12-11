@@ -1,4 +1,5 @@
 import { type Clock, createPublicId, uuidv7 } from "@codelitdev/platform";
+import { isUniqueViolation } from "./db/unique-violation.js";
 import { and, eq } from "drizzle-orm";
 import { ActivityType, recordActivity } from "./activities.js";
 import { setContactMarketingSubscription } from "./contacts.js";
@@ -40,15 +41,6 @@ const fail = (reason: SsoLinkFailureReason): { ok: false; reason: SsoLinkFailure
 });
 
 class RetryLink extends Error {}
-
-function isUniqueViolation(error: unknown): boolean {
-  let current: unknown = error;
-  for (let depth = 0; current && depth < 4; depth += 1) {
-    if ((current as { code?: string }).code === "23505") return true;
-    current = (current as { cause?: unknown }).cause;
-  }
-  return false;
-}
 
 async function accountIsTeamMember(
   db: AppDb,

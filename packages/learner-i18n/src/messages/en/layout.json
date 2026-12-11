@@ -11,6 +11,10 @@
   "sidebarDescription": "Displays the mobile sidebar.",
   "navHome": "Home",
   "navProducts": "Products",
+  "navMembers": "Members",
+  "navEvents": "Events",
+  "navSaved": "Saved",
+  "navMessages": "Messages",
   "spaces": "Spaces",
   "courseDiscussions": "Course discussions",
   "learner": "Learner",
@@ -84,5 +88,6 @@
     "signInCookies": "Protect sign-in against forgery.",
     "consentCookie": "Remembers your cookie choices.",
     "sidebarCookie": "Remembers whether the sidebar is open."
-  }
+  },
+  "navLeaderboard": "Leaderboard"
 }

@@ -14,12 +14,23 @@ export function LearnerDashboardLayout({ children }: { children: React.ReactNode
     !isSpacePost &&
     (pathname === "/dashboard" ||
       pathname.startsWith("/dashboard/s/") ||
-      pathname.startsWith("/dashboard/products"));
+      pathname.startsWith("/dashboard/products") ||
+      pathname === "/dashboard/members" ||
+      pathname.startsWith("/dashboard/members/") ||
+      pathname.startsWith("/dashboard/events") ||
+      pathname === "/dashboard/saved" ||
+      pathname.startsWith("/dashboard/messages") ||
+      pathname === "/dashboard/leaderboard");
   if (!isDashboardContent) return <>{children}</>;
 
   return (
     <LearnerDashboardContent
       isProducts={pathname.startsWith("/dashboard/products")}
+      isMembers={pathname.startsWith("/dashboard/members")}
+      isEvents={pathname.startsWith("/dashboard/events")}
+      isLeaderboard={pathname === "/dashboard/leaderboard"}
+      isSaved={pathname === "/dashboard/saved"}
+      isMessages={pathname.startsWith("/dashboard/messages")}
       isHome={pathname === "/dashboard"}
       nextPath={pathname}
     >
@@ -30,11 +41,25 @@ export function LearnerDashboardLayout({ children }: { children: React.ReactNode
 
 function LearnerDashboardContent({
   isProducts,
+  isMembers,
+  isLeaderboard,
+  isEvents,
+  isSaved,
+  isMessages,
   isHome,
   nextPath,
   children,
 }: {
   isProducts: boolean;
+  /** The community's member directory, or a member's profile in it. */
+  isMembers: boolean;
+  /** The community's leaderboard, streak and challenges. */
+  isLeaderboard: boolean;
+  isEvents: boolean;
+  /** The posts the learner saved to read later. */
+  isSaved: boolean;
+  /** The learner's direct messages, or one conversation. */
+  isMessages: boolean;
   /** Home is the feed, or the learner's products when they have no community. */
   isHome: boolean;
   nextPath: string;
@@ -51,7 +76,17 @@ function LearnerDashboardContent({
       headerTitle={
         isProducts
           ? t("layout.products")
-          : isHome
+          : isMembers
+            ? tLayout("navMembers")
+          : isLeaderboard
+            ? tLayout("navLeaderboard")
+          : isEvents
+            ? t("layout.events")
+          : isSaved
+            ? tLayout("navSaved")
+          : isMessages
+            ? tLayout("navMessages")
+            : isHome
             ? tLayout("navHome")
             : t("layout.feed")
       }

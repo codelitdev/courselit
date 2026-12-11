@@ -422,6 +422,118 @@ beforeAll(async () => {
     postId: theirPost.id,
     schoolAccountId: learner.accountId,
   });
+  // The owner's poll: the learner's pick is theirs to export, the other's is not.
+  await runtime.db
+    .update(schema.communityPosts)
+    .set({
+      poll: {
+        question: "Which day?",
+        options: [
+          { id: "opt_mon", label: "Monday" },
+          { id: "opt_tue", label: "Tuesday" },
+        ],
+        multipleChoice: false,
+        endsAt: null,
+        closedAt: null,
+      },
+    })
+    .where(eq(schema.communityPosts.id, theirPost.id));
+  for (const [accountId, optionId] of [
+    [learner.accountId, "opt_mon"],
+    [other.accountId, "opt_tue"],
+  ] as const) {
+    await runtime.db.insert(schema.communityPollVotes).values({
+      id: uuidv7(clock),
+      schoolId: world.schoolA.id,
+      postId: theirPost.id,
+      optionId,
+      schoolAccountId: accountId,
+      createdAt: now,
+    });
+  }
+  await runtime.db.insert(schema.communitySavedPosts).values({
+    id: uuidv7(clock),
+    schoolId: world.schoolA.id,
+    schoolAccountId: learner.accountId,
+    postId: theirPost.id,
+    savedAt: now,
+  });
+  // A direct conversation: the learner's message is theirs, the other's is not.
+  const conversationId = uuidv7(clock);
+  const [firstAccount, secondAccount] = [learner.accountId, other.accountId].sort();
+  await runtime.db.insert(schema.communityConversations).values({
+    id: conversationId,
+    publicId: createPublicId("cnv", clock),
+    schoolId: world.schoolA.id,
+    communityId: communityInternalId,
+    firstAccountId: firstAccount!,
+    secondAccountId: secondAccount!,
+    lastMessageAt: now,
+    createdAt: now,
+    updatedAt: now,
+  });
+  for (const [senderAccountId, content] of [
+    [learner.accountId, "MY-DIRECT-MESSAGE-TEXT"],
+    [other.accountId, `${OTHER_WORDS} in a direct message`],
+  ] as const) {
+    await runtime.db.insert(schema.communityDirectMessages).values({
+      id: uuidv7(clock),
+      publicId: createPublicId("dmg", clock),
+      schoolId: world.schoolA.id,
+      conversationId,
+      senderAccountId,
+      content,
+      createdAt: now,
+    });
+  }
+  await runtime.db.insert(schema.communityMemberBlocks).values({
+    id: uuidv7(clock),
+    schoolId: world.schoolA.id,
+    blockerAccountId: learner.accountId,
+    blockedAccountId: other.accountId,
+    createdAt: now,
+  });
+  // Points: an award and its take-back for the learner, one award for someone else.
+  const awardId = uuidv7(clock);
+  const point = (id: string, accountId: string, points: number, revokesId: string | null) =>
+    runtime.db.insert(schema.communityPointEvents).values({
+      id,
+      schoolId: world.schoolA.id,
+      communityId: communityInternalId,
+      schoolAccountId: accountId,
+      action: "post",
+      sourceId: theirPost.id,
+      points,
+      revokesId,
+      day: "2026-03-10",
+      createdAt: now,
+    });
+  await point(awardId, learner.accountId, 5, null);
+  await point(uuidv7(clock), learner.accountId, -5, awardId);
+  await point(uuidv7(clock), other.accountId, 2, null);
+  const challengeId = uuidv7(clock);
+  await runtime.db.insert(schema.communityChallenges).values({
+    id: challengeId,
+    publicId: "chl_export",
+    schoolId: world.schoolA.id,
+    communityId: communityInternalId,
+    title: "Post twice",
+    startsAt: now,
+    endsAt: new Date(now.getTime() + 86_400_000),
+    goal: "posts",
+    goalCount: 2,
+    createdBy: "owner",
+    createdAt: now,
+    updatedAt: now,
+  });
+  await runtime.db.insert(schema.communityChallengeParticipants).values({
+    id: uuidv7(clock),
+    schoolId: world.schoolA.id,
+    challengeId,
+    schoolAccountId: learner.accountId,
+    joinedAt: now,
+    completedAt: now,
+  });
 
   // An upload, a notification with someone else's name in it, preferences.
   await runtime.db.insert(schema.media).values({
@@ -585,6 +697,37 @@ describe.serial("exporting one learner's data", () => {
       expect.objectContaining({ reason: "Reported for a test", targetType: "comment" }),
     ]);
     expect(s.communityPostSubscriptions).toHaveLength(1);
+    expect(s.communityPollVotes).toEqual([
+      expect.objectContaining({ option: "Monday" }),
+    ]);
+    expect(s.savedPosts).toEqual([
+      expect.objectContaining({ postId: expect.any(String), savedAt: expect.any(String) }),
+    ]);
+    expect(s.directMessageConversations).toEqual([
+      expect.objectContaining({
+        conversationId: expect.any(String),
+        withMemberId: expect.any(String),
+        lastMessageAt: expect.any(String),
+      }),
+    ]);
+    // Only the messages the learner wrote, never the other person's.
+    expect(s.directMessages).toEqual([
+      expect.objectContaining({ content: "MY-DIRECT-MESSAGE-TEXT", sentAt: expect.any(String) }),
+    ]);
+    expect(s.memberBlocks).toEqual([
+      expect.objectContaining({ memberId: expect.any(String), blockedAt: expect.any(String) }),
+    ]);
+    expect(s.communityPoints).toEqual([
+      expect.objectContaining({ action: "post", points: 5, takenBack: false }),
+      expect.objectContaining({ action: "post", points: -5, takenBack: true }),
+    ]);
+    expect(s.communityChallenges).toEqual([
+      expect.objectContaining({
+        challengeId: "chl_export",
+        title: "Post twice",
+        completedAt: expect.any(String),
+      }),
+    ]);
     expect(s.uploads).toEqual([
       expect.objectContaining({
         fileName: "my-homework.pdf",

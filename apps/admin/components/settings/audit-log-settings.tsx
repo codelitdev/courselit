@@ -2,6 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/codelit/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { PLAN_FEATURE_COPY, usePlanFeatures } from "@/lib/plan-features";
 
 export type AuditLogEvent = {
@@ -110,37 +118,35 @@ export function AuditLogSettings({ schoolId }: { schoolId: string | null }) {
         <p className="text-sm text-muted-foreground">Nothing has been recorded yet.</p>
       ) : null}
       {items.length > 0 ? (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-muted-foreground">
-                <th className="py-2 pr-4 font-medium">When</th>
-                <th className="py-2 pr-4 font-medium">Who</th>
-                <th className="py-2 pr-4 font-medium">What</th>
-                <th className="py-2 font-medium">Resource</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((event) => (
-                <tr key={event.id} className="border-t align-top">
-                  <td className="py-3 pr-4 whitespace-nowrap">
-                    {new Date(event.createdAt).toLocaleString()}
-                  </td>
-                  <td className="py-3 pr-4" title={event.actor.email ?? undefined}>
-                    {auditActorLabel(event.actor)}
-                  </td>
-                  <td className="py-3 pr-4">{auditActionLabel(event.action)}</td>
-                  <td className="py-3">
-                    <span className="text-muted-foreground">{event.resourceType}</span>{" "}
-                    <code className="font-mono text-xs break-all">
-                      {event.resourceId}
-                    </code>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>When</TableHead>
+              <TableHead>Who</TableHead>
+              <TableHead>What</TableHead>
+              <TableHead>Resource</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((event) => (
+              <TableRow key={event.id}>
+                <TableCell className="whitespace-nowrap">
+                  {new Date(event.createdAt).toLocaleString()}
+                </TableCell>
+                <TableCell title={event.actor.email ?? undefined}>
+                  {auditActorLabel(event.actor)}
+                </TableCell>
+                <TableCell>{auditActionLabel(event.action)}</TableCell>
+                <TableCell>
+                  <span className="text-muted-foreground">{event.resourceType}</span>{" "}
+                  <code className="font-mono text-xs break-all">
+                    {event.resourceId}
+                  </code>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       ) : null}
       {nextCursor ? (
         <Button

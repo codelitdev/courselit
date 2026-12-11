@@ -1,4 +1,5 @@
 import { schoolLearnerTranslator } from "./learner-translator.js";
+import { pointsForNewPost } from "./community-gamification.js";
 import {
   type Clock,
   createPlatformError,
@@ -9,20 +10,45 @@ import {
   uuidv7,
 } from "@codelitdev/platform";
 import {
+  type CommunityFeedSort,
+  type CommunityFeedTopPeriod,
+  type CommunityPollInput,
+  communityFeedTopSince,
+  DEFAULT_COMMUNITY_FEED_SORT,
+  DEFAULT_COMMUNITY_FEED_TOP_PERIOD,
   DEFAULT_SPACE_ICON,
   isSpaceIconName,
   type MediaRef,
 } from "@courselit/api-contract";
-import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import {
+  decodeFeedCursor,
+  encodeFeedCursor,
+  feedAfterCursor,
+  feedLastSeenAt,
+  feedTimeColumn,
+  feedTopScore,
+  isNewFeedPost,
+  newCommentCounts,
+  recordFeedVisit,
+} from "./community-feed.js";
 import {
   communityGifUrls,
+  type CommunitySearchMatchDto,
+  communitySearchAuthor,
+  communitySearchMatches,
   type CommunityLearnerViewer,
+  type CommunityPostDto,
   communityVideoUrls,
   createReport,
+  getWrittenPost,
   type LearnerSpaceFeedPostDto,
   listReports,
   mapLearnerSpaceFeedPosts,
 } from "./communities.js";
+import { notifyCommunityMentions } from "./community-mentions.js";
+import { newCommunityPoll } from "./community-polls.js";
+import { communityRestrictionForAccount } from "./community-moderation.js";
 import * as schema from "./db/schema/index.js";
 import { upsertLearnerMembership } from "./learner-memberships.js";
 import {
@@ -30,19 +56,33 @@ import {
   reconcileMediaReferencesInTransaction,
 } from "./media.js";
 import {
-  createLearnerNotification,
+  createLearnerNotifications,
   createSchoolAdminNotifications,
 } from "./notifications.js";
+import { queueNotificationFanout } from "./notification-fanout.js";
+import {
+  notificationExcerpt,
+  spacePostNotificationContent,
+} from "./notification-content.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import type { CourseLitPermission } from "./permissions.js";
 import {
   accessibleSpaceIds,
+  accessibleSpaceIdsForAccounts,
   learnerPostingRule,
+  lockedSpacesFor,
   moderatesSpace,
   spaceOwnership,
 } from "./space-access.js";
+import type { SignInMethod } from "./sign-in-policy.js";
 import type { AppDb } from "./types.js";
 import { ensureSalesPage } from "./website.js";
+import {
+  type CommunitySearchSort,
+  decodeSearchCursor,
+  encodeSearchCursor,
+  searchCommunityPosts,
+} from "./community-search.js";
 
 type AdminContext = PlatformRequestContext<string, string, CourseLitPermission>;
 type Result<T> = { ok: true; value: T } | { ok: false; error: PlatformError };
@@ -62,6 +102,7 @@ export type SpaceDto = {
   featuredImage: MediaRef | null;
   follow: boolean;
   whoCanPost: "members" | "admin";
+  showWhenLocked: boolean;
   position: number;
   unlocks: Array<{
     entityType: "community" | "product";
@@ -168,7 +209,6 @@ export async function provisionSchoolCommunity(
     description: "",
     banner: "",
     featuredImage: null,
-    categories: '["General"]',
     autoAcceptMembers: true,
     joiningReasonText: "",
     deletedAt: null,
@@ -285,6 +325,7 @@ function toDto(
     featuredImage: row.featuredImage ?? null,
     follow: row.follow,
     whoCanPost: row.whoCanPost,
+    showWhenLocked: row.showWhenLocked,
     position: row.position,
     unlocks,
     ...(canPost === undefined ? {} : { canPost }),
@@ -470,6 +511,11 @@ export function sameSpaceName(left: string, right: string): boolean {
  * Whether another community space in the school already uses this name.
  * Course discussion spaces don't count: learners never see them side by side.
  */
+/** Serializes space creation and renames in a school, so name checks can't race. */
+async function lockSchoolSpaces(tx: AppDb, schoolId: string) {
+  await tx.execute(sql`SELECT id FROM schools WHERE id = ${schoolId} FOR UPDATE`);
+}
+
 async function communitySpaceNameTaken(
   db: AppDb,
   schoolId: string,
@@ -484,6 +530,74 @@ async function communitySpaceNameTaken(
   return rows.some((row) => row.id !== exceptSpaceId && sameSpaceName(row.name, name));
 }
 
+/**
+ * The community space with this name, created if the school has none, open to
+ * the community's members. Imports use it to put a legacy discussion
+ * category's posts in a space of the same name.
+ */
+export async function ensureCommunitySpace(
+  db: AppDb,
+  schoolId: string,
+  communityPublicId: string,
+  rawName: string,
+  clock: Clock,
+): Promise<string> {
+  const name = rawName.trim().replace(/\s+/g, " ").slice(0, 100) || "General";
+  const rows = await db
+    .select({ id: schema.spaces.id, name: schema.spaces.name })
+    .from(schema.spaces)
+    .leftJoin(schema.products, eq(schema.products.discussionSpaceId, schema.spaces.id))
+    .where(and(eq(schema.spaces.schoolId, schoolId), isNull(schema.products.id)))
+    .orderBy(asc(schema.spaces.position), asc(schema.spaces.id));
+  let spaceId = rows.find((row) => sameSpaceName(row.name, name))?.id;
+  const now = clock.now();
+  if (!spaceId) {
+    const publicId = createPublicId("spc", clock);
+    const [max] = await db
+      .select({ position: sql<number>`coalesce(max(${schema.spaces.position}), 0)` })
+      .from(schema.spaces)
+      .where(eq(schema.spaces.schoolId, schoolId));
+    spaceId = uuidv7(clock);
+    await db.insert(schema.spaces).values({
+      id: spaceId,
+      publicId,
+      schoolId,
+      name,
+      slug: await uniqueSlug(db, schoolId, name, publicId),
+      description: "",
+      logo: DEFAULT_SPACE_ICON,
+      featuredImage: null,
+      follow: true,
+      whoCanPost: "members",
+      position: (max?.position ?? 0) + 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+  const [unlock] = await db
+    .select({ id: schema.spaceUnlocks.id })
+    .from(schema.spaceUnlocks)
+    .where(
+      and(
+        eq(schema.spaceUnlocks.spaceId, spaceId),
+        eq(schema.spaceUnlocks.entityType, "community"),
+        eq(schema.spaceUnlocks.entityId, communityPublicId),
+      ),
+    )
+    .limit(1);
+  if (!unlock) {
+    await db.insert(schema.spaceUnlocks).values({
+      id: uuidv7(clock),
+      schoolId,
+      spaceId,
+      entityType: "community",
+      entityId: communityPublicId,
+      createdAt: now,
+    });
+  }
+  return spaceId;
+}
+
 export async function createSpace(
   db: AppDb,
   context: AdminContext,
@@ -496,6 +610,7 @@ export async function createSpace(
     unlocks?: SpaceUnlockInput[];
     follow?: boolean;
     whoCanPost?: "members" | "admin";
+    showWhenLocked?: boolean;
   },
   clock: Clock,
 ): Promise<Result<SpaceDto>> {
@@ -508,48 +623,53 @@ export async function createSpace(
   }
   const logo = input.logo?.trim() || DEFAULT_SPACE_ICON;
   if (!isSpaceIconName(logo)) return validation("invalid_logo");
-  // Every community starts with a "General" space; a second one with the same
-  // name shows members two identical spaces.
-  if (await communitySpaceNameTaken(db, schoolId, name)) return spaceNameTaken();
-  const now = clock.now();
-  const publicId = createPublicId("spc", clock);
-  const slug = await uniqueSlug(db, schoolId, name, publicId);
-  const [max] = await db
-    .select({ position: sql<number>`coalesce(max(${schema.spaces.position}), 0)` })
-    .from(schema.spaces)
-    .where(eq(schema.spaces.schoolId, schoolId));
-  const row = {
-    id: uuidv7(clock),
-    publicId,
-    schoolId,
-    name,
-    slug,
-    description: input.description ?? "",
-    logo,
-    featuredImage: input.featuredImage ?? null,
-    follow: input.follow ?? false,
-    whoCanPost,
-    position: (max?.position ?? 0) + 1,
-    createdAt: now,
-    updatedAt: now,
-  };
-  await db.insert(schema.spaces).values(row);
-  const unlocks = await replaceUnlocks(
-    db,
-    schoolId,
-    row.id,
-    input.unlocks ?? [],
-    clock,
-  );
-  if (!unlocks.ok) {
-    await db.delete(schema.spaces).where(eq(schema.spaces.id, row.id));
-    return unlocks;
-  }
-  const loaded = await loadUnlocks(db, [row.id]);
-  return { ok: true, value: toDto(row, loaded.get(row.id) ?? []) };
+  return db.transaction(async (tx) => {
+    // Every community starts with a "General" space; a second one with the same
+    // name shows members two identical spaces. The lock makes a double submit
+    // wait for the first insert, so it sees the name as taken (#1040).
+    await lockSchoolSpaces(tx, schoolId);
+    if (await communitySpaceNameTaken(tx, schoolId, name)) return spaceNameTaken();
+    const now = clock.now();
+    const publicId = createPublicId("spc", clock);
+    const slug = await uniqueSlug(tx, schoolId, name, publicId);
+    const [max] = await tx
+      .select({ position: sql<number>`coalesce(max(${schema.spaces.position}), 0)` })
+      .from(schema.spaces)
+      .where(eq(schema.spaces.schoolId, schoolId));
+    const row = {
+      id: uuidv7(clock),
+      publicId,
+      schoolId,
+      name,
+      slug,
+      description: input.description ?? "",
+      logo,
+      featuredImage: input.featuredImage ?? null,
+      follow: input.follow ?? false,
+      whoCanPost,
+      showWhenLocked: input.showWhenLocked ?? true,
+      position: (max?.position ?? 0) + 1,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await tx.insert(schema.spaces).values(row);
+    const unlocks = await replaceUnlocks(
+      tx,
+      schoolId,
+      row.id,
+      input.unlocks ?? [],
+      clock,
+    );
+    if (!unlocks.ok) {
+      await tx.delete(schema.spaces).where(eq(schema.spaces.id, row.id));
+      return unlocks;
+    }
+    const loaded = await loadUnlocks(tx, [row.id]);
+    return { ok: true, value: toDto(row, loaded.get(row.id) ?? []) };
+  });
 }
 
-async function loadSpace(db: AppDb, schoolId: string, publicId: string) {
+export async function loadSpace(db: AppDb, schoolId: string, publicId: string) {
   const rows = await db
     .select()
     .from(schema.spaces)
@@ -592,6 +712,7 @@ export async function updateSpace(
     unlocks?: SpaceUnlockInput[];
     follow?: boolean;
     whoCanPost?: "members" | "admin";
+    showWhenLocked?: boolean;
   },
   clock: Clock,
 ): Promise<Result<SpaceDto>> {
@@ -609,12 +730,6 @@ export async function updateSpace(
     return validation("invalid_logo");
   }
   if (input.name !== undefined && !input.name.trim()) return validation("invalid_name");
-  if (
-    input.name !== undefined &&
-    (await communitySpaceNameTaken(db, schoolId, input.name, row.id))
-  ) {
-    return spaceNameTaken();
-  }
   const patch = {
     name: input.name?.trim() ?? row.name,
     description: input.description ?? row.description,
@@ -623,9 +738,21 @@ export async function updateSpace(
       input.featuredImage === undefined ? row.featuredImage : input.featuredImage,
     follow: input.follow ?? row.follow,
     whoCanPost: input.whoCanPost ?? row.whoCanPost,
+    showWhenLocked: input.showWhenLocked ?? row.showWhenLocked,
     updatedAt: clock.now(),
   };
-  await db.update(schema.spaces).set(patch).where(eq(schema.spaces.id, row.id));
+  const renamed = await db.transaction(async (tx) => {
+    await lockSchoolSpaces(tx, schoolId);
+    if (
+      input.name !== undefined &&
+      (await communitySpaceNameTaken(tx, schoolId, input.name, row.id))
+    ) {
+      return false;
+    }
+    await tx.update(schema.spaces).set(patch).where(eq(schema.spaces.id, row.id));
+    return true;
+  });
+  if (!renamed) return spaceNameTaken();
   if (input.unlocks) {
     const unlocks = await replaceUnlocks(db, schoolId, row.id, input.unlocks, clock);
     if (!unlocks.ok) return unlocks;
@@ -696,6 +823,17 @@ export async function deleteSpace(
         .set({ spaceId: destination.id, updatedAt: clock.now() })
         .where(eq(schema.communityPosts.spaceId, row.id));
     }
+    if (destinationSpaceId && destinationSpaceId !== row.publicId) {
+      // Drafts and scheduled posts follow the posts; without a destination they
+      // lose their space and a due one goes back to being a draft.
+      const destination = await loadCommunitySpace(transaction, schoolId, destinationSpaceId);
+      if (destination) {
+        await transaction
+          .update(schema.communityPostDrafts)
+          .set({ spaceId: destination.id, updatedAt: clock.now() })
+          .where(eq(schema.communityPostDrafts.spaceId, row.id));
+      }
+    }
     await transaction.delete(schema.spaces).where(eq(schema.spaces.id, row.id));
     return { ok: true, value: { id: row.publicId } };
   });
@@ -703,12 +841,46 @@ export async function deleteSpace(
 
 export type LearnerSpaceDto = SpaceDto & { productId: string | null };
 
+/** A space the member's plan doesn't open: never its posts or unlock rules. */
+export type LockedLearnerSpaceDto = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  logo: string;
+  featuredImage: MediaRef | null;
+  position: number;
+  communityId: string;
+  upgradePlanIds: string[];
+};
+
+async function listLockedLearnerSpaces(
+  db: AppDb,
+  viewer: CommunityLearnerViewer,
+  accessible: Set<string>,
+): Promise<LockedLearnerSpaceDto[]> {
+  const locked = await lockedSpacesFor(db, viewer.schoolId, viewer.learnerId, accessible);
+  if (!locked) return [];
+  return locked.spaces.map((row) => ({
+    id: row.publicId,
+    name: row.name,
+    slug: row.slug,
+    description: row.description,
+    logo: row.logo,
+    featuredImage: row.featuredImage ?? null,
+    position: row.position,
+    communityId: locked.communityPublicId,
+    upgradePlanIds: row.upgradePlanIds,
+  }));
+}
+
 export async function listLearnerSpaces(
   db: AppDb,
   viewer: CommunityLearnerViewer,
-): Promise<Result<{ items: LearnerSpaceDto[] }>> {
+): Promise<Result<{ items: LearnerSpaceDto[]; locked: LockedLearnerSpaceDto[] }>> {
   const accessible = await accessibleSpaceIds(db, viewer.schoolId, viewer.learnerId, viewer.authenticationMethod);
-  if (accessible.size === 0) return { ok: true, value: { items: [] } };
+  const locked = await listLockedLearnerSpaces(db, viewer, accessible);
+  if (accessible.size === 0) return { ok: true, value: { items: [], locked } };
   const rows = await db
     .select()
     .from(schema.spaces)
@@ -773,6 +945,7 @@ export async function listLearnerSpaces(
         ),
         productId: courseBySpace.get(row.id) ?? null,
       })),
+      locked,
     },
   };
 }
@@ -806,6 +979,15 @@ export async function followSpace(
       createdAt: clock.now(),
     });
   }
+  // Following again takes back an earlier "stop following".
+  await db
+    .delete(schema.spaceUnfollows)
+    .where(
+      and(
+        eq(schema.spaceUnfollows.spaceId, row.id),
+        eq(schema.spaceUnfollows.schoolAccountId, viewer.learnerId),
+      ),
+    );
   return { ok: true, value: { followed: true } };
 }
 
@@ -813,6 +995,7 @@ export async function unfollowSpace(
   db: AppDb,
   viewer: CommunityLearnerViewer,
   spacePublicId: string,
+  clock: Clock,
 ): Promise<Result<{ followed: false }>> {
   const row = await loadSpace(db, viewer.schoolId, spacePublicId);
   if (!row) return notFound();
@@ -826,51 +1009,81 @@ export async function unfollowSpace(
         eq(schema.spaceFollowers.schoolAccountId, viewer.learnerId),
       ),
     );
+  // Remembered, so auto-follow (rejoining, a plan that opens more spaces)
+  // never follows it back.
+  await db
+    .insert(schema.spaceUnfollows)
+    .values({
+      id: uuidv7(clock),
+      schoolId: viewer.schoolId,
+      spaceId: row.id,
+      schoolAccountId: viewer.learnerId,
+      createdAt: clock.now(),
+    })
+    .onConflictDoNothing({
+      target: [schema.spaceUnfollows.spaceId, schema.spaceUnfollows.schoolAccountId],
+    });
   return { ok: true, value: { followed: false } };
 }
 
-export async function createLearnerSpacePost(
+export type SpacePostInput = {
+  title: string;
+  content: string;
+  mediaIds?: readonly string[];
+  gifUrls?: readonly string[];
+  videoUrls?: readonly string[];
+  poll?: CommunityPollInput;
+};
+
+export type SpacePostAuthor = {
+  schoolId: string;
+  schoolAccountId: string;
+  kind: "learner" | "admin";
+  authenticationMethod: SignInMethod;
+};
+
+export type PersistedSpacePost = {
+  id: string;
+  publicId: string;
+  spaceId: string;
+  title: string;
+  content: string;
+};
+
+/**
+ * Saves a post in a space, with its media, without telling anyone: call
+ * `announceSpacePost` once it is committed. Scheduled posts persist inside the
+ * worker's transaction and announce after it (community-post-drafts.ts).
+ */
+export async function persistSpacePost(
   db: AppDb,
-  viewer: CommunityLearnerViewer,
-  spacePublicId: string,
-  input: {
-    title: string;
-    content: string;
-    mediaIds?: readonly string[];
-    gifUrls?: readonly string[];
-    videoUrls?: readonly string[];
-  },
+  author: SpacePostAuthor,
+  space: typeof schema.spaces.$inferSelect,
+  input: SpacePostInput,
   clock: Clock,
-): Promise<Result<{ id: string; spaceId: string; title: string; content: string }>> {
-  const space = await loadSpace(db, viewer.schoolId, spacePublicId);
-  if (!space) return notFound();
-  const accessible = await accessibleSpaceIds(db, viewer.schoolId, viewer.learnerId, viewer.authenticationMethod);
-  if (!accessible.has(space.id)) return notFound();
-  const mayPost = await learnerPostingRule(
-    db,
-    viewer.schoolId,
-    viewer.learnerId,
-    viewer.authenticationMethod,
-  );
-  if (!mayPost(space)) return forbidden();
+): Promise<Result<PersistedSpacePost>> {
   const title = input.title.trim();
   if (!title) return validation("invalid_title");
-  const community = await schoolCommunity(db, viewer.schoolId);
+  const poll = input.poll ? newCommunityPoll(input.poll, clock) : null;
+  if (poll && !poll.ok) return poll;
+  const community = await schoolCommunity(db, author.schoolId);
   if (!community) return notFound();
   const now = clock.now();
   const row = {
     id: uuidv7(clock),
     publicId: createPublicId("pst", clock),
-    schoolId: viewer.schoolId,
+    schoolId: author.schoolId,
     communityId: community.id,
     spaceId: space.id,
-    schoolAccountId: viewer.learnerId,
+    schoolAccountId: author.schoolAccountId,
     title,
     content: input.content,
-    category: space.name,
     gifUrls: communityGifUrls(input.gifUrls ?? []),
     videoUrls: communityVideoUrls(input.videoUrls ?? []),
+    poll: poll?.ok ? poll.value : null,
     pinned: false,
+    commentsLocked: false,
+    lastActivityAt: now,
     editedAt: null,
     deletedAt: null,
     createdAt: now,
@@ -879,14 +1092,14 @@ export async function createLearnerSpacePost(
   await db.insert(schema.communityPosts).values(row);
   const richTextMediaIds = await mediaIdsForRichTextContent(
     db,
-    viewer.schoolId,
+    author.schoolId,
     input.content,
   );
   const mediaIds = [...new Set([...(input.mediaIds ?? []), ...richTextMediaIds])];
   if (mediaIds.length > 0) {
     const references = await reconcileMediaReferencesInTransaction(
       db,
-      viewer.schoolId,
+      author.schoolId,
       mediaIds,
       "community_content",
       row.id,
@@ -905,162 +1118,529 @@ export async function createLearnerSpacePost(
       return references;
     }
   }
-  await notifySpacePost(db, viewer, space, row.publicId, clock);
+  await pointsForNewPost(
+    db,
+    { schoolId: author.schoolId, schoolAccountId: author.schoolAccountId, postId: row.id },
+    clock,
+  );
   return {
     ok: true,
-    value: { id: row.publicId, spaceId: space.publicId, title, content: input.content },
+    value: {
+      id: row.id,
+      publicId: row.publicId,
+      spaceId: space.publicId,
+      title,
+      content: input.content,
+    },
   };
 }
 
-/** Tells staff and the space's followers about a new post. */
-async function notifySpacePost(
+/**
+ * Queues the notifications for a new post: staff, the space's followers and
+ * anyone @mentioned hear about it from the worker (`fanOutSpacePost`), so
+ * the request never waits on a big space's followers.
+ */
+export async function announceSpacePost(
   db: AppDb,
-  viewer: CommunityLearnerViewer,
-  space: { id: string; publicId: string; name: string },
-  postPublicId: string,
+  author: SpacePostAuthor,
+  _space: { id: string; publicId: string; name: string },
+  post: PersistedSpacePost,
   clock: Clock,
 ) {
-  const href = `/dashboard/s/${encodeURIComponent(space.publicId)}/${encodeURIComponent(postPublicId)}`;
-  // The admin app has no post view, so staff go to the post on the school site.
-  const siteUrl = await schoolSiteUrl(db, viewer.schoolId);
-  await createSchoolAdminNotifications(
+  await queueNotificationFanout(
     db,
-    viewer.schoolId,
+    author.schoolId,
     {
-      excludeSchoolAccountId: viewer.learnerId,
-      type: "community_post_created",
-      title: "New space post",
-      body: `A learner posted in “${space.name}”.`,
-      href: siteUrl ? `${siteUrl}${href}` : null,
+      kind: "space_post",
+      postId: post.id,
+      author: {
+        schoolAccountId: author.schoolAccountId,
+        kind: author.kind,
+        authenticationMethod: author.authenticationMethod,
+      },
     },
     clock,
   );
-  const followers = await db
-    .select({ schoolAccountId: schema.spaceFollowers.schoolAccountId })
-    .from(schema.spaceFollowers)
-    .where(eq(schema.spaceFollowers.spaceId, space.id));
-  const { t } = await schoolLearnerTranslator(db, viewer.schoolId);
-  for (const { schoolAccountId } of followers) {
-    if (schoolAccountId === viewer.learnerId) continue;
-    // Following outlives access; only notify people who can still read it.
-    const accessible = await accessibleSpaceIds(db, viewer.schoolId, schoolAccountId, viewer.authenticationMethod);
-    if (!accessible.has(space.id)) continue;
-    await createLearnerNotification(
-      db,
-      { schoolId: viewer.schoolId, schoolAccountId },
-      {
-        type: "community_post_created",
-        title: t("emails.learnerNotifications.newSpacePostTitle"),
-        body: t("emails.learnerNotifications.newSpacePostBody", { space: space.name }),
-        href,
-      },
-      clock,
-    );
-  }
 }
 
-async function feedCursorCondition(
+/**
+ * The `space_post` fan-out: tells staff, the space's followers and anyone
+ * @mentioned about a new post. Nothing is sent for a post deleted since.
+ * Learner notifications reach streams and devices through `deliverLater`,
+ * once the caller has committed.
+ */
+export async function fanOutSpacePost(
   db: AppDb,
   schoolId: string,
-  cursor: string | undefined,
+  postId: string,
+  author: Omit<SpacePostAuthor, "schoolId">,
+  clock: Clock,
+  deliverLater: (deliver: () => void) => void,
 ) {
-  if (!cursor) return undefined;
   const [row] = await db
     .select({
       id: schema.communityPosts.id,
-      createdAt: schema.communityPosts.createdAt,
-    })
-    .from(schema.communityPosts)
-    .where(
-      and(
-        eq(schema.communityPosts.schoolId, schoolId),
-        eq(schema.communityPosts.publicId, cursor),
-      ),
-    )
-    .limit(1);
-  if (!row) return undefined;
-  return or(
-    lt(schema.communityPosts.createdAt, row.createdAt),
-    and(
-      eq(schema.communityPosts.createdAt, row.createdAt),
-      lt(schema.communityPosts.id, row.id),
-    ),
-  );
-}
-
-export async function listLearnerSpaceFeed(
-  db: AppDb,
-  viewer: CommunityLearnerViewer,
-  options: { cursor?: string; limit: number; spaceId?: string },
-): Promise<
-  Result<{
-    items: LearnerSpaceFeedPostDto[];
-    nextCursor: string | null;
-    banner: string;
-  }>
-> {
-  const community = await schoolCommunity(db, viewer.schoolId);
-  const banner = community?.banner ?? "";
-  const accessible = await accessibleSpaceIds(db, viewer.schoolId, viewer.learnerId, viewer.authenticationMethod);
-  const cursorWhere = await feedCursorCondition(db, viewer.schoolId, options.cursor);
-  if (options.spaceId) {
-    const space = await loadSpace(db, viewer.schoolId, options.spaceId);
-    if (!space || !accessible.has(space.id)) return notFound();
-    const rows = await db
-      .select({ post: schema.communityPosts, space: schema.spaces })
-      .from(schema.communityPosts)
-      .innerJoin(schema.spaces, eq(schema.spaces.id, schema.communityPosts.spaceId))
-      .where(
-        and(
-          eq(schema.communityPosts.schoolId, viewer.schoolId),
-          eq(schema.communityPosts.spaceId, space.id),
-          isNull(schema.communityPosts.deletedAt),
-          ...(cursorWhere ? [cursorWhere] : []),
-        ),
-      )
-      .orderBy(desc(schema.communityPosts.createdAt), desc(schema.communityPosts.id))
-      .limit(options.limit + 1);
-    const page = rows.slice(0, options.limit);
-    const items = await mapLearnerSpaceFeedPosts(db, viewer, page);
-    return {
-      ok: true,
-      value: {
-        items,
-        nextCursor:
-          rows.length > options.limit ? page[page.length - 1]!.post.publicId : null,
-        banner,
+      publicId: schema.communityPosts.publicId,
+      title: schema.communityPosts.title,
+      content: schema.communityPosts.content,
+      deletedAt: schema.communityPosts.deletedAt,
+      space: {
+        id: schema.spaces.id,
+        publicId: schema.spaces.publicId,
+        name: schema.spaces.name,
       },
-    };
-  }
-  const spaceIds = [...accessible];
-  if (spaceIds.length === 0)
-    return { ok: true, value: { items: [], nextCursor: null, banner } };
-  const rows = await db
-    .select({
-      post: schema.communityPosts,
-      space: schema.spaces,
     })
     .from(schema.communityPosts)
     .innerJoin(schema.spaces, eq(schema.spaces.id, schema.communityPosts.spaceId))
     .where(
-      and(
-        eq(schema.communityPosts.schoolId, viewer.schoolId),
-        inArray(schema.communityPosts.spaceId, spaceIds),
-        isNull(schema.communityPosts.deletedAt),
-        ...(cursorWhere ? [cursorWhere] : []),
-      ),
+      and(eq(schema.communityPosts.schoolId, schoolId), eq(schema.communityPosts.id, postId)),
     )
-    .orderBy(desc(schema.communityPosts.createdAt), desc(schema.communityPosts.id))
+    .limit(1);
+  if (!row || row.deletedAt) return;
+  const fullAuthor = { ...author, schoolId };
+  await notifySpacePost(
+    db,
+    fullAuthor,
+    row.space,
+    { publicId: row.publicId, title: row.title, content: row.content },
+    clock,
+    deliverLater,
+  );
+  await notifyCommunityMentions(
+    db,
+    {
+      schoolId,
+      authorAccountId: author.schoolAccountId,
+      post: { id: row.id, publicId: row.publicId, title: row.title, spaceId: row.space.id },
+      content: row.content,
+    },
+    clock,
+    { deliverLater },
+  );
+}
+
+/** Saves a post in a space, with its media, and tells staff and followers. */
+async function insertSpacePost(
+  db: AppDb,
+  author: SpacePostAuthor,
+  space: typeof schema.spaces.$inferSelect,
+  input: SpacePostInput,
+  clock: Clock,
+): Promise<Result<{ id: string; spaceId: string; title: string; content: string }>> {
+  const persisted = await persistSpacePost(db, author, space, input, clock);
+  if (!persisted.ok) return persisted;
+  await announceSpacePost(db, author, space, persisted.value, clock);
+  const { publicId, spaceId, title, content } = persisted.value;
+  return { ok: true, value: { id: publicId, spaceId, title, content } };
+}
+
+export async function createLearnerSpacePost(
+  db: AppDb,
+  viewer: CommunityLearnerViewer,
+  spacePublicId: string,
+  input: SpacePostInput,
+  clock: Clock,
+): Promise<Result<{ id: string; spaceId: string; title: string; content: string }>> {
+  const space = await loadSpace(db, viewer.schoolId, spacePublicId);
+  if (!space) return notFound();
+  const accessible = await accessibleSpaceIds(db, viewer.schoolId, viewer.learnerId, viewer.authenticationMethod);
+  if (!accessible.has(space.id)) return notFound();
+  const mayPost = await learnerPostingRule(
+    db,
+    viewer.schoolId,
+    viewer.learnerId,
+    viewer.authenticationMethod,
+  );
+  if (!mayPost(space)) {
+    const restriction = await communityRestrictionForAccount(
+      db,
+      viewer.schoolId,
+      viewer.learnerId,
+      clock.now(),
+    );
+    return restriction.muted
+      ? {
+          ok: false,
+          error: createPlatformError("forbidden", {
+            safeDetails: { reason: "community_member_muted" },
+          }),
+        }
+      : forbidden();
+  }
+  return insertSpacePost(
+    db,
+    {
+      schoolId: viewer.schoolId,
+      schoolAccountId: viewer.learnerId,
+      kind: "learner",
+      authenticationMethod: viewer.authenticationMethod,
+    },
+    space,
+    input,
+    clock,
+  );
+}
+
+/**
+ * A team member posts in a space as themselves (an API key posts as the team
+ * member who created it), whoever the space lets post: this is how a school
+ * announces something in an admin-only space. A community space takes
+ * `communities:moderate`; a course's discussion space takes `products:write`,
+ * as with moderating it.
+ */
+export async function createSpacePost(
+  db: AppDb,
+  context: AdminContext,
+  author: { schoolId: string; schoolPublicId: string; schoolAccountId: string },
+  spacePublicId: string,
+  input: SpacePostInput,
+  clock: Clock,
+): Promise<Result<CommunityPostDto>> {
+  const space = await loadSpace(db, author.schoolId, spacePublicId);
+  if (!space) return notFound();
+  const ownership = await spaceOwnership(db, author.schoolId);
+  const permission: CourseLitPermission = ownership.productSpaces.has(space.id)
+    ? "products:write"
+    : "communities:moderate";
+  if (!context.permissions.has(permission)) return forbidden();
+  const created = await insertSpacePost(
+    db,
+    {
+      schoolId: author.schoolId,
+      schoolAccountId: author.schoolAccountId,
+      kind: "admin",
+      // Team credentials are never SSO sessions, which carry no team powers.
+      authenticationMethod: "email",
+    },
+    space,
+    input,
+    clock,
+  );
+  if (!created.ok) return created;
+  return getWrittenPost(
+    db,
+    { kind: "admin", context },
+    { schoolId: author.schoolId, publicId: author.schoolPublicId },
+    created.value.id,
+    clock.now(),
+  );
+}
+
+/**
+ * Tells staff and the space's followers about a new post. The email names the
+ * author and the post and quotes its opening words; the in-app notification
+ * and digest line name the author and the post.
+ */
+async function notifySpacePost(
+  db: AppDb,
+  author: SpacePostAuthor,
+  space: { id: string; publicId: string; name: string },
+  post: { publicId: string; title: string; content: string },
+  clock: Clock,
+  deliverLater: (deliver: () => void) => void,
+) {
+  const href = `/dashboard/s/${encodeURIComponent(space.publicId)}/${encodeURIComponent(post.publicId)}`;
+  // The admin app has no post view, so staff go to the post on the school site.
+  const siteUrl = await schoolSiteUrl(db, author.schoolId);
+  const [authorAccount] = await db
+    .select({ name: schema.schoolAccounts.displayName })
+    .from(schema.schoolAccounts)
+    .where(eq(schema.schoolAccounts.id, author.schoolAccountId))
+    .limit(1);
+  const authorName = authorAccount?.name.trim() || null;
+  const excerpt = notificationExcerpt(post.content);
+  await createSchoolAdminNotifications(
+    db,
+    author.schoolId,
+    {
+      excludeSchoolAccountId: author.schoolAccountId,
+      type: "community_post_created",
+      title: "New space post",
+      body: `${authorName ?? (author.kind === "admin" ? "A team member" : "A learner")} posted “${post.title}” in “${space.name}”.`,
+      href: siteUrl ? `${siteUrl}${href}` : null,
+    },
+    clock,
+  );
+  const followers = (
+    await db
+      .select({ schoolAccountId: schema.spaceFollowers.schoolAccountId })
+      .from(schema.spaceFollowers)
+      .where(eq(schema.spaceFollowers.spaceId, space.id))
+  )
+    .map((row) => row.schoolAccountId)
+    .filter((id) => id !== author.schoolAccountId);
+  if (followers.length === 0) return;
+  // Following outlives access; only notify people who can still read it.
+  // Access is judged with the author's sign-in method, as it always was.
+  const access = await accessibleSpaceIdsForAccounts(
+    db,
+    author.schoolId,
+    followers,
+    author.authenticationMethod,
+  );
+  const recipients = followers.filter((id) => access.get(id)?.has(space.id));
+  if (recipients.length === 0) return;
+  const content = spacePostNotificationContent(
+    await schoolLearnerTranslator(db, author.schoolId),
+    {
+      author: authorName,
+      post: post.title,
+      space: space.name,
+      excerpt,
+    },
+  );
+  const created = await createLearnerNotifications(
+    db,
+    author.schoolId,
+    recipients.map((schoolAccountId) => ({
+      schoolAccountId,
+      type: "community_post_created",
+      ...content,
+      href,
+    })),
+    clock,
+  );
+  deliverLater(created.deliver);
+}
+
+export type LearnerFeedItemDto = LearnerSpaceFeedPostDto & {
+  lastActivityAt: string;
+  isNew: boolean;
+  newCommentsCount: number;
+};
+
+/**
+ * The learner's feed: every space they can open, or one. Pinned posts first,
+ * then by latest activity, newest, or top (reactions plus comments) among
+ * posts from a period. Marks what is new since `since`, or else since the
+ * learner's last recorded visit to this feed.
+ */
+export async function listLearnerSpaceFeed(
+  db: AppDb,
+  viewer: CommunityLearnerViewer,
+  options: {
+    cursor?: string;
+    limit: number;
+    spaceId?: string;
+    sort?: CommunityFeedSort;
+    period?: CommunityFeedTopPeriod;
+    since?: string;
+  },
+  clock: Clock,
+): Promise<
+  Result<{
+    items: LearnerFeedItemDto[];
+    nextCursor: string | null;
+    banner: string;
+    lastSeenAt: string | null;
+  }>
+> {
+  const sort = options.sort ?? DEFAULT_COMMUNITY_FEED_SORT;
+  const cursor = options.cursor ? decodeFeedCursor(options.cursor, sort) : null;
+  if (options.cursor && !cursor) return validation("invalid_cursor");
+  const community = await schoolCommunity(db, viewer.schoolId);
+  const banner = community?.banner ?? "";
+  const accessible = await accessibleSpaceIds(db, viewer.schoolId, viewer.learnerId, viewer.authenticationMethod);
+  let spaceIds = [...accessible];
+  let feedSpaceId: string | null = null;
+  if (options.spaceId) {
+    const space = await loadSpace(db, viewer.schoolId, options.spaceId);
+    if (!space || !accessible.has(space.id)) return notFound();
+    spaceIds = [space.id];
+    feedSpaceId = space.id;
+  }
+  const account = { schoolId: viewer.schoolId, schoolAccountId: viewer.learnerId };
+  const since = options.since
+    ? new Date(options.since)
+    : await feedLastSeenAt(db, account, feedSpaceId);
+  const lastSeenAt = since ? serializeDate(since) : null;
+  if (spaceIds.length === 0)
+    return { ok: true, value: { items: [], nextCursor: null, banner, lastSeenAt } };
+
+  const time = feedTimeColumn(sort);
+  const conditions = [
+    eq(schema.communityPosts.schoolId, viewer.schoolId),
+    inArray(schema.communityPosts.spaceId, spaceIds),
+    isNull(schema.communityPosts.deletedAt),
+  ];
+  if (sort === "top") {
+    const from = communityFeedTopSince(
+      options.period ?? DEFAULT_COMMUNITY_FEED_TOP_PERIOD,
+      clock.now(),
+    );
+    // Pinned posts stay on top whatever their age.
+    if (from)
+      conditions.push(
+        or(eq(schema.communityPosts.pinned, true), gte(schema.communityPosts.createdAt, from))!,
+      );
+  }
+  if (cursor) conditions.push(feedAfterCursor(cursor));
+  const rows = await db
+    .select({ post: schema.communityPosts, space: schema.spaces, score: feedTopScore })
+    .from(schema.communityPosts)
+    .innerJoin(schema.spaces, eq(schema.spaces.id, schema.communityPosts.spaceId))
+    .where(and(...conditions))
+    .orderBy(
+      desc(schema.communityPosts.pinned),
+      ...(sort === "top" ? [desc(feedTopScore)] : []),
+      desc(time),
+      desc(schema.communityPosts.id),
+    )
     .limit(options.limit + 1);
   const page = rows.slice(0, options.limit);
-  const items = await mapLearnerSpaceFeedPosts(db, viewer, page);
+  const mapped = await mapLearnerSpaceFeedPosts(db, viewer, page, clock.now());
+  const newComments = await newCommentCounts(
+    db,
+    viewer.schoolId,
+    viewer.learnerId,
+    page.map((row) => row.post.id),
+    since,
+  );
+  const items = mapped.map((item, index) => {
+    const post = page[index]!.post;
+    return {
+      ...item,
+      lastActivityAt: serializeDate(post.lastActivityAt),
+      isNew: isNewFeedPost(post, viewer.learnerId, since),
+      newCommentsCount: newComments.get(post.id) ?? 0,
+    };
+  });
+  const last = page.at(-1);
   return {
     ok: true,
     value: {
       items,
       nextCursor:
-        rows.length > options.limit ? page[page.length - 1]!.post.publicId : null,
+        rows.length > options.limit && last
+          ? encodeFeedCursor({
+              sort,
+              pinned: last.post.pinned,
+              at: sort === "activity" ? last.post.lastActivityAt : last.post.createdAt,
+              score: sort === "top" ? Number(last.score) : null,
+              id: last.post.id,
+            })
+          : null,
       banner,
+      lastSeenAt,
+    },
+  };
+}
+
+/** Records that the learner looked at their home feed or a space's feed. */
+export async function markLearnerFeedSeen(
+  db: AppDb,
+  viewer: CommunityLearnerViewer,
+  input: { spaceId?: string },
+  clock: Clock,
+): Promise<Result<{ seenAt: string }>> {
+  let spaceId: string | null = null;
+  if (input.spaceId) {
+    const space = await loadSpace(db, viewer.schoolId, input.spaceId);
+    if (!space) return notFound();
+    const accessible = await accessibleSpaceIds(db, viewer.schoolId, viewer.learnerId, viewer.authenticationMethod);
+    if (!accessible.has(space.id)) return notFound();
+    spaceId = space.id;
+  }
+  const seenAt = await recordFeedVisit(
+    db,
+    { schoolId: viewer.schoolId, schoolAccountId: viewer.learnerId },
+    spaceId,
+    clock,
+  );
+  return { ok: true, value: { seenAt: serializeDate(seenAt) } };
+}
+
+/**
+ * Searches post titles, bodies and comments in the spaces the learner can
+ * open (all of them, or one), never anything else. A post appears once, with
+ * the match that put it there.
+ */
+export async function searchLearnerFeed(
+  db: AppDb,
+  viewer: CommunityLearnerViewer,
+  options: {
+    q: string;
+    spaceId?: string;
+    authorId?: string;
+    sort: CommunitySearchSort;
+    cursor?: string;
+    limit: number;
+  },
+  now: Date = new Date(),
+): Promise<
+  Result<{
+    items: Array<LearnerSpaceFeedPostDto & { match: CommunitySearchMatchDto }>;
+    nextCursor: string | null;
+  }>
+> {
+  const offset = decodeSearchCursor(options.cursor);
+  if (offset === null) return { ok: false, error: createPlatformError("validation_failed") };
+  const empty = { ok: true as const, value: { items: [], nextCursor: null } };
+  const accessible = await accessibleSpaceIds(
+    db,
+    viewer.schoolId,
+    viewer.learnerId,
+    viewer.authenticationMethod,
+  );
+  let spaceIds = [...accessible];
+  if (options.spaceId) {
+    const space = await loadSpace(db, viewer.schoolId, options.spaceId);
+    if (!space || !accessible.has(space.id)) return notFound();
+    spaceIds = [space.id];
+  }
+  let authorAccountId: string | undefined;
+  if (options.authorId) {
+    const id = await communitySearchAuthor(db, viewer.schoolId, options.authorId);
+    if (!id) return empty;
+    authorAccountId = id;
+  }
+  const hits = await searchCommunityPosts(db, {
+    schoolId: viewer.schoolId,
+    text: options.q,
+    spaceIds,
+    authorAccountId,
+    sort: options.sort,
+    offset,
+    limit: options.limit,
+  });
+  const pageHits = hits.slice(0, options.limit);
+  if (pageHits.length === 0) return empty;
+  const rows = await db
+    .select({ post: schema.communityPosts, space: schema.spaces })
+    .from(schema.communityPosts)
+    .innerJoin(schema.spaces, eq(schema.spaces.id, schema.communityPosts.spaceId))
+    .where(
+      and(
+        eq(schema.communityPosts.schoolId, viewer.schoolId),
+        inArray(
+          schema.communityPosts.id,
+          pageHits.map((hit) => hit.postId),
+        ),
+      ),
+    );
+  const rowById = new Map(rows.map((row) => [row.post.id, row]));
+  const ordered = pageHits.flatMap((hit) => {
+    const row = rowById.get(hit.postId);
+    return row ? [row] : [];
+  });
+  const matches = await communitySearchMatches(
+    db,
+    viewer,
+    pageHits,
+    new Map(rows.map((row) => [row.post.id, row.post])),
+    options.q,
+  );
+  const items = await mapLearnerSpaceFeedPosts(db, viewer, ordered, now);
+  const internalId = new Map(ordered.map((row) => [row.post.publicId, row.post.id]));
+  return {
+    ok: true,
+    value: {
+      items: items.flatMap((item) => {
+        const match = matches.get(internalId.get(item.id) ?? "");
+        return match ? [{ ...item, match }] : [];
+      }),
+      nextCursor:
+        hits.length > options.limit ? encodeSearchCursor(offset + options.limit) : null,
     },
   };
 }
@@ -1070,6 +1650,7 @@ export async function getLearnerSpacePost(
   viewer: CommunityLearnerViewer,
   spacePublicId: string,
   postPublicId: string,
+  now: Date = new Date(),
 ): Promise<Result<LearnerSpaceFeedPostDto>> {
   const space = await loadSpace(db, viewer.schoolId, spacePublicId);
   if (!space) return notFound();
@@ -1089,7 +1670,7 @@ export async function getLearnerSpacePost(
     .limit(1);
   const post = rows[0]?.post;
   if (!post) return notFound();
-  const [item] = await mapLearnerSpaceFeedPosts(db, viewer, [{ post, space }]);
+  const [item] = await mapLearnerSpaceFeedPosts(db, viewer, [{ post, space }], now);
   if (!item) return notFound();
   const canModerate = await moderatesSpace(db, viewer.schoolId, viewer.learnerId, space.id, viewer.authenticationMethod);
   return { ok: true, value: { ...item, canModerate } };

@@ -6,6 +6,7 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
+import { isUniqueViolation } from "./db/unique-violation.js";
 import { and, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { ActivityType, recordActivity } from "./activities.js";
 import {
@@ -18,7 +19,13 @@ import {
   unstageAddOn,
 } from "./checkout-add-on.js";
 import { insertMainCheckoutItem } from "./checkout-items.js";
-import { refundAndStopCommunityMembershipBilling } from "./community-billing.js";
+import {
+  canReplaceCommunitySubscriptions,
+  cancelSupersededCommunitySubscriptions,
+  refundAndStopCommunityMembershipBilling,
+  replacedCommunitySubscriptions,
+  supersedeCommunitySubscriptions,
+} from "./community-billing.js";
 import { communityPlanToDto } from "./community-plans.js";
 import {
   acceptedPaymentAmounts,
@@ -30,7 +37,9 @@ import {
   recordCouponRedemption,
 } from "./coupons.js";
 import * as schema from "./db/schema/index.js";
+import { communityBanFor } from "./community-moderation.js";
 import {
+  banInForce,
   findLearnerMembership,
   type LearnerMembershipRow,
   revokeLearnerMembership,
@@ -331,6 +340,25 @@ async function loadCheckout(
  * already let in stay in (renewals, a failed payment made good), a rejected
  * request stays rejected, and an admin invite is itself the approval.
  */
+/**
+ * Whether checking out `plan` moves an active member to another plan, so they
+ * can upgrade to one that opens a locked space (issue #985). "none" is an
+ * ordinary join or rejoin. A member can move to any other paid plan. Billing
+ * the old plan still runs (a subscription or unpaid installments) is
+ * cancelled at once, without proration, only after the new plan is paid for
+ * (see cancelSupersededCommunitySubscriptions).
+ */
+export function communityPlanChange(
+  membership: Pick<LearnerMembershipRow, "status" | "isIncludedInPlan" | "paymentPlanId"> | null,
+  plan: Pick<typeof schema.storefrontPlans.$inferSelect, "publicId" | "kind">,
+): "none" | "allowed" {
+  if (!membership || membership.status !== "active" || membership.isIncludedInPlan) {
+    return "none";
+  }
+  if (membership.paymentPlanId === plan.publicId || plan.kind === "free") return "none";
+  return "allowed";
+}
+
 export function communityJoinStatus(input: {
   autoAcceptMembers: boolean;
   invited?: boolean;
@@ -373,6 +401,22 @@ export async function activateCommunityPlan(
   // A rejected request is never let back in by a late payment or
   // subscription event; staff can let them back in themselves.
   if (status === "rejected" && existing) return existing;
+  // Nor is a banned or suspended member: the payment is recorded (billing is
+  // the school's to stop) and the membership returns to it once lifted.
+  if (existing && banInForce(existing, clock.now())) {
+    return upsertLearnerMembership(
+      tx,
+      {
+        schoolId: context.schoolId,
+        schoolAccountId: context.schoolAccountId ?? context.learnerId,
+        entityType: "community",
+        entityId: community.publicId,
+        paymentPlanId: plan.publicId,
+        status,
+      },
+      clock,
+    );
+  }
   const learnerMembership = await upsertLearnerMembership(
     tx,
     {
@@ -382,11 +426,19 @@ export async function activateCommunityPlan(
       entityId: community.publicId,
       paymentPlanId: plan.publicId,
       status,
-      role: status === "active" ? "post" : "comment",
+      // A member changing plans keeps their role (a moderator stays one).
+      role:
+        existing?.status === "active" && status === "active"
+          ? existing.role
+          : status === "active"
+            ? "post"
+            : "comment",
       joiningReason: joiningReason || existing?.joiningReason || "",
       ...(options.invited ? { rejectionReason: null } : {}),
     },
     clock,
+    // An invited member gets the welcome message in the invite email.
+    options.invited ? { skipWelcomeEmail: true } : {},
   );
   const wasActive = existing?.status === "active";
   const membershipPublicId = learnerMembership.publicId;
@@ -505,6 +557,7 @@ async function fulfillFreeCheckout(
   plan: typeof schema.storefrontPlans.$inferSelect,
   context: CommunityCheckoutContext,
   clock: Clock,
+  options: { planChange?: boolean } = {},
 ) {
   const now = clock.now();
   return db.transaction(async (tx) => {
@@ -524,6 +577,28 @@ async function fulfillFreeCheckout(
       plan,
       clock,
     );
+    if (options.planChange) {
+      // This checkout now owns the membership, and the old plan's billing is
+      // marked to be cancelled once this transaction commits.
+      await tx
+        .update(schema.learnerMemberships)
+        .set({
+          sessionId: current.publicId,
+          subscriptionId: null,
+          subscriptionMethod: null,
+          updatedAt: now,
+        })
+        .where(eq(schema.learnerMemberships.id, learnerMembership.id));
+      await supersedeCommunitySubscriptions(
+        tx as unknown as AppDb,
+        {
+          schoolId: current.schoolId,
+          membershipId: learnerMembership.id,
+          checkoutId: current.id,
+        },
+        clock,
+      );
+    }
     await tx
       .update(schema.communityCheckoutAttempts)
       .set({ membershipId: learnerMembership.id, updatedAt: now })
@@ -644,11 +719,42 @@ export async function startLearnerCommunityCheckout(
     input.planPublicId,
   );
   if (!selected) return error("not_found");
+  const existingLearnerMembership = await findLearnerMembership(db, {
+    schoolId: context.schoolId,
+    learnerId: context.learnerId,
+    entityType: "community",
+    entityId: selected.community.publicId,
+  });
+  const planChange = communityPlanChange(existingLearnerMembership, selected.plan);
   // Staff read the answer when approving a request, so a community that
-  // approves its members asks for it on every plan, paid ones included.
+  // approves its members asks for it on every plan, paid ones included. A
+  // member moving to another plan was let in already.
   const normalizedJoiningReason = input.joiningReason.trim();
-  if (!selected.community.autoAcceptMembers && !normalizedJoiningReason) {
+  if (
+    !selected.community.autoAcceptMembers &&
+    !normalizedJoiningReason &&
+    planChange !== "allowed"
+  ) {
     return error("validation_failed", { reason: "joining_reason_required" });
+  }
+  // A banned or suspended person can't join or pay their way back in, with
+  // this account or a new one under the same email.
+  const ban = await communityBanFor(
+    db,
+    {
+      schoolId: context.schoolId,
+      communityId: selected.community.id,
+      communityPublicId: selected.community.publicId,
+      schoolAccountId: context.schoolAccountId ?? context.learnerId,
+      email: context.learnerEmail,
+    },
+    clock.now(),
+  );
+  if (ban) {
+    return error("forbidden", {
+      reason: "member_banned",
+      bannedUntil: ban.bannedUntil?.toISOString() ?? null,
+    });
   }
   const existing = await db
     .select()
@@ -679,12 +785,6 @@ export async function startLearnerCommunityCheckout(
       ),
     };
   }
-  const existingLearnerMembership = await findLearnerMembership(db, {
-    schoolId: context.schoolId,
-    learnerId: context.learnerId,
-    entityType: "community",
-    entityId: selected.community.publicId,
-  });
   if (existingLearnerMembership?.status === "rejected") {
     return error("conflict", { reason: "membership_rejected" });
   }
@@ -697,7 +797,19 @@ export async function startLearnerCommunityCheckout(
   if (selected.plan.kind !== "free" && !paymentProvider && !input.couponCode?.trim()) {
     return error("conflict", { reason: "provider_unavailable" });
   }
-  if (existingLearnerMembership?.status === "active") {
+  // A move off a plan that still bills is possible only when the school's
+  // gateway can cancel that billing once the new plan is paid; a subscription
+  // started on a gateway the school no longer uses can't be.
+  if (planChange === "allowed" && existingLearnerMembership) {
+    const replaced = await replacedCommunitySubscriptions(db, {
+      schoolId: context.schoolId,
+      membershipId: existingLearnerMembership.id,
+    });
+    if (!canReplaceCommunitySubscriptions(replaced, paymentProvider)) {
+      return error("conflict", { reason: "plan_change_unavailable" });
+    }
+  }
+  if (existingLearnerMembership?.status === "active" && planChange !== "allowed") {
     if (selected.plan.kind === "free") {
       return {
         ok: true,
@@ -780,7 +892,9 @@ export async function startLearnerCommunityCheckout(
       )
       .limit(1)
   )[0];
-  if (membership) return error("conflict", { reason: "already_member" });
+  if (membership && planChange !== "allowed") {
+    return error("conflict", { reason: "already_member" });
+  }
   const priced = await priceCheckoutWithCode(
     db,
     {
@@ -850,7 +964,7 @@ export async function startLearnerCommunityCheckout(
   try {
     await db.insert(schema.communityCheckoutAttempts).values(row);
   } catch (caught) {
-    if (String(caught).includes("community_checkout_school_idempotency_uidx")) {
+    if (isUniqueViolation(caught, "community_checkout_school_idempotency_uidx")) {
       return error("conflict", { reason: "checkout_in_progress" });
     }
     throw caught;
@@ -876,15 +990,21 @@ export async function startLearnerCommunityCheckout(
     },
     clock,
   );
-  const learnerMembership = await stageCommunityMembership(
-    db,
-    context,
-    selected.community,
-    selected.plan,
-    normalizedJoiningReason,
-    clock,
-    row.publicId,
-  );
+  // A member moving to another plan keeps the one they have until the new
+  // one is paid for: their membership isn't staged as a pending request, and
+  // a failed payment leaves it alone (this checkout doesn't own it).
+  const learnerMembership =
+    planChange === "allowed" && existingLearnerMembership
+      ? existingLearnerMembership
+      : await stageCommunityMembership(
+          db,
+          context,
+          selected.community,
+          selected.plan,
+          normalizedJoiningReason,
+          clock,
+          row.publicId,
+        );
   await db
     .update(schema.communityCheckoutAttempts)
     .set({ membershipId: learnerMembership.id, updatedAt: clock.now() })
@@ -910,7 +1030,21 @@ export async function startLearnerCommunityCheckout(
       selected.plan,
       { ...context },
       clock,
+      { planChange: planChange === "allowed" },
     );
+    if (planChange === "allowed") {
+      await cancelSupersededCommunitySubscriptions(
+        db,
+        {
+          schoolId: context.schoolId,
+          checkoutId: paid.id,
+          actorId: context.learnerPublicId,
+          requestId: context.requestId,
+        },
+        clock,
+        paymentProviderOverride,
+      );
+    }
     await notifyPaymentSucceeded(
       db,
       { resourceType: "community", providerPaymentId: `free_${paid.publicId}` },
@@ -1525,6 +1659,27 @@ async function membershipSessionId(db: AppDb, membershipId: string): Promise<str
   return row?.sessionId ?? null;
 }
 
+/**
+ * Whether a checkout moves an active member to another plan and hasn't been
+ * paid yet. Such a checkout doesn't stage the membership, so the membership
+ * still belongs to the checkout of the plan the member is on.
+ */
+export async function awaitingPlanChangePayment(
+  db: AppDb,
+  attempt: Pick<CommunityCheckoutRow, "status" | "publicId" | "membershipId">,
+): Promise<boolean> {
+  if (attempt.status === "paid" || !attempt.membershipId) return false;
+  const [membership] = await db
+    .select({
+      status: schema.learnerMemberships.status,
+      sessionId: schema.learnerMemberships.sessionId,
+    })
+    .from(schema.learnerMemberships)
+    .where(eq(schema.learnerMemberships.id, attempt.membershipId))
+    .limit(1);
+  return membership?.status === "active" && membership.sessionId !== attempt.publicId;
+}
+
 async function membershipStatus(
   db: AppDb,
   membershipId: string,
@@ -1858,9 +2013,26 @@ export async function processCommunityPaymentEvent(
         if (payment && (payment.status === "refunded" || payment.status === "disputed")) {
           return;
         }
+        // A renewal of billing a plan change replaced (its cancellation
+        // failed or hadn't reached the gateway yet) is recorded, but never
+        // moves the member back to the old plan.
+        const replacedBilling = Boolean(
+          (
+            await tx
+              .select({ id: schema.communitySubscriptions.id })
+              .from(schema.communitySubscriptions)
+              .where(
+                and(
+                  eq(schema.communitySubscriptions.checkoutId, current.id),
+                  isNotNull(schema.communitySubscriptions.supersededByCheckoutId),
+                ),
+              )
+              .limit(1)
+          )[0],
+        );
         // A learner erased since the checkout began is gone: the payment is
         // still recorded (money moved), but there is nobody to grant access to.
-        const previousMembership = current.schoolAccountId
+        const previousMembership = current.schoolAccountId && !replacedBilling
           ? await findLearnerMembership(tx as unknown as AppDb, {
               schoolId: current.schoolId,
               schoolAccountId: current.schoolAccountId,
@@ -1874,7 +2046,12 @@ export async function processCommunityPaymentEvent(
           autoAcceptMembers: eventCheckout.community.autoAcceptMembers,
           previousStatus: previousMembership?.status ?? null,
         });
-        const learnerMembership = current.schoolAccountId
+        // The first payment of a move to another plan: the old plan's
+        // billing is replaced once this is recorded.
+        const movingPlan =
+          current.status !== "paid" &&
+          communityPlanChange(previousMembership, eventCheckout.plan) === "allowed";
+        const learnerMembership = current.schoolAccountId && !replacedBilling
           ? await upsertLearnerMembership(
               tx as unknown as AppDb,
               {
@@ -1884,7 +2061,13 @@ export async function processCommunityPaymentEvent(
                 entityId: eventCheckout.community.publicId,
                 paymentPlanId: eventCheckout.plan.publicId,
                 status: membershipStatus,
-                role: membershipStatus === "active" ? "post" : "comment",
+                // A member changing plans keeps their role.
+                role:
+                  previousMembership?.status === "active" && membershipStatus === "active"
+                    ? previousMembership.role
+                    : membershipStatus === "active"
+                      ? "post"
+                      : "comment",
                 sessionId: current.publicId,
               },
               clock,
@@ -1893,6 +2076,25 @@ export async function processCommunityPaymentEvent(
         if (learnerMembership?.status === "rejected") {
           rejectedMembershipId = learnerMembership.id;
         }
+        if (learnerMembership && movingPlan) {
+          // The old plan's subscription no longer belongs to the membership;
+          // this checkout's own one is linked below once it is known.
+          await tx
+            .update(schema.learnerMemberships)
+            .set({ subscriptionId: null, subscriptionMethod: null, updatedAt: now })
+            .where(eq(schema.learnerMemberships.id, learnerMembership.id));
+          await supersedeCommunitySubscriptions(
+            tx as unknown as AppDb,
+            {
+              schoolId: current.schoolId,
+              membershipId: learnerMembership.id,
+              checkoutId: current.id,
+            },
+            clock,
+          );
+        }
+        const paymentMembershipId =
+          learnerMembership?.id ?? (replacedBilling ? current.membershipId : null);
         if (learnerMembership && current.membershipId !== learnerMembership.id) {
           await tx
             .update(schema.communityCheckoutAttempts)
@@ -1918,7 +2120,7 @@ export async function processCommunityPaymentEvent(
             id: uuidv7(clock),
             publicId: createPublicId("pay", clock),
             checkoutId: current.id,
-            membershipId: learnerMembership?.id ?? null,
+            membershipId: paymentMembershipId,
             providerPaymentId: paymentId,
             kind:
               eventCheckout.plan.kind === "subscription"
@@ -1959,7 +2161,7 @@ export async function processCommunityPaymentEvent(
             .update(schema.communityInvoices)
             .set({
               paymentId: payment.id,
-              membershipId: learnerMembership?.id ?? null,
+              membershipId: paymentMembershipId,
               providerInvoiceId:
                 stringValue(data.invoice_id) ?? invoice.providerInvoiceId,
               status: "paid",
@@ -1975,7 +2177,7 @@ export async function processCommunityPaymentEvent(
             publicId: createPublicId("inv", clock),
             paymentId: payment.id,
             checkoutId: current.id,
-            membershipId: learnerMembership?.id ?? null,
+            membershipId: paymentMembershipId,
             providerInvoiceId: stringValue(data.invoice_id),
             status: "paid",
             currency,
@@ -2003,7 +2205,7 @@ export async function processCommunityPaymentEvent(
             clock,
           );
         }
-        if (current.status !== "paid" && current.schoolAccountId) {
+        if (current.status !== "paid" && current.schoolAccountId && !replacedBilling) {
           await activateCommunityPlan(
             tx as unknown as AppDb,
             {
@@ -2164,6 +2366,19 @@ export async function processCommunityPaymentEvent(
         );
         return "processed";
       }
+      // Stop the billing this checkout's plan replaced. Runs on every
+      // payment of the checkout, so a cancellation that failed is retried.
+      await cancelSupersededCommunitySubscriptions(
+        db,
+        {
+          schoolId: eventCheckout.attempt.schoolId,
+          checkoutId: eventCheckout.attempt.id,
+          actorId: "payment:webhook",
+          requestId,
+        },
+        clock,
+        paymentProvider,
+      );
       await notifyPaymentSucceeded(db, { resourceType: "community", providerPaymentId: paymentId }, clock);
       return "processed";
     }
@@ -2382,6 +2597,15 @@ export async function processCommunityPaymentEvent(
           updatedAt: now,
         })
         .where(eq(schema.communitySubscriptions.id, subscription!.subscription.id));
+      // The member moved to another plan: whatever happens to the billing it
+      // replaced (cancelled, expired, renewed) leaves the membership alone.
+      if (subscription!.subscription.supersededByCheckoutId) return;
+      // A move to another plan happens with its first payment, which also
+      // replaces the old plan's billing; the new subscription starting before
+      // then neither moves the member nor takes over their membership.
+      if (await awaitingPlanChangePayment(tx as unknown as AppDb, subscription!.attempt)) {
+        return;
+      }
       const membershipId = subscription!.attempt.membershipId;
       if (membershipId) {
         // Link the membership when the subscription is learnt from a
@@ -2462,6 +2686,7 @@ export async function processCommunityPaymentEvent(
     const membershipId = subscription.attempt.membershipId;
     if (
       status === "active" &&
+      !subscription.subscription.supersededByCheckoutId &&
       membershipId &&
       (await membershipStatus(db, membershipId)) === "rejected"
     ) {

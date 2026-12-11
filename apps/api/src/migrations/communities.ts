@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import { communityGifUrls, communityVideoUrls } from "../communities.js";
+import { bumpPostActivity } from "../community-feed.js";
 import * as schema from "../db/schema/index.js";
+import { type AutoFollowMember, autoFollowCommunitySpaces } from "../space-auto-follow.js";
+import { ensureCommunitySpace } from "../spaces.js";
 import { majorToMinor } from "@courselit/api-contract/money";
 import type { AppDb } from "../types.js";
 
@@ -737,7 +740,6 @@ export async function importLegacyCommunities(
         slug,
         description: contentValue(record.description),
         banner: contentValue(record.banner),
-        categories: JSON.stringify(stringArray(record.categories).length > 0 ? stringArray(record.categories) : ["General"]),
         autoAcceptMembers: booleanValue(record.autoAcceptMembers, true),
         joiningReasonText: stringValue(record.joiningReasonText) ?? "",
         deletedAt: deleted ? timestamps.updatedAt : null,
@@ -746,6 +748,11 @@ export async function importLegacyCommunities(
         updatedAt: timestamps.updatedAt,
       });
       await addMapping(db, { clock: input.clock, runId, sourceSystem, sourceCollection: COLLECTIONS.communities, sourceId, targetTable: "communities", targetId, schoolId });
+      // Main's discussion categories become spaces open to the community's members.
+      const categories = stringArray(record.categories);
+      for (const category of deleted ? [] : categories.length > 0 ? categories : ["General"]) {
+        await ensureCommunitySpace(db, schoolId, sourceId, category, input.clock);
+      }
       counts.imported += 1;
       counts.communitiesImported += 1;
     }
@@ -876,6 +883,12 @@ export async function importLegacyCommunities(
       return mappedOrReject(COLLECTIONS.communities, communitySourceId, "communities");
     };
 
+    // Imported active members follow the community's auto-follow spaces,
+    // like members who join; one statement per community.
+    const importedActive = new Map<
+      string,
+      { schoolId: string; communityPublicId: string; members: AutoFollowMember[] }
+    >();
     for (const raw of data.memberships) {
       const record = asRecord(raw);
       const sourceId = sourceIdFor(record, "membershipId", "_id", "id");
@@ -951,6 +964,22 @@ export async function importLegacyCommunities(
       await addMapping(db, { clock: input.clock, runId, sourceSystem, sourceCollection: COLLECTIONS.memberships, sourceId, targetTable: "learnerMemberships", targetId, schoolId: communityRow.schoolId });
       counts.imported += 1;
       counts.membershipsImported += 1;
+      if (status === "active") {
+        const key = `${communityRow.schoolId}:${communityRow.publicId}`;
+        const group = importedActive.get(key) ?? {
+          schoolId: communityRow.schoolId,
+          communityPublicId: communityRow.publicId,
+          members: [],
+        };
+        group.members.push({
+          schoolAccountId: identity.schoolAccountId!,
+          paymentPlanId: paymentPlan[0]?.publicId ?? null,
+        });
+        importedActive.set(key, group);
+      }
+    }
+    for (const group of importedActive.values()) {
+      await autoFollowCommunitySpaces(db, group, input.clock);
     }
 
     for (const raw of data.posts) {
@@ -968,7 +997,7 @@ export async function importLegacyCommunities(
       if (await mappingStatus(COLLECTIONS.posts, sourceId, "communityPosts")) continue;
       const communityId = await communityTarget(record, COLLECTIONS.posts, sourceId);
       if (!communityId) continue;
-      const community = await db.select({ schoolId: schema.communities.schoolId }).from(schema.communities).where(eq(schema.communities.id, communityId)).limit(1);
+      const community = await db.select({ schoolId: schema.communities.schoolId, publicId: schema.communities.publicId }).from(schema.communities).where(eq(schema.communities.id, communityId)).limit(1);
       const communityRow = community[0];
       const timestamps = normalizeTimestamps(record, now);
       const identity = communityRow ? await resolveIdentity(db, sourceSystem, record, communityRow.schoolId) : { schoolAccountId: null };
@@ -984,6 +1013,8 @@ export async function importLegacyCommunities(
       const mediaRefs = await communityMedia(record, sourceId, communityRow.schoolId);
       if (mediaRefs === null) continue;
       if (!addReady()) continue;
+      // A post goes in the space named after its category on main.
+      const spaceId = await ensureCommunitySpace(db, communityRow.schoolId, communityRow.publicId, stringValue(record.category) ?? "General", input.clock);
       await db.insert(schema.communityPosts).values({
         id: targetId,
         publicId: sourceId,
@@ -992,10 +1023,11 @@ export async function importLegacyCommunities(
         schoolAccountId: identity.schoolAccountId!,
         title: stringValue(record.title) ?? "",
         content: contentValue(record.content),
-        category: stringValue(record.category) ?? "General",
+        spaceId,
         gifUrls: legacyGifUrls(record),
         videoUrls: legacyVideoUrls(record),
         pinned: booleanValue(record.pinned, false),
+        lastActivityAt: timestamps.createdAt,
         deletedAt: record.deleted === true ? timestamps.updatedAt : null,
         createdAt: timestamps.createdAt,
         updatedAt: timestamps.updatedAt,
@@ -1070,6 +1102,7 @@ export async function importLegacyCommunities(
           createdAt: timestamps.createdAt,
           updatedAt: timestamps.updatedAt,
         });
+        if (itemRecord.deleted !== true) await bumpPostActivity(db, postId, timestamps.createdAt);
         await persistCommunityMedia(mediaRefs, targetId, sourceId, postRow.schoolId);
         await addMapping(db, { clock: input.clock, runId, sourceSystem, sourceCollection: COLLECTIONS.comments, sourceId, targetTable: "communityComments", targetId, schoolId: postRow.schoolId });
         commentRows.set(sourceId, { id: targetId, postId, communityId: postRow.communityId, schoolId: postRow.schoolId });

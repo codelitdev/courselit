@@ -21,6 +21,73 @@ export * from "./school-subdomain.js";
 export * from "./space-icons.js";
 export * from "./team-permissions.js";
 export * from "./youtube.js";
+export * from "./community-content.js";
+export * from "./member-profile.js";
+export * from "./community-welcome.js";
+export * from "./community-gamification.js";
+export * from "./community-mentions.js";
+export * from "./community-feed.js";
+import {
+  COMMUNITY_FEED_SORTS,
+  COMMUNITY_FEED_TOP_PERIODS,
+  DEFAULT_COMMUNITY_FEED_SORT,
+  DEFAULT_COMMUNITY_FEED_TOP_PERIOD,
+} from "./community-feed.js";
+import { MENTION_SUGGESTIONS_LIMIT } from "./community-mentions.js";
+import { COMMUNITY_WELCOME_MESSAGE_MAX } from "./community-welcome.js";
+import {
+  CHALLENGE_BONUS_POINTS_MAX,
+  CHALLENGE_DESCRIPTION_MAX,
+  CHALLENGE_GOAL_MAX,
+  CHALLENGE_TITLE_MAX,
+  COMMUNITY_CHALLENGE_GOALS,
+  COMMUNITY_LEADERBOARD_PERIODS,
+  COMMUNITY_POINTS_MAX,
+  REACTION_POINTS_DAILY_CAP_MAX,
+} from "./community-gamification.js";
+import {
+  COMMUNITY_PROFILE_FIELD_OPTIONS_MAX,
+  COMMUNITY_PROFILE_FIELD_VALUE_MAX,
+  COMMUNITY_PROFILE_FIELDS_MAX,
+  isProfileLinkUrl,
+  PROFILE_HEADLINE_MAX,
+  PROFILE_LINKS_MAX,
+  PROFILE_LOCATION_MAX,
+} from "./member-profile.js";
+import {
+  EVENT_AUDIENCES,
+  EVENT_DESCRIPTION_MAX_LENGTH,
+  EVENT_RSVP_RESPONSES,
+  EVENT_STATUSES,
+  EVENT_TITLE_MAX_LENGTH,
+  EVENT_URL_MAX_LENGTH,
+  isValidTimeZone,
+  parseEventAudiences,
+} from "./events.js";
+export * from "./events.js";
+import { canonicalTimeZone } from "./time-zones.js";
+export * from "./time-zones.js";
+import {
+  COMMUNITY_POST_DRAFT_FAILURES,
+  COMMUNITY_POST_DRAFT_REPEATS,
+  COMMUNITY_POST_DRAFT_STATUSES,
+} from "./community-post-drafts.js";
+export * from "./community-post-drafts.js";
+import {
+  COMMUNITY_POLL_MAX_DURATION_DAYS,
+  COMMUNITY_POLL_MAX_OPTIONS,
+  COMMUNITY_POLL_MIN_OPTIONS,
+  COMMUNITY_POLL_OPTION_MAX_LENGTH,
+  COMMUNITY_POLL_QUESTION_MAX_LENGTH,
+  communityPollOptionsAreUnique,
+} from "./community-polls.js";
+export * from "./community-polls.js";
+import {
+  DIRECT_MESSAGE_CANNOT_SEND_REASONS,
+  DIRECT_MESSAGE_POLICIES,
+} from "./direct-messages.js";
+export * from "./direct-messages.js";
+import { COMMUNITY_CONTENT_MAX_LENGTH } from "./community-content.js";
 
 import {
   containsQuizAnswers,
@@ -503,6 +570,83 @@ export const schoolOverviewSchema = z.object({
   communityMembers: activityMetricSchema,
   subscribers: activityMetricSchema,
 });
+
+export const communityAnalyticsQuerySchema = z.object({
+  range: productAnalyticsRangeSchema.default("30d"),
+  /** Only members on this community plan (its id); every plan when left out. */
+  planId: z.string().trim().min(1).max(100).optional(),
+});
+const communityCountMetricSchema = z.object({
+  count: z.number().int().nonnegative(),
+  growth: analyticsGrowthSchema,
+});
+/**
+ * A community's health for its owner. "Members" hold access to the community
+ * (active, in a payment grace period, or paused). A member is active on a day
+ * when they posted, commented, reacted, opened a feed or signed in.
+ */
+export const communityAnalyticsSchema = z.object({
+  communityId: z.string(),
+  range: productAnalyticsRangeSchema,
+  planId: z.string().nullable(),
+  currency: z.string(),
+  /** Members holding access now. */
+  members: z.number().int().nonnegative(),
+  activeMembers: z.object({
+    /** Members active today, in the last 7 days and in the last 30 days (UTC). */
+    daily: z.number().int().nonnegative(),
+    weekly: z.number().int().nonnegative(),
+    monthly: z.number().int().nonnegative(),
+    /** Members active at least once in the period. */
+    period: communityCountMetricSchema,
+    /** Members active on each day of the period. */
+    points: z.array(
+      z.object({ date: z.string(), count: z.number().int().nonnegative() }),
+    ),
+  }),
+  posts: communityCountMetricSchema,
+  comments: communityCountMetricSchema,
+  /** Memberships that started giving access in the period. */
+  joins: communityCountMetricSchema,
+  /** Memberships that stopped giving access: left, ran out, removed or banned. */
+  leaves: communityCountMetricSchema,
+  /** leaves ÷ members at the start of the period; null with none then. */
+  churnRate: z.number().nonnegative().nullable(),
+  /** Per week (starting Monday, UTC) of the period. */
+  weeks: z.array(
+    z.object({
+      weekStart: z.string(),
+      posts: z.number().int().nonnegative(),
+      comments: z.number().int().nonnegative(),
+      joins: z.number().int().nonnegative(),
+      leaves: z.number().int().nonnegative(),
+    }),
+  ),
+  /** The busiest spaces of the period, by posts plus comments. */
+  topSpaces: z.array(
+    z.object({
+      spaceId: z.string(),
+      name: z.string(),
+      posts: z.number().int().nonnegative(),
+      comments: z.number().int().nonnegative(),
+      /** Members who posted or commented there. */
+      contributors: z.number().int().nonnegative(),
+    }),
+  ),
+  /** Community payments received in the period, less refunds, in `currency`. */
+  revenue: z.object({
+    amountMinor: z.number().int().nonnegative(),
+    growth: analyticsGrowthSchema,
+    /** revenue ÷ members now; null without members. */
+    perMemberMinor: z.number().int().nonnegative().nullable(),
+  }),
+  /** Monthly recurring revenue of live subscriptions now (yearly ones ÷ 12). */
+  mrr: z.object({
+    amountMinor: z.number().int().nonnegative(),
+    subscriptions: z.number().int().nonnegative(),
+  }),
+});
+export type CommunityAnalytics = z.infer<typeof communityAnalyticsSchema>;
 const storefrontPlanInputFields = {
   name: z.string().trim().min(1).max(200),
   description: z.string().max(2_000).default(""),
@@ -526,16 +670,17 @@ const storefrontPlanInputFields = {
   installmentCount: z.number().int().min(2).max(60).nullable().optional(),
   providerProductId: z.string().trim().min(1).max(200).nullable().optional(),
 } as const;
+function requirePlanType(value: { kind?: unknown; type?: unknown }, ctx: z.RefinementCtx) {
+  if (!value.kind && !value.type) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["type"] });
+  }
+}
 export const createStorefrontPlanBodySchema = z
   .object({
     ...storefrontPlanInputFields,
   })
   .strict()
-  .superRefine((value, ctx) => {
-    if (!value.kind && !value.type) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["type"] });
-    }
-  });
+  .superRefine(requirePlanType);
 export const updateStorefrontPlanBodySchema = z
   .object({
     name: z.string().trim().min(1).max(200).optional(),
@@ -558,7 +703,15 @@ export const updateStorefrontPlanBodySchema = z
 
 export const communityPaymentPlanSchema = storefrontPlanSchema
   .omit({ productId: true })
-  .extend({ communityId: z.string() });
+  .extend({
+    communityId: z.string(),
+    /**
+     * The creator badged this plan "Recommended" on the join page. At most one
+     * active plan of a community has it. Unrelated to `isDefault`, which only
+     * puts a plan first (and is set on the first plan automatically).
+     */
+    recommended: z.boolean(),
+  });
 /**
  * Public-safe summary of a product included with a community plan. Only
  * published products are listed, so drafts never leak to storefront visitors.
@@ -570,11 +723,34 @@ export const publicIncludedProductSchema = z.object({
   title: z.string(),
   featuredImage: mediaRefSchema.nullable(),
 });
+/** A community space a plan gives access to, as storefront visitors see it. */
+export const publicUnlockedSpaceSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+});
 export const publicCommunityPaymentPlanSchema = communityPaymentPlanSchema.extend({
   includedProductSummaries: z.array(publicIncludedProductSchema),
+  /**
+   * The community spaces the plan opens: those unlocked for this plan, plus
+   * those unlocked for every member of the community. Course discussion
+   * spaces are left out.
+   */
+  unlockedSpaces: z.array(publicUnlockedSpaceSchema),
 });
-export const createCommunityPaymentPlanBodySchema = createStorefrontPlanBodySchema;
-export const updateCommunityPaymentPlanBodySchema = updateStorefrontPlanBodySchema;
+const recommendedPlanField = {
+  /** Badge the plan "Recommended" on the join page; clears it on the others. */
+  recommended: z.boolean().optional(),
+} as const;
+export const createCommunityPaymentPlanBodySchema = z
+  .object({
+    ...storefrontPlanInputFields,
+    ...recommendedPlanField,
+  })
+  .strict()
+  .superRefine(requirePlanType);
+export const updateCommunityPaymentPlanBodySchema =
+  updateStorefrontPlanBodySchema.extend(recommendedPlanField);
 
 /** A discount code as learners type it: letters, digits, `-` and `_`. */
 export const COUPON_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -955,6 +1131,9 @@ export const schoolSchema = z.object({
   /** The learner-side language (docs/learner-i18n-prd.md). */
   locale: learnerLocaleSchema,
   currency: z.string(),
+  /** The school's IANA time zone, the default for events and scheduled posts;
+   * null until the team picks one. */
+  timeZone: z.string().nullable(),
   /** The owner asked to remove the "Powered by CourseLit" badge. */
   hideCourseLitBranding: z.boolean(),
   /** Pre-launch: the storefront's robots.txt keeps every crawler out. */
@@ -1477,6 +1656,23 @@ export const createSchoolWebsitePageBodySchema = z
 export const createSchoolWebsiteBlogBodySchema = z
   .object({ title: z.string().trim().min(1).max(200) })
   .strict();
+/** An IANA time zone (not a bare UTC offset), in the runtime's canonical spelling. */
+export const schoolTimeZoneSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .transform((value, ctx) => {
+    const zone = canonicalTimeZone(value);
+    if (!zone) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Use an IANA time zone, such as Europe/Berlin.",
+      });
+      return z.NEVER;
+    }
+    return zone;
+  });
 export const updateSchoolBodySchema = z
   .object({
     /** The language learners see on the site and in emails. */
@@ -1488,6 +1684,9 @@ export const updateSchoolBodySchema = z
       .regex(/^[A-Za-z]{3}$/)
       .transform((value) => value.toUpperCase())
       .optional(),
+    /** The school's IANA time zone, e.g. Europe/Berlin: the default for events
+     * and scheduled posts. Stored in its canonical spelling. */
+    timeZone: schoolTimeZoneSchema.optional(),
     /** Needs a paid plan (`remove_branding`) to turn on. */
     hideCourseLitBranding: z.boolean().optional(),
     /** Keep every crawler out of the storefront (pre-launch). */
@@ -1507,6 +1706,7 @@ export const updateSchoolBodySchema = z
     (value) =>
       value.locale !== undefined ||
       value.currency !== undefined ||
+      value.timeZone !== undefined ||
       value.hideCourseLitBranding !== undefined ||
       value.hideFromSearch !== undefined ||
       value.blockAiTraining !== undefined ||
@@ -2019,12 +2219,527 @@ export const processScormPackageBodySchema = z.object({
 });
 export { evaluateQuizBodySchema, quizEvaluationSchema };
 
+/** A link on a learner's profile: a label and an http(s) URL. */
+export const profileLinkSchema = z.object({
+  label: z.string().trim().min(1).max(60),
+  url: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine(isProfileLinkUrl, { message: "Links must start with http:// or https://" }),
+});
+export type ProfileLink = z.infer<typeof profileLinkSchema>;
+
+/**
+ * A field the community's owner adds to member profiles: free text, or one
+ * choice from a list. Members fill it in if they want to.
+ */
+export const communityProfileFieldSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  type: z.enum(["text", "select"]),
+  /** The choices of a `select` field; empty for `text`. */
+  options: z.array(z.string()),
+});
+export type CommunityProfileField = z.infer<typeof communityProfileFieldSchema>;
+
+export const communityProfileFieldInputSchema = z
+  .object({
+    /** Keep an existing field's id so members' answers stay with it. */
+    id: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,40}$/)
+      .optional(),
+    label: z.string().trim().min(1).max(80),
+    type: z.enum(["text", "select"]),
+    options: z
+      .array(z.string().trim().min(1).max(80))
+      .max(COMMUNITY_PROFILE_FIELD_OPTIONS_MAX)
+      .default([]),
+  })
+  .superRefine((field, ctx) => {
+    if (field.type === "select" && field.options.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["options"],
+        message: "A choice field needs at least one option",
+      });
+    }
+    const lower = field.options.map((option) => option.toLowerCase());
+    if (new Set(lower).size !== lower.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["options"],
+        message: "Options must be unique",
+      });
+    }
+  });
+
+/** A community's member directory and profile fields, for its team. */
+export const communityDirectorySettingsSchema = z.object({
+  communityId: z.string(),
+  /** Members see the directory only while this is on. Off by default. */
+  enabled: z.boolean(),
+  /**
+   * Whether members may filter the directory by plan. The school's team
+   * always can; members can't unless this is on, since a plan can reveal what
+   * someone pays.
+   */
+  membersCanFilterByPlan: z.boolean(),
+  profileFields: z.array(communityProfileFieldSchema),
+});
+
+export const updateCommunityDirectorySettingsBodySchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    membersCanFilterByPlan: z.boolean().optional(),
+    /** Replaces the whole list; a field left out is removed. */
+    profileFields: z
+      .array(communityProfileFieldInputSchema)
+      .max(COMMUNITY_PROFILE_FIELDS_MAX)
+      .optional(),
+  })
+  .superRefine((body, ctx) => {
+    const labels = (body.profileFields ?? []).map((field) => field.label.toLowerCase());
+    if (new Set(labels).size !== labels.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["profileFields"],
+        message: "Field labels must be unique",
+      });
+    }
+    const ids = (body.profileFields ?? []).flatMap((field) =>
+      field.id ? [field.id] : [],
+    );
+    if (new Set(ids).size !== ids.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["profileFields"],
+        message: "Field ids must be unique",
+      });
+    }
+  });
+
+/** One answer to a community profile field, as a profile shows it. */
+export const communityProfileFieldValueSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  value: z.string(),
+});
+
+/**
+ * A person in a community's member directory. Only what the member put on
+ * their profile is here: never an email address or anything about payments.
+ */
+export const communityDirectoryMemberSchema = z.object({
+  /** The member's profile id, for `getLearnerCommunityMember`. */
+  id: z.string(),
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+  headline: z.string(),
+  location: z.string(),
+  role: z.enum(["member", "moderator", "owner"]),
+  /** A member of the school's team. */
+  team: z.boolean(),
+  /** When they joined the community. */
+  memberSince: z.string(),
+});
+
+/** A member's full profile in a community. */
+export const communityMemberProfileSchema = communityDirectoryMemberSchema.extend({
+  bio: z.string(),
+  links: z.array(profileLinkSchema),
+  customFields: z.array(communityProfileFieldValueSchema),
+  /** Their latest posts in spaces the viewer can open. */
+  recentPosts: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      spaceId: z.string().nullable(),
+      createdAt: z.string(),
+    }),
+  ),
+  /**
+   * Whether the viewer may send them a direct message (`startLearnerConversation`).
+   * Set for learner viewers; false for themselves.
+   */
+  canMessage: z.boolean().optional(),
+});
+
+export const communityDirectoryQuerySchema = z.object({
+  cursor: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(24),
+  /** Matches the name or headline. */
+  search: z.string().trim().max(200).optional(),
+  /** Members who can open this space. */
+  spaceId: z.string().optional(),
+  /** Members on this plan; only when the viewer may filter by plan. */
+  planId: z.string().optional(),
+});
+
+export const communityDirectorySchema = z.object({
+  items: z.array(communityDirectoryMemberSchema),
+  nextCursor: z.string().nullable(),
+  filters: z.object({
+    /** The community spaces the viewer can open. */
+    spaces: z.array(z.object({ id: z.string(), name: z.string() })),
+    /** The community's plans; empty unless the viewer may filter by plan. */
+    plans: z.array(z.object({ id: z.string(), name: z.string() })),
+  }),
+});
+
+/** The signed-in learner's own settings in a community's directory. */
+export const learnerCommunityProfileSchema = z.object({
+  communityId: z.string(),
+  /** Whether the community's directory is on. */
+  directoryEnabled: z.boolean(),
+  /** Whether points, the leaderboard, streaks and challenges are on. */
+  gamificationEnabled: z.boolean(),
+  /** The learner chose to show in the member directory. Off by default. */
+  showInDirectory: z.boolean(),
+  /** Team members show in the directory whenever it is on. */
+  alwaysShown: z.boolean(),
+  fields: z.array(communityProfileFieldSchema),
+  /** Field id to the learner's answer. */
+  customFields: z.record(z.string(), z.string()),
+});
+
+export const updateLearnerCommunityProfileBodySchema = z.object({
+  showInDirectory: z.boolean().optional(),
+  /** Field id to answer; an empty answer clears it. Replaces all answers. */
+  customFields: z
+    .record(z.string(), z.string().trim().max(COMMUNITY_PROFILE_FIELD_VALUE_MAX))
+    .optional(),
+});
+
+/** The community's welcome flow settings, as its owner sets them. */
+export const communityWelcomeSettingsSchema = z.object({
+  communityId: z.string(),
+  /**
+   * Shown once in the app on a new member's first visit and emailed to them
+   * when they join. Plain text; blank lines separate paragraphs. Empty sends
+   * and shows nothing.
+   */
+  message: z.string(),
+  /** Whether new members see the getting-started checklist on Home. */
+  checklistEnabled: z.boolean(),
+});
+
+export const updateCommunityWelcomeSettingsBodySchema = z.object({
+  message: z.string().max(COMMUNITY_WELCOME_MESSAGE_MAX).optional(),
+  checklistEnabled: z.boolean().optional(),
+});
+
+export const directMessagePolicySchema = z.enum(DIRECT_MESSAGE_POLICIES);
+
+/** The community's direct message settings, as its owner sets them. */
+export const communityMessagingSettingsSchema = z.object({
+  communityId: z.string(),
+  /** Members can message each other privately only while this is on. Off by default. */
+  enabled: z.boolean(),
+  /**
+   * Who members may start a conversation with: `everyone` in the community,
+   * or only the school's `team`. The team may message anyone.
+   */
+  whoCanMessage: directMessagePolicySchema,
+});
+
+export const updateCommunityMessagingSettingsBodySchema = z.object({
+  enabled: z.boolean().optional(),
+  whoCanMessage: directMessagePolicySchema.optional(),
+});
+
+export const directMessageCannotSendReasonSchema = z.enum(
+  DIRECT_MESSAGE_CANNOT_SEND_REASONS,
+);
+
+/** The other person in a direct conversation, as the viewer sees them. */
+export const learnerConversationMemberSchema = z.object({
+  /** Their profile id (a school account's public id). */
+  id: z.string(),
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+  /** A member of the school's team. */
+  team: z.boolean(),
+  /** Whether the viewer may open their directory profile. */
+  profileVisible: z.boolean(),
+});
+
+/** A private conversation between the viewer and one other person. */
+export const learnerConversationSchema = z.object({
+  id: z.string(),
+  member: learnerConversationMemberSchema,
+  lastMessage: z
+    .object({
+      /** The message's text on one line, shortened. */
+      preview: z.string(),
+      fromMe: z.boolean(),
+      createdAt: z.string(),
+    })
+    .nullable(),
+  /** Messages from the other person the viewer hasn't opened yet. */
+  unreadCount: z.number().int(),
+  canSend: z.boolean(),
+  cannotSendReason: directMessageCannotSendReasonSchema.nullable(),
+  /** The viewer blocked the other person. */
+  blockedByMe: z.boolean(),
+  lastMessageAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+export const learnerConversationListQuerySchema = z.object({
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const startLearnerConversationBodySchema = z.object({
+  /** The profile id of the person to message. */
+  memberId: z.string().trim().min(1).max(100),
+});
+
+/** A message in a direct conversation. */
+export const learnerDirectMessageSchema = z.object({
+  id: z.string(),
+  fromMe: z.boolean(),
+  /** Rich text (the editor's JSON document) or plain text; empty once removed. */
+  content: z.string(),
+  /** A moderator removed it after it was reported. */
+  removed: z.boolean(),
+  createdAt: z.string(),
+});
+
+export const learnerDirectMessageListQuerySchema = z.object({
+  /** Older messages than this page's last one. */
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+});
+
+export const sendLearnerDirectMessageBodySchema = z.object({
+  content: z.string().trim().min(1).max(COMMUNITY_CONTENT_MAX_LENGTH),
+});
+
+export const reportLearnerDirectMessageBodySchema = z.object({
+  reason: z.string().trim().min(1).max(2_000),
+});
+
+/** What the signed-in member still has to see or do to get started. */
+export const learnerCommunityWelcomeSchema = z.object({
+  communityId: z.string(),
+  communityName: z.string(),
+  /** The owner's welcome message; empty when there is none. */
+  message: z.string(),
+  /** The member already closed the welcome message. */
+  messageSeen: z.boolean(),
+  /** The owner turned the getting-started checklist on. */
+  checklistEnabled: z.boolean(),
+  /** The member dismissed the checklist (and the profile prompt). */
+  checklistDismissed: z.boolean(),
+  /** Which getting-started steps the member has done. */
+  steps: z.object({
+    completeProfile: z.boolean(),
+    introduceYourself: z.boolean(),
+    firstComment: z.boolean(),
+  }),
+});
+
+export const updateLearnerCommunityWelcomeBodySchema = z.object({
+  messageSeen: z.literal(true).optional(),
+  checklistDismissed: z.literal(true).optional(),
+});
+
+/** How many points each kind of activity is worth in a community. */
+export const communityPointValuesSchema = z.object({
+  post: z.number().int(),
+  comment: z.number().int(),
+  reactionReceived: z.number().int(),
+  pollVote: z.number().int(),
+  eventRsvp: z.number().int(),
+});
+
+const pointValueInput = z.number().int().min(0).max(COMMUNITY_POINTS_MAX);
+
+/** The community's gamification settings, as its owner sets them. */
+export const communityGamificationSettingsSchema = z.object({
+  communityId: z.string(),
+  /** Points, leaderboards, streaks and challenges; off until the owner turns them on. */
+  enabled: z.boolean(),
+  points: communityPointValuesSchema,
+  /** The most points a member gets from reactions to their content in one day. */
+  reactionPointsDailyCap: z.number().int(),
+});
+
+export const updateCommunityGamificationSettingsBodySchema = z.object({
+  enabled: z.boolean().optional(),
+  points: z
+    .object({
+      post: pointValueInput.optional(),
+      comment: pointValueInput.optional(),
+      reactionReceived: pointValueInput.optional(),
+      pollVote: pointValueInput.optional(),
+      eventRsvp: pointValueInput.optional(),
+    })
+    .optional(),
+  reactionPointsDailyCap: z.number().int().min(0).max(REACTION_POINTS_DAILY_CAP_MAX).optional(),
+});
+
+export const communityLeaderboardPeriodSchema = z.enum(COMMUNITY_LEADERBOARD_PERIODS);
+
+export const communityLeaderboardQuerySchema = z.object({
+  period: communityLeaderboardPeriodSchema.default("week"),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+});
+
+/** A member on a leaderboard. */
+export const communityLeaderboardMemberSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+});
+
+/** The community's leaderboard as the school's team sees it, with every member named. */
+export const communityLeaderboardSchema = z.object({
+  period: communityLeaderboardPeriodSchema,
+  /** The first day (in the school's time zone) the period counts; null for all time. */
+  since: z.string().nullable(),
+  items: z.array(
+    z.object({
+      rank: z.number().int(),
+      points: z.number().int(),
+      member: communityLeaderboardMemberSchema,
+    }),
+  ),
+});
+
+/** A leaderboard entry as members see it. */
+export const learnerLeaderboardEntrySchema = z.object({
+  rank: z.number().int(),
+  points: z.number().int(),
+  /**
+   * Null for a member who doesn't show in the member directory: they keep
+   * their place but appear as a hidden member.
+   */
+  member: communityLeaderboardMemberSchema.nullable(),
+  /** The entry is the viewer's own. */
+  isViewer: z.boolean(),
+});
+
+export const learnerLeaderboardSchema = z.object({
+  period: communityLeaderboardPeriodSchema,
+  since: z.string().nullable(),
+  items: z.array(learnerLeaderboardEntrySchema),
+  /** The viewer's own place; rank is null until they have points in the period. */
+  viewer: z.object({ rank: z.number().int().nullable(), points: z.number().int() }),
+});
+
+export const communityChallengeGoalSchema = z.enum(COMMUNITY_CHALLENGE_GOALS);
+export const communityChallengeStatusSchema = z.enum(["upcoming", "active", "ended"]);
+
+/** A time-boxed community challenge, as the school's team sees it. */
+export const communityChallengeSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string(),
+  startsAt: z.string(),
+  endsAt: z.string(),
+  /** Whether it counts posts or comments (replies included). */
+  goal: communityChallengeGoalSchema,
+  /** How many posts or comments complete it. */
+  goalCount: z.number().int(),
+  /** The space whose posts or comments count; null for any space. */
+  spaceId: z.string().nullable(),
+  spaceName: z.string().nullable(),
+  /** Points awarded on completion, while gamification is on. */
+  bonusPoints: z.number().int(),
+  status: communityChallengeStatusSchema,
+  participants: z.number().int(),
+  completions: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+const challengeFields = {
+  title: z.string().trim().min(1).max(CHALLENGE_TITLE_MAX),
+  description: z.string().max(CHALLENGE_DESCRIPTION_MAX),
+  startsAt: z.string().datetime({ offset: true }),
+  endsAt: z.string().datetime({ offset: true }),
+  goal: communityChallengeGoalSchema,
+  goalCount: z.number().int().min(1).max(CHALLENGE_GOAL_MAX),
+  spaceId: z.string().trim().min(1).max(100).nullable(),
+  bonusPoints: z.number().int().min(0).max(CHALLENGE_BONUS_POINTS_MAX),
+};
+
+export const createCommunityChallengeBodySchema = z.object({
+  ...challengeFields,
+  description: challengeFields.description.default(""),
+  spaceId: challengeFields.spaceId.optional(),
+  bonusPoints: challengeFields.bonusPoints.default(0),
+});
+
+export const updateCommunityChallengeBodySchema = z.object({
+  title: challengeFields.title.optional(),
+  description: challengeFields.description.optional(),
+  startsAt: challengeFields.startsAt.optional(),
+  endsAt: challengeFields.endsAt.optional(),
+  goal: challengeFields.goal.optional(),
+  goalCount: challengeFields.goalCount.optional(),
+  spaceId: challengeFields.spaceId.optional(),
+  bonusPoints: challengeFields.bonusPoints.optional(),
+});
+
+/** A challenge as a member sees it, with their own progress. */
+export const learnerCommunityChallengeSchema = communityChallengeSchema
+  .omit({ completions: true, createdAt: true, updatedAt: true })
+  .extend({
+    joined: z.boolean(),
+    /** The member's posts or comments that count so far (from the start). */
+    progress: z.number().int(),
+    completedAt: z.string().nullable(),
+  });
+
+/** The signed-in member's points, streak and the community's challenges. */
+export const learnerCommunityGamificationSchema = z.object({
+  communityId: z.string(),
+  /** Off: the community shows no points, leaderboards, streaks or challenges. */
+  enabled: z.boolean(),
+  pointValues: communityPointValuesSchema,
+  reactionPointsDailyCap: z.number().int(),
+  points: z.object({
+    week: z.number().int(),
+    month: z.number().int(),
+    allTime: z.number().int(),
+  }),
+  /** The member's place on this week's leaderboard; null without points this week. */
+  weekRank: z.number().int().nullable(),
+  streak: z.object({
+    current: z.number().int(),
+    longest: z.number().int(),
+    activeToday: z.boolean(),
+  }),
+  /** The top members this week. */
+  topThisWeek: z.array(learnerLeaderboardEntrySchema),
+  /** Challenges running now or starting later, soonest ending first. */
+  challenges: z.array(learnerCommunityChallengeSchema),
+});
+
+/** A member's profile as the school's team sees it in the member list. */
+export const adminCommunityMemberProfileSchema = z.object({
+  headline: z.string(),
+  location: z.string(),
+  bio: z.string(),
+  links: z.array(profileLinkSchema),
+  showInDirectory: z.boolean(),
+  customFields: z.array(communityProfileFieldValueSchema),
+});
+
 export const communityActorSchema = z.object({
   id: z.string(),
   kind: z.enum(["learner", "admin"]),
   name: z.string(),
   email: z.string().email().nullable(),
   imageUrl: z.string().nullable(),
+  /** The person's community profile id (see `getLearnerCommunityMember`). */
+  profileId: z.string().optional(),
 });
 
 export const communityMembershipSchema = z.object({
@@ -2040,11 +2755,19 @@ export const communityMembershipSchema = z.object({
     "pending",
     "rejected",
     "paused",
+    /** Banned, or suspended until `bannedUntil` (issue #1046). */
+    "banned",
   ]),
   role: z.enum(["member", "moderator", "owner"]),
   joiningReason: z.string(),
   rejectionReason: z.string().nullable(),
   paymentPlanId: z.string().nullable(),
+  /** A banned membership's end: null for a ban, a time for a suspension. */
+  bannedUntil: z.string().nullable(),
+  /** Muted: the member reads the community but can't post, comment or react. */
+  muted: z.boolean(),
+  /** When the mute ends on its own; null for one that lasts until lifted. */
+  mutedUntil: z.string().nullable(),
   /** Admin member list only: the provider subscription and how it's paid. */
   subscriptionId: z.string().nullable().optional(),
   subscriptionMethod: z.string().nullable().optional(),
@@ -2059,6 +2782,22 @@ export const communityMembershipSchema = z.object({
    * arrived. It can't be approved (`payment_not_received`) until it is paid.
    */
   awaitingPayment: z.boolean().optional(),
+  /**
+   * Admin member list only: when the member was last seen, the later of their
+   * last sign-in to the school and their latest post or comment here.
+   */
+  lastSeenAt: z.string().nullable().optional(),
+  /** Admin member list only: the member's posts in this community. */
+  postsCount: z.number().int().nonnegative().optional(),
+  /**
+   * Admin member list only: what the member has paid for this community, net
+   * of refunds, one entry per currency.
+   */
+  totalPaid: z
+    .array(z.object({ currency: z.string(), amountMinor: z.number().int() }))
+    .optional(),
+  /** Admin member list only: the member's community profile. */
+  profile: adminCommunityMemberProfileSchema.optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -2070,7 +2809,6 @@ export const communitySchema = z.object({
   slug: z.string(),
   description: z.string(),
   banner: z.string(),
-  categories: z.array(z.string()),
   autoAcceptMembers: z.boolean(),
   joiningReasonText: z.string(),
   enabled: z.boolean(),
@@ -2121,7 +2859,6 @@ export const createCommunityBodySchema = z.object({
     .optional(),
   description: z.string().max(20_000).default(""),
   banner: z.string().max(20_000).default(""),
-  categories: z.array(z.string().trim().min(1).max(100)).min(1).default(["General"]),
   autoAcceptMembers: z.boolean().default(true),
   joiningReasonText: z.string().max(500).default(""),
 });
@@ -2137,19 +2874,10 @@ export const updateCommunityBodySchema = z.object({
     .optional(),
   description: z.string().max(20_000).optional(),
   banner: z.string().max(20_000).optional(),
-  categories: z.array(z.string().trim().min(1).max(100)).min(1).optional(),
   autoAcceptMembers: z.boolean().optional(),
   joiningReasonText: z.string().max(500).optional(),
   enabled: z.boolean().optional(),
   featuredImage: mediaRefSchema.nullable().optional(),
-});
-
-export const addCommunityCategoryBodySchema = z.object({
-  category: z.string().trim().min(1).max(100),
-});
-
-export const deleteCommunityCategoryBodySchema = z.object({
-  migrateToCategory: z.string().trim().min(1).max(100).nullable().optional(),
 });
 
 export const communityMediaSchema = z.object({
@@ -2193,6 +2921,82 @@ export const communityVideoUrlSchema = z
   });
 const communityVideoUrlsSchema = z.array(communityVideoUrlSchema).max(10).optional();
 
+const communityPollOptionsSchema = z
+  .array(z.string().trim().min(1).max(COMMUNITY_POLL_OPTION_MAX_LENGTH))
+  .min(COMMUNITY_POLL_MIN_OPTIONS)
+  .max(COMMUNITY_POLL_MAX_OPTIONS)
+  .refine(communityPollOptionsAreUnique, "Each option must be different.");
+
+/**
+ * A poll to put on a post. Without a question, members see the post's title
+ * as the question. Without `endsAt`, it stays open until closed.
+ */
+export const communityPollInputSchema = z.object({
+  question: z.string().trim().max(COMMUNITY_POLL_QUESTION_MAX_LENGTH).optional(),
+  options: communityPollOptionsSchema,
+  /** Whether a member may pick more than one option. */
+  multipleChoice: z.boolean().optional(),
+  /** When voting ends; must be in the future. */
+  endsAt: z.string().datetime({ offset: true }).nullable().optional(),
+});
+export type CommunityPollInput = z.infer<typeof communityPollInputSchema>;
+
+/**
+ * A poll on a draft or scheduled post. It closes a number of days after it is
+ * published (or stays open), so a weekly post gets a fresh poll every week.
+ */
+export const communityPostDraftPollSchema = z.object({
+  question: z.string().trim().max(COMMUNITY_POLL_QUESTION_MAX_LENGTH).optional(),
+  options: communityPollOptionsSchema,
+  multipleChoice: z.boolean().optional(),
+  durationDays: z
+    .number()
+    .int()
+    .min(1)
+    .max(COMMUNITY_POLL_MAX_DURATION_DAYS)
+    .nullable()
+    .optional(),
+});
+export type CommunityPostDraftPoll = z.infer<typeof communityPostDraftPollSchema>;
+
+/**
+ * A post's poll as the viewer sees it. Counts are null until the viewer may
+ * see results (after voting or once closed; always for the author and
+ * moderators). Who voted for what is never shown.
+ */
+export const communityPollSchema = z.object({
+  /** Empty when the post's title is the question. */
+  question: z.string(),
+  multipleChoice: z.boolean(),
+  endsAt: z.string().nullable(),
+  /** Set when the author or a moderator closed it early. */
+  closedAt: z.string().nullable(),
+  /** Whether voting has ended, early or at `endsAt`. */
+  closed: z.boolean(),
+  options: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      votes: z.number().int().nonnegative().nullable(),
+    }),
+  ),
+  /** How many people voted. */
+  voters: z.number().int().nonnegative(),
+  /** The options the viewer picked; empty if they haven't voted. */
+  viewerOptionIds: z.array(z.string()),
+  resultsVisible: z.boolean(),
+  /** Whether the viewer may vote, or change their vote, now. */
+  canVote: z.boolean(),
+  /** Whether the viewer may close it: the author or a moderator, while it is open. */
+  canClose: z.boolean(),
+});
+export type CommunityPoll = z.infer<typeof communityPollSchema>;
+
+/** A member's vote: the options they pick. An empty list takes their vote back. */
+export const voteCommunityPollBodySchema = z.object({
+  optionIds: z.array(z.string().min(1).max(100)).max(COMMUNITY_POLL_MAX_OPTIONS),
+});
+
 export const learnerGifSearchQuerySchema = z.object({
   q: z.string().max(200).optional(),
 });
@@ -2216,6 +3020,38 @@ export const communityReactionSchema = z.object({
   active: z.boolean(),
 });
 
+/** A member @mentioned in a post or comment, as the reader sees them. */
+export const communityMentionSchema = z.object({
+  /** The member's profile id (see `getLearnerCommunityMember`). */
+  id: z.string(),
+  /** Their current display name. */
+  name: z.string(),
+  /** Whether the reader may open their profile in the member directory. */
+  profileVisible: z.boolean(),
+});
+
+/** Someone the @ picker suggests: never an email address. */
+export const mentionSuggestionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+});
+
+export const mentionSuggestionsQuerySchema = z.object({
+  /** The start of a name, or of a word in it. Empty lists people by name. */
+  search: z.string().trim().max(100).optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MENTION_SUGGESTIONS_LIMIT)
+    .default(MENTION_SUGGESTIONS_LIMIT),
+});
+
+export const mentionSuggestionsSchema = z.object({
+  items: z.array(mentionSuggestionSchema),
+});
+
 export const communityPostSchema = z.object({
   id: z.string(),
   communityId: z.string(),
@@ -2224,15 +3060,22 @@ export const communityPostSchema = z.object({
   author: communityActorSchema.nullable(),
   title: z.string(),
   content: z.string(),
-  category: z.string(),
+  /** The space the post is in. */
+  spaceId: z.string().nullable(),
   media: z.array(communityMediaSchema),
   gifUrls: z.array(z.string().url()),
   /** YouTube embed links. */
   videoUrls: z.array(z.string().url()),
+  /** The post's poll, if it has one. */
+  poll: communityPollSchema.nullable(),
+  /** Members @mentioned in the content, with their current names. */
+  mentions: z.array(communityMentionSchema),
   reactions: z.array(communityReactionSchema),
   commentsCount: z.number().int().nonnegative(),
   subscribed: z.boolean(),
   pinned: z.boolean(),
+  /** Whether a moderator turned comments off: existing comments stay, new ones are rejected. */
+  commentsLocked: z.boolean(),
   /** When the author last changed it; null if never edited. */
   editedAt: z.string().nullable(),
   deletedAt: z.string().nullable(),
@@ -2258,6 +3101,45 @@ export const learnerFeedPostSchema = communityPostSchema.extend({
     .optional(),
   /** Set on a single space post: whether the viewer may remove others' posts and comments there. */
   canModerate: z.boolean().optional(),
+  /** Whether the viewer saved it to read later; set on posts in the spaces they can open. */
+  saved: z.boolean().optional(),
+});
+
+/** A post the learner saved, with when they saved it. */
+export const learnerSavedPostSchema = learnerFeedPostSchema.extend({
+  savedAt: z.string(),
+});
+
+/** Why a post is in search results: its own title or body, or one of its comments. */
+export const communitySearchMatchSchema = z.object({
+  kind: z.enum(["post", "comment"]),
+  /** The matching comment or reply; null when the post itself matches. */
+  commentId: z.string().nullable(),
+  /** Who wrote the matching comment; null for a post match (see the post's author). */
+  commentAuthor: communityActorSchema.nullable(),
+  /** Plain text around the first matching word. */
+  snippet: z.string(),
+  /** When the matching post or comment was written. */
+  createdAt: z.string(),
+});
+
+/** A post in the admin list; `match` is set when the list was searched. */
+export const communityPostListItemSchema = communityPostSchema.extend({
+  match: communitySearchMatchSchema.optional(),
+});
+
+/** A post in the learner feed, with what is new to the viewer since their last visit. */
+export const learnerFeedItemSchema = learnerFeedPostSchema.extend({
+  /** When it was posted or last commented on. */
+  lastActivityAt: z.string(),
+  /** Posted by someone else after the viewer's last visit to this feed. */
+  isNew: z.boolean(),
+  /** Comments and replies by others after the viewer's last visit to this feed. */
+  newCommentsCount: z.number().int().nonnegative(),
+});
+
+export const learnerFeedSearchResultSchema = learnerFeedPostSchema.extend({
+  match: communitySearchMatchSchema,
 });
 
 export const communityCommentSchema = z.object({
@@ -2269,6 +3151,8 @@ export const communityCommentSchema = z.object({
   authorKind: z.enum(["learner", "admin"]).nullable(),
   author: communityActorSchema.nullable(),
   content: z.string(),
+  /** Members @mentioned in the content, with their current names. */
+  mentions: z.array(communityMentionSchema),
   media: z.array(communityMediaSchema),
   reactions: z.array(communityReactionSchema),
   /** When the author last changed it; null if never edited. */
@@ -2298,8 +3182,12 @@ export const notificationPreferenceTypeSchema = z.enum([
   "community_comment_liked",
   "community_reply",
   "community_reply_liked",
+  "community_thread_activity",
+  "community_mention",
+  "community_direct_message",
   "community_membership_granted",
   "community_membership_rejected",
+  "community_challenge_completed",
 ]);
 export const notificationPreferenceSchema = z.object({
   type: notificationPreferenceTypeSchema,
@@ -2309,6 +3197,14 @@ export const notificationPreferenceSchema = z.object({
 export const updateNotificationPreferenceBodySchema = z.object({
   appEnabled: z.boolean(),
   emailEnabled: z.boolean(),
+});
+/** How a learner's community emails arrive: one per activity, or one a day. */
+export const notificationEmailDeliverySchema = z.enum(["instant", "daily"]);
+export const learnerNotificationSettingsSchema = z.object({
+  emailDelivery: notificationEmailDeliverySchema,
+});
+export const updateLearnerNotificationSettingsBodySchema = z.object({
+  emailDelivery: notificationEmailDeliverySchema,
 });
 
 /** Web Push for the storefront app. `publicKey` is the VAPID application server key. */
@@ -2337,12 +3233,15 @@ export const communityReportContentSchema = z.object({
   authorId: z.string().nullable(),
   authorKind: z.enum(["learner", "admin"]).nullable(),
   author: communityActorSchema.nullable(),
+  /** Set for a reported post: whether its comments are turned off. */
+  commentsLocked: z.boolean().optional(),
 });
 
 export const communityReportSchema = z.object({
   id: z.string(),
   communityId: z.string(),
-  contentType: z.enum(["post", "comment", "reply"]),
+  /** `message` is a direct message a member reported; staff see only that message. */
+  contentType: z.enum(["post", "comment", "reply", "message"]),
   contentId: z.string(),
   contentParentId: z.string().nullable(),
   reporterId: z.string().nullable(),
@@ -2360,8 +3259,65 @@ export const communityReportSchema = z.object({
 export const communityListQuerySchema = z.object({
   cursor: z.string().max(500).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(25),
-  category: z.string().trim().min(1).max(100).optional(),
   spaceId: z.string().trim().min(1).max(100).optional(),
+});
+
+/** A page of the learner's saved posts, newest saved first. */
+export const learnerSavedPostsQuerySchema = z.object({
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const communityFeedSortSchema = z.enum(COMMUNITY_FEED_SORTS);
+export const communityFeedTopPeriodSchema = z.enum(COMMUNITY_FEED_TOP_PERIODS);
+
+/**
+ * A learner's feed: all the spaces they can open, or one. Pinned posts come
+ * first in every order.
+ */
+export const learnerFeedQuerySchema = communityListQuerySchema.extend({
+  sort: communityFeedSortSchema.default(DEFAULT_COMMUNITY_FEED_SORT),
+  /** How far back `top` looks for posts; ignored by the other orders. */
+  period: communityFeedTopPeriodSchema.default(DEFAULT_COMMUNITY_FEED_TOP_PERIOD),
+  /**
+   * Show what is new since this time instead of since the stored last visit,
+   * so the indicators hold while the learner changes the order.
+   */
+  since: z.string().datetime({ offset: true }).optional(),
+});
+
+export const markLearnerFeedSeenBodySchema = z.object({
+  /** The space's feed; leave out for the home feed. */
+  spaceId: z.string().trim().min(1).max(100).optional(),
+});
+
+/** How community search results are ordered: best match first, or newest post first. */
+export const communitySearchSortSchema = z.enum(["relevance", "newest"]);
+
+/** The admin list of a community's posts, optionally searched. */
+export const communityPostListQuerySchema = communityListQuerySchema.extend({
+  /** Search the posts and their comments; empty lists every post. */
+  search: z.string().trim().max(200).optional(),
+  /** Only posts and comments by this person (their `author.profileId`). */
+  authorId: z.string().trim().min(1).max(100).optional(),
+  /** Order of search results; ignored without `search`. */
+  sort: communitySearchSortSchema.default("relevance"),
+});
+
+/**
+ * A learner's search of the posts and comments in the spaces they can open.
+ * `q` (and the admin list's `search`) are words to find: quote a phrase, put
+ * `-` before a word to leave it out, `or` between alternatives. Each word also
+ * matches longer words it starts.
+ */
+export const learnerFeedSearchQuerySchema = z.object({
+  q: z.string().trim().min(1).max(200),
+  spaceId: z.string().trim().min(1).max(100).optional(),
+  /** Only posts and comments by this person (their `author.profileId`). */
+  authorId: z.string().trim().min(1).max(100).optional(),
+  sort: communitySearchSortSchema.default("relevance"),
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
 export const spaceUnlockSchema = z.object({
@@ -2378,6 +3334,11 @@ export const spaceSchema = z.object({
   featuredImage: mediaRefSchema.nullable(),
   follow: z.boolean(),
   whoCanPost: z.enum(["members", "admin"]),
+  /**
+   * Whether community members whose plan doesn't open the space still see it
+   * listed, locked, with a way to upgrade to a plan that does.
+   */
+  showWhenLocked: z.boolean(),
   position: z.number().int(),
   unlocks: z.array(spaceUnlockSchema),
   canPost: z.boolean().optional(),
@@ -2390,6 +3351,23 @@ export const learnerSpaceSchema = spaceSchema.extend({
   /** The course whose discussion this space is, or null for a community space. */
   productId: z.string().nullable(),
 });
+/**
+ * A community space the member's plan doesn't open. Only what the listing
+ * needs: never its posts, followers or unlock rules.
+ */
+export const lockedLearnerSpaceSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  description: z.string(),
+  logo: z.string(),
+  featuredImage: mediaRefSchema.nullable(),
+  position: z.number().int(),
+  /** The community whose plans open the space. */
+  communityId: z.string(),
+  /** The community's plans, on sale now, that open the space. */
+  upgradePlanIds: z.array(z.string()),
+});
 export const createSpaceBodySchema = z.object({
   name: z.string().trim().min(1).max(100),
   description: z.string().max(8000).optional(),
@@ -2398,6 +3376,7 @@ export const createSpaceBodySchema = z.object({
   unlocks: z.array(spaceUnlockSchema).optional(),
   follow: z.boolean().optional(),
   whoCanPost: z.enum(["members", "admin"]).optional(),
+  showWhenLocked: z.boolean().optional(),
 });
 export const updateSpaceBodySchema = createSpaceBodySchema.partial();
 export const orderSpacesBodySchema = z.object({
@@ -2408,45 +3387,376 @@ export const deleteSpaceBodySchema = z.object({
 });
 export const createSpacePostBodySchema = z.object({
   title: z.string().trim().min(1).max(300),
-  content: z.string().trim().min(1).max(20_000),
+  content: z.string().trim().min(1).max(COMMUNITY_CONTENT_MAX_LENGTH),
   mediaIds: z.array(z.string().min(1)).max(10).optional(),
   gifUrls: communityGifUrlsSchema,
   videoUrls: communityVideoUrlsSchema,
+  /** A poll for members to vote in. */
+  poll: communityPollInputSchema.optional(),
+});
+
+/**
+ * A community post the team is still writing, or has scheduled. Learners never
+ * see one until it is published: it is not a post yet, so it is in no feed,
+ * search, notification or export.
+ */
+export const communityPostDraftSchema = z.object({
+  id: z.string(),
+  /** The space it will be posted in; null once that space was deleted. */
+  spaceId: z.string().nullable(),
+  spaceName: z.string().nullable(),
+  /** The team member it is posted as. */
+  author: z.object({ id: z.string(), name: z.string() }).nullable(),
+  title: z.string(),
+  /** Rich text (an editor document as JSON) or plain text. */
+  content: z.string(),
+  mediaIds: z.array(z.string()),
+  gifUrls: z.array(z.string()),
+  videoUrls: z.array(z.string()),
+  poll: communityPostDraftPollSchema.nullable(),
+  status: z.enum(COMMUNITY_POST_DRAFT_STATUSES),
+  /** UTC; set while scheduled. */
+  scheduledAt: z.string().nullable(),
+  /** The IANA time zone it was scheduled in. */
+  timeZone: z.string().nullable(),
+  repeat: z.enum(COMMUNITY_POST_DRAFT_REPEATS),
+  /** Why a due post could not go out and was turned back into a draft. */
+  failureReason: z.enum(COMMUNITY_POST_DRAFT_FAILURES).nullable(),
+  /** The post a weekly schedule published last. */
+  lastPublishedPostId: z.string().nullable(),
+  lastPublishedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export const listCommunityPostDraftsQuerySchema = z.object({
+  status: z.enum(COMMUNITY_POST_DRAFT_STATUSES).optional(),
+});
+/** A draft may be saved half-written; scheduling and publishing need a title and text. */
+export const createCommunityPostDraftBodySchema = z.object({
+  spaceId: z.string().min(1),
+  title: z.string().max(300).optional(),
+  content: z.string().max(COMMUNITY_CONTENT_MAX_LENGTH).optional(),
+  mediaIds: z.array(z.string().min(1)).max(10).optional(),
+  gifUrls: communityGifUrlsSchema,
+  videoUrls: communityVideoUrlsSchema,
+  /** The poll to publish with it; null removes it. */
+  poll: communityPostDraftPollSchema.nullable().optional(),
+});
+export const updateCommunityPostDraftBodySchema = createCommunityPostDraftBodySchema.partial();
+export const scheduleCommunityPostDraftBodySchema = z.object({
+  /** When to publish, with an offset; must be in the future. */
+  scheduledAt: z.string().datetime({ offset: true }),
+  timeZone: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .refine(isValidTimeZone, "Use an IANA time zone, such as Europe/Berlin."),
+  repeat: z.enum(COMMUNITY_POST_DRAFT_REPEATS).optional(),
+});
+
+const eventUrlSchema = z
+  .string()
+  .trim()
+  .max(EVENT_URL_MAX_LENGTH)
+  .url()
+  .regex(/^https?:\/\//i, "Use an http or https link.");
+const eventTimeZoneSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .refine(isValidTimeZone, "Use an IANA time zone, such as Europe/Berlin.");
+const eventInstantSchema = z.string().datetime({ offset: true });
+
+/** An event as the school's team manages it. */
+export const eventSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  /** Rich text (an editor document as JSON) or plain text. */
+  description: z.string(),
+  /** UTC. */
+  startsAt: z.string(),
+  endsAt: z.string(),
+  /** The IANA time zone it was scheduled in; viewers also see their own. */
+  timeZone: z.string(),
+  joinUrl: z.string().nullable(),
+  recordingUrl: z.string().nullable(),
+  status: z.enum(EVENT_STATUSES),
+  audience: z.enum(EVENT_AUDIENCES),
+  /** The product whose learners may attend, for a product event. */
+  productId: z.string().nullable(),
+  /** For a community event: the community plans whose members may attend; empty is every member. */
+  communityPlanIds: z.array(z.string()),
+  rsvpCounts: z.object({ going: z.number().int(), notGoing: z.number().int() }),
+  publishedAt: z.string().nullable(),
+  cancelledAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export const createEventBodySchema = z.object({
+  title: z.string().trim().min(1).max(EVENT_TITLE_MAX_LENGTH),
+  description: z.string().max(EVENT_DESCRIPTION_MAX_LENGTH).optional(),
+  /** ISO 8601 with an offset, e.g. 2026-03-10T15:00:00Z. */
+  startsAt: eventInstantSchema,
+  endsAt: eventInstantSchema,
+  timeZone: eventTimeZoneSchema,
+  joinUrl: eventUrlSchema.nullable().optional(),
+  recordingUrl: eventUrlSchema.nullable().optional(),
+  audience: z.enum(EVENT_AUDIENCES),
+  productId: z.string().min(1).max(100).nullable().optional(),
+  communityPlanIds: z.array(z.string().min(1).max(100)).max(50).optional(),
+});
+export const updateEventBodySchema = createEventBodySchema.partial();
+export const listEventsQuerySchema = z.object({
+  status: z.enum(EVENT_STATUSES).optional(),
+  /** upcoming: not yet ended, soonest first. past: ended, latest first. */
+  when: z.enum(["upcoming", "past"]).optional(),
+  productId: z.string().min(1).max(100).optional(),
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export const eventRsvpSchema = z.object({
+  /** The learner's contact id. */
+  contactId: z.string(),
+  name: z.string(),
+  email: z.string(),
+  response: z.enum(EVENT_RSVP_RESPONSES),
+  respondedAt: z.string(),
+});
+export const listEventRsvpsQuerySchema = z.object({
+  response: z.enum(EVENT_RSVP_RESPONSES).optional(),
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+/** An event as a learner or a site visitor sees it. */
+export const learnerEventSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string(),
+  startsAt: z.string(),
+  endsAt: z.string(),
+  timeZone: z.string(),
+  status: z.enum(["published", "cancelled"]),
+  audience: z.enum(EVENT_AUDIENCES),
+  product: z.object({ id: z.string(), title: z.string() }).nullable(),
+  /**
+   * Given only to signed-in people who may attend, from 15 minutes before the
+   * start until the end; null otherwise (see joinOpensAt and signInToJoin).
+   */
+  joinUrl: z.string().nullable(),
+  /** When the join link appears. */
+  joinOpensAt: z.string(),
+  /**
+   * True for a visitor who isn't signed in when the event has a join link
+   * they would get once signed in: it is published, not over, and has one.
+   */
+  signInToJoin: z.boolean(),
+  /** Given to signed-in people who may attend once the event is over. */
+  recordingUrl: z.string().nullable(),
+  /**
+   * True for a visitor who isn't signed in when the event is over and has a
+   * recording they would get once signed in.
+   */
+  signInToWatch: z.boolean(),
+  /** The viewer's answer; null when they haven't answered or aren't signed in. */
+  rsvp: z.enum(EVENT_RSVP_RESPONSES).nullable(),
+  /** Whether the viewer may answer now: signed in, with access, before the end. */
+  canRsvp: z.boolean(),
+  googleCalendarUrl: z.string(),
+});
+export const learnerEventListQuerySchema = z.object({
+  when: z.enum(["upcoming", "past"]).default("upcoming"),
+  /**
+   * Only events for these audiences: one, or several separated by commas,
+   * e.g. `community,public` for everything a community member may attend.
+   */
+  audience: z
+    .string()
+    .max(100)
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined) return undefined;
+      const audiences = parseEventAudiences(value);
+      if (!audiences) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Use one or more of ${EVENT_AUDIENCES.join(", ")}, separated by commas.`,
+        });
+        return z.NEVER;
+      }
+      return audiences;
+    }),
+  productId: z.string().min(1).max(100).optional(),
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export const publicEventListQuerySchema = learnerEventListQuerySchema.omit({
+  audience: true,
+  productId: true,
+});
+export const setEventRsvpBodySchema = z.object({
+  response: z.enum(EVENT_RSVP_RESPONSES),
+});
+export const eventCalendarFileSchema = z.object({
+  fileName: z.string(),
+  contentType: z.literal("text/calendar"),
+  /** The .ics file's text. */
+  content: z.string(),
+});
+
+/**
+ * A page of a post's comments, in thread order: `limit` top-level comments,
+ * oldest first, each followed by all of its replies. `commentId` returns the
+ * page that starts with that comment's thread (for links to one comment);
+ * `before` returns the threads just before a page's `previousCursor`.
+ */
+export const communityCommentListQuerySchema = communityListQuerySchema
+  .omit({ spaceId: true })
+  .extend({
+    before: z.string().max(500).optional(),
+    commentId: z.string().trim().min(1).max(100).optional(),
+  });
+
+export const communityCommentPageSchema = z.object({
+  items: z.array(communityCommentSchema),
+  nextCursor: z.string().nullable(),
+  /** Pass as `before` to load the threads ahead of this page; null at the start. */
+  previousCursor: z.string().nullable().optional(),
 });
 
 export const communityMembershipListQuerySchema = communityListQuerySchema.extend({
   status: z
-    .enum(["active", "payment_failed", "expired", "pending", "rejected", "paused"])
+    .enum(["active", "payment_failed", "expired", "pending", "rejected", "paused", "banned"])
     .optional(),
+  /** Matches the member's name or email, ignoring case. */
+  search: z.string().trim().max(200).optional(),
 });
+
+/** How many of a community's members have each status, for the list's search. */
+export const communityMemberStatusCountsSchema = z.object({
+  active: z.number().int().nonnegative(),
+  payment_failed: z.number().int().nonnegative(),
+  expired: z.number().int().nonnegative(),
+  pending: z.number().int().nonnegative(),
+  rejected: z.number().int().nonnegative(),
+  paused: z.number().int().nonnegative(),
+  banned: z.number().int().nonnegative(),
+});
+export type CommunityMemberStatusCounts = z.infer<typeof communityMemberStatusCountsSchema>;
+
+export const communityMembersExportQuerySchema = z.object({
+  status: communityMembershipListQuerySchema.shape.status,
+  search: communityMembershipListQuerySchema.shape.search,
+});
+
+/** The community's member list as a CSV file, with the list's filters applied. */
+export const communityMembersExportSchema = z.object({
+  fileName: z.string(),
+  contentType: z.literal("text/csv"),
+  /** The CSV text: one header row, then one row per member. */
+  csv: z.string(),
+  rowCount: z.number().int().nonnegative(),
+  /** True when the list had more members than one export holds. */
+  truncated: z.boolean(),
+});
+export type CommunityMembersExport = z.infer<typeof communityMembersExportSchema>;
+
+export const COMMUNITY_MEMBERS_BULK_LIMIT = 100;
+
+/**
+ * One decision for several members at once. `approve` lets waiting people in,
+ * `reject` turns down waiting people, `remove` takes active members out.
+ * Rejecting and removing need a reason, which the learners are told.
+ *
+ * Name the members with `membershipIds`, or pass `match` to act on every
+ * member matching the list's status and search filters. A `match` call handles
+ * up to {@link COMMUNITY_MEMBERS_BULK_LIMIT} members (oldest first) and
+ * returns a `nextCursor`; call again with it as `cursor` until it is null.
+ */
+export const bulkUpdateCommunityMembersBodySchema = z.object({
+  action: z.enum(["approve", "reject", "remove"]),
+  membershipIds: z
+    .array(z.string().min(1).max(100))
+    .min(1)
+    .max(COMMUNITY_MEMBERS_BULK_LIMIT)
+    .optional(),
+  match: z
+    .object({
+      status: communityMembershipListQuerySchema.shape.status,
+      search: communityMembershipListQuerySchema.shape.search,
+    })
+    .optional(),
+  /** With `match`: the `nextCursor` of the previous call. */
+  cursor: z.string().max(500).optional(),
+  rejectionReason: z.string().trim().max(2_000).optional(),
+});
+export type BulkUpdateCommunityMembersBody = z.infer<
+  typeof bulkUpdateCommunityMembersBodySchema
+>;
+
+export const bulkUpdateCommunityMembersResultSchema = z.object({
+  /** One result per requested membership, in the order asked. */
+  results: z.array(
+    z.object({
+      membershipId: z.string(),
+      ok: z.boolean(),
+      membership: communityMembershipSchema.optional(),
+      error: platformErrorSchema.optional(),
+    }),
+  ),
+  succeeded: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  /** With `match`: pass as `cursor` to handle the next members; null when done. */
+  nextCursor: z.string().nullable().optional(),
+});
+export type BulkUpdateCommunityMembersResult = z.infer<
+  typeof bulkUpdateCommunityMembersResultSchema
+>;
 
 export const communityStatusQuerySchema = communityListQuerySchema.extend({
   status: z.enum(["pending", "accepted", "rejected"]).optional(),
 });
 
-export const createCommunityPostBodySchema = z.object({
-  title: z.string().trim().min(1).max(300),
-  content: z.string().trim().min(1).max(20_000),
-  category: z.string().trim().min(1).max(100).default("General"),
+export const updateCommunityPostBodySchema = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  content: z.string().trim().min(1).max(COMMUNITY_CONTENT_MAX_LENGTH).optional(),
   mediaIds: communityMediaIdsSchema,
   gifUrls: communityGifUrlsSchema,
   videoUrls: communityVideoUrlsSchema,
+  /**
+   * The author adds, changes or removes (null) the poll. Once anyone voted,
+   * its options and choice type stay as they are and it can't be removed.
+   */
+  poll: communityPollInputSchema.nullable().optional(),
+  /** Ends voting now; the author or a moderator. A closed poll stays closed. */
+  closePoll: z.literal(true).optional(),
+  pinned: z.boolean().optional(),
+  /** Turns comments off (true) or back on (false); moderators only. */
+  commentsLocked: z.boolean().optional(),
 });
 
-export const updateCommunityPostBodySchema = createCommunityPostBodySchema
-  .partial()
-  .extend({
-    pinned: z.boolean().optional(),
-  });
+/**
+ * A member's change to a post: the author edits its title, text and media, or
+ * moves it to another space they may post in; a moderator pins it or turns its
+ * comments off.
+ */
+export const updateLearnerCommunityPostBodySchema = updateCommunityPostBodySchema.extend({
+  /** The space to move the post to. The author must be allowed to post there. */
+  spaceId: z.string().trim().min(1).max(100).optional(),
+});
+export type UpdateLearnerCommunityPostBody = z.infer<
+  typeof updateLearnerCommunityPostBodySchema
+>;
 
 export const createCommunityCommentBodySchema = z.object({
-  content: z.string().trim().min(1).max(20_000),
+  content: z.string().trim().min(1).max(COMMUNITY_CONTENT_MAX_LENGTH),
   parentCommentId: z.string().min(1).nullable().optional(),
   mediaIds: communityMediaIdsSchema,
 });
 
 export const updateCommunityCommentBodySchema = z.object({
-  content: z.string().trim().min(1).max(20_000),
+  content: z.string().trim().min(1).max(COMMUNITY_CONTENT_MAX_LENGTH),
   mediaIds: communityMediaIdsSchema,
 });
 
@@ -2481,6 +3791,82 @@ export const updateCommunityMembershipBodySchema = z.object({
   status: z.enum(["active", "pending", "rejected"]).optional(),
   role: z.enum(["member", "moderator", "owner"]).optional(),
   rejectionReason: z.string().max(2_000).nullable().optional(),
+});
+
+/** The longest suspension or timed mute, in days. */
+export const COMMUNITY_MODERATION_MAX_DAYS = 3_650;
+const moderationDaysSchema = z.number().int().min(1).max(COMMUNITY_MODERATION_MAX_DAYS);
+/** Why the member was moderated. Only the school's team sees it, in the member's history. */
+const moderationReasonSchema = z.string().trim().max(2_000).nullable().optional();
+
+/**
+ * Ban a member, or suspend them for `days`. They lose access at once and
+ * can't rejoin (free join, checkout or invite) with the same account or
+ * email until the ban is lifted or the suspension ends. Billing is not
+ * touched: a subscription keeps renewing until the school cancels it.
+ */
+export const banCommunityMemberBodySchema = z.object({
+  days: moderationDaysSchema.optional(),
+  reason: moderationReasonSchema,
+  /** Also remove all the member's posts and comments in the community. */
+  removeContent: z.boolean().optional(),
+});
+
+/** Mute a member (read-only), for `days` or until unmuted. */
+export const muteCommunityMemberBodySchema = z.object({
+  days: moderationDaysSchema.optional(),
+  reason: moderationReasonSchema,
+});
+
+/** Lift a ban, suspension or mute, or remove a member's content, with an optional reason. */
+export const communityModerationReasonBodySchema = z
+  .object({ reason: moderationReasonSchema })
+  .default({});
+
+export const communityModerationResultSchema = z.object({
+  membership: communityMembershipSchema,
+  removedPosts: z.number().int().nonnegative(),
+  removedComments: z.number().int().nonnegative(),
+  /**
+   * The member still has an active subscription to the community: moderation
+   * never stops billing, so the school cancels it where subscriptions are managed.
+   */
+  billingContinues: z.boolean(),
+});
+export type CommunityModerationResult = z.infer<typeof communityModerationResultSchema>;
+
+export const communityModerationActionSchema = z.enum([
+  "banned",
+  "suspended",
+  "unbanned",
+  "muted",
+  "unmuted",
+  "content_removed",
+]);
+
+/** One entry of a member's moderation history. */
+export const communityModerationEventSchema = z.object({
+  id: z.string(),
+  action: communityModerationActionSchema,
+  reason: z.string().nullable(),
+  /** When the suspension or mute ends on its own. */
+  expiresAt: z.string().nullable(),
+  removedPosts: z.number().int().nonnegative(),
+  removedComments: z.number().int().nonnegative(),
+  /** Who acted; null once their account is gone. */
+  actor: z
+    .object({ kind: z.enum(["admin", "moderator"]), name: z.string() })
+    .nullable(),
+  createdAt: z.string(),
+});
+export type CommunityModerationEvent = z.infer<typeof communityModerationEventSchema>;
+
+/** A community moderator's action on the learner site, on a member named by profile id. */
+export const moderateLearnerCommunityMemberBodySchema = z.object({
+  action: z.enum(["ban", "unban", "mute", "unmute", "remove_content"]),
+  days: moderationDaysSchema.optional(),
+  reason: moderationReasonSchema,
+  removeContent: z.boolean().optional(),
 });
 
 export const leaveCommunityBodySchema = z.object({}).default({});
@@ -2618,6 +4004,10 @@ export const learnerSchema = z.object({
   avatarMediaId: z.string().nullable(),
   image: z.string().url().nullable(),
   bio: z.string(),
+  /** Community profile: a one-line description shown under the name. */
+  headline: z.string(),
+  location: z.string(),
+  links: z.array(profileLinkSchema),
   emailUpdatesEnabled: z.boolean(),
   /** When the learner last asked the school to delete their account, if ever. */
   deletionRequestedAt: z.string().nullable(),
@@ -2968,6 +4358,29 @@ export const newsletterConfirmBodySchema = z.object({
   token: z.string().trim().min(1).max(200),
 });
 export type NewsletterConfirmBody = z.infer<typeof newsletterConfirmBodySchema>;
+/** The token in a learner notification email's unsubscribe link. */
+export const notificationEmailTokenPathParams = z.object({
+  schoolId: z.string().min(1).max(64),
+  token: z.string().min(1).max(200),
+});
+export const notificationEmailUnsubscribeSchema = z.object({
+  status: z.literal("unsubscribed"),
+  /** The school's name, which the confirmation page names. */
+  schoolName: z.string(),
+  /** `type`: one kind of notification email; `all`: all community email
+   * (a digest's link). */
+  scope: z.enum(["type", "all"]),
+  /** The notification type turned off, when `scope` is `type`. */
+  type: z.string().nullable(),
+  /** The types whose email this turned off, for an undo. */
+  changedTypes: z.array(z.string()),
+});
+export type NotificationEmailUnsubscribe = z.infer<typeof notificationEmailUnsubscribeSchema>;
+export const notificationEmailResubscribeBodySchema = z.object({
+  /** For a link to all community email: the types to turn back on, usually
+   * the `changedTypes` the unsubscribe returned. All of them when absent. */
+  types: z.array(z.string().max(64)).max(32).optional(),
+});
 export const leadMagnetSignUpBodySchema = z.object({
   productId: z.string().min(1),
   email: z.string().trim().email(),
@@ -2980,6 +4393,10 @@ export const updateLearnerProfileBodySchema = z.object({
   avatarMediaId: z.string().nullable().optional(),
   image: z.string().url().nullable().optional(),
   bio: z.string().max(2_000).optional(),
+  headline: z.string().trim().max(PROFILE_HEADLINE_MAX).optional(),
+  location: z.string().trim().max(PROFILE_LOCATION_MAX).optional(),
+  /** Replaces all of the learner's profile links. */
+  links: z.array(profileLinkSchema).max(PROFILE_LINKS_MAX).optional(),
   emailUpdatesEnabled: z.boolean().optional(),
   /** The email updates switch's label as the learner saw it. */
   emailUpdatesWording: consentWordingSchema.optional(),
@@ -3462,37 +4879,199 @@ export const contract = c.router({
       409: platformErrorSchema,
     },
   },
-  addCommunityCategory: {
-    method: "POST",
-    path: "/v1/communities/:communityId/categories",
-    pathParams: z.object({ communityId: z.string() }),
-    body: addCommunityCategoryBodySchema,
-    responses: {
-      200: communitySchema,
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-      409: platformErrorSchema,
-    },
-  },
-  deleteCommunityCategory: {
-    method: "DELETE",
-    path: "/v1/communities/:communityId/categories/:category",
-    pathParams: z.object({ communityId: z.string(), category: z.string() }),
-    body: deleteCommunityCategoryBodySchema,
-    responses: {
-      200: communitySchema,
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-    },
-  },
   deleteCommunity: {
     method: "DELETE",
     path: "/v1/communities/:communityId",
     pathParams: z.object({ communityId: z.string() }),
+    responses: {
+      200: z.object({ id: z.string() }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getCommunityDirectorySettings: {
+    method: "GET",
+    path: "/v1/communities/:communityId/directory",
+    pathParams: z.object({ communityId: z.string() }),
+    summary: "The community's member directory settings and profile fields",
+    responses: {
+      200: communityDirectorySettingsSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateCommunityDirectorySettings: {
+    method: "PATCH",
+    path: "/v1/communities/:communityId/directory",
+    pathParams: z.object({ communityId: z.string() }),
+    body: updateCommunityDirectorySettingsBodySchema,
+    summary:
+      "Turn the member directory on or off, choose who may filter it by plan, and set the profile fields",
+    responses: {
+      200: communityDirectorySettingsSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getCommunityWelcomeSettings: {
+    method: "GET",
+    path: "/v1/communities/:communityId/welcome",
+    pathParams: z.object({ communityId: z.string() }),
+    summary: "The community's welcome message and getting-started checklist setting",
+    responses: {
+      200: communityWelcomeSettingsSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateCommunityWelcomeSettings: {
+    method: "PATCH",
+    path: "/v1/communities/:communityId/welcome",
+    pathParams: z.object({ communityId: z.string() }),
+    body: updateCommunityWelcomeSettingsBodySchema,
+    summary:
+      "Set the welcome message new members see and are emailed, and turn the getting-started checklist on or off",
+    responses: {
+      200: communityWelcomeSettingsSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getCommunityMessagingSettings: {
+    method: "GET",
+    path: "/v1/communities/:communityId/messaging",
+    pathParams: z.object({ communityId: z.string() }),
+    summary: "Whether members can send each other direct messages, and whom they may message",
+    responses: {
+      200: communityMessagingSettingsSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateCommunityMessagingSettings: {
+    method: "PATCH",
+    path: "/v1/communities/:communityId/messaging",
+    pathParams: z.object({ communityId: z.string() }),
+    body: updateCommunityMessagingSettingsBodySchema,
+    summary:
+      "Turn direct messages between members on or off, and choose whether members may message everyone or only the team",
+    responses: {
+      200: communityMessagingSettingsSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getCommunityAnalytics: {
+    method: "GET",
+    path: "/v1/communities/:communityId/analytics",
+    pathParams: z.object({ communityId: z.string() }),
+    query: communityAnalyticsQuerySchema,
+    summary:
+      "Community health: active members, posts and comments, top spaces, joins and leaves, revenue and MRR",
+    responses: {
+      200: communityAnalyticsSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getCommunityGamificationSettings: {
+    method: "GET",
+    path: "/v1/communities/:communityId/gamification",
+    pathParams: z.object({ communityId: z.string() }),
+    summary: "The community's gamification switch and point values",
+    responses: {
+      200: communityGamificationSettingsSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateCommunityGamificationSettings: {
+    method: "PATCH",
+    path: "/v1/communities/:communityId/gamification",
+    pathParams: z.object({ communityId: z.string() }),
+    body: updateCommunityGamificationSettingsBodySchema,
+    summary:
+      "Turn points, leaderboards, streaks and challenges on or off, and set what each activity is worth",
+    responses: {
+      200: communityGamificationSettingsSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getCommunityLeaderboard: {
+    method: "GET",
+    path: "/v1/communities/:communityId/leaderboard",
+    pathParams: z.object({ communityId: z.string() }),
+    query: communityLeaderboardQuerySchema,
+    summary: "The community's top members by points this week, this month or of all time",
+    responses: {
+      200: communityLeaderboardSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  listCommunityChallenges: {
+    method: "GET",
+    path: "/v1/communities/:communityId/challenges",
+    pathParams: z.object({ communityId: z.string() }),
+    summary: "The community's challenges, latest starting first",
+    responses: {
+      200: z.object({ items: z.array(communityChallengeSchema) }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  createCommunityChallenge: {
+    method: "POST",
+    path: "/v1/communities/:communityId/challenges",
+    pathParams: z.object({ communityId: z.string() }),
+    body: createCommunityChallengeBodySchema,
+    summary: "Create a time-boxed challenge: N posts or comments, optionally in one space",
+    responses: {
+      201: communityChallengeSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateCommunityChallenge: {
+    method: "PATCH",
+    path: "/v1/communities/:communityId/challenges/:challengeId",
+    pathParams: z.object({ communityId: z.string(), challengeId: z.string() }),
+    body: updateCommunityChallengeBodySchema,
+    summary: "Change a challenge's title, description, dates, goal, space or bonus",
+    responses: {
+      200: communityChallengeSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  deleteCommunityChallenge: {
+    method: "DELETE",
+    path: "/v1/communities/:communityId/challenges/:challengeId",
+    pathParams: z.object({ communityId: z.string(), challengeId: z.string() }),
+    summary: "Delete a challenge; bonus points already awarded stay",
     responses: {
       200: z.object({ id: z.string() }),
       401: platformErrorSchema,
@@ -3509,7 +5088,35 @@ export const contract = c.router({
       200: z.object({
         items: z.array(communityMembershipSchema),
         nextCursor: z.string().nullable(),
+        /** On the first page: how many members have each status, for the search. */
+        statusCounts: communityMemberStatusCountsSchema.optional(),
       }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  exportCommunityMembers: {
+    method: "GET",
+    path: "/v1/communities/:communityId/members/export",
+    pathParams: z.object({ communityId: z.string() }),
+    query: communityMembersExportQuerySchema,
+    responses: {
+      200: communityMembersExportSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  bulkUpdateCommunityMembers: {
+    method: "POST",
+    path: "/v1/communities/:communityId/members/bulk",
+    pathParams: z.object({ communityId: z.string() }),
+    body: bulkUpdateCommunityMembersBodySchema,
+    responses: {
+      200: bulkUpdateCommunityMembersResultSchema,
+      400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
@@ -3541,29 +5148,104 @@ export const contract = c.router({
       404: platformErrorSchema,
     },
   },
-  listCommunityPosts: {
-    method: "GET",
-    path: "/v1/communities/:communityId/posts",
-    pathParams: z.object({ communityId: z.string() }),
-    query: communityListQuerySchema,
+  banCommunityMember: {
+    method: "POST",
+    path: "/v1/community-memberships/:membershipId/ban",
+    pathParams: z.object({ membershipId: z.string() }),
+    body: banCommunityMemberBodySchema,
+    summary:
+      "Ban a community member, or suspend them for a number of days, optionally removing their posts and comments",
     responses: {
-      200: z.object({
-        items: z.array(communityPostSchema),
-        nextCursor: z.string().nullable(),
-      }),
+      200: communityModerationResultSchema,
       400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  unbanCommunityMember: {
+    method: "POST",
+    path: "/v1/community-memberships/:membershipId/unban",
+    pathParams: z.object({ membershipId: z.string() }),
+    body: communityModerationReasonBodySchema,
+    summary: "Lift a community member's ban or suspension",
+    responses: {
+      200: communityModerationResultSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  muteCommunityMember: {
+    method: "POST",
+    path: "/v1/community-memberships/:membershipId/mute",
+    pathParams: z.object({ membershipId: z.string() }),
+    body: muteCommunityMemberBodySchema,
+    summary: "Mute a community member: they can read but not post, comment or react",
+    responses: {
+      200: communityModerationResultSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  unmuteCommunityMember: {
+    method: "POST",
+    path: "/v1/community-memberships/:membershipId/unmute",
+    pathParams: z.object({ membershipId: z.string() }),
+    body: communityModerationReasonBodySchema,
+    summary: "Unmute a community member",
+    responses: {
+      200: communityModerationResultSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  removeCommunityMemberContent: {
+    method: "POST",
+    path: "/v1/community-memberships/:membershipId/remove-content",
+    pathParams: z.object({ membershipId: z.string() }),
+    body: communityModerationReasonBodySchema,
+    summary: "Remove all of a community member's posts and comments in the community",
+    responses: {
+      200: communityModerationResultSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  listCommunityMemberModeration: {
+    method: "GET",
+    path: "/v1/community-memberships/:membershipId/moderation",
+    pathParams: z.object({ membershipId: z.string() }),
+    summary: "A community member's moderation history, newest first",
+    responses: {
+      200: z.object({ items: z.array(communityModerationEventSchema) }),
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
     },
   },
-  createCommunityPost: {
-    method: "POST",
+  listCommunityPosts: {
+    method: "GET",
     path: "/v1/communities/:communityId/posts",
     pathParams: z.object({ communityId: z.string() }),
-    body: createCommunityPostBodySchema,
+    query: communityPostListQuerySchema,
     responses: {
-      201: communityPostSchema,
+      200: z.object({
+        items: z.array(communityPostListItemSchema),
+        nextCursor: z.string().nullable(),
+      }),
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
@@ -3598,12 +5280,9 @@ export const contract = c.router({
     method: "GET",
     path: "/v1/community-posts/:postId/comments",
     pathParams: z.object({ postId: z.string() }),
-    query: communityListQuerySchema,
+    query: communityCommentListQuerySchema,
     responses: {
-      200: z.object({
-        items: z.array(communityCommentSchema),
-        nextCursor: z.string().nullable(),
-      }),
+      200: communityCommentPageSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
@@ -3744,6 +5423,102 @@ export const contract = c.router({
       403: platformErrorSchema,
     },
   },
+  listEvents: {
+    method: "GET",
+    path: "/v1/events",
+    query: listEventsQuerySchema,
+    responses: {
+      200: z.object({ items: z.array(eventSchema), nextCursor: z.string().nullable() }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+    },
+  },
+  createEvent: {
+    method: "POST",
+    path: "/v1/events",
+    body: createEventBodySchema,
+    responses: {
+      201: eventSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+    },
+  },
+  getEvent: {
+    method: "GET",
+    path: "/v1/events/:eventId",
+    pathParams: z.object({ eventId: z.string() }),
+    responses: {
+      200: eventSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateEvent: {
+    method: "PATCH",
+    path: "/v1/events/:eventId",
+    pathParams: z.object({ eventId: z.string() }),
+    body: updateEventBodySchema,
+    responses: {
+      200: eventSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  publishEvent: {
+    method: "POST",
+    path: "/v1/events/:eventId/publish",
+    pathParams: z.object({ eventId: z.string() }),
+    body: c.noBody(),
+    responses: {
+      200: eventSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  cancelEvent: {
+    method: "POST",
+    path: "/v1/events/:eventId/cancel",
+    pathParams: z.object({ eventId: z.string() }),
+    body: c.noBody(),
+    responses: {
+      200: eventSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  deleteEvent: {
+    method: "DELETE",
+    path: "/v1/events/:eventId",
+    pathParams: z.object({ eventId: z.string() }),
+    responses: {
+      200: z.object({ id: z.string() }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  listEventRsvps: {
+    method: "GET",
+    path: "/v1/events/:eventId/rsvps",
+    pathParams: z.object({ eventId: z.string() }),
+    query: listEventRsvpsQuerySchema,
+    responses: {
+      200: z.object({ items: z.array(eventRsvpSchema), nextCursor: z.string().nullable() }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
   listSpaces: {
     method: "GET",
     path: "/v1/spaces",
@@ -3814,11 +5589,124 @@ export const contract = c.router({
       404: platformErrorSchema,
     },
   },
+  createSpacePost: {
+    method: "POST",
+    path: "/v1/spaces/:spaceId/posts",
+    pathParams: z.object({ spaceId: z.string() }),
+    body: createSpacePostBodySchema,
+    responses: {
+      201: communityPostSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  listCommunityPostDrafts: {
+    method: "GET",
+    path: "/v1/community-post-drafts",
+    query: listCommunityPostDraftsQuerySchema,
+    responses: {
+      200: z.object({ items: z.array(communityPostDraftSchema) }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+    },
+  },
+  createCommunityPostDraft: {
+    method: "POST",
+    path: "/v1/community-post-drafts",
+    body: createCommunityPostDraftBodySchema,
+    responses: {
+      201: communityPostDraftSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getCommunityPostDraft: {
+    method: "GET",
+    path: "/v1/community-post-drafts/:draftId",
+    pathParams: z.object({ draftId: z.string() }),
+    responses: {
+      200: communityPostDraftSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateCommunityPostDraft: {
+    method: "PATCH",
+    path: "/v1/community-post-drafts/:draftId",
+    pathParams: z.object({ draftId: z.string() }),
+    body: updateCommunityPostDraftBodySchema,
+    responses: {
+      200: communityPostDraftSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  deleteCommunityPostDraft: {
+    method: "DELETE",
+    path: "/v1/community-post-drafts/:draftId",
+    pathParams: z.object({ draftId: z.string() }),
+    responses: {
+      200: z.object({ id: z.string() }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  scheduleCommunityPostDraft: {
+    method: "POST",
+    path: "/v1/community-post-drafts/:draftId/schedule",
+    pathParams: z.object({ draftId: z.string() }),
+    body: scheduleCommunityPostDraftBodySchema,
+    responses: {
+      200: communityPostDraftSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  unscheduleCommunityPostDraft: {
+    method: "POST",
+    path: "/v1/community-post-drafts/:draftId/unschedule",
+    pathParams: z.object({ draftId: z.string() }),
+    body: c.noBody(),
+    responses: {
+      200: communityPostDraftSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  publishCommunityPostDraft: {
+    method: "POST",
+    path: "/v1/community-post-drafts/:draftId/publish",
+    pathParams: z.object({ draftId: z.string() }),
+    body: c.noBody(),
+    responses: {
+      201: communityPostSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
   listLearnerSpaces: {
     method: "GET",
     path: "/v1/learner/spaces",
     responses: {
-      200: z.object({ items: z.array(learnerSpaceSchema) }),
+      200: z.object({
+        items: z.array(learnerSpaceSchema),
+        /** Spaces the member's plan doesn't open, listed so they can upgrade. */
+        locked: z.array(lockedLearnerSpaceSchema),
+      }),
       401: platformErrorSchema,
     },
   },
@@ -3872,18 +5760,279 @@ export const contract = c.router({
       404: platformErrorSchema,
     },
   },
+  listLearnerEvents: {
+    method: "GET",
+    path: "/v1/learner/events",
+    query: learnerEventListQuerySchema,
+    responses: {
+      200: z.object({
+        items: z.array(learnerEventSchema),
+        nextCursor: z.string().nullable(),
+      }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+    },
+  },
+  getLearnerEvent: {
+    method: "GET",
+    path: "/v1/learner/events/:eventId",
+    pathParams: z.object({ eventId: z.string() }),
+    responses: {
+      200: learnerEventSchema,
+      401: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  setLearnerEventRsvp: {
+    method: "PUT",
+    path: "/v1/learner/events/:eventId/rsvp",
+    pathParams: z.object({ eventId: z.string() }),
+    body: setEventRsvpBodySchema,
+    responses: {
+      200: learnerEventSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getLearnerEventCalendar: {
+    method: "GET",
+    path: "/v1/learner/events/:eventId/calendar",
+    pathParams: z.object({ eventId: z.string() }),
+    responses: {
+      200: eventCalendarFileSchema,
+      401: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
   listLearnerFeed: {
     method: "GET",
     path: "/v1/learner/feed",
-    query: communityListQuerySchema,
+    query: learnerFeedQuerySchema,
+    summary:
+      "The learner's feed, by latest activity, newest or top posts, with what is new since their last visit",
     responses: {
       200: z.object({
-        items: z.array(learnerFeedPostSchema),
+        items: z.array(learnerFeedItemSchema),
         nextCursor: z.string().nullable(),
         banner: z.string(),
+        /** What "new" is measured from; null before the first visit. */
+        lastSeenAt: z.string().nullable(),
       }),
+      400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  markLearnerFeedSeen: {
+    method: "POST",
+    path: "/v1/learner/feed/seen",
+    body: markLearnerFeedSeenBodySchema,
+    summary:
+      "Records that the learner looked at their home feed or a space's feed, so later posts and comments show as new",
+    responses: {
+      200: z.object({ seenAt: z.string() }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  searchLearnerFeed: {
+    method: "GET",
+    path: "/v1/learner/feed/search",
+    query: learnerFeedSearchQuerySchema,
+    summary:
+      "Searches post titles, bodies and comments in the spaces the learner can open",
+    responses: {
+      200: z.object({
+        items: z.array(learnerFeedSearchResultSchema),
+        nextCursor: z.string().nullable(),
+      }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  listLearnerSavedPosts: {
+    method: "GET",
+    path: "/v1/learner/saved-posts",
+    query: learnerSavedPostsQuerySchema,
+    summary:
+      "The posts the learner saved, newest saved first; posts they can no longer open are left out",
+    responses: {
+      200: z.object({
+        items: z.array(learnerSavedPostSchema),
+        nextCursor: z.string().nullable(),
+      }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+    },
+  },
+  saveLearnerCommunityPost: {
+    method: "PUT",
+    path: "/v1/learner/community-posts/:postId/save",
+    pathParams: z.object({ postId: z.string() }),
+    body: c.noBody(),
+    summary: "Saves a post to the learner's saved list; saving it again changes nothing",
+    responses: {
+      200: z.object({ saved: z.literal(true) }),
+      401: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  unsaveLearnerCommunityPost: {
+    method: "DELETE",
+    path: "/v1/learner/community-posts/:postId/save",
+    pathParams: z.object({ postId: z.string() }),
+    summary: "Removes a post from the learner's saved list",
+    responses: {
+      200: z.object({ saved: z.literal(false) }),
+      401: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  listLearnerConversations: {
+    method: "GET",
+    path: "/v1/learner/conversations",
+    query: learnerConversationListQuerySchema,
+    summary:
+      "The learner's direct conversations, latest message first; `enabled` is false while the community has direct messages off",
+    responses: {
+      200: z.object({
+        enabled: z.boolean(),
+        items: z.array(learnerConversationSchema),
+        nextCursor: z.string().nullable(),
+      }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+    },
+  },
+  getLearnerUnreadMessages: {
+    method: "GET",
+    path: "/v1/learner/unread-messages",
+    summary:
+      "How many of the learner's conversations have messages they haven't read, and whether direct messages are open to them",
+    responses: {
+      200: z.object({
+        /** Direct messages are on and the learner is a member or on the team. */
+        enabled: z.boolean(),
+        unread: z.number().int(),
+      }),
+      401: platformErrorSchema,
+    },
+  },
+  startLearnerConversation: {
+    method: "POST",
+    path: "/v1/learner/conversations",
+    body: startLearnerConversationBodySchema,
+    summary:
+      "Opens the learner's conversation with a member, starting it if they may message them; nobody is told until a message is sent",
+    responses: {
+      200: learnerConversationSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getLearnerConversation: {
+    method: "GET",
+    path: "/v1/learner/conversations/:conversationId",
+    pathParams: z.object({ conversationId: z.string() }),
+    summary: "One of the learner's conversations, with whether they can write in it",
+    responses: {
+      200: learnerConversationSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  listLearnerDirectMessages: {
+    method: "GET",
+    path: "/v1/learner/conversations/:conversationId/messages",
+    pathParams: z.object({ conversationId: z.string() }),
+    query: learnerDirectMessageListQuerySchema,
+    summary: "Messages in one of the learner's conversations, newest first",
+    responses: {
+      200: z.object({
+        items: z.array(learnerDirectMessageSchema),
+        nextCursor: z.string().nullable(),
+      }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  sendLearnerDirectMessage: {
+    method: "POST",
+    path: "/v1/learner/conversations/:conversationId/messages",
+    pathParams: z.object({ conversationId: z.string() }),
+    body: sendLearnerDirectMessageBodySchema,
+    summary:
+      "Sends a message in one of the learner's conversations; the other person is notified as their settings allow",
+    responses: {
+      201: learnerDirectMessageSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  markLearnerConversationRead: {
+    method: "POST",
+    path: "/v1/learner/conversations/:conversationId/read",
+    pathParams: z.object({ conversationId: z.string() }),
+    body: c.noBody(),
+    summary: "Marks every message in one of the learner's conversations read",
+    responses: {
+      200: z.object({ unreadCount: z.literal(0) }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  reportLearnerDirectMessage: {
+    method: "POST",
+    path: "/v1/learner/direct-messages/:messageId/report",
+    pathParams: z.object({ messageId: z.string() }),
+    body: reportLearnerDirectMessageBodySchema,
+    summary:
+      "Reports a message the learner received to the community's moderators, who see only that message",
+    responses: {
+      201: z.object({ reported: z.literal(true) }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  blockLearnerMember: {
+    method: "PUT",
+    path: "/v1/learner/blocked-members/:memberId",
+    pathParams: z.object({ memberId: z.string() }),
+    body: c.noBody(),
+    summary:
+      "Blocks a member: neither can message the other until the learner unblocks them. Nobody is told",
+    responses: {
+      200: z.object({ blocked: z.literal(true) }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  unblockLearnerMember: {
+    method: "DELETE",
+    path: "/v1/learner/blocked-members/:memberId",
+    pathParams: z.object({ memberId: z.string() }),
+    summary: "Unblocks a member the learner blocked",
+    responses: {
+      200: z.object({ blocked: z.literal(false) }),
+      401: platformErrorSchema,
+      404: platformErrorSchema,
     },
   },
   getLearnerCommunity: {
@@ -3897,33 +6046,155 @@ export const contract = c.router({
       404: platformErrorSchema,
     },
   },
-  listLearnerCommunityPosts: {
+  listLearnerCommunityMembers: {
     method: "GET",
-    path: "/v1/learner/communities/:communityId/posts",
+    path: "/v1/learner/communities/:communityId/members",
     pathParams: z.object({ communityId: z.string() }),
-    query: communityListQuerySchema,
+    query: communityDirectoryQuerySchema,
+    summary:
+      "The community's member directory: members who chose to show in it, and the school's team",
     responses: {
-      200: z.object({
-        items: z.array(communityPostSchema),
-        nextCursor: z.string().nullable(),
-      }),
+      200: communityDirectorySchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
     },
   },
-  createLearnerCommunityPost: {
-    method: "POST",
-    path: "/v1/learner/communities/:communityId/posts",
-    pathParams: z.object({ communityId: z.string() }),
-    body: createCommunityPostBodySchema,
+  getLearnerCommunityMember: {
+    method: "GET",
+    path: "/v1/learner/communities/:communityId/members/:memberId",
+    pathParams: z.object({ communityId: z.string(), memberId: z.string() }),
+    summary: "A member's profile, when they show in the community's directory",
     responses: {
-      201: communityPostSchema,
+      200: communityMemberProfileSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  moderateLearnerCommunityMember: {
+    method: "POST",
+    path: "/v1/learner/communities/:communityId/members/:memberId/moderation",
+    pathParams: z.object({ communityId: z.string(), memberId: z.string() }),
+    body: moderateLearnerCommunityMemberBodySchema,
+    summary:
+      "A community moderator bans, suspends, mutes or lifts that from a member, or removes their posts and comments",
+    responses: {
+      200: communityModerationResultSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  getLearnerCommunityProfile: {
+    method: "GET",
+    path: "/v1/learner/communities/:communityId/profile",
+    pathParams: z.object({ communityId: z.string() }),
+    summary: "The signed-in learner's directory choice and profile field answers",
+    responses: {
+      200: learnerCommunityProfileSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateLearnerCommunityProfile: {
+    method: "PATCH",
+    path: "/v1/learner/communities/:communityId/profile",
+    pathParams: z.object({ communityId: z.string() }),
+    body: updateLearnerCommunityProfileBodySchema,
+    summary: "Choose whether to show in the member directory, and answer profile fields",
+    responses: {
+      200: learnerCommunityProfileSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getLearnerCommunityWelcome: {
+    method: "GET",
+    path: "/v1/learner/communities/:communityId/welcome",
+    pathParams: z.object({ communityId: z.string() }),
+    summary:
+      "The signed-in member's welcome message and getting-started checklist progress",
+    responses: {
+      200: learnerCommunityWelcomeSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  updateLearnerCommunityWelcome: {
+    method: "PATCH",
+    path: "/v1/learner/communities/:communityId/welcome",
+    pathParams: z.object({ communityId: z.string() }),
+    body: updateLearnerCommunityWelcomeBodySchema,
+    summary: "Close the welcome message or dismiss the getting-started checklist",
+    responses: {
+      200: learnerCommunityWelcomeSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getLearnerCommunityGamification: {
+    method: "GET",
+    path: "/v1/learner/communities/:communityId/gamification",
+    pathParams: z.object({ communityId: z.string() }),
+    summary:
+      "The signed-in member's points, rank and streak, this week's top members and the open challenges",
+    responses: {
+      200: learnerCommunityGamificationSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getLearnerCommunityLeaderboard: {
+    method: "GET",
+    path: "/v1/learner/communities/:communityId/leaderboard",
+    pathParams: z.object({ communityId: z.string() }),
+    query: communityLeaderboardQuerySchema,
+    summary:
+      "The community's leaderboard; members who don't show in the directory appear as hidden",
+    responses: {
+      200: learnerLeaderboardSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  joinLearnerCommunityChallenge: {
+    method: "PUT",
+    path: "/v1/learner/communities/:communityId/challenges/:challengeId/participation",
+    pathParams: z.object({ communityId: z.string(), challengeId: z.string() }),
+    body: c.noBody(),
+    summary: "Join a challenge that hasn't ended; joining again changes nothing",
+    responses: {
+      200: learnerCommunityChallengeSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
+    },
+  },
+  leaveLearnerCommunityChallenge: {
+    method: "DELETE",
+    path: "/v1/learner/communities/:communityId/challenges/:challengeId/participation",
+    pathParams: z.object({ communityId: z.string(), challengeId: z.string() }),
+    summary: "Leave a challenge the member hasn't completed",
+    responses: {
+      200: learnerCommunityChallengeSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
     },
   },
   getLearnerCommunityPost: {
@@ -3937,16 +6208,40 @@ export const contract = c.router({
       404: platformErrorSchema,
     },
   },
+  updateLearnerCommunityPost: {
+    method: "PATCH",
+    path: "/v1/learner/community-posts/:postId",
+    pathParams: z.object({ postId: z.string() }),
+    body: updateLearnerCommunityPostBodySchema,
+    summary:
+      "Edit your own post, or move it to another space you can post in; moderators pin posts and turn comments off",
+    responses: {
+      200: communityPostSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  deleteLearnerCommunityPost: {
+    method: "DELETE",
+    path: "/v1/learner/community-posts/:postId",
+    pathParams: z.object({ postId: z.string() }),
+    summary: "Delete your own post (moderators delete any post in spaces they moderate)",
+    responses: {
+      200: z.object({ id: z.string() }),
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
   listLearnerCommunityComments: {
     method: "GET",
     path: "/v1/learner/community-posts/:postId/comments",
     pathParams: z.object({ postId: z.string() }),
-    query: communityListQuerySchema,
+    query: communityCommentListQuerySchema,
     responses: {
-      200: z.object({
-        items: z.array(communityCommentSchema),
-        nextCursor: z.string().nullable(),
-      }),
+      200: communityCommentPageSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
@@ -4044,6 +6339,20 @@ export const contract = c.router({
       401: platformErrorSchema,
     },
   },
+  listLearnerMentionSuggestions: {
+    method: "GET",
+    path: "/v1/learner/mention-suggestions",
+    query: mentionSuggestionsQuerySchema,
+    summary:
+      "People to @mention in a post or comment: those whose names the learner can already see in the community",
+    responses: {
+      200: mentionSuggestionsSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
   searchLearnerGifs: {
     method: "GET",
     path: "/v1/learner/gifs",
@@ -4071,6 +6380,21 @@ export const contract = c.router({
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
+    },
+  },
+  voteLearnerCommunityPoll: {
+    method: "PUT",
+    path: "/v1/learner/community-posts/:postId/poll/vote",
+    pathParams: z.object({ postId: z.string() }),
+    body: voteCommunityPollBodySchema,
+    summary: "Vote in a post's poll, change your vote, or take it back (no options)",
+    responses: {
+      200: z.object({ poll: communityPollSchema }),
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      409: platformErrorSchema,
     },
   },
   toggleLearnerCommunityPostSubscription: {
@@ -4140,6 +6464,26 @@ export const contract = c.router({
     body: updateNotificationPreferenceBodySchema,
     responses: {
       200: notificationPreferenceSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+    },
+  },
+  getLearnerNotificationSettings: {
+    method: "GET",
+    path: "/v1/learner/notification-settings",
+    summary: "Whether the learner's community emails arrive instantly or as a daily digest",
+    responses: {
+      200: learnerNotificationSettingsSchema,
+      401: platformErrorSchema,
+    },
+  },
+  updateLearnerNotificationSettings: {
+    method: "PATCH",
+    path: "/v1/learner/notification-settings",
+    summary: "Choose instant community emails or one daily digest",
+    body: updateLearnerNotificationSettingsBodySchema,
+    responses: {
+      200: learnerNotificationSettingsSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
     },
@@ -4431,6 +6775,41 @@ export const contract = c.router({
       }),
       400: platformErrorSchema,
       403: platformErrorSchema,
+    },
+  },
+  listPublicEvents: {
+    method: "GET",
+    path: "/v1/public/:schoolId/events",
+    pathParams: publicSchoolPathParams,
+    query: publicEventListQuerySchema,
+    responses: {
+      200: z.object({
+        items: z.array(learnerEventSchema),
+        nextCursor: z.string().nullable(),
+      }),
+      400: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getPublicEvent: {
+    method: "GET",
+    path: "/v1/public/:schoolId/events/:eventId",
+    pathParams: publicSchoolPathParams.extend({ eventId: z.string() }),
+    responses: {
+      200: learnerEventSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getPublicEventCalendar: {
+    method: "GET",
+    path: "/v1/public/:schoolId/events/:eventId/calendar",
+    pathParams: publicSchoolPathParams.extend({ eventId: z.string() }),
+    responses: {
+      200: eventCalendarFileSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
     },
   },
   getPublicCommunity: {
@@ -4807,6 +7186,37 @@ export const contract = c.router({
       400: platformErrorSchema,
       409: platformErrorSchema,
       429: platformErrorSchema,
+      500: platformErrorSchema,
+    },
+  },
+  /**
+   * Turns off the learner notification email a signed link is about. It is
+   * the `List-Unsubscribe` one-click target (RFC 8058): mailbox providers
+   * POST `List-Unsubscribe=One-Click` as a form, which is ignored, and the
+   * school site's unsubscribe page posts here too. Needs no sign-in.
+   */
+  unsubscribeNotificationEmails: {
+    method: "POST",
+    path: "/v1/public/:schoolId/notification-emails/unsubscribe/:token",
+    pathParams: notificationEmailTokenPathParams,
+    body: c.noBody(),
+    responses: {
+      200: notificationEmailUnsubscribeSchema,
+      400: platformErrorSchema,
+      404: platformErrorSchema,
+      500: platformErrorSchema,
+    },
+  },
+  /** Undoes `unsubscribeNotificationEmails` from the same link. */
+  resubscribeNotificationEmails: {
+    method: "POST",
+    path: "/v1/public/:schoolId/notification-emails/resubscribe/:token",
+    pathParams: notificationEmailTokenPathParams,
+    body: notificationEmailResubscribeBodySchema,
+    responses: {
+      200: z.object({ status: z.literal("resubscribed"), types: z.array(z.string()) }),
+      400: platformErrorSchema,
+      404: platformErrorSchema,
       500: platformErrorSchema,
     },
   },

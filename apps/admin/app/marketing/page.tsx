@@ -50,6 +50,15 @@ import {
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
 import { Textarea } from "@/components/ui/codelit/textarea";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { getBroadcastDelivery, isBroadcastScheduled } from "@/lib/broadcast-status";
 import {
   MARKETING_EMAIL_BLOCKS,
@@ -113,13 +122,6 @@ type TemplateItem = {
 
 const MAILS_TABS = ["broadcasts", "sequences", "templates"] as const;
 type MailsTab = (typeof MAILS_TABS)[number];
-
-const MAIL_TABLE_CLASS = "w-full min-w-[720px] border-collapse text-left text-sm";
-const MAIL_TABLE_HEAD_CLASS = "border-b bg-muted/40 text-xs text-muted-foreground";
-const MAIL_TABLE_HEADING_CLASS = "px-4 py-3 font-medium";
-const MAIL_TABLE_ROW_CLASS =
-  "border-b border-border transition-colors hover:bg-muted/30";
-const MAIL_TABLE_CELL_CLASS = "px-4 py-3 align-middle";
 
 function isMailsTab(value: string): value is MailsTab {
   return MAILS_TABS.includes(value as MailsTab);
@@ -903,133 +905,108 @@ export default function MailsPage() {
               }
             />
           ) : (
-            <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-              <div className="max-w-full overflow-x-auto">
-                <table className={MAIL_TABLE_CLASS}>
-                  <caption className="sr-only">Email broadcasts</caption>
-                  <thead className={MAIL_TABLE_HEAD_CLASS}>
-                    <tr>
-                      <th scope="col" className={MAIL_TABLE_HEADING_CLASS}>
-                        Title
-                      </th>
-                      <th scope="col" className={MAIL_TABLE_HEADING_CLASS}>
-                        Status
-                      </th>
-                      <th
-                        scope="col"
-                        className={MAIL_TABLE_HEADING_CLASS}
-                        title="When the broadcast went out, or is scheduled to"
-                      >
-                        Sent
-                      </th>
-                      <th
-                        scope="col"
-                        className={MAIL_TABLE_HEADING_CLASS}
+            <Table className="min-w-[720px]">
+              <TableCaption>Email broadcasts</TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Title</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead title="When the broadcast went out, or is scheduled to">Sent</TableHead>
+                  <TableHead title="Recipients captured for this broadcast">Recipients</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {broadcasts.map((b) => {
+                  const broadcastId = b.sequenceId || (b as any).id || "";
+                  const status = getBroadcastStatus(b);
+                  const subject = b.emails?.[0]?.subject || "No subject";
+                  const delivery = getBroadcastDelivery(b);
+
+                  return (
+                    <TableRow
+                      key={broadcastId}
+                      className={canWriteMails ? "cursor-pointer" : undefined}
+                      onClick={
+                        canWriteMails
+                          ? () =>
+                              router.push(
+                                `/marketing/broadcasts/${encodeURIComponent(broadcastId)}/edit`,
+                              )
+                          : undefined
+                      }
+                    >
+                      <TableCell className="min-w-0">
+                        <Link
+                          href={`/marketing/broadcasts/${encodeURIComponent(broadcastId)}/edit`}
+                          onClick={(event) => event.stopPropagation()}
+                          className="block max-w-[36rem] truncate font-medium hover:underline"
+                          title={b.title || "Untitled Broadcast"}
+                        >
+                          {b.title || "Untitled Broadcast"}
+                        </Link>
+                        <p
+                          className="mt-0.5 max-w-[36rem] truncate text-xs text-muted-foreground"
+                          title={subject}
+                        >
+                          {subject}
+                        </p>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={status.variant}>{status.label}</Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {delivery.kind === "none" ? (
+                          <span className="text-muted-foreground">—</span>
+                        ) : (
+                          <span className="flex flex-col">
+                            <span className="flex items-center gap-1.5">
+                              {delivery.kind === "sent" ? null : (
+                                <Clock className="size-3.5 text-muted-foreground" />
+                              )}
+                              {delivery.at.toLocaleString()}
+                            </span>
+                            {delivery.kind === "scheduled" ? (
+                              <span className="text-xs text-muted-foreground">
+                                Scheduled
+                              </span>
+                            ) : delivery.kind === "saved" ? (
+                              <span className="text-xs text-muted-foreground">
+                                Time saved, not scheduled
+                              </span>
+                            ) : null}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell
+                        className="tabular-nums"
                         title="Recipients captured for this broadcast"
                       >
-                        Recipients
-                      </th>
-                      <th
-                        scope="col"
-                        className={`${MAIL_TABLE_HEADING_CLASS} text-right`}
-                      >
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {broadcasts.map((b) => {
-                      const broadcastId = b.sequenceId || (b as any).id || "";
-                      const status = getBroadcastStatus(b);
-                      const subject = b.emails?.[0]?.subject || "No subject";
-                      const delivery = getBroadcastDelivery(b);
-
-                      return (
-                        <tr
-                          key={broadcastId}
-                          className={`${MAIL_TABLE_ROW_CLASS} ${canWriteMails ? "cursor-pointer" : ""}`}
-                          onClick={
-                            canWriteMails
-                              ? () =>
-                                  router.push(
-                                    `/marketing/broadcasts/${encodeURIComponent(broadcastId)}/edit`,
-                                  )
-                              : undefined
-                          }
-                        >
-                          <td className={`${MAIL_TABLE_CELL_CLASS} min-w-0`}>
-                            <Link
-                              href={`/marketing/broadcasts/${encodeURIComponent(broadcastId)}/edit`}
-                              onClick={(event) => event.stopPropagation()}
-                              className="block max-w-[36rem] truncate font-medium hover:underline"
-                              title={b.title || "Untitled Broadcast"}
+                        {b.entrantsCount ?? 0}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {canWriteMails ? (
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                openBroadcastDeleteDialog(b);
+                              }}
+                              aria-label="Delete broadcast"
+                              title="Delete broadcast"
                             >
-                              {b.title || "Untitled Broadcast"}
-                            </Link>
-                            <p
-                              className="mt-0.5 max-w-[36rem] truncate text-xs text-muted-foreground"
-                              title={subject}
-                            >
-                              {subject}
-                            </p>
-                          </td>
-                          <td className={MAIL_TABLE_CELL_CLASS}>
-                            <Badge variant={status.variant}>{status.label}</Badge>
-                          </td>
-                          <td className={`${MAIL_TABLE_CELL_CLASS} whitespace-nowrap`}>
-                            {delivery.kind === "none" ? (
-                              <span className="text-muted-foreground">—</span>
-                            ) : (
-                              <span className="flex flex-col">
-                                <span className="flex items-center gap-1.5">
-                                  {delivery.kind === "sent" ? null : (
-                                    <Clock className="size-3.5 text-muted-foreground" />
-                                  )}
-                                  {delivery.at.toLocaleString()}
-                                </span>
-                                {delivery.kind === "scheduled" ? (
-                                  <span className="text-xs text-muted-foreground">
-                                    Scheduled
-                                  </span>
-                                ) : delivery.kind === "saved" ? (
-                                  <span className="text-xs text-muted-foreground">
-                                    Time saved, not scheduled
-                                  </span>
-                                ) : null}
-                              </span>
-                            )}
-                          </td>
-                          <td
-                            className={`${MAIL_TABLE_CELL_CLASS} tabular-nums`}
-                            title="Recipients captured for this broadcast"
-                          >
-                            {b.entrantsCount ?? 0}
-                          </td>
-                          <td className={`${MAIL_TABLE_CELL_CLASS} text-right`}>
-                            {canWriteMails ? (
-                              <div className="flex items-center justify-end gap-1">
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    openBroadcastDeleteDialog(b);
-                                  }}
-                                  aria-label="Delete broadcast"
-                                  title="Delete broadcast"
-                                >
-                                  <Trash2 className="size-4 text-muted-foreground hover:text-destructive" />
-                                </Button>
-                              </div>
-                            ) : null}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                              <Trash2 className="size-4 text-muted-foreground hover:text-destructive" />
+                            </Button>
+                          </div>
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           )
         ) : null}
 
@@ -1051,127 +1028,106 @@ export default function MailsPage() {
               }
             />
           ) : (
-            <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-              <div className="max-w-full overflow-x-auto">
-                <table className={MAIL_TABLE_CLASS}>
-                  <caption className="sr-only">Email sequences</caption>
-                  <thead className={MAIL_TABLE_HEAD_CLASS}>
-                    <tr>
-                      <th scope="col" className={MAIL_TABLE_HEADING_CLASS}>
-                        Title
-                      </th>
-                      <th scope="col" className={MAIL_TABLE_HEADING_CLASS}>
-                        Status
-                      </th>
-                      <th scope="col" className={MAIL_TABLE_HEADING_CLASS}>
-                        Emails
-                      </th>
-                      <th
-                        scope="col"
-                        className={MAIL_TABLE_HEADING_CLASS}
-                        title="Contacts currently enrolled in the sequence"
-                      >
-                        Entrants
-                      </th>
-                      <th
-                        scope="col"
-                        className={`${MAIL_TABLE_HEADING_CLASS} text-right`}
-                      >
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sequences.map((seq) => {
-                      const seqId = seq.sequenceId || seq.id || "";
-                      return (
-                        <tr
-                          key={seqId}
-                          className={`${MAIL_TABLE_ROW_CLASS} cursor-pointer`}
-                          onClick={() =>
-                            router.push(
-                              `/marketing/sequences/${encodeURIComponent(seqId)}/edit`,
-                            )
+            <Table className="min-w-[720px]">
+              <TableCaption>Email sequences</TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Title</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Emails</TableHead>
+                  <TableHead title="Contacts currently enrolled in the sequence">Entrants</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sequences.map((seq) => {
+                  const seqId = seq.sequenceId || seq.id || "";
+                  return (
+                    <TableRow
+                      key={seqId}
+                      className="cursor-pointer"
+                      onClick={() =>
+                        router.push(
+                          `/marketing/sequences/${encodeURIComponent(seqId)}/edit`,
+                        )
+                      }
+                    >
+                      <TableCell>
+                        <Link
+                          href={`/marketing/sequences/${encodeURIComponent(seqId)}/edit`}
+                          onClick={(event) => event.stopPropagation()}
+                          className="block max-w-[36rem] truncate font-medium hover:underline"
+                          title={seq.title || "Untitled Sequence"}
+                        >
+                          {seq.title || "Untitled Sequence"}
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={
+                            seq.status === "active"
+                              ? "success"
+                              : seq.status === "paused"
+                                ? "warning"
+                                : "neutral"
                           }
                         >
-                          <td className={MAIL_TABLE_CELL_CLASS}>
-                            <Link
-                              href={`/marketing/sequences/${encodeURIComponent(seqId)}/edit`}
-                              onClick={(event) => event.stopPropagation()}
-                              className="block max-w-[36rem] truncate font-medium hover:underline"
-                              title={seq.title || "Untitled Sequence"}
-                            >
-                              {seq.title || "Untitled Sequence"}
-                            </Link>
-                          </td>
-                          <td className={MAIL_TABLE_CELL_CLASS}>
-                            <Badge
-                              variant={
+                          {seq.status.charAt(0).toUpperCase() + seq.status.slice(1)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="tabular-nums">
+                        {seq.emailsCount ?? 0}
+                      </TableCell>
+                      <TableCell
+                        className="tabular-nums"
+                        title="Contacts currently enrolled in this sequence"
+                      >
+                        {seq.entrantsCount ?? 0}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {canWriteMails ? (
+                          <div
+                            className="flex items-center justify-end gap-1"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => void toggleSequenceStatus(seq)}
+                              aria-label={
                                 seq.status === "active"
-                                  ? "success"
-                                  : seq.status === "paused"
-                                    ? "warning"
-                                    : "neutral"
+                                  ? "Pause sequence"
+                                  : "Activate sequence"
+                              }
+                              title={
+                                seq.status === "active"
+                                  ? "Pause sequence"
+                                  : "Activate sequence"
                               }
                             >
-                              {seq.status.charAt(0).toUpperCase() + seq.status.slice(1)}
-                            </Badge>
-                          </td>
-                          <td className={`${MAIL_TABLE_CELL_CLASS} tabular-nums`}>
-                            {seq.emailsCount ?? 0}
-                          </td>
-                          <td
-                            className={`${MAIL_TABLE_CELL_CLASS} tabular-nums`}
-                            title="Contacts currently enrolled in this sequence"
-                          >
-                            {seq.entrantsCount ?? 0}
-                          </td>
-                          <td className={`${MAIL_TABLE_CELL_CLASS} text-right`}>
-                            {canWriteMails ? (
-                              <div
-                                className="flex items-center justify-end gap-1"
-                                onClick={(event) => event.stopPropagation()}
-                              >
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => void toggleSequenceStatus(seq)}
-                                  aria-label={
-                                    seq.status === "active"
-                                      ? "Pause sequence"
-                                      : "Activate sequence"
-                                  }
-                                  title={
-                                    seq.status === "active"
-                                      ? "Pause sequence"
-                                      : "Activate sequence"
-                                  }
-                                >
-                                  {seq.status === "active" ? (
-                                    <Pause className="size-4 text-muted-foreground" />
-                                  ) : (
-                                    <Play className="size-4 text-primary" />
-                                  )}
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => void handleDeleteSequence(seqId)}
-                                  aria-label="Delete sequence"
-                                  title="Delete sequence"
-                                >
-                                  <Trash2 className="size-4 text-muted-foreground hover:text-destructive" />
-                                </Button>
-                              </div>
-                            ) : null}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                              {seq.status === "active" ? (
+                                <Pause className="size-4 text-muted-foreground" />
+                              ) : (
+                                <Play className="size-4 text-primary" />
+                              )}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => void handleDeleteSequence(seqId)}
+                              aria-label="Delete sequence"
+                              title="Delete sequence"
+                            >
+                              <Trash2 className="size-4 text-muted-foreground hover:text-destructive" />
+                            </Button>
+                          </div>
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           )
         ) : null}
 

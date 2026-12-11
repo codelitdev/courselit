@@ -38,7 +38,23 @@
     "newsletter": "Newsletter e e-mails de marketing",
     "newsletterNote": "Códigos de acesso e recibos continuam chegando normalmente.",
     "emailNameRequired": "Informe seu nome antes de alterar suas preferências de e-mail.",
-    "emailUpdateError": "Não foi possível atualizar suas preferências de e-mail."
+    "emailUpdateError": "Não foi possível atualizar suas preferências de e-mail.",
+    "headline": "Título",
+    "headlinePlaceholder": "O que você faz, em uma linha",
+    "location": "Localização",
+    "locationPlaceholder": "Cidade, país",
+    "links": "Links",
+    "linksHint": "Até {max} links, como seu site ou seus perfis nas redes sociais.",
+    "linkLabel": "Nome do link",
+    "linkLabelPlaceholder": "Site",
+    "linkUrl": "Endereço do link",
+    "linkUrlPlaceholder": "https://example.com",
+    "addLink": "Adicionar link",
+    "removeLink": "Remover link",
+    "linkLabelRequired": "Dê um nome a este link.",
+    "linkUrlRequired": "Digite o endereço deste link.",
+    "linkUrlInvalid": "Os links devem começar com http:// ou https://.",
+    "linksInvalid": "Corrija os links marcados abaixo."
   },
   "profilePhotoUpload": {
     "tooLarge": "Escolha uma foto com menos de {size} MB.",
@@ -59,6 +75,12 @@
     "switchLabel": "{channel}: {activity}",
     "loadError": "Não foi possível carregar as configurações de notificação.",
     "saveError": "Não foi possível salvar a configuração de notificação.",
+    "emailDeliveryTitle": "Frequência dos e-mails",
+    "emailDeliveryBody": "Como a atividade da comunidade com E-mail ativado chega à sua caixa de entrada. Decisões sobre a sua participação são sempre enviadas na hora.",
+    "emailDeliveryInstant": "Na hora",
+    "emailDeliveryInstantHint": "Um e-mail para cada atividade, assim que acontece.",
+    "emailDeliveryDaily": "Resumo diário",
+    "emailDeliveryDailyHint": "Um e-mail por dia com a nova atividade. Nada é enviado nos dias sem atividade.",
     "pushTitle": "Este dispositivo",
     "pushLabel": "Notificações push neste dispositivo",
     "pushBody": "Atividades com App ativado também aparecem como notificações neste dispositivo, mesmo com o site fechado.",
@@ -72,9 +94,13 @@
       "communityComment": "Novo comentário em um espaço",
       "communityCommentLiked": "Curtida em um comentário",
       "communityReply": "Nova resposta em um espaço",
+      "communityThreadActivity": "Atividade em publicações que você segue",
       "communityReplyLiked": "Curtida em uma resposta",
+      "communityMention": "Menção em uma publicação ou comentário",
+      "communityDirectMessage": "Mensagens diretas",
       "communityMembershipGranted": "Acesso à comunidade liberado",
-      "communityMembershipRejected": "Pedido de acesso à comunidade recusado"
+      "communityMembershipRejected": "Pedido de acesso à comunidade recusado",
+      "communityChallengeCompleted": "Desafio concluído"
     }
   },
   "purchases": {
@@ -139,5 +165,24 @@
     "confirmTitle": "Pedir a exclusão da sua conta?",
     "confirmBody": "A escola será avisada. Depois que ela excluir sua conta, você perde seus cursos, comunidades, progresso e certificados, e isso não pode ser desfeito. Baixe seus dados antes se quiser uma cópia.",
     "confirmCancel": "Cancelar"
+  },
+  "communityProfile": {
+    "eyebrow": "Comunidade",
+    "title": "Perfil na comunidade",
+    "body": "Escolha se outros membros podem encontrar você no diretório de membros de {community}.",
+    "showInDirectory": "Mostrar meu perfil no diretório de membros",
+    "showInDirectoryNote": "Os membros veem seu nome, foto, título, localização, bio, links e as respostas abaixo. Nunca o seu e-mail.",
+    "alwaysShown": "Como parte da equipe da escola, você sempre aparece no diretório enquanto ele estiver ativado.",
+    "directoryOff": "O diretório de membros está desativado no momento. Sua escolha fica salva para quando ele for ativado.",
+    "fieldsTitle": "Sobre você",
+    "fieldsBody": "Responda às que quiser para que outros membros conheçam você melhor.",
+    "selectPlaceholder": "Escolha uma opção",
+    "noAnswer": "Sem resposta",
+    "save": "Salvar perfil na comunidade",
+    "saving": "Salvando…",
+    "saved": "Perfil na comunidade atualizado.",
+    "saveError": "Não foi possível atualizar seu perfil na comunidade.",
+    "loadError": "Não foi possível carregar seu perfil na comunidade.",
+    "viewDirectory": "Ver diretório de membros"
   }
 }

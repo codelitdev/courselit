@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  index,
   integer,
   pgTable,
   text,
@@ -63,6 +64,8 @@ export const communityCheckoutAttempts = pgTable(
     providerCheckout: uniqueIndex("community_checkout_provider_checkout_uidx")
       .on(table.providerCheckoutId)
       .where(sql`${table.providerCheckoutId} IS NOT NULL`),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    account: index("community_checkout_attempts_account_idx").on(table.schoolAccountId),
   }),
 );
 

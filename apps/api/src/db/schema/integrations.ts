@@ -46,6 +46,9 @@ export const integrationJobTypes = [
   "sync_plan_included_products",
   /** Deletes one file at MediaLit, queued when a learner is erased. */
   "delete_media_asset",
+  /** Notifies everyone a post, comment or cancelled event concerns
+   * (notification-fanout.ts), so the request that caused it never waits. */
+  "notification_fanout",
 ] as const;
 export type IntegrationJobType = (typeof integrationJobTypes)[number];
 
@@ -146,5 +149,7 @@ export const integrationOutboxJobs = pgTable(
       table.status,
       table.nextAttemptAt,
     ),
+    // Retention of finished jobs (data-retention.ts).
+    finished: index("integration_outbox_jobs_finished_idx").on(table.updatedAt).where(sql`status IN ('done', 'failed')`),
   }),
 );

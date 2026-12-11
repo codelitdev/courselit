@@ -4,7 +4,7 @@ description: Manage your team, payments, notifications, AI assistants, API keys,
 nav_order: 10
 ---
 
-Settings is where you run the school itself rather than its content. Open **Settings** at the bottom of the sidebar. The screen has tabs for **Payments**, **Team**, **Notifications**, **API keys**, **AI assistants**, **Audit log** and **Storage**. Your **Account** and **Billing and plan** pages are in the menu under your name at the bottom of the sidebar.
+Settings is where you run the school itself rather than its content. Open **Settings** at the bottom of the sidebar. The screen has tabs for **Payments**, **Time zone**, **Team**, **Notifications**, **API keys**, **AI assistants**, **Audit log** and **Storage**. Your **Account** and **Billing and plan** pages are in the menu under your name at the bottom of the sidebar.
 
 Settings for your website, such as branding, domain and code injection, live under **Website** then **Settings**. See [Website](/docs/website). Mailing address settings are under **Marketing** then **Settings**. See [Marketing](/docs/marketing).
 
@@ -27,6 +27,12 @@ What each permission and preset allows.
 <Card title="Payments" href="/docs/settings/payments">
 
 Set your currency and connect Stripe or Razorpay.
+
+</Card>
+
+<Card title="Time zone" href="/docs/settings/time-zone">
+
+Set the time zone new events and scheduled posts start in.
 
 </Card>
 

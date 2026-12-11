@@ -11,6 +11,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Switch } from "@/components/ui/codelit/switch";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 type Preference = {
   type: string;
@@ -22,12 +30,17 @@ const TYPE_LABELS: Record<string, string> = {
   community_post_created: "New community posts",
   community_comment: "New comments",
   community_reply: "New replies",
+  community_mention: "Mentions of you in posts and comments",
+  community_direct_message: "Direct messages to you in the community",
+  community_content_reported: "Reported posts, comments and replies",
   community_membership_requested: "Community membership requests",
   community_joined: "New community members",
   new_sale: "New sales",
   new_enrolment: "New free enrolments",
   community_member_left: "Paying members leaving the community",
   checkout_refused: "Checkouts your payment provider refused",
+  plan_change_cancel_failed:
+    "Previous subscriptions your payment provider didn't cancel when a member changed plans",
   account_deletion_requested: "Learners asking to delete their account",
 };
 
@@ -106,21 +119,21 @@ export function NotificationSettings() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-muted-foreground">
-              <th className="py-2 font-medium">Activity</th>
-              <th className="w-24 py-2 text-center font-medium">In app</th>
-              <th className="w-24 py-2 text-center font-medium">Email</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table framed={false}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Activity</TableHead>
+              <TableHead className="w-24 text-center">In app</TableHead>
+              <TableHead className="w-24 text-center">Email</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {items.map((item) => {
               const label = TYPE_LABELS[item.type] ?? item.type;
               return (
-                <tr key={item.type} className="border-t">
-                  <td className="py-3">{label}</td>
-                  <td className="py-3 text-center">
+                <TableRow key={item.type}>
+                  <TableCell>{label}</TableCell>
+                  <TableCell className="text-center">
                     <Switch
                       aria-label={`${label} in app`}
                       checked={item.appEnabled}
@@ -128,8 +141,8 @@ export function NotificationSettings() {
                         void update(item.type, { appEnabled: checked })
                       }
                     />
-                  </td>
-                  <td className="py-3 text-center">
+                  </TableCell>
+                  <TableCell className="text-center">
                     <Switch
                       aria-label={`${label} by email`}
                       checked={item.emailEnabled}
@@ -137,12 +150,12 @@ export function NotificationSettings() {
                         void update(item.type, { emailEnabled: checked })
                       }
                     />
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               );
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </CardContent>
     </Card>
   );

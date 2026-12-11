@@ -1,6 +1,11 @@
 "use client";
 
 import { useLearnerErrorMessage } from "@/lib/learner-errors";
+import type { ProfileLink } from "@courselit/api-contract";
+import {
+  PROFILE_HEADLINE_MAX,
+  PROFILE_LOCATION_MAX,
+} from "@courselit/api-contract/member-profile";
 import {
   LEARNER_AVATAR_MAX_BYTES,
   LEARNER_AVATAR_MIME_TYPES,
@@ -11,6 +16,8 @@ import { type FormEvent, useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import { LearnerAccountTabs } from "@/components/account/learner-account-tabs";
+import { LearnerCommunityProfileCard } from "@/components/account/learner-community-profile-card";
+import { LearnerProfileLinksEditor } from "@/components/account/learner-profile-links-editor";
 import { LearnerDataPrivacy } from "@/components/account/learner-data-privacy";
 import { useMediaUploaderLabels } from "@/components/frontlit-labels";
 import {
@@ -34,6 +41,12 @@ import {
   LearnerCardContent as PageCardContent,
 } from "@/components/themed-page-builder";
 import {
+  type ProfileLinkDraft,
+  type ProfileLinkProblem,
+  sameProfileLinks,
+  validateProfileLinks,
+} from "@/lib/community-directory";
+import {
   type LearnerAvatarMedia,
   useLearnerProfileMediaUploader,
 } from "@/lib/profile-media-uploader";
@@ -43,6 +56,9 @@ type LearnerProfile = {
   avatarMediaId: string | null;
   image: string | null;
   bio: string;
+  headline: string;
+  location: string;
+  links: ProfileLink[];
   emailUpdatesEnabled: boolean;
 };
 
@@ -60,6 +76,10 @@ export default function AccountPage() {
   const { learner, checking } = useLearnerSession("/dashboard/account/profile");
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
+  const [headline, setHeadline] = useState("");
+  const [location, setLocation] = useState("");
+  const [links, setLinks] = useState<ProfileLinkDraft[]>([]);
+  const [linkProblems, setLinkProblems] = useState<Array<ProfileLinkProblem | null>>([]);
   const [avatarMediaId, setAvatarMediaId] = useState<string | null>(null);
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
   const [profile, setProfile] = useState<LearnerProfile | null>(null);
@@ -78,6 +98,10 @@ export default function AccountPage() {
     if (!learner) return;
     setName(learner.name);
     setBio(learner.bio);
+    setHeadline(learner.headline ?? "");
+    setLocation(learner.location ?? "");
+    setLinks(learner.links ?? []);
+    setLinkProblems([]);
     setAvatarMediaId(learner.avatarMediaId);
     setAvatarSrc(learner.image);
     setEmailUpdatesEnabled(learner.emailUpdatesEnabled);
@@ -86,6 +110,9 @@ export default function AccountPage() {
       avatarMediaId: learner.avatarMediaId,
       image: learner.image,
       bio: learner.bio,
+      headline: learner.headline ?? "",
+      location: learner.location ?? "",
+      links: learner.links ?? [],
       emailUpdatesEnabled: learner.emailUpdatesEnabled,
     });
     setNameError(null);
@@ -153,6 +180,14 @@ export default function AccountPage() {
       return;
     }
 
+    const checkedLinks = validateProfileLinks(links);
+    setLinkProblems(checkedLinks.problems);
+    if (!checkedLinks.valid) {
+      setNameError(t("profile.linksInvalid"));
+      setProfileSaved(false);
+      return;
+    }
+
     setSavingName(true);
     setNameError(null);
     setProfileSaved(false);
@@ -164,11 +199,18 @@ export default function AccountPage() {
           avatarMediaId,
           image: avatarSrc,
           bio,
+          headline: headline.trim(),
+          location: location.trim(),
+          links: checkedLinks.links,
         }),
       });
       setName(updated.name);
       setAvatarMediaId(updated.avatarMediaId);
       setBio(updated.bio);
+      setHeadline(updated.headline);
+      setLocation(updated.location);
+      setLinks(updated.links);
+      setLinkProblems([]);
       setAvatarSrc(updated.image);
       setProfile(updated);
       setProfileSaved(true);
@@ -230,13 +272,19 @@ export default function AccountPage() {
     avatarMediaId,
     image: avatarSrc,
     bio,
+    headline,
+    location,
+    links: [],
     emailUpdatesEnabled,
   };
   const hasChanges =
     currentProfile.name !== name ||
     currentProfile.avatarMediaId !== avatarMediaId ||
     currentProfile.image !== avatarSrc ||
-    currentProfile.bio !== bio;
+    currentProfile.bio !== bio ||
+    currentProfile.headline !== headline ||
+    currentProfile.location !== location ||
+    !sameProfileLinks(currentProfile.links, links);
 
   return (
     <LearnerShell
@@ -360,6 +408,32 @@ export default function AccountPage() {
                   />
                 </LearnerLabel>
                 <LearnerLabel>
+                  {t("profile.headline")}
+                  <LearnerInput
+                    value={headline}
+                    placeholder={t("profile.headlinePlaceholder")}
+                    onChange={(event) => {
+                      setHeadline(event.target.value);
+                      setProfileSaved(false);
+                      setNameError(null);
+                    }}
+                    maxLength={PROFILE_HEADLINE_MAX}
+                  />
+                </LearnerLabel>
+                <LearnerLabel>
+                  {t("profile.location")}
+                  <LearnerInput
+                    value={location}
+                    placeholder={t("profile.locationPlaceholder")}
+                    onChange={(event) => {
+                      setLocation(event.target.value);
+                      setProfileSaved(false);
+                      setNameError(null);
+                    }}
+                    maxLength={PROFILE_LOCATION_MAX}
+                  />
+                </LearnerLabel>
+                <LearnerLabel>
                   {t("profile.bio")}
                   <LearnerTextarea
                     rows={4}
@@ -373,6 +447,17 @@ export default function AccountPage() {
                     maxLength={2_000}
                   />
                 </LearnerLabel>
+                <LearnerProfileLinksEditor
+                  links={links}
+                  problems={linkProblems}
+                  disabled={savingName}
+                  onChange={(next) => {
+                    setLinks(next);
+                    setLinkProblems([]);
+                    setProfileSaved(false);
+                    setNameError(null);
+                  }}
+                />
                 <div className="flex flex-wrap items-center gap-3">
                   <Button type="submit" disabled={savingName || !hasChanges}>
                     {savingName ? t("profile.saving") : t("profile.saveChanges")}
@@ -392,6 +477,8 @@ export default function AccountPage() {
             </PageCardContent>
           </PageCard>
         </div>
+
+        <LearnerCommunityProfileCard />
 
         <PageCard aria-labelledby="email-preferences-title">
           <PageCardContent className="grid gap-5">

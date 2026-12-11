@@ -123,6 +123,12 @@ export const storefrontPlans = pgTable(
       .default(true),
     status: text("status").$type<"active" | "archived">().notNull().default("active"),
     isDefault: boolean("is_default").notNull().default(false),
+    /**
+     * Community plans only: the creator badged this plan "Recommended" on the
+     * join page. Unlike `isDefault` (the plan shown first, set automatically
+     * on the first plan), it is only ever set by the creator.
+     */
+    recommended: boolean("recommended").notNull().default(false),
     createdBy: text("created_by")
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
@@ -241,6 +247,8 @@ export const storefrontCheckoutAttempts = pgTable(
     providerCheckout: uniqueIndex("storefront_checkout_provider_checkout_uidx")
       .on(table.providerCheckoutId)
       .where(sql`${table.providerCheckoutId} IS NOT NULL`),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    account: index("storefront_checkout_attempts_account_idx").on(table.schoolAccountId),
   }),
 );
 
@@ -303,6 +311,8 @@ export const storefrontCheckoutSessions = pgTable(
       "storefront_checkout_sessions_resource_check",
       sql`(${table.entityType} = 'product' AND ${table.productId} IS NOT NULL AND ${table.communityId} IS NULL) OR (${table.entityType} = 'community' AND ${table.productId} IS NULL AND ${table.communityId} IS NOT NULL)`,
     ),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    account: index("storefront_checkout_sessions_account_idx").on(table.schoolAccountId),
   }),
 );
 

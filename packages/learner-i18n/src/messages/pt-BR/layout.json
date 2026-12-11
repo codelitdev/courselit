@@ -11,6 +11,10 @@
   "sidebarDescription": "Mostra a barra lateral no celular.",
   "navHome": "Início",
   "navProducts": "Produtos",
+  "navMembers": "Membros",
+  "navEvents": "Eventos",
+  "navSaved": "Salvos",
+  "navMessages": "Mensagens",
   "spaces": "Espaços",
   "courseDiscussions": "Discussões dos cursos",
   "learner": "Estudante",
@@ -84,5 +88,6 @@
     "signInCookies": "Protegem o login contra falsificação.",
     "consentCookie": "Lembra suas escolhas de cookies.",
     "sidebarCookie": "Lembra se a barra lateral está aberta."
-  }
+  },
+  "navLeaderboard": "Ranking"
 }

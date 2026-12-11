@@ -55,7 +55,7 @@ describe("schoolStateAllows", () => {
         "createLearnerMembership",
         "signUpForLeadMagnet",
         "subscribeNewsletter",
-        "createLearnerCommunityPost",
+        "createLearnerSpacePost",
         "createLearnerCommunityComment",
         "authorizeLearnerCommunityMediaUpload",
         "authorizeLearnerAvatarMediaUpload",

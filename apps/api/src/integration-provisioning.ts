@@ -34,7 +34,7 @@ import {
 } from "./sendlit-client.js";
 import type { MarketingConsent } from "./marketing-consent.js";
 import type { TrackSendLitEventPayload } from "./membership-events.js";
-import type { SendSchoolEmailPayload } from "./school-emails.js";
+import { emailExpiry, type SendSchoolEmailPayload } from "./school-emails.js";
 import { sendSystemMail } from "./system-mail.js";
 import { eraseLearnerAccount } from "./learner-erasure.js";
 import { enqueuePlanFeatureSync } from "./plan-features.js";
@@ -897,17 +897,27 @@ export async function processNextPlatformJob(
 /** How many times the platform sender retries one email before giving up. */
 const MAX_SYSTEM_EMAIL_ATTEMPTS = 8;
 
-/** Sends one queued school email through the platform's own sender. Schools
- * without a mailing team still get their transactional email (receipts,
- * access grants, notifications) delivered this way. Returns whether a job
- * was processed. */
-export async function processNextSystemEmailJob(
-  db: AppDb,
-  clock: Clock,
-  logger: Logger,
-  send: typeof sendSystemMail = sendSystemMail,
-): Promise<boolean> {
-  const now = clock.now();
+/** Parallel sends per worker when `SYSTEM_EMAIL_CONCURRENCY` isn't set. */
+export const DEFAULT_SYSTEM_EMAIL_CONCURRENCY = 8;
+
+/** Parallel sends per worker: `SYSTEM_EMAIL_CONCURRENCY`, 1 to 50. */
+export function systemEmailConcurrency(
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const value = Number(env.SYSTEM_EMAIL_CONCURRENCY);
+  if (!Number.isFinite(value) || value < 1) return DEFAULT_SYSTEM_EMAIL_CONCURRENCY;
+  return Math.min(50, Math.floor(value));
+}
+
+/**
+ * Which queued email goes first: sign-in codes, then staff and transactional
+ * mail (receipts, access, event reminders), then notifications and digests.
+ * Within a priority, the oldest due first.
+ */
+const systemEmailPriority = sql<number>`CASE ${schema.integrationOutboxJobs.payload}->>'stream' WHEN 'sign_in' THEN 0 WHEN 'notifications' THEN 2 ELSE 1 END`;
+
+/** Puts system emails a crashed worker left `processing` back in the queue. */
+async function requeueStaleSystemEmails(db: AppDb, now: Date): Promise<void> {
   await db
     .update(schema.integrationOutboxJobs)
     .set({ status: "pending", nextAttemptAt: now, updatedAt: now })
@@ -921,12 +931,78 @@ export async function processNextSystemEmailJob(
         ),
       ),
     );
-  const job = await claimNextJob(db, now, ["system"]);
-  if (!job) return false;
+}
+
+/**
+ * Claims up to `limit` due system emails, highest priority first, in one
+ * statement. Rows another worker is claiming are skipped (`FOR UPDATE SKIP
+ * LOCKED`), and only rows still pending are taken, so two workers never
+ * claim, and so never send, the same email.
+ */
+export async function claimSystemEmailJobs(
+  db: AppDb,
+  now: Date,
+  limit: number,
+): Promise<IntegrationJob[]> {
+  if (limit < 1) return [];
+  const jobs = schema.integrationOutboxJobs;
+  const due = db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.provider, "system"),
+        eq(jobs.status, "pending"),
+        lte(jobs.nextAttemptAt, now),
+      ),
+    )
+    .orderBy(systemEmailPriority, asc(jobs.nextAttemptAt), asc(jobs.id))
+    .limit(limit)
+    .for("update", { skipLocked: true });
+  const claimed = await db
+    .update(jobs)
+    .set({ status: "processing", updatedAt: now })
+    .where(and(inArray(jobs.id, due), eq(jobs.status, "pending")))
+    .returning();
+  return claimed.sort(
+    (a, b) =>
+      streamPriority(a) - streamPriority(b) ||
+      a.nextAttemptAt.getTime() - b.nextAttemptAt.getTime(),
+  );
+}
+
+function streamPriority(job: IntegrationJob): number {
+  const stream = (job.payload as { stream?: string }).stream;
+  return stream === "sign_in" ? 0 : stream === "notifications" ? 2 : 1;
+}
+
+/** Sends one claimed system email, recording success or the retry. Never
+ * throws. */
+async function deliverSystemEmailJob(
+  db: AppDb,
+  job: IntegrationJob,
+  clock: Clock,
+  logger: Logger,
+  send: typeof sendSystemMail,
+): Promise<void> {
+  const payload = job.payload as Partial<SendSchoolEmailPayload>;
   try {
-    const payload = job.payload as Partial<SendSchoolEmailPayload>;
     if (job.type !== "send_system_email" || !payload.to || !payload.subject) {
       throw new IntegrationActionRequiredError("Invalid email payload");
+    }
+    // Retried past the point it was useful (an event that has started):
+    // dropped, not sent late.
+    const expiresAt = emailExpiry(payload);
+    if (expiresAt && expiresAt <= clock.now()) {
+      await db
+        .update(schema.integrationOutboxJobs)
+        .set({ status: "done", lastError: "expired", updatedAt: clock.now() })
+        .where(eq(schema.integrationOutboxJobs.id, job.id));
+      logger.info(
+        { jobId: job.id, schoolId: job.schoolId, stream: payload.stream ?? "transactional" },
+        "platform email expired before it could be sent",
+      );
+      return;
     }
     await send({
       to: payload.to,
@@ -936,6 +1012,7 @@ export async function processNextSystemEmailJob(
       stream: payload.stream ?? "transactional",
       ...(payload.fromName ? { fromName: payload.fromName } : {}),
       idempotencyKey: payload.idempotencyKey ?? job.id,
+      ...(payload.headers ? { headers: payload.headers } : {}),
     });
     await finishJob(db, job, clock);
     // Every platform send is traceable to its school, so a complaint about
@@ -952,7 +1029,15 @@ export async function processNextSystemEmailJob(
     const actionRequired =
       error instanceof IntegrationActionRequiredError ||
       job.attempts + 1 >= MAX_SYSTEM_EMAIL_ATTEMPTS;
-    await failJob(db, job, clock, error, actionRequired);
+    try {
+      await failJob(db, job, clock, error, actionRequired);
+    } catch (failError) {
+      // Left `processing`; the stale sweep puts it back in the queue.
+      logger.error(
+        { jobId: job.id, error: safeError(failError) },
+        "Could not record a failed system email",
+      );
+    }
     if (actionRequired) {
       reportError(error, "worker.system_email", { job_id: job.id });
     }
@@ -967,20 +1052,75 @@ export async function processNextSystemEmailJob(
       "System email job failed",
     );
   }
+}
+
+/** Sends one queued school email through the platform's own sender, the
+ * highest priority due first. Schools without a mailing team still get
+ * their transactional email (receipts, access grants, notifications)
+ * delivered this way. Returns whether a job was processed. */
+export async function processNextSystemEmailJob(
+  db: AppDb,
+  clock: Clock,
+  logger: Logger,
+  send: typeof sendSystemMail = sendSystemMail,
+): Promise<boolean> {
+  await requeueStaleSystemEmails(db, clock.now());
+  const [job] = await claimSystemEmailJobs(db, clock.now(), 1);
+  if (!job) return false;
+  await deliverSystemEmailJob(db, job, clock, logger, send);
   return true;
 }
 
-/** Starts the same small in-process retry loop used by the sister products. */
+/**
+ * Sends every due system email with up to `concurrency` sends in flight:
+ * that many lanes, each claiming the highest priority due email, sending it
+ * and claiming the next, until the queue is empty. A sign-in code queued in
+ * the middle of a large notification burst waits for one send to finish,
+ * not for the burst. Several workers can drain at once. Returns how many
+ * emails were processed.
+ */
+export async function drainSystemEmailQueue(
+  db: AppDb,
+  clock: Clock,
+  logger: Logger,
+  options: {
+    concurrency?: number;
+    send?: typeof sendSystemMail;
+    shouldStop?: () => boolean;
+  } = {},
+): Promise<number> {
+  const concurrency = Math.max(1, options.concurrency ?? systemEmailConcurrency());
+  const send = options.send ?? sendSystemMail;
+  await requeueStaleSystemEmails(db, clock.now());
+  let processed = 0;
+  const lane = async () => {
+    while (!options.shouldStop?.()) {
+      const [job] = await claimSystemEmailJobs(db, clock.now(), 1);
+      if (!job) return;
+      processed += 1;
+      await deliverSystemEmailJob(db, job, clock, logger, send);
+    }
+  };
+  await Promise.all(Array.from({ length: concurrency }, lane));
+  return processed;
+}
+
+/** Starts the same small in-process retry loop used by the sister products.
+ * The platform sender's queue has its own loop, polled more often, so a
+ * sign-in code never waits behind SendLit integration jobs. */
 export function startIntegrationWorker(
   db: AppDb,
   clock: Clock,
   logger: Logger,
   options: {
     intervalMs?: number;
+    /** How often the platform sender's queue is polled. */
+    emailIntervalMs?: number;
     sendLitOperations?: SendLitOperations;
   } = {},
 ): () => void {
   const intervalMs = options.intervalMs ?? 5000;
+  const emailIntervalMs = options.emailIntervalMs ?? 1000;
   let stopped = false;
 
   async function tick() {
@@ -1002,9 +1142,6 @@ export function startIntegrationWorker(
           sendLitConfig(),
         );
       }
-      while (!stopped && (await processNextSystemEmailJob(db, clock, logger))) {
-        // Drain the platform sender's queue too.
-      }
     } catch (error) {
       logger.error({ error: safeError(error) }, "Integration worker poll error");
       reportError(error, "worker.integrations");
@@ -1015,9 +1152,25 @@ export function startIntegrationWorker(
     }
   }
 
+  async function emailTick() {
+    if (stopped) return;
+    try {
+      await drainSystemEmailQueue(db, clock, logger, { shouldStop: () => stopped });
+    } catch (error) {
+      logger.error({ error: safeError(error) }, "System email worker poll error");
+      reportError(error, "worker.system_email");
+    } finally {
+      if (!stopped) {
+        emailTimer = setTimeout(emailTick, emailIntervalMs);
+      }
+    }
+  }
+
   let timer = setTimeout(tick, 0);
+  let emailTimer = setTimeout(emailTick, 0);
   return () => {
     stopped = true;
     clearTimeout(timer);
+    clearTimeout(emailTimer);
   };
 }

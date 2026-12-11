@@ -2,6 +2,7 @@ import type {
   CodeSnippet,
   MediaRef,
   OptionalCookieCategory,
+  ProfileLink,
 } from "@courselit/api-contract";
 import { sql } from "drizzle-orm";
 import {
@@ -74,6 +75,11 @@ export const schools = pgTable("schools", {
     .notNull()
     .default(sql`'{email}'::text[]`),
   currency: text("currency").notNull().default("USD"),
+  /**
+   * The school's IANA time zone ("Europe/Berlin"): the default for events and
+   * scheduled posts the team creates. Null until the team picks one.
+   */
+  timeZone: text("time_zone"),
   /** Encrypted provider credentials and the school's selected checkout gateway. */
   paymentSettingsEncrypted: text("payment_settings_encrypted"),
   /**
@@ -187,6 +193,11 @@ export const schoolAccounts = pgTable(
     email: text("email").notNull(),
     displayName: text("display_name").notNull(),
     bio: text("bio").notNull().default(""),
+    /** A one-line description shown under the name on community profiles. */
+    headline: text("headline").notNull().default(""),
+    location: text("location").notNull().default(""),
+    /** Links on the learner's community profile (http/https only). */
+    profileLinks: jsonb("profile_links").$type<ProfileLink[]>().notNull().default([]),
     avatar: jsonb("avatar").$type<MediaRef | null>(),
     status: text("status")
       .$type<"active" | "deactivated" | "deletion_pending">()
@@ -221,6 +232,8 @@ export const schoolAccounts = pgTable(
       "school_accounts_status_check",
       sql`${table.status} IN ('active', 'deactivated', 'deletion_pending')`,
     ),
+    // A login's accounts across schools; deleting the login cascades by it.
+    user: index("school_accounts_user_idx").on(table.userId),
   }),
 );
 
@@ -283,10 +296,14 @@ export const schoolSessions = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => ({
+    // Account first, so deleting an account (and its cascades) can use it;
+    // the school stays in it for index-only reads.
     schoolAccount: index("school_sessions_school_account_idx").on(
-      table.schoolId,
       table.schoolAccountId,
+      table.schoolId,
     ),
+    // Deleting a login cascades by it.
+    user: index("school_sessions_user_idx").on(table.userId),
   }),
 );
 
@@ -414,6 +431,9 @@ export const invitations = pgTable(
     pendingEmail: uniqueIndex("invitations_school_pending_email_uidx")
       .on(table.schoolId, table.normalizedEmail)
       .where(sql`${table.status} = 'pending'`),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    invitedBy: index("invitations_invited_by_account_idx").on(table.invitedBySchoolAccountId),
+    acceptedBy: index("invitations_accepted_by_account_idx").on(table.acceptedBySchoolAccountId),
   }),
 );
 

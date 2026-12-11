@@ -102,7 +102,9 @@ curl https://api.example.com/ready
 
 ### Start the worker
 
-The worker uses the same image and the same environment as the API, including the media storage variables. Run one worker. It handles background jobs, including sending drip emails once a minute.
+The worker uses the same image and the same environment as the API, including the media storage variables. Run one worker. It handles background jobs, including sending drip emails once a minute, and once an hour deletes old operational records such as read notifications and finished email jobs (see [how long operational data is kept](/docs/policies/gdpr#how-long-operational-data-is-kept)).
+
+Notifications the worker or another API container creates reach open browsers through PostgreSQL `LISTEN`/`NOTIFY`, so you can run several API containers. Point `DATABASE_URL` at PostgreSQL itself or at a session-mode pooler: a transaction-mode pooler, such as PgBouncer in transaction mode, drops `LISTEN`, and then live notifications only arrive after a page reload.
 
 ```bash
 docker run -d --name courselit-worker \

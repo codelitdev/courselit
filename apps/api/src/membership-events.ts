@@ -1,5 +1,6 @@
 import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { and, desc, eq } from "drizzle-orm";
+import { queueCommunityWelcomeEmail } from "./community-welcome.js";
 import * as schema from "./db/schema/index.js";
 import type {
   LearnerMembershipRow,
@@ -156,12 +157,23 @@ export async function queueMembershipEvents(
     previousStatus: LearnerMembershipStatus | string | null | undefined;
     nextStatus: LearnerMembershipStatus | string;
     clock: Clock;
+    /**
+     * Don't email the community's welcome message: the caller delivers it
+     * another way (an invited member gets it in the invite email).
+     */
+    skipWelcomeEmail?: boolean;
   },
 ): Promise<void> {
   const { membership, previousStatus, nextStatus } = input;
   const wasActive = previousStatus === "active";
   const isActive = nextStatus === "active";
   if (wasActive === isActive || !membership.schoolAccountId) return;
+
+  // The community's welcome email goes out whether or not the school has a
+  // mailing integration: it is the school's own mail, sent by the platform.
+  if (membership.entityType === "community" && isActive && !input.skipWelcomeEmail) {
+    await queueCommunityWelcomeEmail(db, membership, input.clock);
+  }
 
   // Schools without a mailing integration have nowhere to send events.
   const [integration] = await db

@@ -5,6 +5,7 @@ import { createTranslator } from "use-intl/core";
 import { CourseSpaceDiscussion } from "../course-space-discussion";
 import { LearnerIntlTestProvider } from "../learner-intl-test-provider";
 import { leaveCommunityDescription } from "./learner-community-membership";
+import { CommentsLockedNotice } from "./learner-member-moderation";
 import { LearnerPostAttachments } from "./learner-post-attachments";
 
 describe("community in the school's language", () => {
@@ -48,6 +49,21 @@ describe("community in the school's language", () => {
     expect(html).toContain('title="Video de YouTube"');
     expect(html).toContain('aria-label="Quitar video de YouTube"');
     expect(html).toContain('aria-label="Quitar GIF"');
+  });
+
+  test("a post with comments turned off says so in French", () => {
+    const english = renderToStaticMarkup(
+      <LearnerIntlTestProvider>
+        <CommentsLockedNotice />
+      </LearnerIntlTestProvider>,
+    );
+    expect(english).toContain("Comments are turned off");
+    const french = renderToStaticMarkup(
+      <LearnerIntlTestProvider locale="fr">
+        <CommentsLockedNotice />
+      </LearnerIntlTestProvider>,
+    );
+    expect(french).toContain("Les commentaires sont désactivés");
   });
 
   test("leaving a paid community warns about billing in Italian", () => {

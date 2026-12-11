@@ -14,22 +14,24 @@ import { MediaUploadDialog, type SelectedMedia } from "@frontlit/media-uploader"
 import { type TextEditorContent, TextRenderer } from "@frontlit/text-editor";
 import {
   Bell,
-  ChevronLeft,
-  ChevronRight,
+  Bookmark,
+  BookmarkCheck,
   EllipsisVertical,
   Flag,
-  Megaphone,
+  MessageSquare,
+  MessageSquareOff,
   Paperclip,
   Pencil,
   Pin,
   PinOff,
   Reply,
   Send,
+  ShieldAlert,
   SmilePlus,
   Trash2,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import type { z } from "zod";
 import { CourseLitLoading, CourseLitLoadingIcon } from "@/components/course-lit-loader";
@@ -62,17 +64,30 @@ import {
   LearnerHeader3,
   LearnerInput,
   LearnerReactionPicker,
+  LearnerSelect,
+  LearnerSelectContent,
+  LearnerSelectItem,
+  LearnerSelectTrigger,
+  LearnerSelectValue,
   LearnerText2,
   LearnerTextarea,
   LearnerCard as PageCard,
   LearnerCardContent as PageCardContent,
 } from "@/components/themed-page-builder";
 import { toast } from "@/components/themed-sonner";
+import { savePostRequest } from "@/lib/saved-posts";
 import {
   type LearnerCommunityMedia,
   useLearnerCommunityMediaUploader,
 } from "@/lib/community-media-uploader";
 import { openRazorpayCheckout } from "@/lib/razorpay";
+import { assertCommunityContentFits } from "@/lib/community-content";
+import {
+  commentIdFromHash,
+  insertComment,
+  mergeCommentPage,
+  removeComment,
+} from "@/lib/community-comments";
 import { RequestError, requestJson } from "@/lib/request-json";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 import {
@@ -81,8 +96,10 @@ import {
   withGif,
 } from "./learner-gif-picker";
 import { LEARNER_ACCESS_CHANGED } from "@/lib/learner-access-events";
-import { LearnerPostComposerDialog } from "./learner-post-composer-dialog";
+import { announceCommunityActivity } from "@/lib/learner-community-activity";
 import { LearnerPostAttachments } from "./learner-post-attachments";
+import { LearnerPostPoll } from "./learner-post-poll";
+import { LearnerAuthorName } from "./learner-author-name";
 import {
   LearnerYoutubePicker,
   MAX_POST_VIDEOS,
@@ -90,6 +107,22 @@ import {
 } from "./learner-youtube-picker";
 import { editedNote } from "@/lib/community-edited";
 import { LearnerRichTextEditor } from "./learner-rich-text-editor";
+import {
+  communityContentForReaders,
+  type MentionedMember,
+} from "@/lib/community-mentions";
+import {
+  commentComposerState,
+  communityRestriction,
+  composerAcceptsComments,
+} from "@/lib/community-moderation";
+import {
+  CommentsLockedModeratorNote,
+  CommentsLockedNotice,
+  CommunityRestrictionNotice,
+  LearnerModerateMemberDialog,
+  type ModerationTarget,
+} from "./learner-member-moderation";
 
 type Learner = z.infer<typeof learnerSchema>;
 
@@ -127,7 +160,8 @@ function CreatedDate({ value }: { value: string }) {
 }
 
 type Community = z.infer<typeof communitySchema>;
-type CommunityPost = z.infer<typeof communityPostSchema>;
+/** `saved` is set on posts in the spaces the learner can open. */
+type CommunityPost = z.infer<typeof communityPostSchema> & { saved?: boolean };
 type CommunityComment = z.infer<typeof communityCommentSchema>;
 type CommunityPlan = z.infer<typeof communityPaymentPlanSchema>;
 type CommunityReaction = z.infer<typeof communityReactionSchema>;
@@ -135,8 +169,9 @@ type CommunityReaction = z.infer<typeof communityReactionSchema>;
 type PostDraft = {
   title: string;
   content: string;
-  category: string;
 };
+
+type PostableSpace = { id: string; name: string };
 
 type CommunityMedia = CommunityPost["media"][number];
 type CommunityMediaType = CommunityMedia["type"];
@@ -155,12 +190,21 @@ type MediaAttachment = {
 const COMMUNITY_MEDIA_ACCEPTED_TYPES = ["image/*", "video/*", "application/pdf"];
 const COMMUNITY_PAGE_SIZE = 10;
 
-function communityPagePath(path: string, cursor?: string | null, category?: string) {
+function communityPagePath(
+  path: string,
+  cursor?: string | null,
+  extra?: Record<string, string | null | undefined>,
+) {
   const params = new URLSearchParams({ limit: String(COMMUNITY_PAGE_SIZE) });
   if (cursor) params.set("cursor", cursor);
-  if (category && category !== "All") params.set("category", category);
+  for (const [key, value] of Object.entries(extra ?? {})) {
+    if (value) params.set(key, value);
+  }
   return `${path}?${params.toString()}`;
 }
+
+/** Which page of a post's comments to load: the first, the next, an earlier one, or the one holding a comment. */
+type CommentPageRequest = { cursor?: string | null; before?: string | null; commentId?: string | null };
 
 function selectedMediaType(media: LearnerCommunityMedia): CommunityMediaType {
   if (media.mimeType === "application/pdf") return "pdf";
@@ -223,11 +267,14 @@ function CommunityReactionsBar({
   onReact,
   onReply,
   repliesCount,
+  readOnly = false,
 }: {
   reactions: CommunityReaction[];
   onReact: (emoji: string) => void;
   onReply?: () => void;
   repliesCount?: number;
+  /** A muted member sees the reactions but can't add their own. */
+  readOnly?: boolean;
 }) {
   const t = useTranslations("community.reactions");
   const summary = t("summary", { count: reactionCount(reactions) });
@@ -245,15 +292,18 @@ function CommunityReactionsBar({
             type="button"
             size="sm"
             variant={reaction.active ? "secondary" : "outline"}
+            disabled={readOnly}
             onClick={() => onReact(reaction.emoji)}
           >
             <span aria-hidden="true">{reaction.emoji}</span>
             <span>{reaction.count}</span>
           </Button>
         ))}
-      <LearnerReactionPicker emojis={COMMUNITY_REACTION_EMOJIS} onReact={onReact}>
-        <SmilePlus className="size-4" aria-hidden="true" />
-      </LearnerReactionPicker>
+      {readOnly ? null : (
+        <LearnerReactionPicker emojis={COMMUNITY_REACTION_EMOJIS} onReact={onReact}>
+          <SmilePlus className="size-4" aria-hidden="true" />
+        </LearnerReactionPicker>
+      )}
       {onReply ? (
         <Button
           type="button"
@@ -276,6 +326,9 @@ function PostActionsMenu({
   onReport,
   pinned,
   onTogglePin,
+  commentsLocked,
+  onToggleCommentsLock,
+  onModerate,
 }: {
   onEdit?: () => void;
   onDelete?: () => void;
@@ -283,9 +336,22 @@ function PostActionsMenu({
   pinned?: boolean;
   /** Moderators only: pin the post to the top of the feed, or unpin it. */
   onTogglePin?: () => void;
+  commentsLocked?: boolean;
+  /** Moderators only: turn the post's comments off, or back on. */
+  onToggleCommentsLock?: () => void;
+  /** Moderators only: mute, suspend or ban the author. */
+  onModerate?: () => void;
 }) {
   const t = useTranslations("community.actions");
-  if (!onEdit && !onDelete && !onReport && !onTogglePin) return null;
+  if (
+    !onEdit &&
+    !onDelete &&
+    !onReport &&
+    !onTogglePin &&
+    !onToggleCommentsLock &&
+    !onModerate
+  )
+    return null;
 
   return (
     <LearnerActionMenu
@@ -310,6 +376,19 @@ function PostActionsMenu({
               )}
             </LearnerDropdownMenuItem>
           ) : null}
+          {onToggleCommentsLock ? (
+            <LearnerDropdownMenuItem onSelect={onToggleCommentsLock}>
+              {commentsLocked ? (
+                <>
+                  <MessageSquare className="size-4" /> {t("unlockComments")}
+                </>
+              ) : (
+                <>
+                  <MessageSquareOff className="size-4" /> {t("lockComments")}
+                </>
+              )}
+            </LearnerDropdownMenuItem>
+          ) : null}
           {onEdit ? (
             <LearnerDropdownMenuItem onSelect={onEdit}>
               <Pencil className="size-4" /> {t("edit")}
@@ -318,6 +397,11 @@ function PostActionsMenu({
           {onDelete ? (
             <LearnerDropdownMenuItem onSelect={onDelete}>
               <Trash2 className="size-4" /> {t("delete")}
+            </LearnerDropdownMenuItem>
+          ) : null}
+          {onModerate ? (
+            <LearnerDropdownMenuItem onSelect={onModerate}>
+              <ShieldAlert className="size-4" /> {t("moderate")}
             </LearnerDropdownMenuItem>
           ) : null}
         </>
@@ -331,18 +415,11 @@ function PostActionsMenu({
 function isOwnedByLearner(
   content: {
     authorId: string | null;
-    author: { id: string; email: string | null } | null;
+    author: { id: string } | null;
   },
   learner: Learner,
 ) {
-  if (content.authorId === learner.id || content.author?.id === learner.id) {
-    return true;
-  }
-
-  return Boolean(
-    content.author?.email &&
-      content.author.email.trim().toLowerCase() === learner.email.trim().toLowerCase(),
-  );
+  return content.authorId === learner.id || content.author?.id === learner.id;
 }
 
 /** A post's or comment's attachments, in the shared sideways-scrolling row. */
@@ -451,14 +528,17 @@ function communityDescriptionHasContent(value: string) {
 
 function CommunityDescription({
   value,
+  mentions,
   className,
 }: {
   value: string;
+  /** Members @mentioned in a post or comment, with their current names. */
+  mentions?: readonly MentionedMember[];
   className?: string;
 }) {
   const theme = useSchoolThemeStyle();
   const textEditorLabels = useTextEditorLabels();
-  const richText = parseCommunityDescription(value);
+  const richText = communityContentForReaders(value, mentions);
   if (richText) {
     return (
       <TextRenderer
@@ -476,10 +556,16 @@ export function LearnerSpacePost({
   spaceId,
   postId,
   embedded = false,
+  onPostRemoved,
+  onPostUpdated,
 }: {
   spaceId: string;
   postId: string;
   embedded?: boolean;
+  /** The post left this space: its author deleted it or moved it elsewhere. */
+  onPostRemoved?: () => void;
+  /** The post was edited in place, so a feed showing it can update its card. */
+  onPostUpdated?: (post: CommunityPost) => void;
 }) {
   const routePath = `/dashboard/s/${encodeURIComponent(spaceId)}/${encodeURIComponent(postId)}`;
   const { learner, checking } = useLearnerSession(routePath);
@@ -594,6 +680,8 @@ export function LearnerSpacePost({
       spaceName={spaceName ?? undefined}
       routePath={routePath}
       embedded={embedded}
+      onPostRemoved={onPostRemoved}
+      onPostUpdated={onPostUpdated}
     />
   );
 }
@@ -607,29 +695,30 @@ export function LearnerCommunity({
   spaceName,
   routePath,
   embedded = false,
+  onPostRemoved,
+  onPostUpdated,
 }: {
   communityId: string;
-  spaceId?: string;
-  postId?: string;
-  initialPost?: CommunityPost;
+  spaceId: string;
+  postId: string;
+  initialPost: CommunityPost;
   /** Decided by the API for a space post: who moderates depends on the space. */
   canModerateSpace?: boolean;
   spaceName?: string;
   routePath?: string;
   embedded?: boolean;
+  onPostRemoved?: () => void;
+  onPostUpdated?: (post: CommunityPost) => void;
 }) {
   const { learner, checking } = useLearnerSession(
     routePath ??
-      (spaceId && postId
-        ? `/dashboard/s/${encodeURIComponent(spaceId)}/${encodeURIComponent(postId)}`
-        : "/dashboard"),
+      `/dashboard/s/${encodeURIComponent(spaceId)}/${encodeURIComponent(postId)}`,
   );
   const router = useRouter();
   const searchParams = useSearchParams();
   const [commentTargetId, setCommentTargetId] = useState<string | null>(() =>
     typeof window === "undefined" ? null : window.location.hash.slice(1) || null,
   );
-  const requestedCategory = searchParams.get("category") ?? "All";
   const requestedPostId = postId ?? searchParams.get("post");
   const shouldFocusReply = searchParams.get("reply") === "1";
   const spaceFeedPath = spaceId
@@ -650,10 +739,10 @@ export function LearnerCommunity({
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [comments, setComments] = useState<Record<string, CommunityComment[]>>({});
   const [expandedPostId, setExpandedPostId] = useState<string | null>(null);
-  const [activeCategory, setActiveCategory] = useState("All");
-  const [showAllCategories, setShowAllCategories] = useState(false);
   const [replyToCommentId, setReplyToCommentId] = useState<string | null>(null);
   const [subscribedPostIds, setSubscribedPostIds] = useState<Set<string>>(new Set());
+  /** Posts the learner saved to read later. */
+  const [savedPostIds, setSavedPostIds] = useState<Set<string>>(new Set());
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [savingCommentEdit, setSavingCommentEdit] = useState(false);
@@ -661,29 +750,22 @@ export function LearnerCommunity({
   const [postEditDraft, setPostEditDraft] = useState<PostDraft>({
     title: "",
     content: "",
-    category: "General",
   });
   const postEditDraftRef = useRef(postEditDraft);
   const postEditMediaIdsRef = useRef<string[]>([]);
-  const postDraftRef = useRef<PostDraft>({
-    title: "",
-    content: "",
-    category: "General",
-  });
   const commentDraftsRef = useRef<Record<string, string>>({});
-  const postMediaRef = useRef<LearnerCommunityMedia[]>([]);
   const commentMediaRefs = useRef<Record<string, LearnerCommunityMedia[]>>({});
-  const [postDraft, setPostDraft] = useState(postDraftRef.current);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [commentEditorVersions, setCommentEditorVersions] = useState<
     Record<string, number>
   >({});
-  const [postMedia, setPostMedia] = useState<LearnerCommunityMedia[]>([]);
-  const [postGifs, setPostGifs] = useState<string[]>([]);
-  const [postVideos, setPostVideos] = useState<string[]>([]);
   const [postEditMedia, setPostEditMedia] = useState<MediaAttachment[]>([]);
   const [postEditGifs, setPostEditGifs] = useState<string[]>([]);
   const [postEditVideos, setPostEditVideos] = useState<string[]>([]);
+  /** Where the post goes on save; the author may move it to a space they can post in. */
+  const [postEditSpaceId, setPostEditSpaceId] = useState("");
+  const [postableSpaces, setPostableSpaces] = useState<PostableSpace[]>([]);
+  const [savingPostEdit, setSavingPostEdit] = useState(false);
   const [commentMedia, setCommentMedia] = useState<
     Record<string, LearnerCommunityMedia[]>
   >({});
@@ -692,6 +774,9 @@ export function LearnerCommunity({
     contentId: string;
   } | null>(null);
   const [reportReason, setReportReason] = useState("");
+  /** Posts and comments this learner reported, so Report isn't offered twice. */
+  const [reportedIds, setReportedIds] = useState<ReadonlySet<string>>(new Set());
+  const [moderateTarget, setModerateTarget] = useState<ModerationTarget | null>(null);
   const [joinPlan, setJoinPlan] = useState<CommunityPlan | null>(null);
   const [joinDialogOpen, setJoinDialogOpen] = useState(false);
   const [joiningReason, setJoiningReason] = useState("");
@@ -702,56 +787,24 @@ export function LearnerCommunity({
     | null
   >(null);
   const [loading, setLoading] = useState(true);
-  const [postDialogOpen, setPostDialogOpen] = useState(false);
-  const [postsNextCursor, setPostsNextCursor] = useState<string | null>(null);
-  const [postsPage, setPostsPage] = useState(1);
-  const [postPages, setPostPages] = useState<CommunityPost[][]>([]);
-  const [postPageCursors, setPostPageCursors] = useState<Record<number, string | null>>(
-    {},
-  );
-  const [loadingMorePosts, setLoadingMorePosts] = useState(false);
   const [commentNextCursors, setCommentNextCursors] = useState<
     Record<string, string | null>
   >({});
+  /** Per post, the cursor for the threads ahead of the loaded ones (after opening a link to a later comment). */
+  const [commentPreviousCursors, setCommentPreviousCursors] = useState<
+    Record<string, string | null>
+  >({});
+  const [loadingEarlierCommentsPostId, setLoadingEarlierCommentsPostId] = useState<
+    string | null
+  >(null);
+  /** The linked comment already fetched for, so a missing one isn't asked for again. */
+  const linkedCommentRequested = useRef<string | null>(null);
   const [loadingMoreCommentsPostId, setLoadingMoreCommentsPostId] = useState<
     string | null
   >(null);
   const [busy, setBusy] = useState(false);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const loadPosts = useCallback(
-    async (cursor?: string | null, category = activeCategory, page = 1) => {
-      const body = await requestJson<{
-        items: CommunityPost[];
-        nextCursor: string | null;
-      }>(
-        communityPagePath(
-          `/api/v1/learner/communities/${encodeURIComponent(communityId)}/posts`,
-          cursor,
-          category,
-        ),
-      );
-      setPosts(body.items);
-      setPostsPage(page);
-      setPostPages((current) => {
-        const next = [...current];
-        next[page - 1] = body.items;
-        return next.slice(0, page);
-      });
-      setPostPageCursors((current) => ({ ...current, [page]: body.nextCursor }));
-      setPostsNextCursor(body.nextCursor);
-      setSubscribedPostIds((current) => {
-        const next = new Set(cursor ? current : []);
-        for (const post of body.items) {
-          if (post.subscribed) next.add(post.id);
-          else next.delete(post.id);
-        }
-        return next;
-      });
-    },
-    [activeCategory, communityId],
-  );
 
   const load = useCallback(async () => {
     if (!learner) return;
@@ -768,33 +821,12 @@ export function LearnerCommunity({
       ]);
       setCommunity(detail);
       setPlans(planBody.items);
-      if (initialPost) {
-        setComments({});
-        setCommentNextCursors({});
-        setPostsPage(1);
-        setPostPages([[initialPost]]);
-        setPostPageCursors({ 1: null });
-        setPosts([initialPost]);
-        setPostsNextCursor(null);
-        setSubscribedPostIds(
-          initialPost.subscribed ? new Set([initialPost.id]) : new Set(),
-        );
-      } else if (detail.membership?.status === "active") {
-        setComments({});
-        setCommentNextCursors({});
-        setPostsPage(1);
-        setPostPages([]);
-        setPostPageCursors({});
-        await loadPosts(null, requestedCategory, 1);
-      } else {
-        setPosts([]);
-        setPostsNextCursor(null);
-        setPostsPage(1);
-        setPostPages([]);
-        setPostPageCursors({});
-        setComments({});
-        setCommentNextCursors({});
-      }
+      setComments({});
+      setCommentNextCursors({});
+      setCommentPreviousCursors({});
+      setPosts([initialPost]);
+      setSubscribedPostIds(initialPost.subscribed ? new Set([initialPost.id]) : new Set());
+      setSavedPostIds(initialPost.saved ? new Set([initialPost.id]) : new Set());
     } catch (caught) {
       setError(
         errorText(caught, t("errors.loadCommunity")),
@@ -802,7 +834,7 @@ export function LearnerCommunity({
     } finally {
       setLoading(false);
     }
-  }, [communityId, initialPost, learner, loadPosts, requestedCategory, t]);
+  }, [communityId, initialPost, learner, t]);
 
   useEffect(() => {
     if (learner) void load();
@@ -821,70 +853,39 @@ export function LearnerCommunity({
     (hasCommunityMembership &&
       (community?.membership?.role === "moderator" ||
         community?.membership?.role === "owner"));
-  const categoryOptions = useMemo(
-    () => (community?.categories.length ? community.categories : ["General"]),
-    [community?.categories],
-  );
-  const feedCategories = useMemo(
-    () => ["All", ...categoryOptions.filter((category) => category !== "All")],
-    [categoryOptions],
-  );
-  const visibleFeedCategories = showAllCategories
-    ? feedCategories
-    : feedCategories.slice(0, 3);
-  const totalPostPages = Math.max(
-    postsPage,
-    Math.ceil((community?.postsCount ?? 0) / COMMUNITY_PAGE_SIZE),
-  );
-
-  useEffect(() => {
-    if (!community) return;
-    const nextCategory =
-      requestedCategory === "All" || community.categories.includes(requestedCategory)
-        ? requestedCategory
-        : "All";
-    setActiveCategory((current) => (current === nextCategory ? current : nextCategory));
-  }, [community, requestedCategory]);
-
-  function selectCategory(category: string) {
-    setActiveCategory(category);
-    setShowAllCategories(false);
-    setExpandedPostId(null);
-    setComments({});
-    setCommentNextCursors({});
-    setPostsPage(1);
-    setPostPages([]);
-    setPostPageCursors({});
-    void loadPosts(null, category, 1).catch((caught) => {
-      setError(
-        errorText(caught, t("errors.loadDiscussions")),
-      );
+  const restriction = communityRestriction(community?.membership);
+  // A muted member reads along: no comments, replies or reactions.
+  const muted = restriction?.kind === "muted";
+  // A post with comments turned off keeps its comments but takes no new ones
+  // from members; whoever may turn them off can still write there.
+  const composerFor = (post: CommunityPost) =>
+    commentComposerState({
+      muted,
+      commentsLocked: post.commentsLocked,
+      canModerate: Boolean(canModerate),
     });
-    const nextParams = new URLSearchParams(searchParams.toString());
-    nextParams.delete("post");
-    if (category === "All") {
-      nextParams.delete("category");
-    } else {
-      nextParams.set("category", category);
+  /** The author a moderator may act on: another learner with a profile. */
+  function moderationTargetFor(content: {
+    authorId: string | null;
+    author: CommunityPost["author"];
+  }): ModerationTarget | null {
+    if (!canModerate || !community || !content.author?.profileId) return null;
+    if (content.author.kind !== "learner" || isOwnedByLearner(content, learner!)) {
+      return null;
     }
-    const query = nextParams.toString();
-    router.replace(`${spaceFeedPath}${query ? `?${query}` : ""}`, { scroll: false });
+    return { profileId: content.author.profileId, name: content.author.name };
   }
-
-  function updatePostDraft(field: keyof PostDraft, value: string) {
-    postDraftRef.current = { ...postDraftRef.current, [field]: value };
-    setPostDraft(postDraftRef.current);
+  function moderateAction(content: {
+    authorId: string | null;
+    author: CommunityPost["author"];
+  }) {
+    const target = moderationTargetFor(content);
+    return target ? () => setModerateTarget(target) : undefined;
   }
-
   function updatePostEditContent(value: string) {
     const next = { ...postEditDraftRef.current, content: value };
     postEditDraftRef.current = next;
     setPostEditDraft(next);
-  }
-
-  function updatePostMedia(next: LearnerCommunityMedia[]) {
-    postMediaRef.current = next;
-    setPostMedia(next);
   }
 
   function selectPostEditMedia(selected: SelectedMedia<LearnerCommunityMedia>) {
@@ -937,23 +938,6 @@ export function LearnerCommunity({
   function toggleReplyTarget(postId: string, commentId: string) {
     setReplyToCommentId((current) => (current === commentId ? null : commentId));
     resetCommentEditor(postId);
-  }
-
-  function selectPostMedia(selected: SelectedMedia<LearnerCommunityMedia>) {
-    if (!selected.media) {
-      setError(t("media.selectFirst"));
-      return;
-    }
-    const next = [
-      ...postMediaRef.current.filter((item) => item.id !== selected.media?.id),
-      selected.media,
-    ];
-    if (next.length > 10) {
-      setError(t("media.discussionLimit", { max: 10 }));
-      return;
-    }
-    updatePostMedia([...next]);
-    setError(null);
   }
 
   function selectCommentMedia(
@@ -1063,90 +1047,36 @@ export function LearnerCommunity({
     void checkout(joinPlan, joiningReasonRef.current.trim());
   }
 
-  async function createPost(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const draft = postDraftRef.current;
-    if (!draft.title.trim() || !communityDescriptionHasContent(draft.content) || busy)
-      return;
-    setBusy(true);
-    setError(null);
-    try {
-      await requestJson(
-        `/api/v1/learner/communities/${encodeURIComponent(communityId)}/posts`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            ...draft,
-            mediaIds: postMediaRef.current.map((media) => media.id),
-            gifUrls: postGifs,
-            videoUrls: postVideos,
-          }),
-        },
-      );
-      postDraftRef.current = { ...draft, title: "", content: "" };
-      setPostDraft(postDraftRef.current);
-      updatePostMedia([]);
-      setPostGifs([]);
-      setPostVideos([]);
-      setPostDialogOpen(false);
-      toast.success(t("toasts.postPublished"));
-      await load();
-    } catch (caught) {
-      setError(
-        errorText(caught, t("errors.publishPost")),
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function loadMorePosts() {
-    if (!postsNextCursor || loadingMorePosts) return;
-    setLoadingMorePosts(true);
-    setError(null);
-    try {
-      await loadPosts(postsNextCursor, activeCategory, postsPage + 1);
-    } catch (caught) {
-      setError(errorText(caught, t("errors.loadMorePosts")));
-    } finally {
-      setLoadingMorePosts(false);
-    }
-  }
-
-  function loadPreviousPosts() {
-    if (postsPage <= 1 || loadingMorePosts) return;
-    const previousPage = postPages[postsPage - 2];
-    if (!previousPage) return;
-    setPosts(previousPage);
-    setPostsPage(postsPage - 1);
-    setPostsNextCursor(postPageCursors[postsPage - 1] ?? null);
-    setSubscribedPostIds((current) => {
-      const next = new Set(current);
-      for (const post of previousPage) {
-        if (post.subscribed) next.add(post.id);
-        else next.delete(post.id);
-      }
-      return next;
-    });
-  }
-
-  const loadComments = useCallback(async (postId: string, cursor?: string | null) => {
+  const loadComments = useCallback(async (postId: string, page: CommentPageRequest = {}) => {
     setError(null);
     try {
       const body = await requestJson<{
         items: CommunityComment[];
         nextCursor: string | null;
+        previousCursor?: string | null;
       }>(
         communityPagePath(
           `/api/v1/learner/community-posts/${encodeURIComponent(postId)}/comments`,
-          cursor,
+          page.cursor,
+          { before: page.before, commentId: page.commentId },
         ),
       );
+      const mode = page.cursor ? "after" : page.before ? "before" : "replace";
       setComments((current) => ({
         ...current,
-        [postId]: cursor ? [...(current[postId] ?? []), ...body.items] : body.items,
+        [postId]: mergeCommentPage(current[postId] ?? [], body.items, mode),
       }));
-      setCommentNextCursors((current) => ({ ...current, [postId]: body.nextCursor }));
+      // An earlier page keeps the loaded pages' next cursor; a later one
+      // keeps their previous cursor.
+      if (mode !== "before") {
+        setCommentNextCursors((current) => ({ ...current, [postId]: body.nextCursor }));
+      }
+      if (mode !== "after") {
+        setCommentPreviousCursors((current) => ({
+          ...current,
+          [postId]: body.previousCursor ?? null,
+        }));
+      }
       setExpandedPostId(postId);
     } catch (caught) {
       setError(errorText(caught, t("errors.loadComments")));
@@ -1157,7 +1087,10 @@ export function LearnerCommunity({
     if (!requestedPostId || !activeMember || expandedPostId === requestedPostId) return;
     const visiblePost = posts.find((post) => post.id === requestedPostId);
     if (visiblePost) {
-      void loadComments(visiblePost.id);
+      // A link to one comment opens the page holding it, however far down.
+      const linked = commentIdFromHash(window.location.hash);
+      linkedCommentRequested.current = linked;
+      void loadComments(visiblePost.id, { commentId: linked });
       return;
     }
 
@@ -1197,6 +1130,18 @@ export function LearnerCommunity({
     return () => window.removeEventListener("hashchange", updateCommentTarget);
   }, []);
 
+  // A link to a comment that isn't loaded (the hash changed on this page)
+  // loads the page holding it.
+  useEffect(() => {
+    if (!commentTargetId || !requestedPostId || expandedPostId !== requestedPostId)
+      return;
+    const loaded = comments[requestedPostId];
+    if (!loaded || loaded.some((comment) => comment.id === commentTargetId)) return;
+    if (linkedCommentRequested.current === commentTargetId) return;
+    linkedCommentRequested.current = commentTargetId;
+    void loadComments(requestedPostId, { commentId: commentTargetId });
+  }, [comments, commentTargetId, expandedPostId, loadComments, requestedPostId]);
+
   useEffect(() => {
     if (!commentTargetId || !requestedPostId || expandedPostId !== requestedPostId)
       return;
@@ -1228,11 +1173,22 @@ export function LearnerCommunity({
     if (!cursor || loadingMoreCommentsPostId) return;
     setLoadingMoreCommentsPostId(postId);
     try {
-      await loadComments(postId, cursor);
+      await loadComments(postId, { cursor });
     } catch {
       // loadComments reports the request error in the shared error state.
     } finally {
       setLoadingMoreCommentsPostId(null);
+    }
+  }
+
+  async function loadEarlierComments(postId: string) {
+    const before = commentPreviousCursors[postId];
+    if (!before || loadingEarlierCommentsPostId) return;
+    setLoadingEarlierCommentsPostId(postId);
+    try {
+      await loadComments(postId, { before });
+    } finally {
+      setLoadingEarlierCommentsPostId(null);
     }
   }
 
@@ -1241,7 +1197,8 @@ export function LearnerCommunity({
     if (!communityDescriptionHasContent(draft) || busy) return;
     setBusy(true);
     try {
-      await requestJson(
+      assertCommunityContentFits(draft);
+      const created = await requestJson<CommunityComment>(
         `/api/v1/learner/community-posts/${encodeURIComponent(postId)}/comments`,
         {
           method: "POST",
@@ -1254,8 +1211,14 @@ export function LearnerCommunity({
       );
       resetCommentEditor(postId);
       updateCommentMedia(postId, []);
+      announceCommunityActivity();
       setReplyToCommentId(null);
-      await loadComments(postId);
+      // Shown in place (a reply under its comment), with no reload: on a long
+      // thread the first page wouldn't hold it.
+      setComments((current) => ({
+        ...current,
+        [postId]: insertComment(current[postId] ?? [], created),
+      }));
       setPosts((current) =>
         current.map((post) =>
           post.id === postId
@@ -1291,6 +1254,7 @@ export function LearnerCommunity({
             : post,
         ),
       );
+      announceCommunityActivity();
     } catch (caught) {
       setError(
         errorText(caught, t("errors.reactPost")),
@@ -1322,6 +1286,7 @@ export function LearnerCommunity({
             : item,
         ),
       }));
+      announceCommunityActivity();
     } catch (caught) {
       setError(
         errorText(caught, t("errors.reactComment")),
@@ -1346,6 +1311,23 @@ export function LearnerCommunity({
       setError(
         errorText(caught, t("errors.updateNotifications")),
       );
+    }
+  }
+
+  async function toggleSaved(postId: string) {
+    const save = !savedPostIds.has(postId);
+    const request = savePostRequest(postId, save);
+    try {
+      await requestJson(request.path, { method: request.method });
+      setSavedPostIds((current) => {
+        const next = new Set(current);
+        if (save) next.add(postId);
+        else next.delete(postId);
+        return next;
+      });
+      toast.success(save ? t("toasts.postSaved") : t("toasts.postUnsaved"));
+    } catch (caught) {
+      setError(errorText(caught, t("errors.savePost")));
     }
   }
 
@@ -1385,8 +1367,16 @@ export function LearnerCommunity({
       );
       setReportTarget(null);
       setReportReason("");
+      setReportedIds((current) => new Set(current).add(reportTarget.contentId));
       toast.success(t("toasts.reported"));
     } catch (caught) {
+      if (caught instanceof RequestError && caught.reason === "report_exists") {
+        setReportTarget(null);
+        setReportReason("");
+        setReportedIds((current) => new Set(current).add(reportTarget.contentId));
+        toast.info(errorText(caught));
+        return;
+      }
       setError(
         errorText(caught, t("errors.report")),
       );
@@ -1402,6 +1392,10 @@ export function LearnerCommunity({
         },
       );
       setPosts((current) => current.filter((post) => post.id !== postId));
+      toast.success(t("toasts.postDeleted"));
+      // The post page has nothing left to show; go back to the space's feed.
+      if (onPostRemoved) onPostRemoved();
+      else router.push(spaceFeedPath);
     } catch (caught) {
       setError(
         errorText(caught, t("errors.deletePost")),
@@ -1424,7 +1418,10 @@ export function LearnerCommunity({
             : post,
         ),
       );
-      await loadComments(postId);
+      setComments((current) => ({
+        ...current,
+        [postId]: removeComment(current[postId] ?? [], commentId, new Date().toISOString()),
+      }));
     } catch (caught) {
       setError(
         errorText(caught, t("errors.deleteComment")),
@@ -1442,6 +1439,7 @@ export function LearnerCommunity({
     if (!communityDescriptionHasContent(content) || savingCommentEdit) return;
     setSavingCommentEdit(true);
     try {
+      assertCommunityContentFits(content);
       const updated = await requestJson<CommunityComment>(
         `/api/v1/learner/community-comments/${encodeURIComponent(commentId)}`,
         { method: "PATCH", body: JSON.stringify({ content }) },
@@ -1482,20 +1480,48 @@ export function LearnerCommunity({
   }
 
   function startEditing(post: CommunityPost) {
-    const draft = { title: post.title, content: post.content, category: post.category };
+    const draft = { title: post.title, content: post.content };
     postEditDraftRef.current = draft;
     postEditMediaIdsRef.current = post.media.map((media) => media.id);
     setPostEditMedia(post.media.map(communityMediaToAttachment));
     setPostEditGifs(post.gifUrls);
     setPostEditVideos(post.videoUrls);
     setPostEditDraft(draft);
+    setPostEditSpaceId(post.spaceId ?? spaceId);
     setEditingPostId(post.id);
+    void loadPostableSpaces();
+  }
+
+  async function loadPostableSpaces() {
+    try {
+      const body = await requestJson<{
+        items: Array<{ id: string; name: string; canPost?: boolean }>;
+      }>("/api/v1/learner/spaces");
+      const spaces = body.items
+        .filter((space) => space.canPost === true)
+        .map((space) => ({ id: space.id, name: space.name }));
+      // Keep the post's own space selectable even if posting there has closed.
+      const current = body.items.find((space) => space.id === spaceId);
+      if (current && !spaces.some((space) => space.id === spaceId)) {
+        spaces.unshift({ id: current.id, name: current.name });
+      }
+      setPostableSpaces(spaces);
+    } catch (caught) {
+      setError(errorText(caught, t("errors.loadSpaces")));
+    }
   }
 
   async function savePostEdit(postId: string) {
     const draft = postEditDraftRef.current;
     if (!draft.title.trim() || !communityDescriptionHasContent(draft.content)) return;
+    if (savingPostEdit) return;
+    const original = posts.find((post) => post.id === postId);
+    const currentSpaceId = original?.spaceId ?? spaceId;
+    const moveTo =
+      postEditSpaceId && postEditSpaceId !== currentSpaceId ? postEditSpaceId : null;
+    setSavingPostEdit(true);
     try {
+      assertCommunityContentFits(draft.content);
       const updated = await requestJson<CommunityPost>(
         `/api/v1/learner/community-posts/${encodeURIComponent(postId)}`,
         {
@@ -1505,9 +1531,24 @@ export function LearnerCommunity({
             mediaIds: postEditMediaIdsRef.current,
             gifUrls: postEditGifs,
             videoUrls: postEditVideos,
+            ...(moveTo ? { spaceId: moveTo } : {}),
           }),
         },
       );
+      if (moveTo && updated.spaceId && updated.spaceId !== spaceId) {
+        const space = postableSpaces.find((item) => item.id === updated.spaceId);
+        toast.success(t("toasts.postMoved", { space: space?.name ?? "" }));
+        setEditingPostId(null);
+        // This space no longer has the post; open it where it now lives.
+        if (onPostRemoved) onPostRemoved();
+        else
+          router.replace(
+            `/dashboard/s/${encodeURIComponent(updated.spaceId)}/${encodeURIComponent(updated.id)}`,
+          );
+        return;
+      }
+      toast.success(t("toasts.postUpdated"));
+      onPostUpdated?.(updated);
       setPosts((current) =>
         current.map((post) => (post.id === updated.id ? updated : post)),
       );
@@ -1526,6 +1567,8 @@ export function LearnerCommunity({
       setError(
         errorText(caught, t("errors.updatePost")),
       );
+    } finally {
+      setSavingPostEdit(false);
     }
   }
 
@@ -1542,6 +1585,24 @@ export function LearnerCommunity({
       setError(
         errorText(caught, t("errors.pinPost")),
       );
+    }
+  }
+
+  async function toggleCommentsLock(post: CommunityPost) {
+    try {
+      const updated = await requestJson<CommunityPost>(
+        `/api/v1/learner/community-posts/${encodeURIComponent(post.id)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ commentsLocked: !post.commentsLocked }),
+        },
+      );
+      setPosts((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      if (updated.commentsLocked) setReplyToCommentId(null);
+    } catch (caught) {
+      setError(errorText(caught, t("errors.lockComments")));
     }
   }
 
@@ -1655,7 +1716,10 @@ export function LearnerCommunity({
             </LearnerText2>
           ) : null}
           {loading ? <CourseLitLoading label={t("loading.discussions")} /> : null}
-          {!loading && community && !activeMember ? (
+          {!loading && community && restriction && restriction.kind !== "muted" ? (
+            <CommunityRestrictionNotice restriction={restriction} community={community.name} />
+          ) : null}
+          {!loading && community && !activeMember && !restriction ? (
             <PageCard>
               <PageCardContent className="grid gap-4">
                 <LearnerHeader2>
@@ -1716,123 +1780,7 @@ export function LearnerCommunity({
           ) : null}
           {!loading && activeMember ? (
             <div className="grid min-w-0 content-start gap-6 self-start">
-              {!postId ? (
-                <LearnerPostComposerDialog
-                  open={postDialogOpen}
-                  onOpenChange={setPostDialogOpen}
-                  trigger={
-                    <PageCard className="cursor-text transition-colors hover:border-primary/60">
-                      <PageCardContent className="py-4">
-                        <LearnerText2 className="text-muted-foreground">
-                          {t("feed.writeSomething")}
-                        </LearnerText2>
-                      </PageCardContent>
-                    </PageCard>
-                  }
-                  learnerName={learner.name || learner.email}
-                  destinations={categoryOptions.map((category) => ({
-                    id: category,
-                    name: category,
-                  }))}
-                  destinationId={postDraft.category}
-                  destinationLabel={t("feed.selectCategory")}
-                  destinationLocked={false}
-                  onDestinationChange={(category) =>
-                    updatePostDraft("category", category)
-                  }
-                  title={postDraft.title}
-                  onTitleChange={(value) => updatePostDraft("title", value)}
-                  content={postDraft.content}
-                  onContentChange={(value) => updatePostDraft("content", value)}
-                  media={postMedia}
-                  mediaAdapters={mediaAdapters}
-                  onMediaSelected={selectPostMedia}
-                  onMediaRemove={(id) =>
-                    updatePostMedia(
-                      postMediaRef.current.filter((media) => media.id !== id),
-                    )
-                  }
-                  gifUrls={postGifs}
-                  onGifSelect={(url) =>
-                    setPostGifs((current) => withGif(current, url))
-                  }
-                  onGifRemove={(url) =>
-                    setPostGifs((current) =>
-                      current.filter((item) => item !== url),
-                    )
-                  }
-                  videoUrls={postVideos}
-                  onVideoAdd={(url) =>
-                    setPostVideos((current) => withVideo(current, url))
-                  }
-                  onVideoRemove={(url) =>
-                    setPostVideos((current) =>
-                      current.filter((item) => item !== url),
-                    )
-                  }
-                  canSubmit={Boolean(
-                    postDraft.title.trim() &&
-                      communityDescriptionHasContent(postDraft.content),
-                  )}
-                  submitting={busy}
-                  onSubmit={(event) => void createPost(event)}
-                />
-              ) : null}
-              {!postId ? (
-                <div
-                  className="flex flex-wrap items-center gap-2"
-                  role="tablist"
-                  aria-label={t("feed.categories")}
-                >
-                  {visibleFeedCategories.map((category) => {
-                    const active = category === activeCategory;
-                    return (
-                      <Button
-                        key={category}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        variant={active ? "secondary" : "outline"}
-                        size="sm"
-                        onClick={() => selectCategory(category)}
-                      >
-                        {category === "All" ? t("feed.allCategories") : category}
-                      </Button>
-                    );
-                  })}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setShowAllCategories((current) => !current)}
-                  >
-                    {showAllCategories ? t("feed.fewerCategories") : t("feed.moreCategories")}
-                  </Button>
-                </div>
-              ) : null}
-              {!postId &&
-              community?.banner &&
-              communityDescriptionHasContent(community.banner) ? (
-                <PageCard
-                  role="note"
-                  aria-label={t("feed.welcomeBanner")}
-                  className="border-primary/30 bg-primary/5"
-                >
-                  <PageCardContent className="flex items-start gap-3 py-4">
-                    <Megaphone className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
-                    <CommunityDescription value={community.banner} />
-                  </PageCardContent>
-                </PageCard>
-              ) : null}
               <section className="grid gap-4" aria-label={t("feed.discussionsLabel")}>
-                {!postId ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <LearnerHeader2>{t("feed.discussions")}</LearnerHeader2>
-                    <LearnerText2 component="span" className="text-muted-foreground">
-                      {t("feed.postCount", { count: community?.postsCount ?? 0 })}
-                    </LearnerText2>
-                  </div>
-                ) : null}
                 {displayedPosts.length === 0 ? (
                   <PageCard>
                     <PageCardContent className="text-muted-foreground">
@@ -1874,14 +1822,17 @@ export function LearnerCommunity({
                           </LearnerAvatar>
                           <div className="min-w-0">
                             <LearnerText2 className="truncate font-medium">
-                              {post.author?.name ??
-                                (post.authorKind === "admin"
-                                  ? t("feed.admin")
-                                  : t("feed.member"))}
+                              <LearnerAuthorName profileId={post.author?.profileId}>
+                                {post.author?.name ??
+                                  (post.authorKind === "admin"
+                                    ? t("feed.admin")
+                                    : t("feed.member"))}
+                              </LearnerAuthorName>
                             </LearnerText2>
                             <LearnerText2 className="text-sm text-muted-foreground">
                               <CreatedDate value={post.createdAt} />
-                              <EditedNote editedAt={post.editedAt} /> · {post.category}
+                              <EditedNote editedAt={post.editedAt} />
+                              {spaceName ? ` · ${spaceName}` : null}
                             </LearnerText2>
                           </div>
                         </div>
@@ -1892,10 +1843,17 @@ export function LearnerCommunity({
                               aria-label={t("feed.pinned")}
                             />
                           ) : null}
+                          {post.commentsLocked === true ? (
+                            <MessageSquareOff
+                              className="size-4 text-muted-foreground"
+                              aria-label={t("feed.commentsLocked")}
+                            />
+                          ) : null}
                           {postId ? (
                             <PostActionsMenu
                               onReport={
-                                isOwnedByLearner(post, learner)
+                                isOwnedByLearner(post, learner) ||
+                                reportedIds.has(post.id)
                                   ? undefined
                                   : () => reportPost(post.id)
                               }
@@ -1913,15 +1871,23 @@ export function LearnerCommunity({
                               onTogglePin={
                                 canModerate ? () => void togglePin(post) : undefined
                               }
+                              commentsLocked={post.commentsLocked === true}
+                              onToggleCommentsLock={
+                                canModerate
+                                  ? () => void toggleCommentsLock(post)
+                                  : undefined
+                              }
+                              onModerate={moderateAction(post)}
                             />
                           ) : null}
                           {editingPostId === post.id ? (
                             <Button
                               type="button"
                               size="sm"
+                              disabled={savingPostEdit}
                               onClick={() => void savePostEdit(post.id)}
                             >
-                              {tc("save")}
+                              {savingPostEdit ? t("feed.saving") : tc("save")}
                             </Button>
                           ) : null}
                         </div>
@@ -1939,6 +1905,27 @@ export function LearnerCommunity({
                             className="h-9"
                             aria-label={t("feed.editTitle")}
                           />
+                          {postableSpaces.length > 1 ? (
+                            <LearnerSelect
+                              value={postEditSpaceId || undefined}
+                              onValueChange={setPostEditSpaceId}
+                              aria-label={t("feed.moveToSpace")}
+                            >
+                              <LearnerSelectTrigger
+                                className="h-9 w-56"
+                                aria-label={t("feed.moveToSpace")}
+                              >
+                                <LearnerSelectValue placeholder={t("feed.moveToSpace")} />
+                              </LearnerSelectTrigger>
+                              <LearnerSelectContent>
+                                {postableSpaces.map((space) => (
+                                  <LearnerSelectItem key={space.id} value={space.id}>
+                                    {space.name}
+                                  </LearnerSelectItem>
+                                ))}
+                              </LearnerSelectContent>
+                            </LearnerSelect>
+                          ) : null}
                           <LearnerRichTextEditor
                             key={`${post.id}-${editingPostId}`}
                             initialContent={communityEditorContent(
@@ -2012,6 +1999,7 @@ export function LearnerCommunity({
                       ) : (
                         <CommunityDescription
                           value={post.content}
+                          mentions={post.mentions}
                           className="text-sm leading-6 text-muted-foreground"
                         />
                       )}
@@ -2022,12 +2010,27 @@ export function LearnerCommunity({
                           videoUrls={post.videoUrls}
                         />
                       )}
+                      {post.poll ? (
+                        <LearnerPostPoll
+                          postId={post.id}
+                          title={post.title}
+                          poll={post.poll}
+                          onChange={(poll) => {
+                            const updated = { ...post, poll };
+                            setPosts((current) =>
+                              current.map((item) => (item.id === post.id ? updated : item)),
+                            );
+                            onPostUpdated?.(updated);
+                          }}
+                        />
+                      ) : null}
                       <div className="flex flex-wrap items-center gap-2 border-t pt-4">
                         <CommunityReactionsBar
                           reactions={post.reactions}
                           onReact={(emoji) => void toggleReaction(post.id, emoji)}
-                          onReply={() => openPostReply(post.id)}
+                          onReply={muted ? undefined : () => openPostReply(post.id)}
                           repliesCount={post.commentsCount}
+                          readOnly={muted}
                         />
                         <Button
                           type="button"
@@ -2040,9 +2043,38 @@ export function LearnerCommunity({
                           <Bell className="size-4" />{" "}
                           {subscribedPostIds.has(post.id) ? t("feed.following") : t("feed.follow")}
                         </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={savedPostIds.has(post.id) ? "secondary" : "ghost"}
+                          aria-pressed={savedPostIds.has(post.id)}
+                          onClick={() => void toggleSaved(post.id)}
+                        >
+                          {savedPostIds.has(post.id) ? (
+                            <BookmarkCheck className="size-4" aria-hidden="true" />
+                          ) : (
+                            <Bookmark className="size-4" aria-hidden="true" />
+                          )}{" "}
+                          {savedPostIds.has(post.id) ? t("feed.saved") : t("feed.save")}
+                        </Button>
                       </div>
                       {expandedPostId === post.id ? (
                         <div className="grid gap-4 border-t pt-4">
+                          {commentPreviousCursors[post.id] ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={loadingEarlierCommentsPostId === post.id}
+                              onClick={() => void loadEarlierComments(post.id)}
+                            >
+                              {loadingEarlierCommentsPostId === post.id ? (
+                                <CourseLitLoadingIcon size={14} />
+                              ) : (
+                                t("feed.loadEarlierComments")
+                              )}
+                            </Button>
+                          ) : null}
                           {(comments[post.id] ?? []).map((comment) => (
                             <div
                               key={comment.id}
@@ -2073,10 +2105,14 @@ export function LearnerCommunity({
                                         component="span"
                                         className="font-medium text-foreground"
                                       >
-                                        {comment.author?.name ??
-                                          (comment.authorKind === "admin"
-                                            ? t("feed.admin")
-                                            : t("feed.member"))}
+                                        <LearnerAuthorName
+                                          profileId={comment.author?.profileId}
+                                        >
+                                          {comment.author?.name ??
+                                            (comment.authorKind === "admin"
+                                              ? t("feed.admin")
+                                              : t("feed.member"))}
+                                        </LearnerAuthorName>
                                       </LearnerText2>
                                       <span>
                                         <CreatedDate value={comment.createdAt} />
@@ -2104,10 +2140,12 @@ export function LearnerCommunity({
                                             : undefined
                                         }
                                         onReport={
-                                          !isOwnedByLearner(comment, learner)
+                                          !isOwnedByLearner(comment, learner) &&
+                                          !reportedIds.has(comment.id)
                                             ? () => reportComment(comment)
                                             : undefined
                                         }
+                                        onModerate={moderateAction(comment)}
                                       />
                                     ) : null}
                                   </div>
@@ -2156,7 +2194,10 @@ export function LearnerCommunity({
                                           </div>
                                         </div>
                                       ) : (
-                                        <CommunityDescription value={comment.content} />
+                                        <CommunityDescription
+                                          value={comment.content}
+                                          mentions={comment.mentions}
+                                        />
                                       )}
                                       <MediaAttachments
                                         items={comment.media.map(
@@ -2172,15 +2213,19 @@ export function LearnerCommunity({
                                         onReact={(emoji) =>
                                           void toggleCommentReaction(comment, emoji)
                                         }
-                                        onReply={() =>
-                                          toggleReplyTarget(post.id, comment.id)
+                                        onReply={
+                                          composerAcceptsComments(composerFor(post))
+                                            ? () => toggleReplyTarget(post.id, comment.id)
+                                            : undefined
                                         }
+                                        readOnly={muted}
                                       />
                                     ) : null}
                                   </div>
                                 </div>
                               </div>
-                              {replyToCommentId === comment.id
+                              {replyToCommentId === comment.id &&
+                              composerAcceptsComments(composerFor(post))
                                 ? commentComposer(post.id, comment.id)
                                 : null}
                             </div>
@@ -2200,44 +2245,26 @@ export function LearnerCommunity({
                               )}
                             </Button>
                           ) : null}
-                          {!replyToCommentId ? commentComposer(post.id, null) : null}
+                          {composerFor(post) === "muted" ? (
+                            <CommunityRestrictionNotice
+                              restriction={restriction}
+                              community={community?.name ?? ""}
+                            />
+                          ) : composerFor(post) === "locked" ? (
+                            <CommentsLockedNotice />
+                          ) : !replyToCommentId ? (
+                            <>
+                              {composerFor(post) === "lockedModerator" ? (
+                                <CommentsLockedModeratorNote />
+                              ) : null}
+                              {commentComposer(post.id, null)}
+                            </>
+                          ) : null}
                         </div>
                       ) : null}
                     </PageCardContent>
                   </PageCard>
                 ))}
-                {!postId && (postsPage > 1 || postsNextCursor) ? (
-                  <nav
-                    className="flex items-center justify-center gap-3 pt-2"
-                    aria-label={t("feed.pages")}
-                  >
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={postsPage <= 1 || loadingMorePosts}
-                      onClick={loadPreviousPosts}
-                    >
-                      <ChevronLeft className="size-4" /> {t("feed.previous")}
-                    </Button>
-                    <LearnerText2 component="span" className="tabular-nums">
-                      {postsPage}
-                    </LearnerText2>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={t("feed.loadMorePosts")}
-                      disabled={!postsNextCursor || loadingMorePosts}
-                      onClick={() => void loadMorePosts()}
-                    >
-                      {t("feed.next")} <ChevronRight className="size-4" />
-                    </Button>
-                    <LearnerText2 component="span" className="text-muted-foreground">
-                      {t("feed.pageTotal", { total: totalPostPages })}
-                    </LearnerText2>
-                  </nav>
-                ) : null}
               </section>
             </div>
           ) : null}
@@ -2317,6 +2344,20 @@ export function LearnerCommunity({
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        <LearnerModerateMemberDialog
+          communityId={communityId}
+          target={moderateTarget}
+          onClose={() => setModerateTarget(null)}
+          onDone={({ target, removedPosts, removedComments }) => {
+            if (removedPosts + removedComments === 0) return;
+            // This discussion went with the author's other posts.
+            if (removedPosts > 0 && focusedPost?.author?.profileId === target.profileId) {
+              router.push(spaceFeedPath);
+              return;
+            }
+            if (expandedPostId) void loadComments(expandedPostId);
+          }}
+        />
         <Dialog
           open={Boolean(reportTarget)}
           onOpenChange={(open) => {

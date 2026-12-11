@@ -15,8 +15,13 @@ import { DEV_SCHOOL_COOKIE, resolveSchoolForRequest } from "./lib/school-resolut
  * (lib/agent-markdown.ts). */
 const MARKDOWN_ROUTE = "agent-markdown";
 
+/** A learner notification email's unsubscribe link (apps/api
+ * notification-unsubscribe.ts): `/unsubscribe/<token>`. */
+const UNSUBSCRIBE_PATH = /^\/unsubscribe\/([^/]+)$/;
+
 /** Learner-only and transactional pages: no Markdown version. */
 const NON_NEGOTIABLE_PATHS = [
+  "/unsubscribe",
   "/dashboard",
   "/checkout",
   "/auth",
@@ -69,6 +74,18 @@ export async function proxy(request: NextRequest) {
   }
 
   const { schoolId } = resolution;
+
+  // A mailbox provider's one-click unsubscribe (RFC 8058) POSTs to the same
+  // link the learner opens: hand it to the API's unsubscribe operation, which
+  // the site's API route forwards. A browser opening the link gets the page.
+  const unsubscribe =
+    request.method === "POST" ? UNSUBSCRIBE_PATH.exec(pathname) : null;
+  if (unsubscribe) {
+    const target = request.nextUrl.clone();
+    target.pathname = `/api/v1/public/${encodeURIComponent(schoolId)}/notification-emails/unsubscribe/${unsubscribe[1]}`;
+    target.search = "";
+    return NextResponse.rewrite(target);
+  }
 
   // A shared discount link (`?coupon=CODE` on any page) is remembered for
   // checkout, which applies it. `/checkout?coupon=CODE` without a checkout

@@ -1,12 +1,32 @@
 "use client";
 
-import { createContext, type ReactNode, useContext, useId, useState } from "react";
+import {
+  createContext,
+  type ElementType,
+  type ReactNode,
+  useContext,
+  useId,
+  useState,
+} from "react";
+
+/*
+ * The admin has two kinds of tab bars, each with one look:
+ * - Section tabs (`PlatformTabs`, `PlatformTabNav`): pills that switch
+ *   between the sections of a page, such as a product's Overview, Content
+ *   and Settings, or the school's Settings.
+ * - Filters (`PlatformSegmentedFilter`): a segmented control that narrows a
+ *   list on the page, such as Upcoming, Past and Drafts.
+ */
 
 export type PlatformTabItem = {
   value: string;
   label: ReactNode;
   icon?: ReactNode;
   disabled?: boolean;
+  /** A small count after the label, such as unread reports. */
+  badge?: ReactNode;
+  /** Spoken in place of the badge, such as "3 drafts". */
+  badgeLabel?: string;
 };
 
 type PlatformTabContextValue = {
@@ -16,7 +36,7 @@ type PlatformTabContextValue = {
 
 const PlatformTabContext = createContext<PlatformTabContextValue | null>(null);
 
-function joinClassNames(...values: Array<string | undefined>) {
+function joinClassNames(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(" ");
 }
 
@@ -26,6 +46,46 @@ function tabId(baseId: string, value: string) {
 
 function panelId(baseId: string, value: string) {
   return `${baseId}-panel-${value.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+}
+
+const TAB_LIST_CLASS =
+  "flex min-w-0 flex-wrap items-center gap-1.5 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1";
+
+/** The section-tab pill, shared by `PlatformTabs` and `PlatformTabNav`. */
+export function platformTabClassName(active: boolean) {
+  return joinClassNames(
+    "inline-flex h-11 flex-none items-center gap-2 rounded-[var(--radius)] border-0 px-3.5 text-sm whitespace-nowrap no-underline transition-colors",
+    "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+    "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+    "aria-disabled:pointer-events-none aria-disabled:opacity-50",
+    active
+      ? "bg-[var(--primary-soft)] font-semibold text-foreground"
+      : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
+  );
+}
+
+function TabInner({ item }: { item: PlatformTabItem }) {
+  return (
+    <>
+      {item.icon ? (
+        <span
+          className="inline-flex size-[17px] shrink-0 items-center justify-center [&>svg]:size-[17px]"
+          aria-hidden="true"
+        >
+          {item.icon}
+        </span>
+      ) : null}
+      <span>{item.label}</span>
+      {item.badge !== undefined && item.badge !== null && item.badge !== false ? (
+        <span
+          className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground"
+          aria-label={item.badgeLabel}
+        >
+          {item.badge}
+        </span>
+      ) : null}
+    </>
+  );
 }
 
 export function PlatformTabs({
@@ -48,9 +108,7 @@ export function PlatformTabs({
   children?: ReactNode;
 }) {
   const firstValue = items[0]?.value ?? "";
-  const [uncontrolledValue, setUncontrolledValue] = useState(
-    defaultValue ?? firstValue,
-  );
+  const [uncontrolledValue, setUncontrolledValue] = useState(defaultValue ?? firstValue);
   const activeValue = value ?? uncontrolledValue;
   const baseId = useId();
 
@@ -62,45 +120,26 @@ export function PlatformTabs({
   return (
     <div className={joinClassNames("w-full", className)} data-slot="tabs">
       <div
-        className={joinClassNames(
-          "flex flex-wrap items-center gap-1 border-b-0",
-          "max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1",
-          listClassName,
-        )}
+        className={joinClassNames(TAB_LIST_CLASS, listClassName)}
         role="tablist"
         aria-label={ariaLabel}
       >
         {items.map((item) => {
           const active = item.value === activeValue;
-          const triggerId = tabId(baseId, item.value);
           return (
             <button
               key={item.value}
-              id={triggerId}
+              id={tabId(baseId, item.value)}
               type="button"
               role="tab"
               aria-selected={active}
               aria-controls={panelId(baseId, item.value)}
               data-state={active ? "active" : "inactive"}
               disabled={item.disabled}
-              className={joinClassNames(
-                "inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-transparent bg-transparent px-3 py-2 text-sm font-semibold leading-5 whitespace-nowrap text-muted-foreground transition-colors duration-150",
-                "outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
-                "data-[state=active]:border-border data-[state=active]:bg-primary-soft data-[state=active]:text-foreground data-[state=active]:shadow-sm",
-                "max-sm:flex-none",
-              )}
+              className={platformTabClassName(active)}
               onClick={() => select(item.value)}
             >
-              {item.icon ? (
-                <span
-                  className="inline-flex size-4 shrink-0 items-center justify-center [&>svg]:size-4"
-                  aria-hidden="true"
-                >
-                  {item.icon}
-                </span>
-              ) : null}
-              <span>{item.label}</span>
+              <TabInner item={item} />
             </button>
           );
         })}
@@ -140,59 +179,106 @@ export function PlatformTabsContent({
   );
 }
 
+/**
+ * Section tabs that are links, one route per section. Pass the app's router
+ * link (such as Next's `Link`) as `linkComponent` for client-side navigation.
+ */
 export function PlatformTabNav({
   items,
   value,
   ariaLabel,
   className,
   listClassName,
+  linkComponent: LinkComponent = "a",
 }: {
   items: readonly (PlatformTabItem & { href: string })[];
   value: string;
   ariaLabel: string;
   className?: string;
   listClassName?: string;
+  linkComponent?: ElementType;
 }) {
   return (
-    <nav className={joinClassNames("w-full", className)} aria-label={ariaLabel}>
-      <div
-        className={joinClassNames(
-          "flex flex-wrap items-center gap-1 border-b-0",
-          "max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1",
-          listClassName,
-        )}
-      >
+    <nav className={joinClassNames("min-w-0", className)} aria-label={ariaLabel}>
+      <div className={joinClassNames(TAB_LIST_CLASS, listClassName)}>
         {items.map((item) => {
           const active = item.value === value;
           return (
-            <a
+            <LinkComponent
               key={item.value}
               href={item.href}
               aria-current={active ? "page" : undefined}
               aria-disabled={item.disabled || undefined}
               data-state={active ? "active" : "inactive"}
-              className={joinClassNames(
-                "inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-transparent bg-transparent px-3 py-2 text-sm font-semibold leading-5 whitespace-nowrap text-muted-foreground no-underline transition-colors duration-150",
-                "outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                '[aria-disabled="true"]:pointer-events-none [aria-disabled="true"]:opacity-50',
-                "data-[state=active]:border-border data-[state=active]:bg-primary-soft data-[state=active]:text-foreground data-[state=active]:shadow-sm",
-                "max-sm:flex-none",
-              )}
-              onClick={item.disabled ? (event) => event.preventDefault() : undefined}
+              className={platformTabClassName(active)}
+              onClick={
+                item.disabled ? (event: { preventDefault(): void }) => event.preventDefault() : undefined
+              }
             >
-              {item.icon ? (
-                <span
-                  className="inline-flex size-4 shrink-0 items-center justify-center [&>svg]:size-4"
-                  aria-hidden="true"
-                >
-                  {item.icon}
-                </span>
-              ) : null}
-              <span>{item.label}</span>
-            </a>
+              <TabInner item={item} />
+            </LinkComponent>
           );
         })}
       </div>
     </nav>
+  );
+}
+
+/** A segmented control for filtering a list, such as Upcoming, Past and Drafts. */
+export function PlatformSegmentedFilter<T extends string>({
+  value,
+  onChange,
+  items,
+  ariaLabel,
+  className,
+}: {
+  value: T;
+  onChange: (value: T) => void;
+  items: readonly { value: T; label: ReactNode; count?: number | string | null }[];
+  ariaLabel: string;
+  className?: string;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      className={joinClassNames(
+        "inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-lg bg-muted p-1",
+        className,
+      )}
+    >
+      {items.map((item) => {
+        const active = item.value === value;
+        return (
+          <button
+            key={item.value}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            data-state={active ? "active" : "inactive"}
+            onClick={() => onChange(item.value)}
+            className={joinClassNames(
+              "inline-flex flex-none items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap transition-colors",
+              "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              active
+                ? "bg-card font-medium text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {item.label}
+            {item.count !== undefined && item.count !== null ? (
+              <span
+                className={joinClassNames(
+                  "rounded-full px-1.5 text-xs",
+                  active && "bg-[var(--primary-soft)] text-primary",
+                )}
+              >
+                {item.count}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
   );
 }

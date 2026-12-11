@@ -8,7 +8,8 @@
     "./theme": "./src/theme.ts",
     "./captcha": "./src/captcha.ts",
     "./copyright": "./src/copyright.ts",
-    "./markdown": "./src/markdown.ts"
+    "./markdown": "./src/markdown.ts",
+    "./plans": "./src/plans.ts"
   },
   "peerDependencies": {
     "react": ">=19.0.0"

@@ -9,7 +9,16 @@
   "notification": {
     "button": "Ver notificación",
     "footer": "Recibes este correo por tu configuración de notificaciones.",
-    "manage": "Administrar los correos de notificación"
+    "manage": "Administrar los correos de notificación",
+    "unsubscribe": "Cancelar la suscripción a estos correos"
+  },
+  "notificationDigest": {
+    "subject": "Tu resumen diario de la comunidad",
+    "intro": "{count, plural, one {Aquí tienes # novedad} other {Aquí tienes # novedades}} de la comunidad desde tu último resumen.",
+    "more": "{count, plural, one {Y # novedad más.} other {Y # novedades más.}}",
+    "open": "Abrir",
+    "button": "Ver todas las notificaciones",
+    "unsubscribe": "Cancelar la suscripción a los correos de la comunidad"
   },
   "accessGranted": {
     "subject": "Te han invitado a {product}",
@@ -33,6 +42,10 @@
     "subject": "Te han invitado a {community}",
     "body": "Te han invitado a unirte a {community}.",
     "signInHint": "Inicia sesión con esta dirección de correo para conocer a los demás miembros.",
+    "button": "Ir a la comunidad"
+  },
+  "communityWelcome": {
+    "subject": "Te damos la bienvenida a {community}",
     "button": "Ir a la comunidad"
   },
   "receipt": {
@@ -86,6 +99,8 @@
   "learnerNotifications": {
     "newSpacePostTitle": "Nueva publicación en un espacio",
     "newSpacePostBody": "Alguien publicó en «{space}».",
+    "newSpacePostByAuthorBody": "{author} publicó «{post}» en «{space}».",
+    "newSpacePostSubject": "Nueva publicación en {space}: {post}",
     "membershipApprovedTitle": "Membresía de la comunidad aprobada",
     "membershipApprovedBody": "Se aprobó tu solicitud para unirte a la comunidad.",
     "membershipRejectedTitle": "Solicitud de membresía de la comunidad rechazada",
@@ -95,9 +110,31 @@
     "membershipRejectedRefunded": "Tu pago ha sido reembolsado.",
     "newCommentTitle": "Nuevo comentario",
     "newCommentBody": "Alguien comentó en «{post}».",
+    "newCommentByAuthorBody": "{author} comentó en «{post}».",
     "newReplyTitle": "Nueva respuesta",
     "newReplyBody": "Alguien respondió a «{post}».",
+    "newReplyByAuthorBody": "{author} respondió a «{post}».",
     "newReactionTitle": "Nueva reacción",
-    "newReactionBody": "{kind, select, post {Alguien reaccionó a tu publicación en la comunidad.} reply {Alguien reaccionó a tu respuesta en la comunidad.} other {Alguien reaccionó a tu comentario en la comunidad.}}"
+    "newReactionBody": "{kind, select, post {Alguien reaccionó a tu publicación en la comunidad.} reply {Alguien reaccionó a tu respuesta en la comunidad.} other {Alguien reaccionó a tu comentario en la comunidad.}}",
+    "mentionTitle": "Te mencionaron",
+    "mentionPostBody": "Alguien te mencionó en «{post}».",
+    "mentionCommentBody": "Alguien te mencionó en un comentario de «{post}».",
+    "directMessageTitle": "Nuevo mensaje",
+    "directMessageBody": "{name} te envió un mensaje.",
+    "directMessageBodyNoName": "Alguien te envió un mensaje.",
+    "challengeCompletedTitle": "Reto completado",
+    "challengeCompletedBody": "Completaste «{challenge}». ¡Buen trabajo!"
+  },
+  "eventReminder": {
+    "subject": "Recordatorio: {event}",
+    "body": "Vas a asistir a {event}. Empieza el {time}.",
+    "joinHint": "El enlace para unirte aparece en la página del evento 15 minutos antes de que empiece.",
+    "button": "Ver evento"
+  },
+  "eventCancelled": {
+    "subject": "Cancelado: {event}",
+    "body": "{event}, previsto para el {time}, se ha cancelado.",
+    "apology": "Disculpa el cambio de planes.",
+    "button": "Ver próximos eventos"
   }
 }

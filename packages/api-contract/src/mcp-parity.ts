@@ -1,15 +1,42 @@
 const communityParityExemptions = [
   ["listLearnerCommunities", "learner.communities.list"],
   ["listLearnerFeed", "learner.communities.feed.list"],
+  ["markLearnerFeedSeen", "learner.communities.feed.seen"],
+  ["searchLearnerFeed", "learner.communities.feed.search"],
+  ["listLearnerSavedPosts", "learner.communities.saved.list"],
+  ["saveLearnerCommunityPost", "learner.communities.saved.save"],
+  ["unsaveLearnerCommunityPost", "learner.communities.saved.unsave"],
+  ["listLearnerConversations", "learner.communities.messages.conversations.list"],
+  ["getLearnerUnreadMessages", "learner.communities.messages.unread"],
+  ["startLearnerConversation", "learner.communities.messages.conversations.start"],
+  ["getLearnerConversation", "learner.communities.messages.conversations.get"],
+  ["listLearnerDirectMessages", "learner.communities.messages.list"],
+  ["sendLearnerDirectMessage", "learner.communities.messages.send"],
+  ["markLearnerConversationRead", "learner.communities.messages.read"],
+  ["reportLearnerDirectMessage", "learner.communities.messages.report"],
+  ["blockLearnerMember", "learner.communities.blocks.block"],
+  ["unblockLearnerMember", "learner.communities.blocks.unblock"],
   ["getLearnerCommunity", "learner.communities.get"],
-  ["listLearnerCommunityPosts", "learner.communities.posts.list"],
-  ["createLearnerCommunityPost", "learner.communities.posts.create"],
+  ["listLearnerCommunityMembers", "learner.communities.members.list"],
+  ["getLearnerCommunityMember", "learner.communities.members.get"],
+  ["moderateLearnerCommunityMember", "learner.communities.members.moderate"],
+  ["getLearnerCommunityProfile", "learner.communities.profile.get"],
+  ["updateLearnerCommunityProfile", "learner.communities.profile.update"],
+  ["getLearnerCommunityWelcome", "learner.communities.welcome.get"],
+  ["updateLearnerCommunityWelcome", "learner.communities.welcome.update"],
+  ["getLearnerCommunityGamification", "learner.communities.gamification.get"],
+  ["getLearnerCommunityLeaderboard", "learner.communities.leaderboard.get"],
+  ["joinLearnerCommunityChallenge", "learner.communities.challenges.join"],
+  ["leaveLearnerCommunityChallenge", "learner.communities.challenges.leave"],
   ["getLearnerCommunityPost", "learner.communities.posts.get"],
+  ["updateLearnerCommunityPost", "learner.communities.posts.update"],
+  ["deleteLearnerCommunityPost", "learner.communities.posts.delete"],
   ["listLearnerCommunityComments", "learner.communities.comments.list"],
   ["createLearnerCommunityComment", "learner.communities.comments.create"],
   ["updateLearnerCommunityComment", "learner.communities.comments.update"],
   ["deleteLearnerCommunityComment", "learner.communities.comments.delete"],
   ["toggleLearnerCommunityReaction", "learner.communities.reactions.toggle"],
+  ["voteLearnerCommunityPoll", "learner.communities.polls.vote"],
   [
     "toggleLearnerCommunityPostSubscription",
     "learner.communities.subscriptions.toggle",
@@ -18,6 +45,8 @@ const communityParityExemptions = [
   ["listLearnerNotifications", "learner.notifications.list"],
   ["listLearnerNotificationPreferences", "learner.notifications.preferences.list"],
   ["updateLearnerNotificationPreference", "learner.notifications.preferences.update"],
+  ["getLearnerNotificationSettings", "learner.notifications.settings.get"],
+  ["updateLearnerNotificationSettings", "learner.notifications.settings.update"],
   ["markLearnerNotificationRead", "learner.notifications.read"],
   ["markAllLearnerNotificationsRead", "learner.notifications.readAll"],
   ["getLearnerPushConfig", "learner.push.config.get"],
@@ -46,6 +75,18 @@ const communityParityExemptions = [
   ["authorizeLearnerAvatarMediaUpload", "learner.avatars.authorize"],
   ["finalizeLearnerAvatarMediaUpload", "learner.avatars.finalize"],
   ["searchLearnerGifs", "learner.gifs.search"],
+  ["listLearnerMentionSuggestions", "learner.communities.mentions.suggest"],
+] as const;
+
+/** A learner's own event views and RSVPs, and the school site's public events. */
+const eventParityExemptions = [
+  ["listLearnerEvents", "learner.events.list"],
+  ["getLearnerEvent", "learner.events.get"],
+  ["setLearnerEventRsvp", "learner.events.rsvp"],
+  ["getLearnerEventCalendar", "learner.events.calendar"],
+  ["listPublicEvents", "public.events.list"],
+  ["getPublicEvent", "public.events.get"],
+  ["getPublicEventCalendar", "public.events.calendar"],
 ] as const;
 
 /**
@@ -61,6 +102,17 @@ const mcpParityOverrides = [
     exemption: {
       reason:
         "Community administration and learner discussion flows are browser surfaces and are not exposed as MCP tools.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  })),
+  ...eventParityExemptions.map(([operationId, capability]) => ({
+    capability,
+    rest: { operationId },
+    parity: "exempt" as const,
+    exemption: {
+      reason:
+        "A learner's own event views, RSVPs and calendar files, and the public events page, are learner-site browser surfaces. The team manages events and reads RSVPs through the event tools.",
       owner: "courselit",
       reviewBy: "2027-09-01",
     },
@@ -230,6 +282,22 @@ const mcpParityOverrides = [
       reviewBy: "2027-09-01",
     },
   },
+  ...(
+    [
+      ["unsubscribeNotificationEmails", "public.notificationEmails.unsubscribe"],
+      ["resubscribeNotificationEmails", "public.notificationEmails.resubscribe"],
+    ] as const
+  ).map(([operationId, capability]) => ({
+    capability,
+    rest: { operationId },
+    parity: "exempt" as const,
+    exemption: {
+      reason:
+        "A learner's one-click unsubscribe link (and its undo) is authenticated by the signed token in their notification email, not by an OAuth or API-key credential; mailbox providers and the learner's own click call it, and an agent must not change a learner's email on their behalf.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  })),
   {
     capability: "public.newsletter.confirm",
     rest: { operationId: "confirmNewsletterSubscription" },
@@ -1212,6 +1280,18 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   // Rejecting or removing a member ends their access and their billing, and
   // rejecting a paid join request refunds the payment.
   "updateCommunityMembership",
+  "bulkUpdateCommunityMembers",
+  // Moderation takes a member's access or voice away (or gives it back), and
+  // removing their content hides all of it at once.
+  "banCommunityMember",
+  "unbanCommunityMember",
+  "muteCommunityMember",
+  "unmuteCommunityMember",
+  "removeCommunityMemberContent",
+  // Turning the member directory on shows members' profiles to each other.
+  "updateCommunityDirectorySettings",
+  // Turning direct messages on lets members write to each other privately.
+  "updateCommunityMessagingSettings",
   "publishSchoolWebsitePage",
   "publishSchoolWebsiteBlog",
   "unpublishSchoolWebsiteBlog",
@@ -1234,6 +1314,15 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   // Discount codes change what learners pay, down to nothing.
   "createCoupon",
   "updateCoupon",
+  // Notifies, and may email, everyone following the space.
+  "createSpacePost",
+  // Publishes the post now, or has the worker publish it (and notify) later.
+  "publishCommunityPostDraft",
+  "scheduleCommunityPostDraft",
+  // Shows the event to its audience on the school's site and starts reminder emails.
+  "publishEvent",
+  // Emails everyone who said they were going.
+  "cancelEvent",
 ]);
 
 /**
@@ -1247,7 +1336,11 @@ export const MCP_OPEN_WORLD_OPERATIONS: ReadonlySet<string> = new Set([
   "sendMailSequenceTestEmail",
   "grantLearnerMembership",
   "inviteCommunityMember",
+  "createSpacePost",
+  "publishCommunityPostDraft",
+  "scheduleCommunityPostDraft",
   "searchUnsplash",
+  "cancelEvent",
 ]);
 
 /** `listWebsitePages` -> `list_website_pages`: one snake_case tool per operation. */

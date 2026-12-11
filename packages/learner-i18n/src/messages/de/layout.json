@@ -11,6 +11,10 @@
   "sidebarDescription": "Zeigt die Seitenleiste auf dem Handy.",
   "navHome": "Start",
   "navProducts": "Produkte",
+  "navMembers": "Mitglieder",
+  "navEvents": "Veranstaltungen",
+  "navSaved": "Gespeichert",
+  "navMessages": "Nachrichten",
   "spaces": "Bereiche",
   "courseDiscussions": "Kursdiskussionen",
   "learner": "Lernende",
@@ -84,5 +88,6 @@
     "signInCookies": "Schützen die Anmeldung vor Fälschung.",
     "consentCookie": "Speichert deine Cookie-Auswahl.",
     "sidebarCookie": "Speichert, ob die Seitenleiste geöffnet ist."
-  }
+  },
+  "navLeaderboard": "Bestenliste"
 }

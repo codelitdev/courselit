@@ -118,6 +118,7 @@ export function CommunityNotSetUp({
             schoolName={school.name}
             address={address}
             community={community}
+            spaces={[]}
             banner="Welcome! Introduce yourself in General and tell us what you're learning."
             posts={[]}
             device="desktop"

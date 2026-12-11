@@ -38,7 +38,23 @@
     "newsletter": "Newsletter und Marketing-E-Mails",
     "newsletterNote": "Anmeldecodes und Belege bekommst du in jedem Fall.",
     "emailNameRequired": "Gib deinen Namen ein, bevor du deine E-Mail-Einstellungen änderst.",
-    "emailUpdateError": "Deine E-Mail-Einstellungen konnten nicht aktualisiert werden."
+    "emailUpdateError": "Deine E-Mail-Einstellungen konnten nicht aktualisiert werden.",
+    "headline": "Kurzbeschreibung",
+    "headlinePlaceholder": "Was du machst, in einer Zeile",
+    "location": "Ort",
+    "locationPlaceholder": "Stadt, Land",
+    "links": "Links",
+    "linksHint": "Bis zu {max} Links, etwa zu deiner Website oder deinen Social-Media-Profilen.",
+    "linkLabel": "Linkbezeichnung",
+    "linkLabelPlaceholder": "Website",
+    "linkUrl": "Linkadresse",
+    "linkUrlPlaceholder": "https://example.com",
+    "addLink": "Link hinzufügen",
+    "removeLink": "Link entfernen",
+    "linkLabelRequired": "Gib diesem Link eine Bezeichnung.",
+    "linkUrlRequired": "Gib die Adresse dieses Links ein.",
+    "linkUrlInvalid": "Links müssen mit http:// oder https:// beginnen.",
+    "linksInvalid": "Korrigiere die unten markierten Links."
   },
   "profilePhotoUpload": {
     "tooLarge": "Wähle ein Foto unter {size} MB.",
@@ -59,6 +75,12 @@
     "switchLabel": "{channel}: {activity}",
     "loadError": "Benachrichtigungseinstellungen konnten nicht geladen werden.",
     "saveError": "Die Benachrichtigungseinstellung konnte nicht gespeichert werden.",
+    "emailDeliveryTitle": "E-Mail-Häufigkeit",
+    "emailDeliveryBody": "Wie Community-Aktivitäten, für die E-Mail aktiviert ist, in deinem Posteingang ankommen. Entscheidungen über deine Mitgliedschaft werden immer sofort gesendet.",
+    "emailDeliveryInstant": "Sofort",
+    "emailDeliveryInstantHint": "Eine E-Mail für jede Aktivität, sobald sie passiert.",
+    "emailDeliveryDaily": "Tägliche Zusammenfassung",
+    "emailDeliveryDailyHint": "Eine E-Mail pro Tag, die neue Aktivitäten zusammenfasst. An Tagen ohne Aktivität wird nichts gesendet.",
     "pushTitle": "Dieses Gerät",
     "pushLabel": "Push-Benachrichtigungen auf diesem Gerät",
     "pushBody": "Aktivitäten, bei denen „App“ aktiv ist, erscheinen auch als Benachrichtigung auf diesem Gerät, selbst wenn die Seite geschlossen ist.",
@@ -72,9 +94,13 @@
       "communityComment": "Neuer Kommentar in einem Bereich",
       "communityCommentLiked": "Gefällt-mir für einen Kommentar",
       "communityReply": "Neue Antwort in einem Bereich",
+      "communityThreadActivity": "Aktivität in Beiträgen, denen du folgst",
       "communityReplyLiked": "Gefällt-mir für eine Antwort",
+      "communityMention": "Erwähnung in einem Beitrag oder Kommentar",
+      "communityDirectMessage": "Direktnachrichten",
       "communityMembershipGranted": "Zugang zur Community erhalten",
-      "communityMembershipRejected": "Community-Mitgliedschaftsanfrage abgelehnt"
+      "communityMembershipRejected": "Community-Mitgliedschaftsanfrage abgelehnt",
+      "communityChallengeCompleted": "Challenge abgeschlossen"
     }
   },
   "purchases": {
@@ -139,5 +165,24 @@
     "confirmTitle": "Löschung deines Kontos beantragen?",
     "confirmBody": "Die Schule wird informiert. Sobald sie dein Konto löscht, verlierst du deine Kurse, Communitys, deinen Fortschritt und deine Zertifikate. Das kann nicht rückgängig gemacht werden. Lade vorher deine Daten herunter, wenn du eine Kopie möchtest.",
     "confirmCancel": "Abbrechen"
+  },
+  "communityProfile": {
+    "eyebrow": "Community",
+    "title": "Community-Profil",
+    "body": "Lege fest, ob andere Mitglieder dich im Mitgliederverzeichnis von {community} finden können.",
+    "showInDirectory": "Mich im Mitgliederverzeichnis zeigen",
+    "showInDirectoryNote": "Mitglieder sehen deinen Namen, dein Foto, deine Kurzbeschreibung, deinen Ort, deine Bio, deine Links und die Antworten unten. Niemals deine E-Mail-Adresse.",
+    "alwaysShown": "Als Teil des Schulteams wirst du immer im Verzeichnis angezeigt, solange es aktiviert ist.",
+    "directoryOff": "Das Mitgliederverzeichnis ist gerade deaktiviert. Deine Auswahl bleibt erhalten, bis es aktiviert wird.",
+    "fieldsTitle": "Über dich",
+    "fieldsBody": "Beantworte, was du möchtest, damit andere Mitglieder mehr über dich erfahren.",
+    "selectPlaceholder": "Option wählen",
+    "noAnswer": "Keine Antwort",
+    "save": "Community-Profil speichern",
+    "saving": "Wird gespeichert…",
+    "saved": "Community-Profil aktualisiert.",
+    "saveError": "Dein Community-Profil konnte nicht aktualisiert werden.",
+    "loadError": "Dein Community-Profil konnte nicht geladen werden.",
+    "viewDirectory": "Mitgliederverzeichnis ansehen"
   }
 }

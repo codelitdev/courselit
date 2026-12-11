@@ -61,13 +61,41 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   community_posts: { section: "communityPosts" },
   community_comments: { section: "communityComments" },
   community_reactions: { section: "communityReactions" },
+  // Which options the learner picked in polls; their own polls are on their posts.
+  community_poll_votes: { section: "communityPollVotes" },
   community_reports: { section: "communityReports" },
   community_post_subscribers: { section: "communityPostSubscriptions" },
+  community_saved_posts: { section: "savedPosts" },
+  // The learner's points ledger and the challenges they joined (#993).
+  community_point_events: { section: "communityPoints" },
+  community_challenge_participants: { section: "communityChallenges" },
+  community_challenges: { excluded: STAFF_CONTENT },
+  community_mentions: { section: "communityMentions" },
   space_followers: { section: "spaceFollows" },
+  space_unfollows: { section: "spaceUnfollows" },
+  space_feed_visits: { section: "feedVisits" },
+  community_member_profiles: { section: "communityProfiles" },
+  // Direct messages: the learner's conversations, the messages they sent (not
+  // the other person's), and whom they blocked. Erasure deletes the learner's
+  // conversations with both sides' messages, since a 1:1 conversation can't be
+  // kept without the learner in it.
+  community_conversations: { section: "directMessageConversations" },
+  community_direct_messages: { section: "directMessages" },
+  community_member_blocks: { section: "memberBlocks" },
+  // A learner's answers to events, and which reminder emails went out.
+  event_rsvps: { section: "eventRsvps" },
+  // Bans, suspensions, mutes and content removals the learner was subject to.
+  community_moderation_actions: { section: "communityModeration" },
+  community_email_bans: {
+    excluded:
+      "A one-way digest of a banned email, kept so a banned person can't rejoin the community with a new account. It can't be turned back into the address, and it stays after erasure until the school lifts the ban.",
+  },
 
   // Notifications, uploads, mail, activity
   notifications: { section: "notifications" },
   learner_notification_preferences: { section: "notificationPreferences" },
+  learner_notification_settings: { section: "notificationSettings" },
+  learner_notification_digest_items: { section: "notificationDigest" },
   staff_notification_preferences: { section: "teamNotificationPreferences" },
   media: { section: "uploads" },
   blog_posts: { section: "blogPosts" },
@@ -75,6 +103,14 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   integration_outbox_jobs: { section: "emails" },
 
   // Left out
+  community_activity_days: {
+    excluded:
+      "The days the learner was active in the community, for the owner's active-member counts. Derived from posts, comments, reactions, feed visits and sign-ins, which are exported; deleted with the account.",
+  },
+  community_membership_changes: {
+    excluded:
+      "When a community membership started or ended, for the owner's join and churn counts. Derived from the membership, which is exported; detached from the learner when they are erased.",
+  },
   media_references: {
     excluded:
       "Links an upload to the post or page that uses it. It holds ids only, and the upload and the post are exported.",
@@ -134,4 +170,9 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   storefront_plans: { excluded: STAFF_CONTENT },
   preview_grants: { excluded: SECRET },
   section_drip_emails: { excluded: STAFF_CONTENT },
+  events: { excluded: STAFF_CONTENT },
+  community_post_drafts: {
+    excluded:
+      "A team member's unpublished or scheduled community post: school content, not data about a learner. Once published it is a community post.",
+  },
 };

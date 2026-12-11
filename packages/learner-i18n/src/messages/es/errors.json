@@ -24,6 +24,24 @@
     "too_large": "Este archivo es demasiado grande.",
     "upload_not_allowed": "No se puede subir este archivo.",
     "order_bump_already_owned": "Ya tienes el complemento. Lo quitamos de tu pedido.",
-    "order_bump_unavailable": "El complemento ya no está disponible. Lo quitamos de tu pedido."
+    "order_bump_unavailable": "El complemento ya no está disponible. Lo quitamos de tu pedido.",
+    "report_exists": "Ya lo reportaste. Está pendiente de revisión.",
+    "content_too_long": "Es demasiado largo. Acórtalo e inténtalo de nuevo.",
+    "body_too_large": "Es demasiado largo. Acórtalo e inténtalo de nuevo.",
+    "member_banned": "No puedes unirte a esta comunidad: te han expulsado o suspendido.",
+    "community_member_muted": "Estás silenciado en esta comunidad, así que no puedes publicar, comentar ni reaccionar.",
+    "community_post_comments_locked": "Los comentarios están desactivados en esta publicación.",
+    "cannot_moderate_owner": "No se puede moderar al propietario de la escuela.",
+    "cannot_moderate_team_member": "Aquí no se puede moderar a miembros del equipo de la escuela.",
+    "cannot_moderate_moderator": "Aquí no se puede moderar a otros moderadores.",
+    "cannot_moderate_self": "No puedes moderarte a ti mismo.",
+    "member_not_banned": "Este miembro no está expulsado ni suspendido.",
+    "member_not_muted": "Este miembro no está silenciado.",
+    "plan_change_unavailable": "Tu plan actual no se puede cambiar en línea porque se cobra a través de un proveedor de pagos que la escuela ya no usa. Contacta con la escuela para cambiar tu plan.",
+    "poll_closed": "La votación de esta encuesta ha terminado.",
+    "poll_has_votes": "Algunos miembros ya han votado, así que las opciones no pueden cambiar. Aún puedes terminar la votación.",
+    "poll_ends_in_past": "Elige un final en el futuro.",
+    "single_choice_poll": "Elige solo una opción en esta encuesta.",
+    "invalid_poll_option": "Esta opción ya no está en la encuesta. Actualiza la página e inténtalo de nuevo."
   }
 }

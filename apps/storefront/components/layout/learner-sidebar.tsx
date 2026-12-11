@@ -2,18 +2,26 @@
 
 import {
   Bell,
+  Bookmark,
+  CalendarDays,
   ChevronsUpDown,
   Home,
+  Trophy,
+  Lock,
   LogOut,
+  MessageCircle,
   Package,
   Receipt,
   UserRound,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { CourseLitBadge } from "@/components/courselit-badge";
 import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import { CourseLitLoadingIcon } from "@/components/course-lit-loader";
+import { useLearnerCommunityDirectory } from "@/components/communities/use-learner-community-directory";
+import { useLearnerUnreadMessages } from "@/components/communities/use-learner-unread-messages";
 import { LearnerSchoolLogo } from "@/components/layout/learner-school-logo";
 import { type NavItem, NavMain } from "@/components/layout/nav-main";
 import {
@@ -38,9 +46,11 @@ import {
 } from "@/components/ui/sidebar";
 import { signOutLearner } from "@/lib/learner-sign-in";
 import { requestJson } from "@/lib/request-json";
+import { sidebarCommunitySpaces } from "@/lib/locked-spaces";
 import { spaceIconFor } from "@/lib/space-icons";
 import { LEARNER_ACCESS_CHANGED } from "@/lib/learner-access-events";
 import { useSchoolBrand, useSchoolThemeStyle } from "@/lib/school-theme-context";
+import { unreadBadge } from "@/lib/direct-messages";
 import { cn } from "@/lib/utils";
 
 type LearnerSpace = {
@@ -50,6 +60,7 @@ type LearnerSpace = {
   productId: string | null;
   /** The space's icon name (see @courselit/api-contract/space-icons). */
   logo?: string | null;
+  position?: number;
 };
 
 function displayNameFor(user: { email: string; name?: string | null }) {
@@ -77,11 +88,41 @@ export function LearnerSidebar({
   const { isMobile } = useSidebar();
   const t = useTranslations("layout");
   const theme = useSchoolThemeStyle();
+  // The member directory shows only to members while the community has it on.
+  const { directory } = useLearnerCommunityDirectory(Boolean(user));
   const nav: NavItem[] = [
     { href: "/dashboard", label: t("navHome"), icon: Home },
     { href: "/dashboard/products", label: t("navProducts"), icon: Package },
+    ...(directory?.profile?.directoryEnabled
+      ? [{ href: "/dashboard/members", label: t("navMembers"), icon: Users }]
+      : []),
+    { href: "/dashboard/events", label: t("navEvents"), icon: CalendarDays },
+    // Points, streaks and challenges show while the owner has them on.
+    ...(directory?.profile?.gamificationEnabled
+      ? [{ href: "/dashboard/leaderboard", label: t("navLeaderboard"), icon: Trophy }]
+      : []),
   ];
+  // Direct messages show while the community has them on for this learner.
+  const tMessages = useTranslations("community.directMessages");
+  const messages = useLearnerUnreadMessages(Boolean(user));
+  if (messages?.enabled) {
+    const badge = unreadBadge(messages.unread);
+    nav.push({
+      href: "/dashboard/messages",
+      label: t("navMessages"),
+      icon: MessageCircle,
+      badge,
+      ariaLabel: badge
+        ? `${t("navMessages")}, ${tMessages("unreadConversations", { count: messages.unread })}`
+        : undefined,
+    });
+  }
   const [spaces, setSpaces] = useState<LearnerSpace[]>([]);
+  // Saved posts are community posts, so the entry shows once a space opens.
+  if (spaces.length > 0)
+    nav.push({ href: "/dashboard/saved", label: t("navSaved"), icon: Bookmark });
+  /** Community spaces the member's plan doesn't open, shown locked (#985). */
+  const [lockedSpaces, setLockedSpaces] = useState<LearnerSpace[]>([]);
   const { title: schoolTitle, subtitle: schoolSubtitle } = useSchoolBrand();
   const displayName = user ? displayNameFor(user) : "";
   const initials = user ? initialsFor(displayName, user.email) : "";
@@ -94,9 +135,13 @@ export function LearnerSidebar({
     if (!user) return;
     let active = true;
     const load = () =>
-      void requestJson<{ items: LearnerSpace[] }>("/api/v1/learner/spaces")
+      void requestJson<{ items: LearnerSpace[]; locked?: LearnerSpace[] }>(
+        "/api/v1/learner/spaces",
+      )
         .then((body) => {
-          if (active) setSpaces(body.items);
+          if (!active) return;
+          setSpaces(body.items);
+          setLockedSpaces(body.locked ?? []);
         })
         .catch(() => {
           // The sidebar should remain usable when the spaces request fails.
@@ -116,7 +161,9 @@ export function LearnerSidebar({
     icon: spaceIconFor(space.logo),
   });
   // Course discussions get their own group, apart from the community's spaces.
-  const spaceNav = spaces.filter((space) => !space.productId).map(toNav);
+  const spaceNav = sidebarCommunitySpaces(spaces, lockedSpaces).map((space) =>
+    space.locked ? { ...toNav(space), icon: Lock } : toNav(space),
+  );
   const courseDiscussionNav = spaces.filter((space) => space.productId).map(toNav);
 
   return (

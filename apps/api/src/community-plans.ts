@@ -52,6 +52,7 @@ export type CommunityPlanDto = {
   installmentCount: number | null;
   status: "active" | "archived";
   isDefault: boolean;
+  recommended: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -64,9 +65,15 @@ export type PublicIncludedProductDto = {
   featuredImage: MediaRef | null;
 };
 
+export type PublicUnlockedSpaceDto = { id: string; name: string; slug: string };
+
 export type PublicCommunityPlanDto = CommunityPlanDto & {
   includedProductSummaries: PublicIncludedProductDto[];
+  unlockedSpaces: PublicUnlockedSpaceDto[];
 };
+
+/** A plan as created or edited: the shared plan fields plus the badge. */
+export type CommunityPlanInput = PlanInput & { recommended?: boolean };
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: PlatformError };
 
@@ -127,6 +134,7 @@ export function communityPlanToDto(
     installmentCount: row.installmentCount,
     status: row.status,
     isDefault: row.isDefault,
+    recommended: row.recommended,
     createdAt: serializeDate(row.createdAt),
     updatedAt: serializeDate(row.updatedAt),
   };
@@ -272,11 +280,14 @@ export async function listPublicCommunityPlans(
     await schoolAcceptsPayments(db, school.schoolId, paymentProviderOverride),
   );
   // An all-products plan lists no products: it has `includesAllProducts`.
-  const summaries = await publishedIncludedProducts(
-    db,
-    school.schoolId,
-    rows.flatMap((row) => (row.includesAllProducts ? [] : row.includedProducts)),
-  );
+  const [summaries, spacesFor] = await Promise.all([
+    publishedIncludedProducts(
+      db,
+      school.schoolId,
+      rows.flatMap((row) => (row.includesAllProducts ? [] : row.includedProducts)),
+    ),
+    communitySpacesByPlan(db, school.schoolId, community.publicId),
+  ]);
   return {
     ok: true,
     value: rows.map((row) => {
@@ -294,9 +305,117 @@ export async function listPublicCommunityPlans(
         // Public visitors only see the published products a plan grants.
         includedProducts: includedProductSummaries.map((product) => product.id),
         includedProductSummaries,
+        unlockedSpaces: spacesFor(row.id),
       };
     }),
   };
+}
+
+/**
+ * The community spaces each plan of a community opens, in the order the
+ * community lists them: spaces unlocked for the community with no plan picked
+ * (every member gets them) and spaces unlocked for that plan. Course
+ * discussion spaces are left out; they belong to their course.
+ */
+export async function communitySpacesByPlan(
+  db: AppDb,
+  schoolId: string,
+  communityPublicId: string,
+): Promise<(planRowId: string) => PublicUnlockedSpaceDto[]> {
+  const unlocks = await db
+    .select({
+      unlockId: schema.spaceUnlocks.id,
+      spaceId: schema.spaces.id,
+      publicId: schema.spaces.publicId,
+      name: schema.spaces.name,
+      slug: schema.spaces.slug,
+      position: schema.spaces.position,
+    })
+    .from(schema.spaceUnlocks)
+    .innerJoin(schema.spaces, eq(schema.spaces.id, schema.spaceUnlocks.spaceId))
+    .where(
+      and(
+        eq(schema.spaceUnlocks.schoolId, schoolId),
+        eq(schema.spaceUnlocks.entityType, "community"),
+        eq(schema.spaceUnlocks.entityId, communityPublicId),
+      ),
+    )
+    .orderBy(asc(schema.spaces.position), asc(schema.spaces.id));
+  if (unlocks.length === 0) return () => [];
+  const [planRows, courseSpaces] = await Promise.all([
+    db
+      .select({
+        unlockId: schema.spaceUnlockPlans.unlockId,
+        planId: schema.spaceUnlockPlans.paymentPlanId,
+      })
+      .from(schema.spaceUnlockPlans)
+      .where(
+        inArray(
+          schema.spaceUnlockPlans.unlockId,
+          unlocks.map((unlock) => unlock.unlockId),
+        ),
+      ),
+    db
+      .select({ spaceId: schema.products.discussionSpaceId })
+      .from(schema.products)
+      .where(
+        and(
+          eq(schema.products.schoolId, schoolId),
+          inArray(
+            schema.products.discussionSpaceId,
+            unlocks.map((unlock) => unlock.spaceId),
+          ),
+        ),
+      ),
+  ]);
+  const courseSpaceIds = new Set(courseSpaces.map((row) => row.spaceId));
+  const plansByUnlock = new Map<string, Set<string>>();
+  for (const row of planRows) {
+    const plans = plansByUnlock.get(row.unlockId) ?? new Set<string>();
+    plans.add(row.planId);
+    plansByUnlock.set(row.unlockId, plans);
+  }
+  const communitySpaces = unlocks.filter((unlock) => !courseSpaceIds.has(unlock.spaceId));
+  return (planRowId) => {
+    const seen = new Set<string>();
+    const spaces: PublicUnlockedSpaceDto[] = [];
+    for (const unlock of communitySpaces) {
+      const plans = plansByUnlock.get(unlock.unlockId);
+      if (plans && plans.size > 0 && !plans.has(planRowId)) continue;
+      if (seen.has(unlock.spaceId)) continue;
+      seen.add(unlock.spaceId);
+      spaces.push({ id: unlock.publicId, name: unlock.name, slug: unlock.slug });
+    }
+    return spaces;
+  };
+}
+
+/**
+ * Make `planRowId` the community's only recommended plan, or take the badge
+ * off it.
+ */
+async function setRecommended(
+  db: AppDb,
+  communityPublicId: string,
+  planRowId: string,
+  recommended: boolean,
+) {
+  if (recommended) {
+    await db
+      .update(schema.storefrontPlans)
+      .set({ recommended: false })
+      .where(
+        and(
+          eq(schema.storefrontPlans.entityType, "community"),
+          eq(schema.storefrontPlans.entityId, communityPublicId),
+          eq(schema.storefrontPlans.recommended, true),
+        ),
+      );
+  }
+  await db
+    .update(schema.storefrontPlans)
+    .set({ recommended })
+    .where(eq(schema.storefrontPlans.id, planRowId));
 }
 
 async function publishedIncludedProducts(
@@ -333,7 +452,7 @@ export async function createCommunityPlan(
   context: StorefrontContext,
   schoolPublicId: string,
   communityPublicId: string,
-  input: PlanInput,
+  input: CommunityPlanInput,
   clock: Clock,
   paymentProviderOverride?: PaymentProvider,
 ): Promise<Result<CommunityPlanDto>> {
@@ -392,7 +511,9 @@ export async function createCommunityPlan(
         billingInterval: checked.value.billingInterval,
         installmentCount: checked.value.installmentCount,
         status: "active" as const,
+        // Shown first when it's the only plan; never badged unless asked.
         isDefault: existing.every((plan) => !plan.isDefault),
+        recommended: false,
         createdBy: context.principalId,
         trialDays: null,
         trialRequiresPaymentMethod: true,
@@ -400,6 +521,10 @@ export async function createCommunityPlan(
         updatedAt: now,
       };
       await tx.insert(schema.storefrontPlans).values(row);
+      if (input.recommended) {
+        await setRecommended(tx as unknown as AppDb, community.publicId, row.id, true);
+        row.recommended = true;
+      }
       await tx.insert(schema.auditEvents).values({
         id: uuidv7(clock),
         schoolId: context.tenantId!,
@@ -432,7 +557,7 @@ export async function updateCommunityPlan(
   context: StorefrontContext,
   schoolPublicId: string,
   planPublicId: string,
-  input: Partial<PlanInput>,
+  input: Partial<CommunityPlanInput>,
   clock: Clock,
   paymentProviderOverride?: PaymentProvider,
 ): Promise<Result<CommunityPlanDto>> {
@@ -557,6 +682,14 @@ export async function updateCommunityPlan(
         .update(schema.storefrontPlans)
         .set(next)
         .where(eq(schema.storefrontPlans.id, existing.id));
+      if (input.recommended !== undefined && input.recommended !== existing.recommended) {
+        await setRecommended(
+          tx as unknown as AppDb,
+          existing.entityId,
+          existing.id,
+          input.recommended,
+        );
+      }
       await tx.insert(schema.auditEvents).values({
         id: uuidv7(clock),
         schoolId: context.tenantId!,
@@ -586,7 +719,7 @@ export async function updateCommunityPlan(
   return {
     ok: true,
     value: communityPlanToDto(
-      { ...existing, ...next },
+      { ...existing, ...next, recommended: input.recommended ?? existing.recommended },
       schoolPublicId,
       community.publicId,
       normalizeCurrency(school.currency),
@@ -705,7 +838,7 @@ export async function archiveCommunityPlan(
   await db.transaction(async (tx) => {
     await tx
       .update(schema.storefrontPlans)
-      .set({ status: "archived", isDefault: false, updatedAt: now })
+      .set({ status: "archived", isDefault: false, recommended: false, updatedAt: now })
       .where(eq(schema.storefrontPlans.id, row.id));
     await tx.insert(schema.auditEvents).values({
       id: uuidv7(clock),
@@ -721,7 +854,7 @@ export async function archiveCommunityPlan(
   return {
     ok: true,
       value: communityPlanToDto(
-      { ...row, status: "archived", isDefault: false, updatedAt: now },
+      { ...row, status: "archived", isDefault: false, recommended: false, updatedAt: now },
       schoolPublicId,
       community.publicId,
       normalizeCurrency(school.currency),

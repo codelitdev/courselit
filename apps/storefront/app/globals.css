@@ -3,9 +3,19 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* The published stylesheet includes the page-builder utility classes used by
- * its blocks. Theme tokens alone leave the rendered site unstyled. */
-@import "@frontlit/page-builder/styles.css";
+/* Page-builder blocks are styled by generating the package's classes in this
+ * Tailwind build, as its README describes for Tailwind v4 hosts, not by
+ * importing its precompiled styles.css. That stylesheet's utilities merged
+ * into our `utilities` layer after ours and beat our responsive and state
+ * variants (`.contents` over `lg:grid`, `.w-full` over `sm:w-72`), and it
+ * repeated most of our utilities. theme.css brings the package's tokens
+ * (themed radii and shadows, `.pb-theme` defaults) and the safelist of
+ * classes school themes compose at runtime. The text editor is scanned for
+ * the same reason: its stylesheet's utilities come before ours. */
+@import "@frontlit/page-builder/theme.css";
+@import "./page-builder-fonts.css";
+@source "../node_modules/@frontlit/page-builder/dist";
+@source "../node_modules/@frontlit/text-editor/dist";
 
 /* CourseLit's animated mark loader. The component is imported from the shared
  * design system; keep its animation available without importing the admin UI
@@ -187,7 +197,6 @@
   --color-sidebar-ring: var(--sidebar-ring);
 
   --radius-md: calc(var(--radius) - 2px);
-  --radius-xl: calc(var(--radius) + 6px);
 }
 
 :root {

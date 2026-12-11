@@ -698,6 +698,108 @@ describe.serial("community content of an erased learner", () => {
     await reaction("post", lonely.id, owner, "like");
     await reaction("post", discussed.id, owner, "like");
     await reaction("post", ownersPost.id, me, "like");
+    // The learner's poll on their discussed post, and their vote in the owner's poll.
+    const poll = (label: string) => ({
+      question: `${label}?`,
+      options: [
+        { id: "opt_a", label: `${label} A` },
+        { id: "opt_b", label: `${label} B` },
+      ],
+      multipleChoice: false,
+      endsAt: null,
+      closedAt: null,
+    });
+    await runtime.db
+      .update(schema.communityPosts)
+      .set({ poll: poll("Learner poll") })
+      .where(eq(schema.communityPosts.id, discussed.id));
+    await runtime.db
+      .update(schema.communityPosts)
+      .set({ poll: poll("Owner poll") })
+      .where(eq(schema.communityPosts.id, ownersPost.id));
+    const pollVote = (postId: string, accountId: string, optionId: string) =>
+      runtime.db.insert(schema.communityPollVotes).values({
+        id: uuidv7(clock),
+        schoolId: world.schoolA.id,
+        postId,
+        optionId,
+        schoolAccountId: accountId,
+        createdAt: clock.now(),
+      });
+    await pollVote(discussed.id, owner, "opt_a");
+    await pollVote(ownersPost.id, me, "opt_b");
+    await pollVote(ownersPost.id, owner, "opt_a");
+    // Saved posts: the learner's own list, and the owner's save of the lonely post.
+    const save = (accountId: string, postId: string) =>
+      runtime.db.insert(schema.communitySavedPosts).values({
+        id: uuidv7(clock),
+        schoolId: world.schoolA.id,
+        schoolAccountId: accountId,
+        postId,
+        savedAt: clock.now(),
+      });
+    await save(me, ownersPost.id);
+    await save(owner, lonely.id);
+    await save(owner, discussed.id);
+    // Points (#993): the learner's own, and the owner's from the learner's
+    // reaction and from voting in the learner's poll, which both go.
+    const myReactionId = uuidv7(clock);
+    await runtime.db.insert(schema.communityReactions).values({
+      id: myReactionId,
+      publicId: createPublicId("rea", clock),
+      schoolId: world.schoolA.id,
+      communityId: communityInternalId,
+      entityType: "comment",
+      entityId: replyToMe.id,
+      emoji: "like",
+      schoolAccountId: me,
+    });
+    const point = (
+      accountId: string,
+      action: "post" | "reaction_received" | "poll_vote",
+      sourceId: string,
+      points: number,
+    ) =>
+      runtime.db.insert(schema.communityPointEvents).values({
+        id: uuidv7(clock),
+        schoolId: world.schoolA.id,
+        communityId: communityInternalId,
+        schoolAccountId: accountId,
+        action,
+        sourceId,
+        points,
+        revokesId: null,
+        day: "2026-03-10",
+        createdAt: clock.now(),
+      });
+    await point(me, "post", discussed.id, 5);
+    await point(owner, "reaction_received", myReactionId, 1);
+    await point(owner, "poll_vote", discussed.id, 1);
+    await point(owner, "post", ownersPost.id, 5);
+    const [challenge] = await runtime.db
+      .insert(schema.communityChallenges)
+      .values({
+        id: uuidv7(clock),
+        publicId: "chl_erasure",
+        schoolId: world.schoolA.id,
+        communityId: communityInternalId,
+        title: "Post twice",
+        startsAt: clock.now(),
+        endsAt: new Date(clock.now().getTime() + 86_400_000),
+        goal: "posts",
+        goalCount: 2,
+        createdBy: "owner",
+        createdAt: clock.now(),
+        updatedAt: clock.now(),
+      })
+      .returning();
+    await runtime.db.insert(schema.communityChallengeParticipants).values({
+      id: uuidv7(clock),
+      schoolId: world.schoolA.id,
+      challengeId: challenge!.id,
+      schoolAccountId: me,
+      joinedAt: clock.now(),
+    });
     await runtime.db.insert(schema.communityReports).values({
       id: uuidv7(clock),
       publicId: createPublicId("rep", clock),
@@ -710,9 +812,75 @@ describe.serial("community content of an erased learner", () => {
       createdAt: clock.now(),
       updatedAt: clock.now(),
     });
+    // A direct conversation with the owner, who reported the learner's message
+    // and blocked them.
+    const conversationId = uuidv7(clock);
+    const [firstAccount, secondAccount] = [me, owner].sort();
+    await runtime.db.insert(schema.communityConversations).values({
+      id: conversationId,
+      publicId: createPublicId("cnv", clock),
+      schoolId: world.schoolA.id,
+      communityId: communityInternalId,
+      firstAccountId: firstAccount!,
+      secondAccountId: secondAccount!,
+      lastMessageAt: clock.now(),
+      createdAt: clock.now(),
+      updatedAt: clock.now(),
+    });
+    const myMessageId = uuidv7(clock);
+    await runtime.db.insert(schema.communityDirectMessages).values([
+      {
+        id: myMessageId,
+        publicId: createPublicId("dmg", clock),
+        schoolId: world.schoolA.id,
+        conversationId,
+        senderAccountId: me,
+        content: "My private words",
+        createdAt: clock.now(),
+      },
+      {
+        id: uuidv7(clock),
+        publicId: createPublicId("dmg", clock),
+        schoolId: world.schoolA.id,
+        conversationId,
+        senderAccountId: owner,
+        content: "Owner's reply",
+        createdAt: clock.now(),
+      },
+    ]);
+    await runtime.db.insert(schema.communityReports).values({
+      id: uuidv7(clock),
+      publicId: createPublicId("rep", clock),
+      schoolId: world.schoolA.id,
+      communityId: communityInternalId,
+      contentType: "message",
+      contentId: myMessageId,
+      schoolAccountId: owner,
+      reason: "rude",
+      createdAt: clock.now(),
+      updatedAt: clock.now(),
+    });
+    await runtime.db.insert(schema.communityMemberBlocks).values({
+      id: uuidv7(clock),
+      schoolId: world.schoolA.id,
+      blockerAccountId: owner,
+      blockedAccountId: me,
+      createdAt: clock.now(),
+    });
 
     await deleteLearner(learner);
     await runEraseJob();
+
+    // The conversation goes with both sides' messages, the report about the
+    // learner's message, and the block.
+    expect(await runtime.db.select().from(schema.communityConversations)).toHaveLength(0);
+    expect(await runtime.db.select().from(schema.communityDirectMessages)).toHaveLength(0);
+    expect(
+      (await runtime.db.select().from(schema.communityReports)).filter(
+        (row) => row.contentType === "message",
+      ),
+    ).toHaveLength(0);
+    expect(await runtime.db.select().from(schema.communityMemberBlocks)).toHaveLength(0);
 
     const post = async (id: string) =>
       (await runtime.db.select().from(schema.communityPosts).where(eq(schema.communityPosts.id, id)))[0];
@@ -731,8 +899,15 @@ describe.serial("community content of an erased learner", () => {
       content: ERASED_POST_BODY,
       gifUrls: [],
       videoUrls: [],
+      poll: null,
       schoolAccountId: null,
     });
+    // The learner's vote goes, and so do the votes in their own erased poll.
+    const votes = await runtime.db.select().from(schema.communityPollVotes);
+    expect(votes.map((row) => [row.postId, row.schoolAccountId])).toEqual([
+      [ownersPost.id, owner],
+    ]);
+    expect((await post(ownersPost.id))?.poll?.question).toBe("Owner poll?");
     expect(await comment(ownersReply.id)).toMatchObject({ content: "Here is the answer" });
     // The learner's follow-up had no replies, so it is gone.
     expect(await comment(myFollowUp.id)).toBeUndefined();
@@ -757,6 +932,25 @@ describe.serial("community content of an erased learner", () => {
     expect(reactions.filter((row) => row.entityId === lonely.id)).toHaveLength(0);
     expect(reactions.filter((row) => row.entityId === discussed.id)).toHaveLength(1);
     expect(reactions.filter((row) => row.schoolAccountId === me)).toHaveLength(0);
+    const savedRows = await runtime.db.select().from(schema.communitySavedPosts);
+    expect(savedRows.filter((row) => row.schoolAccountId === me)).toHaveLength(0);
+    // A save of a deleted post goes with it; one of a kept thread stays.
+    expect(savedRows.filter((row) => row.postId === lonely.id)).toHaveLength(0);
+    expect(savedRows.filter((row) => row.postId === discussed.id)).toHaveLength(1);
+    const ledger = await runtime.db.select().from(schema.communityPointEvents);
+    expect(ledger.filter((row) => row.schoolAccountId === me)).toHaveLength(0);
+    // The owner keeps their own post's points and loses those that came from the learner.
+    expect(
+      ledger
+        .filter((row) => row.schoolAccountId === owner)
+        .reduce((sum, row) => sum + row.points, 0),
+    ).toBe(5);
+    expect(
+      await runtime.db
+        .select()
+        .from(schema.communityChallengeParticipants)
+        .where(eq(schema.communityChallengeParticipants.schoolAccountId, me)),
+    ).toHaveLength(0);
     expect(
       await runtime.db
         .select()
@@ -964,6 +1158,17 @@ describe.serial("other traces of an erased learner", () => {
       body: `${name} bought Paid course (Paid access) for $25.00.`,
       createdAt: now,
     });
+    // A daily digest item waiting to go out copies the same words.
+    await runtime.db.insert(schema.learnerNotificationDigestItems).values({
+      id: uuidv7(clock),
+      schoolId: world.schoolA.id,
+      schoolAccountId: ownerAccountId,
+      notificationId: "ntf_digest_item",
+      type: "community_direct_message",
+      title: "New message",
+      body: `${name} sent you a message.`,
+      createdAt: now,
+    });
     await runtime.db.insert(schema.schoolLoginCodes).values({
       id: uuidv7(clock),
       schoolId: world.schoolA.id,
@@ -1056,6 +1261,9 @@ describe.serial("other traces of an erased learner", () => {
     const notifications = await runtime.db.select().from(schema.notifications);
     expect(textOf(notifications)).not.toContain(name.toLowerCase());
     expect(textOf(notifications)).toContain("a learner bought paid course");
+    const digestItems = await runtime.db.select().from(schema.learnerNotificationDigestItems);
+    expect(textOf(digestItems)).not.toContain(name.toLowerCase());
+    expect(textOf(digestItems)).toContain("a learner sent you a message");
 
     expect(
       await runtime.db

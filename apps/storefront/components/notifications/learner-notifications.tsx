@@ -12,6 +12,7 @@ import {
   useLearnerSession,
 } from "@/components/communities/learner-community";
 import { LearnerShell } from "@/components/layout/learner-shell";
+import { EmailDeliveryCard } from "@/components/notifications/email-delivery-card";
 import { PushDeviceCard } from "@/components/pwa/push-device-card";
 import {
   LearnerHeader1,
@@ -31,15 +32,19 @@ const preferenceChannels = [
 ] as const satisfies ReadonlyArray<{ key: PreferenceChannel; label: string }>;
 
 /** Message keys (`account.notifications.types.*`) for each activity. */
-const preferenceTitleKeys = {
+export const preferenceTitleKeys = {
   community_post_created: "communityPostCreated",
   community_post_liked: "communityPostLiked",
   community_comment: "communityComment",
   community_comment_liked: "communityCommentLiked",
   community_reply: "communityReply",
   community_reply_liked: "communityReplyLiked",
+  community_thread_activity: "communityThreadActivity",
+  community_mention: "communityMention",
+  community_direct_message: "communityDirectMessage",
   community_membership_granted: "communityMembershipGranted",
   community_membership_rejected: "communityMembershipRejected",
+  community_challenge_completed: "communityChallengeCompleted",
 } as const satisfies Record<NotificationPreference["type"], string>;
 
 export function LearnerNotifications() {
@@ -233,6 +238,7 @@ export function LearnerNotifications() {
             )}
           </PageCardContent>
         </PageCard>
+        <EmailDeliveryCard />
         <PushDeviceCard />
       </main>
     </LearnerShell>

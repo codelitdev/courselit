@@ -7,7 +7,7 @@ import {
   ImagePickerContextProvider,
   type PickedImage,
 } from "@frontlit/text-editor";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useMediaUploaderLabels, useTextEditorLabels } from "@/components/frontlit-labels";
 import { LearnerText2 } from "@/components/themed-page-builder";
@@ -15,7 +15,12 @@ import {
   type LearnerCommunityMedia,
   useLearnerCommunityMediaUploader,
 } from "@/lib/community-media-uploader";
-import { communityEditorProfile } from "@/lib/community-text-profile";
+import { communityMentionProfile } from "@/lib/community-mention-extension";
+import {
+  communityEditorProfile,
+  communityTextProfile,
+} from "@/lib/community-text-profile";
+import { useMentionPicker } from "./learner-mention-picker";
 
 const COMMUNITY_TEXT_IMAGE_TYPES = [
   "image/jpeg",
@@ -56,10 +61,13 @@ function annotateOwnedImages(
 
 type LearnerRichTextEditorProps = Omit<EditorProps, "onError"> & {
   onError?: EditorProps["onError"];
+  /** Offer the @ picker to mention people. On by default. */
+  mentions?: boolean;
 };
 
 export function LearnerRichTextEditor({
   onError,
+  mentions = true,
   ...editorProps
 }: LearnerRichTextEditorProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -71,7 +79,16 @@ export function LearnerRichTextEditor({
   const textEditorLabels = useTextEditorLabels();
   const mediaUploaderLabels = useMediaUploaderLabels();
   // Basic rich text only; see communityTextProfile.
-  const profile = communityEditorProfile(editorProps.initialContent);
+  const baseProfile = communityEditorProfile(editorProps.initialContent);
+  const { controller: mentionController, picker: mentionPicker } = useMentionPicker();
+  // One profile per editor: a new profile object would rebuild the editor.
+  const mentionProfile = useMemo(
+    () => communityMentionProfile(mentionController),
+    [mentionController],
+  );
+  // Content the community profile can't hold keeps the default profile.
+  const withMentions = mentions && baseProfile === communityTextProfile;
+  const profile = withMentions ? mentionProfile : baseProfile;
 
   const filteredAdapters = {
     ...adapters,
@@ -139,6 +156,7 @@ export function LearnerRichTextEditor({
           onError={handleError}
         />
       </ImagePickerContextProvider>
+      {withMentions ? mentionPicker : null}
       <ImageUploadDialog<LearnerCommunityMedia>
         {...filteredAdapters}
         open={pickerOpen}

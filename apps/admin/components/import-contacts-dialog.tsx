@@ -24,6 +24,14 @@ import {
   SelectValue,
 } from "@/components/ui/codelit/select";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   type ContactImportField,
   type ContactImportStatus,
   guessContactImportField,
@@ -268,52 +276,50 @@ export function ImportContactsDialog({
               {csv.fileName}: {csv.rows.length.toLocaleString()} rows. Check how each
               column is imported.
             </p>
-            <div className="max-h-80 overflow-y-auto rounded-md border">
-              <table className="w-full text-sm">
-                <thead className="text-left text-muted-foreground">
-                  <tr className="border-b">
-                    <th className="p-2 font-medium">Column</th>
-                    <th className="p-2 font-medium">First value</th>
-                    <th className="p-2 font-medium">Import as</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {csv.headers.map((header) => (
-                    <tr key={header} className="border-b last:border-0">
-                      <td className="p-2 font-medium">{header}</td>
-                      <td className="max-w-48 truncate p-2 text-muted-foreground">
-                        {csv.rows.find((row) => row[header]?.trim())?.[header] ?? ""}
-                      </td>
-                      <td className="p-2">
-                        <Select
-                          value={mapping[header]}
-                          onValueChange={(field) =>
-                            setMapping({
-                              ...mapping,
-                              [header]: field as ContactImportField,
-                            })
-                          }
+            <Table containerClassName="max-h-80 overflow-y-auto">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Column</TableHead>
+                  <TableHead>First value</TableHead>
+                  <TableHead>Import as</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {csv.headers.map((header) => (
+                  <TableRow key={header}>
+                    <TableCell className="font-medium">{header}</TableCell>
+                    <TableCell className="max-w-48 truncate text-muted-foreground">
+                      {csv.rows.find((row) => row[header]?.trim())?.[header] ?? ""}
+                    </TableCell>
+                    <TableCell>
+                      <Select
+                        value={mapping[header]}
+                        onValueChange={(field) =>
+                          setMapping({
+                            ...mapping,
+                            [header]: field as ContactImportField,
+                          })
+                        }
+                      >
+                        <SelectTrigger
+                          className="w-52"
+                          aria-label={`Import ${header} as`}
                         >
-                          <SelectTrigger
-                            className="w-52"
-                            aria-label={`Import ${header} as`}
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {Object.entries(FIELD_LABELS).map(([field, label]) => (
-                              <SelectItem key={field} value={field}>
-                                {label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(FIELD_LABELS).map(([field, label]) => (
+                            <SelectItem key={field} value={field}>
+                              {label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
             {emailColumns !== 1 && (
               <p className="text-sm text-destructive">
                 Choose exactly one column to import as Email.
@@ -412,29 +418,24 @@ export function ImportContactsDialog({
               ))}
             </dl>
             {result.skipped.length > 0 && (
-              <div className="max-h-60 overflow-y-auto rounded-md border">
-                <table className="w-full text-sm">
-                  <thead className="text-left text-muted-foreground">
-                    <tr className="border-b">
-                      <th className="p-2 font-medium">Line</th>
-                      <th className="p-2 font-medium">Email</th>
-                      <th className="p-2 font-medium">Why it was skipped</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result.skipped.slice(0, 200).map((skipped) => (
-                      <tr
-                        key={`${skipped.row}-${skipped.email}`}
-                        className="border-b last:border-0"
-                      >
-                        <td className="p-2">{skipped.row}</td>
-                        <td className="p-2">{skipped.email}</td>
-                        <td className="p-2">{SKIP_REASONS[skipped.reason]}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table containerClassName="max-h-60 overflow-y-auto">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Line</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Why it was skipped</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {result.skipped.slice(0, 200).map((skipped) => (
+                    <TableRow key={`${skipped.row}-${skipped.email}`}>
+                      <TableCell>{skipped.row}</TableCell>
+                      <TableCell>{skipped.email}</TableCell>
+                      <TableCell>{SKIP_REASONS[skipped.reason]}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             )}
           </div>
         )}

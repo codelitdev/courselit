@@ -103,6 +103,8 @@ export type StorefrontPlan = {
   installmentCount: number | null;
   status: "active" | "archived";
   isDefault: boolean;
+  /** Community plans: badged "Recommended" on the join page. */
+  recommended?: boolean;
   /** The add-on offered at checkout; only staff plan lists include it. */
   orderBump?: PlanOrderBump | null;
 };

@@ -2,6 +2,10 @@ import { type Clock, createPublicId, uuidv7 } from "@codelitdev/platform";
 import { and, eq, isNull } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { queueMembershipEvents } from "./membership-events.js";
+import {
+  autoFollowCommunitySpaces,
+  autoFollowForMembershipChange,
+} from "./space-auto-follow.js";
 import { getPaymentProvider, type PaymentProvider } from "./payments.js";
 import type { AppDb } from "./types.js";
 
@@ -11,7 +15,31 @@ export type LearnerMembershipStatus =
   | "expired"
   | "pending"
   | "rejected"
-  | "paused";
+  | "paused"
+  /** Community moderation: banned or suspended (see `bannedUntil`). */
+  | "banned";
+
+/** A status a membership can hold under a ban, and return to when it's lifted. */
+export type UnbannedMembershipStatus = Exclude<LearnerMembershipStatus, "banned">;
+
+/**
+ * Whether a community ban (or suspension) is in force now. An expired
+ * suspension still reads `banned` until `liftExpiredCommunityBans` restores it.
+ */
+export function banInForce(
+  row: Pick<LearnerMembershipRow, "status" | "bannedUntil">,
+  now: Date,
+): boolean {
+  return row.status === "banned" && (!row.bannedUntil || row.bannedUntil > now);
+}
+
+/** Whether a member is muted now (read-only: no posts, comments or reactions). */
+export function muteInForce(
+  row: Pick<LearnerMembershipRow, "mutedAt" | "mutedUntil">,
+  now: Date,
+): boolean {
+  return Boolean(row.mutedAt) && (!row.mutedUntil || row.mutedUntil > now);
+}
 
 export type LearnerMembershipEntityType = "product" | "community";
 
@@ -24,7 +52,7 @@ type MembershipInput = {
   entityType: LearnerMembershipEntityType;
   entityId: string;
   paymentPlanId?: string | null;
-  status: LearnerMembershipStatus;
+  status: UnbannedMembershipStatus;
   role?: "comment" | "post" | "moderate" | null;
   subscriptionId?: string | null;
   subscriptionMethod?: string | null;
@@ -76,7 +104,41 @@ export type MembershipWriteOptions = {
    * starts sequences.
    */
   silent?: boolean;
+  /**
+   * Don't email the community's welcome message when the membership becomes
+   * active; the caller delivers it another way (see `inviteCommunityMember`).
+   */
+  skipWelcomeEmail?: boolean;
 };
+
+/**
+ * Follows the community's auto-follow spaces when a write lets a member in, or
+ * moves them to a plan that opens more spaces (see space-auto-follow.ts). It
+ * runs for silent writes too: following isn't a mailing event.
+ */
+async function applyAutoFollow(
+  db: AppDb,
+  previous: Pick<LearnerMembershipRow, "status" | "paymentPlanId"> | null,
+  next: Pick<
+    LearnerMembershipRow,
+    | "schoolId"
+    | "entityType"
+    | "entityId"
+    | "isIncludedInPlan"
+    | "status"
+    | "schoolAccountId"
+    | "paymentPlanId"
+  >,
+  clock: Clock,
+): Promise<void> {
+  const member = autoFollowForMembershipChange(previous, next);
+  if (!member) return;
+  await autoFollowCommunitySpaces(
+    db,
+    { schoolId: next.schoolId, communityPublicId: next.entityId, members: [member] },
+    clock,
+  );
+}
 
 /** Create or update one relationship, keeping checkout retries idempotent. */
 export async function upsertLearnerMembership(
@@ -117,18 +179,40 @@ export async function upsertLearnerMembership(
     parentMembershipId: input.parentMembershipId ?? null,
     updatedAt: now,
   };
-  if (existing) {
+  if (existing && banInForce(existing, now)) {
+    // A banned or suspended member stays out whatever a checkout, invite or
+    // payment event says. Billing details are still recorded, and the status
+    // asked for is what the membership returns to when the ban is lifted.
+    const held = {
+      ...values,
+      status: "banned" as const,
+      statusBeforeBan: input.status,
+      role: existing.role,
+    };
     await db
       .update(schema.learnerMemberships)
-      .set(values)
+      .set(held)
       .where(eq(schema.learnerMemberships.id, existing.id));
-    const updated = { ...existing, ...values };
+    return { ...existing, ...held };
+  }
+  if (existing) {
+    const lifted =
+      existing.status === "banned"
+        ? { bannedUntil: null, statusBeforeBan: null }
+        : {};
+    await db
+      .update(schema.learnerMemberships)
+      .set({ ...values, ...lifted })
+      .where(eq(schema.learnerMemberships.id, existing.id));
+    const updated = { ...existing, ...values, ...lifted };
+    await applyAutoFollow(db, existing, updated, clock);
     if (options.silent) return updated;
     await queueMembershipEvents(db, {
       membership: updated,
       previousStatus: existing.status,
       nextStatus: updated.status,
       clock,
+      skipWelcomeEmail: options.skipWelcomeEmail,
     });
     return updated;
   }
@@ -141,15 +225,24 @@ export async function upsertLearnerMembership(
     entityType: input.entityType,
     entityId: input.entityId,
     ...values,
+    bannedUntil: null,
+    statusBeforeBan: null,
+    mutedAt: null,
+    mutedUntil: null,
+    welcomeEmailSentAt: null,
+    welcomeSeenAt: null,
+    onboardingDismissedAt: null,
     createdAt: now,
   } satisfies typeof schema.learnerMemberships.$inferInsert;
   await db.insert(schema.learnerMemberships).values(row);
+  await applyAutoFollow(db, null, row, clock);
   if (options.silent) return row;
   await queueMembershipEvents(db, {
     membership: row,
     previousStatus: null,
     nextStatus: row.status,
     clock,
+    skipWelcomeEmail: options.skipWelcomeEmail,
   });
   return row;
 }
@@ -265,7 +358,12 @@ export async function revokeLearnerMembership(
   const now = clock.now();
   await db
     .update(schema.learnerMemberships)
-    .set({ status, updatedAt: now })
+    .set(
+      // A ban stays in force; the membership ends up revoked once it's lifted.
+      banInForce(membership, now)
+        ? { statusBeforeBan: status, updatedAt: now }
+        : { status, bannedUntil: null, statusBeforeBan: null, updatedAt: now },
+    )
     .where(eq(schema.learnerMemberships.id, membershipId));
   await db
     .update(schema.learnerMemberships)

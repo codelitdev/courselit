@@ -52,6 +52,8 @@ export const mediaUploadReservations = pgTable(
   (table) => [
     index("media_upload_reservations_school_idx").on(table.schoolId, table.expiresAt),
     check("media_upload_reservations_bytes_check", sql`${table.bytes} > 0`),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    index("media_upload_reservations_account_idx").on(table.schoolAccountId),
   ],
 );
 

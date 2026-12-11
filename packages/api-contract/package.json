@@ -48,6 +48,10 @@
       "types": "./src/courselit-plans.ts",
       "import": "./src/courselit-plans.ts"
     },
+    "./time-zones": {
+      "types": "./src/time-zones.ts",
+      "import": "./src/time-zones.ts"
+    },
     "./money": {
       "types": "./src/money.ts",
       "import": "./src/money.ts"
@@ -67,6 +71,50 @@
     "./order-bump": {
       "types": "./src/order-bump.ts",
       "import": "./src/order-bump.ts"
+    },
+    "./community-content": {
+      "types": "./src/community-content.ts",
+      "import": "./src/community-content.ts"
+    },
+    "./community-feed": {
+      "types": "./src/community-feed.ts",
+      "import": "./src/community-feed.ts"
+    },
+    "./community-search": {
+      "types": "./src/community-search.ts",
+      "import": "./src/community-search.ts"
+    },
+    "./community-post-drafts": {
+      "types": "./src/community-post-drafts.ts",
+      "import": "./src/community-post-drafts.ts"
+    },
+    "./community-mentions": {
+      "types": "./src/community-mentions.ts",
+      "import": "./src/community-mentions.ts"
+    },
+    "./direct-messages": {
+      "types": "./src/direct-messages.ts",
+      "import": "./src/direct-messages.ts"
+    },
+    "./community-polls": {
+      "types": "./src/community-polls.ts",
+      "import": "./src/community-polls.ts"
+    },
+    "./community-gamification": {
+      "types": "./src/community-gamification.ts",
+      "import": "./src/community-gamification.ts"
+    },
+    "./community-welcome": {
+      "types": "./src/community-welcome.ts",
+      "import": "./src/community-welcome.ts"
+    },
+    "./member-profile": {
+      "types": "./src/member-profile.ts",
+      "import": "./src/member-profile.ts"
+    },
+    "./events": {
+      "types": "./src/events.ts",
+      "import": "./src/events.ts"
     }
   },
   "scripts": {

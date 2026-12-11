@@ -1,0 +1,1 @@
+ALTER TABLE "learner_notification_digest_items" ADD COLUMN "detail" text;

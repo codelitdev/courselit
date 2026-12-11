@@ -5,6 +5,7 @@ import {
   type PlatformError,
   uuidv7,
 } from "@codelitdev/platform";
+import { isUniqueViolation } from "./db/unique-violation.js";
 import { type MediaRef, SCHOOL_BRANDING_IMAGE_MAX_BYTES } from "@courselit/api-contract";
 import { blockDefaults } from "@frontlit/page-builder/schema";
 import { and, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
@@ -439,15 +440,6 @@ async function uniqueSlug(
     candidate = `${base}-${attempt}`;
   }
   return candidate;
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  let current: unknown = error;
-  for (let depth = 0; depth < 4 && current && typeof current === "object"; depth += 1) {
-    if ("code" in current && current.code === "23505") return true;
-    current = "cause" in current ? current.cause : undefined;
-  }
-  return false;
 }
 
 // ---------------------------------------------------------------------------

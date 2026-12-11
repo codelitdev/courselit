@@ -14,6 +14,7 @@ import { ActivityType } from "./activity-types.js";
 import { checkoutItemLinesFor } from "./checkout-add-on.js";
 import { getSendLitTeamApiKey } from "./contacts.js";
 import { learnerCookieConsents } from "./cookie-consent.js";
+import { csvCell, toCsv } from "./csv.js";
 import * as schema from "./db/schema/index.js";
 import { assertRateLimit } from "./rate-limit.js";
 import {
@@ -162,6 +163,19 @@ function capped<T>(collector: Collector, section: string, rows: T[]): T[] {
 
 const LIMIT = MAX_ROWS_PER_SECTION + 1;
 
+/** Profile ids (public ids) of school accounts, by internal id. */
+async function publicIdsOfAccounts(
+  db: AppDb,
+  accountIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (accountIds.length === 0) return new Map();
+  const rows = await db
+    .select({ id: schema.schoolAccounts.id, publicId: schema.schoolAccounts.publicId })
+    .from(schema.schoolAccounts)
+    .where(inArray(schema.schoolAccounts.id, [...new Set(accountIds)]));
+  return new Map(rows.map((row) => [row.id, row.publicId]));
+}
+
 async function membershipsSection(c: Collector) {
   const rows = await c.db
     .select()
@@ -240,6 +254,12 @@ async function membershipsSection(c: Collector) {
     joiningReason: m.joiningReason,
     rejectionReason: m.rejectionReason,
     includedInPlan: m.isIncludedInPlan,
+    bannedUntil: iso(m.bannedUntil),
+    mutedAt: iso(m.mutedAt),
+    mutedUntil: iso(m.mutedUntil),
+    welcomeEmailSentAt: iso(m.welcomeEmailSentAt),
+    welcomeSeenAt: iso(m.welcomeSeenAt),
+    onboardingDismissedAt: iso(m.onboardingDismissedAt),
     createdAt: iso(m.createdAt),
     updatedAt: iso(m.updatedAt),
   }));
@@ -736,6 +756,22 @@ async function communitySections(c: Collector) {
     .orderBy(asc(schema.communityPosts.createdAt))
     .limit(LIMIT);
   const ownPosts = capped(c, "communityPosts", posts);
+  const postSpaceIds = [
+    ...new Set(ownPosts.flatMap((p) => (p.spaceId ? [p.spaceId] : []))),
+  ];
+  const postSpaces = new Map(
+    (postSpaceIds.length > 0
+      ? await db
+          .select({
+            id: schema.spaces.id,
+            publicId: schema.spaces.publicId,
+            name: schema.spaces.name,
+          })
+          .from(schema.spaces)
+          .where(inArray(schema.spaces.id, postSpaceIds))
+      : []
+    ).map((space) => [space.id, space]),
+  );
   const comments = await db
     .select({ row: schema.communityComments, postId: schema.communityPosts.publicId })
     .from(schema.communityComments)
@@ -776,9 +812,20 @@ async function communitySections(c: Collector) {
     communityId: communityPublicId.get(p.communityId) ?? null,
     title: p.title,
     content: p.content,
-    category: p.category,
+    spaceId: p.spaceId ? (postSpaces.get(p.spaceId)?.publicId ?? null) : null,
+    spaceName: p.spaceId ? (postSpaces.get(p.spaceId)?.name ?? null) : null,
     gifUrls: p.gifUrls,
     videoUrls: p.videoUrls,
+    // The learner's own poll, without anyone's votes.
+    poll: p.poll
+      ? {
+          question: p.poll.question,
+          options: p.poll.options.map((option) => option.label),
+          multipleChoice: p.poll.multipleChoice,
+          endsAt: p.poll.endsAt,
+          closedAt: p.poll.closedAt,
+        }
+      : null,
     createdAt: iso(p.createdAt),
     editedAt: iso(p.editedAt),
     deletedAt: iso(p.deletedAt),
@@ -871,6 +918,35 @@ async function communitySections(c: Collector) {
     reportedAt: iso(r.createdAt),
   }));
 
+  // The options the learner picked in polls, by their words, never anyone else's picks.
+  const pollVotes = await db
+    .select({
+      postId: schema.communityPosts.publicId,
+      poll: schema.communityPosts.poll,
+      optionId: schema.communityPollVotes.optionId,
+      votedAt: schema.communityPollVotes.createdAt,
+    })
+    .from(schema.communityPollVotes)
+    .innerJoin(
+      schema.communityPosts,
+      eq(schema.communityPosts.id, schema.communityPollVotes.postId),
+    )
+    .where(
+      and(
+        eq(schema.communityPollVotes.schoolId, schoolId),
+        eq(schema.communityPollVotes.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const communityPollVotes: Row[] = capped(c, "communityPollVotes", pollVotes).map(
+    (v) => ({
+      postId: v.postId,
+      option:
+        v.poll?.options.find((option) => option.id === v.optionId)?.label ?? null,
+      votedAt: iso(v.votedAt),
+    }),
+  );
+
   const subscriptions = await db
     .select({ postId: schema.communityPosts.publicId })
     .from(schema.communityPostSubscribers)
@@ -890,6 +966,115 @@ async function communitySections(c: Collector) {
     "communityPostSubscriptions",
     subscriptions,
   ).map((s) => ({ postId: s.postId }));
+
+  // Posts the learner saved to read later.
+  const savedRows = await db
+    .select({ postId: schema.communityPosts.publicId, savedAt: schema.communitySavedPosts.savedAt })
+    .from(schema.communitySavedPosts)
+    .innerJoin(
+      schema.communityPosts,
+      eq(schema.communityPosts.id, schema.communitySavedPosts.postId),
+    )
+    .where(
+      and(
+        eq(schema.communitySavedPosts.schoolId, schoolId),
+        eq(schema.communitySavedPosts.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const savedPosts: Row[] = capped(c, "savedPosts", savedRows).map((s) => ({
+    postId: s.postId,
+    savedAt: iso(s.savedAt),
+  }));
+
+  // The learner's points ledger (#993): every award and every take-back.
+  const pointRows = await db
+    .select({
+      action: schema.communityPointEvents.action,
+      points: schema.communityPointEvents.points,
+      day: schema.communityPointEvents.day,
+      revokesId: schema.communityPointEvents.revokesId,
+      createdAt: schema.communityPointEvents.createdAt,
+    })
+    .from(schema.communityPointEvents)
+    .where(
+      and(
+        eq(schema.communityPointEvents.schoolId, schoolId),
+        eq(schema.communityPointEvents.schoolAccountId, account.id),
+      ),
+    )
+    // An award comes before its take-back even when both share a timestamp.
+    .orderBy(
+      schema.communityPointEvents.createdAt,
+      sql`${schema.communityPointEvents.revokesId} is not null`,
+      schema.communityPointEvents.id,
+    )
+    .limit(LIMIT);
+  const communityPoints: Row[] = capped(c, "communityPoints", pointRows).map((p) => ({
+    action: p.action,
+    points: p.points,
+    day: p.day,
+    takenBack: p.revokesId !== null,
+    at: iso(p.createdAt),
+  }));
+
+  // The challenges the learner joined, and when they completed them.
+  const challengeRows = await db
+    .select({
+      challengeId: schema.communityChallenges.publicId,
+      title: schema.communityChallenges.title,
+      joinedAt: schema.communityChallengeParticipants.joinedAt,
+      completedAt: schema.communityChallengeParticipants.completedAt,
+    })
+    .from(schema.communityChallengeParticipants)
+    .innerJoin(
+      schema.communityChallenges,
+      eq(schema.communityChallenges.id, schema.communityChallengeParticipants.challengeId),
+    )
+    .where(
+      and(
+        eq(schema.communityChallengeParticipants.schoolId, schoolId),
+        eq(schema.communityChallengeParticipants.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const communityChallenges: Row[] = capped(c, "communityChallenges", challengeRows).map(
+    (r) => ({
+      challengeId: r.challengeId,
+      title: r.title,
+      joinedAt: iso(r.joinedAt),
+      completedAt: r.completedAt ? iso(r.completedAt) : null,
+    }),
+  );
+
+  // Posts and comments the learner was @mentioned in (and told about).
+  const mentions = await db
+    .select({
+      postId: schema.communityPosts.publicId,
+      commentId: schema.communityComments.publicId,
+      mentionedAt: schema.communityMentions.createdAt,
+    })
+    .from(schema.communityMentions)
+    .innerJoin(
+      schema.communityPosts,
+      eq(schema.communityPosts.id, schema.communityMentions.postId),
+    )
+    .leftJoin(
+      schema.communityComments,
+      eq(schema.communityComments.id, schema.communityMentions.commentId),
+    )
+    .where(
+      and(
+        eq(schema.communityMentions.schoolId, schoolId),
+        eq(schema.communityMentions.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const communityMentions: Row[] = capped(c, "communityMentions", mentions).map((m) => ({
+    postId: m.postId,
+    commentId: m.commentId,
+    mentionedAt: iso(m.mentionedAt),
+  }));
 
   const follows = await db
     .select({
@@ -912,13 +1097,257 @@ async function communitySections(c: Collector) {
     followedAt: iso(f.row.createdAt),
   }));
 
+  // Spaces the learner chose to stop following, which auto-follow leaves alone.
+  const unfollows = await db
+    .select({
+      spaceId: schema.spaces.publicId,
+      space: schema.spaces.name,
+      row: schema.spaceUnfollows,
+    })
+    .from(schema.spaceUnfollows)
+    .innerJoin(schema.spaces, eq(schema.spaces.id, schema.spaceUnfollows.spaceId))
+    .where(
+      and(
+        eq(schema.spaceUnfollows.schoolId, schoolId),
+        eq(schema.spaceUnfollows.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const spaceUnfollows: Row[] = capped(c, "spaceUnfollows", unfollows).map((u) => ({
+    spaceId: u.spaceId,
+    spaceName: u.space,
+    unfollowedAt: iso(u.row.createdAt),
+  }));
+
+  // When the learner last opened their home feed (no space) or a space's feed.
+  const visits = await db
+    .select({
+      spaceId: schema.spaces.publicId,
+      space: schema.spaces.name,
+      row: schema.spaceFeedVisits,
+    })
+    .from(schema.spaceFeedVisits)
+    .leftJoin(schema.spaces, eq(schema.spaces.id, schema.spaceFeedVisits.spaceId))
+    .where(
+      and(
+        eq(schema.spaceFeedVisits.schoolId, schoolId),
+        eq(schema.spaceFeedVisits.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const feedVisits: Row[] = capped(c, "feedVisits", visits).map((v) => ({
+    spaceId: v.spaceId,
+    spaceName: v.space,
+    lastSeenAt: iso(v.row.seenAt),
+  }));
+
+  const profiles = await db
+    .select({
+      communityId: schema.communities.publicId,
+      community: schema.communities.name,
+      profileFields: schema.communities.profileFields,
+      row: schema.communityMemberProfiles,
+    })
+    .from(schema.communityMemberProfiles)
+    .innerJoin(
+      schema.communities,
+      eq(schema.communities.id, schema.communityMemberProfiles.communityId),
+    )
+    .where(
+      and(
+        eq(schema.communityMemberProfiles.schoolId, schoolId),
+        eq(schema.communityMemberProfiles.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  // One row per answer, so the CSV stays flat; a profile with no answers
+  // still gets a row for its directory choice.
+  const communityProfiles: Row[] = capped(c, "communityProfiles", profiles).flatMap<Row>(
+    (p) => {
+      const base = {
+        communityId: p.communityId,
+        communityName: p.community,
+        showInDirectory: p.row.showInDirectory,
+        updatedAt: iso(p.row.updatedAt),
+      };
+      const labels = new Map(
+        (Array.isArray(p.profileFields) ? p.profileFields : []).map((field) => [
+          field.id,
+          field.label,
+        ]),
+      );
+      const answers = Object.entries(p.row.customFields ?? {});
+      if (answers.length === 0) return [{ ...base, field: null, answer: null }];
+      return answers.map(([id, answer]) => ({
+        ...base,
+        field: labels.get(id) ?? id,
+        answer,
+      }));
+    },
+  );
+  const rsvps = await db
+    .select({
+      eventId: schema.events.publicId,
+      event: schema.events.title,
+      startsAt: schema.events.startsAt,
+      row: schema.eventRsvps,
+    })
+    .from(schema.eventRsvps)
+    .innerJoin(schema.events, eq(schema.events.id, schema.eventRsvps.eventId))
+    .where(
+      and(
+        eq(schema.eventRsvps.schoolId, schoolId),
+        eq(schema.eventRsvps.schoolAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const eventRsvps: Row[] = capped(c, "eventRsvps", rsvps).map((r) => ({
+    eventId: r.eventId,
+    eventTitle: r.event,
+    eventStartsAt: iso(r.startsAt),
+    response: r.row.response,
+    goingSince: iso(r.row.goingSince),
+    reminder24hSentAt: iso(r.row.reminder24hSentAt),
+    reminder1hSentAt: iso(r.row.reminder1hSentAt),
+    answeredAt: iso(r.row.createdAt),
+    updatedAt: iso(r.row.updatedAt),
+  }));
+  // What the community's moderators did about the learner. Who acted is left
+  // out: it is about the moderator, not the learner.
+  const moderation = await db
+    .select({
+      communityId: schema.communities.publicId,
+      row: schema.communityModerationActions,
+    })
+    .from(schema.communityModerationActions)
+    .innerJoin(
+      schema.communities,
+      eq(schema.communities.id, schema.communityModerationActions.communityId),
+    )
+    .where(
+      and(
+        eq(schema.communityModerationActions.schoolId, schoolId),
+        eq(schema.communityModerationActions.schoolAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.communityModerationActions.createdAt))
+    .limit(LIMIT);
+  const communityModeration: Row[] = capped(c, "communityModeration", moderation).map(
+    (m) => ({
+      communityId: m.communityId,
+      action: m.row.action,
+      reason: m.row.reason,
+      expiresAt: iso(m.row.expiresAt),
+      removedPosts: m.row.removedPosts,
+      removedComments: m.row.removedComments,
+      at: iso(m.row.createdAt),
+    }),
+  );
+
+  // Direct messages: the learner's conversations, the messages they wrote
+  // (not the other person's words), and whom they blocked.
+  const conversationRows = await db
+    .select()
+    .from(schema.communityConversations)
+    .where(
+      and(
+        eq(schema.communityConversations.schoolId, schoolId),
+        or(
+          eq(schema.communityConversations.firstAccountId, account.id),
+          eq(schema.communityConversations.secondAccountId, account.id),
+        ),
+      ),
+    )
+    .orderBy(asc(schema.communityConversations.createdAt))
+    .limit(LIMIT);
+  const counterpartIds = await publicIdsOfAccounts(
+    db,
+    conversationRows.map((row) =>
+      row.firstAccountId === account.id ? row.secondAccountId : row.firstAccountId,
+    ),
+  );
+  const directMessageConversations: Row[] = capped(
+    c,
+    "directMessageConversations",
+    conversationRows,
+  ).map((row) => {
+    const mine = row.firstAccountId === account.id;
+    const other = mine ? row.secondAccountId : row.firstAccountId;
+    return {
+      conversationId: row.publicId,
+      withMemberId: counterpartIds.get(other) ?? null,
+      startedAt: iso(row.createdAt),
+      lastMessageAt: iso(row.lastMessageAt),
+      lastReadAt: iso(mine ? row.firstReadAt : row.secondReadAt),
+    };
+  });
+  const sentMessages = await db
+    .select({
+      conversationId: schema.communityConversations.publicId,
+      row: schema.communityDirectMessages,
+    })
+    .from(schema.communityDirectMessages)
+    .innerJoin(
+      schema.communityConversations,
+      eq(schema.communityConversations.id, schema.communityDirectMessages.conversationId),
+    )
+    .where(
+      and(
+        eq(schema.communityDirectMessages.schoolId, schoolId),
+        eq(schema.communityDirectMessages.senderAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.communityDirectMessages.createdAt))
+    .limit(LIMIT);
+  const directMessages: Row[] = capped(c, "directMessages", sentMessages).map((m) => ({
+    conversationId: m.conversationId,
+    messageId: m.row.publicId,
+    content: m.row.content,
+    sentAt: iso(m.row.createdAt),
+    removedByModeratorAt: iso(m.row.deletedAt),
+  }));
+  const blockRows = await db
+    .select({
+      memberId: schema.schoolAccounts.publicId,
+      blockedAt: schema.communityMemberBlocks.createdAt,
+    })
+    .from(schema.communityMemberBlocks)
+    .innerJoin(
+      schema.schoolAccounts,
+      eq(schema.schoolAccounts.id, schema.communityMemberBlocks.blockedAccountId),
+    )
+    .where(
+      and(
+        eq(schema.communityMemberBlocks.schoolId, schoolId),
+        eq(schema.communityMemberBlocks.blockerAccountId, account.id),
+      ),
+    )
+    .limit(LIMIT);
+  const memberBlocks: Row[] = capped(c, "memberBlocks", blockRows).map((b) => ({
+    memberId: b.memberId,
+    blockedAt: iso(b.blockedAt),
+  }));
+
   return {
     communityPosts,
     communityComments,
     communityReactions,
+    communityPollVotes,
     communityReports,
     communityPostSubscriptions,
+    savedPosts,
+    communityPoints,
+    communityChallenges,
+    communityMentions,
     spaceFollows,
+    spaceUnfollows,
+    feedVisits,
+    communityProfiles,
+    eventRsvps,
+    communityModeration,
+    directMessageConversations,
+    directMessages,
+    memberBlocks,
   };
 }
 
@@ -1002,7 +1431,52 @@ async function uploadsAndSettings(c: Collector) {
     email: p.emailEnabled,
     updatedAt: iso(p.updatedAt),
   }));
-  return { uploads, notifications, notificationPreferences };
+
+  const settingsRows = await db
+    .select()
+    .from(schema.learnerNotificationSettings)
+    .where(
+      and(
+        eq(schema.learnerNotificationSettings.schoolId, schoolId),
+        eq(schema.learnerNotificationSettings.schoolAccountId, account.id),
+      ),
+    )
+    .limit(1);
+  const notificationSettings: Row[] = settingsRows.map((s) => ({
+    emailDelivery: s.emailDelivery,
+    lastDigestAt: iso(s.lastDigestAt),
+    updatedAt: iso(s.updatedAt),
+  }));
+
+  const digestRows = await db
+    .select()
+    .from(schema.learnerNotificationDigestItems)
+    .where(
+      and(
+        eq(schema.learnerNotificationDigestItems.schoolId, schoolId),
+        eq(schema.learnerNotificationDigestItems.schoolAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.learnerNotificationDigestItems.createdAt))
+    .limit(LIMIT);
+  // Like notifications, only the type, link and times: the text names other people.
+  const notificationDigest: Row[] = capped(c, "notificationDigest", digestRows).map(
+    (d) => ({
+      notificationId: d.notificationId,
+      type: d.type,
+      link: d.href,
+      createdAt: iso(d.createdAt),
+      digestedAt: iso(d.digestedAt),
+      included: d.included,
+    }),
+  );
+  return {
+    uploads,
+    notifications,
+    notificationPreferences,
+    notificationSettings,
+    notificationDigest,
+  };
 }
 
 async function accountSections(c: Collector) {
@@ -1399,6 +1873,9 @@ export async function collectLearnerData(
     name: account.displayName,
     email: account.email,
     bio: account.bio,
+    headline: account.headline,
+    location: account.location,
+    profileLinks: account.profileLinks ?? [],
     avatar: account.avatar ?? null,
     status: account.status,
     registered: Boolean(account.learnerRegisteredAt),
@@ -1434,11 +1911,26 @@ export async function collectLearnerData(
     communityPosts: community.communityPosts,
     communityComments: community.communityComments,
     communityReactions: community.communityReactions,
+    communityPollVotes: community.communityPollVotes,
     communityReports: community.communityReports,
     communityPostSubscriptions: community.communityPostSubscriptions,
+    savedPosts: community.savedPosts,
+    communityPoints: community.communityPoints,
+    communityChallenges: community.communityChallenges,
+    communityMentions: community.communityMentions,
     spaceFollows: community.spaceFollows,
+    spaceUnfollows: community.spaceUnfollows,
+    feedVisits: community.feedVisits,
+    communityProfiles: community.communityProfiles,
+    eventRsvps: community.eventRsvps,
+    communityModeration: community.communityModeration,
+    directMessageConversations: community.directMessageConversations,
+    directMessages: community.directMessages,
+    memberBlocks: community.memberBlocks,
     notifications: settings.notifications,
     notificationPreferences: settings.notificationPreferences,
+    notificationSettings: settings.notificationSettings,
+    notificationDigest: settings.notificationDigest,
     uploads: settings.uploads,
     loginMethods: accountData.loginMethods,
     signInSessions: accountData.signInSessions,
@@ -1465,30 +1957,7 @@ export async function collectLearnerData(
   };
 }
 
-/** One CSV cell: quoted when needed, and neutralised when a spreadsheet would run it as a formula. */
-export function csvCell(value: unknown): string {
-  if (value === null || value === undefined) return "";
-  let text =
-    typeof value === "string"
-      ? value
-      : typeof value === "object"
-        ? JSON.stringify(value)
-        : String(value);
-  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-/** Rows as CSV (RFC 4180, CRLF), with a header from the union of their keys. */
-export function toCsv(rows: ReadonlyArray<Row>): string {
-  if (rows.length === 0) return "";
-  const columns: string[] = [];
-  for (const row of rows) {
-    for (const key of Object.keys(row)) if (!columns.includes(key)) columns.push(key);
-  }
-  const lines = [columns.map(csvCell).join(",")];
-  for (const row of rows) lines.push(columns.map((key) => csvCell(row[key])).join(","));
-  return `${lines.join("\r\n")}\r\n`;
-}
+export { csvCell, toCsv };
 
 const README = `This archive holds the personal data a school keeps about one learner.
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import type { Clock } from "@codelitdev/platform";
 import { eq } from "drizzle-orm";
 import {
@@ -15,6 +15,12 @@ import { createPgliteRuntime, type Runtime } from "./runtime.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
+
+/** Runtimes the tests open, closed after each test. */
+const openRuntimes: Runtime[] = [];
+afterEach(async () => {
+  await Promise.all(openRuntimes.splice(0).map((runtime) => runtime.close()));
+});
 
 type PlanRow = typeof schema.storefrontPlans.$inferSelect;
 
@@ -43,6 +49,7 @@ function plan(overrides: Partial<PlanRow>): PlanRow {
     trialRequiresPaymentMethod: true,
     status: "active",
     isDefault: true,
+    recommended: false,
     createdBy: "user",
     createdAt: new Date(0),
     updatedAt: new Date(0),
@@ -201,6 +208,7 @@ async function setup(paymentProvider?: PaymentProvider): Promise<Env> {
     clock,
     paymentProvider: paymentProvider ?? provider,
   });
+  openRuntimes.push(runtime);
   const world = await seedWorld(runtime, clock);
   return {
     runtime,

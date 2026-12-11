@@ -56,6 +56,7 @@ These tools need `confirm: true`.
 - Publishing or unpublishing website content, and discarding drafts: `publish_school_website_page`, `publish_school_website_blog`, `unpublish_school_website_blog`, `discard_school_website_page` and `discard_school_website_blog`.
 - Publishing or discarding a lesson's page draft: `publish_lesson_content` and `discard_lesson_draft`.
 - Emailing contacts, `start_mail_sequence`.
+- Posting in a space, `create_space_post`, which notifies the space's followers.
 - Renaming a contact tag, `rename_contact_tag`.
 - Exporting everything held about one contact, `export_contact_data`.
 - Changing custom code or payment settings, `update_school_code_injection` and `update_school_payment_settings`.
@@ -77,7 +78,7 @@ This is a summary, not a full list. The assistant sees every tool with its descr
 | Learner access | `grant_learner_membership` |
 | Contacts and segments | `list_contacts`, `get_contact`, `create_contact`, `update_contact`, `update_contact_marketing`, `list_contact_consent`, `list_contact_segments`, `create_contact_segment`, `list_contact_tags` |
 | Email | `list_mail_sequences`, `create_mail_sequence`, `create_mail_sequence_email`, `list_mail_templates`, `start_mail_sequence` |
-| Communities | `list_communities`, `create_community`, `list_community_members`, `list_community_posts`, `create_community_plan`, `list_spaces`, `create_space` |
+| Communities | `list_communities`, `create_community`, `list_community_members`, `list_community_posts`, `create_community_plan`, `list_spaces`, `create_space`, `create_space_post` |
 | School website | `list_school_website_pages`, `update_school_website_page`, `publish_school_website_page`, `list_school_website_blogs`, `update_school_website_branding` |
 | Media | `list_media`, `get_media`, `update_media`, `list_media_references`, `search_unsplash`, `delete_media` |
 | Certificates | `list_certificate_templates`, `create_certificate_template`, `upsert_product_certificate_template` |

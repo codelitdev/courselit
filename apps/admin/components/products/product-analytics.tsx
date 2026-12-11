@@ -3,6 +3,7 @@
 import { DollarSign, Download, GraduationCap, PackagePlus, Percent, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { MetricCard } from "@/components/analytics/metric-card";
 import { Resources } from "@/components/resources";
 import { CourseLitInlineLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
@@ -38,49 +39,6 @@ type Analytics = {
   } | null;
 };
 
-
-function MetricCard({
-  title,
-  icon: Icon,
-  value,
-  comparison,
-  loading,
-  href,
-}: {
-  title: string;
-  icon: typeof DollarSign;
-  value: string;
-  /** Hidden when null: lifetime has no earlier period to compare with. */
-  comparison: string | null;
-  loading: boolean;
-  href?: string;
-}) {
-  const card = (
-    <div className="h-full rounded-xl border bg-card p-5">
-      <div className="flex items-start justify-between gap-4">
-        <h2 className="text-sm font-medium">{title}</h2>
-        <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-      </div>
-      {loading ? (
-        <CourseLitInlineLoading label={`Loading ${title}…`} className="mt-4 justify-start" />
-      ) : (
-        <>
-          <p className="mt-3 text-2xl font-semibold">{value}</p>
-          {comparison === null ? null : (
-            <p className="mt-1 text-xs text-muted-foreground">{comparison}</p>
-          )}
-        </>
-      )}
-    </div>
-  );
-  return href ? (
-    <Link href={href} className="block h-full rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      {card}
-    </Link>
-  ) : (
-    card
-  );
-}
 
 function SalesChart({
   points,

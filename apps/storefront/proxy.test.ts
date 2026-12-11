@@ -83,6 +83,31 @@ describe("storefront proxy", () => {
     expect(calls).toEqual(["acme.courselit.app"]);
   });
 
+  it("sends a one-click unsubscribe POST to the API, and shows the page on GET", async () => {
+    mockResolveHost(() => resolved("sch_123"));
+    const post = await proxy(
+      new NextRequest("http://acme.courselit.app/unsubscribe/u1.abc.all.sig", {
+        method: "POST",
+        headers: {
+          host: "acme.courselit.app",
+          "content-type": "application/x-www-form-urlencoded",
+        },
+        body: "List-Unsubscribe=One-Click",
+      }),
+    );
+    expect(new URL(post.headers.get("x-middleware-rewrite")!).pathname).toBe(
+      "/api/v1/public/sch_123/notification-emails/unsubscribe/u1.abc.all.sig",
+    );
+    const get = await proxy(
+      new NextRequest("http://acme.courselit.app/unsubscribe/u1.abc.all.sig", {
+        headers: { host: "acme.courselit.app" },
+      }),
+    );
+    expect(new URL(get.headers.get("x-middleware-rewrite")!).pathname).toBe(
+      "/schools/sch_123/unsubscribe/u1.abc.all.sig",
+    );
+  });
+
   it("caches host resolution", async () => {
     const calls = mockResolveHost(() => resolved("sch_cached"));
     for (let i = 0; i < 3; i += 1) {

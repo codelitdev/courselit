@@ -196,7 +196,7 @@ describe("admin and learner surfaces", () => {
     expect(codeInjectionSettings).toContain('"/api/v1/school/code-injection"');
     expect(settings).toContain('"branding",');
     expect(settings).toContain(
-      '"payment", "team", "notifications", "login-providers", "api-keys", "ai-assistants", "storage", "audit-log"] as const',
+      '"payment", "time-zone", "team", "notifications", "login-providers", "api-keys", "ai-assistants", "storage", "audit-log"] as const',
     );
     expect(settings).toContain('value="notifications"');
     expect(settings).toContain('"audit-log"] as const');
@@ -446,7 +446,8 @@ describe("admin and learner surfaces", () => {
     expect(learnerSpacePost).not.toContain("communityId");
     expect(learnerCommunityComponent).toContain("/api/v1/learner/communities");
     expect(learnerCommunityComponent).toContain("/api/v1/learner/community-posts/");
-    expect(learnerCommunityComponent).toContain("<LearnerPostComposerDialog");
+    // New posts are written from the feed, into a space; this view shows one post.
+    expect(learnerCommunityComponent).not.toContain("<LearnerPostComposerDialog");
     expect(learnerCopy).toContain("Posting…");
     expect(learnerCopy).toContain("Post");
     expect(learnerCopy).toContain("Add a comment");
@@ -466,17 +467,14 @@ describe("admin and learner surfaces", () => {
     expect(learnerCommunityComponent).toContain("commentsCount");
     expect(learnerCopy).toContain("Load more posts");
     expect(learnerCopy).toContain("Load more comments");
-    expect(learnerCopy).toContain("Discussion categories");
-    expect(learnerCommunityComponent).toContain("activeCategory");
+    expect(learnerCopy).not.toContain("Discussion categories");
+    expect(learnerCommunityComponent).not.toContain("category");
     expect(learnerCommunityComponent).toContain("requestedPostId");
     expect(learnerCommunityComponent).toContain("displayedPosts");
-    expect(learnerCommunityComponent).toContain("community?.postsCount");
-    expect(learnerCommunityComponent).toContain("postId?: string");
+    expect(learnerCommunityComponent).toContain("postId: string");
     expect(learnerCommunityComponent).toContain("LearnerSpacePost");
     expect(learnerCommunityComponent).toContain("/api/v1/learner/spaces/");
-    expect(learnerCommunityComponent).toContain("community.banner");
     expect(learnerCommunityComponent).toContain("communityDescriptionHasContent");
-    expect(learnerCopy).toContain("Welcome banner");
     expect(learnerCommunityComponent).toContain("TextRenderer");
     expect(learnerCommunityComponent).toContain("LearnerRichTextEditor");
     expect(learnerCopy).toContain("Share something with the community…");
@@ -545,6 +543,39 @@ describe("admin and learner surfaces", () => {
     const navUser = read("admin/components/layout/nav-user.tsx");
     expect(navUser).toContain('href="/account"');
     expect(navUser).toContain("Account");
+  });
+
+  it("manages events with the fields and routes the API accepts", async () => {
+    const { createEventBodySchema } = await import("@courselit/api-contract");
+    const sidebar = read("admin/components/layout/app-sidebar.tsx");
+    const helpers = read("admin/lib/events.ts");
+    const editor = read("admin/components/events/event-editor.tsx");
+    const list = read("admin/components/events/event-list.tsx");
+    expect(sidebar).toContain('href: "/events"');
+    expect(sidebar).toContain('anyPermissions: ["products:read", "communities:read"]');
+    // Every field the event form sends is one the API takes.
+    for (const field of [
+      "title",
+      "description",
+      "startsAt",
+      "endsAt",
+      "timeZone",
+      "joinUrl",
+      "recordingUrl",
+      "audience",
+      "productId",
+      "communityPlanIds",
+    ]) {
+      expect(Object.keys(createEventBodySchema.shape)).toContain(field);
+      expect(helpers).toContain(`${field}:`);
+    }
+    expect(helpers).toContain("zonedWallTimeToUtc");
+    expect(list).toContain("/api/v1/events?");
+    expect(editor).toContain('"/api/v1/events"');
+    expect(editor).toContain("/rsvps?");
+    expect(editor).toContain("`${base}/${action}`");
+    expect(editor).toContain('method: "DELETE"');
+    expect(editor).toContain("nobody is emailed");
   });
 
   it("keeps the storefront app on learner and public API routes", () => {

@@ -24,6 +24,24 @@
     "too_large": "This file is too large.",
     "upload_not_allowed": "This file can't be uploaded.",
     "order_bump_already_owned": "You already own the add-on. We took it off your order.",
-    "order_bump_unavailable": "The add-on is no longer offered. We took it off your order."
+    "order_bump_unavailable": "The add-on is no longer offered. We took it off your order.",
+    "report_exists": "You've already reported this. It's waiting for review.",
+    "content_too_long": "This is too long. Shorten it and try again.",
+    "body_too_large": "This is too long. Shorten it and try again.",
+    "member_banned": "You can't join this community: you've been banned or suspended from it.",
+    "community_member_muted": "You're muted in this community, so you can't post, comment or react.",
+    "community_post_comments_locked": "Comments are turned off for this post.",
+    "cannot_moderate_owner": "The school's owner can't be moderated.",
+    "cannot_moderate_team_member": "Members of the school's team can't be moderated here.",
+    "cannot_moderate_moderator": "Other moderators can't be moderated here.",
+    "cannot_moderate_self": "You can't moderate yourself.",
+    "member_not_banned": "This member isn't banned or suspended.",
+    "member_not_muted": "This member isn't muted.",
+    "plan_change_unavailable": "Your current plan can't be switched online because it's billed through a payment provider the school no longer uses. Contact the school to change your plan.",
+    "poll_closed": "Voting has ended for this poll.",
+    "poll_has_votes": "Members have already voted, so the options can't change. You can still end voting.",
+    "poll_ends_in_past": "Pick an end time in the future.",
+    "single_choice_poll": "Pick only one option in this poll.",
+    "invalid_poll_option": "This option is no longer in the poll. Refresh the page and try again."
   }
 }

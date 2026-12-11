@@ -10,14 +10,16 @@ Every school has exactly one community. It is created together with your school,
 
 Open it from **Community** in the left-hand navigation. You need the `communities:read` permission to see the item. Most tasks need `communities:write`, and handling reports needs `communities:moderate`.
 
-The community screen has four tabs:
+The community screen has six tabs:
 
 | Tab | What you do there |
 | --- | --- |
-| Details | Set the name, picture, description, welcome banner, who gets in and the plans. |
+| Details | Set the name, picture, description, welcome banner, how new members are welcomed, who gets in, the plans, the member directory and direct messages. |
 | Members | Approve requests, invite people, change roles and remove members. |
 | Spaces | Organise discussions into spaces and decide who can see and post in each. |
+| Posts | Write drafts and schedule posts, once or every week. Needs `communities:moderate`. |
 | Reports | Review content that members reported. |
+| Analytics | See active members, posts, joins and leaves, churn, revenue and MRR. Needs `analytics:read`. |
 
 <Cards>
 
@@ -45,9 +47,27 @@ Approve, invite, change roles and remove people.
 
 </Card>
 
+<Card title="Member directory and profiles" href="/docs/communities/member-directory" icon="UserRound">
+
+Let members find each other, and add fields to their profiles.
+
+</Card>
+
+<Card title="Direct messages" href="/docs/communities/direct-messages" icon="MessageCircle">
+
+Let members talk one to one, privately, and choose whom they can message.
+
+</Card>
+
 <Card title="Spaces" href="/docs/communities/spaces" icon="LayoutGrid">
 
 Create discussion areas and control who can access them.
+
+</Card>
+
+<Card title="Drafts and scheduled posts" href="/docs/communities/scheduled-posts" icon="CalendarClock">
+
+Write posts ahead of time and publish them at a set time, or every week.
 
 </Card>
 
@@ -57,9 +77,15 @@ Include courses and downloads with a community plan.
 
 </Card>
 
-<Card title="Moderate reported content" href="/docs/communities/moderation" icon="Flag">
+<Card title="Moderate your community" href="/docs/communities/moderation" icon="Flag">
 
-Keep or remove posts, comments and replies that were reported.
+Keep or remove reported posts and comments, and ban, suspend or mute members.
+
+</Card>
+
+<Card title="Community analytics" href="/docs/communities/analytics" icon="BarChart3">
+
+Active members, posts per week, top spaces, churn, revenue and MRR.
 
 </Card>
 

@@ -6,11 +6,13 @@ import { defineProfile, validateContent } from "@frontlit/text-editor/blocks";
  * no code blocks, dividers, tables or library blocks. Images, videos and files
  * go in as post attachments instead. The editor and the renderer share it.
  */
+export const COMMUNITY_TEXT_BASE = {
+  exclude: ["codeBlock", "horizontalRule", "table"],
+  headings: { levels: [2, 3] },
+} satisfies NonNullable<Parameters<typeof defineProfile>[0]>["base"];
+
 export const communityTextProfile = defineProfile({
-  base: {
-    exclude: ["codeBlock", "horizontalRule", "table"],
-    headings: { levels: [2, 3] },
-  },
+  base: COMMUNITY_TEXT_BASE,
   blocks: [],
 });
 

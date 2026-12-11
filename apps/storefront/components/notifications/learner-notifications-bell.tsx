@@ -5,7 +5,7 @@ import type { notificationSchema } from "@courselit/api-contract";
 import { Bell, Check, ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import type { z } from "zod";
 import { CourseLitLoading } from "@/components/course-lit-loader";
@@ -18,6 +18,11 @@ import {
   LearnerHeader4,
   LearnerText2,
 } from "@/components/themed-page-builder";
+import {
+  backoffDelay,
+  createSingleFlight,
+  shouldRefreshOnFocus,
+} from "@/lib/notification-sync";
 import { requestJson } from "@/lib/request-json";
 
 type Notification = z.infer<typeof notificationSchema>;
@@ -46,6 +51,7 @@ export function LearnerNotificationsBell() {
   const [total, setTotal] = useState(0);
   const [pageNumber, setPageNumber] = useState(1);
   const [pageCursors, setPageCursors] = useState<(string | null)[]>([null]);
+  const lastLoadedAt = useRef(0);
 
   useEffect(() => {
     setMounted(true);
@@ -76,23 +82,45 @@ export function LearnerNotificationsBell() {
         errorText(caught, t("loadError")),
       );
     } finally {
+      lastLoadedAt.current = Date.now();
       setLoading(false);
     }
   }, [t]);
+  // Mount, focus and stream recovery can all ask at once; they share one
+  // request for the first page.
+  const refresh = useMemo(() => createSingleFlight(() => load()), [load]);
 
+  // No timer: the stream pushes new notifications. Focus or showing the tab
+  // catches up, at most every 15 seconds.
   useEffect(() => {
-    void load();
-    const refresh = () => void load();
-    const timer = window.setInterval(refresh, 30_000);
-    window.addEventListener("focus", refresh);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
+    void refresh();
+    const refreshIfStale = () => {
+      if (
+        shouldRefreshOnFocus({
+          visible: document.visibilityState === "visible",
+          lastLoadedAt: lastLoadedAt.current,
+          now: Date.now(),
+        })
+      ) {
+        void refresh();
+      }
     };
-  }, [load]);
+    window.addEventListener("focus", refreshIfStale);
+    document.addEventListener("visibilitychange", refreshIfStale);
+    return () => {
+      window.removeEventListener("focus", refreshIfStale);
+      document.removeEventListener("visibilitychange", refreshIfStale);
+    };
+  }, [refresh]);
 
+  // The stream pushes new notifications. When it fails, it is closed and
+  // reopened after a backoff with jitter, with one catch-up fetch before each
+  // attempt, so a broken stream polls slowly instead of every 30 seconds. A
+  // hidden tab drops the stream and every timer until it is shown again.
   useEffect(() => {
-    const stream = new EventSource("/api/v1/learner/notifications/stream");
+    let stream: EventSource | null = null;
+    let retryTimer: number | undefined;
+    let attempt = 0;
     const onNotification = (event: Event) => {
       try {
         const notification = JSON.parse(
@@ -103,15 +131,48 @@ export function LearnerNotificationsBell() {
           ...current.filter((item) => item.id !== notification.id),
         ]);
       } catch {
-        // Polling remains the recovery path if an event is malformed.
+        // The catch-up fetch remains the recovery path if an event is malformed.
       }
     };
-    stream.addEventListener("notification", onNotification);
-    return () => {
+    const disconnect = () => {
+      window.clearTimeout(retryTimer);
+      retryTimer = undefined;
+      if (!stream) return;
       stream.removeEventListener("notification", onNotification);
       stream.close();
+      stream = null;
     };
-  }, []);
+    const connect = () => {
+      if (stream || document.visibilityState !== "visible") return;
+      const next = new EventSource("/api/v1/learner/notifications/stream");
+      stream = next;
+      next.addEventListener("notification", onNotification);
+      next.onopen = () => {
+        attempt = 0;
+      };
+      next.onerror = () => {
+        // Take over from the browser's own fixed-interval retries.
+        disconnect();
+        attempt += 1;
+        retryTimer = window.setTimeout(() => {
+          retryTimer = undefined;
+          if (document.visibilityState !== "visible") return;
+          void refresh();
+          connect();
+        }, backoffDelay(attempt));
+      };
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") connect();
+      else disconnect();
+    };
+    connect();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      disconnect();
+    };
+  }, [refresh]);
 
   async function markRead(item: Notification) {
     if (item.readAt) return;

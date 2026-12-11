@@ -20,6 +20,14 @@ import {
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -590,99 +598,95 @@ export function CouponManager({
           description="Create a code for a launch, a holiday sale or a partner deal."
         />
       ) : coupons.length > 0 ? (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-muted-foreground">
-                <th className="py-2 pr-4 font-medium">Code</th>
-                <th className="py-2 pr-4 font-medium">Discount</th>
-                <th className="py-2 pr-4 font-medium">Applies to</th>
-                <th className="py-2 pr-4 font-medium">Uses</th>
-                <th className="py-2 pr-4 font-medium">Revenue</th>
-                <th className="py-2 font-medium">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {coupons.map((coupon) => (
-                <tr key={coupon.id} className="border-t align-top">
-                  <td className="py-3 pr-4">
-                    <div className="flex flex-col items-start gap-1">
-                      <code className="font-mono text-sm font-semibold">
-                        {coupon.code}
-                      </code>
-                      <Badge variant={STATE_VARIANT[coupon.state]}>
-                        {COUPON_STATE_LABELS[coupon.state]}
-                      </Badge>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Code</TableHead>
+              <TableHead>Discount</TableHead>
+              <TableHead>Applies to</TableHead>
+              <TableHead>Uses</TableHead>
+              <TableHead>Revenue</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {coupons.map((coupon) => (
+              <TableRow key={coupon.id}>
+                <TableCell>
+                  <div className="flex flex-col items-start gap-1">
+                    <code className="font-mono text-sm font-semibold">
+                      {coupon.code}
+                    </code>
+                    <Badge variant={STATE_VARIANT[coupon.state]}>
+                      {COUPON_STATE_LABELS[coupon.state]}
+                    </Badge>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  {describeDiscount(coupon, format, currency)}
+                  {coupon.endsAt ? (
+                    <div className="text-xs text-muted-foreground">
+                      Ends {new Date(coupon.endsAt).toLocaleString()}
                     </div>
-                  </td>
-                  <td className="py-3 pr-4">
-                    {describeDiscount(coupon, format, currency)}
-                    {coupon.endsAt ? (
-                      <div className="text-xs text-muted-foreground">
-                        Ends {new Date(coupon.endsAt).toLocaleString()}
-                      </div>
+                  ) : null}
+                </TableCell>
+                <TableCell className="max-w-56">{titleFor(coupon)}</TableCell>
+                <TableCell className="whitespace-nowrap">
+                  {coupon.redemptions}
+                  {coupon.maxRedemptions !== null ? ` / ${coupon.maxRedemptions}` : ""}
+                </TableCell>
+                <TableCell className="whitespace-nowrap">
+                  {format(coupon.revenueMinor, currency)}
+                  {coupon.discountGivenMinor > 0 ? (
+                    <div className="text-xs text-muted-foreground">
+                      {format(coupon.discountGivenMinor, currency)} discounted
+                    </div>
+                  ) : null}
+                </TableCell>
+                <TableCell>
+                  <div className="flex justify-end gap-1">
+                    {storefrontOrigin ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Copy checkout link for ${coupon.code}`}
+                        title="Copy link that applies this code"
+                        onClick={() => void copyLink(coupon)}
+                      >
+                        <Copy className="size-4" />
+                      </Button>
                     ) : null}
-                  </td>
-                  <td className="max-w-56 py-3 pr-4">{titleFor(coupon)}</td>
-                  <td className="py-3 pr-4 whitespace-nowrap">
-                    {coupon.redemptions}
-                    {coupon.maxRedemptions !== null
-                      ? ` / ${coupon.maxRedemptions}`
-                      : ""}
-                  </td>
-                  <td className="py-3 pr-4 whitespace-nowrap">
-                    {format(coupon.revenueMinor, currency)}
-                    {coupon.discountGivenMinor > 0 ? (
-                      <div className="text-xs text-muted-foreground">
-                        {format(coupon.discountGivenMinor, currency)} discounted
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className="py-3">
-                    <div className="flex justify-end gap-1">
-                      {storefrontOrigin ? (
+                    {canManage ? (
+                      <>
                         <Button
                           variant="ghost"
                           size="sm"
-                          aria-label={`Copy checkout link for ${coupon.code}`}
-                          title="Copy link that applies this code"
-                          onClick={() => void copyLink(coupon)}
+                          aria-label={`Edit ${coupon.code}`}
+                          onClick={() => {
+                            setEditing(coupon);
+                            setDialogOpen(true);
+                          }}
                         >
-                          <Copy className="size-4" />
+                          <Pencil className="size-4" />
                         </Button>
-                      ) : null}
-                      {canManage ? (
-                        <>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Edit ${coupon.code}`}
-                            onClick={() => {
-                              setEditing(coupon);
-                              setDialogOpen(true);
-                            }}
-                          >
-                            <Pencil className="size-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Delete ${coupon.code}`}
-                            onClick={() => setDeleting(coupon)}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        </>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Delete ${coupon.code}`}
+                          onClick={() => setDeleting(coupon)}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </>
+                    ) : null}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       ) : null}
 
       <CouponDialog

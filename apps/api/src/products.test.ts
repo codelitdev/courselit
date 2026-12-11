@@ -166,6 +166,7 @@ describe.serial("product listing", () => {
       body: { kind: "course", title: "Not a magnet", leadMagnet: true },
     });
     expect(course.status).toBe(400);
+    await runtime.close();
   });
 
   it("creates lessons as drafts unless a status is given", async () => {

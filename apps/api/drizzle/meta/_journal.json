@@ -40,8 +40,169 @@
     {
       "idx": 5,
       "version": "7",
-      "when": 1796882873051,
-      "tag": "0005_trial_periods",
+      "when": 1796816977283,
+      "tag": "0005_community_plan_recommended",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796819237592,
+      "tag": "0006_drop_community_categories",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796871621634,
+      "tag": "0007_learner_notification_digest",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796875882398,
+      "tag": "0008_community_member_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796875910869,
+      "tag": "0009_scheduled_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796877305752,
+      "tag": "0010_community_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796879344797,
+      "tag": "0011_community_mentions",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796879361585,
+      "tag": "0012_community_moderation",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796880029001,
+      "tag": "0013_community_post_comments_locked",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796881761257,
+      "tag": "0014_space_show_when_locked",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796881774594,
+      "tag": "0015_community_feed_sorting",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796881793078,
+      "tag": "0016_community_post_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796881974883,
+      "tag": "0017_community_welcome",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796883522740,
+      "tag": "0018_school_time_zone",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796885177066,
+      "tag": "0019_community_plan_change",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796885183146,
+      "tag": "0020_community_analytics",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796885192308,
+      "tag": "0021_community_polls",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796885242558,
+      "tag": "0022_community_saved_posts",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796896838080,
+      "tag": "0023_community_direct_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796898789829,
+      "tag": "0024_community_gamification",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796929821159,
+      "tag": "0025_account_and_retention_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796955537498,
+      "tag": "0026_trial_periods",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796956451952,
+      "tag": "0027_notification_digest_item_detail",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796959116197,
+      "tag": "0028_space_unfollows",
       "breakpoints": true
     }
   ]

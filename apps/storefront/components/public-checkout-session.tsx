@@ -5,6 +5,11 @@ import {
   marketingConsentLabel,
 } from "@/lib/checkout-marketing-consent";
 import { asksJoiningReason, checkoutAwaitsApproval } from "@/lib/community-membership";
+import {
+  communityCheckoutAccess,
+  upgradeCheckoutPlans,
+  upgradeEndsRecurringBilling,
+} from "@/lib/locked-spaces";
 import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { formatPlanPrice, formatPrice, isFreePlan } from "@/lib/price";
 import { publicApiPath, useLegalPages, useSchoolId } from "@/components/school-context";
@@ -63,6 +68,7 @@ import {
   visibleOrderBump,
 } from "@/lib/checkout-order-bump";
 import { openRazorpayCheckout, type RazorpayCheckoutData } from "@/lib/razorpay";
+import { requestErrorFrom } from "@/lib/request-json";
 import { learnerHeaders } from "@/lib/school";
 import { useSchoolBrand, useSchoolThemeStyle } from "@/lib/school-theme-context";
 
@@ -352,6 +358,8 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   const [marketingConsent, setMarketingConsent] = useState(false);
   const marketingConsentText = marketingConsentLabel(t, useSchoolBrand().title);
   const [membershipStatus, setMembershipStatus] = useState<MembershipStatus>(null);
+  /** The plan an active member is upgrading from, to open a locked space. */
+  const [upgradeFromPlanId, setUpgradeFromPlanId] = useState<string | null>(null);
   const tCoupon = useTranslations("checkout.coupon");
   const [couponBusy, setCouponBusy] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
@@ -465,7 +473,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
           const resource = (await productResponse.json()) as Product & {
             name?: string;
             enrolled?: boolean;
-            membership?: { status?: string } | null;
+            membership?: { status?: string; paymentPlanId?: string | null } | null;
           };
           setProduct({
             title: resource.title ?? resource.name ?? "",
@@ -477,12 +485,13 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
           if (session.resourceType === "product") {
             setMembershipStatus(resource.enrolled ? "active" : null);
           } else {
-            const status = resource.membership?.status;
-            setMembershipStatus(
-              status === "active" || status === "rejected" || status === "pending"
-                ? status
-                : null,
-            );
+            const access = communityCheckoutAccess({
+              membership: resource.membership,
+              planId: session.planId,
+              planIsFree: session.planType === "free",
+            });
+            setMembershipStatus(access.status);
+            setUpgradeFromPlanId(access.upgradeFromPlanId);
           }
         }
         if (plansResponse.ok) {
@@ -774,6 +783,9 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         if (body?.details?.reason === "provider_unavailable") {
           throw new Error(t("errors.providerUnavailable"));
         }
+        if (body?.details?.reason === "plan_change_unavailable") {
+          throw requestErrorFrom(response.status, body);
+        }
         throw new Error(t("errors.startFailed"));
       }
       const checkout = (await response.json()) as StartedCheckout;
@@ -816,13 +828,15 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     }
   }
 
+  // An upgrading member picks among the paid plans other than their own.
+  const visiblePlans = upgradeCheckoutPlans(plans, upgradeFromPlanId);
   const view = checkoutRenderState({
     sessionSettled: !loading,
     hasSession: Boolean(session),
     signedIn: learner ? true : learnerChecked ? false : undefined,
     loginMethodsLoaded,
     plansLoaded,
-    planCount: plans.length,
+    planCount: visiblePlans.length,
   });
   if (view.page === "loading") return <CourseLitLoading label={t("loading")} />;
   if (view.page === "unavailable" || !session) {
@@ -840,10 +854,13 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
       session.amountMinor === 0 &&
       session.laterAmountMinor === null);
   const recurring = session.planType === "subscription" || session.planType === "emi";
-  const needsJoiningReason = asksJoiningReason({
-    resourceType: session.resourceType,
-    autoAcceptMembers: product?.autoAcceptMembers,
-  });
+  // A member upgrading their plan was let in already.
+  const needsJoiningReason =
+    !upgradeFromPlanId &&
+    asksJoiningReason({
+      resourceType: session.resourceType,
+      autoAcceptMembers: product?.autoAcceptMembers,
+    });
   const orderBump = visibleOrderBump(session, { sessionMatchesPlan });
   const itemLines = sessionMatchesPlan ? summaryItemLines(session) : [];
 
@@ -962,17 +979,26 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
 
         <section className="flex flex-col gap-4">
           <Header4 theme={theme}>{t("selectPlan")}</Header4>
+          {upgradeFromPlanId ? (
+            <Text2 theme={theme} className="text-muted-foreground">
+              {t(
+                upgradeEndsRecurringBilling(plans, upgradeFromPlanId)
+                  ? "upgradeNoticeRecurring"
+                  : "upgradeNotice",
+              )}
+            </Text2>
+          ) : null}
           {view.plans === "list" ? (
             <LearnerRadioGroup
               value={selectedPlanId ?? undefined}
               onValueChange={(planId) => {
-                const plan = plans.find((candidate) => candidate.id === planId);
+                const plan = visiblePlans.find((candidate) => candidate.id === planId);
                 if (plan) void selectPlan(plan);
               }}
               disabled={!learner || busy}
               className="flex flex-col gap-3"
             >
-              {plans.map((plan) => {
+              {visiblePlans.map((plan) => {
                 const selected = selectedPlan?.id === plan.id;
                 return (
                   <LearnerOptionLabel

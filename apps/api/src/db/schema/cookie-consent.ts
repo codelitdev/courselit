@@ -80,9 +80,11 @@ export const cookieConsentLog = pgTable(
       table.schoolId,
       table.consentId,
     ),
+    // Account first, so deleting an account (and its cascades) can use it;
+    // the school stays in it for index-only reads.
     accountLookup: index("cookie_consent_log_school_account_idx").on(
-      table.schoolId,
       table.schoolAccountId,
+      table.schoolId,
     ),
     createdAt: index("cookie_consent_log_created_at_idx").on(table.createdAt),
     actionCheck: check(

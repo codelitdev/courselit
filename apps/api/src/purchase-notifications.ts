@@ -21,7 +21,7 @@ import {
 import * as schema from "./db/schema/index.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import { createAdminNotification } from "./notifications.js";
-import { parsePermissions } from "./permissions.js";
+import { type CourseLitPermission, parsePermissions } from "./permissions.js";
 import {
   type NotificationEmailContent,
   queueSchoolEmail,
@@ -434,8 +434,19 @@ export async function staffAlertRecipients(
   schoolId: string,
   resourceType: "product" | "community",
 ): Promise<string[]> {
-  const permission =
-    resourceType === "product" ? "products:write" : "communities:write";
+  return staffWithPermission(
+    tx,
+    schoolId,
+    resourceType === "product" ? "products:write" : "communities:write",
+  );
+}
+
+/** The school's owners and the team members holding `permission`. */
+export async function staffWithPermission(
+  tx: AppDb,
+  schoolId: string,
+  permission: CourseLitPermission,
+): Promise<string[]> {
   const members = await tx
     .select({
       schoolAccountId: schema.memberships.schoolAccountId,
@@ -794,6 +805,57 @@ export async function notifyCheckoutRefused(
         title: `${provider} refused a checkout`,
         body: `A learner couldn't pay for ${input.title} because ${provider} refused to start the checkout. Check your ${provider} keys in the payment settings.`,
         href: "/settings/payment",
+      },
+      clock,
+    );
+  }
+}
+
+/**
+ * Staff notification type for a member's previous community subscription
+ * that the payment provider wouldn't cancel after they moved to another plan.
+ */
+export const PLAN_CHANGE_CANCEL_FAILED_NOTIFICATION_TYPE = "plan_change_cancel_failed";
+
+/**
+ * Tells the owner and everyone who manages payments that a member moved to
+ * another community plan but their previous subscription or installment plan
+ * couldn't be cancelled at the payment provider, so they cancel it by hand
+ * and the member isn't charged twice.
+ */
+export async function notifyPlanChangeCancelFailed(
+  db: AppDb,
+  input: {
+    schoolId: string;
+    provider: string;
+    communityName: string;
+    planName: string;
+    member: string;
+    providerSubscriptionId: string;
+  },
+  clock: Clock,
+) {
+  const members = await db
+    .select({
+      schoolAccountId: schema.memberships.schoolAccountId,
+      isOwner: schema.memberships.isOwner,
+      permissions: schema.memberships.permissions,
+    })
+    .from(schema.memberships)
+    .where(eq(schema.memberships.schoolId, input.schoolId));
+  const provider = PROVIDER_LABELS[input.provider] ?? input.provider;
+  for (const member of members) {
+    if (!member.isOwner && !parsePermissions(member.permissions).has("commerce:manage")) {
+      continue;
+    }
+    await createAdminNotification(
+      db,
+      { schoolId: input.schoolId, schoolAccountId: member.schoolAccountId },
+      {
+        type: PLAN_CHANGE_CANCEL_FAILED_NOTIFICATION_TYPE,
+        title: `Cancel a previous subscription in ${provider}`,
+        body: `${input.member} moved to the ${input.planName} plan in ${input.communityName}, but ${provider} didn't cancel their previous subscription (${input.providerSubscriptionId}). Cancel it in your ${provider} dashboard so they aren't charged twice.`,
+        href: "/community/memberships",
       },
       clock,
     );

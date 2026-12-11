@@ -10,8 +10,14 @@ export type CourseLitPlan = {
   billingInterval?: "month" | "year" | null;
   installmentCount?: number | null;
   isDefault?: boolean;
+  /** Community plans only: the creator badged the plan "Recommended". */
+  recommended?: boolean;
   /** Community plans only: every published product comes with the plan. */
   includesAllProducts?: boolean;
+  /** Community plans only: the published products the plan includes. */
+  includedProductSummaries?: Array<{ id: string; title: string }>;
+  /** Community plans only: the community spaces the plan opens. */
+  unlockedSpaces?: Array<{ id: string; name: string }>;
 };
 
 export type CourseLitProductPreview = {

@@ -41,6 +41,7 @@ export const learnerMemberships = pgTable(
         | "pending"
         | "rejected"
         | "paused"
+        | "banned"
       >()
       .notNull()
       .default("pending"),
@@ -52,6 +53,28 @@ export const learnerMemberships = pgTable(
     sessionId: text("session_id"),
     isIncludedInPlan: boolean("is_included_in_plan").notNull().default(false),
     parentMembershipId: uuid("parent_membership_id"),
+    /**
+     * Community moderation. A `banned` membership is a ban until
+     * `bannedUntil`, or for good when it is null (a suspension sets it).
+     * `statusBeforeBan` is the status the membership goes back to when the
+     * ban is lifted; payment events that arrive meanwhile update it instead
+     * of `status`, so a renewal never lets a banned member back in.
+     */
+    bannedUntil: timestamp("banned_until", { withTimezone: true }),
+    statusBeforeBan: text("status_before_ban").$type<
+      "active" | "payment_failed" | "expired" | "pending" | "rejected" | "paused"
+    >(),
+    /** A muted member reads but can't post, comment or react, until `mutedUntil` (null: until unmuted). */
+    mutedAt: timestamp("muted_at", { withTimezone: true }),
+    mutedUntil: timestamp("muted_until", { withTimezone: true }),
+    /**
+     * Community welcome flow: when the community's welcome email went out
+     * (once per membership), when the member closed the in-app welcome
+     * message, and when they dismissed the getting-started checklist.
+     */
+    welcomeEmailSentAt: timestamp("welcome_email_sent_at", { withTimezone: true }),
+    welcomeSeenAt: timestamp("welcome_seen_at", { withTimezone: true }),
+    onboardingDismissedAt: timestamp("onboarding_dismissed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -68,9 +91,18 @@ export const learnerMemberships = pgTable(
         table.parentMembershipId,
       )
       .where(sql`${table.isIncludedInPlan} = true`),
+    // Account first, so deleting an account (and its cascades) can use it;
+    // the school stays in it for index-only reads.
     schoolAccountLookup: index("learner_memberships_school_account_lookup_idx").on(
-      table.schoolId,
       table.schoolAccountId,
+      table.schoolId,
+      table.status,
+    ),
+    /** Members of one product or community, by status (community analytics). */
+    entityLookup: index("learner_memberships_entity_lookup_idx").on(
+      table.schoolId,
+      table.entityType,
+      table.entityId,
       table.status,
     ),
     parentLookup: index("learner_memberships_parent_lookup_idx").on(
@@ -83,7 +115,7 @@ export const learnerMemberships = pgTable(
     ),
     statusCheck: check(
       "learner_memberships_status_check",
-      sql`${table.status} IN ('active', 'payment_failed', 'expired', 'pending', 'rejected', 'paused')`,
+      sql`${table.status} IN ('active', 'payment_failed', 'expired', 'pending', 'rejected', 'paused', 'banned')`,
     ),
     roleCheck: check(
       "learner_memberships_role_check",

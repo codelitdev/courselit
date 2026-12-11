@@ -5,9 +5,11 @@ import { requestErrorFrom } from "@/lib/request-json";
 import { formatPlanPrice } from "@/lib/price";
 import { publicApiPath, useSchoolId } from "@/components/school-context";
 import type {
-  communityPaymentPlanSchema,
   communitySchema,
+  publicCommunityPaymentPlanSchema,
 } from "@courselit/api-contract";
+import { formatMoney } from "@courselit/api-contract/money";
+import { PlanUnlockList, yearlySavings } from "@courselit/page-blocks/plans";
 import {
   Button,
   Caption,
@@ -19,7 +21,7 @@ import { type TextEditorContent, TextRenderer } from "@frontlit/text-editor";
 import { Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useTranslations } from "use-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { useTextEditorLabels } from "@/components/frontlit-labels";
 import { usePriceText } from "@/components/use-price-text";
 import type { z } from "zod";
@@ -29,7 +31,7 @@ import { learnerHeaders } from "@/lib/school";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 
 type PublicCommunity = z.infer<typeof communitySchema>;
-type CommunityPlan = z.infer<typeof communityPaymentPlanSchema>;
+type CommunityPlan = z.infer<typeof publicCommunityPaymentPlanSchema>;
 
 function richText(value: string): TextEditorContent | null {
   try {
@@ -52,6 +54,8 @@ export function PublicCommunityDetail({ communityId }: { communityId: string }) 
   const theme = useSchoolThemeStyle();
   const schoolId = useSchoolId();
   const t = useTranslations("catalog");
+  const blocksText = useTranslations("blocks");
+  const locale = useLocale();
   const errorText = useLearnerErrorMessage();
   const priceText = usePriceText();
   const textEditorLabels = useTextEditorLabels();
@@ -103,6 +107,7 @@ export function PublicCommunityDetail({ communityId }: { communityId: string }) 
     plans.find((plan) => plan.id === selectedPlanId) ??
     plans.find((plan) => plan.isDefault) ??
     plans[0];
+  const selectedSaving = selectedPlan ? yearlySavings(plans).get(selectedPlan.id) : undefined;
   const currentCommunity = community;
 
   async function startCheckout() {
@@ -200,11 +205,23 @@ export function PublicCommunityDetail({ communityId }: { communityId: string }) 
                 {checkoutError}
               </Text2>
             ) : null}
+            {selectedPlan && selectedSaving ? (
+              <Caption theme={theme}>
+                {blocksText("yearlySaving", {
+                  amount: formatMoney(selectedSaving.amountMinor, selectedPlan.currency, {
+                    compact: true,
+                    locale,
+                  }),
+                  percent: selectedSaving.percent,
+                })}
+              </Caption>
+            ) : null}
             {selectedPlan?.description ? (
               <Text2 theme={theme} className="max-w-md text-muted-foreground">
                 {selectedPlan.description}
               </Text2>
             ) : null}
+            {selectedPlan ? <PlanUnlockList plan={selectedPlan} theme={theme} /> : null}
           </div>
         </div>
       </section>

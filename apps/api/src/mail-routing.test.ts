@@ -5,11 +5,24 @@ import * as schema from "./db/schema/index.js";
 import { assertTriggeredMailAllowed, TRIGGERED_MAIL_LIMITS } from "./mail-abuse-limits.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
+import { processNextSystemEmailJob } from "./integration-provisioning.js";
 import {
+  type NotificationEmailPriority,
+  notificationCapLimit,
+} from "./notification-email-policy.js";
+import { queueSchoolEmails } from "./school-email-batch.js";
+import {
+  emailExpiry,
+  notificationCapRemaining,
   PLATFORM_MAIL_DAILY_CAPS,
   platformMailTier,
   queueSchoolEmail,
 } from "./school-emails.js";
+import {
+  heldMailNoticeBody,
+  heldMailToday,
+  MAIL_LIMIT_NOTIFICATION_TYPE,
+} from "./platform-mail-held.js";
 import { createSchool } from "./schools.js";
 import { seedWorld } from "./seed.js";
 import { platformTeamApiKey } from "./system-mail.js";
@@ -24,7 +37,8 @@ afterEach(() => {
 
 async function setup() {
   delete process.env.BILLING_MODE;
-  const clock = freezeRuntimeClock(NOW);
+  let at = NOW;
+  const clock = { now: () => at, set: (date: Date) => void (at = date) };
   const runtime = await createPgliteRuntime({ clock });
   const world = await seedWorld(runtime, clock);
   return { runtime, world, clock };
@@ -95,19 +109,140 @@ describe("queueSchoolEmail", () => {
   it("skips notifications over the school's daily cap; they stay in-app (S22)", async () => {
     const { runtime, world, clock } = await setup();
     const cap = PLATFORM_MAIL_DAILY_CAPS.notifications.trial;
+    // Digests may use the whole cap (see the next test for the shares).
     for (let n = 0; n < cap; n += 1) {
       expect(
-        await queueSchoolEmail(runtime.db, world.schoolB.id, email(n), clock, "notifications"),
+        await queueSchoolEmail(
+          runtime.db,
+          world.schoolB.id,
+          email(n),
+          clock,
+          "notifications",
+          "digest",
+        ),
       ).toBe("queued");
     }
     expect(
-      await queueSchoolEmail(runtime.db, world.schoolB.id, email(cap), clock, "notifications"),
+      await queueSchoolEmail(
+        runtime.db,
+        world.schoolB.id,
+        email(cap),
+        clock,
+        "notifications",
+        "digest",
+      ),
     ).toBe("skipped");
-    expect(await jobs(runtime, world.schoolB.id)).toHaveLength(cap);
+    const learnerJobs = (await jobs(runtime, world.schoolB.id)).filter(
+      (job) => (job.payload as { stream: string }).stream !== "staff",
+    );
+    expect(learnerJobs).toHaveLength(cap);
     // Sign-in codes are never held back by the notification budget.
     expect(
       await queueSchoolEmail(runtime.db, world.schoolB.id, email(cap + 1), clock, "sign_in"),
     ).toBe("queued");
+    await runtime.close();
+  });
+
+  it("shares the notification cap: broadcast stops first, then direct, digests last", async () => {
+    const { runtime, world, clock } = await setup();
+    const cap = PLATFORM_MAIL_DAILY_CAPS.notifications.trial;
+    const send = (n: number, priority: NotificationEmailPriority) =>
+      queueSchoolEmail(runtime.db, world.schoolB.id, email(n), clock, "notifications", priority);
+    const broadcastLimit = notificationCapLimit(cap, "broadcast");
+    const directLimit = notificationCapLimit(cap, "direct");
+    expect([broadcastLimit, directLimit, notificationCapLimit(cap, "digest")]).toEqual([
+      300, 450, 500,
+    ]);
+    let n = 0;
+    while (n < broadcastLimit) expect(await send(n++, "broadcast")).toBe("queued");
+    // Broadcast mail (new posts, likes) stops at its share…
+    expect(await send(n++, "broadcast")).toBe("skipped");
+    expect(await send(n++, "broadcast")).toBe("skipped");
+    // …while mail about the recipient and digests still go.
+    expect(await notificationCapRemaining(runtime.db, world.schoolB.id, "broadcast", clock.now())).toBe(0);
+    expect(await notificationCapRemaining(runtime.db, world.schoolB.id, "direct", clock.now())).toBe(150);
+    let sent = broadcastLimit;
+    while (sent < directLimit) {
+      expect(await send(n++, "direct")).toBe("queued");
+      sent += 1;
+    }
+    expect(await send(n++, "direct")).toBe("skipped");
+    // Digests have the last share to themselves.
+    while (sent < cap) {
+      expect(await send(n++, "digest")).toBe("queued");
+      sent += 1;
+    }
+    expect(await send(n++, "digest")).toBe("skipped");
+    expect(await send(n++, "broadcast")).toBe("skipped");
+    // Held below the cap is "throttled"; at the cap, "skipped".
+    expect(await heldMailToday(runtime.db, world.schoolB.id, clock.now())).toEqual({
+      skipped: 2,
+      throttled: 3,
+      deferred: 0,
+      expired: 0,
+    });
+    const [notice] = await runtime.db
+      .select()
+      .from(schema.notifications)
+      .where(
+        and(
+          eq(schema.notifications.schoolId, world.schoolB.id),
+          eq(schema.notifications.type, MAIL_LIMIT_NOTIFICATION_TYPE),
+        ),
+      );
+    expect(notice!.body).toContain("3 emails about new posts and likes weren't sent");
+    expect(notice!.body).toContain("2 emails about community activity weren't sent");
+    expect(notice!.body).toStartWith("Your school reached today's email limit");
+    await runtime.close();
+  });
+
+  it("keeps the held-mail notice's count right as more mail is held, in one batch or many", async () => {
+    const { runtime, world, clock } = await setup();
+    const cap = PLATFORM_MAIL_DAILY_CAPS.notifications.trial;
+    await runtime.db.insert(schema.rateLimitEvents).values(
+      Array.from({ length: cap }, () => ({
+        id: uuidv7(clock),
+        schoolId: world.schoolB.id,
+        userId: "system",
+        scope: "platform_mail",
+        action: "notifications",
+        subjectId: world.schoolB.id,
+        fingerprint: null,
+        createdAt: clock.now(),
+      })),
+    );
+    await queueSchoolEmail(runtime.db, world.schoolB.id, email(0), clock, "notifications");
+    await queueSchoolEmails(
+      runtime.db,
+      world.schoolB.id,
+      Array.from({ length: 40 }, (_, i) => email(i + 1)),
+      clock,
+      "notifications",
+    );
+    const notices = await runtime.db
+      .select()
+      .from(schema.notifications)
+      .where(
+        and(
+          eq(schema.notifications.schoolId, world.schoolB.id),
+          eq(schema.notifications.type, MAIL_LIMIT_NOTIFICATION_TYPE),
+        ),
+      );
+    expect(notices.length).toBeGreaterThan(0);
+    for (const notice of notices) {
+      expect(notice.body).toContain("41 emails about community activity weren't sent");
+    }
+    // The owners' email goes out once, when the first email is held, so it
+    // gives no count that would soon be wrong.
+    const staff = (await jobs(runtime, world.schoolB.id)).filter(
+      (job) => (job.payload as { stream: string }).stream === "staff",
+    );
+    expect(staff).toHaveLength(notices.length);
+    for (const job of staff) {
+      const payload = job.payload as { text: string; html: string };
+      expect(payload.text).not.toMatch(/\d+ emails?/);
+      expect(payload.text).toContain("up-to-date count");
+    }
     await runtime.close();
   });
 
@@ -138,6 +273,184 @@ describe("queueSchoolEmail", () => {
         await queueSchoolEmail(runtime.db, world.schoolA.id, email(n), clock, "notifications"),
       ).toBe("queued");
     }
+    await runtime.close();
+  });
+});
+
+describe("mail the daily cap holds back", () => {
+  const capTransactional = async (
+    runtime: Awaited<ReturnType<typeof setup>>["runtime"],
+    schoolId: string,
+    clock: { now(): Date },
+  ) => {
+    const cap = PLATFORM_MAIL_DAILY_CAPS.transactional.trial;
+    await runtime.db.insert(schema.rateLimitEvents).values(
+      Array.from({ length: cap }, () => ({
+        id: uuidv7(clock),
+        schoolId,
+        userId: "system",
+        scope: "platform_mail",
+        action: "transactional",
+        subjectId: schoolId,
+        fingerprint: null,
+        createdAt: clock.now(),
+      })),
+    );
+  };
+  const reminder = (startsAt: Date) => ({
+    ...email(1),
+    subject: "Starts in 1 hour",
+    idempotencyKey: `event-reminder:evt_1:1h:acc_1:${startsAt.getTime()}`,
+  });
+
+  it("reads an email's expiry from its own field, else an event reminder's key", () => {
+    const at = new Date("2026-03-01T12:00:00.000Z");
+    expect(emailExpiry({ expiresAt: at.toISOString() })).toEqual(at);
+    expect(emailExpiry({ idempotencyKey: `event-reminder:evt:24h:acc:${at.getTime()}` })).toEqual(at);
+    expect(emailExpiry({ idempotencyKey: "event-cancelled:evt:acc" })).toBeNull();
+    expect(emailExpiry({ idempotencyKey: "test:1" })).toBeNull();
+  });
+
+  it("drops a reminder the cap would only deliver after its event started", async () => {
+    const { runtime, world, clock } = await setup();
+    await capTransactional(runtime, world.schoolB.id, clock);
+    // 11:00 today: deferring to tomorrow would be too late.
+    const today = new Date("2026-03-01T11:00:00.000Z");
+    expect(await queueSchoolEmail(runtime.db, world.schoolB.id, reminder(today), clock)).toBe(
+      "skipped",
+    );
+    // A cancellation with an explicit expiry is dropped the same way.
+    expect(
+      await queueSchoolEmail(
+        runtime.db,
+        world.schoolB.id,
+        { ...email(2), idempotencyKey: "event-cancelled:evt_1:acc_1", expiresAt: today },
+        clock,
+      ),
+    ).toBe("skipped");
+    // An event later than tomorrow's reset still gets its reminder, a day late.
+    const later = new Date("2026-03-03T11:00:00.000Z");
+    expect(await queueSchoolEmail(runtime.db, world.schoolB.id, reminder(later), clock)).toBe(
+      "deferred",
+    );
+    const queued = (await jobs(runtime, world.schoolB.id)).filter(
+      (job) => (job.payload as { stream: string }).stream === "transactional",
+    );
+    expect(queued).toHaveLength(1);
+    expect(queued[0]!.payload).toMatchObject({ expiresAt: later.toISOString() });
+    expect(await heldMailToday(runtime.db, world.schoolB.id, clock.now())).toEqual({
+      skipped: 0,
+      throttled: 0,
+      deferred: 1,
+      expired: 2,
+    });
+    await runtime.close();
+  });
+
+  it("never queues mail that is already too late, cap or not", async () => {
+    const { runtime, world, clock } = await setup();
+    const past = new Date(NOW.getTime() - 60_000);
+    expect(await queueSchoolEmail(runtime.db, world.schoolA.id, reminder(past), clock)).toBe(
+      "skipped",
+    );
+    expect(await jobs(runtime, world.schoolA.id)).toEqual([]);
+    await runtime.close();
+  });
+
+  it("drops a queued email whose expiry passed before the worker got to it", async () => {
+    const { runtime, world, clock } = await setup();
+    const startsAt = new Date(NOW.getTime() + 60 * 60_000);
+    await queueSchoolEmail(runtime.db, world.schoolA.id, reminder(startsAt), clock);
+    clock.set(new Date(startsAt.getTime() + 1));
+    const sent: string[] = [];
+    expect(
+      await processNextSystemEmailJob(runtime.db, clock, runtime.logger, async (message) => {
+        sent.push(message.to);
+        return "console";
+      }),
+    ).toBe(true);
+    expect(sent).toEqual([]);
+    const [job] = await jobs(runtime, world.schoolA.id);
+    expect(job).toMatchObject({ status: "done", lastError: "expired" });
+    await runtime.close();
+  });
+
+  it("never holds back sign-in codes, even with every cap used up", async () => {
+    const { runtime, world, clock } = await setup();
+    await capTransactional(runtime, world.schoolB.id, clock);
+    for (let n = 0; n < PLATFORM_MAIL_DAILY_CAPS.notifications.trial; n += 1) {
+      await queueSchoolEmail(runtime.db, world.schoolB.id, email(n), clock, "notifications");
+    }
+    for (let n = 0; n < 3; n += 1) {
+      expect(
+        await queueSchoolEmail(runtime.db, world.schoolB.id, email(n), clock, "sign_in"),
+      ).toBe("queued");
+    }
+    const signIn = (await jobs(runtime, world.schoolB.id)).filter(
+      (job) => (job.payload as { stream: string }).stream === "sign_in",
+    );
+    expect(signIn.map((job) => job.nextAttemptAt)).toEqual([NOW, NOW, NOW]);
+    await runtime.close();
+  });
+
+  it("tells the school's owner once a day, keeping the day's counts current", async () => {
+    const { runtime, world, clock } = await setup();
+    const cap = PLATFORM_MAIL_DAILY_CAPS.notifications.trial;
+    await runtime.db.insert(schema.rateLimitEvents).values(
+      Array.from({ length: cap }, () => ({
+        id: uuidv7(clock),
+        schoolId: world.schoolB.id,
+        userId: "system",
+        scope: "platform_mail",
+        action: "notifications",
+        subjectId: world.schoolB.id,
+        fingerprint: null,
+        createdAt: clock.now(),
+      })),
+    );
+    await capTransactional(runtime, world.schoolB.id, clock);
+    for (let n = 0; n < 3; n += 1) {
+      await queueSchoolEmail(runtime.db, world.schoolB.id, email(n), clock, "notifications");
+    }
+    await queueSchoolEmail(runtime.db, world.schoolB.id, email(9), clock);
+    const notices = await runtime.db
+      .select()
+      .from(schema.notifications)
+      .where(
+        and(
+          eq(schema.notifications.schoolId, world.schoolB.id),
+          eq(schema.notifications.type, MAIL_LIMIT_NOTIFICATION_TYPE),
+        ),
+      );
+    const owners = await runtime.db
+      .select()
+      .from(schema.memberships)
+      .where(
+        and(
+          eq(schema.memberships.schoolId, world.schoolB.id),
+          eq(schema.memberships.isOwner, true),
+        ),
+      );
+    expect(notices).toHaveLength(owners.length);
+    expect(notices[0]!.href).toBe("/account/billing");
+    expect(notices[0]!.body).toBe(
+      heldMailNoticeBody({ skipped: 3, throttled: 0, deferred: 1, expired: 0 }),
+    );
+    expect(notices[0]!.body).toContain("3 emails about community activity weren't sent");
+    expect(notices[0]!.body).toContain("1 email will go out tomorrow");
+    // One staff email per owner, the first time only.
+    const staff = (await jobs(runtime, world.schoolB.id)).filter(
+      (job) => (job.payload as { stream: string }).stream === "staff",
+    );
+    expect(staff).toHaveLength(owners.length);
+    // A new UTC day starts a new notice.
+    clock.set(new Date("2026-03-02T09:00:00.000Z"));
+    expect(await heldMailToday(runtime.db, world.schoolB.id, clock.now())).toEqual({
+      skipped: 0,
+      throttled: 0,
+      deferred: 0,
+      expired: 0,
+    });
     await runtime.close();
   });
 });

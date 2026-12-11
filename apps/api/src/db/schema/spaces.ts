@@ -9,6 +9,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -33,6 +34,11 @@ export const spaces = pgTable(
       .$type<"members" | "admin">()
       .notNull()
       .default("members"),
+    /**
+     * Whether members whose plan doesn't open the space still see it listed,
+     * locked, with a way to upgrade (issue #985).
+     */
+    showWhenLocked: boolean("show_when_locked").notNull().default(true),
     position: integer("position").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
@@ -122,10 +128,72 @@ export const spaceFollowers = pgTable(
       table.spaceId,
       table.schoolAccountId,
     ),
+    // Account first, so deleting an account (and its cascades) can use it;
+    // the school stays in it for index-only reads.
     accountLookup: index("space_followers_account_idx").on(
-      table.schoolId,
       table.schoolAccountId,
+      table.schoolId,
       table.spaceId,
     ),
+  }),
+);
+
+/**
+ * A member's explicit "stop following" of a space. Auto-follow (a space's
+ * `follow` setting, applied when someone joins the community or their plan
+ * opens the space) never follows a space back while this row exists; following
+ * the space again removes it.
+ */
+export const spaceUnfollows = pgTable(
+  "space_unfollows",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    spaceId: uuid("space_id")
+      .notNull()
+      .references(() => spaces.id, { onDelete: "cascade" }),
+    schoolAccountId: uuid("school_account_id")
+      .notNull()
+      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    uniqueUnfollow: uniqueIndex("space_unfollows_space_account_uidx").on(
+      table.spaceId,
+      table.schoolAccountId,
+    ),
+    // Account first, so deleting an account (and its cascades) can use it.
+    accountLookup: index("space_unfollows_account_idx").on(
+      table.schoolAccountId,
+      table.schoolId,
+      table.spaceId,
+    ),
+  }),
+);
+
+/**
+ * When a member last looked at a feed: the home feed (no space) or one space's.
+ * Posts and comments after it show as new to them.
+ */
+export const spaceFeedVisits = pgTable(
+  "space_feed_visits",
+  {
+    id: uuid("id").primaryKey(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    schoolAccountId: uuid("school_account_id")
+      .notNull()
+      .references(() => schoolAccounts.id, { onDelete: "cascade" }),
+    /** Null for the home feed. */
+    spaceId: uuid("space_id").references(() => spaces.id, { onDelete: "cascade" }),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    accountFeed: unique("space_feed_visits_account_space_uidx")
+      .on(table.schoolAccountId, table.spaceId)
+      .nullsNotDistinct(),
   }),
 );

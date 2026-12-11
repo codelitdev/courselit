@@ -1,6 +1,14 @@
 "use client";
 
-import { Check, Flag, RotateCcw, Trash2 } from "lucide-react";
+import { PlatformSegmentedFilter } from "@courselit/components-library";
+import {
+  Check,
+  Flag,
+  MessageSquare,
+  MessageSquareOff,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CourseLitLoading, CourseLitLoadingIcon } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
@@ -13,11 +21,13 @@ import {
   DialogTitle,
 } from "@/components/ui/codelit/dialog";
 import { Textarea } from "@/components/ui/codelit/textarea";
+import { commentsLockAction } from "@/lib/community-moderation";
 import { cn } from "@/lib/utils";
 import {
   CommunityGifPreview,
   CommunityVideoPreview,
   CommunityMediaPreview,
+  COMMUNITY_TABLE_PAGE_SIZE,
   communityPagePath,
   CommunityPostContent,
   type CommunityRequest,
@@ -25,7 +35,6 @@ import {
   initials,
   relativeDay,
   type Report,
-  SegmentedFilter,
   StatusBadge,
 } from "./community-shared";
 
@@ -35,6 +44,7 @@ const CONTENT_LABEL: Record<Report["contentType"], string> = {
   post: "Post",
   comment: "Comment",
   reply: "Reply",
+  message: "Direct message",
 };
 
 /** Reports for the community's spaces, or for one course's discussion. */
@@ -76,6 +86,7 @@ export function CommunityReports({
     (cursor?: string | null) =>
       request<{ items?: Report[]; nextCursor?: string | null }>(
         communityPagePath(reportsPath, cursor, {
+          limit: String(COMMUNITY_TABLE_PAGE_SIZE),
           status: filter === "all" ? undefined : filter,
         }),
       ),
@@ -147,6 +158,31 @@ export function CommunityReports({
     }
   }
 
+  /** Turns a reported post's comments off, or back on; the report stays as it is. */
+  async function toggleComments(report: Report) {
+    const action = commentsLockAction(report);
+    if (!action) return;
+    setBusyId(report.id);
+    try {
+      const post = await request<{ commentsLocked: boolean }>(
+        `/api/v1/community-posts/${encodeURIComponent(action.postId)}`,
+        { method: "PATCH", body: JSON.stringify({ commentsLocked: action.lock }) },
+      );
+      setReports((items) =>
+        items.map((item) =>
+          item.id === report.id && item.content
+            ? { ...item, content: { ...item.content, commentsLocked: post.commentsLocked } }
+            : item,
+        ),
+      );
+      setNotice(action.notice);
+    } catch (caught) {
+      setError(errorMessage(caught, "Unable to change comments on this post."));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function confirmKeep() {
     if (!toKeep || !keepReason.trim()) return;
     const label = CONTENT_LABEL[toKeep.contentType].toLowerCase();
@@ -165,7 +201,7 @@ export function CommunityReports({
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedFilter<ReportFilter>
+        <PlatformSegmentedFilter<ReportFilter>
           ariaLabel="Filter reports"
           value={filter}
           onChange={setFilter}
@@ -200,6 +236,7 @@ export function CommunityReports({
             const author = report.content?.author?.name ??
               (report.authorKind === "admin" ? "Admin" : "Learner");
             const busy = busyId === report.id;
+            const commentsAction = commentsLockAction(report);
             return (
               <article key={report.id} className="overflow-hidden rounded-xl border bg-card">
                 <div className="space-y-3 p-5">
@@ -255,6 +292,18 @@ export function CommunityReports({
                     )}
                   </div>
                   <div className="flex gap-1">
+                    {commentsAction ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void toggleComments(report)}
+                      >
+                        {commentsAction.lock ? <MessageSquareOff /> : <MessageSquare />}
+                        {commentsAction.label}
+                      </Button>
+                    ) : null}
                     {report.status === "pending" ? (
                       <>
                         <Button

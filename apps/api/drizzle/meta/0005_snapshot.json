@@ -1,5 +1,5 @@
 {
-  "id": "5843a5da-3b97-4caa-bdb3-f8a28d3f51e2",
+  "id": "d1eb8eb5-d795-4d9c-a0b2-17d4fc3f394f",
   "prevId": "754e488c-90fd-4fd7-90fd-9d90e01a429e",
   "version": "7",
   "dialect": "postgresql",
@@ -4869,18 +4869,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "trial_days": {
-          "name": "trial_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "trial_ends_at": {
-          "name": "trial_ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5365,24 +5353,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "trial_ends_at": {
-          "name": "trial_ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "trial_converted_at": {
-          "name": "trial_converted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "trial_reminder_sent_at": {
-          "name": "trial_reminder_sent_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5408,22 +5378,6 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "community_subscriptions_unconverted_trial_idx": {
-          "name": "community_subscriptions_unconverted_trial_idx",
-          "columns": [
-            {
-              "expression": "trial_ends_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"community_subscriptions\".\"trial_ends_at\" IS NOT NULL AND \"community_subscriptions\".\"trial_converted_at\" IS NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -6733,176 +6687,6 @@
         "learner_memberships_included_parent_check": {
           "name": "learner_memberships_included_parent_check",
           "value": "\"learner_memberships\".\"is_included_in_plan\" = false OR (\"learner_memberships\".\"entity_type\" = 'product' AND \"learner_memberships\".\"parent_membership_id\" IS NOT NULL AND \"learner_memberships\".\"payment_plan_id\" IS NOT NULL)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.learner_trial_usages": {
-      "name": "learner_trial_usages",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "school_id": {
-          "name": "school_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "school_account_id": {
-          "name": "school_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entity_type": {
-          "name": "entity_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "storefront_checkout_id": {
-          "name": "storefront_checkout_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "community_checkout_id": {
-          "name": "community_checkout_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "learner_trial_usages_live_uidx": {
-          "name": "learner_trial_usages_live_uidx",
-          "columns": [
-            {
-              "expression": "school_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "school_account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "entity_type",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"learner_trial_usages\".\"status\" <> 'released'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "learner_trial_usages_school_id_schools_id_fk": {
-          "name": "learner_trial_usages_school_id_schools_id_fk",
-          "tableFrom": "learner_trial_usages",
-          "tableTo": "schools",
-          "columnsFrom": [
-            "school_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "learner_trial_usages_school_account_id_school_accounts_id_fk": {
-          "name": "learner_trial_usages_school_account_id_school_accounts_id_fk",
-          "tableFrom": "learner_trial_usages",
-          "tableTo": "school_accounts",
-          "columnsFrom": [
-            "school_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "learner_trial_usages_storefront_checkout_id_storefront_checkout_attempts_id_fk": {
-          "name": "learner_trial_usages_storefront_checkout_id_storefront_checkout_attempts_id_fk",
-          "tableFrom": "learner_trial_usages",
-          "tableTo": "storefront_checkout_attempts",
-          "columnsFrom": [
-            "storefront_checkout_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "learner_trial_usages_community_checkout_id_community_checkout_attempts_id_fk": {
-          "name": "learner_trial_usages_community_checkout_id_community_checkout_attempts_id_fk",
-          "tableFrom": "learner_trial_usages",
-          "tableTo": "community_checkout_attempts",
-          "columnsFrom": [
-            "community_checkout_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "learner_trial_usages_entity_type_check": {
-          "name": "learner_trial_usages_entity_type_check",
-          "value": "\"learner_trial_usages\".\"entity_type\" IN ('product', 'community')"
-        },
-        "learner_trial_usages_status_check": {
-          "name": "learner_trial_usages_status_check",
-          "value": "\"learner_trial_usages\".\"status\" IN ('reserved', 'used', 'released')"
         }
       },
       "isRLSEnabled": false
@@ -11764,18 +11548,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "trial_days": {
-          "name": "trial_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "trial_ends_at": {
-          "name": "trial_ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -12597,19 +12369,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "trial_days": {
-          "name": "trial_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "trial_requires_payment_method": {
-          "name": "trial_requires_payment_method",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
         "status": {
           "name": "status",
           "type": "text",
@@ -12619,6 +12378,13 @@
         },
         "is_default": {
           "name": "is_default",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "recommended": {
+          "name": "recommended",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -12837,10 +12603,6 @@
           "name": "storefront_plans_status_check",
           "value": "\"storefront_plans\".\"status\" IN ('active', 'archived')"
         },
-        "storefront_plans_trial_days_check": {
-          "name": "storefront_plans_trial_days_check",
-          "value": "\"storefront_plans\".\"trial_days\" IS NULL OR (\"storefront_plans\".\"trial_days\" BETWEEN 1 AND 90 AND \"storefront_plans\".\"kind\" = 'subscription')"
-        },
         "storefront_plans_shape_check": {
           "name": "storefront_plans_shape_check",
           "value": "(\n        (\"storefront_plans\".\"kind\" = 'free' AND \"storefront_plans\".\"amount_minor\" = 0 AND \"storefront_plans\".\"billing_interval\" IS NULL AND \"storefront_plans\".\"installment_count\" IS NULL)\n        OR (\"storefront_plans\".\"kind\" = 'one_time' AND \"storefront_plans\".\"amount_minor\" > 0 AND \"storefront_plans\".\"billing_interval\" IS NULL AND \"storefront_plans\".\"installment_count\" IS NULL)\n        OR (\"storefront_plans\".\"kind\" = 'subscription' AND \"storefront_plans\".\"amount_minor\" > 0 AND \"storefront_plans\".\"billing_interval\" IN ('month', 'year') AND \"storefront_plans\".\"installment_count\" IS NULL)\n        OR (\"storefront_plans\".\"kind\" = 'installment' AND \"storefront_plans\".\"amount_minor\" > 0 AND \"storefront_plans\".\"billing_interval\" IN ('month', 'year') AND \"storefront_plans\".\"installment_count\" >= 2)\n      )"
@@ -12901,24 +12663,6 @@
           "notNull": true,
           "default": false
         },
-        "trial_ends_at": {
-          "name": "trial_ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "trial_converted_at": {
-          "name": "trial_converted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "trial_reminder_sent_at": {
-          "name": "trial_reminder_sent_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -12944,22 +12688,6 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "storefront_subscriptions_unconverted_trial_idx": {
-          "name": "storefront_subscriptions_unconverted_trial_idx",
-          "columns": [
-            {
-              "expression": "trial_ends_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"storefront_subscriptions\".\"trial_ends_at\" IS NOT NULL AND \"storefront_subscriptions\".\"trial_converted_at\" IS NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}

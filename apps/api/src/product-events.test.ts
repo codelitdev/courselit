@@ -330,6 +330,7 @@ describe("product events through the API", () => {
       groups: { school: schoolId },
       properties: { product_type: "course", product_id: productId },
     });
+    await runtime.close();
   });
 });
 
@@ -373,6 +374,7 @@ describe("learner activity and handled errors", () => {
         dedupe: false,
       },
     ]);
+    await runtime.close();
   });
 
   it("reports handled errors and never throws", () => {

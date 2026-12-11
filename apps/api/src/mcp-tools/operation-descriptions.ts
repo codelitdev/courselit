@@ -11,28 +11,69 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   listCommunities: "Lists the school's communities.",
   createCommunity: "Creates a community.",
   getCommunity:
-    "Reads one community by communityId (from list_communities), including its settings and categories.",
+    "Reads one community by communityId (from list_communities), including its settings.",
   getSchoolCommunity:
     "Reads the school's main community, if it has one, without needing its id.",
   updateCommunity:
     "Changes a community's name, description, privacy or other settings.",
   deleteCommunity:
     "Permanently deletes a community and everything in it: posts, comments and memberships. Confirm with the user first.",
-  addCommunityCategory: "Adds a discussion category to a community.",
-  deleteCommunityCategory:
-    "Removes a discussion category from a community. Confirm with the user first.",
+  getCommunityDirectorySettings:
+    "Reads a community's member directory settings: whether the directory is on, whether members may filter it by plan, and the profile fields members can fill in. Needs the communityId from list_communities or get_school_community.",
+  updateCommunityDirectorySettings:
+    "Turns a community's member directory on or off, sets whether members may filter it by plan (which can reveal what people pay), and replaces its profile fields (text or single-choice, up to 10; keep a field's id to keep members' answers, leave a field out to remove it). Turning the directory on lets members see each other's profiles. Confirm with the user first.",
+  getCommunityWelcomeSettings:
+    "Reads a community's welcome flow settings: the welcome message new members see once in the app and are emailed when they join, and whether they see the getting-started checklist (complete profile, introduce yourself, first comment). Needs the communityId from list_communities or get_school_community.",
+  updateCommunityWelcomeSettings:
+    "Sets a community's welcome message (plain text, blank lines between paragraphs, up to 5000 characters; empty turns it off) and turns the getting-started checklist on or off. Members who join afterwards get the message by email and see it once on Home; members who already joined are not emailed.",
+  getCommunityGamificationSettings:
+    "Reads a community's gamification settings: whether points, leaderboards, streaks and challenges are on (off by default), the points each activity earns (post, comment, reaction received, poll vote, event RSVP) and the daily cap on points from reactions. Needs the communityId from list_communities or get_school_community.",
+  updateCommunityGamificationSettings:
+    "Turns a community's gamification (points, leaderboards, streaks and challenges) on or off, and sets the points each activity earns (0 to 100 each: post, comment, reactionReceived, pollVote, eventRsvp) and the most points a member can get from reactions in one day. New values apply to activity from now on; points already earned keep their value. Turning it on shows members a leaderboard and their streak.",
+  getCommunityLeaderboard:
+    "Lists a community's members with the most points this week, this month or of all time (period: week, month or all), with their rank. Only active members who aren't muted are ranked. Weeks start on Monday in the school's time zone.",
+  listCommunityChallenges:
+    "Lists a community's time-boxed challenges, latest starting first, with their goal (a number of posts or comments, optionally in one space), dates, bonus points, status (upcoming, active, ended) and how many members joined and completed each.",
+  createCommunityChallenge:
+    "Creates a time-boxed community challenge: a title, optional description, start and end times (ISO 8601), a goal of goalCount posts or comments (goal: posts or comments), an optional spaceId (from list_spaces) whose posts or comments count, and optional bonus points awarded on completion. Members see it on Home and join it themselves; nobody is emailed.",
+  updateCommunityChallenge:
+    "Changes a community challenge's title, description, dates, goal, space or bonus points. Members who already completed it keep their completion and bonus.",
+  deleteCommunityChallenge:
+    "Deletes a community challenge, with who joined it and completed it. Bonus points already awarded stay with members. Confirm with the user first.",
+  getCommunityMessagingSettings:
+    "Reads a community's direct message settings: whether members can send each other private messages, and whether they may message everyone or only the school's team. Needs the communityId from list_communities or get_school_community.",
+  updateCommunityMessagingSettings:
+    "Turns private direct messages between community members on or off, and sets whom members may message: everyone in the community, or only the school's team (the team can always message anyone, and members can always write back to it). Messages stay private; staff only see a message when a member reports it. Confirm with the user first.",
   listCommunityMembers:
-    "Lists a community's members with their roles and membership status.",
+    "Lists a community's members with their roles, membership status, last seen time, posts count and total paid. Filter by status, or search by name or email. The first page also gives statusCounts: how many members have each status for the search.",
+  exportCommunityMembers:
+    "Exports a community's members as CSV text (name, email, status, role, plan, joined, last seen, posts, total paid), with the same status and search filters as list_community_members. Holds up to 10,000 members; truncated says when there were more.",
+  bulkUpdateCommunityMembers:
+    "Approves, rejects or removes community members, each exactly as update_community_membership would, and returns a result per member. Name up to 100 members with membershipIds, or pass match (the list's status and search filters) to act on every matching member: each match call handles up to 100 and returns nextCursor, so call again with it as cursor until it is null. approve and reject apply to waiting join requests, remove to active members; reject and remove need a rejectionReason, which learners are told. Rejecting paid requests refunds them; removing members cancels their community billing. Confirm with the user first.",
   inviteCommunityMember:
     "Invites a person to a community by email. They receive an invitation.",
   updateCommunityMembership:
-    "Changes a member's role or status in a community: approve or reject a join request, ban or restore a member. A request on a paid plan can't be approved until its payment arrives (payment_not_received). Rejecting a paid join request refunds its payment; rejecting or removing a member cancels their community billing. Needs the membershipId from list_community_members.",
-  listCommunityPosts: "Lists the posts in a community, newest first.",
-  createCommunityPost: "Publishes a post in a community as the connected user.",
-  updateCommunityPost: "Edits a community post's title, body or category.",
+    "Changes a member's role or status in a community: approve or reject a join request, or remove or restore a member. A request on a paid plan can't be approved until its payment arrives (payment_not_received). Rejecting a paid join request refunds its payment; rejecting or removing a member cancels their community billing. A banned member's status can't be changed here (member_banned): use unban_community_member. Needs the membershipId from list_community_members.",
+  banCommunityMember:
+    "Bans a community member, or suspends them when days is given (1 to 3650). They lose access at once and can't rejoin through a free join, checkout or invite, with the same account or email, until unbanned or the suspension ends. removeContent also removes all their posts and comments. Billing is not touched: billingContinues says when their subscription keeps renewing, which the school must cancel itself. The owner can't be banned. Confirm with the user first.",
+  unbanCommunityMember:
+    "Lifts a community member's ban or suspension: they get back the access they had. Fails with member_not_banned when they aren't banned. Confirm with the user first.",
+  muteCommunityMember:
+    "Mutes a community member: they can still read but can't post, comment or react, for days (1 to 3650) or until unmuted. Confirm with the user first.",
+  unmuteCommunityMember:
+    "Unmutes a community member so they can post, comment and react again. Fails with member_not_muted when they aren't muted. Confirm with the user first.",
+  removeCommunityMemberContent:
+    "Removes all of a community member's posts (with their comments) and comments in the community at once, the same way deleting each would, and returns how many were removed. Confirm with the user first.",
+  listCommunityMemberModeration:
+    "Lists a community member's moderation history, newest first: bans, suspensions, mutes, their lifting and content removals, with who acted, the reason and when a suspension or mute ends. Needs the membershipId from list_community_members.",
+  listCommunityPosts:
+    "Lists the posts in a community, pinned first and then newest first. Pass a spaceId (from list_spaces) to list one space's posts, newest first. Pass search to find posts whose title, body or comments contain the words (quote a phrase, -word excludes, or between alternatives; words match as prefixes), ordered by sort (relevance or newest); each result's match says whether the post or which comment matched, with a snippet. authorId (an author's profileId) keeps only posts and comments by that person.",
+  updateCommunityPost:
+    "Edits a community post's title or body, pins it, or turns its comments off or on.",
   deleteCommunityPost:
     "Permanently deletes a community post and its comments. Confirm with the user first.",
-  listCommunityComments: "Lists the comments on a community post.",
+  listCommunityComments:
+    "Lists the comments on a community post in thread order: limit top-level comments, oldest first, each followed by its replies. Pass commentId to get the page that starts with that comment's thread, nextCursor as cursor for later threads, or previousCursor as before for earlier ones.",
   createCommunityComment:
     "Adds a comment (or a reply, when a parent comment is given) to a community post.",
   updateCommunityComment: "Edits a community comment's text.",
@@ -49,23 +90,60 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   updateCommunityReport:
     "Resolves or dismisses a moderation report. Needs the reportId from list_community_reports or list_product_discussion_reports.",
 
+  // Events
+  listEvents:
+    "Lists the school's scheduled live events (webinars, calls, workshops) with their RSVP counts. Filter by status (draft, published, cancelled), when (upcoming: not yet ended, soonest first; past: ended, latest first) or productId.",
+  createEvent:
+    "Creates a draft live event. startsAt and endsAt are ISO 8601 instants (UTC or with an offset); timeZone is the IANA zone it is scheduled in (e.g. Europe/Berlin), shown to attendees beside their own time. joinUrl is the meeting link (Zoom, Google Meet, YouTube Live or any URL). audience is public (anyone), community (members of the school's community; communityPlanIds from list_community_plans narrows it to those plans) or product (learners of productId from list_products). Publish it with publish_event.",
+  getEvent: "Reads one event by eventId (from list_events), with its RSVP counts.",
+  updateEvent:
+    "Changes an event's title, description, times, time zone, join link, recording link or audience. Moving a published event's start time sends its reminder emails again for the new time.",
+  publishEvent:
+    "Publishes a draft event: its audience sees it on the school's site and can RSVP, and attendees get reminder emails 24 hours and 1 hour before it starts. Confirm with the user first.",
+  cancelEvent:
+    "Cancels a published event and emails everyone who said they were going (unless it has already ended). It stays listed as cancelled. Confirm with the user first.",
+  deleteEvent:
+    "Permanently deletes an event and its RSVPs, without emailing anyone; cancel_event first to tell attendees. Confirm with the user first.",
+  listEventRsvps:
+    "Lists who answered an event's RSVP (name, email, contactId, going or not_going), newest answer first. Filter by response.",
+
   // Spaces
   listSpaces: "Lists the school's spaces, in their display order.",
   createSpace:
     "Creates a space. Its logo is an icon name from the space icon list (for example MessagesSquare, Megaphone, Lightbulb); it defaults to MessagesSquare.",
   getSpace: "Reads one space by spaceId.",
   updateSpace:
-    "Changes a space's name, description, icon (logo, an icon name from the space icon list) or visibility.",
+    "Changes a space's name, description, icon (logo, an icon name from the space icon list) or visibility, including whether members whose plan doesn't open it still see it listed as locked (showWhenLocked).",
   orderSpaces:
     "Sets the display order of the school's spaces. Pass every spaceId in the order wanted.",
   deleteSpace:
     "Permanently deletes a space and its posts. Confirm with the user first.",
+  createSpacePost:
+    "Publishes a post in a space as the connected user, including a space where only admins can post (for announcements). Takes a spaceId from list_spaces, or a course's discussionSpaceId from get_product. The space's followers are notified and may be emailed. Confirm with the user first.",
+  listCommunityPostDrafts:
+    "Lists the team's unpublished community posts: drafts and scheduled posts (status 'draft' or 'scheduled'), with each one's space and scheduled time. Learners never see them.",
+  createCommunityPostDraft:
+    "Saves a community post as a draft in a space (spaceId from list_spaces) without publishing it or notifying anyone. Title and content may be left empty for now.",
+  getCommunityPostDraft:
+    "Reads one draft or scheduled community post by draftId (from list_community_post_drafts).",
+  updateCommunityPostDraft:
+    "Changes a draft or scheduled post's space, title or content. A scheduled post keeps its schedule.",
+  deleteCommunityPostDraft:
+    "Deletes a draft or scheduled post and its schedule. Published posts are not affected. Confirm with the user first.",
+  scheduleCommunityPostDraft:
+    "Schedules a draft to be published at scheduledAt (ISO 8601 with offset, in the future) in timeZone (IANA, such as Europe/Berlin); repeat 'weekly' publishes it again every week at the same local time. When it goes out, followers are notified and may be emailed. Confirm with the user first.",
+  unscheduleCommunityPostDraft:
+    "Cancels a post's schedule (including a weekly one) and keeps it as a draft.",
+  publishCommunityPostDraft:
+    "Publishes a draft or scheduled post now as the team member who wrote it. The space's followers are notified and may be emailed. A one-off draft is then removed; a weekly one stays scheduled. Confirm with the user first.",
 
   // Sales pages and analytics
   getSalesPage:
     "Reads the sales page for a product or community: resourceType is 'product' or 'community', resourceId is its id.",
   getProductAnalytics:
     "Reads enrolment, completion and revenue figures for one product.",
+  getCommunityAnalytics:
+    "Reads the community's health for a period (range: 1d, 7d, 30d, 90d, 1y or lifetime; default 30d), optionally for members on one plan (planId): members now; daily, weekly and monthly active members (posted, commented, reacted, opened a feed or signed in); posts, comments, joins and leaves with growth on the previous period; churn rate; per-week counts; the busiest spaces; community revenue less refunds, revenue per member, and MRR. Money is in the school's currency's minor unit.",
   getSchoolOverview:
     "Reads the school's headline numbers: customers, products, revenue and recent activity.",
 
@@ -135,11 +213,11 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   listCommunityPlans:
     "Lists a community's pricing plans, including archived ones. A plan with includesAllProducts true gives members every published product, including ones published later; otherwise includedProducts lists the product IDs it gives.",
   createCommunityPlan:
-    "Creates a pricing plan for a community: free, one-time or subscription. Set includesAllProducts to give members every published product, now and later, or pass the product IDs in includedProducts to give only those (empty gives none). includedProducts is ignored when includesAllProducts is true.",
+    "Creates a pricing plan for a community: free, one-time or subscription. Set includesAllProducts to give members every published product, now and later, or pass the product IDs in includedProducts to give only those (empty gives none). includedProducts is ignored when includesAllProducts is true. Set recommended to badge it \"Recommended\" on the join page (taking the badge off any other plan).",
   updateCommunityPlan:
-    "Changes a community plan's name, price, terms or included products (includesAllProducts, or the includedProducts list). Changing the included products grants or removes those products for the plan's current members. Confirm with the user first.",
+    "Changes a community plan's name, price, terms or included products (includesAllProducts, or the includedProducts list), or whether it is badged recommended on the join page (one plan at most). Changing the included products grants or removes those products for the plan's current members. Confirm with the user first.",
   setDefaultCommunityPlan:
-    "Makes a plan the one shown first on a community's checkout.",
+    "Makes a plan the one shown first on a community's checkout. It does not badge the plan recommended; use recommended on update_community_plan for that.",
   archiveCommunityPlan:
     "Stops selling a community plan. Existing members keep access. Confirm with the user first.",
   setCommunityPlanOrderBump:
@@ -205,7 +283,7 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   updateCookieConsentSettings:
     "Changes the storefront's cookie consent banner: turning consent on or off, its title, description, privacy policy link, or a category's description (null restores the default). The services listed under each category come from the code snippets' names, so rename a snippet to change them. Changing what the banner shows asks every visitor again; turning it off runs all custom code without consent. Confirm with the user first.",
   updateSchool:
-    "Changes school settings: the learner-side language (`locale`: en, es, fr, de, pt-BR or it; your own content is not translated), currency, whether to hide the CourseLit badge, the learner upload limit, and search visibility (`hideFromSearch` keeps every crawler out before launch; `blockAiTraining`, on by default, blocks AI training crawlers while AI search stays allowed).",
+    "Changes school settings: the learner-side language (`locale`: en, es, fr, de, pt-BR or it; your own content is not translated), currency, the school's time zone (`timeZone`, an IANA name such as Europe/Berlin; new events and scheduled posts default to it), whether to hide the CourseLit badge, the learner upload limit, and search visibility (`hideFromSearch` keeps every crawler out before launch; `blockAiTraining`, on by default, blocks AI training crawlers while AI search stays allowed).",
   listSchoolHosts:
     "Lists the custom domains attached to the school and their verification status.",
   createSchoolHost:

@@ -6,6 +6,7 @@ import type {
 } from "@courselit/api-contract";
 import type { WidgetInstance } from "@frontlit/page-builder/models";
 import type { TextEditorContent } from "@frontlit/text-editor";
+import type { LearnerEvent } from "./events";
 
 const API_URL = (process.env.API_URL ?? "http://127.0.0.1:4000").replace(/\/$/, "");
 
@@ -179,7 +180,6 @@ export interface PublicCommunitySummary {
 
 export interface PublicCommunityDetail extends PublicCommunitySummary {
   banner: string;
-  categories: string[];
   autoAcceptMembers: boolean;
   joiningReasonText: string;
   featuredImage: MediaRef | null;
@@ -199,10 +199,16 @@ export interface PublicCommunityPlan {
   billingInterval: "month" | "year" | null;
   installmentCount: number | null;
   isDefault: boolean;
+  /** The creator badged this plan "Recommended" on the join page. */
+  recommended?: boolean;
   /** Every published product comes with this plan, including later ones. */
   includesAllProducts?: boolean;
   /** Products this plan unlocks besides the community, when not all of them. */
   includedProducts?: string[];
+  /** The published products in `includedProducts`, with their titles. */
+  includedProductSummaries?: Array<{ id: string; title: string }>;
+  /** The community spaces this plan opens. */
+  unlockedSpaces?: Array<{ id: string; name: string; slug: string }>;
 }
 
 export function getPublicProduct(
@@ -312,4 +318,28 @@ export async function listPublicHomeOffers(
     ...(products?.items ?? []).map(toOffer("course")),
     ...(communities?.items ?? []).map(toOffer("community")),
   ].filter((offer) => offer.title);
+}
+
+/** The school's public events: upcoming soonest first, or past latest first. */
+export async function listPublicEvents(
+  schoolId: string,
+  when: "upcoming" | "past",
+): Promise<LearnerEvent[]> {
+  const query = new URLSearchParams({ when, limit: "50" });
+  const result = await getFromApi<{ items: LearnerEvent[] }>(
+    schoolId,
+    `/events?${query.toString()}`,
+  );
+  return result?.items ?? [];
+}
+
+/** One public event. Not cached: its join link comes and goes with the time. */
+export function getPublicEvent(
+  schoolId: string,
+  eventId: string,
+): Promise<LearnerEvent | null> {
+  if (!eventId) return Promise.resolve(null);
+  return getFromApi<LearnerEvent>(schoolId, `/events/${encodeURIComponent(eventId)}`, {
+    noStore: true,
+  });
 }

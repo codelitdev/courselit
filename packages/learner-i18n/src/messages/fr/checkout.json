@@ -106,5 +106,7 @@
     "loadFailed": "Impossible de charger Razorpay.",
     "misconfigured": "Le paiement Razorpay n’est pas configuré correctement.",
     "unavailable": "Razorpay n’est pas disponible."
-  }
+  },
+  "upgradeNotice": "Vous êtes déjà membre. Choisissez la formule vers laquelle passer : votre formule actuelle reste active jusqu'à la confirmation du paiement.",
+  "upgradeNoticeRecurring": "Vous êtes déjà membre. Choisissez la formule vers laquelle passer : votre formule actuelle reste active jusqu'à la confirmation du paiement. Ensuite, votre abonnement ou vos paiements échelonnés actuels s'arrêtent, sans remboursement de la période déjà payée."
 }

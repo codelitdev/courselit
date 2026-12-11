@@ -133,5 +133,7 @@ export const couponRedemptions = pgTable(
       "coupon_redemptions_entity_type_check",
       sql`${table.entityType} IN ('product', 'community')`,
     ),
+    // Leads with the account so deleting one (GDPR erasure, its cascades) uses it.
+    account: index("coupon_redemptions_account_idx").on(table.schoolAccountId),
   }),
 );

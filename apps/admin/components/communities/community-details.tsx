@@ -13,8 +13,15 @@ import { Input } from "@/components/ui/codelit/input";
 import { Switch } from "@/components/ui/codelit/switch";
 import { bannerSwitchUpdate, communityDetailsDirty } from "@/lib/community-details";
 import { cn } from "@/lib/utils";
+import { CommunityDirectorySettingsCard } from "./community-directory";
+import { CommunityMessagingSettingsCard } from "./community-messaging";
 import { CommunityFeaturedImage } from "./community-featured-image";
+import {
+  CommunityChallengesCard,
+  CommunityGamificationSettingsCard,
+} from "./community-gamification";
 import { CommunityHomePreview } from "./community-previews";
+import { CommunityWelcomeSettingsCard } from "./community-welcome";
 import { WhoGetsIn } from "./community-setup";
 import {
   type Community,
@@ -25,6 +32,7 @@ import {
   type CommunityRequest,
   errorMessage,
   type Post,
+  SaveRow,
   type School,
   type StorefrontPlan,
 } from "./community-shared";
@@ -56,10 +64,12 @@ export function CommunityDetails({
   const [description, setDescription] = useState(community.description);
   const [banner, setBanner] = useState(community.banner);
   const [bannerOn, setBannerOn] = useState(Boolean(communityPlainText(community.banner)));
+  const [gamificationEnabled, setGamificationEnabled] = useState(false);
   const [autoAcceptMembers, setAutoAcceptMembers] = useState(community.autoAcceptMembers);
   const [joiningReasonText, setJoiningReasonText] = useState(community.joiningReasonText);
   const [editorKey, setEditorKey] = useState(0);
   const [posts, setPosts] = useState<Post[]>([]);
+  const [spaces, setSpaces] = useState<Array<{ id: string; name: string }>>([]);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   /** The card or control being saved, so only its buttons wait. */
   const [saving, setSaving] = useState<
@@ -73,6 +83,11 @@ export function CommunityDetails({
     )
       .then((body) => {
         if (active) setPosts(body.items ?? []);
+      })
+      .catch(() => {});
+    void request<{ items?: Array<{ id: string; name: string }> }>("/api/v1/spaces")
+      .then((body) => {
+        if (active) setSpaces(body.items ?? []);
       })
       .catch(() => {});
     return () => {
@@ -290,6 +305,11 @@ export function CommunityDetails({
             </div>
           ) : null}
         </CommunityCard>
+        <CommunityWelcomeSettingsCard
+          communityId={community.id}
+          request={request}
+          setNotice={setNotice}
+        />
         <CommunityCard title="Who gets in">
           <WhoGetsIn
             autoAcceptMembers={autoAcceptMembers}
@@ -307,6 +327,28 @@ export function CommunityDetails({
             />
           ) : null}
         </CommunityCard>
+        <CommunityDirectorySettingsCard
+          communityId={community.id}
+          request={request}
+          setNotice={setNotice}
+        />
+        <CommunityMessagingSettingsCard
+          communityId={community.id}
+          request={request}
+          setNotice={setNotice}
+        />
+        <CommunityGamificationSettingsCard
+          communityId={community.id}
+          request={request}
+          setNotice={setNotice}
+          onEnabledChange={setGamificationEnabled}
+        />
+        <CommunityChallengesCard
+          communityId={community.id}
+          request={request}
+          setNotice={setNotice}
+          gamificationEnabled={gamificationEnabled}
+        />
         <PaymentPlanList
           listPath={`/api/v1/communities/${encodeURIComponent(community.id)}/plans`}
           createPath={`/api/v1/communities/${encodeURIComponent(community.id)}/plans`}
@@ -371,7 +413,8 @@ export function CommunityDetails({
         <CommunityHomePreview
           schoolName={school.name}
           address={address.replace(/\/join$/, "/dashboard")}
-          community={{ name, categories: community.categories }}
+          community={{ name }}
+          spaces={spaces}
           banner={bannerOn ? banner : ""}
           posts={posts}
           device={device}
@@ -381,41 +424,6 @@ export function CommunityDetails({
           in the page editor.
         </p>
       </div>
-    </div>
-  );
-}
-
-/**
- * A card's own save controls, shown once its text is edited, the same as
- * product settings: switches and choices elsewhere save immediately.
- */
-function SaveRow({
-  dirty,
-  saving,
-  canSave = true,
-  label,
-  onDiscard,
-  onSave,
-}: {
-  dirty: boolean;
-  saving: boolean;
-  canSave?: boolean;
-  label: string;
-  onDiscard: () => void;
-  onSave: () => void;
-}) {
-  if (!dirty) return null;
-  return (
-    <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-      <span className="mr-auto text-sm text-muted-foreground">
-        You have unsaved changes.
-      </span>
-      <Button type="button" variant="ghost" onClick={onDiscard} disabled={saving}>
-        Discard
-      </Button>
-      <Button type="button" onClick={onSave} disabled={saving || !canSave}>
-        {saving ? "Saving…" : label}
-      </Button>
     </div>
   );
 }

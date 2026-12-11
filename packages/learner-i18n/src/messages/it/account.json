@@ -38,7 +38,23 @@
     "newsletter": "Newsletter ed email di marketing",
     "newsletterNote": "I codici di accesso e le ricevute arrivano comunque.",
     "emailNameRequired": "Inserisci il tuo nome prima di cambiare le preferenze email.",
-    "emailUpdateError": "Impossibile aggiornare le tue preferenze email."
+    "emailUpdateError": "Impossibile aggiornare le tue preferenze email.",
+    "headline": "Titolo",
+    "headlinePlaceholder": "Cosa fai, in una riga",
+    "location": "Località",
+    "locationPlaceholder": "Città, paese",
+    "links": "Link",
+    "linksHint": "Fino a {max} link, come il tuo sito web o i tuoi profili social.",
+    "linkLabel": "Etichetta del link",
+    "linkLabelPlaceholder": "Sito web",
+    "linkUrl": "Indirizzo del link",
+    "linkUrlPlaceholder": "https://example.com",
+    "addLink": "Aggiungi link",
+    "removeLink": "Rimuovi link",
+    "linkLabelRequired": "Dai un’etichetta a questo link.",
+    "linkUrlRequired": "Inserisci l’indirizzo di questo link.",
+    "linkUrlInvalid": "I link devono iniziare con http:// o https://.",
+    "linksInvalid": "Correggi i link segnalati qui sotto."
   },
   "profilePhotoUpload": {
     "tooLarge": "Scegli una foto più piccola di {size} MB.",
@@ -59,6 +75,12 @@
     "switchLabel": "{channel}: {activity}",
     "loadError": "Impossibile caricare le impostazioni di notifica.",
     "saveError": "Impossibile salvare l’impostazione di notifica.",
+    "emailDeliveryTitle": "Frequenza delle email",
+    "emailDeliveryBody": "Come l'attività della community con Email attivata arriva nella tua casella di posta. Le decisioni sulla tua iscrizione vengono sempre inviate subito.",
+    "emailDeliveryInstant": "Subito",
+    "emailDeliveryInstantHint": "Un'email per ogni attività, appena succede.",
+    "emailDeliveryDaily": "Riepilogo giornaliero",
+    "emailDeliveryDailyHint": "Un'email al giorno che riassume la nuova attività. Nei giorni senza attività non viene inviato nulla.",
     "pushTitle": "Questo dispositivo",
     "pushLabel": "Notifiche push su questo dispositivo",
     "pushBody": "Le attività con App attivo compaiono anche come notifiche su questo dispositivo, anche quando il sito è chiuso.",
@@ -72,9 +94,13 @@
       "communityComment": "Nuovo commento in uno spazio",
       "communityCommentLiked": "Mi piace a un commento",
       "communityReply": "Nuova risposta in uno spazio",
+      "communityThreadActivity": "Attività nei post che segui",
       "communityReplyLiked": "Mi piace a una risposta",
+      "communityMention": "Menzione in un post o commento",
+      "communityDirectMessage": "Messaggi diretti",
       "communityMembershipGranted": "Accesso alla community concesso",
-      "communityMembershipRejected": "Richiesta di iscrizione alla community rifiutata"
+      "communityMembershipRejected": "Richiesta di iscrizione alla community rifiutata",
+      "communityChallengeCompleted": "Sfida completata"
     }
   },
   "purchases": {
@@ -139,5 +165,24 @@
     "confirmTitle": "Chiedere di eliminare il tuo account?",
     "confirmBody": "La scuola verrà avvisata. Una volta eliminato il tuo account, perderai corsi, community, progressi e certificati, e l'operazione non può essere annullata. Scarica prima i tuoi dati se ne vuoi una copia.",
     "confirmCancel": "Annulla"
+  },
+  "communityProfile": {
+    "eyebrow": "Community",
+    "title": "Profilo nella community",
+    "body": "Scegli se gli altri membri possono trovarti nell’elenco dei membri di {community}.",
+    "showInDirectory": "Mostrami nell’elenco dei membri",
+    "showInDirectoryNote": "I membri vedono il tuo nome, la foto, il titolo, la località, la biografia, i link e le risposte qui sotto. Mai la tua email.",
+    "alwaysShown": "Come parte del team della scuola, compari sempre nell’elenco finché è attivo.",
+    "directoryOff": "L’elenco dei membri è disattivato al momento. La tua scelta resta salvata per quando verrà attivato.",
+    "fieldsTitle": "Su di te",
+    "fieldsBody": "Rispondi a quelle che vuoi per farti conoscere meglio dagli altri membri.",
+    "selectPlaceholder": "Scegli un’opzione",
+    "noAnswer": "Nessuna risposta",
+    "save": "Salva profilo nella community",
+    "saving": "Salvataggio…",
+    "saved": "Profilo nella community aggiornato.",
+    "saveError": "Impossibile aggiornare il tuo profilo nella community.",
+    "loadError": "Impossibile caricare il tuo profilo nella community.",
+    "viewDirectory": "Vedi l’elenco dei membri"
   }
 }

@@ -14,14 +14,34 @@ import {
   activityRangeSchema,
   contract,
   normalizeCourseLitPermissions,
-  addCommunityCategoryBodySchema,
   applyCheckoutCouponBodySchema,
   createCouponBodySchema,
   updateCouponBodySchema,
   auditEventListQuerySchema,
   authorizeMediaUploadBodySchema,
   communityListQuerySchema,
+  communityPostListQuerySchema,
+  learnerFeedSearchQuerySchema,
+  learnerFeedQuerySchema,
+  learnerSavedPostsQuerySchema,
+  markLearnerFeedSeenBodySchema,
   communityMembershipListQuerySchema,
+  communityCommentListQuerySchema,
+  communityDirectoryQuerySchema,
+  updateCommunityDirectorySettingsBodySchema,
+  updateCommunityWelcomeSettingsBodySchema,
+  updateCommunityGamificationSettingsBodySchema,
+  communityLeaderboardQuerySchema,
+  createCommunityChallengeBodySchema,
+  updateCommunityChallengeBodySchema,
+  updateCommunityMessagingSettingsBodySchema,
+  learnerConversationListQuerySchema,
+  startLearnerConversationBodySchema,
+  learnerDirectMessageListQuerySchema,
+  sendLearnerDirectMessageBodySchema,
+  reportLearnerDirectMessageBodySchema,
+  updateLearnerCommunityWelcomeBodySchema,
+  updateLearnerCommunityProfileBodySchema,
   communityReactionBodySchema,
   communityStatusQuerySchema,
   communitySubscriptionBodySchema,
@@ -29,7 +49,6 @@ import {
   createCheckoutSessionBodySchema,
   createCommunityCommentBodySchema,
   createCommunityPaymentPlanBodySchema,
-  createCommunityPostBodySchema,
   createCommunityReportBodySchema,
   createContactSegmentBodySchema,
   renameContactTagBodySchema,
@@ -51,7 +70,6 @@ import {
   createSpaceBodySchema,
   createSpacePostBodySchema,
   createStorefrontPlanBodySchema,
-  deleteCommunityCategoryBodySchema,
   deleteSpaceBodySchema,
   evaluateQuizBodySchema,
   filterPreviewBodySchema,
@@ -66,6 +84,7 @@ import {
   learnerCommunityMediaAuthorizationBodySchema,
   learnerCommunityMediaListQuerySchema,
   learnerGifSearchQuerySchema,
+  mentionSuggestionsQuerySchema,
   leaveCommunityBodySchema,
   lessonDraftActionBodySchema,
   listContactsQuerySchema,
@@ -73,6 +92,7 @@ import {
   mediaCategorySchema,
   leadMagnetSignUpBodySchema,
   newsletterConfirmBodySchema,
+  notificationEmailResubscribeBodySchema,
   newsletterSubscribeBodySchema,
   notificationListQuerySchema,
   notificationPreferenceTypeSchema,
@@ -81,6 +101,7 @@ import {
   orderSpacesBodySchema,
   processScormPackageBodySchema,
   productAnalyticsRangeSchema,
+  communityAnalyticsQuerySchema,
   reorderLessonsBodySchema,
   reorderSectionsBodySchema,
   scormRuntimeUpdateBodySchema,
@@ -90,9 +111,17 @@ import {
   updateCommunityBodySchema,
   updateCommunityCommentBodySchema,
   inviteCommunityMemberBodySchema,
+  bulkUpdateCommunityMembersBodySchema,
+  banCommunityMemberBodySchema,
+  communityModerationReasonBodySchema,
+  moderateLearnerCommunityMemberBodySchema,
+  muteCommunityMemberBodySchema,
+  communityMembersExportQuerySchema,
   updateCommunityMembershipBodySchema,
   updateCommunityPaymentPlanBodySchema,
   updateCommunityPostBodySchema,
+  updateLearnerCommunityPostBodySchema,
+  voteCommunityPollBodySchema,
   updateCommunityReportBodySchema,
   updateContactBodySchema,
   updateContactMarketingBodySchema,
@@ -111,6 +140,7 @@ import {
   updateLearnerProfileBodySchema,
   updateLessonBodySchema,
   updateMediaBodySchema,
+  updateLearnerNotificationSettingsBodySchema,
   updateNotificationPreferenceBodySchema,
   updateProductBodySchema,
   updateSchoolBodySchema,
@@ -190,18 +220,17 @@ import {
   startLearnerCheckout,
 } from "./commerce.js";
 import {
-  addCommunityCategory,
   createComment,
-  createPost,
   createReport,
   deleteComment,
   deleteCommunity,
-  deleteCommunityCategory,
   deletePost,
   getCommunity,
   getPost,
   getPublicCommunity,
   inviteCommunityMember,
+  bulkUpdateCommunityMembers,
+  exportCommunityMembers,
   leaveCommunity,
   listLearnerCommunities,
   listComments,
@@ -210,6 +239,7 @@ import {
   listProductDiscussionReports,
   listReports,
   togglePostSubscription,
+  voteInCommunityPoll,
   toggleReaction,
   updateComment,
   updateCommunity,
@@ -217,6 +247,28 @@ import {
   updatePost,
   updateReport,
 } from "./communities.js";
+import {
+  type CommunityModerationInput,
+  listCommunityMemberModeration,
+  moderateCommunityMembership,
+  moderateLearnerCommunityMember,
+} from "./community-moderation-actions.js";
+import { liftExpiredCommunityBans } from "./community-moderation.js";
+import {
+  blockLearnerMember,
+  canMessageMember,
+  getCommunityMessagingSettings,
+  getLearnerConversation,
+  getLearnerUnreadMessages,
+  listLearnerConversations,
+  listLearnerDirectMessages,
+  markLearnerConversationRead,
+  reportLearnerDirectMessage,
+  sendLearnerDirectMessage,
+  startLearnerConversation,
+  unblockLearnerMember,
+  updateCommunityMessagingSettings,
+} from "./community-direct-messages.js";
 import {
   getLearnerCommunityCheckout,
   listLearnerCommunityPlans,
@@ -271,6 +323,10 @@ import {
 } from "./learner-deletion-request.js";
 import { publicCaptchaConfig, verifyCaptcha } from "./captcha.js";
 import * as schema from "./db/schema/index.js";
+import {
+  resubscribeNotificationEmails,
+  unsubscribeNotificationEmails,
+} from "./notification-unsubscribe.js";
 import { API_VERSION } from "./version.js";
 import type { DispatchDeps } from "./deps.js";
 import { createLearnerDownloadLink } from "./downloads.js";
@@ -315,6 +371,34 @@ import {
   revokeInvitation,
 } from "./invitations.js";
 import { readLearnerProfile } from "./learner-profile.js";
+import {
+  getCommunityDirectorySettings,
+  getCommunityMemberProfile,
+  getLearnerCommunityProfile,
+  listCommunityDirectory,
+  updateCommunityDirectorySettings,
+  updateLearnerCommunityProfile,
+} from "./community-directory.js";
+import {
+  getCommunityWelcomeSettings,
+  getLearnerCommunityWelcome,
+  updateCommunityWelcomeSettings,
+  updateLearnerCommunityWelcome,
+} from "./community-welcome.js";
+import {
+  createCommunityChallenge,
+  deleteCommunityChallenge,
+  getCommunityGamificationSettings,
+  getCommunityLeaderboard,
+  getLearnerCommunityGamification,
+  getLearnerCommunityLeaderboard,
+  joinLearnerCommunityChallenge,
+  leaveLearnerCommunityChallenge,
+  listCommunityChallenges,
+  updateCommunityChallenge,
+  updateCommunityGamificationSettings,
+} from "./community-gamification.js";
+import { listMentionSuggestions } from "./community-mentions.js";
 import {
   assertLearnerSchool,
   authenticateLearner,
@@ -367,6 +451,10 @@ import {
   updateLearnerNotificationPreference,
 } from "./notifications.js";
 import {
+  getLearnerNotificationSettings,
+  updateLearnerNotificationSettings,
+} from "./notification-digest.js";
+import {
   deleteLearnerPushSubscription,
   getLearnerPushConfig,
   saveLearnerPushSubscription,
@@ -375,6 +463,7 @@ import { createOpenApiDocument } from "./openapi.js";
 import { COURSELIT_PERMISSIONS, type CourseLitPermission } from "./permissions.js";
 import { createPreviewGrant, readPreviewProduct } from "./preview.js";
 import { getProductAnalytics } from "./product-analytics.js";
+import { getCommunityAnalytics } from "./community-analytics.js";
 import {
   getProductCustomerProgress,
   listProductCustomers,
@@ -434,6 +523,12 @@ import { legacySubdomainsAmong } from "./legacy-schools.js";
 import { startLearnerSsoSignIn } from "./learner-sso-sign-in.js";
 import { usableLearnerMethods } from "./login-methods.js";
 import { handleSsoAdminRequest } from "./sso-admin-routes.js";
+import { handleCommunityPostDraftRequest } from "./community-post-draft-routes.js";
+import {
+  handleAdminEventRequest,
+  handleLearnerEventRequest,
+  handlePublicEventRequest,
+} from "./event-routes.js";
 import {
   getScormRuntimeState,
   processScormPackage,
@@ -469,15 +564,23 @@ import {
   updateNewsletterSignupSettings,
 } from "./newsletter-signup.js";
 import {
+  listLearnerSavedPosts,
+  saveLearnerPost,
+  unsaveLearnerPost,
+} from "./community-saved-posts.js";
+import {
   createLearnerSpacePost,
   createLearnerSpaceReport,
   createSpace,
+  createSpacePost,
   deleteSpace,
   followSpace,
   getAdminSpace,
   getLearnerSpacePost,
   listAdminSpaces,
   listLearnerSpaceFeed,
+  markLearnerFeedSeen,
+  searchLearnerFeed,
   listLearnerSpaces,
   listSpaceReports,
   orderSpaces,
@@ -942,6 +1045,15 @@ export async function dispatch(
       const segment = (index: number) => decodeURIComponent(routeMatch![index]!);
       let routeMatch: RegExpExecArray | null = null;
 
+      if (route === "/events" || route.startsWith("/events/")) {
+        const eventResponse = await handlePublicEventRequest(deps, request, route, query, {
+          schoolId: school.id,
+          schoolAccountId: learner?.learner.id ?? null,
+          authenticationMethod: learner?.authenticationMethod ?? null,
+        });
+        if (eventResponse) return eventResponse;
+      }
+
       if (request.method === "GET") {
         if (route === "/site/settings") {
           const settings = await getPublicWebsiteSettings(
@@ -1241,6 +1353,32 @@ export async function dispatch(
             email: value.email,
           }));
         }
+        // A learner's notification email unsubscribe link: the token is the
+        // credential. A mailbox provider's one-click POST carries a form body,
+        // which is ignored.
+        if ((routeMatch = /^\/notification-emails\/unsubscribe\/([^/]+)$/.exec(route))) {
+          const result = await unsubscribeNotificationEmails(
+            deps.db,
+            school.id,
+            segment(1),
+            deps.clock,
+          );
+          return respond(result);
+        }
+        if ((routeMatch = /^\/notification-emails\/resubscribe\/([^/]+)$/.exec(route))) {
+          const parsed = notificationEmailResubscribeBodySchema.safeParse(request.body ?? {});
+          if (!parsed.success) {
+            return errorResponse(createPlatformError("validation_failed"));
+          }
+          const result = await resubscribeNotificationEmails(
+            deps.db,
+            school.id,
+            segment(1),
+            parsed.data.types,
+            deps.clock,
+          );
+          return respond(result);
+        }
         if (route === "/newsletter/confirm") {
           const parsed = newsletterConfirmBodySchema.safeParse(request.body ?? {});
           if (!parsed.success) {
@@ -1515,6 +1653,26 @@ export async function dispatch(
         schoolId: learnerAuth.value.school.id,
         publicId: learnerAuth.value.school.publicId,
       };
+      // A suspension or mute whose time is up ends before the community is
+      // read, so the learner is back in on the dot, not at the next sweep.
+      if (/^\/v1\/learner\/(communit|spaces|feed|conversations|direct-messages|unread-messages)/.test(path)) {
+        await liftExpiredCommunityBans(
+          deps.db,
+          {
+            schoolId: learnerAuth.value.school.id,
+            schoolAccountId: learnerAuth.value.learner.id,
+          },
+          deps.clock,
+        );
+      }
+      if (path === "/v1/learner/events" || path.startsWith("/v1/learner/events/")) {
+        const eventResponse = await handleLearnerEventRequest(deps, request, path, query, {
+          schoolId: learnerAuth.value.school.id,
+          schoolAccountId: learnerAuth.value.learner.id,
+          authenticationMethod: learnerAuth.value.authenticationMethod,
+        });
+        if (eventResponse) return eventResponse;
+      }
       if (
         request.method === "POST" &&
         path === "/v1/learner/profile-media/upload-authorizations"
@@ -1621,6 +1779,23 @@ export async function dispatch(
           deps.db,
           learnerCommunityViewer,
           learnerAuth.value.school.publicId,
+          parsed.data,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "GET" && path === "/v1/learner/mention-suggestions") {
+        const parsed = mentionSuggestionsQuerySchema.safeParse({
+          search: query.get("search") ?? undefined,
+          limit: query.get("limit") ?? undefined,
+        });
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await listMentionSuggestions(
+          deps.db,
+          learnerCommunityViewer,
           parsed.data,
         );
         return result.ok
@@ -1843,6 +2018,35 @@ export async function dispatch(
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
       }
+      if (path === "/v1/learner/notification-settings") {
+        const target = {
+          schoolId: learnerAuth.value.school.id,
+          schoolAccountId: learnerAuth.value.learner.id,
+        };
+        if (request.method === "GET") {
+          return {
+            status: 200,
+            body: await getLearnerNotificationSettings(deps.db, target),
+          };
+        }
+        if (request.method === "PATCH") {
+          const parsed = updateLearnerNotificationSettingsBodySchema.safeParse(
+            request.body ?? {},
+          );
+          if (!parsed.success) {
+            return errorResponse(createPlatformError("validation_failed"));
+          }
+          return {
+            status: 200,
+            body: await updateLearnerNotificationSettings(
+              deps.db,
+              target,
+              parsed.data.emailDelivery,
+              deps.clock,
+            ),
+          };
+        }
+      }
       const learnerNotificationReadMatch =
         /^\/v1\/learner\/notifications\/([^/]+)\/read$/.exec(path);
       if (request.method === "PATCH" && learnerNotificationReadMatch) {
@@ -1936,10 +2140,13 @@ export async function dispatch(
           : errorResponse(result.error);
       }
       if (request.method === "GET" && path === "/v1/learner/feed") {
-        const parsed = communityListQuerySchema.safeParse({
+        const parsed = learnerFeedQuerySchema.safeParse({
           cursor: query.get("cursor") ?? undefined,
           limit: query.get("limit") ?? undefined,
           spaceId: query.get("spaceId") ?? undefined,
+          sort: query.get("sort") ?? undefined,
+          period: query.get("period") ?? undefined,
+          since: query.get("since") ?? undefined,
         });
         if (!parsed.success) {
           return errorResponse(createPlatformError("validation_failed"));
@@ -1948,6 +2155,44 @@ export async function dispatch(
           deps.db,
           learnerCommunityViewer,
           parsed.data,
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "POST" && path === "/v1/learner/feed/seen") {
+        const parsed = markLearnerFeedSeenBodySchema.safeParse(request.body ?? {});
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await markLearnerFeedSeen(
+          deps.db,
+          learnerCommunityViewer,
+          parsed.data,
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "GET" && path === "/v1/learner/feed/search") {
+        const parsed = learnerFeedSearchQuerySchema.safeParse({
+          q: query.get("q") ?? undefined,
+          spaceId: query.get("spaceId") ?? undefined,
+          authorId: query.get("authorId") ?? undefined,
+          sort: query.get("sort") ?? undefined,
+          cursor: query.get("cursor") ?? undefined,
+          limit: query.get("limit") ?? undefined,
+        });
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await searchLearnerFeed(
+          deps.db,
+          learnerCommunityViewer,
+          parsed.data,
+          deps.clock.now(),
         );
         return result.ok
           ? { status: 200, body: result.value }
@@ -1974,7 +2219,12 @@ export async function dispatch(
             : errorResponse(result.error);
         }
         if (request.method === "DELETE") {
-          const result = await unfollowSpace(deps.db, learnerCommunityViewer, spaceId);
+          const result = await unfollowSpace(
+            deps.db,
+            learnerCommunityViewer,
+            spaceId,
+            deps.clock,
+          );
           return result.ok
             ? { status: 200, body: result.value }
             : errorResponse(result.error);
@@ -2007,6 +2257,7 @@ export async function dispatch(
           learnerCommunityViewer,
           decodeURIComponent(learnerSpacePostDetailMatch[1]!),
           decodeURIComponent(learnerSpacePostDetailMatch[2]!),
+          deps.clock.now(),
         );
         return result.ok
           ? { status: 200, body: result.value }
@@ -2229,6 +2480,195 @@ export async function dispatch(
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
       }
+      const learnerDirectoryMatch =
+        /^\/v1\/learner\/communities\/([^/]+)\/members$/.exec(path);
+      if (request.method === "GET" && learnerDirectoryMatch) {
+        const parsed = communityDirectoryQuerySchema.safeParse({
+          cursor: query.get("cursor") ?? undefined,
+          limit: query.get("limit") ?? undefined,
+          search: query.get("search") ?? undefined,
+          spaceId: query.get("spaceId") ?? undefined,
+          planId: query.get("planId") ?? undefined,
+        });
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await listCommunityDirectory(
+          deps.db,
+          learnerCommunityViewer,
+          decodeURIComponent(learnerDirectoryMatch[1]!),
+          parsed.data,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      const learnerMemberModerationMatch =
+        /^\/v1\/learner\/communities\/([^/]+)\/members\/([^/]+)\/moderation$/.exec(path);
+      if (request.method === "POST" && learnerMemberModerationMatch) {
+        const parsed = moderateLearnerCommunityMemberBodySchema.safeParse(
+          request.body ?? {},
+        );
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await moderateLearnerCommunityMember(
+          deps.db,
+          learnerCommunityViewer,
+          requestId,
+          decodeURIComponent(learnerMemberModerationMatch[1]!),
+          decodeURIComponent(learnerMemberModerationMatch[2]!),
+          parsed.data,
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      const learnerDirectoryMemberMatch =
+        /^\/v1\/learner\/communities\/([^/]+)\/members\/([^/]+)$/.exec(path);
+      if (request.method === "GET" && learnerDirectoryMemberMatch) {
+        const memberId = decodeURIComponent(learnerDirectoryMemberMatch[2]!);
+        const result = await getCommunityMemberProfile(
+          deps.db,
+          learnerCommunityViewer,
+          decodeURIComponent(learnerDirectoryMemberMatch[1]!),
+          memberId,
+        );
+        if (!result.ok) return errorResponse(result.error);
+        const canMessage = await canMessageMember(
+          deps.db,
+          learnerCommunityViewer,
+          memberId,
+          deps.clock,
+        );
+        return { status: 200, body: { ...result.value, canMessage } };
+      }
+      const learnerGamificationMatch =
+        /^\/v1\/learner\/communities\/([^/]+)\/gamification$/.exec(path);
+      if (request.method === "GET" && learnerGamificationMatch) {
+        const result = await getLearnerCommunityGamification(
+          deps.db,
+          learnerCommunityViewer,
+          decodeURIComponent(learnerGamificationMatch[1]!),
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      const learnerLeaderboardMatch =
+        /^\/v1\/learner\/communities\/([^/]+)\/leaderboard$/.exec(path);
+      if (request.method === "GET" && learnerLeaderboardMatch) {
+        const parsed = communityLeaderboardQuerySchema.safeParse({
+          period: query.get("period") ?? undefined,
+          limit: query.get("limit") ?? undefined,
+        });
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await getLearnerCommunityLeaderboard(
+          deps.db,
+          learnerCommunityViewer,
+          decodeURIComponent(learnerLeaderboardMatch[1]!),
+          parsed.data,
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      const learnerChallengeMatch =
+        /^\/v1\/learner\/communities\/([^/]+)\/challenges\/([^/]+)\/participation$/.exec(
+          path,
+        );
+      if (
+        learnerChallengeMatch &&
+        (request.method === "PUT" || request.method === "DELETE")
+      ) {
+        const communityId = decodeURIComponent(learnerChallengeMatch[1]!);
+        const challengeId = decodeURIComponent(learnerChallengeMatch[2]!);
+        const result =
+          request.method === "PUT"
+            ? await joinLearnerCommunityChallenge(
+                deps.db,
+                learnerCommunityViewer,
+                communityId,
+                challengeId,
+                deps.clock,
+              )
+            : await leaveLearnerCommunityChallenge(
+                deps.db,
+                learnerCommunityViewer,
+                communityId,
+                challengeId,
+                deps.clock,
+              );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      const learnerCommunityWelcomeMatch =
+        /^\/v1\/learner\/communities\/([^/]+)\/welcome$/.exec(path);
+      if (request.method === "GET" && learnerCommunityWelcomeMatch) {
+        const result = await getLearnerCommunityWelcome(
+          deps.db,
+          learnerCommunityViewer,
+          decodeURIComponent(learnerCommunityWelcomeMatch[1]!),
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "PATCH" && learnerCommunityWelcomeMatch) {
+        const parsed = updateLearnerCommunityWelcomeBodySchema.safeParse(
+          request.body ?? {},
+        );
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await updateLearnerCommunityWelcome(
+          deps.db,
+          learnerCommunityViewer,
+          decodeURIComponent(learnerCommunityWelcomeMatch[1]!),
+          parsed.data,
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      const learnerCommunityProfileMatch =
+        /^\/v1\/learner\/communities\/([^/]+)\/profile$/.exec(path);
+      if (request.method === "GET" && learnerCommunityProfileMatch) {
+        const result = await getLearnerCommunityProfile(
+          deps.db,
+          learnerCommunityViewer,
+          decodeURIComponent(learnerCommunityProfileMatch[1]!),
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "PATCH" && learnerCommunityProfileMatch) {
+        const parsed = updateLearnerCommunityProfileBodySchema.safeParse(
+          request.body ?? {},
+        );
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await updateLearnerCommunityProfile(
+          deps.db,
+          learnerCommunityViewer,
+          decodeURIComponent(learnerCommunityProfileMatch[1]!),
+          parsed.data,
+          deps.clock,
+          requestId,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
       const learnerCommunityMatch = /^\/v1\/learner\/communities\/([^/]+)$/.exec(path);
       if (request.method === "GET" && learnerCommunityMatch) {
         const result = await getCommunity(
@@ -2241,43 +2681,6 @@ export async function dispatch(
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
       }
-      const learnerCommunityPostsMatch =
-        /^\/v1\/learner\/communities\/([^/]+)\/posts$/.exec(path);
-      if (learnerCommunityPostsMatch && request.method === "GET") {
-        const parsed = communityListQuerySchema.safeParse({
-          cursor: query.get("cursor") ?? undefined,
-          limit: query.get("limit") ?? undefined,
-          category: query.get("category") ?? undefined,
-        });
-        if (!parsed.success)
-          return errorResponse(createPlatformError("validation_failed"));
-        const result = await listPosts(
-          deps.db,
-          learnerCommunityViewer,
-          learnerCommunitySchool,
-          decodeURIComponent(learnerCommunityPostsMatch[1]!),
-          parsed.data,
-        );
-        return result.ok
-          ? { status: 200, body: result.value }
-          : errorResponse(result.error);
-      }
-      if (learnerCommunityPostsMatch && request.method === "POST") {
-        const parsed = createCommunityPostBodySchema.safeParse(request.body ?? {});
-        if (!parsed.success)
-          return errorResponse(createPlatformError("validation_failed"));
-        const result = await createPost(
-          deps.db,
-          learnerCommunityViewer,
-          learnerCommunitySchool,
-          decodeURIComponent(learnerCommunityPostsMatch[1]!),
-          parsed.data,
-          deps.clock,
-        );
-        return result.ok
-          ? { status: 201, body: result.value }
-          : errorResponse(result.error);
-      }
       const learnerCommunityPostMatch =
         /^\/v1\/learner\/community-posts\/([^/]+)$/.exec(path);
       if (learnerCommunityPostMatch && request.method === "GET") {
@@ -2286,13 +2689,14 @@ export async function dispatch(
           learnerCommunityViewer,
           learnerCommunitySchool,
           decodeURIComponent(learnerCommunityPostMatch[1]!),
+          deps.clock.now(),
         );
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
       }
       if (learnerCommunityPostMatch && request.method === "PATCH") {
-        const parsed = updateCommunityPostBodySchema.safeParse(request.body ?? {});
+        const parsed = updateLearnerCommunityPostBodySchema.safeParse(request.body ?? {});
         if (!parsed.success)
           return errorResponse(createPlatformError("validation_failed"));
         const result = await updatePost(
@@ -2322,9 +2726,11 @@ export async function dispatch(
       const learnerCommunityCommentsMatch =
         /^\/v1\/learner\/community-posts\/([^/]+)\/comments$/.exec(path);
       if (learnerCommunityCommentsMatch && request.method === "GET") {
-        const parsed = communityListQuerySchema.safeParse({
+        const parsed = communityCommentListQuerySchema.safeParse({
           cursor: query.get("cursor") ?? undefined,
           limit: query.get("limit") ?? undefined,
+          before: query.get("before") ?? undefined,
+          commentId: query.get("commentId") ?? undefined,
         });
         if (!parsed.success)
           return errorResponse(createPlatformError("validation_failed"));
@@ -2399,6 +2805,190 @@ export async function dispatch(
           parsed.data,
           deps.clock,
         );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      const learnerPollVoteMatch =
+        /^\/v1\/learner\/community-posts\/([^/]+)\/poll\/vote$/.exec(path);
+      if (request.method === "PUT" && learnerPollVoteMatch) {
+        const parsed = voteCommunityPollBodySchema.safeParse(request.body ?? {});
+        if (!parsed.success)
+          return errorResponse(createPlatformError("validation_failed"));
+        const result = await voteInCommunityPoll(
+          deps.db,
+          learnerCommunityViewer,
+          learnerCommunitySchool,
+          decodeURIComponent(learnerPollVoteMatch[1]!),
+          parsed.data.optionIds,
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "GET" && path === "/v1/learner/unread-messages") {
+        const result = await getLearnerUnreadMessages(
+          deps.db,
+          learnerCommunityViewer,
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (path === "/v1/learner/conversations") {
+        if (request.method === "GET") {
+          const parsed = learnerConversationListQuerySchema.safeParse({
+            cursor: query.get("cursor") ?? undefined,
+            limit: query.get("limit") ?? undefined,
+          });
+          if (!parsed.success) {
+            return errorResponse(createPlatformError("validation_failed"));
+          }
+          const result = await listLearnerConversations(
+            deps.db,
+            learnerCommunityViewer,
+            parsed.data,
+            deps.clock,
+          );
+          return result.ok
+            ? { status: 200, body: result.value }
+            : errorResponse(result.error);
+        }
+        if (request.method === "POST") {
+          const parsed = startLearnerConversationBodySchema.safeParse(request.body ?? {});
+          if (!parsed.success) {
+            return errorResponse(createPlatformError("validation_failed"));
+          }
+          const result = await startLearnerConversation(
+            deps.db,
+            learnerCommunityViewer,
+            parsed.data.memberId,
+            deps.clock,
+          );
+          return result.ok
+            ? { status: 200, body: result.value }
+            : errorResponse(result.error);
+        }
+      }
+      const learnerConversationMatch =
+        /^\/v1\/learner\/conversations\/([^/]+)(?:\/(messages|read))?$/.exec(path);
+      if (learnerConversationMatch) {
+        const conversationId = decodeURIComponent(learnerConversationMatch[1]!);
+        const tail = learnerConversationMatch[2];
+        if (request.method === "GET" && !tail) {
+          const result = await getLearnerConversation(
+            deps.db,
+            learnerCommunityViewer,
+            conversationId,
+            deps.clock,
+          );
+          return result.ok
+            ? { status: 200, body: result.value }
+            : errorResponse(result.error);
+        }
+        if (request.method === "GET" && tail === "messages") {
+          const parsed = learnerDirectMessageListQuerySchema.safeParse({
+            cursor: query.get("cursor") ?? undefined,
+            limit: query.get("limit") ?? undefined,
+          });
+          if (!parsed.success) {
+            return errorResponse(createPlatformError("validation_failed"));
+          }
+          const result = await listLearnerDirectMessages(
+            deps.db,
+            learnerCommunityViewer,
+            conversationId,
+            parsed.data,
+            deps.clock,
+          );
+          return result.ok
+            ? { status: 200, body: result.value }
+            : errorResponse(result.error);
+        }
+        if (request.method === "POST" && tail === "messages") {
+          const parsed = sendLearnerDirectMessageBodySchema.safeParse(request.body ?? {});
+          if (!parsed.success) {
+            return errorResponse(createPlatformError("validation_failed"));
+          }
+          const result = await sendLearnerDirectMessage(
+            deps.db,
+            learnerCommunityViewer,
+            conversationId,
+            parsed.data,
+            deps.clock,
+          );
+          return result.ok
+            ? { status: 201, body: result.value }
+            : errorResponse(result.error);
+        }
+        if (request.method === "POST" && tail === "read") {
+          const result = await markLearnerConversationRead(
+            deps.db,
+            learnerCommunityViewer,
+            conversationId,
+            deps.clock,
+          );
+          return result.ok
+            ? { status: 200, body: result.value }
+            : errorResponse(result.error);
+        }
+      }
+      const learnerDirectMessageReportMatch =
+        /^\/v1\/learner\/direct-messages\/([^/]+)\/report$/.exec(path);
+      if (request.method === "POST" && learnerDirectMessageReportMatch) {
+        const parsed = reportLearnerDirectMessageBodySchema.safeParse(request.body ?? {});
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await reportLearnerDirectMessage(
+          deps.db,
+          learnerCommunityViewer,
+          decodeURIComponent(learnerDirectMessageReportMatch[1]!),
+          parsed.data,
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 201, body: result.value }
+          : errorResponse(result.error);
+      }
+      const learnerBlockMatch = /^\/v1\/learner\/blocked-members\/([^/]+)$/.exec(path);
+      if (learnerBlockMatch && (request.method === "PUT" || request.method === "DELETE")) {
+        const memberId = decodeURIComponent(learnerBlockMatch[1]!);
+        const result =
+          request.method === "PUT"
+            ? await blockLearnerMember(deps.db, learnerCommunityViewer, memberId, deps.clock)
+            : await unblockLearnerMember(deps.db, learnerCommunityViewer, memberId);
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "GET" && path === "/v1/learner/saved-posts") {
+        const parsed = learnerSavedPostsQuerySchema.safeParse({
+          cursor: query.get("cursor") ?? undefined,
+          limit: query.get("limit") ?? undefined,
+        });
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await listLearnerSavedPosts(
+          deps.db,
+          learnerCommunityViewer,
+          parsed.data,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      const learnerSavePostMatch =
+        /^\/v1\/learner\/community-posts\/([^/]+)\/save$/.exec(path);
+      if (learnerSavePostMatch && (request.method === "PUT" || request.method === "DELETE")) {
+        const postId = decodeURIComponent(learnerSavePostMatch[1]!);
+        const result =
+          request.method === "PUT"
+            ? await saveLearnerPost(deps.db, learnerCommunityViewer, postId, deps.clock)
+            : await unsaveLearnerPost(deps.db, learnerCommunityViewer, postId);
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
@@ -3406,6 +3996,7 @@ export async function dispatch(
           actorId: context.principalId,
           locale: parsed.data.locale,
           currency: parsed.data.currency,
+          timeZone: parsed.data.timeZone,
           hideCourseLitBranding: parsed.data.hideCourseLitBranding,
           hideFromSearch: parsed.data.hideFromSearch,
           blockAiTraining: parsed.data.blockAiTraining,
@@ -4048,11 +4639,46 @@ export async function dispatch(
       }
     }
 
+    if (path === "/v1/events" || path.startsWith("/v1/events/")) {
+      const eventResponse = await handleAdminEventRequest(
+        deps,
+        request,
+        path,
+        query,
+        context,
+        school.value.schoolId,
+      );
+      if (eventResponse) return eventResponse;
+    }
+
+    if (
+      path === "/v1/community-post-drafts" ||
+      path.startsWith("/v1/community-post-drafts/")
+    ) {
+      const draftResponse = await handleCommunityPostDraftRequest(
+        deps,
+        request,
+        path,
+        query,
+        context,
+        {
+          schoolId: school.value.schoolId,
+          schoolPublicId: school.value.publicId,
+          schoolAccountId: school.value.schoolAccountId,
+        },
+      );
+      if (draftResponse) return draftResponse;
+    }
+
     const adminCommunityViewer = { kind: "admin" as const, context };
     const communitySchool = {
       schoolId: context.tenantId!,
       publicId: school.value.publicId,
     };
+    // The member list shows bans and mutes as they are now.
+    if (/^\/v1\/(communit|community-memberships)/.test(path)) {
+      await liftExpiredCommunityBans(deps.db, { schoolId: context.tenantId! }, deps.clock);
+    }
     if (request.method === "GET" && path === "/v1/spaces") {
       const result = await listAdminSpaces(deps.db, context, school.value.schoolId);
       return result.ok
@@ -4106,6 +4732,27 @@ export async function dispatch(
       );
       return result.ok
         ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const spacePostsMatch = /^\/v1\/spaces\/([^/]+)\/posts$/.exec(path);
+    if (request.method === "POST" && spacePostsMatch) {
+      const parsed = createSpacePostBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await createSpacePost(
+        deps.db,
+        context,
+        {
+          schoolId: school.value.schoolId,
+          schoolPublicId: school.value.publicId,
+          schoolAccountId: school.value.schoolAccountId,
+        },
+        decodeURIComponent(spacePostsMatch[1]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 201, body: result.value }
         : errorResponse(result.error);
     }
     const spaceMatch = /^\/v1\/spaces\/([^/]+)$/.exec(path);
@@ -4213,44 +4860,6 @@ export async function dispatch(
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
     }
-    const communityCategoriesMatch = /^\/v1\/communities\/([^/]+)\/categories$/.exec(
-      path,
-    );
-    if (request.method === "POST" && communityCategoriesMatch) {
-      const parsed = addCommunityCategoryBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success)
-        return errorResponse(createPlatformError("validation_failed"));
-      const result = await addCommunityCategory(
-        deps.db,
-        context,
-        school.value.publicId,
-        decodeURIComponent(communityCategoriesMatch[1]!),
-        parsed.data.category,
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 200, body: result.value }
-        : errorResponse(result.error);
-    }
-    const communityCategoryMatch =
-      /^\/v1\/communities\/([^/]+)\/categories\/([^/]+)$/.exec(path);
-    if (request.method === "DELETE" && communityCategoryMatch) {
-      const parsed = deleteCommunityCategoryBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success)
-        return errorResponse(createPlatformError("validation_failed"));
-      const result = await deleteCommunityCategory(
-        deps.db,
-        context,
-        school.value.publicId,
-        decodeURIComponent(communityCategoryMatch[1]!),
-        decodeURIComponent(communityCategoryMatch[2]!),
-        parsed.data.migrateToCategory,
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 200, body: result.value }
-        : errorResponse(result.error);
-    }
     if (request.method === "DELETE" && communityMatch) {
       const result = await deleteCommunity(
         deps.db,
@@ -4258,6 +4867,217 @@ export async function dispatch(
         decodeURIComponent(communityMatch[1]!),
         deps.clock,
         deps.paymentProvider,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityDirectoryMatch = /^\/v1\/communities\/([^/]+)\/directory$/.exec(path);
+    if (request.method === "GET" && communityDirectoryMatch) {
+      const result = await getCommunityDirectorySettings(
+        deps.db,
+        context,
+        decodeURIComponent(communityDirectoryMatch[1]!),
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    if (request.method === "PATCH" && communityDirectoryMatch) {
+      const parsed = updateCommunityDirectorySettingsBodySchema.safeParse(
+        request.body ?? {},
+      );
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await updateCommunityDirectorySettings(
+        deps.db,
+        context,
+        decodeURIComponent(communityDirectoryMatch[1]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityAnalyticsMatch = /^\/v1\/communities\/([^/]+)\/analytics$/.exec(path);
+    if (request.method === "GET" && communityAnalyticsMatch) {
+      const parsed = communityAnalyticsQuerySchema.safeParse({
+        range: query.get("range") ?? undefined,
+        planId: query.get("planId") || undefined,
+      });
+      if (!parsed.success) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
+      const result = await getCommunityAnalytics(
+        deps.db,
+        context,
+        decodeURIComponent(communityAnalyticsMatch[1]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityMessagingMatch = /^\/v1\/communities\/([^/]+)\/messaging$/.exec(path);
+    if (request.method === "GET" && communityMessagingMatch) {
+      const result = await getCommunityMessagingSettings(
+        deps.db,
+        context,
+        decodeURIComponent(communityMessagingMatch[1]!),
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    if (request.method === "PATCH" && communityMessagingMatch) {
+      const parsed = updateCommunityMessagingSettingsBodySchema.safeParse(
+        request.body ?? {},
+      );
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await updateCommunityMessagingSettings(
+        deps.db,
+        context,
+        decodeURIComponent(communityMessagingMatch[1]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityGamificationMatch =
+      /^\/v1\/communities\/([^/]+)\/gamification$/.exec(path);
+    if (request.method === "GET" && communityGamificationMatch) {
+      const result = await getCommunityGamificationSettings(
+        deps.db,
+        context,
+        decodeURIComponent(communityGamificationMatch[1]!),
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    if (request.method === "PATCH" && communityGamificationMatch) {
+      const parsed = updateCommunityGamificationSettingsBodySchema.safeParse(
+        request.body ?? {},
+      );
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await updateCommunityGamificationSettings(
+        deps.db,
+        context,
+        decodeURIComponent(communityGamificationMatch[1]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityLeaderboardMatch =
+      /^\/v1\/communities\/([^/]+)\/leaderboard$/.exec(path);
+    if (request.method === "GET" && communityLeaderboardMatch) {
+      const parsed = communityLeaderboardQuerySchema.safeParse({
+        period: query.get("period") ?? undefined,
+        limit: query.get("limit") ?? undefined,
+      });
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await getCommunityLeaderboard(
+        deps.db,
+        context,
+        decodeURIComponent(communityLeaderboardMatch[1]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityChallengesMatch =
+      /^\/v1\/communities\/([^/]+)\/challenges$/.exec(path);
+    if (request.method === "GET" && communityChallengesMatch) {
+      const result = await listCommunityChallenges(
+        deps.db,
+        context,
+        decodeURIComponent(communityChallengesMatch[1]!),
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    if (request.method === "POST" && communityChallengesMatch) {
+      const parsed = createCommunityChallengeBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await createCommunityChallenge(
+        deps.db,
+        context,
+        decodeURIComponent(communityChallengesMatch[1]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 201, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityChallengeMatch =
+      /^\/v1\/communities\/([^/]+)\/challenges\/([^/]+)$/.exec(path);
+    if (request.method === "PATCH" && communityChallengeMatch) {
+      const parsed = updateCommunityChallengeBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await updateCommunityChallenge(
+        deps.db,
+        context,
+        decodeURIComponent(communityChallengeMatch[1]!),
+        decodeURIComponent(communityChallengeMatch[2]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    if (request.method === "DELETE" && communityChallengeMatch) {
+      const result = await deleteCommunityChallenge(
+        deps.db,
+        context,
+        decodeURIComponent(communityChallengeMatch[1]!),
+        decodeURIComponent(communityChallengeMatch[2]!),
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityWelcomeMatch = /^\/v1\/communities\/([^/]+)\/welcome$/.exec(path);
+    if (request.method === "GET" && communityWelcomeMatch) {
+      const result = await getCommunityWelcomeSettings(
+        deps.db,
+        context,
+        decodeURIComponent(communityWelcomeMatch[1]!),
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    if (request.method === "PATCH" && communityWelcomeMatch) {
+      const parsed = updateCommunityWelcomeSettingsBodySchema.safeParse(
+        request.body ?? {},
+      );
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await updateCommunityWelcomeSettings(
+        deps.db,
+        context,
+        decodeURIComponent(communityWelcomeMatch[1]!),
+        parsed.data,
+        deps.clock,
       );
       return result.ok
         ? { status: 200, body: result.value }
@@ -4287,8 +5107,8 @@ export async function dispatch(
       const parsed = communityMembershipListQuerySchema.safeParse({
         cursor: query.get("cursor") ?? undefined,
         limit: query.get("limit") ?? undefined,
-        category: query.get("category") ?? undefined,
         status: query.get("status") ?? undefined,
+        search: query.get("search") ?? undefined,
       });
       if (!parsed.success)
         return errorResponse(createPlatformError("validation_failed"));
@@ -4297,6 +5117,45 @@ export async function dispatch(
         context,
         decodeURIComponent(communityMembersMatch[1]!),
         parsed.data,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityMembersExportMatch =
+      /^\/v1\/communities\/([^/]+)\/members\/export$/.exec(path);
+    if (request.method === "GET" && communityMembersExportMatch) {
+      const parsed = communityMembersExportQuerySchema.safeParse({
+        status: query.get("status") ?? undefined,
+        search: query.get("search") ?? undefined,
+      });
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await exportCommunityMembers(
+        deps.db,
+        context,
+        decodeURIComponent(communityMembersExportMatch[1]!),
+        parsed.data,
+        deps.clock,
+      );
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    const communityMembersBulkMatch = /^\/v1\/communities\/([^/]+)\/members\/bulk$/.exec(
+      path,
+    );
+    if (request.method === "POST" && communityMembersBulkMatch) {
+      const parsed = bulkUpdateCommunityMembersBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success)
+        return errorResponse(createPlatformError("validation_failed"));
+      const result = await bulkUpdateCommunityMembers(
+        deps.db,
+        context,
+        decodeURIComponent(communityMembersBulkMatch[1]!),
+        parsed.data,
+        deps.clock,
+        deps.paymentProvider,
       );
       return result.ok
         ? { status: 200, body: result.value }
@@ -4321,11 +5180,58 @@ export async function dispatch(
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
     }
+    const communityModerationMatch =
+      /^\/v1\/community-memberships\/([^/]+)\/(ban|unban|mute|unmute|remove-content|moderation)$/.exec(
+        path,
+      );
+    if (communityModerationMatch) {
+      const membershipId = decodeURIComponent(communityModerationMatch[1]!);
+      const verb = communityModerationMatch[2]!;
+      if (request.method === "GET" && verb === "moderation") {
+        const result = await listCommunityMemberModeration(deps.db, context, membershipId);
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+      if (request.method === "POST" && verb !== "moderation") {
+        let input: CommunityModerationInput;
+        if (verb === "ban" || verb === "mute") {
+          const parsed = (
+            verb === "ban" ? banCommunityMemberBodySchema : muteCommunityMemberBodySchema
+          ).safeParse(request.body ?? {});
+          if (!parsed.success)
+            return errorResponse(createPlatformError("validation_failed"));
+          input = { action: verb, ...parsed.data };
+        } else {
+          const parsed = communityModerationReasonBodySchema.safeParse(request.body ?? {});
+          if (!parsed.success)
+            return errorResponse(createPlatformError("validation_failed"));
+          input = {
+            action: verb === "remove-content" ? "remove_content" : (verb as "unban" | "unmute"),
+            reason: parsed.data.reason,
+          };
+        }
+        const result = await moderateCommunityMembership(
+          deps.db,
+          context,
+          membershipId,
+          input,
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
+    }
     const communityPostsMatch = /^\/v1\/communities\/([^/]+)\/posts$/.exec(path);
     if (communityPostsMatch && request.method === "GET") {
-      const parsed = communityListQuerySchema.safeParse({
+      const parsed = communityPostListQuerySchema.safeParse({
         cursor: query.get("cursor") ?? undefined,
         limit: query.get("limit") ?? undefined,
+        spaceId: query.get("spaceId") ?? undefined,
+        search: query.get("search") ?? undefined,
+        authorId: query.get("authorId") ?? undefined,
+        sort: query.get("sort") ?? undefined,
       });
       if (!parsed.success)
         return errorResponse(createPlatformError("validation_failed"));
@@ -4335,25 +5241,10 @@ export async function dispatch(
         communitySchool,
         decodeURIComponent(communityPostsMatch[1]!),
         parsed.data,
+        deps.clock.now(),
       );
       return result.ok
         ? { status: 200, body: result.value }
-        : errorResponse(result.error);
-    }
-    if (communityPostsMatch && request.method === "POST") {
-      const parsed = createCommunityPostBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success)
-        return errorResponse(createPlatformError("validation_failed"));
-      const result = await createPost(
-        deps.db,
-        adminCommunityViewer,
-        communitySchool,
-        decodeURIComponent(communityPostsMatch[1]!),
-        parsed.data,
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 201, body: result.value }
         : errorResponse(result.error);
     }
     const communityPostMatch = /^\/v1\/community-posts\/([^/]+)$/.exec(path);
@@ -4388,9 +5279,11 @@ export async function dispatch(
     const communityPostCommentsMatch =
       /^\/v1\/community-posts\/([^/]+)\/comments$/.exec(path);
     if (communityPostCommentsMatch && request.method === "GET") {
-      const parsed = communityListQuerySchema.safeParse({
+      const parsed = communityCommentListQuerySchema.safeParse({
         cursor: query.get("cursor") ?? undefined,
         limit: query.get("limit") ?? undefined,
+        before: query.get("before") ?? undefined,
+        commentId: query.get("commentId") ?? undefined,
       });
       if (!parsed.success)
         return errorResponse(createPlatformError("validation_failed"));

@@ -3,13 +3,16 @@
 import { goLiveErrorMessage } from "@/lib/go-live-errors";
 import { orderBumpErrorMessage } from "@/lib/order-bump";
 import {
+  BarChart3,
   ExternalLink,
+  CalendarClock,
   Flag,
   LayoutGrid,
   MoreHorizontal,
   Settings,
   Users,
 } from "lucide-react";
+import { PlatformTabNav } from "@courselit/components-library";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -36,9 +39,11 @@ import {
 import { truncateText } from "@/lib/truncate";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 import { storefrontUrl } from "@/lib/storefront-url";
-import { cn } from "@/lib/utils";
+import { CommunityAnalytics } from "./community-analytics";
 import { CommunityDetails } from "./community-details";
 import { CommunityMembers } from "./community-members";
+import { CommunityPosts } from "./community-posts";
+import { draftErrorMessage } from "@/lib/community-post-drafts";
 import { CommunityReports } from "./community-reports";
 import { CommunitySpaces } from "./community-spaces";
 import { CommunityNotSetUp, CommunitySetup } from "./community-setup";
@@ -59,7 +64,9 @@ export type CommunityManageSection =
   | "setup"
   | "memberships"
   | "spaces"
-  | "reports";
+  | "posts"
+  | "reports"
+  | "analytics";
 
 type ApiError = { message?: string; details?: { reason?: string } };
 
@@ -77,11 +84,22 @@ function communityApiErrorMessage(error: ApiError | null, fallback: string) {
   if (goLive) return goLive;
   const orderBump = orderBumpErrorMessage(error?.details?.reason);
   if (orderBump) return orderBump;
+  const draft = draftErrorMessage(error?.details?.reason);
+  if (draft) return draft;
   return inviteErrorMessage(error, fallback);
 }
 
-/** "3", or "10+" when there are more pending items than one page. */
-function pendingLabel(body: { items?: unknown[]; nextCursor?: string | null }) {
+/**
+ * "3", or "10+" when there are more pending items than one page. The member
+ * list's first page carries exact counts, which win when present.
+ */
+function pendingLabel(body: {
+  items?: unknown[];
+  nextCursor?: string | null;
+  statusCounts?: { pending?: number };
+}) {
+  const exact = body.statusCounts?.pending;
+  if (typeof exact === "number") return exact > 0 ? exact.toLocaleString() : null;
   const count = body.items?.length ?? 0;
   if (count === 0) return null;
   return body.nextCursor ? `${count}+` : String(count);
@@ -92,14 +110,18 @@ const SECTION_LABELS: Record<CommunityManageSection, string | null> = {
   setup: "Set up",
   memberships: "Members",
   spaces: "Spaces",
+  posts: "Posts",
   reports: "Reports",
+  analytics: "Analytics",
 };
 
 function sectionFor(pathname: string): CommunityManageSection {
   if (pathname.startsWith("/community/setup")) return "setup";
   if (pathname.startsWith("/community/memberships")) return "memberships";
   if (pathname.startsWith("/community/spaces")) return "spaces";
+  if (pathname.startsWith("/community/posts")) return "posts";
   if (pathname.startsWith("/community/reports")) return "reports";
+  if (pathname.startsWith("/community/analytics")) return "analytics";
   return "details";
 }
 
@@ -178,8 +200,13 @@ export function CommunityAdmin() {
     async (communityId: string) => {
       const base = `/api/v1/communities/${encodeURIComponent(communityId)}`;
       const [members, reports] = await Promise.all([
-        request<{ items?: unknown[]; nextCursor?: string | null }>(
-          communityPagePath(`${base}/members`, null, { status: "pending" }),
+        request<{
+          items?: unknown[];
+          nextCursor?: string | null;
+          statusCounts?: { pending?: number };
+        }>(
+          // One row is enough: the exact count comes with the first page.
+          communityPagePath(`${base}/members`, null, { status: "pending", limit: "1" }),
         ).catch(() => ({ items: [] })),
         request<{ items?: unknown[]; nextCursor?: string | null }>(
           communityPagePath(`${base}/reports`, null, { status: "pending" }),
@@ -220,6 +247,7 @@ export function CommunityAdmin() {
   const canWrite = hasSchoolPermission(school, "communities:write");
   const canModerate = hasSchoolPermission(school, "communities:moderate");
   const canEditWebsite = hasSchoolPermission(school, "storefront:write");
+  const canReadAnalytics = hasSchoolPermission(school, "analytics:read");
   const host = school?.storefrontHost?.trim();
   const address = `${host || "[your-school]"}/join`;
   const salesPageUrl = storefrontUrl("/join", school?.storefrontOrigin);
@@ -264,7 +292,11 @@ export function CommunityAdmin() {
 
   function renderBody() {
     if (!community || !school) return null;
-    if (!canWrite && !(section === "reports" && canModerate)) {
+    if (
+      !canWrite &&
+      !((section === "reports" || section === "posts") && canModerate) &&
+      !(section === "analytics" && canReadAnalytics)
+    ) {
       return <PermissionMessage permission="communities:write" />;
     }
     if (!community.enabled && section === "setup") {
@@ -318,11 +350,25 @@ export function CommunityAdmin() {
         icon: LayoutGrid,
       },
       {
+        value: "posts",
+        label: "Posts",
+        href: "/community/posts",
+        count: null,
+        icon: CalendarClock,
+      },
+      {
         value: "reports",
         label: "Reports",
         href: "/community/reports",
         count: pendingReports,
         icon: Flag,
+      },
+      {
+        value: "analytics",
+        label: "Analytics",
+        href: "/community/analytics",
+        count: null,
+        icon: BarChart3,
       },
     ] as const;
     const activeSection = section === "setup" ? "details" : section;
@@ -387,37 +433,30 @@ export function CommunityAdmin() {
           </div>
         </div>
         {/* Same pill tabs as a product's Overview, Content and Settings. */}
-        <nav aria-label="Community" className="-mt-1 flex gap-1.5 overflow-x-auto">
-          {tabs.map((tab) => {
-            const active = tab.value === activeSection;
-            if (tab.value === "details" && !canWrite) return null;
-            if (tab.value === "memberships" && !canWrite) return null;
-            if (tab.value === "spaces" && !canWrite) return null;
-            if (tab.value === "reports" && !canModerate) return null;
-            const Icon = tab.icon;
-            return (
-              <Link
-                key={tab.value}
-                href={tab.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "inline-flex h-11 flex-none items-center gap-2 rounded-[var(--radius)] px-3.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                  active
-                    ? "bg-[var(--primary-soft)] font-semibold text-foreground"
-                    : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-              >
-                <Icon className="size-[17px]" aria-hidden="true" />
-                {tab.label}
-                {tab.count ? (
-                  <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
-                    {tab.count}
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
-        </nav>
+        <PlatformTabNav
+          ariaLabel="Community"
+          className="-mt-1"
+          linkComponent={Link}
+          value={activeSection}
+          items={tabs
+            .filter((tab) => {
+              if (tab.value === "details" || tab.value === "memberships" || tab.value === "spaces")
+                return canWrite;
+              if (tab.value === "posts" || tab.value === "reports") return canModerate;
+              if (tab.value === "analytics") return canReadAnalytics;
+              return true;
+            })
+            .map((tab) => {
+              const Icon = tab.icon;
+              return {
+                value: tab.value,
+                href: tab.href,
+                label: tab.label,
+                icon: <Icon />,
+                badge: tab.count ? tab.count : undefined,
+              };
+            })}
+        />
         {/* Panels stay mounted so switching tabs never reloads them. */}
         <div hidden={activeSection !== "details"}>
           <CommunityDetails
@@ -451,6 +490,16 @@ export function CommunityAdmin() {
             <CommunitySpaces />
           </div>
         ) : null}
+        {canModerate && activeSection === "posts" ? (
+          // Mounted only while open, so it shows the worker's latest publishes.
+          <CommunityPosts
+            schoolId={school.id}
+            schoolTimeZone={school.timeZone}
+            request={request}
+            setNotice={setNotice}
+            setError={setError}
+          />
+        ) : null}
         {canModerate ? (
           <div hidden={activeSection !== "reports"}>
             <CommunityReports
@@ -462,6 +511,10 @@ export function CommunityAdmin() {
               setError={setError}
             />
           </div>
+        ) : null}
+        {canReadAnalytics && activeSection === "analytics" ? (
+          // Mounted only while open, so it shows the latest figures.
+          <CommunityAnalytics communityId={community.id} plans={plans} request={request} />
         ) : null}
         <Dialog open={confirmOffline} onOpenChange={setConfirmOffline}>
           <DialogContent>

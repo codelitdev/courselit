@@ -9,6 +9,7 @@ import {
   MoreHorizontal,
   Settings,
 } from "lucide-react";
+import { PlatformTabNav } from "@courselit/components-library";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -591,39 +592,23 @@ export function ProductWorkspace({
         {canWriteProducts || showPeriod ? (
           <div className="-mt-1 flex flex-wrap items-center justify-between gap-3">
             {canWriteProducts ? (
-              <nav
-                aria-label={isDownload ? "Download sections" : "Course sections"}
-                className="flex min-w-0 gap-1.5 overflow-x-auto"
-              >
-                {tabs.map((tab) => {
-                  const active = tab.value === view;
+              <PlatformTabNav
+                ariaLabel={isDownload ? "Download sections" : "Course sections"}
+                linkComponent={Link}
+                value={view}
+                items={tabs.map((tab) => {
                   const Icon = tab.icon;
-                  return (
-                    <Link
-                      key={tab.value}
-                      href={tab.href}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "inline-flex h-11 flex-none items-center gap-2 rounded-[var(--radius)] px-3.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                        active
-                          ? "bg-[var(--primary-soft)] font-semibold text-foreground"
-                          : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
-                      )}
-                    >
-                      <Icon className="size-[17px]" aria-hidden="true" />
-                      {tab.label}
-                      {tab.value === "content" && !isDownload && counts.drafts > 0 ? (
-                        <span
-                          className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground"
-                          aria-label={plural(counts.drafts, "draft")}
-                        >
-                          {counts.drafts}
-                        </span>
-                      ) : null}
-                    </Link>
-                  );
+                  const drafts = tab.value === "content" && !isDownload ? counts.drafts : 0;
+                  return {
+                    value: tab.value,
+                    href: tab.href,
+                    label: tab.label,
+                    icon: <Icon />,
+                    badge: drafts > 0 ? drafts : undefined,
+                    badgeLabel: drafts > 0 ? plural(drafts, "draft") : undefined,
+                  };
                 })}
-              </nav>
+              />
             ) : null}
             {showPeriod ? (
               <Select

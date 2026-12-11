@@ -10,6 +10,8 @@ import { FileText, Film } from "lucide-react";
 import Image from "next/image";
 import type { ComponentProps } from "react";
 import type { SalesPage, StorefrontPlan } from "@/components/products/product-types";
+import { Button } from "@/components/ui/codelit/button";
+import type { AdminCommunityMemberProfile } from "@/lib/community-directory";
 import { cn } from "@/lib/utils";
 
 export type School = {
@@ -19,6 +21,8 @@ export type School = {
   storefrontHost?: string | null;
   storefrontOrigin?: string | null;
   currency: string;
+  /** The school's IANA time zone; scheduled posts start in it. */
+  timeZone?: string | null;
   permissions?: readonly string[];
   selected?: boolean;
 };
@@ -38,7 +42,6 @@ export type Community = {
   slug: string;
   description: string;
   banner: string;
-  categories: string[];
   autoAcceptMembers: boolean;
   joiningReasonText: string;
   enabled: boolean;
@@ -56,11 +59,23 @@ export type Membership = {
   learnerId: string | null;
   adminUserId: string | null;
   member: CommunityActor | null;
-  status: "active" | "payment_failed" | "expired" | "pending" | "rejected" | "paused";
+  status:
+    | "active"
+    | "payment_failed"
+    | "expired"
+    | "pending"
+    | "rejected"
+    | "paused"
+    | "banned";
   role: "member" | "moderator" | "owner";
   joiningReason: string;
   rejectionReason: string | null;
   paymentPlanId: string | null;
+  /** A banned membership's end: null for a ban, set for a suspension. */
+  bannedUntil?: string | null;
+  /** Muted: reads the community but can't post, comment or react. */
+  muted?: boolean;
+  mutedUntil?: string | null;
   subscriptionId?: string | null;
   subscriptionMethod?: string | null;
   /** A join request that has already paid; rejecting it refunds the payment. */
@@ -70,6 +85,13 @@ export type Membership = {
    * approved until the payment arrives.
    */
   awaitingPayment?: boolean;
+  /** Last sign-in, post or comment, whichever is later. */
+  lastSeenAt?: string | null;
+  postsCount?: number;
+  /** Paid for this community, net of refunds, per currency. */
+  totalPaid?: Array<{ currency: string; amountMinor: number }>;
+  /** The member's community profile. */
+  profile?: AdminCommunityMemberProfile;
   createdAt: string;
   updatedAt: string;
 };
@@ -80,7 +102,8 @@ export type Post = {
   authorKind: "learner" | "admin" | null;
   title: string;
   content: string;
-  category: string;
+  /** The space the post is in. */
+  spaceId: string | null;
   pinned: boolean;
   createdAt: string;
 };
@@ -99,7 +122,8 @@ export type CommunityMedia = {
 export type Report = {
   id: string;
   communityId: string;
-  contentType: "post" | "comment" | "reply";
+  /** `message` is a direct message; staff see only that one message. */
+  contentType: "post" | "comment" | "reply" | "message";
   contentId: string;
   contentParentId: string | null;
   authorKind: "learner" | "admin" | null;
@@ -110,6 +134,8 @@ export type Report = {
     gifUrls?: string[];
     videoUrls?: string[];
     author: CommunityActor | null;
+    /** Set for a reported post: whether its comments are turned off. */
+    commentsLocked?: boolean;
   } | null;
   reason: string;
   status: "pending" | "accepted" | "rejected";
@@ -123,6 +149,8 @@ export type CommunityRequest = <T>(path: string, init?: RequestInit) => Promise<
 export type { SalesPage, StorefrontPlan };
 
 export const COMMUNITY_PAGE_SIZE = 10;
+/** Page size for the admin's moderation tables (members, reports). */
+export const COMMUNITY_TABLE_PAGE_SIZE = 50;
 
 export function communityPagePath(
   path: string,
@@ -368,58 +396,6 @@ export function CommunityCard({
   );
 }
 
-/** Segmented filter used by the Members and Reports tabs. */
-export function SegmentedFilter<T extends string>({
-  value,
-  onChange,
-  items,
-  ariaLabel,
-}: {
-  value: T;
-  onChange: (value: T) => void;
-  items: { value: T; label: string; count?: number | string | null }[];
-  ariaLabel: string;
-}) {
-  return (
-    <div
-      role="tablist"
-      aria-label={ariaLabel}
-      className="inline-flex items-center gap-1 rounded-lg bg-muted p-1"
-    >
-      {items.map((item) => {
-        const active = item.value === value;
-        return (
-          <button
-            key={item.value}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(item.value)}
-            className={cn(
-              "inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm transition-colors",
-              active
-                ? "bg-card font-medium text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {item.label}
-            {item.count !== undefined && item.count !== null ? (
-              <span
-                className={cn(
-                  "rounded-full px-1.5 text-xs",
-                  active ? "bg-[var(--primary-soft)] text-primary" : "",
-                )}
-              >
-                {item.count}
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 export function StatusBadge({
   tone,
   children,
@@ -440,5 +416,40 @@ export function StatusBadge({
       <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
       {children}
     </span>
+  );
+}
+
+/**
+ * A card's own save controls, shown once its text is edited, the same as
+ * product settings: switches and choices elsewhere save immediately.
+ */
+export function SaveRow({
+  dirty,
+  saving,
+  canSave = true,
+  label,
+  onDiscard,
+  onSave,
+}: {
+  dirty: boolean;
+  saving: boolean;
+  canSave?: boolean;
+  label: string;
+  onDiscard: () => void;
+  onSave: () => void;
+}) {
+  if (!dirty) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+      <span className="mr-auto text-sm text-muted-foreground">
+        You have unsaved changes.
+      </span>
+      <Button type="button" variant="ghost" onClick={onDiscard} disabled={saving}>
+        Discard
+      </Button>
+      <Button type="button" onClick={onSave} disabled={saving || !canSave}>
+        {saving ? "Saving…" : label}
+      </Button>
+    </div>
   );
 }
