@@ -515,6 +515,8 @@ export async function createCommunityPlan(
         isDefault: existing.every((plan) => !plan.isDefault),
         recommended: false,
         createdBy: context.principalId,
+        trialDays: null,
+        trialRequiresPaymentMethod: true,
         createdAt: now,
         updatedAt: now,
       };

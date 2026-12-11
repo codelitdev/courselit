@@ -128,10 +128,14 @@
       "paid": "Pagado",
       "refunded": "Reembolsado",
       "disputed": "En disputa",
-      "failed": "Fallido"
+      "failed": "Fallido",
+      "trialing": "Prueba gratuita"
     },
     "manageMembership": "Gestionar membresía",
     "manageSubscription": "Gestionar suscripción",
+    "trialEnds": "Prueba gratuita, termina el {date}",
+    "trialEnded": "Prueba gratuita, terminó el {date}",
+    "trialEndedBadge": "Prueba terminada",
     "itemsLabel": "Artículos de este pedido",
     "itemLine": "{title}: {amount}",
     "addOnItemLine": "{title} (complemento): {amount}"

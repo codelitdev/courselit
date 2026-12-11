@@ -296,10 +296,13 @@ describe("the provider a purchase was made with", () => {
         })
         .where(eq(schema.schools.id, world.schoolA.id));
 
-      expect((await getPaymentProvider(runtime.db, world.schoolA.id))?.name).toBe("razorpay");
-      expect((await getConfiguredPaymentProvider(runtime.db, world.schoolA.id, "stripe"))?.name).toBe(
-        "stripe",
+      expect((await getPaymentProvider(runtime.db, world.schoolA.id))?.name).toBe(
+        "razorpay",
       );
+      expect(
+        (await getConfiguredPaymentProvider(runtime.db, world.schoolA.id, "stripe"))
+          ?.name,
+      ).toBe("stripe");
     } finally {
       await runtime.close();
     }
@@ -511,5 +514,27 @@ describe.serial("Razorpay trial checkout", () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+});
+
+describe("Stripe trial checkout completion", () => {
+  it("ignores the $0 trial start but counts a charged completion", async () => {
+    const fixtures = (
+      await import("./payment-adapter-fixtures/stripe.json", { with: { type: "json" } })
+    ).default as Record<string, unknown>;
+    const provider = paymentProviderFromSettings({
+      provider: "stripe",
+      stripe: { secretKey: "sk_test" },
+    })!;
+    expect(
+      provider.parseWebhook(JSON.stringify(fixtures.trialCheckoutCompleted), {})
+        .eventType,
+    ).toBe("payment.ignored");
+    const charged = provider.parseWebhook(
+      JSON.stringify(fixtures.trialCheckoutCharged),
+      {},
+    );
+    expect(charged.eventType).toBe("payment.succeeded");
+    expect(charged.data.amount).toBe(2500);
   });
 });

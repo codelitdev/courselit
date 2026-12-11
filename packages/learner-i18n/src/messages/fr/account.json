@@ -128,10 +128,14 @@
       "paid": "Payé",
       "refunded": "Remboursé",
       "disputed": "Contesté",
-      "failed": "Échoué"
+      "failed": "Échoué",
+      "trialing": "Essai gratuit"
     },
     "manageMembership": "Gérer l’adhésion",
     "manageSubscription": "Gérer l’abonnement",
+    "trialEnds": "Essai gratuit, se termine le {date}",
+    "trialEnded": "Essai gratuit, terminé le {date}",
+    "trialEndedBadge": "Essai terminé",
     "itemsLabel": "Articles de cette commande",
     "itemLine": "{title} : {amount}",
     "addOnItemLine": "{title} (option) : {amount}"

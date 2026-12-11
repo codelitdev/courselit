@@ -128,10 +128,14 @@
       "paid": "Bezahlt",
       "refunded": "Erstattet",
       "disputed": "Angefochten",
-      "failed": "Fehlgeschlagen"
+      "failed": "Fehlgeschlagen",
+      "trialing": "Kostenlose Testphase"
     },
     "manageMembership": "Mitgliedschaft verwalten",
     "manageSubscription": "Abo verwalten",
+    "trialEnds": "Kostenlose Testphase, endet am {date}",
+    "trialEnded": "Kostenlose Testphase, endete am {date}",
+    "trialEndedBadge": "Testphase beendet",
     "itemsLabel": "Artikel in dieser Bestellung",
     "itemLine": "{title}: {amount}",
     "addOnItemLine": "{title} (Zusatzprodukt): {amount}"

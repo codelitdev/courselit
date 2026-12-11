@@ -525,6 +525,25 @@ async function purchaseSections(c: Collector) {
     expiresAt: iso(s.session.expiresAt),
   }));
 
+  const trialUsages = await db
+    .select()
+    .from(schema.learnerTrialUsages)
+    .where(
+      and(
+        eq(schema.learnerTrialUsages.schoolId, schoolId),
+        eq(schema.learnerTrialUsages.schoolAccountId, account.id),
+      ),
+    )
+    .orderBy(asc(schema.learnerTrialUsages.createdAt))
+    .limit(LIMIT);
+  const freeTrials: Row[] = capped(c, "freeTrials", trialUsages).map((usage) => ({
+    type: usage.entityType,
+    resourceId: usage.entityId,
+    status: usage.status,
+    createdAt: iso(usage.createdAt),
+    updatedAt: iso(usage.updatedAt),
+  }));
+
   return {
     orders: orderRows,
     orderItems,
@@ -533,6 +552,7 @@ async function purchaseSections(c: Collector) {
     subscriptions,
     refunds,
     checkoutSessions,
+    freeTrials,
   };
 }
 
@@ -1858,6 +1878,7 @@ export async function collectLearnerData(
     subscriptions: purchases.subscriptions,
     refunds: purchases.refunds,
     checkoutSessions: purchases.checkoutSessions,
+    freeTrials: purchases.freeTrials,
     lessonProgress: learning.lessonProgress,
     quizResults: learning.quizResults,
     scorm: learning.scorm,

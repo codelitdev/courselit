@@ -16,6 +16,7 @@ import {
   telemetrySinkFrom,
 } from "./telemetry.js";
 import { startSsoJobs } from "./sso-jobs.js";
+import { processTrialEnds } from "./trial-jobs.js";
 import { createPostgresRuntime } from "./runtime.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -180,6 +181,21 @@ try {
   };
   const firstRetention = setTimeout(retention, 5 * 60_000);
   const retentionTimer = setInterval(retention, DATA_RETENTION_INTERVAL_MS);
+  // Ends access for cancelled free trials once their end has passed.
+  let trialEndRunning = false;
+  const trialEndTimer = setInterval(async () => {
+    if (trialEndRunning) return;
+    trialEndRunning = true;
+    try {
+      await processTrialEnds(runtime.db, runtime.clock, {
+        logger: observability.logger,
+      });
+    } catch (error) {
+      observability.captureException({ error, source: "worker.trial_ends" });
+    } finally {
+      trialEndRunning = false;
+    }
+  }, 60_000);
   await new Promise<void>((resolve) => {
     const stop = () => {
       clearTimeout(firstRetention);
@@ -189,6 +205,7 @@ try {
       clearInterval(dripTimer);
       clearInterval(digestTimer);
       clearInterval(reminderTimer);
+      clearInterval(trialEndTimer);
       stopIntegrationWorker();
       stopSsoJobs();
       void (billingWorkers?.stop() ?? Promise.resolve()).finally(resolve);

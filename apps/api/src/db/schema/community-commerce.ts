@@ -11,7 +11,9 @@ import {
 import { communities } from "./communities.js";
 import { schoolAccounts, schools } from "./schools.js";
 import {
+  type CheckoutAttemptStatus,
   checkoutDiscountColumns,
+  checkoutTrialColumns,
   paymentDiscountColumns,
   storefrontPlans,
 } from "./storefront.js";
@@ -43,12 +45,13 @@ export const communityCheckoutAttempts = pgTable(
     providerCheckoutId: text("provider_checkout_id"),
     providerCheckoutUrl: text("provider_checkout_url"),
     status: text("status")
-      .$type<"pending" | "paid" | "failed" | "cancelled" | "refunded" | "disputed">()
+      .$type<CheckoutAttemptStatus>()
       .notNull()
       .default("pending"),
     currency: text("currency").notNull(),
     amountMinor: integer("amount_minor").notNull(),
     ...checkoutDiscountColumns(),
+    ...checkoutTrialColumns(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
     completedAt: timestamp("completed_at", { withTimezone: true }),

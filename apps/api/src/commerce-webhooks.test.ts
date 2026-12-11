@@ -632,9 +632,9 @@ describe.serial("payment webhooks: Stripe products", () => {
     await env.runtime.close();
   });
 
-  it("ignores trial events until commerce tracks trials", async () => {
-    // No plan offers a trial yet; a trial start must not be taken for an
-    // active, paid subscription, nor its $0 checkout for a payment.
+  it("ignores trial events for a checkout that didn't offer a trial", async () => {
+    // A trial start must not be taken for an active, paid subscription, nor
+    // its $0 checkout for a payment (trials: commerce-trials.test.ts).
     const env = await setup("stripe");
     const sale = await buyProduct(env, "subscription");
     const metadata = { ...sale.metadata, courselit_trial_days: "7" };

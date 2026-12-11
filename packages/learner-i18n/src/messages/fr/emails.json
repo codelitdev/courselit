@@ -56,6 +56,7 @@
     "paidBody": "Merci pour votre achat auprès de {school}. Vous avez désormais accès à {item}.",
     "paidBodyWithAddOn": "Merci pour votre achat auprès de {school}. Vous avez désormais accès à {item} et à {addOn}.",
     "awaitingApprovalBody": "Merci pour votre paiement à {school}. Votre demande pour rejoindre {item} est en attente d'approbation ; nous vous préviendrons dès qu'elle aura été examinée. Si elle est refusée, votre paiement sera remboursé.",
+    "trialConvertedBody": "Votre essai gratuit de {item} est terminé et votre abonnement a commencé. Merci pour votre paiement !",
     "item": "Article : {item} ({plan})",
     "itemWithAmount": "Article : {item} ({plan}), {amount}",
     "amount": "Montant : {amount}",
@@ -66,6 +67,21 @@
     "openItem": "Ouvrir {item}",
     "goToCommunity": "Accéder à la communauté",
     "footer": "Vos achats et reçus sont toujours disponibles dans votre compte."
+  },
+  "trialStarted": {
+    "subject": "Votre essai gratuit de {item} a commencé",
+    "body": "Votre essai gratuit de {item} proposé par {school} a commencé. Vous avez un accès complet à tout le contenu de l’offre {plan} jusqu’au {date}.",
+    "priceAfter": "{interval, select, year {Après votre essai, votre abonnement continue au prix de {price} par an.} other {Après votre essai, votre abonnement continue au prix de {price} par mois.}}",
+    "firstCharge": "Votre premier paiement de {amount} sera prélevé le {date}.",
+    "noCard": "Pour garder votre accès après le {date}, ajoutez un moyen de paiement avant la fin de votre essai.",
+    "cancel": "Vous pouvez annuler à tout moment avant le {date} depuis votre compte, sans aucun prélèvement.",
+    "manage": "Gérer votre abonnement"
+  },
+  "trialEnded": {
+    "subject": "Votre essai gratuit de {item} est terminé",
+    "body": "Votre essai gratuit de {item} s’est terminé le {date} et votre accès a donc pris fin. Aucun montant ne vous a été prélevé.",
+    "subscribeHint": "Vous pouvez vous abonner à tout moment pour reprendre là où vous vous étiez arrêté.",
+    "subscribe": "S’abonner à {item}"
   },
   "communityLeft": {
     "subjectCancelled": "Votre abonnement à {community} est annulé",

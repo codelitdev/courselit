@@ -45,6 +45,8 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   community_subscriptions: { section: "subscriptions" },
   // A use of a discount code: the code and what it took off are on the order.
   coupon_redemptions: { section: "orders" },
+  // That the learner has had their one free trial of a product or community.
+  learner_trial_usages: { section: "freeTrials" },
   coupons: { excluded: STAFF_CONTENT },
 
   // Learning

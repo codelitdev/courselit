@@ -81,6 +81,8 @@
     "cancelled": "Este pago fue cancelado.",
     "refunded": "Este pago fue reembolsado, por lo que el acceso ya no está activo.",
     "underReview": "Este pago está en revisión. Comunícate con la escuela para obtener ayuda.",
+    "thankYouTrial": "¡Tu prueba gratuita ha comenzado!",
+    "trialStarted": "Tu prueba gratuita ha comenzado. Tu acceso está listo.",
     "checking": "Verificando…",
     "checkAgain": "Volver a verificar el estado",
     "startLearning": "Empezar a aprender",

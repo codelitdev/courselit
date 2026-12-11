@@ -1,5 +1,7 @@
-import { pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { communityCheckoutAttempts } from "./community-commerce.js";
+import { subscriptionTrialColumns } from "./storefront.js";
 
 export const communitySubscriptions = pgTable(
   "community_subscriptions",
@@ -25,6 +27,7 @@ export const communitySubscriptions = pgTable(
       () => communityCheckoutAttempts.id,
       { onDelete: "set null" },
     ),
+    ...subscriptionTrialColumns(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
@@ -32,5 +35,8 @@ export const communitySubscriptions = pgTable(
     providerSubscription: uniqueIndex(
       "community_subscriptions_provider_subscription_uidx",
     ).on(table.providerSubscriptionId),
+    unconvertedTrial: index("community_subscriptions_unconverted_trial_idx")
+      .on(table.trialEndsAt)
+      .where(sql`${table.trialEndsAt} IS NOT NULL AND ${table.trialConvertedAt} IS NULL`),
   }),
 );

@@ -128,10 +128,14 @@
       "paid": "Pago",
       "refunded": "Reembolsado",
       "disputed": "Contestado",
-      "failed": "Falhou"
+      "failed": "Falhou",
+      "trialing": "Teste grátis"
     },
     "manageMembership": "Gerenciar assinatura da comunidade",
     "manageSubscription": "Gerenciar assinatura",
+    "trialEnds": "Teste grátis, termina em {date}",
+    "trialEnded": "Teste grátis, terminou em {date}",
+    "trialEndedBadge": "Teste encerrado",
     "itemsLabel": "Itens deste pedido",
     "itemLine": "{title}: {amount}",
     "addOnItemLine": "{title} (complemento): {amount}"

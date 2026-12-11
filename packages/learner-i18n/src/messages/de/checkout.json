@@ -81,6 +81,8 @@
     "cancelled": "Diese Zahlung wurde storniert.",
     "refunded": "Diese Zahlung wurde erstattet, daher ist der Zugang nicht mehr aktiv.",
     "underReview": "Diese Zahlung wird geprüft. Bitte wende dich an die Schule, wenn du Hilfe brauchst.",
+    "thankYouTrial": "Deine kostenlose Testphase hat begonnen!",
+    "trialStarted": "Deine kostenlose Testphase hat begonnen. Dein Zugang ist bereit.",
     "checking": "Wird geprüft…",
     "checkAgain": "Status erneut prüfen",
     "startLearning": "Loslernen",
