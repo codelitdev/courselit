@@ -101,4 +101,71 @@ describe("translated prices", () => {
       ),
     ).toBe("50,00 € × 3");
   });
+
+  it("leads with a free trial in the language's words", () => {
+    expect(
+      formatPlanPrice(
+        {
+          type: "subscription",
+          amountMinor: 2900,
+          currency: "EUR",
+          billingInterval: "month",
+          trialDays: 7,
+        },
+        { text },
+      ),
+    ).toBe("7 Tage kostenlos, dann 29,00\u00a0€ / Monat");
+    expect(
+      formatPlanPrice(
+        {
+          type: "subscription",
+          amountMinor: 2900,
+          currency: "EUR",
+          billingInterval: "year",
+          trialDays: 1,
+        },
+        { text },
+      ),
+    ).toBe("1 Tag kostenlos, dann 29,00\u00a0€ / Jahr");
+  });
+});
+
+describe("free trials", () => {
+  const monthly = {
+    type: "subscription",
+    amountMinor: 2900,
+    currency: "USD",
+    billingInterval: "month",
+  } as const;
+
+  it("says the trial, then the price after it", () => {
+    expect(formatPlanPrice({ ...monthly, trialDays: 7 })).toBe(
+      `Free for 7 days, then ${usd(2900)} / month`,
+    );
+    expect(formatPlanPrice({ ...monthly, trialDays: 1 })).toBe(
+      `Free for 1 day, then ${usd(2900)} / month`,
+    );
+  });
+
+  it("uses the catalogue's plural forms", () => {
+    const { locale, t } = createLearnerTranslator("en");
+    const text = priceTextFor(locale, t);
+    expect(formatPlanPrice({ ...monthly, trialDays: 7 }, { text })).toStartWith(
+      "Free for 7 days, then ",
+    );
+    expect(formatPlanPrice({ ...monthly, trialDays: 1 }, { text })).toStartWith(
+      "Free for 1 day, then ",
+    );
+  });
+
+  it("says nothing of a trial without one, or on plans that can't have one", () => {
+    expect(formatPlanPrice({ ...monthly, trialDays: null })).toBe(`${usd(2900)} / month`);
+    expect(formatPlanPrice(monthly)).toBe(`${usd(2900)} / month`);
+    expect(
+      formatPlanPrice({ type: "onetime", amountMinor: 2900, currency: "USD", trialDays: 7 }),
+    ).toBe(usd(2900));
+    expect(
+      formatPlanPrice({ type: "free", amountMinor: 0, currency: "USD", trialDays: 7 }),
+    ).toBe("Free");
+  });
 });

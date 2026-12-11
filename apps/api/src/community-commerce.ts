@@ -27,6 +27,7 @@ import {
   supersedeCommunitySubscriptions,
 } from "./community-billing.js";
 import { communityPlanToDto } from "./community-plans.js";
+import { capabilityFromSettings, publicTrialFields } from "./plan-trials.js";
 import {
   acceptedPaymentAmounts,
   checkoutDiscountValues,
@@ -288,12 +289,22 @@ export async function listLearnerCommunityPlans(
   );
   return {
     ok: true as const,
+    // The trial checkout offers now: none while the community requires
+    // approval or the provider can't honour it.
     value: purchasable.map((row) =>
       communityPlanToDto(
         row.plan,
         context.publicSchoolId,
         row.community.publicId,
         row.school.currency.toUpperCase(),
+        publicTrialFields(
+          row.plan,
+          capabilityFromSettings(
+            row.school.paymentSettingsEncrypted,
+            paymentProviderOverride,
+          ),
+          { requiresApproval: !row.community.autoAcceptMembers },
+        ),
       ),
     ),
   };

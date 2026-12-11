@@ -86,6 +86,35 @@ describe("product plan wording", () => {
     });
   });
 
+  it("offers a subscription plan's free trial", () => {
+    const monthly = plan({
+      type: "subscription",
+      amountMinor: 2500,
+      billingInterval: "month",
+      trialDays: 7,
+    });
+    expect(copy(monthly)).toMatchObject({
+      price: "$25",
+      unit: "/ month",
+      cta: "Start free trial",
+      finePrint: "Free for 7 days, then $25 a month · Secure checkout",
+    });
+    expect(
+      copy({ ...monthly, billingInterval: "year", trialDays: 1 }).finePrint,
+    ).toBe("Free for 1 day, then $25 a year · Secure checkout");
+    expect(copy(monthly, "community").finePrint).toBe(
+      "Free for 7 days, then $25 a month · Secure checkout",
+    );
+    expect(copy({ ...monthly, trialDays: null })).toMatchObject({
+      cta: "Buy now",
+      finePrint: "$25 a month until you cancel · Secure checkout",
+    });
+    // Only subscriptions have trials, whatever a stray field says.
+    expect(
+      copy(plan({ type: "onetime", amountMinor: 1000, trialDays: 7 })).finePrint,
+    ).toBe("One payment of $10 · Secure checkout");
+  });
+
   it("prefers the plan's own description", () => {
     expect(copy(plan({ description: "Everything, forever" })).detail).toBe(
       "Everything, forever",

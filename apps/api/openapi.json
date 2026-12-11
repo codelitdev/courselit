@@ -51051,6 +51051,19 @@
                           "isDefault": {
                             "type": "boolean"
                           },
+                          "trialDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 90,
+                            "nullable": true
+                          },
+                          "trialRequiresPaymentMethod": {
+                            "type": "boolean"
+                          },
+                          "trialIssue": {
+                            "type": "string",
+                            "nullable": true
+                          },
                           "orderBump": {
                             "type": "object",
                             "properties": {
@@ -51166,6 +51179,8 @@
                           "installmentCount",
                           "status",
                           "isDefault",
+                          "trialDays",
+                          "trialRequiresPaymentMethod",
                           "createdAt",
                           "updatedAt",
                           "communityId",
@@ -53728,6 +53743,25 @@
                           "discountAmountMinor"
                         ]
                       }
+                    },
+                    "trialDays": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "trialAvailable": {
+                      "type": "boolean"
+                    },
+                    "firstChargeAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "trialRequiresPaymentMethod": {
+                      "type": "boolean"
+                    },
+                    "trialVerificationAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -53756,7 +53790,12 @@
                     "checkoutStatus",
                     "expiresAt",
                     "orderBump",
-                    "items"
+                    "items",
+                    "trialDays",
+                    "trialAvailable",
+                    "firstChargeAt",
+                    "trialRequiresPaymentMethod",
+                    "trialVerificationAmountMinor"
                   ]
                 }
               }
@@ -54275,6 +54314,25 @@
                           "discountAmountMinor"
                         ]
                       }
+                    },
+                    "trialDays": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "trialAvailable": {
+                      "type": "boolean"
+                    },
+                    "firstChargeAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "trialRequiresPaymentMethod": {
+                      "type": "boolean"
+                    },
+                    "trialVerificationAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -54303,7 +54361,12 @@
                     "checkoutStatus",
                     "expiresAt",
                     "orderBump",
-                    "items"
+                    "items",
+                    "trialDays",
+                    "trialAvailable",
+                    "firstChargeAt",
+                    "trialRequiresPaymentMethod",
+                    "trialVerificationAmountMinor"
                   ]
                 }
               }
@@ -54787,6 +54850,25 @@
                           "discountAmountMinor"
                         ]
                       }
+                    },
+                    "trialDays": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "trialAvailable": {
+                      "type": "boolean"
+                    },
+                    "firstChargeAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "trialRequiresPaymentMethod": {
+                      "type": "boolean"
+                    },
+                    "trialVerificationAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -54815,7 +54897,12 @@
                     "checkoutStatus",
                     "expiresAt",
                     "orderBump",
-                    "items"
+                    "items",
+                    "trialDays",
+                    "trialAvailable",
+                    "firstChargeAt",
+                    "trialRequiresPaymentMethod",
+                    "trialVerificationAmountMinor"
                   ]
                 }
               }
@@ -55445,6 +55532,25 @@
                           "discountAmountMinor"
                         ]
                       }
+                    },
+                    "trialDays": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "trialAvailable": {
+                      "type": "boolean"
+                    },
+                    "firstChargeAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "trialRequiresPaymentMethod": {
+                      "type": "boolean"
+                    },
+                    "trialVerificationAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -55473,7 +55579,12 @@
                     "checkoutStatus",
                     "expiresAt",
                     "orderBump",
-                    "items"
+                    "items",
+                    "trialDays",
+                    "trialAvailable",
+                    "firstChargeAt",
+                    "trialRequiresPaymentMethod",
+                    "trialVerificationAmountMinor"
                   ]
                 }
               }
@@ -55949,6 +56060,25 @@
                           "discountAmountMinor"
                         ]
                       }
+                    },
+                    "trialDays": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "trialAvailable": {
+                      "type": "boolean"
+                    },
+                    "firstChargeAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "trialRequiresPaymentMethod": {
+                      "type": "boolean"
+                    },
+                    "trialVerificationAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -55977,7 +56107,12 @@
                     "checkoutStatus",
                     "expiresAt",
                     "orderBump",
-                    "items"
+                    "items",
+                    "trialDays",
+                    "trialAvailable",
+                    "firstChargeAt",
+                    "trialRequiresPaymentMethod",
+                    "trialVerificationAmountMinor"
                   ]
                 }
               }
@@ -56551,6 +56686,25 @@
                           "discountAmountMinor"
                         ]
                       }
+                    },
+                    "trialDays": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "trialAvailable": {
+                      "type": "boolean"
+                    },
+                    "firstChargeAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "trialRequiresPaymentMethod": {
+                      "type": "boolean"
+                    },
+                    "trialVerificationAmountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -56579,7 +56733,12 @@
                     "checkoutStatus",
                     "expiresAt",
                     "orderBump",
-                    "items"
+                    "items",
+                    "trialDays",
+                    "trialAvailable",
+                    "firstChargeAt",
+                    "trialRequiresPaymentMethod",
+                    "trialVerificationAmountMinor"
                   ]
                 }
               }
@@ -58712,6 +58871,19 @@
                           "isDefault": {
                             "type": "boolean"
                           },
+                          "trialDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 90,
+                            "nullable": true
+                          },
+                          "trialRequiresPaymentMethod": {
+                            "type": "boolean"
+                          },
+                          "trialIssue": {
+                            "type": "string",
+                            "nullable": true
+                          },
                           "orderBump": {
                             "type": "object",
                             "properties": {
@@ -58932,6 +59104,8 @@
                           "installmentCount",
                           "status",
                           "isDefault",
+                          "trialDays",
+                          "trialRequiresPaymentMethod",
                           "createdAt",
                           "updatedAt",
                           "communityId",
@@ -74044,6 +74218,19 @@
                           "isDefault": {
                             "type": "boolean"
                           },
+                          "trialDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 90,
+                            "nullable": true
+                          },
+                          "trialRequiresPaymentMethod": {
+                            "type": "boolean"
+                          },
+                          "trialIssue": {
+                            "type": "string",
+                            "nullable": true
+                          },
                           "orderBump": {
                             "type": "object",
                             "properties": {
@@ -74154,6 +74341,8 @@
                           "installmentCount",
                           "status",
                           "isDefault",
+                          "trialDays",
+                          "trialRequiresPaymentMethod",
                           "createdAt",
                           "updatedAt"
                         ]
@@ -74455,6 +74644,15 @@
                     "minLength": 1,
                     "maxLength": 200,
                     "nullable": true
+                  },
+                  "trialDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90,
+                    "nullable": true
+                  },
+                  "trialRequiresPaymentMethod": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -74569,6 +74767,19 @@
                     "isDefault": {
                       "type": "boolean"
                     },
+                    "trialDays": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 90,
+                      "nullable": true
+                    },
+                    "trialRequiresPaymentMethod": {
+                      "type": "boolean"
+                    },
+                    "trialIssue": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "orderBump": {
                       "type": "object",
                       "properties": {
@@ -74679,6 +74890,8 @@
                     "installmentCount",
                     "status",
                     "isDefault",
+                    "trialDays",
+                    "trialRequiresPaymentMethod",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -75112,6 +75325,19 @@
                           "isDefault": {
                             "type": "boolean"
                           },
+                          "trialDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 90,
+                            "nullable": true
+                          },
+                          "trialRequiresPaymentMethod": {
+                            "type": "boolean"
+                          },
+                          "trialIssue": {
+                            "type": "string",
+                            "nullable": true
+                          },
                           "orderBump": {
                             "type": "object",
                             "properties": {
@@ -75222,6 +75448,8 @@
                           "installmentCount",
                           "status",
                           "isDefault",
+                          "trialDays",
+                          "trialRequiresPaymentMethod",
                           "createdAt",
                           "updatedAt"
                         ]
@@ -75459,6 +75687,15 @@
                     "minLength": 1,
                     "maxLength": 200,
                     "nullable": true
+                  },
+                  "trialDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90,
+                    "nullable": true
+                  },
+                  "trialRequiresPaymentMethod": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -75570,6 +75807,19 @@
                     "isDefault": {
                       "type": "boolean"
                     },
+                    "trialDays": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 90,
+                      "nullable": true
+                    },
+                    "trialRequiresPaymentMethod": {
+                      "type": "boolean"
+                    },
+                    "trialIssue": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "orderBump": {
                       "type": "object",
                       "properties": {
@@ -75680,6 +75930,8 @@
                     "installmentCount",
                     "status",
                     "isDefault",
+                    "trialDays",
+                    "trialRequiresPaymentMethod",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -76110,6 +76362,19 @@
                     "isDefault": {
                       "type": "boolean"
                     },
+                    "trialDays": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 90,
+                      "nullable": true
+                    },
+                    "trialRequiresPaymentMethod": {
+                      "type": "boolean"
+                    },
+                    "trialIssue": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "orderBump": {
                       "type": "object",
                       "properties": {
@@ -76220,6 +76485,8 @@
                     "installmentCount",
                     "status",
                     "isDefault",
+                    "trialDays",
+                    "trialRequiresPaymentMethod",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -77246,6 +77513,19 @@
                     "isDefault": {
                       "type": "boolean"
                     },
+                    "trialDays": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 90,
+                      "nullable": true
+                    },
+                    "trialRequiresPaymentMethod": {
+                      "type": "boolean"
+                    },
+                    "trialIssue": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "orderBump": {
                       "type": "object",
                       "properties": {
@@ -77356,6 +77636,8 @@
                     "installmentCount",
                     "status",
                     "isDefault",
+                    "trialDays",
+                    "trialRequiresPaymentMethod",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -79600,6 +79882,19 @@
                           "isDefault": {
                             "type": "boolean"
                           },
+                          "trialDays": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 90,
+                            "nullable": true
+                          },
+                          "trialRequiresPaymentMethod": {
+                            "type": "boolean"
+                          },
+                          "trialIssue": {
+                            "type": "string",
+                            "nullable": true
+                          },
                           "orderBump": {
                             "type": "object",
                             "properties": {
@@ -79715,6 +80010,8 @@
                           "installmentCount",
                           "status",
                           "isDefault",
+                          "trialDays",
+                          "trialRequiresPaymentMethod",
                           "createdAt",
                           "updatedAt",
                           "communityId",
@@ -80019,6 +80316,15 @@
                     "maxLength": 200,
                     "nullable": true
                   },
+                  "trialDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90,
+                    "nullable": true
+                  },
+                  "trialRequiresPaymentMethod": {
+                    "type": "boolean"
+                  },
                   "recommended": {
                     "type": "boolean"
                   }
@@ -80131,6 +80437,19 @@
                     },
                     "isDefault": {
                       "type": "boolean"
+                    },
+                    "trialDays": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 90,
+                      "nullable": true
+                    },
+                    "trialRequiresPaymentMethod": {
+                      "type": "boolean"
+                    },
+                    "trialIssue": {
+                      "type": "string",
+                      "nullable": true
                     },
                     "orderBump": {
                       "type": "object",
@@ -80247,6 +80566,8 @@
                     "installmentCount",
                     "status",
                     "isDefault",
+                    "trialDays",
+                    "trialRequiresPaymentMethod",
                     "createdAt",
                     "updatedAt",
                     "communityId",
@@ -80656,6 +80977,15 @@
                     "maxLength": 200,
                     "nullable": true
                   },
+                  "trialDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90,
+                    "nullable": true
+                  },
+                  "trialRequiresPaymentMethod": {
+                    "type": "boolean"
+                  },
                   "recommended": {
                     "type": "boolean"
                   }
@@ -80765,6 +81095,19 @@
                     },
                     "isDefault": {
                       "type": "boolean"
+                    },
+                    "trialDays": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 90,
+                      "nullable": true
+                    },
+                    "trialRequiresPaymentMethod": {
+                      "type": "boolean"
+                    },
+                    "trialIssue": {
+                      "type": "string",
+                      "nullable": true
                     },
                     "orderBump": {
                       "type": "object",
@@ -80881,6 +81224,8 @@
                     "installmentCount",
                     "status",
                     "isDefault",
+                    "trialDays",
+                    "trialRequiresPaymentMethod",
                     "createdAt",
                     "updatedAt",
                     "communityId",
@@ -81310,6 +81655,19 @@
                     "isDefault": {
                       "type": "boolean"
                     },
+                    "trialDays": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 90,
+                      "nullable": true
+                    },
+                    "trialRequiresPaymentMethod": {
+                      "type": "boolean"
+                    },
+                    "trialIssue": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "orderBump": {
                       "type": "object",
                       "properties": {
@@ -81425,6 +81783,8 @@
                     "installmentCount",
                     "status",
                     "isDefault",
+                    "trialDays",
+                    "trialRequiresPaymentMethod",
                     "createdAt",
                     "updatedAt",
                     "communityId",
@@ -81798,6 +82158,19 @@
                     "isDefault": {
                       "type": "boolean"
                     },
+                    "trialDays": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 90,
+                      "nullable": true
+                    },
+                    "trialRequiresPaymentMethod": {
+                      "type": "boolean"
+                    },
+                    "trialIssue": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "orderBump": {
                       "type": "object",
                       "properties": {
@@ -81913,6 +82286,8 @@
                     "installmentCount",
                     "status",
                     "isDefault",
+                    "trialDays",
+                    "trialRequiresPaymentMethod",
                     "createdAt",
                     "updatedAt",
                     "communityId",
@@ -109060,13 +109435,87 @@
                         "secretConfigured",
                         "webhook"
                       ]
+                    },
+                    "trials": {
+                      "discriminator": {
+                        "propertyName": "supported"
+                      },
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "supported": {
+                              "type": "boolean",
+                              "enum": [
+                                false
+                              ]
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "supported",
+                            "reason"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "supported": {
+                              "type": "boolean",
+                              "enum": [
+                                true
+                              ]
+                            },
+                            "paymentMethod": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "optional"
+                              ]
+                            },
+                            "maxDays": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 90
+                            },
+                            "trialDiscounts": {
+                              "type": "boolean"
+                            },
+                            "verification": {
+                              "type": "object",
+                              "properties": {
+                                "amountMinor": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "currency": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "amountMinor",
+                                "currency"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "supported",
+                            "paymentMethod",
+                            "maxDays",
+                            "trialDiscounts"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "provider",
                     "currencyLocked",
                     "stripe",
-                    "razorpay"
+                    "razorpay",
+                    "trials"
                   ]
                 }
               }
@@ -109386,13 +109835,87 @@
                         "secretConfigured",
                         "webhook"
                       ]
+                    },
+                    "trials": {
+                      "discriminator": {
+                        "propertyName": "supported"
+                      },
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "supported": {
+                              "type": "boolean",
+                              "enum": [
+                                false
+                              ]
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "supported",
+                            "reason"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "supported": {
+                              "type": "boolean",
+                              "enum": [
+                                true
+                              ]
+                            },
+                            "paymentMethod": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "optional"
+                              ]
+                            },
+                            "maxDays": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 90
+                            },
+                            "trialDiscounts": {
+                              "type": "boolean"
+                            },
+                            "verification": {
+                              "type": "object",
+                              "properties": {
+                                "amountMinor": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "currency": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "amountMinor",
+                                "currency"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "supported",
+                            "paymentMethod",
+                            "maxDays",
+                            "trialDiscounts"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "provider",
                     "currencyLocked",
                     "stripe",
-                    "razorpay"
+                    "razorpay",
+                    "trials"
                   ]
                 }
               }

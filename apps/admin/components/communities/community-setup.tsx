@@ -334,6 +334,7 @@ export function CommunitySetup({
             title="Plans"
             description="Offer one or several. Learners pick one on your sales page. The starred plan is shown first."
             entityLabel="community"
+            communityRequiresApproval={!autoAcceptMembers}
           />
           <CommunityCard
             title="Who gets in"

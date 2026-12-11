@@ -40,12 +40,15 @@ export function planCopy(
     }
     default: {
       const interval = plan.billingInterval === "year" ? "year" : "month";
+      const days = plan.trialDays ?? 0;
       return {
         price,
         unit: interval === "year" ? t("unitPerYearLong") : t("unitPerMonthLong"),
         detail: plan.description || t("cancelAnyTime"),
-        join: t("joinForPricePerInterval", { price, interval }),
-        note: t("billedNote", { interval }),
+        join: days ? t("startFreeTrial") : t("joinForPricePerInterval", { price, interval }),
+        note: days
+          ? t("trialBilledNote", { days, interval })
+          : t("billedNote", { interval }),
       };
     }
   }

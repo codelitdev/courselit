@@ -199,10 +199,12 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Deletes a discount code. Purchases made with it keep the code and the discount on their payments and invoices, but its redemption count is lost; prefer setting status to disabled. Confirm with the user first.",
 
   // Pricing plans
-  listPlans: "Lists a product's pricing plans, including archived ones.",
+  listPlans:
+    "Lists a product's pricing plans, including archived ones. trialDays is a subscription plan's free trial in days (null for none); trialIssue says why checkout can't offer that trial now (for example trial_unsupported after a payment provider change), or is null.",
   createPlan:
-    "Creates a pricing plan for a product: free, one-time, subscription or payment plan.",
-  updatePlan: "Changes a product plan's name, price or terms.",
+    "Creates a pricing plan for a product: free, one-time, subscription or payment plan. Subscription plans can have a free trial: trialDays (1-90, and within the payment provider's limit; null for none) and trialRequiresPaymentMethod (false lets learners start without a card, only where getSchoolPaymentSettings' trials.paymentMethod is optional). Each learner gets one trial per product or community; a trial change applies to new sign-ups only.",
+  updatePlan:
+    "Changes a product plan's name, price or terms, including its free trial (trialDays, trialRequiresPaymentMethod; subscription plans only). Subscription plans can have a free trial: trialDays (1-90, and within the payment provider's limit; null for none) and trialRequiresPaymentMethod (false lets learners start without a card, only where getSchoolPaymentSettings' trials.paymentMethod is optional). Each learner gets one trial per product or community; a trial change applies to new sign-ups only. Changing a plan away from subscription removes its trial. Confirm with the user first.",
   setDefaultPlan: "Makes a plan the one shown first on a product's checkout.",
   archivePlan:
     "Stops selling a product plan. Existing customers keep access. Confirm with the user first.",
@@ -211,11 +213,11 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   removePlanOrderBump:
     "Stops offering the add-on at checkout for a product plan. Past purchases are unaffected. Confirm with the user first.",
   listCommunityPlans:
-    "Lists a community's pricing plans, including archived ones. A plan with includesAllProducts true gives members every published product, including ones published later; otherwise includedProducts lists the product IDs it gives.",
+    "Lists a community's pricing plans, including archived ones. A plan with includesAllProducts true gives members every published product, including ones published later; otherwise includedProducts lists the product IDs it gives. trialDays is a subscription plan's free trial in days (null for none); trialIssue says why checkout can't offer that trial now (for example trial_needs_open_community while the community requires approval), or is null.",
   createCommunityPlan:
-    "Creates a pricing plan for a community: free, one-time or subscription. Set includesAllProducts to give members every published product, now and later, or pass the product IDs in includedProducts to give only those (empty gives none). includedProducts is ignored when includesAllProducts is true. Set recommended to badge it \"Recommended\" on the join page (taking the badge off any other plan).",
+    "Creates a pricing plan for a community: free, one-time or subscription. Set includesAllProducts to give members every published product, now and later, or pass the product IDs in includedProducts to give only those (empty gives none). includedProducts is ignored when includesAllProducts is true. Subscription plans can have a free trial: trialDays (1-90, and within the payment provider's limit; null for none) and trialRequiresPaymentMethod (false lets learners start without a card, only where getSchoolPaymentSettings' trials.paymentMethod is optional). Each learner gets one trial per product or community; a trial change applies to new sign-ups only. A community that requires approval can't offer a trial (conflict trial_needs_open_community). Set recommended to badge it \"Recommended\" on the join page (taking the badge off any other plan).",
   updateCommunityPlan:
-    "Changes a community plan's name, price, terms or included products (includesAllProducts, or the includedProducts list), or whether it is badged recommended on the join page (one plan at most). Changing the included products grants or removes those products for the plan's current members. Confirm with the user first.",
+    "Changes a community plan's name, price, terms or included products (includesAllProducts, or the includedProducts list), or whether it is badged recommended on the join page (one plan at most). Changing the included products grants or removes those products for the plan's current members. Also sets the plan's free trial (trialDays, trialRequiresPaymentMethod; subscription plans only, and not while the community requires approval); a trial change applies to new sign-ups only. Confirm with the user first.",
   setDefaultCommunityPlan:
     "Makes a plan the one shown first on a community's checkout. It does not badge the plan recommended; use recommended on update_community_plan for that.",
   archiveCommunityPlan:
@@ -267,7 +269,7 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
 
   // School settings
   getSchoolPaymentSettings:
-    "Reads the school's payment settings: the payment provider, its saved keys (secrets are not returned) and whether its payment webhook is connected.",
+    "Reads the school's payment settings: the payment provider, its saved keys (secrets are not returned), whether its payment webhook is connected, and what the provider can do for free trials (trials: supported, paymentMethod always or optional, maxDays).",
   updateSchoolPaymentSettings:
     "Changes the school's payment provider or its keys. Saving a provider's keys also registers the payment webhook on that account. This changes how customers pay. Confirm with the user first.",
   getSchoolPlanFeatures:

@@ -27,4 +27,15 @@ describe("community plan wording", () => {
     const monthly = plan({ type: "subscription", amountMinor: 1200 });
     expect(planCopy(monthly, true).join).toBe("Join for $12 a month");
   });
+
+  it("offers a subscription plan's free trial", () => {
+    const monthly = plan({ type: "subscription", amountMinor: 1200, trialDays: 14 });
+    expect(planCopy(monthly, false)).toMatchObject({
+      join: "Start free trial",
+      note: "Free for 14 days, then billed monthly. Cancel any time.",
+    });
+    expect(planCopy({ ...monthly, trialDays: null }, false).join).toBe(
+      "Join for $12 a month",
+    );
+  });
 });

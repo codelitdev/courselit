@@ -44,6 +44,7 @@ export const COUPON_ERROR_REASONS = [
   "coupon_customer_limit_reached",
   "coupon_not_applicable",
   "coupon_gateway_unsupported",
+  "coupon_trial_unsupported",
   "rate_limited",
 ] as const;
 export type CouponErrorReason = (typeof COUPON_ERROR_REASONS)[number];
@@ -56,6 +57,20 @@ export function couponErrorReason(body: unknown): CouponErrorReason | null {
   return COUPON_ERROR_REASONS.includes(reason as CouponErrorReason)
     ? (reason as CouponErrorReason)
     : null;
+}
+
+/**
+ * Whether trying a code on a checkout waits for the learner to sign in.
+ * `trial` is what the checkout says about its free trial. A code doesn't
+ * combine with a trial, and the trial comes first while the learner still
+ * has theirs. While the trial is only advertised (nobody is signed in yet,
+ * or the check is still running) it isn't known whose trial it is, so a
+ * code from a link or another plan waits rather than costing the learner
+ * their trial. Once the learner is known it applies, or is refused with
+ * the reason, as usual.
+ */
+export function couponWaitsForSignIn(trial: { kind: string }): boolean {
+  return trial.kind === "advertised";
 }
 
 /**
@@ -85,8 +100,10 @@ export function couponToApply(input: {
 
 /**
  * Whether a refused code from a link should be forgotten, so it doesn't get
- * in the way of the next checkout. A rate limit says nothing about the code.
+ * in the way of the next checkout. A rate limit says nothing about the code,
+ * and a code refused only because a free trial is on offer may still fit a
+ * checkout without one.
  */
 export function forgetsLinkCoupon(reason: CouponErrorReason | null): boolean {
-  return reason !== "rate_limited";
+  return reason !== "rate_limited" && reason !== "coupon_trial_unsupported";
 }

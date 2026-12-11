@@ -18,10 +18,19 @@
   "joinForFree": "Kostenlos beitreten",
   "getForFree": "Kostenlos erhalten",
   "completePurchase": "Kauf abschließen",
+  "startFreeTrial": "Kostenlos testen",
   "marketingConsent": "Neuigkeiten und Angebote von {school} per E-Mail erhalten",
   "marketingConsentWithoutSchool": "Neuigkeiten und Angebote per E-Mail erhalten",
   "orderSummary": "Bestellübersicht",
   "total": "Gesamt",
+  "dueToday": "Heute fällig",
+  "trial": {
+    "firstCharge": "Erste Zahlung am {date}",
+    "cancelBeforeCharge": "Kündige bis dahin jederzeit, dann zahlst du nichts.",
+    "noCardNeeded": "Für den Start deiner Testphase brauchst du keine Karte.",
+    "verificationCharge": "Eine erstattbare Prüfzahlung von {amount} bestätigt deine Zahlungsmethode.",
+    "alreadyUsed": "Du hast deine kostenlose Testphase bereits genutzt."
+  },
   "orderBump": {
     "defaultHeadline": "Füge {product} zu deiner Bestellung hinzu",
     "specialPrice": "Sonderpreis",
@@ -52,6 +61,7 @@
       "coupon_customer_limit_reached": "Du hast diesen Code bereits verwendet.",
       "coupon_not_applicable": "Dieser Code gilt nicht für diesen Tarif.",
       "coupon_gateway_unsupported": "Dieser Code gilt nicht für diesen Tarif.",
+      "coupon_trial_unsupported": "Dieser Code gilt nicht für eine kostenlose Testphase.",
       "rate_limited": "Zu viele Versuche. Bitte warte ein paar Minuten und versuche es erneut.",
       "generic": "Der Code konnte nicht angewendet werden."
     }

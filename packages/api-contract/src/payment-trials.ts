@@ -27,6 +27,11 @@ export type TrialCapability =
       maxDays: number;
       /** The gateway can start a coupon's discount at the first paid invoice after the trial. */
       trialDiscounts: boolean;
+      /**
+       * The refundable payment the gateway takes to confirm the payment
+       * method when a trial starts (Razorpay's ₹5), or absent for none.
+       */
+      verification?: { amountMinor: number; currency: string };
     };
 
 export const PAYMENT_TRIAL_CAPABILITIES = {
@@ -42,6 +47,7 @@ export const PAYMENT_TRIAL_CAPABILITIES = {
     paymentMethod: "always",
     maxDays: MAX_TRIAL_DAYS,
     trialDiscounts: false,
+    verification: { amountMinor: 500, currency: "INR" },
   },
 } as const satisfies Record<"stripe" | "razorpay", TrialCapability>;
 
@@ -79,4 +85,19 @@ export function trialRefusal(
     return "trial_requires_payment_method";
   }
   return null;
+}
+
+/**
+ * The refundable amount the provider takes to confirm the payment method when
+ * a trial starts, in the minor unit of `currency`, or null when it takes none
+ * or takes it in another currency (it can't be shown as a price then).
+ */
+export function trialVerificationAmountMinor(
+  capability: TrialCapability,
+  currency: string,
+): number | null {
+  if (!capability.supported || !capability.verification) return null;
+  return capability.verification.currency === currency.toUpperCase()
+    ? capability.verification.amountMinor
+    : null;
 }

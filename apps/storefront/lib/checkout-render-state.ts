@@ -45,6 +45,7 @@ export type CheckoutSubmitLabel =
   | "requestToJoin"
   | "joinForFree"
   | "getForFree"
+  | "startFreeTrial"
   | "completePurchase";
 
 /**
@@ -61,11 +62,13 @@ export function checkoutSubmitLabel(state: {
   /** Whether the chosen plan is free; null while no plan is known. */
   freePlan: boolean | null;
   needsJoiningReason: boolean;
+  /** The learner starts a free trial instead of paying now. */
+  startsTrial?: boolean;
 }): CheckoutSubmitLabel | null {
   if (state.busy) return "pleaseWait";
   if (state.freePlan === null) return null;
   if (state.resourceType === "community" && !state.plansLoaded) return null;
   if (state.needsJoiningReason && state.freePlan) return "requestToJoin";
   if (state.freePlan) return state.resourceType === "community" ? "joinForFree" : "getForFree";
-  return "completePurchase";
+  return state.startsTrial ? "startFreeTrial" : "completePurchase";
 }

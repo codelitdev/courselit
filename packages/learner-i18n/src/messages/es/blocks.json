@@ -125,5 +125,8 @@
   "joinTheCommunity": "Unirte a la comunidad",
   "getTheDownload": "Obtener la descarga",
   "startLearning": "Empezar a aprender",
-  "offers": "Ofertas"
+  "offers": "Ofertas",
+  "startFreeTrial": "Empezar prueba gratuita",
+  "trialTermsSecure": "{days, plural, one {Gratis durante # día} other {Gratis durante # días}}, luego {interval, select, year {{price} al año} other {{price} al mes}} · Pago seguro",
+  "trialBilledNote": "{days, plural, one {Gratis durante # día} other {Gratis durante # días}}, luego facturación {interval, select, year {anual} other {mensual}}. Cancela cuando quieras."
 }

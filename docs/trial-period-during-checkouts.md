@@ -407,6 +407,17 @@ Tests drive this phase through commerce directly, since no plan can be given a t
 5. Storefront: `trialAvailable`, `trialDays` and `firstChargeAt` on the checkout session and plan picker; the trial copy (all six locales), the Razorpay ₹5 note and the "Start free trial" button. Checkout drops the trial when the provider can't honour it or the community now requires approval.
 6. Refuse discount codes on trial checkouts while the trial is available.
 
+Decisions made while building Phase 3:
+
+- **Plan errors.** Besides the reasons above, a trial on a plan that isn't a subscription is refused with `trial_needs_subscription`. Changing a plan's kind away from subscription clears its trial, unless the same request also sets one. A failed webhook re-sync is a 409 with reason `payment_webhook_failed` and the provider's own words in `details.message`.
+- **Unchanged trials aren't checked again.** The rules run only when the trial length or card setting changes. After a provider switch, or once a community starts requiring approval, other edits still save; the staff plan list flags the problem in `trialIssue`, and checkout drops the trial. The admin sends trial fields only when the creator changed them, so a rename never turns a dropped trial back on.
+- **The webhook re-sync** runs before the plan is saved and outside the database transaction. It writes back only the provider's webhook fields, re-read under a row lock, and skips the write if the provider or its keys changed meanwhile.
+- **A code applied before sign-in.** A link code (`?coupon=`) waits until the learner is known. If a signed-in learner whose trial is available views or starts a session that carries a code, the code is removed and the trial kept, and the page says "This code can't be used with a free trial". The session shows `trialAvailable: false` with `trialDays` set only when the learner really used the trial; when the trial is dropped for another reason, `trialDays` is null, so the storefront never says "already used" wrongly.
+- **Razorpay's ₹5 check** comes from the capability table (`verification`), and the checkout session carries it as `trialVerificationAmountMinor` (only in INR).
+- **Order bumps** never show on a trial checkout. Bumps exist only on one-time plans, and the session hides them when a trial is offered.
+- **Joining from inside a community** sends a plan with a trial to the checkout page, so the learner sees the trial's terms first.
+- **The sales page blocks** (product banner and community plans) say "Start free trial" and "Free for 7 days, then $29 a month".
+
 ### Phase 4: Reminder and admin visibility
 
 1. The trial-reminder job and email.

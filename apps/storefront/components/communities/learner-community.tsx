@@ -1,7 +1,7 @@
 "use client";
 
 import { useLearnerErrorMessage } from "@/lib/learner-errors";
-import { formatPrice } from "@/lib/price";
+import { formatPlanPrice } from "@/lib/price";
 import type {
   communityCommentSchema,
   communityPaymentPlanSchema,
@@ -39,6 +39,7 @@ import { useMediaUploaderLabels, useTextEditorLabels } from "@/components/frontl
 import { usePriceText } from "@/components/use-price-text";
 import { useLearnerSessionState } from "@/components/auth/learner-session";
 import { LearnerShell } from "@/components/layout/learner-shell";
+import { publicApiPath, useSchoolId } from "@/components/school-context";
 import {
   LearnerAlertDialog as AlertDialog,
   LearnerAlertDialogAction as AlertDialogAction,
@@ -731,6 +732,7 @@ export function LearnerCommunity({
   const t = useTranslations("community");
   const tc = useTranslations("common");
   const tRazorpay = useTranslations("checkout.razorpay");
+  const schoolId = useSchoolId();
   const errorText = useLearnerErrorMessage();
   const priceText = usePriceText();
   const untitledMedia = t("media.attachedMedia");
@@ -972,7 +974,38 @@ export function LearnerCommunity({
       setJoinDialogOpen(true);
       return;
     }
+    if (!isFree && plan.trialDays) {
+      void trialCheckout(plan);
+      return;
+    }
     void checkout(plan, "");
+  }
+
+  /**
+   * A plan with a free trial goes through the checkout page, which shows the
+   * trial's terms, the first charge date, and whether the learner's trial is
+   * still available, before the provider takes over.
+   */
+  async function trialCheckout(plan: CommunityPlan) {
+    if (!community || joining) return;
+    setJoining(true);
+    setError(null);
+    try {
+      const session = await requestJson<{ id?: unknown }>(
+        publicApiPath(schoolId, "/checkout-sessions"),
+        {
+          method: "POST",
+          body: JSON.stringify({ communityId: community.id, planId: plan.id }),
+        },
+      );
+      if (typeof session.id !== "string" || !session.id) {
+        throw new Error(t("errors.join"));
+      }
+      window.location.assign(`/checkout?session=${encodeURIComponent(session.id)}`);
+    } catch (caught) {
+      setError(errorText(caught, t("errors.join")));
+      setJoining(false);
+    }
   }
 
   async function checkout(plan: CommunityPlan, reason = "") {
@@ -1752,7 +1785,7 @@ export function LearnerCommunity({
                                   ) : null}
                                 </div>
                                 <LearnerText2 component="span" className="font-medium">
-                                  {formatPrice(plan.amountMinor, plan.currency, { text: priceText })}
+                                  {formatPlanPrice(plan, { text: priceText })}
                                 </LearnerText2>
                               </div>
                               <Button

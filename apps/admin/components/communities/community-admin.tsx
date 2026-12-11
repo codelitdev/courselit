@@ -58,6 +58,7 @@ import {
   type StorefrontPlan,
 } from "./community-shared";
 import { inviteErrorMessage } from "@/lib/invite-errors";
+import { trialErrorMessage } from "@/lib/plan-trial";
 
 export type CommunityManageSection =
   | "details"
@@ -68,7 +69,7 @@ export type CommunityManageSection =
   | "reports"
   | "analytics";
 
-type ApiError = { message?: string; details?: { reason?: string } };
+type ApiError = { message?: string; details?: { reason?: string; message?: string } };
 
 function communityApiErrorMessage(error: ApiError | null, fallback: string) {
   if (error?.details?.reason === "community_requires_default_payment_plan") {
@@ -86,6 +87,8 @@ function communityApiErrorMessage(error: ApiError | null, fallback: string) {
   if (orderBump) return orderBump;
   const draft = draftErrorMessage(error?.details?.reason);
   if (draft) return draft;
+  const trial = trialErrorMessage(error?.details);
+  if (trial) return trial;
   return inviteErrorMessage(error, fallback);
 }
 
