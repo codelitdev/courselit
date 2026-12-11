@@ -699,7 +699,9 @@ function stripeEventType(
   }
   switch (eventName) {
     case "checkout.session.completed":
-      if (context.trial) return "payment.ignored";
+      // A trial starts with a $0 completion; a charged one means the trial
+      // was not applied, and the payment counts as usual.
+      if (context.trial && context.amount === 0) return "payment.ignored";
       // Delayed payment methods complete the session before the money moves;
       // `async_payment_succeeded` follows once it does.
       return object.payment_status === "unpaid" ? "payment.processing" : "payment.succeeded";
@@ -1075,7 +1077,9 @@ export async function getPaymentProvider(
 
 function webhookStatus(
   provider: PaymentProviderName,
-  group: { webhookSecret?: string; webhookUrl?: string; webhookError?: string } | undefined,
+  group:
+    | { webhookSecret?: string; webhookUrl?: string; webhookError?: string }
+    | undefined,
 ) {
   const url = paymentWebhookUrl(provider);
   return {

@@ -27,7 +27,14 @@ import { CheckoutCouponField } from "@/components/checkout-coupon-field";
 import { CheckoutLoginForm } from "@/components/checkout-login-form";
 import { CheckoutOrderBump } from "@/components/checkout-order-bump";
 import { checkoutRenderState, checkoutSubmitLabel } from "@/lib/checkout-render-state";
-import { thankYouAction, thankYouResourceName } from "@/lib/checkout-thank-you";
+import {
+  type CheckoutAttemptStatus,
+  checkoutSucceeded,
+  thankYouAction,
+  thankYouMessageKey,
+  thankYouResourceName,
+  thankYouTitleKey,
+} from "@/lib/checkout-thank-you";
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import { usePriceText } from "@/components/use-price-text";
 import {
@@ -87,14 +94,7 @@ type CheckoutSession = {
   installmentCount: number | null;
   status: "open" | "completed" | "expired";
   checkoutId: string | null;
-  checkoutStatus:
-    | "pending"
-    | "paid"
-    | "failed"
-    | "cancelled"
-    | "refunded"
-    | "disputed"
-    | null;
+  checkoutStatus: CheckoutAttemptStatus | null;
   expiresAt: string;
   /** One add-on the learner can tick, priced by the API. */
   orderBump: OrderBumpOffer | null;
@@ -216,7 +216,8 @@ function CheckoutStatusView({
   const t = useTranslations("checkout.status");
   const resourceName = thankYouResourceName(session, resourceTitle);
   const status = session.checkoutStatus ?? "pending";
-  const isPaid = status === "paid";
+  // A started free trial is a success too: access is ready, nothing paid yet.
+  const isPaid = checkoutSucceeded(status);
   const isPending = status === "pending";
   const addOn = session.items.find((item) => item.kind === "add_on") ?? null;
   // Paid, but the community approves its members: nothing to open yet.
@@ -226,25 +227,8 @@ function CheckoutStatusView({
     amountMinor: session.amountMinor,
     membershipStatus,
   });
-  const title = awaitingApproval
-    ? t("requestSent")
-    : isPaid
-      ? t("thankYouPurchase")
-      : t("thankYouOrder");
-  const message =
-    awaitingApproval
-      ? t("paidAwaitingApproval")
-      : status === "paid"
-      ? t("paid")
-      : status === "pending"
-        ? t("pending")
-        : status === "failed"
-          ? t("failed")
-          : status === "cancelled"
-            ? t("cancelled")
-            : status === "refunded"
-              ? t("refunded")
-              : t("underReview");
+  const title = t(thankYouTitleKey(status, awaitingApproval));
+  const message = t(thankYouMessageKey(status, awaitingApproval));
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-6 text-center">
@@ -817,7 +801,9 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         setNotice(t("paymentSubmitted"));
         return;
       }
-      if (checkout.status === "paid") {
+      if (
+        checkoutSucceeded((checkout.status ?? null) as CheckoutAttemptStatus | null)
+      ) {
         await openResource(activeSession, schoolId);
         return;
       }

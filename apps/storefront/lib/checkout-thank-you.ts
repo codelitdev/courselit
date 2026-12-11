@@ -30,3 +30,60 @@ export function thankYouResourceName(
     )?.trim();
   return name || null;
 }
+
+/** A checkout attempt's state, as the checkout session reports it. */
+export type CheckoutAttemptStatus =
+  | "pending"
+  | "paid"
+  | "trial_started"
+  | "failed"
+  | "cancelled"
+  | "refunded"
+  | "disputed";
+
+/** The checkout went through: paid, or a free trial started (nothing paid yet). */
+export function checkoutSucceeded(status: CheckoutAttemptStatus | null): boolean {
+  return status === "paid" || status === "trial_started";
+}
+
+/** The `checkout.status.*` heading of the thank-you page. */
+export function thankYouTitleKey(
+  status: CheckoutAttemptStatus | null,
+  awaitingApproval: boolean,
+): "requestSent" | "thankYouTrial" | "thankYouPurchase" | "thankYouOrder" {
+  if (awaitingApproval) return "requestSent";
+  if (status === "trial_started") return "thankYouTrial";
+  return status === "paid" ? "thankYouPurchase" : "thankYouOrder";
+}
+
+/** The `checkout.status.*` message under the heading. */
+export function thankYouMessageKey(
+  status: CheckoutAttemptStatus | null,
+  awaitingApproval: boolean,
+):
+  | "paidAwaitingApproval"
+  | "paid"
+  | "trialStarted"
+  | "pending"
+  | "failed"
+  | "cancelled"
+  | "refunded"
+  | "underReview" {
+  if (awaitingApproval) return "paidAwaitingApproval";
+  switch (status ?? "pending") {
+    case "paid":
+      return "paid";
+    case "trial_started":
+      return "trialStarted";
+    case "pending":
+      return "pending";
+    case "failed":
+      return "failed";
+    case "cancelled":
+      return "cancelled";
+    case "refunded":
+      return "refunded";
+    default:
+      return "underReview";
+  }
+}

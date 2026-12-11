@@ -39,6 +39,8 @@ function plan(overrides: Partial<PlanRow>): PlanRow {
     amountMinor: 2500,
     billingInterval: null,
     installmentCount: null,
+    trialDays: null,
+    trialRequiresPaymentMethod: true,
     status: "active",
     isDefault: true,
     createdBy: "user",

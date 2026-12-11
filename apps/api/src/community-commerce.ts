@@ -6,7 +6,7 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { ActivityType, recordActivity } from "./activities.js";
 import {
   activateAddOn,
@@ -37,9 +37,29 @@ import {
   unstageLearnerMembership,
   upsertLearnerMembership,
 } from "./learner-memberships.js";
+import {
+  isTrialAvailable,
+  isTrialing,
+  isUnconvertedTrial,
+  claimTrialUsageAtStart,
+  offeredTrial,
+  pendingTrialEventHandling,
+  releaseTrialUsage,
+  reserveTrialUsage,
+  trialEndsAt,
+  type TrialCheckoutRef,
+} from "./learner-trials.js";
 import { createSchoolAdminNotifications } from "./notifications.js";
-import { grantPlanIncludedProduct, planIncludedProductIds } from "./plan-included-products.js";
-import { notifyCheckoutRefused, notifyPaymentSucceeded } from "./purchase-notifications.js";
+import {
+  grantPlanIncludedProduct,
+  planIncludedProductIds,
+} from "./plan-included-products.js";
+import {
+  notifyCheckoutRefused,
+  notifyPaymentSucceeded,
+  notifyTrialEnded,
+  notifyTrialStarted,
+} from "./purchase-notifications.js";
 import {
   getPaymentProvider,
   type PaymentCheckoutResult,
@@ -52,13 +72,7 @@ import { amountMinorForPlan } from "./storefront.js";
 import type { AppDb } from "./types.js";
 import { reportError } from "./telemetry.js";
 
-type CommunityCheckoutStatus =
-  | "pending"
-  | "paid"
-  | "failed"
-  | "cancelled"
-  | "refunded"
-  | "disputed";
+type CommunityCheckoutStatus = schema.CheckoutAttemptStatus;
 
 export type CommunityCheckoutDto = {
   id: string;
@@ -133,6 +147,7 @@ function completedMembershipCheckoutDto(
   plan: typeof schema.storefrontPlans.$inferSelect,
   membership: LearnerMembershipRow,
   currency: string,
+  status: "paid" | "trial_started" = "paid",
 ): CommunityCheckoutDto {
   const provider = membership.subscriptionMethod;
   return {
@@ -140,11 +155,8 @@ function completedMembershipCheckoutDto(
     schoolId: context.publicSchoolId,
     communityId: community.publicId,
     planId: plan.publicId,
-    provider:
-      provider === "stripe" || provider === "razorpay"
-        ? provider
-        : "free",
-    status: "paid",
+    provider: provider === "stripe" || provider === "razorpay" ? provider : "free",
+    status,
     currency,
     amountMinor: amountMinorForPlan(plan, currency),
     couponCode: null,
@@ -698,6 +710,32 @@ export async function startLearnerCommunityCheckout(
         ),
       };
     }
+    // A trial keeps its access until it ends, even once the learner cancelled
+    // it (Razorpay has already cancelled it at the provider by then), so the
+    // provider isn't asked: it would report the subscription as lapsed.
+    if (
+      (selected.plan.kind === "subscription" || selected.plan.kind === "installment") &&
+      existingLearnerMembership.subscriptionId
+    ) {
+      const trial = await communityTrialSubscription(
+        db,
+        context.schoolId,
+        existingLearnerMembership.subscriptionId,
+      );
+      if (trial && isTrialing(trial, clock.now())) {
+        return {
+          ok: true,
+          value: completedMembershipCheckoutDto(
+            context,
+            selected.community,
+            selected.plan,
+            existingLearnerMembership,
+            selected.school.currency.toUpperCase(),
+            "trial_started",
+          ),
+        };
+      }
+    }
     if (
       (selected.plan.kind === "subscription" || selected.plan.kind === "installment") &&
       existingLearnerMembership.subscriptionId &&
@@ -770,6 +808,23 @@ export async function startLearnerCommunityCheckout(
   if (!pricing.free && !paymentProvider) {
     return error("conflict", { reason: "provider_unavailable" });
   }
+  const trialEntity = {
+    schoolId: context.schoolId,
+    schoolAccountId: accountId,
+    entityType: "community" as const,
+    entityPublicId: selected.community.publicId,
+    entityId: selected.community.id,
+  };
+  // A free trial: never for a free checkout or with an order bump, and only
+  // while the learner hasn't had one of this community.
+  const offered =
+    !pricing.free && paymentProvider && !bump
+      ? offeredTrial(selected.plan, paymentProvider.trials, {
+          requiresApproval: !selected.community.autoAcceptMembers,
+          hasDiscount: pricing.discountAmountMinor > 0,
+        })
+      : null;
+  let trial = offered && (await isTrialAvailable(db, trialEntity)) ? offered : null;
   const now = clock.now();
   const row = {
     id: uuidv7(clock),
@@ -786,6 +841,8 @@ export async function startLearnerCommunityCheckout(
     currency: selected.school.currency.toUpperCase(),
     amountMinor: pricing.amountMinor,
     ...checkoutDiscountValues(pricing),
+    trialDays: trial?.days ?? null,
+    trialEndsAt: trial ? trialEndsAt(trial.days, now) : null,
     createdAt: now,
     updatedAt: now,
     completedAt: null,
@@ -797,6 +854,17 @@ export async function startLearnerCommunityCheckout(
       return error("conflict", { reason: "checkout_in_progress" });
     }
     throw caught;
+  }
+  const trialRef: TrialCheckoutRef = { checkout: "community", attemptId: row.id };
+  if (trial && !(await reserveTrialUsage(db, trialEntity, trialRef, clock))) {
+    // Another checkout used the trial meanwhile: this one is a normal paid one.
+    trial = null;
+    row.trialDays = null;
+    row.trialEndsAt = null;
+    await db
+      .update(schema.communityCheckoutAttempts)
+      .set({ trialDays: null, trialEndsAt: null })
+      .where(eq(schema.communityCheckoutAttempts.id, row.id));
   }
   await insertMainCheckoutItem(
     db,
@@ -866,6 +934,7 @@ export async function startLearnerCommunityCheckout(
       ...(bump
         ? { addOn: { title: bump.addOnProduct.title, amountMinor: bump.amountMinor } }
         : {}),
+      ...(trial ? { trial } : {}),
       paymentPlan: {
         kind: selected.plan.kind,
         amountMinor: charge.amountMinor,
@@ -903,6 +972,7 @@ export async function startLearnerCommunityCheckout(
       .update(schema.communityCheckoutAttempts)
       .set({ status: "failed", updatedAt: clock.now(), completedAt: clock.now() })
       .where(eq(schema.communityCheckoutAttempts.id, row.id));
+    await releaseTrialUsage(db, trialRef, clock);
     await unstageLearnerMembership(db, learnerMembership.id, existingLearnerMembership);
     await unstageAddOn(db, stagedAddOn);
     await notifyCheckoutRefused(
@@ -925,21 +995,24 @@ export async function startLearnerCommunityCheckout(
       updatedAt,
     })
     .where(eq(schema.communityCheckoutAttempts.id, row.id));
-  await db.insert(schema.communityInvoices).values({
-    id: uuidv7(clock),
-    publicId: createPublicId("inv", clock),
-    paymentId: null,
-    checkoutId: row.id,
-    membershipId: linkedRow.membershipId,
-    providerInvoiceId: null,
-    status: "pending",
-    currency: row.currency,
-    amountMinor: row.amountMinor,
-    couponCode: row.couponCode,
-    discountAmountMinor: row.discountAmountMinor,
-    issuedAt: updatedAt,
-    updatedAt,
-  });
+  // A trial is charged nothing today; its first payment creates the invoice.
+  if (!trial) {
+    await db.insert(schema.communityInvoices).values({
+      id: uuidv7(clock),
+      publicId: createPublicId("inv", clock),
+      paymentId: null,
+      checkoutId: row.id,
+      membershipId: linkedRow.membershipId,
+      providerInvoiceId: null,
+      status: "pending",
+      currency: row.currency,
+      amountMinor: row.amountMinor,
+      couponCode: row.couponCode,
+      discountAmountMinor: row.discountAmountMinor,
+      issuedAt: updatedAt,
+      updatedAt,
+    });
+  }
   return {
     ok: true,
     value: checkoutToDto(
@@ -1137,6 +1210,239 @@ async function findCommunitySubscription(
   return rows[0] ?? null;
 }
 
+/** The school's community subscription with this provider id, for its trial state. */
+async function communityTrialSubscription(
+  db: AppDb,
+  schoolId: string,
+  providerSubscriptionId: string,
+) {
+  const rows = await db
+    .select({ subscription: schema.communitySubscriptions })
+    .from(schema.communitySubscriptions)
+    .innerJoin(
+      schema.communityCheckoutAttempts,
+      eq(schema.communityCheckoutAttempts.id, schema.communitySubscriptions.checkoutId),
+    )
+    .where(
+      and(
+        eq(
+          schema.communitySubscriptions.providerSubscriptionId,
+          providerSubscriptionId,
+        ),
+        eq(schema.communityCheckoutAttempts.schoolId, schoolId),
+      ),
+    )
+    .limit(1);
+  return rows[0]?.subscription ?? null;
+}
+
+type EventCheckout = NonNullable<Awaited<ReturnType<typeof findEventCheckout>>>;
+
+/**
+ * `subscription.trial_started` for a trial checkout: the attempt becomes
+ * `trial_started`, the subscription is recorded with its trial end, the
+ * membership is activated (with the plan's included products) and linked,
+ * and the learner's trial is used. Nothing is charged, so no invoice,
+ * payment, purchase or revenue is recorded. A repeat changes nothing.
+ *
+ * A second trial (the learner completed another tab whose checkout no longer
+ * holds the trial) is cancelled at the provider at once, with no charge, and
+ * the attempt is cancelled.
+ */
+async function startCommunityTrial(
+  db: AppDb,
+  eventCheckout: EventCheckout,
+  data: Record<string, unknown>,
+  clock: Clock,
+  requestId: string,
+  paymentProvider?: PaymentProvider,
+): Promise<"processed" | "ignored"> {
+  const providerSubscriptionId = stringValue(data.subscription_id ?? data.id);
+  if (!providerSubscriptionId) throw new Error("trial_subscription_missing");
+  const ref: TrialCheckoutRef = {
+    checkout: "community",
+    attemptId: eventCheckout.attempt.id,
+  };
+  const outcome = await db.transaction(async (tx) => {
+    const txDb = tx as unknown as AppDb;
+    const now = clock.now();
+    const current = (
+      await tx
+        .select()
+        .from(schema.communityCheckoutAttempts)
+        .where(eq(schema.communityCheckoutAttempts.id, eventCheckout.attempt.id))
+        .limit(1)
+    )[0];
+    if (!current) throw new Error("community_checkout_missing");
+    if (current.status === "trial_started" || current.status === "paid") {
+      return "repeat" as const;
+    }
+    if (current.status !== "pending") return "ignored" as const;
+    const previousMembership = current.schoolAccountId
+      ? await findLearnerMembership(txDb, {
+          schoolId: current.schoolId,
+          schoolAccountId: current.schoolAccountId,
+          entityType: "community",
+          entityId: eventCheckout.community.publicId,
+        })
+      : null;
+    // An erased learner, or one staff rejected since, gets no trial.
+    if (!current.schoolAccountId || previousMembership?.status === "rejected") {
+      return "refused" as const;
+    }
+    // The first trial to start claims the learner's one trial.
+    const usage = await claimTrialUsageAtStart(
+      txDb,
+      {
+        schoolId: current.schoolId,
+        schoolAccountId: current.schoolAccountId,
+        entityType: "community",
+        entityPublicId: eventCheckout.community.publicId,
+        entityId: current.communityId,
+      },
+      ref,
+      clock,
+    );
+    if (usage === "not_held") return "second_trial" as const;
+    const membershipStatus = communityJoinStatus({
+      autoAcceptMembers: eventCheckout.community.autoAcceptMembers,
+      previousStatus: previousMembership?.status ?? null,
+    });
+    const learnerMembership = await upsertLearnerMembership(
+      txDb,
+      {
+        schoolId: current.schoolId,
+        learnerId: current.schoolAccountId,
+        entityType: "community",
+        entityId: eventCheckout.community.publicId,
+        paymentPlanId: eventCheckout.plan.publicId,
+        status: membershipStatus,
+        role: membershipStatus === "active" ? "post" : "comment",
+        sessionId: current.publicId,
+        subscriptionId: providerSubscriptionId,
+        subscriptionMethod: current.provider,
+      },
+      clock,
+    );
+    await activateCommunityPlan(
+      txDb,
+      {
+        schoolId: current.schoolId,
+        publicSchoolId: eventCheckout.school.publicId,
+        learnerId: current.schoolAccountId,
+        learnerPublicId: "payment:webhook",
+        learnerEmail: "",
+        learnerName: "",
+        requestId,
+      },
+      eventCheckout.community,
+      eventCheckout.plan,
+      clock,
+      "",
+      { firstPayment: true },
+    );
+    // The provider's trial end wins over the one computed at checkout start.
+    const endsAt =
+      dateValue(data.trial_ends_at) ??
+      current.trialEndsAt ??
+      trialEndsAt(current.trialDays!, now);
+    const subscriptionValues = {
+      membershipId: learnerMembership.id,
+      status: "active" as const,
+      currentPeriodEnd: dateValue(
+        data.current_period_end ?? data.next_billing_date ?? data.period_end,
+      ),
+      cancelAt: dateValue(data.cancel_at),
+      trialEndsAt: endsAt,
+      updatedAt: now,
+    };
+    const existing = (
+      await tx
+        .select({ id: schema.communitySubscriptions.id })
+        .from(schema.communitySubscriptions)
+        .where(
+          eq(
+            schema.communitySubscriptions.providerSubscriptionId,
+            providerSubscriptionId,
+          ),
+        )
+        .limit(1)
+    )[0];
+    if (existing) {
+      await tx
+        .update(schema.communitySubscriptions)
+        .set(subscriptionValues)
+        .where(eq(schema.communitySubscriptions.id, existing.id));
+    } else {
+      await tx.insert(schema.communitySubscriptions).values({
+        id: uuidv7(clock),
+        publicId: createPublicId("sub", clock),
+        checkoutId: current.id,
+        providerSubscriptionId,
+        trialConvertedAt: null,
+        trialReminderSentAt: null,
+        createdAt: now,
+        ...subscriptionValues,
+      });
+    }
+    await tx
+      .update(schema.communityCheckoutAttempts)
+      .set({
+        status: "trial_started",
+        membershipId: learnerMembership.id,
+        trialEndsAt: endsAt,
+        updatedAt: now,
+      })
+      .where(eq(schema.communityCheckoutAttempts.id, current.id));
+    // Completed, so its expiry can't release the trial that just started.
+    await tx
+      .update(schema.storefrontCheckoutSessions)
+      .set({ status: "completed", updatedAt: now })
+      .where(eq(schema.storefrontCheckoutSessions.communityCheckoutId, current.id));
+    await tx.insert(schema.auditEvents).values({
+      id: uuidv7(clock),
+      schoolId: current.schoolId,
+      actorId: "payment:webhook",
+      action: "community_checkout.trial_started",
+      resourceType: "community_checkout",
+      resourceId: current.publicId,
+      requestId,
+      createdAt: now,
+    });
+    return "started" as const;
+  });
+  if (outcome === "repeat") return "processed";
+  if (outcome === "ignored") return "ignored";
+  if (outcome === "refused" || outcome === "second_trial") {
+    // Cancel before recording it, so a provider failure is retried and the
+    // learner is never charged for a trial they can't have.
+    if (!paymentProvider?.cancelSubscription) throw new Error("provider_unavailable");
+    await paymentProvider.cancelSubscription(providerSubscriptionId);
+    const now = clock.now();
+    await db.transaction(async (tx) => {
+      const cancelled = await tx
+        .update(schema.communityCheckoutAttempts)
+        .set({ status: "cancelled", updatedAt: now, completedAt: now })
+        .where(
+          and(
+            eq(schema.communityCheckoutAttempts.id, eventCheckout.attempt.id),
+            eq(schema.communityCheckoutAttempts.status, "pending"),
+          ),
+        )
+        .returning();
+      // The membership is left as it is: a later checkout or staff own it.
+      if (cancelled[0]) await releaseTrialUsage(tx as unknown as AppDb, ref, clock);
+    });
+    return "processed";
+  }
+  await notifyTrialStarted(
+    db,
+    { resourceType: "community", checkoutId: eventCheckout.attempt.id },
+    clock,
+  );
+  return "processed";
+}
+
 async function revokeIncludedProductAccess(
   tx: AppDb,
   schoolId: string,
@@ -1166,7 +1472,7 @@ async function revokeIncludedProductAccess(
   }
 }
 
-async function revokeCommunityAccess(
+export async function revokeCommunityAccess(
   tx: AppDb,
   attempt: CommunityCheckoutRow,
   plan: typeof schema.storefrontPlans.$inferSelect,
@@ -1411,6 +1717,41 @@ async function findRefundedCommunityPayment(
   return null;
 }
 
+/** A paid checkout, or one whose free trial started: nothing undoes it but a refund. */
+function isFinalCheckoutStatus(status: CommunityCheckoutStatus): boolean {
+  return status === "paid" || status === "trial_started";
+}
+
+/**
+ * Drops the trial from a pending trial checkout the provider charged instead:
+ * the attempt becomes a normal paid checkout and the trial usage it reserved
+ * is given back (the paid checkout then counts against a later trial).
+ */
+async function dropCommunityTrial(
+  db: AppDb,
+  attempt: CommunityCheckoutRow,
+  clock: Clock,
+): Promise<CommunityCheckoutRow> {
+  const now = clock.now();
+  await db.transaction(async (tx) => {
+    await tx
+      .update(schema.communityCheckoutAttempts)
+      .set({ trialDays: null, trialEndsAt: null, updatedAt: now })
+      .where(
+        and(
+          eq(schema.communityCheckoutAttempts.id, attempt.id),
+          eq(schema.communityCheckoutAttempts.status, "pending"),
+        ),
+      );
+    await releaseTrialUsage(
+      tx as unknown as AppDb,
+      { checkout: "community", attemptId: attempt.id },
+      clock,
+    );
+  });
+  return { ...attempt, trialDays: null, trialEndsAt: null, updatedAt: now };
+}
+
 /** Returns null when the event belongs to the product storefront. */
 export async function processCommunityPaymentEvent(
   db: AppDb,
@@ -1422,6 +1763,40 @@ export async function processCommunityPaymentEvent(
   paymentProvider?: PaymentProvider,
 ): Promise<"processed" | "ignored" | null> {
   const eventCheckout = await findEventCheckout(db, data, scope);
+  if (eventType === "subscription.trial_started") {
+    if (!eventCheckout) return null;
+    if (!eventCheckout.attempt.trialDays) return "ignored";
+    return startCommunityTrial(
+      db,
+      eventCheckout,
+      data,
+      clock,
+      requestId,
+      paymentProvider,
+    );
+  }
+  // A trial checkout's other events wait (by failing, so the provider
+  // retries them) until its trial is recorded: applied first, they would
+  // treat it as a paid subscription. Not forever: see
+  // `pendingTrialEventHandling`.
+  const pendingTrial = eventCheckout
+    ? pendingTrialEventHandling(
+        eventCheckout.attempt,
+        eventType,
+        integerValue(data.amount ?? data.total_amount),
+        clock.now(),
+      )
+    : "apply";
+  if (pendingTrial === "wait") throw new Error("community_trial_not_started");
+  if (pendingTrial === "charged") {
+    // The provider charged instead of starting the trial: no trial happened,
+    // so this is a normal first payment.
+    eventCheckout!.attempt = await dropCommunityTrial(
+      db,
+      eventCheckout!.attempt,
+      clock,
+    );
+  }
   const paymentId = stringValue(data.payment_id);
   const providerSubscriptionId = stringValue(data.subscription_id ?? data.id);
   if (!eventCheckout && !paymentId && !providerSubscriptionId) return null;
@@ -1650,24 +2025,56 @@ export async function processCommunityPaymentEvent(
             .update(schema.communityCheckoutAttempts)
             .set({ status: "paid", updatedAt: now, completedAt: now })
             .where(eq(schema.communityCheckoutAttempts.id, current.id));
+        } else if (
+          current.schoolAccountId &&
+          learnerMembership?.status === "active" &&
+          previousMembership?.status !== "active"
+        ) {
+          // A renewal that recovers a lapsed membership (after `past_due`)
+          // brings back the plan's included products too.
+          await grantIncludedProducts(
+            tx as unknown as AppDb,
+            { schoolId: current.schoolId, schoolAccountId: current.schoolAccountId },
+            eventCheckout.plan,
+            learnerMembership,
+            clock,
+          );
         }
+        // The first payment after a free trial converts it.
+        await tx
+          .update(schema.communitySubscriptions)
+          .set({ trialConvertedAt: now, updatedAt: now })
+          .where(
+            and(
+              eq(schema.communitySubscriptions.checkoutId, current.id),
+              isNotNull(schema.communitySubscriptions.trialEndsAt),
+              isNull(schema.communitySubscriptions.trialConvertedAt),
+            ),
+          );
         if (isNewPayment && current.schoolAccountId) {
-          await recordActivity(tx as unknown as AppDb, {
-            schoolId: current.schoolId,
-            actorId: current.schoolAccountId,
-            type: ActivityType.PURCHASED,
-            entityId: eventCheckout.community.publicId,
-            metadata: {
-              // The add-on is recorded as its own purchase.
-              amountMinor: Math.max(
-                0,
-                amount -
-                  (await addOnAmountMinor(tx as unknown as AppDb, { checkout: "community", attemptId: current.id })),
-              ),
-              currency,
-              purchaseId: current.publicId,
+          await recordActivity(
+            tx as unknown as AppDb,
+            {
+              schoolId: current.schoolId,
+              actorId: current.schoolAccountId,
+              type: ActivityType.PURCHASED,
+              entityId: eventCheckout.community.publicId,
+              metadata: {
+                // The add-on is recorded as its own purchase.
+                amountMinor: Math.max(
+                  0,
+                  amount -
+                    (await addOnAmountMinor(tx as unknown as AppDb, {
+                      checkout: "community",
+                      attemptId: current.id,
+                    })),
+                ),
+                currency,
+                purchaseId: current.publicId,
+              },
             },
-          }, clock);
+            clock,
+          );
         }
         const recurringPlan =
           eventCheckout.plan.kind === "subscription" ||
@@ -1769,7 +2176,9 @@ export async function processCommunityPaymentEvent(
             .where(eq(schema.communityCheckoutAttempts.id, eventCheckout.attempt.id))
             .limit(1)
         )[0];
-        if (!current || current.status === "paid") return;
+        // A started trial is final like a paid checkout: its first charge
+        // failing is handled like a failed renewal, at `past_due`.
+        if (!current || isFinalCheckoutStatus(current.status)) return;
         await tx
           .update(schema.communityCheckoutAttempts)
           .set({
@@ -1778,6 +2187,11 @@ export async function processCommunityPaymentEvent(
             completedAt: now,
           })
           .where(eq(schema.communityCheckoutAttempts.id, current.id));
+        await releaseTrialUsage(
+          tx as unknown as AppDb,
+          { checkout: "community", attemptId: current.id },
+          clock,
+        );
         await revokeCommunityAccess(
           tx as unknown as AppDb,
           current,
@@ -1880,7 +2294,22 @@ export async function processCommunityPaymentEvent(
   }
   if (eventType.startsWith("subscription.")) {
     if (!providerSubscriptionId) return "ignored";
-    let subscription = await findCommunitySubscription(db, providerSubscriptionId, scope);
+    let subscription = await findCommunitySubscription(
+      db,
+      providerSubscriptionId,
+      scope,
+    );
+    // A trial checkout's subscription is recorded when its trial starts; one
+    // that never started (a cancelled second trial) has nothing to update. A
+    // pending trial checkout gets here only once it stopped waiting for its
+    // trial start, and is then handled like a normal checkout.
+    if (
+      !subscription &&
+      eventCheckout?.attempt.trialDays &&
+      eventCheckout.attempt.status !== "pending"
+    ) {
+      return "ignored";
+    }
     if (!subscription && eventCheckout) {
       const now = clock.now();
       await db.insert(schema.communitySubscriptions).values({
@@ -1917,10 +2346,32 @@ export async function processCommunityPaymentEvent(
     const currentPeriodEnd =
       dateValue(data.current_period_end ?? data.next_billing_date ?? data.period_end) ??
       subscription.subscription.currentPeriodEnd;
-    const cancelAt =
+    const reportedCancelAt =
       eventType === "subscription.cancel_scheduled"
         ? dateValue(data.cancel_at) ?? currentPeriodEnd
         : dateValue(data.cancel_at ?? data.cancelled_at);
+    const row = subscription.subscription;
+    // A trial that ends unpaid: the provider ended it before its first charge.
+    const endsUnconvertedTrial =
+      isUnconvertedTrial(row) &&
+      (eventType === "subscription.cancelled" ||
+        eventType === "subscription.expired" ||
+        eventType === "subscription.failed");
+    // The learner cancelled during the trial (Razorpay cancels at once rather
+    // than at the trial end): access stays until the trial ends, when the
+    // trial-end job ends it.
+    const keepsTrialAccess =
+      endsUnconvertedTrial &&
+      row.cancelAt !== null &&
+      row.trialEndsAt!.getTime() > now.getTime();
+    // A trial cancelled by the learner ends at the trial end, whatever the
+    // provider reports.
+    const cancelAt = keepsTrialAccess
+      ? row.cancelAt
+      : reportedCancelAt && isTrialing(row, now)
+        ? row.trialEndsAt
+        : reportedCancelAt;
+    let trialEnded = false;
     await db.transaction(async (tx) => {
       await tx
         .update(schema.communitySubscriptions)
@@ -1958,6 +2409,7 @@ export async function processCommunityPaymentEvent(
       }
       // Renewal stopped but the paid period continues: nothing to change.
       if (eventType === "subscription.cancel_scheduled") return;
+      if (keepsTrialAccess) return;
       if (status === previousStatus && status !== "active") return;
       if (
         status !== "active" &&
@@ -1997,8 +2449,16 @@ export async function processCommunityPaymentEvent(
           status === "past_due" ? "payment_failed" : "expired",
           { cancelSubscription: false },
         );
+        trialEnded = endsUnconvertedTrial;
       }
     });
+    if (trialEnded) {
+      await notifyTrialEnded(
+        db,
+        { resourceType: "community", subscriptionId: row.id },
+        clock,
+      );
+    }
     const membershipId = subscription.attempt.membershipId;
     if (
       status === "active" &&

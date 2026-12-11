@@ -11,6 +11,7 @@ import type {
 } from "@courselit/api-contract";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { isTrialing } from "./learner-trials.js";
 import {
   findLearnerMembership,
   type LearnerMembershipRow,
@@ -208,6 +209,21 @@ async function scheduleCancellation(
 ): Promise<Result<ProductSubscription>> {
   const provider = await providerFor(db, record, override);
   if (!provider?.cancelSubscription) return conflict("provider_unavailable");
+  // During a free trial nothing is charged; access lasts until the trial ends
+  // whatever the provider reports (Razorpay cancels a trial at once), and the
+  // trial-end job then ends it.
+  const trialEnd = isTrialing(record.subscription, clock.now())
+    ? record.subscription.trialEndsAt
+    : null;
+  // Recorded before asking the provider: Razorpay cancels a trial at once,
+  // and its `subscription.cancelled` webhook can arrive before the call
+  // returns. With `cancelAt` already set, it keeps the access.
+  if (trialEnd) {
+    await db
+      .update(schema.storefrontSubscriptions)
+      .set({ cancelAt: trialEnd, cancelAtPeriodEnd: true, updatedAt: clock.now() })
+      .where(eq(schema.storefrontSubscriptions.id, record.subscription.id));
+  }
   let endsAt: Date | null = null;
   try {
     const result = await provider.cancelSubscription(
@@ -216,14 +232,25 @@ async function scheduleCancellation(
     );
     endsAt = result?.endsAt ?? null;
   } catch {
+    if (trialEnd) {
+      // Nothing was cancelled: the trial renews as before.
+      await db
+        .update(schema.storefrontSubscriptions)
+        .set({
+          cancelAt: record.subscription.cancelAt,
+          cancelAtPeriodEnd: record.subscription.cancelAtPeriodEnd,
+          updatedAt: clock.now(),
+        })
+        .where(eq(schema.storefrontSubscriptions.id, record.subscription.id));
+    }
     return conflict("provider_unavailable");
   }
   const now = clock.now();
-  const accessUntil = endsAt ?? record.subscription.currentPeriodEnd;
+  const accessUntil = trialEnd ?? endsAt ?? record.subscription.currentPeriodEnd;
   const next = {
     cancelAtPeriodEnd: true,
     cancelAt: accessUntil,
-    currentPeriodEnd: record.subscription.currentPeriodEnd ?? endsAt,
+    currentPeriodEnd: record.subscription.currentPeriodEnd ?? trialEnd ?? endsAt,
     updatedAt: now,
   };
   await db.transaction(async (tx) => {
@@ -249,8 +276,10 @@ async function scheduleCancellation(
 /**
  * Stop renewing the learner's own subscription for a product. Access lasts
  * until the paid period ends; the provider's end-of-subscription webhook then
- * revokes it. Installment plans cannot be stopped by the learner: they would
- * otherwise keep lifetime access without paying the remaining installments.
+ * revokes it. During a free trial access lasts until the trial ends and
+ * nothing is charged. Installment plans cannot be stopped by the learner: they
+ * would otherwise keep lifetime access without paying the remaining
+ * installments.
  */
 export async function cancelLearnerProductSubscription(
   db: AppDb,

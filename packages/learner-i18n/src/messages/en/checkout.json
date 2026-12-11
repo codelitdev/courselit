@@ -81,6 +81,8 @@
     "cancelled": "This payment was cancelled.",
     "refunded": "This payment was refunded, so access is no longer active.",
     "underReview": "This payment is under review. Please contact the school for help.",
+    "thankYouTrial": "Your free trial has started!",
+    "trialStarted": "Your free trial has started. Your access is ready.",
     "checking": "Checking…",
     "checkAgain": "Check status again",
     "startLearning": "Start learning",

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { manageSubscriptionLink, partlyRefunded } from "./purchase-actions";
+import {
+  manageSubscriptionLink,
+  partlyRefunded,
+  purchaseGivesAccess,
+  trialDate,
+  trialEnded,
+} from "./purchase-actions";
 
 const purchase = {
   resourceType: "product" as const,
@@ -45,6 +51,51 @@ describe("partlyRefunded", () => {
   it("is true only for paid purchases with some money given back", () => {
     expect(partlyRefunded({ status: "paid", refundedAmountMinor: 200 })).toBe(true);
     expect(partlyRefunded({ status: "paid", refundedAmountMinor: 0 })).toBe(false);
-    expect(partlyRefunded({ status: "refunded", refundedAmountMinor: 1000 })).toBe(false);
+    expect(partlyRefunded({ status: "refunded", refundedAmountMinor: 1000 })).toBe(
+      false,
+    );
+  });
+});
+
+describe("free trials", () => {
+  const now = new Date("2026-04-05T00:00:00.000Z");
+  const trial = {
+    ...purchase,
+    status: "trialing" as const,
+    trialEndsAt: "2026-04-08T00:00:00.000Z",
+  };
+  const ended = { ...trial, trialEndsAt: "2026-04-01T00:00:00.000Z" };
+
+  it("manages a running trial like a paid subscription", () => {
+    expect(manageSubscriptionLink(trial, undefined, now)).toEqual({
+      href: "/dashboard/products#product-prd_1",
+      label: "Manage subscription",
+    });
+    expect(
+      manageSubscriptionLink({ ...trial, resourceType: "community" }, undefined, now)
+        ?.href,
+    ).toBe("/dashboard");
+    expect(purchaseGivesAccess(trial, now)).toBe(true);
+    expect(trialEnded(trial, now)).toBe(false);
+  });
+
+  it("offers nothing once the trial ended unpaid", () => {
+    expect(trialEnded(ended, now)).toBe(true);
+    expect(purchaseGivesAccess(ended, now)).toBe(false);
+    expect(manageSubscriptionLink(ended, undefined, now)).toBeNull();
+  });
+
+  it("offers nothing for a trial whose access was removed before its end", () => {
+    const removed = { ...trial, trialEndedAt: "2026-04-03T00:00:00.000Z" };
+    expect(trialEnded(removed, now)).toBe(true);
+    expect(purchaseGivesAccess(removed, now)).toBe(false);
+    expect(manageSubscriptionLink(removed, undefined, now)).toBeNull();
+    expect(trialDate(removed)).toBe("2026-04-03T00:00:00.000Z");
+    expect(trialDate(trial)).toBe("2026-04-08T00:00:00.000Z");
+  });
+
+  it("never calls a payment an ended trial", () => {
+    expect(trialEnded(purchase, now)).toBe(false);
+    expect(purchaseGivesAccess(purchase, now)).toBe(true);
   });
 });

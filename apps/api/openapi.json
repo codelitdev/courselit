@@ -25217,6 +25217,7 @@
                       "enum": [
                         "pending",
                         "paid",
+                        "trial_started",
                         "failed",
                         "cancelled",
                         "refunded",
@@ -25644,6 +25645,7 @@
                       "enum": [
                         "pending",
                         "paid",
+                        "trial_started",
                         "failed",
                         "cancelled",
                         "refunded",
@@ -27349,6 +27351,7 @@
                       "enum": [
                         "pending",
                         "paid",
+                        "trial_started",
                         "failed",
                         "cancelled",
                         "refunded",
@@ -27895,6 +27898,7 @@
                       "enum": [
                         "pending",
                         "paid",
+                        "trial_started",
                         "failed",
                         "cancelled",
                         "refunded",
@@ -28406,6 +28410,7 @@
                       "enum": [
                         "pending",
                         "paid",
+                        "trial_started",
                         "failed",
                         "cancelled",
                         "refunded",
@@ -29063,6 +29068,7 @@
                       "enum": [
                         "pending",
                         "paid",
+                        "trial_started",
                         "failed",
                         "cancelled",
                         "refunded",
@@ -29566,6 +29572,7 @@
                       "enum": [
                         "pending",
                         "paid",
+                        "trial_started",
                         "failed",
                         "cancelled",
                         "refunded",
@@ -30167,6 +30174,7 @@
                       "enum": [
                         "pending",
                         "paid",
+                        "trial_started",
                         "failed",
                         "cancelled",
                         "refunded",
@@ -73559,6 +73567,7 @@
                       "enum": [
                         "pending",
                         "paid",
+                        "trial_started",
                         "failed",
                         "cancelled",
                         "refunded",
@@ -73685,6 +73694,7 @@
                       "enum": [
                         "pending",
                         "paid",
+                        "trial_started",
                         "failed",
                         "cancelled",
                         "refunded",
@@ -74141,6 +74151,7 @@
                           "enum": [
                             "pending",
                             "paid",
+                            "trial_started",
                             "failed",
                             "cancelled",
                             "refunded",
@@ -74260,6 +74271,7 @@
                           "enum": [
                             "pending",
                             "paid",
+                            "trial_started",
                             "failed",
                             "cancelled",
                             "refunded",
@@ -74390,6 +74402,7 @@
                           "enum": [
                             "pending",
                             "paid",
+                            "trial_started",
                             "failed",
                             "cancelled",
                             "refunded",
@@ -74509,6 +74522,7 @@
                           "enum": [
                             "pending",
                             "paid",
+                            "trial_started",
                             "failed",
                             "cancelled",
                             "refunded",
@@ -74938,6 +74952,7 @@
                       "enum": [
                         "pending",
                         "paid",
+                        "trial_started",
                         "failed",
                         "cancelled",
                         "refunded",
@@ -76256,7 +76271,8 @@
                             "type": "string"
                           },
                           "paymentId": {
-                            "type": "string"
+                            "type": "string",
+                            "nullable": true
                           },
                           "resourceType": {
                             "type": "string",
@@ -76356,11 +76372,20 @@
                               "paid",
                               "refunded",
                               "disputed",
-                              "failed"
+                              "failed",
+                              "trialing"
                             ]
                           },
                           "purchasedAt": {
                             "type": "string"
+                          },
+                          "trialEndsAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "trialEndedAt": {
+                            "type": "string",
+                            "nullable": true
                           }
                         },
                         "required": [
@@ -76381,7 +76406,9 @@
                           "discountAmountMinor",
                           "currency",
                           "status",
-                          "purchasedAt"
+                          "purchasedAt",
+                          "trialEndsAt",
+                          "trialEndedAt"
                         ]
                       }
                     }

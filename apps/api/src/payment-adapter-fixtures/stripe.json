@@ -417,5 +417,33 @@
         }
       }
     }
+  },
+  "trialCheckoutCharged": {
+    "id": "evt_fixture_trial_session_charged",
+    "object": "event",
+    "api_version": "2025-03-31.basil",
+    "created": 1765000000,
+    "livemode": false,
+    "type": "checkout.session.completed",
+    "data": {
+      "object": {
+        "id": "cs_fixture",
+        "object": "checkout.session",
+        "mode": "subscription",
+        "status": "complete",
+        "payment_status": "paid",
+        "amount_subtotal": 2500,
+        "amount_total": 2500,
+        "currency": "usd",
+        "customer": "cus_fixture",
+        "subscription": "sub_fixture",
+        "invoice": "in_fixture_trial",
+        "metadata": {
+          "courselit_checkout_id": "chk_fixture",
+          "courselit_school_id": "sch_fixture",
+          "courselit_trial_days": "7"
+        }
+      }
+    }
   }
 }
