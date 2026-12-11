@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import type { Clock } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import {
@@ -438,6 +438,10 @@ beforeAll(async () => {
     publicId: ownerPublicId,
     accountId: await accountIdOf(ownerPublicId),
   };
+});
+
+afterAll(async () => {
+  await runtime?.close();
 });
 
 describe.serial("direct messages (#988)", () => {

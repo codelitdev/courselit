@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { type Clock, frozenClock } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import { processScheduledCommunityPosts } from "./community-post-drafts.js";
@@ -170,6 +170,10 @@ beforeAll(async () => {
       ),
     );
   staffAccountId = staffAccount!.id;
+});
+
+afterAll(async () => {
+  await runtime?.close();
 });
 
 describe.serial("community post drafts and scheduled posts (#1051)", () => {

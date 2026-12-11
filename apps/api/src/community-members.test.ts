@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import { uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import { communityMembersCsv, formatMemberTotalPaid } from "./communities.js";
@@ -7,6 +7,12 @@ import { runQueuedNotificationFanouts } from "./notification-fanout-jobs.js";
 import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
+
+/** Runtimes the tests open, closed after each test. */
+const openRuntimes: Runtime[] = [];
+afterEach(async () => {
+  await Promise.all(openRuntimes.splice(0).map((runtime) => runtime.close()));
+});
 
 type Member = {
   id: string;
@@ -41,6 +47,7 @@ function learnerCookie(response: { headers?: Record<string, string> }) {
 async function setUp(): Promise<Setup> {
   const clock = freezeRuntimeClock(new Date("2026-03-10T00:00:00.000Z"));
   const runtime = await createPgliteRuntime({ clock });
+  openRuntimes.push(runtime);
   const world = await seedWorld(runtime, clock);
   const adminHeaders = {
     cookie: world.owner.sessionCookie,

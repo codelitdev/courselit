@@ -762,6 +762,7 @@ describe.serial("school spaces and included products", () => {
     });
     expect(lastCommunitySpace.status).toBe(400);
     expect(lastCommunitySpace.body).toMatchObject({ details: { reason: "last_space" } });
+    await runtime.close();
   });
 
   it("opens course discussions to product managers and community spaces to moderators on the team", async () => {
@@ -1077,6 +1078,7 @@ describe.serial("school spaces and included products", () => {
     await grant(["communities:moderate"]);
     expect(await spaceIds()).toEqual([general!.publicId]);
     expect(posted.status).toBe(201);
+    await runtime.close();
   });
 
   it("keeps a space's icon to the shared icon list", async () => {

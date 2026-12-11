@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import {
@@ -175,6 +175,10 @@ beforeAll(async () => {
     headers: { cookie: cookieOf(ownerSignIn), "x-school-id": world.schoolA.publicId },
     publicId: (ownerSignIn.body as { id: string }).id,
   };
+});
+
+afterAll(async () => {
+  await runtime?.close();
 });
 
 describe("community member directory", () => {

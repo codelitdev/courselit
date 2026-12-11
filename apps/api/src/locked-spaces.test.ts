@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { canReplaceCommunitySubscriptions } from "./community-billing.js";
 import { communityPlanChange } from "./community-commerce.js";
@@ -8,6 +8,12 @@ import { type SeededWorld, seedWorld } from "./seed.js";
 import { lockedSpaceUpgrades } from "./space-access.js";
 import { dispatch } from "./test-learner-auth.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
+
+/** Runtimes the tests open, closed after each test. */
+const openRuntimes: Runtime[] = [];
+afterEach(async () => {
+  await Promise.all(openRuntimes.splice(0).map((runtime) => runtime.close()));
+});
 
 describe("lockedSpaceUpgrades", () => {
   const base = {
@@ -130,6 +136,7 @@ async function setUp(): Promise<Setup> {
   const clock = freezeRuntimeClock(new Date("2026-03-10T00:00:00.000Z"));
   const provider = new MemoryPaymentProvider();
   const runtime = await createPgliteRuntime({ clock, paymentProvider: provider });
+  openRuntimes.push(runtime);
   const world = await seedWorld(runtime, clock);
   const adminHeaders = {
     cookie: world.owner.sessionCookie,

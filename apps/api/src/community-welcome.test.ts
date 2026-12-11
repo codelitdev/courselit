@@ -1,10 +1,16 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { communityWelcomeEmail } from "./community-welcome.js";
 import * as schema from "./db/schema/index.js";
-import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
+import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
+
+/** Runtimes the tests open, closed after each test. */
+const openRuntimes: Runtime[] = [];
+afterEach(async () => {
+  await Promise.all(openRuntimes.splice(0).map((runtime) => runtime.close()));
+});
 
 function learnerCookie(response: { headers?: Record<string, string> }) {
   const value = response.headers?.["Set-Cookie"];
@@ -29,6 +35,7 @@ type Welcome = {
 async function setUp() {
   const clock = freezeRuntimeClock(new Date("2026-03-10T00:00:00.000Z"));
   const runtime = await createPgliteRuntime({ clock });
+  openRuntimes.push(runtime);
   const world = await seedWorld(runtime, clock);
   const schoolHeader = { "x-school-id": world.schoolA.publicId };
   const adminHeaders = { cookie: world.owner.sessionCookie, ...schoolHeader };

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import type { Clock } from "@codelitdev/platform";
 import { eq } from "drizzle-orm";
 import {
@@ -6,10 +6,16 @@ import {
   encodeSavedPostsCursor,
 } from "./community-saved-posts.js";
 import * as schema from "./db/schema/index.js";
-import { createPgliteRuntime } from "./runtime.js";
+import { createPgliteRuntime, type Runtime } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
+
+/** Runtimes the tests open, closed after each test. */
+const openRuntimes: Runtime[] = [];
+afterEach(async () => {
+  await Promise.all(openRuntimes.splice(0).map((runtime) => runtime.close()));
+});
 
 type SavedItem = { id: string; title: string; saved: boolean; savedAt: string };
 type SavedPage = { items: SavedItem[]; nextCursor: string | null };
@@ -37,6 +43,7 @@ async function setup() {
     clock,
     paymentProvider: new MemoryPaymentProvider(),
   });
+  openRuntimes.push(runtime);
   const world = await seedWorld(runtime, clock);
   const ownerHeaders = {
     cookie: world.owner.sessionCookie,

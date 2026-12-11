@@ -8,17 +8,24 @@ import {
 } from "./payments.js";
 import { listAuditEvents } from "./audit-log.js";
 import { orderBumpMetric } from "./product-analytics.js";
-import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
+import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import type { SendSchoolEmailPayload } from "./school-emails.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
+
+/** Runtimes the tests open, closed after each test. */
+const openRuntimes: Runtime[] = [];
+afterEach(async () => {
+  await Promise.all(openRuntimes.splice(0).map((runtime) => runtime.close()));
+});
 
 async function setUp() {
   process.env.AUTH_SECRET ??= "integration-test-auth-secret";
   const clock = freezeRuntimeClock(new Date("2026-04-01T00:00:00.000Z"));
   const provider = new MemoryPaymentProvider();
   const runtime = await createPgliteRuntime({ clock, paymentProvider: provider });
+  openRuntimes.push(runtime);
   const world = await seedWorld(runtime, clock);
   const admin = {
     cookie: world.owner.sessionCookie,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { CommunityAnalytics } from "@courselit/api-contract";
@@ -14,10 +14,16 @@ import {
 } from "./community-analytics.js";
 import { migrationsFolder } from "./db/migrate.js";
 import * as schema from "./db/schema/index.js";
-import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
+import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
+
+/** Runtimes the tests open, closed after each test. */
+const openRuntimes: Runtime[] = [];
+afterEach(async () => {
+  await Promise.all(openRuntimes.splice(0).map((runtime) => runtime.close()));
+});
 
 describe("community analytics helpers", () => {
   it("starts weeks on Monday, UTC", () => {
@@ -97,6 +103,7 @@ async function setUp() {
     clock,
     paymentProvider: new MemoryPaymentProvider(),
   });
+  openRuntimes.push(runtime);
   const world = await seedWorld(runtime, clock);
   const schoolId = world.schoolA.id;
   const schoolHeader = { "x-school-id": world.schoolA.publicId };

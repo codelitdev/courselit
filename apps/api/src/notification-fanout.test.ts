@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mentionTextNode } from "@courselit/api-contract/community-mentions";
 import { uuidv7 } from "@codelitdev/platform";
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
@@ -515,6 +515,10 @@ beforeAll(async () => {
   }
   // Setting up queued fan-outs of its own (none expected); start clean.
   await runQueuedNotificationFanouts(runtime.db, clock);
+});
+
+afterAll(async () => {
+  await runtime?.close();
 });
 
 describe("accessibleSpaceIdsForAccounts", () => {

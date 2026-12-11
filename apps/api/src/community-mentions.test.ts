@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mentionTextNode } from "@courselit/api-contract/community-mentions";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
@@ -216,6 +216,10 @@ beforeAll(async () => {
     publicId: (ownerSignIn.body as { id: string }).id,
     name: owner!.name,
   };
+});
+
+afterAll(async () => {
+  await runtime?.close();
 });
 
 describe("the @ picker", () => {

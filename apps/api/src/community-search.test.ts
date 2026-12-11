@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { uuidv7 } from "@codelitdev/platform";
 import { eq } from "drizzle-orm";
 import { decodeSearchCursor, encodeSearchCursor } from "./community-search.js";
@@ -325,6 +325,10 @@ beforeAll(async () => {
       communityId: otherCommunity.id,
     });
   }
+});
+
+afterAll(async () => {
+  await runtime?.close();
 });
 
 describe("learner community search", () => {
