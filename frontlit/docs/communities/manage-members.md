@@ -29,13 +29,13 @@ Click **Export CSV** to download the list as a spreadsheet file with each member
 
 ## Act on several members at once
 
-Tick the box next to each member you want, or the box in the header to pick everyone on the page. A bar above the list shows how many are selected and what you can do with them:
+Tick the box next to each member you want, or the box in the header to pick everyone on the page. The list shows 50 members at a time. When more members match your filter or search than are on the page, the bar offers **Select all N members matching this filter**, which selects every one of them, including those you have not loaded. A bar above the list shows how many are selected and what you can do with them:
 
 - **Approve** lets in the selected waiting requests. Requests whose payment is not completed are skipped.
 - **Reject** turns down the selected waiting requests. Paid requests are refunded.
 - **Remove** takes the selected active members out, and cancels their community subscriptions.
 
-**Reject** and **Remove** ask for one reason, which is shared with everyone you selected. Each member is handled exactly as if you had acted on them alone. If some cannot be changed, the others still are, and a message says how many failed.
+**Reject** and **Remove** ask for one reason, which is shared with everyone you selected. Each member is handled exactly as if you had acted on them alone. Large selections are handled in batches, and the bar shows the progress. If some cannot be changed, the others still are, and a message says how many succeeded, how many failed and how many were skipped.
 
 ## Approve or reject a request
 

@@ -44,6 +44,16 @@ CodeLit is based in India. We don't offer hosting in the EU at the moment. Trans
 
 Your payment provider, such as Stripe or Razorpay, processes payments under its own agreement with you, so it isn't our subprocessor.
 
+## How long operational data is kept
+
+CourseLit deletes records it only needs for a while. Posts, comments, purchases, invoices, points and the audit log aren't affected.
+
+- **In-app notifications:** read notifications are deleted after 90 days, and every notification after a year.
+- **Daily digest entries:** deleted 30 days after the digest email went out.
+- **Email and background job records:** deleted 30 days after the job finished.
+- **Rate-limit and email-cap counters:** deleted after 7 days.
+- **Expired sign-in codes, sign-in links, sessions and download links:** deleted 7 days after they expired.
+
 ## Handling learners' requests
 
 Learners can ask you for a copy of their data, or to correct or delete it. You answer these requests; we give you the tools.
