@@ -5,10 +5,11 @@ import {
   type PlatformError,
   uuidv7,
 } from "@codelitdev/platform";
-import type {
-  CodeSnippetInput,
-  MediaRef,
-  SchoolCodeInjection,
+import {
+  type CodeSnippetInput,
+  type MediaRef,
+  type SchoolCodeInjection,
+  trialCapability,
 } from "@courselit/api-contract";
 import { type LearnerLocale, resolveLearnerLocale } from "@courselit/learner-i18n/locales";
 import { and, eq, inArray, ne } from "drizzle-orm";
@@ -26,10 +27,12 @@ import {
   WebhookRegistrationError,
 } from "./payment-webhooks.js";
 import {
+  type PaymentProvider,
   parseStoredPaymentSettings,
   providerSettingsDto,
   type StoredPaymentSettings,
 } from "./payments.js";
+import { capabilityFromSettings } from "./plan-trials.js";
 import {
   type CourseLitPermission,
   OWNER_PERMISSIONS,
@@ -567,7 +570,11 @@ export async function updateSchool(
   return { ok: true, value: toSchoolDto(updatedRow!, true) };
 }
 
-export async function getSchoolPaymentSettings(db: AppDb, schoolId: string) {
+export async function getSchoolPaymentSettings(
+  db: AppDb,
+  schoolId: string,
+  paymentProviderOverride?: PaymentProvider,
+) {
   const rows = await db
     .select({ paymentSettingsEncrypted: schema.schools.paymentSettingsEncrypted })
     .from(schema.schools)
@@ -579,6 +586,12 @@ export async function getSchoolPaymentSettings(db: AppDb, schoolId: string) {
     value: {
       ...providerSettingsDto(parseStoredPaymentSettings(rows[0].paymentSettingsEncrypted)),
       currencyLocked: await schoolHasPaidPayments(db, schoolId),
+      // What the selected provider can do for free trials, so the plan
+      // editor offers only what checkout can honour.
+      trials: capabilityFromSettings(
+        rows[0].paymentSettingsEncrypted,
+        paymentProviderOverride,
+      ),
     },
   };
 }
@@ -741,6 +754,7 @@ export async function updateSchoolPaymentSettings(
     requestId?: string;
   },
   clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
 ) {
   const school = (
     await db
@@ -785,6 +799,7 @@ export async function updateSchoolPaymentSettings(
     value: {
       ...providerSettingsDto(next),
       currencyLocked: await schoolHasPaidPayments(db, input.schoolId),
+      trials: paymentProviderOverride?.trials ?? trialCapability(next.provider),
     },
   };
 }

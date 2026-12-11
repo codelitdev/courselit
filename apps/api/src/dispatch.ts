@@ -1283,6 +1283,7 @@ export async function dispatch(
               learnerId: learner?.learner.id,
             },
             deps.clock,
+            deps.paymentProvider,
           );
           return respond(result);
         }
@@ -1403,6 +1404,7 @@ export async function dispatch(
               clientIp: (Array.isArray(bumpIp) ? bumpIp[0] : bumpIp) ?? null,
             },
             deps.clock,
+            deps.paymentProvider,
           );
           return respond(result);
         }
@@ -1447,6 +1449,7 @@ export async function dispatch(
                 },
             deps.clock,
             learner?.learner.id,
+            deps.paymentProvider,
           );
           return respond(result, (value) => value, 201);
         }
@@ -1461,6 +1464,7 @@ export async function dispatch(
               learnerId: learner?.learner.id,
             },
             deps.clock,
+            deps.paymentProvider,
           );
           return respond(result);
         }
@@ -1473,6 +1477,7 @@ export async function dispatch(
               learnerId: learner?.learner.id,
             },
             deps.clock,
+            deps.paymentProvider,
           );
           return respond(result);
         }
@@ -4015,7 +4020,11 @@ export async function dispatch(
         return errorResponse(createPlatformError("forbidden"));
       }
       if (request.method === "GET") {
-        const result = await getSchoolPaymentSettings(deps.db, context.tenantId!);
+        const result = await getSchoolPaymentSettings(
+          deps.db,
+          context.tenantId!,
+          deps.paymentProvider,
+        );
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
@@ -4035,6 +4044,7 @@ export async function dispatch(
             requestId: context.requestId,
           },
           deps.clock,
+          deps.paymentProvider,
         );
         if (result.ok && parsed.data.provider) {
           trackProductEvent({
@@ -5461,6 +5471,7 @@ export async function dispatch(
         context,
         school.value.publicId,
         decodeURIComponent(communityPlansMatch[1]!),
+        deps.paymentProvider,
       );
       return result.ok
         ? { status: 200, body: { items: result.value } }
@@ -6103,6 +6114,7 @@ export async function dispatch(
         context,
         school.value.publicId,
         decodeURIComponent(plansMatch[1]!),
+        deps.paymentProvider,
       );
       return result.ok
         ? { status: 200, body: { items: result.value } }

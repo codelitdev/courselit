@@ -1275,7 +1275,10 @@ export const MCP_HIGH_IMPACT_OPERATIONS: ReadonlySet<string> = new Set([
   // An order bump sells a product at a price of its own, like a discount code.
   "setPlanOrderBump",
   "setCommunityPlanOrderBump",
-  // Changing a plan's included products grants or revokes existing members' access.
+  // Trial settings change what learners are charged and when.
+  "updatePlan",
+  // Changing a plan's included products grants or revokes existing members'
+  // access, and trial settings change what learners are charged and when.
   "updateCommunityPlan",
   // Rejecting or removing a member ends their access and their billing, and
   // rejecting a paid join request refunds the payment.

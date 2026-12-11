@@ -18,6 +18,15 @@ import {
 } from "./payment-readiness.js";
 import type { PaymentProvider } from "./payments.js";
 import { queuePlanIncludedProductsSync } from "./plan-included-products.js";
+import {
+  type PlanTrialFields,
+  publicTrialFields,
+  resolvePlanTrial,
+  resyncWebhookIfFirstTrial,
+  schoolTrialCapability,
+  staffTrialFields,
+  storedTrialFields,
+} from "./plan-trials.js";
 import { productFeaturedImageFor } from "./products.js";
 import {
   amountMinorForPlan,
@@ -53,6 +62,9 @@ export type CommunityPlanDto = {
   status: "active" | "archived";
   isDefault: boolean;
   recommended: boolean;
+  trialDays: number | null;
+  trialRequiresPaymentMethod: boolean;
+  trialIssue?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -113,6 +125,7 @@ export function communityPlanToDto(
   schoolPublicId: string,
   communityPublicId: string,
   currency: string,
+  trial: PlanTrialFields = storedTrialFields(row),
 ): CommunityPlanDto {
   const sourceAmounts = sourceAmountsForRow(row, currency);
   return {
@@ -135,6 +148,7 @@ export function communityPlanToDto(
     status: row.status,
     isDefault: row.isDefault,
     recommended: row.recommended,
+    ...trial,
     createdAt: serializeDate(row.createdAt),
     updatedAt: serializeDate(row.updatedAt),
   };
@@ -218,6 +232,7 @@ export async function listCommunityPlans(
   context: StorefrontContext,
   schoolPublicId: string,
   communityPublicId: string,
+  paymentProviderOverride?: PaymentProvider,
 ): Promise<Result<CommunityPlanDto[]>> {
   if (!canRead(context)) return { ok: false, error: createPlatformError("forbidden") };
   const community = await loadCommunity(db, context.tenantId!, communityPublicId);
@@ -236,6 +251,12 @@ export async function listCommunityPlans(
     )
     .orderBy(asc(schema.storefrontPlans.createdAt));
   const currency = normalizeCurrency(school.currency);
+  const capability = await schoolTrialCapability(
+    db,
+    context.tenantId!,
+    paymentProviderOverride,
+  );
+  const requiresApproval = !community.autoAcceptMembers;
   return {
     ok: true,
     value: await withOrderBumps(
@@ -243,7 +264,13 @@ export async function listCommunityPlans(
       context.tenantId!,
       rows,
       rows.map((row) =>
-        communityPlanToDto(row, schoolPublicId, community.publicId, currency),
+        communityPlanToDto(
+          row,
+          schoolPublicId,
+          community.publicId,
+          currency,
+          staffTrialFields(row, capability, { requiresApproval }),
+        ),
       ),
       currency,
     ),
@@ -279,6 +306,14 @@ export async function listPublicCommunityPlans(
     allRows,
     await schoolAcceptsPayments(db, school.schoolId, paymentProviderOverride),
   );
+  // Visitors see the trial checkout offers now: none while the community
+  // requires approval or the provider can't honour it.
+  const capability = await schoolTrialCapability(
+    db,
+    school.schoolId,
+    paymentProviderOverride,
+  );
+  const requiresApproval = !community.autoAcceptMembers;
   // An all-products plan lists no products: it has `includesAllProducts`.
   const [summaries, spacesFor] = await Promise.all([
     publishedIncludedProducts(
@@ -301,6 +336,7 @@ export async function listPublicCommunityPlans(
           school.publicId,
           community.publicId,
           normalizeCurrency(schoolRow.currency),
+          publicTrialFields(row, capability, { requiresApproval }),
         ),
         // Public visitors only see the published products a plan grants.
         includedProducts: includedProductSummaries.map((product) => product.id),
@@ -478,6 +514,30 @@ export async function createCommunityPlan(
   ) {
     return invalidPlan("invalid_included_products");
   }
+  const trial = resolvePlanTrial(input, {
+    kind: checked.value.kind,
+    current: null,
+    capability: await schoolTrialCapability(
+      db,
+      context.tenantId!,
+      paymentProviderOverride,
+    ),
+    requiresApproval: !community.autoAcceptMembers,
+  });
+  if (!trial.ok) return trial;
+  const resynced = await resyncWebhookIfFirstTrial(
+    db,
+    {
+      schoolId: context.tenantId!,
+      actorId: context.principalId,
+      requestId: context.requestId,
+      planId: null,
+      trialDaysBefore: null,
+      trialDaysAfter: trial.value.trialDays,
+    },
+    clock,
+  );
+  if (!resynced.ok) return resynced;
   const now = clock.now();
   try {
     return await db.transaction(async (tx) => {
@@ -515,8 +575,8 @@ export async function createCommunityPlan(
         isDefault: existing.every((plan) => !plan.isDefault),
         recommended: false,
         createdBy: context.principalId,
-        trialDays: null,
-        trialRequiresPaymentMethod: true,
+        trialDays: trial.value.trialDays,
+        trialRequiresPaymentMethod: trial.value.trialRequiresPaymentMethod,
         createdAt: now,
         updatedAt: now,
       };
@@ -659,6 +719,32 @@ export async function updateCommunityPlan(
   ) {
     return invalidPlan("invalid_included_products");
   }
+  // Trials apply to new sign-ups only: a learner's trial length is fixed on
+  // their checkout attempt when it starts.
+  const trial = resolvePlanTrial(input, {
+    kind: checked.value.kind,
+    current: existing,
+    capability: await schoolTrialCapability(
+      db,
+      context.tenantId!,
+      paymentProviderOverride,
+    ),
+    requiresApproval: !community.autoAcceptMembers,
+  });
+  if (!trial.ok) return trial;
+  const resynced = await resyncWebhookIfFirstTrial(
+    db,
+    {
+      schoolId: context.tenantId!,
+      actorId: context.principalId,
+      requestId: context.requestId,
+      planId: existing.id,
+      trialDaysBefore: existing.trialDays,
+      trialDaysAfter: trial.value.trialDays,
+    },
+    clock,
+  );
+  if (!resynced.ok) return resynced;
   const now = clock.now();
   const next = {
     name: input.name?.trim() ?? existing.name,
@@ -674,6 +760,8 @@ export async function updateCommunityPlan(
     amountMinor: checked.value.amountMinor,
     billingInterval: checked.value.billingInterval,
     installmentCount: checked.value.installmentCount,
+    trialDays: trial.value.trialDays,
+    trialRequiresPaymentMethod: trial.value.trialRequiresPaymentMethod,
     updatedAt: now,
   };
   try {

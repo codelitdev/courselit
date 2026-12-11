@@ -37,7 +37,9 @@ export type CouponRefusalReason =
   | "coupon_used_up"
   | "coupon_customer_limit_reached"
   | "coupon_not_applicable"
-  | "coupon_gateway_unsupported";
+  | "coupon_gateway_unsupported"
+  /** The learner's free trial is available; no code combines with it yet. */
+  | "coupon_trial_unsupported";
 
 function failure(
   code: Parameters<typeof createPlatformError>[0],

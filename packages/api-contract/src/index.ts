@@ -2,6 +2,7 @@ import { LEARNER_LOCALES } from "@courselit/learner-i18n/locales";
 import { initContract } from "@ts-rest/core";
 import { z } from "zod";
 import { buildMcpParityManifest } from "./mcp-parity.js";
+import { MAX_TRIAL_DAYS } from "./payment-trials.js";
 import { UNAVAILABLE_PAGE_BLOCKS } from "./page-blocks.js";
 import { COURSELIT_PERMISSIONS } from "./team-permissions.js";
 
@@ -423,6 +424,22 @@ export const storefrontPlanSchema = z.object({
   status: z.enum(["active", "archived"]),
   isDefault: z.boolean(),
   /**
+   * Subscription plans only: the free trial's length in days, or null for none.
+   * Staff responses give the plan's setting. Public responses give the trial
+   * the storefront offers now, and null when the school's payment provider
+   * can't honour it or the community requires approval.
+   */
+  trialDays: z.number().int().min(1).max(MAX_TRIAL_DAYS).nullable(),
+  /** False lets a learner start the trial without a card (Stripe only). */
+  trialRequiresPaymentMethod: z.boolean(),
+  /**
+   * Staff plan lists only: why checkout can't offer this plan's trial now
+   * (`trial_unsupported`, `trial_days_out_of_range`,
+   * `trial_requires_payment_method`, `trial_needs_open_community`), or null
+   * when it can or the plan has no trial.
+   */
+  trialIssue: z.string().nullable().optional(),
+  /**
    * The add-on offered at checkout for this plan. Only staff plan lists
    * include it; other responses leave it out.
    */
@@ -669,6 +686,10 @@ const storefrontPlanInputFields = {
   billingInterval: z.enum(["month", "year"]).nullable().optional(),
   installmentCount: z.number().int().min(2).max(60).nullable().optional(),
   providerProductId: z.string().trim().min(1).max(200).nullable().optional(),
+  /** Subscription plans only: days of free trial, or null for none. */
+  trialDays: z.number().int().min(1).max(MAX_TRIAL_DAYS).nullable().optional(),
+  /** False lets a learner start the trial without a card, when the provider allows it. */
+  trialRequiresPaymentMethod: z.boolean().optional(),
 } as const;
 function requirePlanType(value: { kind?: unknown; type?: unknown }, ctx: z.RefinementCtx) {
   if (!value.kind && !value.type) {
@@ -698,6 +719,8 @@ export const updateStorefrontPlanBodySchema = z
     billingInterval: z.enum(["month", "year"]).nullable().optional(),
     installmentCount: z.number().int().min(2).max(60).nullable().optional(),
     providerProductId: z.string().trim().min(1).max(200).nullable().optional(),
+    trialDays: z.number().int().min(1).max(MAX_TRIAL_DAYS).nullable().optional(),
+    trialRequiresPaymentMethod: z.boolean().optional(),
   })
   .strict();
 
@@ -778,6 +801,8 @@ export const COUPON_REFUSAL_REASONS = [
   "coupon_customer_limit_reached",
   "coupon_not_applicable",
   "coupon_gateway_unsupported",
+  /** The learner's free trial is available; a code can't be combined with it. */
+  "coupon_trial_unsupported",
 ] as const;
 export const couponRefusalReasonSchema = z.enum(COUPON_REFUSAL_REASONS);
 
@@ -1091,6 +1116,27 @@ export const storefrontCheckoutSessionSchema = z.object({
   orderBump: checkoutSessionOrderBumpSchema.nullable(),
   /** What the total is made of: the plan, then the add-on when ticked. */
   items: z.array(checkoutItemLineSchema),
+  /**
+   * The free trial this checkout offers, in days, or null for none. When set
+   * and `trialAvailable`, `amountMinor` is still the price after the trial;
+   * nothing is due today.
+   */
+  trialDays: z.number().int().nullable(),
+  /**
+   * The signed-in learner can still start this trial. False when they have
+   * used it (checkout then charges the normal price) or nobody is signed in.
+   */
+  trialAvailable: z.boolean(),
+  /** When the trial converts to the first charge, if the trial starts now. */
+  firstChargeAt: z.string().nullable(),
+  /** False when the trial can start without a card (Stripe). */
+  trialRequiresPaymentMethod: z.boolean(),
+  /**
+   * A refundable amount the provider charges to confirm the payment method
+   * when the trial starts (Razorpay's ₹5 is 500), in the school's currency's
+   * minor units; null when nothing is charged (Stripe) or no trial is offered.
+   */
+  trialVerificationAmountMinor: z.number().int().nonnegative().nullable(),
 });
 export const startCheckoutSessionBodySchema = z.object({
   returnUrl: z.string().url().optional(),
@@ -1163,6 +1209,20 @@ export const paymentWebhookStatusSchema = z.object({
   /** Why the last automatic registration failed. */
   error: z.string().nullable(),
 });
+/** What a payment provider can do for free trials (see `TrialCapability`). */
+export const trialCapabilitySchema = z.discriminatedUnion("supported", [
+  z.object({ supported: z.literal(false), reason: z.string() }),
+  z.object({
+    supported: z.literal(true),
+    paymentMethod: z.enum(["always", "optional"]),
+    maxDays: z.number().int().min(1).max(MAX_TRIAL_DAYS),
+    trialDiscounts: z.boolean(),
+    /** The refundable payment that confirms the payment method (Razorpay's ₹5). */
+    verification: z
+      .object({ amountMinor: z.number().int().nonnegative(), currency: z.string() })
+      .optional(),
+  }),
+]);
 export const schoolPaymentSettingsSchema = z.object({
   provider: z.enum(["stripe", "razorpay"]).nullable(),
   /** The school has taken payments, so its currency can no longer change. */
@@ -1177,6 +1237,8 @@ export const schoolPaymentSettingsSchema = z.object({
     secretConfigured: z.boolean(),
     webhook: paymentWebhookStatusSchema,
   }),
+  /** What the selected provider can do for free trials; unsupported without one. */
+  trials: trialCapabilitySchema,
 });
 export type SchoolPaymentSettings = z.infer<typeof schoolPaymentSettingsSchema>;
 export const updateSchoolPaymentSettingsBodySchema = z

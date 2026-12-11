@@ -18,6 +18,16 @@ import {
 import { withOrderBumps } from "./checkout-offers.js";
 import type { PaymentProvider } from "./payments.js";
 import type { CourseLitPermission } from "./permissions.js";
+import {
+  capabilityFromSettings,
+  type PlanTrialFields,
+  publicTrialFields,
+  resolvePlanTrial,
+  resyncWebhookIfFirstTrial,
+  schoolTrialCapability,
+  staffTrialFields,
+  storedTrialFields,
+} from "./plan-trials.js";
 import type { AppDb } from "./types.js";
 
 export type StorefrontContext = {
@@ -52,6 +62,9 @@ export type StorefrontPlanDto = {
   installmentCount: number | null;
   status: "active" | "archived";
   isDefault: boolean;
+  trialDays: number | null;
+  trialRequiresPaymentMethod: boolean;
+  trialIssue?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -73,6 +86,9 @@ export type PlanInput = {
   billingInterval?: "month" | "year" | null;
   installmentCount?: number | null;
   providerProductId?: string | null;
+  /** Subscription plans only: days of free trial, or null for none. */
+  trialDays?: number | null;
+  trialRequiresPaymentMethod?: boolean;
 };
 
 type CreatePlanInput = PlanInput;
@@ -216,6 +232,7 @@ function planToDto(
   publicSchoolId: string,
   publicProductId: string,
   currency: string,
+  trial: PlanTrialFields = storedTrialFields(row),
 ): StorefrontPlanDto {
   const sourceType = sourceTypeForKind(row.kind);
   const sourceAmounts = sourceAmountsForRow(row, currency);
@@ -238,6 +255,7 @@ function planToDto(
     installmentCount: row.installmentCount,
     status: row.status,
     isDefault: row.isDefault,
+    ...trial,
     createdAt: serializeDate(row.createdAt),
     updatedAt: serializeDate(row.updatedAt),
   };
@@ -502,6 +520,7 @@ export async function listPlans(
   ctx: StorefrontContext,
   publicSchoolId: string,
   productPublicId: string,
+  paymentProviderOverride?: PaymentProvider,
 ): Promise<
   { ok: true; value: StorefrontPlanDto[] } | { ok: false; error: PlatformError }
 > {
@@ -520,13 +539,26 @@ export async function listPlans(
       ),
     )
     .orderBy(asc(schema.storefrontPlans.createdAt));
+  const capability = await schoolTrialCapability(
+    db,
+    ctx.tenantId!,
+    paymentProviderOverride,
+  );
   return {
     ok: true,
     value: await withOrderBumps(
       db,
       ctx.tenantId!,
       rows,
-      rows.map((row) => planToDto(row, publicSchoolId, product.publicId, currency)),
+      rows.map((row) =>
+        planToDto(
+          row,
+          publicSchoolId,
+          product.publicId,
+          currency,
+          staffTrialFields(row, capability),
+        ),
+      ),
       currency,
     ),
   };
@@ -563,10 +595,22 @@ export async function listPublicPlans(
     rows,
     await schoolAcceptsPayments(db, school.schoolId, paymentProviderOverride),
   );
+  // Visitors see the trial checkout offers now, not one it would drop.
+  const capability = await schoolTrialCapability(
+    db,
+    school.schoolId,
+    paymentProviderOverride,
+  );
   return {
     ok: true,
     value: purchasable.map((row) =>
-      planToDto(row, school.publicId, product.publicId, currency),
+      planToDto(
+        row,
+        school.publicId,
+        product.publicId,
+        currency,
+        publicTrialFields(row, capability),
+      ),
     ),
   };
 }
@@ -594,6 +638,25 @@ export async function createPlan(
   ) {
     return { ok: false, error: paymentProviderRequiredForPlan() };
   }
+  const trial = resolvePlanTrial(input, {
+    kind: checked.value.kind,
+    current: null,
+    capability: await schoolTrialCapability(db, ctx.tenantId!, paymentProviderOverride),
+  });
+  if (!trial.ok) return trial;
+  const resynced = await resyncWebhookIfFirstTrial(
+    db,
+    {
+      schoolId: ctx.tenantId!,
+      actorId: ctx.principalId,
+      requestId: ctx.requestId,
+      planId: null,
+      trialDaysBefore: null,
+      trialDaysAfter: trial.value.trialDays,
+    },
+    clock,
+  );
+  if (!resynced.ok) return resynced;
   const now = clock.now();
   try {
     return await db.transaction(async (tx) => {
@@ -646,8 +709,8 @@ export async function createPlan(
         isDefault: defaults.length === 0,
         recommended: false,
         createdBy: ctx.principalId,
-        trialDays: null,
-        trialRequiresPaymentMethod: true,
+        trialDays: trial.value.trialDays,
+        trialRequiresPaymentMethod: trial.value.trialRequiresPaymentMethod,
         createdAt: now,
         updatedAt: now,
       };
@@ -704,6 +767,8 @@ export async function updatePlan(
     billingInterval?: "month" | "year" | null;
     installmentCount?: number | null;
     providerProductId?: string | null;
+    trialDays?: number | null;
+    trialRequiresPaymentMethod?: boolean;
   },
   clock: Clock,
   paymentProviderOverride?: PaymentProvider,
@@ -711,111 +776,138 @@ export async function updatePlan(
   { ok: true; value: StorefrontPlanDto } | { ok: false; error: PlatformError }
 > {
   if (!canWrite(ctx)) return forbidden();
-  return db.transaction(async (tx) => {
-    const rows = await tx
-      .select({
-        plan: schema.storefrontPlans,
-        product: schema.products,
-        school: schema.schools,
-      })
-      .from(schema.storefrontPlans)
-      .innerJoin(
-        schema.products,
-        and(
-          eq(schema.products.publicId, schema.storefrontPlans.entityId),
-          eq(schema.storefrontPlans.entityType, "product"),
-        ),
-      )
-      .innerJoin(schema.schools, eq(schema.schools.id, schema.storefrontPlans.schoolId))
-      .where(
-        and(
-          eq(schema.storefrontPlans.publicId, planPublicId),
-          eq(schema.storefrontPlans.schoolId, ctx.tenantId!),
-        ),
-      )
-      .limit(1);
-    const row = rows[0];
-    if (!row) return { ok: false as const, error: createPlatformError("not_found") };
-    if (row.plan.status === "archived") {
-      return {
-        ok: false as const,
-        error: createPlatformError("conflict", {
-          safeDetails: { reason: "plan_archived" },
-        }),
-      };
-    }
-    const nextType =
-      input.type ??
-      (input.kind ? sourceTypeForKind(input.kind) : sourceTypeForKind(row.plan.kind));
-    const nextKind =
-      input.kind ?? (input.type ? kindForSourceType(input.type) : row.plan.kind);
-    const currentType = sourceTypeForKind(row.plan.kind);
-    const preserveCurrentPlanFields = nextType === currentType;
-    const currency = normalizeSchoolCurrency(row.school.currency);
-    const currentAmounts = sourceAmountsForRow(row.plan, currency);
-    const candidate: PlanInput = {
-      name: input.name?.trim() ?? row.plan.name,
-      description: input.description ?? row.plan.description,
-      includedProducts: input.includedProducts ?? row.plan.includedProducts,
-      includesAllProducts: input.includesAllProducts ?? row.plan.includesAllProducts,
-      type: nextType,
-      kind: nextKind,
-      oneTimeAmount:
-        input.oneTimeAmount !== undefined
-          ? input.oneTimeAmount
-          : preserveCurrentPlanFields
-            ? currentAmounts.oneTimeAmount
-            : undefined,
-      emiAmount:
-        input.emiAmount !== undefined
-          ? input.emiAmount
-          : preserveCurrentPlanFields
-            ? currentAmounts.emiAmount
-            : undefined,
-      emiTotalInstallments:
-        input.emiTotalInstallments !== undefined
-          ? input.emiTotalInstallments
-          : preserveCurrentPlanFields
-            ? currentAmounts.emiTotalInstallments
-            : undefined,
-      subscriptionMonthlyAmount:
-        input.subscriptionMonthlyAmount !== undefined
-          ? input.subscriptionMonthlyAmount
-          : preserveCurrentPlanFields
-            ? currentAmounts.subscriptionMonthlyAmount
-            : undefined,
-      subscriptionYearlyAmount:
-        input.subscriptionYearlyAmount !== undefined
-          ? input.subscriptionYearlyAmount
-          : preserveCurrentPlanFields
-            ? currentAmounts.subscriptionYearlyAmount
-            : undefined,
-      amountMinor: input.amountMinor,
-      billingInterval:
-        input.billingInterval !== undefined
-          ? input.billingInterval
-          : preserveCurrentPlanFields
-            ? row.plan.billingInterval
-            : null,
-      installmentCount:
-        input.installmentCount !== undefined
-          ? input.installmentCount
-          : preserveCurrentPlanFields
-            ? row.plan.installmentCount
-            : null,
-      providerProductId:
-        input.providerProductId === undefined
-          ? row.plan.providerProductId
-          : input.providerProductId,
+  // Read and checked before the transaction: turning on the school's first
+  // trial re-registers its payment webhook, a provider call that must not
+  // hold the transaction open (and must stick even if the save then fails).
+  const rows = await db
+    .select({
+      plan: schema.storefrontPlans,
+      product: schema.products,
+      school: schema.schools,
+    })
+    .from(schema.storefrontPlans)
+    .innerJoin(
+      schema.products,
+      and(
+        eq(schema.products.publicId, schema.storefrontPlans.entityId),
+        eq(schema.storefrontPlans.entityType, "product"),
+      ),
+    )
+    .innerJoin(schema.schools, eq(schema.schools.id, schema.storefrontPlans.schoolId))
+    .where(
+      and(
+        eq(schema.storefrontPlans.publicId, planPublicId),
+        eq(schema.storefrontPlans.schoolId, ctx.tenantId!),
+      ),
+    )
+    .limit(1);
+  const row = rows[0];
+  if (!row) return { ok: false as const, error: createPlatformError("not_found") };
+  if (row.plan.status === "archived") {
+    return {
+      ok: false as const,
+      error: createPlatformError("conflict", {
+        safeDetails: { reason: "plan_archived" },
+      }),
     };
-    const checked = validatePlan(candidate, { currency });
-    if (!checked.ok) return { ok: false as const, error: checked.error };
-    if (
-      isPaidPlanKind(checked.value.kind) &&
-      !(await schoolAcceptsPayments(tx as AppDb, ctx.tenantId!, paymentProviderOverride))
-    ) {
-      return { ok: false as const, error: paymentProviderRequiredForPlan() };
-    }
+  }
+  const nextType =
+    input.type ??
+    (input.kind ? sourceTypeForKind(input.kind) : sourceTypeForKind(row.plan.kind));
+  const nextKind =
+    input.kind ?? (input.type ? kindForSourceType(input.type) : row.plan.kind);
+  const currentType = sourceTypeForKind(row.plan.kind);
+  const preserveCurrentPlanFields = nextType === currentType;
+  const currency = normalizeSchoolCurrency(row.school.currency);
+  const currentAmounts = sourceAmountsForRow(row.plan, currency);
+  const candidate: PlanInput = {
+    name: input.name?.trim() ?? row.plan.name,
+    description: input.description ?? row.plan.description,
+    includedProducts: input.includedProducts ?? row.plan.includedProducts,
+    includesAllProducts: input.includesAllProducts ?? row.plan.includesAllProducts,
+    type: nextType,
+    kind: nextKind,
+    oneTimeAmount:
+      input.oneTimeAmount !== undefined
+        ? input.oneTimeAmount
+        : preserveCurrentPlanFields
+          ? currentAmounts.oneTimeAmount
+          : undefined,
+    emiAmount:
+      input.emiAmount !== undefined
+        ? input.emiAmount
+        : preserveCurrentPlanFields
+          ? currentAmounts.emiAmount
+          : undefined,
+    emiTotalInstallments:
+      input.emiTotalInstallments !== undefined
+        ? input.emiTotalInstallments
+        : preserveCurrentPlanFields
+          ? currentAmounts.emiTotalInstallments
+          : undefined,
+    subscriptionMonthlyAmount:
+      input.subscriptionMonthlyAmount !== undefined
+        ? input.subscriptionMonthlyAmount
+        : preserveCurrentPlanFields
+          ? currentAmounts.subscriptionMonthlyAmount
+          : undefined,
+    subscriptionYearlyAmount:
+      input.subscriptionYearlyAmount !== undefined
+        ? input.subscriptionYearlyAmount
+        : preserveCurrentPlanFields
+          ? currentAmounts.subscriptionYearlyAmount
+          : undefined,
+    amountMinor: input.amountMinor,
+    billingInterval:
+      input.billingInterval !== undefined
+        ? input.billingInterval
+        : preserveCurrentPlanFields
+          ? row.plan.billingInterval
+          : null,
+    installmentCount:
+      input.installmentCount !== undefined
+        ? input.installmentCount
+        : preserveCurrentPlanFields
+          ? row.plan.installmentCount
+          : null,
+    providerProductId:
+      input.providerProductId === undefined
+        ? row.plan.providerProductId
+        : input.providerProductId,
+  };
+  const checked = validatePlan(candidate, { currency });
+  if (!checked.ok) return { ok: false as const, error: checked.error };
+  if (
+    isPaidPlanKind(checked.value.kind) &&
+    !(await schoolAcceptsPayments(db, ctx.tenantId!, paymentProviderOverride))
+  ) {
+    return { ok: false as const, error: paymentProviderRequiredForPlan() };
+  }
+  // Trials apply to new sign-ups only: a learner's trial length is fixed
+  // on their checkout attempt when it starts.
+  const trial = resolvePlanTrial(input, {
+    kind: checked.value.kind,
+    current: row.plan,
+    capability: capabilityFromSettings(
+      row.school.paymentSettingsEncrypted,
+      paymentProviderOverride,
+    ),
+  });
+  if (!trial.ok) return trial;
+  const resynced = await resyncWebhookIfFirstTrial(
+    db,
+    {
+      schoolId: ctx.tenantId!,
+      actorId: ctx.principalId,
+      requestId: ctx.requestId,
+      planId: row.plan.id,
+      trialDaysBefore: row.plan.trialDays,
+      trialDaysAfter: trial.value.trialDays,
+    },
+    clock,
+  );
+  if (!resynced.ok) return resynced;
+  return db.transaction(async (tx) => {
     const existingPlans = await tx
       .select()
       .from(schema.storefrontPlans)
@@ -848,6 +940,8 @@ export async function updatePlan(
       billingInterval: checked.value.billingInterval,
       installmentCount: checked.value.installmentCount,
       providerProductId: candidate.providerProductId?.trim() || null,
+      trialDays: trial.value.trialDays,
+      trialRequiresPaymentMethod: trial.value.trialRequiresPaymentMethod,
       updatedAt: now,
     };
     try {

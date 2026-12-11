@@ -80,6 +80,11 @@ import {
 } from "./purchase-notifications.js";
 import { assertRateLimit } from "./rate-limit.js";
 import { nextRefundedAmount } from "./revenue.js";
+import {
+  type TrialCapability,
+  trialVerificationAmountMinor,
+} from "@courselit/api-contract";
+import { capabilityFromSettings } from "./plan-trials.js";
 import { sourceTypeForKind } from "./storefront.js";
 import type { AppDb } from "./types.js";
 import { reportError } from "./telemetry.js";
@@ -145,6 +150,23 @@ export type StorefrontCheckoutSessionDto = {
   expiresAt: string;
   orderBump: CheckoutSessionOrderBump | null;
   items: CheckoutItemLine[];
+} & SessionTrialFields;
+
+/** The free trial a checkout session shows. */
+type SessionTrialFields = {
+  trialDays: number | null;
+  trialAvailable: boolean;
+  firstChargeAt: string | null;
+  trialRequiresPaymentMethod: boolean;
+  trialVerificationAmountMinor: number | null;
+};
+
+const NO_SESSION_TRIAL: SessionTrialFields = {
+  trialDays: null,
+  trialAvailable: false,
+  firstChargeAt: null,
+  trialRequiresPaymentMethod: true,
+  trialVerificationAmountMinor: null,
 };
 
 function error(
@@ -341,6 +363,7 @@ function checkoutSessionToDto(
     bump: SellableOrderBump | null;
     /** A started checkout's recorded lines. */
     startedItems: CheckoutItemLine[] | null;
+    trial: SessionTrialFields;
   },
 ): StorefrontCheckoutSessionDto {
   const isProduct = row.session.entityType === "product";
@@ -411,6 +434,142 @@ function checkoutSessionToDto(
     expiresAt: serializeDate(row.session.expiresAt),
     orderBump: extras.bump ? sessionOrderBumpDto(extras.bump, selected) : null,
     items: started && extras.startedItems?.length ? extras.startedItems : openItems,
+    ...extras.trial,
+  };
+}
+
+/** The product or community a checkout session sells, for trial checks. */
+function trialEntityOf(row: CheckoutSessionView, schoolAccountId: string): TrialEntity {
+  const resource = row.product ?? row.community;
+  if (!resource) throw new Error("checkout_session_resource_missing");
+  return {
+    schoolId: row.session.schoolId,
+    schoolAccountId,
+    entityType: row.product ? "product" : "community",
+    entityPublicId: resource.publicId,
+    entityId: resource.id,
+  };
+}
+
+/** Whether the provider can start a trial on a discounted price. */
+function trialCombinesWithCode(capability: TrialCapability): boolean {
+  return capability.supported && capability.trialDiscounts;
+}
+
+/**
+ * Whether the discount code on an open session has to give way to the
+ * signed-in learner's free trial. No code combines with a trial yet
+ * (Decision 8), and while the learner's trial is available the trial comes
+ * first. A code applied before the learner signed in is checked here, since
+ * applying it couldn't know whose trial it was.
+ */
+async function codeBlocksTrial(
+  db: AppDb,
+  row: CheckoutSessionView,
+  viewerId: string | null,
+  capability: TrialCapability,
+  now: Date,
+): Promise<boolean> {
+  if (!row.coupon || !viewerId || trialCombinesWithCode(capability)) return false;
+  if (row.session.status !== "open" || row.attempt || row.communityAttempt)
+    return false;
+  const trial = await sessionTrial(
+    db,
+    { ...row, coupon: null },
+    viewerId,
+    capability,
+    now,
+  );
+  return trial.trialAvailable;
+}
+
+/** Takes the discount code off an open checkout session. */
+async function dropSessionCode(db: AppDb, row: CheckoutSessionView, clock: Clock) {
+  await db
+    .update(schema.storefrontCheckoutSessions)
+    .set({ couponId: null, updatedAt: clock.now() })
+    .where(
+      and(
+        eq(schema.storefrontCheckoutSessions.id, row.session.id),
+        eq(schema.storefrontCheckoutSessions.couponId, row.coupon!.id),
+      ),
+    );
+}
+
+/**
+ * The trial a checkout session shows. A started checkout shows the trial it
+ * started with. An open one shows the trial checkout would start now: the
+ * plan's trial, if the provider can honour it and the community doesn't
+ * require approval, and `trialAvailable` when the signed-in learner hasn't
+ * used theirs.
+ *
+ * `trialDays` with `trialAvailable: false` means "nobody is signed in" or "the
+ * learner has used their trial", and the storefront says so. A checkout that
+ * has no trial for another reason (a discount code the provider can't combine
+ * with one, or a price a code makes free) shows `trialDays: null`, so a
+ * learner is never told their trial is used when it isn't.
+ */
+async function sessionTrial(
+  db: AppDb,
+  row: CheckoutSessionView,
+  viewerId: string | null,
+  capability: TrialCapability,
+  now: Date,
+): Promise<SessionTrialFields> {
+  const started = row.attempt ?? row.communityAttempt;
+  const verification = trialVerificationAmountMinor(capability, row.school.currency);
+  const offered = offeredTrial(row.plan, capability, {
+    requiresApproval: row.community ? !row.community.autoAcceptMembers : false,
+  });
+  if (started) {
+    if (started.trialDays !== null) {
+      return {
+        trialDays: started.trialDays,
+        trialAvailable: true,
+        firstChargeAt: started.trialEndsAt ? serializeDate(started.trialEndsAt) : null,
+        trialRequiresPaymentMethod: row.plan.trialRequiresPaymentMethod,
+        trialVerificationAmountMinor: verification,
+      };
+    }
+    if (!offered) return NO_SESSION_TRIAL;
+    // Started without the trial while the learner still has it (a code or a
+    // free price dropped it): no trial, rather than "already used".
+    if (
+      !started.schoolAccountId ||
+      (await isTrialAvailable(db, trialEntityOf(row, started.schoolAccountId)))
+    ) {
+      return NO_SESSION_TRIAL;
+    }
+    return {
+      ...NO_SESSION_TRIAL,
+      trialDays: offered.days,
+      trialRequiresPaymentMethod: offered.requirePaymentMethod,
+    };
+  }
+  if (!offered) return NO_SESSION_TRIAL;
+  // Nobody signed in: the trial is advertised (`trialDays`, not available).
+  const eligible =
+    Boolean(viewerId) && (await isTrialAvailable(db, trialEntityOf(row, viewerId!)));
+  const pricing = priceCheckout(
+    row.plan,
+    row.school.currency.toUpperCase(),
+    row.coupon,
+  );
+  // Start drops the trial from a free price, or from a code the provider
+  // can't combine with one; that isn't the learner's trial being used.
+  if (
+    eligible &&
+    (pricing.free ||
+      (pricing.discountAmountMinor > 0 && !trialCombinesWithCode(capability)))
+  ) {
+    return NO_SESSION_TRIAL;
+  }
+  return {
+    trialDays: offered.days,
+    trialAvailable: eligible,
+    firstChargeAt: eligible ? serializeDate(trialEndsAt(offered.days, now)) : null,
+    trialRequiresPaymentMethod: offered.requirePaymentMethod,
+    trialVerificationAmountMinor: eligible ? verification : null,
   };
 }
 
@@ -425,15 +584,37 @@ const CHECKOUT_SESSION_TTL_MS = 30 * 60 * 1000;
 async function sessionView(
   db: AppDb,
   row: CheckoutSessionView,
-  options: { viewerId?: string | null; markShown?: boolean },
+  options: {
+    viewerId?: string | null;
+    markShown?: boolean;
+    /** The provider the app was started with (tests and local fakes). */
+    paymentProviderOverride?: PaymentProvider;
+  },
   clock: Clock,
 ): Promise<StorefrontCheckoutSessionDto> {
-  const bump = await sessionOrderBump(db, {
-    schoolId: row.session.schoolId,
-    plan: row.plan,
-    currency: row.school.currency.toUpperCase(),
-    schoolAccountId: options.viewerId ?? row.session.schoolAccountId,
-  });
+  const viewerId = options.viewerId ?? row.session.schoolAccountId;
+  const capability = capabilityFromSettings(
+    row.school.paymentSettingsEncrypted,
+    options.paymentProviderOverride,
+  );
+  // A code applied before the learner signed in gives way to their trial:
+  // the session drops it, and applying it again says why.
+  if (await codeBlocksTrial(db, row, viewerId, capability, clock.now())) {
+    await dropSessionCode(db, row, clock);
+    row = { ...row, coupon: null };
+  }
+  const trial = await sessionTrial(db, row, viewerId, capability, clock.now());
+  // Add-ons are charged at once, so a checkout that offers a trial never
+  // offers one (add-ons only sit on one-time plans anyway).
+  const bump =
+    trial.trialDays !== null
+      ? null
+      : await sessionOrderBump(db, {
+          schoolId: row.session.schoolId,
+          plan: row.plan,
+          currency: row.school.currency.toUpperCase(),
+          schoolAccountId: options.viewerId ?? row.session.schoolAccountId,
+        });
   const startedItems = row.attempt
     ? await checkoutItemLines(db, { checkout: "storefront", attemptId: row.attempt.id })
     : row.communityAttempt
@@ -494,7 +675,7 @@ async function sessionView(
       });
     }
   }
-  return checkoutSessionToDto(row, { bump, startedItems });
+  return checkoutSessionToDto(row, { bump, startedItems, trial });
 }
 
 function checkoutSessionExpired(row: CheckoutSessionRow, clock: Clock): boolean {
@@ -550,6 +731,7 @@ export async function createCheckoutSession(
   clock: Clock,
   /** The signed-in learner, if any. */
   viewerId?: string,
+  paymentProviderOverride?: PaymentProvider,
 ): Promise<
   | { ok: true; value: StorefrontCheckoutSessionDto }
   | { ok: false; error: PlatformError }
@@ -634,7 +816,7 @@ export async function createCheckoutSession(
         communityAttempt: null,
         coupon: null,
       },
-      { viewerId, markShown: true },
+      { viewerId, markShown: true, paymentProviderOverride },
       clock,
     ),
   };
@@ -644,6 +826,7 @@ export async function getCheckoutSession(
   db: AppDb,
   input: { schoolId: string; sessionPublicId: string; learnerId?: string },
   clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
 ): Promise<
   | { ok: true; value: StorefrontCheckoutSessionDto }
   | { ok: false; error: PlatformError }
@@ -664,7 +847,12 @@ export async function getCheckoutSession(
   }
   return {
     ok: true,
-    value: await sessionView(db, row, { viewerId: input.learnerId, markShown: true }, clock),
+    value: await sessionView(
+      db,
+      row,
+      { viewerId: input.learnerId, markShown: true, paymentProviderOverride },
+      clock,
+    ),
   };
 }
 
@@ -723,6 +911,23 @@ export async function applyCheckoutSessionCoupon(
     clock,
   );
   if (!limited.ok) return limited;
+  // No code combines with a free trial yet (Decision 8): while the learner's
+  // trial is available, the code is refused and they can start the trial.
+  // A learner who has used theirs pays the normal price and can use codes.
+  const capability = capabilityFromSettings(
+    row.school.paymentSettingsEncrypted,
+    paymentProviderOverride,
+  );
+  if (!trialCombinesWithCode(capability)) {
+    const trial = await sessionTrial(
+      db,
+      { ...row, coupon: null },
+      input.learnerId ?? row.session.schoolAccountId,
+      capability,
+      clock.now(),
+    );
+    if (trial.trialAvailable) return couponRefused("coupon_trial_unsupported");
+  }
   const provider =
     row.plan.kind === "free"
       ? null
@@ -749,7 +954,7 @@ export async function applyCheckoutSessionCoupon(
     value: await sessionView(
       db,
       { ...row, coupon: resolved.coupon },
-      { viewerId: input.learnerId },
+      { viewerId: input.learnerId, paymentProviderOverride },
       clock,
     ),
   };
@@ -759,6 +964,7 @@ export async function removeCheckoutSessionCoupon(
   db: AppDb,
   input: { schoolId: string; sessionPublicId: string; learnerId?: string },
   clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
 ): Promise<
   | { ok: true; value: StorefrontCheckoutSessionDto }
   | { ok: false; error: PlatformError }
@@ -779,7 +985,12 @@ export async function removeCheckoutSessionCoupon(
     .where(eq(schema.storefrontCheckoutSessions.id, row.session.id));
   return {
     ok: true,
-    value: await sessionView(db, { ...row, coupon: null }, { viewerId: input.learnerId }, clock),
+    value: await sessionView(
+      db,
+      { ...row, coupon: null },
+      { viewerId: input.learnerId, paymentProviderOverride },
+      clock,
+    ),
   };
 }
 
@@ -802,6 +1013,7 @@ async function toggleCheckoutSessionOrderBump(
     selected: boolean;
   },
   clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
 ): Promise<
   | { ok: true; value: StorefrontCheckoutSessionDto }
   | { ok: false; error: PlatformError }
@@ -841,6 +1053,16 @@ async function toggleCheckoutSessionOrderBump(
     if (!limited.ok) return limited;
     const currency = row.school.currency.toUpperCase();
     const viewerId = input.learnerId ?? row.session.schoolAccountId;
+    // A checkout that offers a trial never sells an add-on with it.
+    const trialOffered = offeredTrial(
+      row.plan,
+      capabilityFromSettings(
+        row.school.paymentSettingsEncrypted,
+        paymentProviderOverride,
+      ),
+      { requiresApproval: row.community ? !row.community.autoAcceptMembers : false },
+    );
+    if (trialOffered) return error("conflict", { reason: "order_bump_unavailable" });
     const bump = await sessionOrderBump(db, {
       schoolId: input.schoolId,
       plan: row.plan,
@@ -868,7 +1090,7 @@ async function toggleCheckoutSessionOrderBump(
     value: await sessionView(
       db,
       { ...row, session: { ...row.session, orderBumpOfferId: offerId } },
-      { viewerId: input.learnerId },
+      { viewerId: input.learnerId, paymentProviderOverride },
       clock,
     ),
   };
@@ -883,19 +1105,27 @@ export function setCheckoutSessionOrderBump(
     clientIp: string | null;
   },
   clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
 ) {
-  return toggleCheckoutSessionOrderBump(db, { ...input, selected: true }, clock);
+  return toggleCheckoutSessionOrderBump(
+    db,
+    { ...input, selected: true },
+    clock,
+    paymentProviderOverride,
+  );
 }
 
 export function removeCheckoutSessionOrderBump(
   db: AppDb,
   input: { schoolId: string; sessionPublicId: string; learnerId?: string },
   clock: Clock,
+  paymentProviderOverride?: PaymentProvider,
 ) {
   return toggleCheckoutSessionOrderBump(
     db,
     { ...input, clientIp: null, selected: false },
     clock,
+    paymentProviderOverride,
   );
 }
 
@@ -944,6 +1174,23 @@ export async function startCheckoutSession(
     if (!claimed || claimed.session.schoolAccountId !== accountId) {
       return error("conflict", { reason: "checkout_session_already_claimed" });
     }
+  }
+  // A code the learner applied before signing in, on a page that hasn't
+  // caught up yet, still gives way to their trial. The page priced the
+  // checkout with the code, so it isn't started as a trial behind the
+  // learner's back either: the code is dropped and the learner sees the
+  // trial price before starting again.
+  if (
+    await codeBlocksTrial(
+      db,
+      row,
+      accountId,
+      capabilityFromSettings(row.school.paymentSettingsEncrypted, paymentProvider),
+      clock.now(),
+    )
+  ) {
+    await dropSessionCode(db, row, clock);
+    return couponRefused("coupon_trial_unsupported");
   }
   const result =
     row.session.entityType === "community"
