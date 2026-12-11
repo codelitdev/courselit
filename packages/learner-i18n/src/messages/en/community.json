@@ -171,6 +171,7 @@
     "stay": "Stay",
     "leaveAndCancelBilling": "Leave and cancel billing",
     "loseAccessSubscriptionUntil": "Your subscription will be cancelled and you won't be charged again. You keep access to {community}, including its spaces, discussions, and any products included with your membership, until {date}.",
+    "loseAccessTrial": "You won't be charged for {community}. Your free trial ends and you keep access, including its spaces, discussions, and any products included with your membership, until {date}.",
     "leftScheduled": "Your subscription to {community} is cancelled. You keep access until {date}.",
     "leftScheduledPeriodEnd": "Your subscription to {community} is cancelled. You keep access until the end of your current billing period.",
     "endsOn": "Your membership ends on {date}.",

@@ -171,6 +171,7 @@
     "stay": "Bleiben",
     "leaveAndCancelBilling": "Verlassen und Abrechnung kündigen",
     "loseAccessSubscriptionUntil": "Dein Abo wird gekündigt und dir wird nichts mehr berechnet. Du behältst den Zugriff auf {community}, einschließlich der Bereiche, Diskussionen und aller Produkte, die in deiner Mitgliedschaft enthalten sind, bis zum {date}.",
+    "loseAccessTrial": "Dir wird für {community} nichts berechnet. Deine kostenlose Testphase endet, und du behältst den Zugriff, einschließlich der Bereiche, Diskussionen und aller Produkte, die in deiner Mitgliedschaft enthalten sind, bis zum {date}.",
     "leftScheduled": "Dein Abo für {community} ist gekündigt. Du behältst den Zugriff bis zum {date}.",
     "leftScheduledPeriodEnd": "Dein Abo für {community} ist gekündigt. Du behältst den Zugriff bis zum Ende deines aktuellen Abrechnungszeitraums.",
     "endsOn": "Deine Mitgliedschaft endet am {date}.",
