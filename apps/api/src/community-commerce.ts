@@ -940,10 +940,11 @@ export async function startLearnerCommunityCheckout(
     entityPublicId: selected.community.publicId,
     entityId: selected.community.id,
   };
-  // A free trial: never for a free checkout or with an order bump, and only
-  // while the learner hasn't had one of this community.
+  // A free trial: never for a free checkout, with an order bump or for a
+  // member moving to another plan (a trial is for joining), and only while the
+  // learner hasn't had one of this community.
   const offered =
-    !pricing.free && paymentProvider && !bump
+    !pricing.free && paymentProvider && !bump && planChange !== "allowed"
       ? offeredTrial(selected.plan, paymentProvider.trials, {
           requiresApproval: !selected.community.autoAcceptMembers,
           hasDiscount: pricing.discountAmountMinor > 0,

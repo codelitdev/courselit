@@ -630,6 +630,53 @@ describe.serial("community trials: checkout start", () => {
     await env.runtime.close();
   });
 
+  it("offers no trial to a member moving from another plan", async () => {
+    const env = await setup("stripe");
+    const freePlan = await dispatch(env.runtime, {
+      method: "POST",
+      path: `/v1/communities/${env.communityId}/plans`,
+      headers: env.admin,
+      body: { name: "Free", kind: "free", type: "free" },
+    });
+    expect(freePlan.status).toBe(201);
+    const learner = await env.signUp("upgrade@example.com");
+    const joined = await dispatch(env.runtime, {
+      method: "POST",
+      path: `/v1/learner/communities/${env.communityId}/checkout`,
+      headers: { ...learner.headers, "idempotency-key": "join-free" },
+      body: { planId: (freePlan.body as { id: string }).id, joiningReason: "Learning" },
+    });
+    expect(joined.status).toBe(201);
+    expect((await state(env, learner)).membership?.status).toBe("active");
+
+    // The checkout page shows the plan without the trial.
+    const session = await dispatch(env.runtime, {
+      method: "POST",
+      path: `/v1/public/${env.world.schoolA.publicId}/checkout-sessions`,
+      headers: { host: "courselit-api:4000" },
+      body: { communityId: env.communityId, planId: env.planId },
+    });
+    expect(session.status).toBe(201);
+    const viewed = await dispatch(env.runtime, {
+      method: "GET",
+      path: `/v1/public/${env.world.schoolA.publicId}/checkout-sessions/${(session.body as { id: string }).id}`,
+      headers: learner.headers,
+    });
+    expect(viewed.body).toMatchObject({ trialDays: null, trialAvailable: false });
+
+    // And the upgrade is charged straight away, keeping the learner's trial.
+    const checkout = await startCheckout(env, learner, "upgrade");
+    expect(checkout.response.status).toBe(201);
+    expect(
+      new URLSearchParams(checkoutCall().body).get("subscription_data[trial_period_days]"),
+    ).toBeNull();
+    const current = await state(env, learner);
+    expect(current.attempts.find((attempt) => attempt.planId !== current.attempt?.planId)).toBeDefined();
+    expect(current.attempts.every((attempt) => attempt.trialDays === null)).toBe(true);
+    expect(current.usages).toHaveLength(0);
+    await env.runtime.close();
+  });
+
   it("gives the trial back when the provider refuses the checkout", async () => {
     const env = await setup("stripe");
     const learner = await env.signUp("refused@example.com");
