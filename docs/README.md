@@ -106,7 +106,7 @@ MEDIALIT_SERVER=medialit_server_location
 
 ## Writing your own widget
 
-You can add additional functionality to your application via building your own widgets. Have a look at [this](widgets.md) document.
+The page builder's built-in blocks and their registration live in the [`@courselit/page-blocks` entry point](../packages/page-blocks/src/index.tsx).
 
 ## Environment variables
 
