@@ -125,32 +125,53 @@ function optionalCount(value: string): number | null | "invalid" {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : "invalid";
 }
 
-/** The API body for a form, or the first problem to show. */
+/** A coupon form field that can show its own error. */
+export type CouponField = "code" | "value" | "durationPayments" | "endsAt" | "limits" | "targets";
+
+export type CouponFormErrors = Partial<Record<CouponField, string>>;
+
+/** The form fields an edit touches, so their errors clear as the creator fixes them. */
+export function couponFieldsOf(next: Partial<CouponForm>): CouponField[] {
+  const fields = new Set<CouponField>();
+  if ("code" in next) fields.add("code");
+  if ("percentOff" in next || "amountOff" in next || "discountType" in next) fields.add("value");
+  if ("durationPayments" in next || "duration" in next) fields.add("durationPayments");
+  if ("startsAt" in next || "endsAt" in next) fields.add("endsAt");
+  if ("maxRedemptions" in next || "maxRedemptionsPerCustomer" in next) fields.add("limits");
+  if ("productIds" in next || "communityIds" in next || "planIds" in next || "appliesTo" in next)
+    fields.add("targets");
+  return [...fields];
+}
+
+/** The API body for a form, or every problem to show, each keyed by its field. */
 export function formToBody(
   form: CouponForm,
   currency: string,
-): { ok: true; body: Record<string, unknown> } | { ok: false; error: string } {
+):
+  | { ok: true; body: Record<string, unknown> }
+  | { ok: false; error: string; errors: CouponFormErrors } {
+  const errors: CouponFormErrors = {};
   const code = form.code.trim();
   if (!/^[A-Za-z0-9_-]{3,40}$/.test(code)) {
-    return { ok: false, error: "Use 3 to 40 letters, digits, - or _ for the code." };
+    errors.code = "Use 3 to 40 letters, digits, - or _ for the code.";
   }
   let percentOff: number | null = null;
   let amountOffMinor: number | null = null;
   if (form.discountType === "percent") {
     percentOff = Number(form.percentOff);
     if (!Number.isInteger(percentOff) || percentOff < 1 || percentOff > 100) {
-      return { ok: false, error: "Enter a whole percentage from 1 to 100." };
+      errors.value = "Enter a whole percentage from 1 to 100.";
     }
   } else {
     amountOffMinor = majorToMinor(Number(form.amountOff), currency);
     if (!form.amountOff.trim() || amountOffMinor === null || amountOffMinor <= 0) {
-      return { ok: false, error: "Enter the amount to take off." };
+      errors.value = "Enter the amount to take off.";
     }
   }
   const maxRedemptions = optionalCount(form.maxRedemptions);
   const maxRedemptionsPerCustomer = optionalCount(form.maxRedemptionsPerCustomer);
   if (maxRedemptions === "invalid" || maxRedemptionsPerCustomer === "invalid") {
-    return { ok: false, error: "Limits must be whole numbers above zero, or empty." };
+    errors.limits = "Limits must be whole numbers above zero, or empty.";
   }
   let durationPayments: number | null = null;
   if (form.duration === "repeating") {
@@ -160,20 +181,22 @@ export function formToBody(
       durationPayments < 2 ||
       durationPayments > 120
     ) {
-      return { ok: false, error: "Enter how many payments to discount (2 to 120)." };
+      errors.durationPayments = "Enter how many payments to discount (2 to 120).";
     }
   }
   const startsAt = fromLocalInput(form.startsAt);
   const endsAt = fromLocalInput(form.endsAt);
   if (startsAt && endsAt && endsAt <= startsAt) {
-    return { ok: false, error: "The end date must be after the start date." };
+    errors.endsAt = "The end date must be after the start date.";
   }
   if (
     form.appliesTo === "selected" &&
     form.productIds.length + form.communityIds.length + form.planIds.length === 0
   ) {
-    return { ok: false, error: "Choose at least one product, community or plan." };
+    errors.targets = "Choose at least one product, community or plan.";
   }
+  const first = Object.values(errors)[0];
+  if (first) return { ok: false, error: first, errors };
   return {
     ok: true,
     body: {

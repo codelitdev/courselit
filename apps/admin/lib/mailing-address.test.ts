@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  clearMailingAddressError,
   addressPreview,
   COUNTRIES,
   countryFromLocale,
@@ -87,5 +88,17 @@ describe("mailing address", () => {
     const labels = COUNTRIES.map((item) => item.label);
     expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, "en")));
     expect(COUNTRIES.every((item) => item.label !== item.value)).toBe(true);
+  });
+});
+
+describe("clearMailingAddressError (#1102)", () => {
+  const errors = { line1: "Add the street address.", postalCode: "Add a postal code." };
+
+  it("drops the edited field's error and keeps the others", () => {
+    expect(clearMailingAddressError(errors, "line1")).toEqual({ postalCode: "Add a postal code." });
+  });
+
+  it("leaves the errors alone when the field had none", () => {
+    expect(clearMailingAddressError(errors, "city")).toBe(errors);
   });
 });

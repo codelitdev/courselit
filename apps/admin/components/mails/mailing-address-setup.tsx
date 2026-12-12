@@ -27,6 +27,7 @@ import {
   type PostalAddress,
   postalAddressFromDraft,
   validateMailingAddress,
+  clearMailingAddressError,
 } from "@/lib/mailing-address";
 
 /** The school's mail settings, as `GET /api/v1/school/mails/settings` returns them. */
@@ -149,6 +150,7 @@ export function MailingAddressForm({
   const set = (key: keyof MailingAddressDraft, value: string) => {
     setSaved(false);
     setAddress((current) => ({ ...current, [key]: value }));
+    setErrors((current) => clearMailingAddressError(current, key));
   };
   const previewAddress = useMemo(() => addressPreview(address), [address]);
 
