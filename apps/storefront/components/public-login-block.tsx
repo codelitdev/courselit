@@ -1,24 +1,23 @@
 "use client";
 
-import { useLearnerErrorMessage } from "@/lib/learner-errors";
-import { requestErrorFrom } from "@/lib/request-json";
-import { publicApiPath, useLegalPages, useSchoolId } from "@/components/school-context";
 import { safeRedirectPath } from "@courselit/api-contract/safe-redirect";
 import Link from "next/link";
 import { type FormEvent, useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
-import { CourseLitLoadingIcon } from "@/components/course-lit-loader";
-import { LearnerNameStep } from "@/components/learner-name-step";
 import { ExternalLoginButton } from "@/components/auth/external-login-button";
 import { useAuthText } from "@/components/auth/use-auth-text";
 import { useRetryCountdown } from "@/components/auth/use-retry-countdown";
-import { RateLimitedError, rateLimitedMessage } from "@/lib/rate-limit";
+import { CourseLitLoadingIcon } from "@/components/course-lit-loader";
+import { LearnerNameStep } from "@/components/learner-name-step";
+import { publicApiPath, useLegalPages, useSchoolId } from "@/components/school-context";
 import {
   LearnerButton,
   LearnerInput,
   LearnerLabel,
   LearnerText2,
 } from "@/components/themed-page-builder";
+import { readSignedInHint } from "@/lib/header-account";
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import {
   requestEmailCode,
   signInWithGoogle,
@@ -32,11 +31,16 @@ import {
   resolveLoginOptions,
 } from "@/lib/login-methods";
 import {
+  codeAlreadySentTo,
+  RateLimitedError,
+  rateLimitedMessage,
+} from "@/lib/rate-limit";
+import { requestErrorFrom } from "@/lib/request-json";
+import {
   clearLearnerIdentityLink,
   learnerHeaders,
   writeLearnerIdentityLink,
 } from "@/lib/school";
-import { readSignedInHint } from "@/lib/header-account";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 
 type OtpStep = "email" | "otp" | "name";
@@ -62,6 +66,8 @@ export function PublicLoginBlock() {
   const [otpStep, setOtpStep] = useState<OtpStep>("email");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
+  /** The address the last sign-in code went to. */
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [identityLinkToken] = useState(() => {
     if (typeof window === "undefined") return "";
     const query = new URLSearchParams(window.location.search);
@@ -126,11 +132,16 @@ export function PublicLoginBlock() {
     setLoading(true);
     try {
       await requestEmailCode(email, authText);
+      setCodeSentTo(email);
       setOtpStep("otp");
     } catch (caught) {
-      if (caught instanceof RateLimitedError && caught.retryAfterSeconds) {
-        cooldown.start(caught.retryAfterSeconds);
-        return;
+      if (caught instanceof RateLimitedError) {
+        // The code already sent to this address still works: go back to it.
+        if (codeAlreadySentTo(email, codeSentTo)) setOtpStep("otp");
+        if (caught.retryAfterSeconds) {
+          cooldown.start(caught.retryAfterSeconds);
+          return;
+        }
       }
       if (isSsoRequired(caught)) setSsoRequired(true);
       setError(errorText(caught, t("sendCodeFailed")));
@@ -146,7 +157,8 @@ export function PublicLoginBlock() {
     try {
       const { needsName } = await verifyEmailCode(email, otp, authText);
       const meHeaders = learnerHeaders();
-      if (identityLinkToken) meHeaders.set("x-learner-identity-link", identityLinkToken);
+      if (identityLinkToken)
+        meHeaders.set("x-learner-identity-link", identityLinkToken);
       const meRes = await fetch("/api/v1/learner/me", {
         headers: meHeaders,
         credentials: "include",
