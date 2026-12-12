@@ -8,7 +8,13 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CourseLitLoading } from "@/components/loading";
 import { RecentSignInDialog } from "@/components/settings/recent-sign-in-dialog";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/codelit/button";
 import {
   Dialog,
@@ -24,20 +30,29 @@ import { Switch } from "@/components/ui/codelit/switch";
 import { Textarea } from "@/components/ui/codelit/textarea";
 import { schoolRequest, useSelectedSchool } from "@/lib/school-api";
 import {
+  errorReason,
   type LoginMethod,
+  methodsAfterToggle,
+  primarySsoConnection,
   RECENT_AUTHENTICATION_REASON,
   type SchoolLoginMethods,
   SSO_STATUS_LABELS,
   type SsoConnection,
-  errorReason,
-  methodsAfterToggle,
-  primarySsoConnection,
   ssoErrorMessage,
   ssoStatusKind,
   wouldLeaveNoMethod,
 } from "@/lib/sso";
+import {
+  type SsoCreateDraft,
+  saveSsoCreateDraft,
+  sessionDraftStorage,
+  takeSsoCreateDraft,
+} from "@/lib/sso-create-draft";
 
-const METHOD_LABELS: Record<LoginMethod, string> = { email: "Email codes", google: "Google" };
+const METHOD_LABELS: Record<LoginMethod, string> = {
+  email: "Email codes",
+  google: "Google",
+};
 
 function MethodRow({
   icon,
@@ -67,7 +82,13 @@ function MethodRow({
 function ssoBadge(connection: SsoConnection | null) {
   const kind = ssoStatusKind(connection);
   const variant =
-    kind === "active" ? "success" : kind === "suspended" ? "warning" : kind === "draft" ? "neutral" : "outline";
+    kind === "active"
+      ? "success"
+      : kind === "suspended"
+        ? "warning"
+        : kind === "draft"
+          ? "neutral"
+          : "outline";
   return <Badge variant={variant}>{SSO_STATUS_LABELS[kind]}</Badge>;
 }
 
@@ -83,6 +104,15 @@ export function LoginProviderSettings() {
   const [confirmOff, setConfirmOff] = useState<LoginMethod | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [reauth, setReauth] = useState(false);
+  /** What the admin typed before signing in again, to pick up where they left off. */
+  const [createDraft, setCreateDraft] = useState<SsoCreateDraft | null>(null);
+
+  useEffect(() => {
+    const draft = takeSsoCreateDraft(sessionDraftStorage());
+    if (!draft) return;
+    setCreateDraft(draft);
+    setCreateOpen(true);
+  }, []);
 
   const load = useCallback(async () => {
     if (!schoolId) return;
@@ -92,11 +122,14 @@ export function LoginProviderSettings() {
         schoolRequest<SchoolLoginMethods>(schoolId, "/api/v1/school/login-methods"),
         schoolRequest<{ items: SsoConnection[] }>(schoolId, "/api/v1/sso/connections"),
       ]);
-      if (!loginMethods.ok || !loginMethods.body) throw new Error("Unable to load sign-in methods.");
+      if (!loginMethods.ok || !loginMethods.body)
+        throw new Error("Unable to load sign-in methods.");
       setMethods(loginMethods.body);
       setConnections(sso.ok ? (sso.body?.items ?? []) : []);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to load sign-in methods.");
+      setError(
+        caught instanceof Error ? caught.message : "Unable to load sign-in methods.",
+      );
     } finally {
       setLoading(false);
     }
@@ -111,13 +144,19 @@ export function LoginProviderSettings() {
     if (!schoolId || saving) return;
     setSaving(true);
     try {
-      const result = await schoolRequest<SchoolLoginMethods>(schoolId, "/api/v1/school/login-methods", {
-        method: "PATCH",
-        body: { loginMethods: next },
-      });
+      const result = await schoolRequest<SchoolLoginMethods>(
+        schoolId,
+        "/api/v1/school/login-methods",
+        {
+          method: "PATCH",
+          body: { loginMethods: next },
+        },
+      );
       if (!result.ok || !result.body) {
         if (result.status === 403) return;
-        throw new Error(ssoErrorMessage(result.body, "We couldn't save that. Please try again."));
+        throw new Error(
+          ssoErrorMessage(result.body, "We couldn't save that. Please try again."),
+        );
       }
       setMethods(result.body);
       toast.success("Sign-in methods saved.");
@@ -143,13 +182,17 @@ export function LoginProviderSettings() {
   }
 
   if (loading || schoolLoading) {
-    return <CourseLitLoading label="Loading sign-in methods…" className="justify-start" />;
+    return (
+      <CourseLitLoading label="Loading sign-in methods…" className="justify-start" />
+    );
   }
   if (error || !methods) {
     return (
       <Card>
         <CardContent className="flex items-center justify-between gap-4 p-6">
-          <p className="text-sm text-destructive">{error ?? "Unable to load sign-in methods."}</p>
+          <p className="text-sm text-destructive">
+            {error ?? "Unable to load sign-in methods."}
+          </p>
           <Button variant="outline" onClick={() => void load()}>
             Try again
           </Button>
@@ -168,7 +211,8 @@ export function LoginProviderSettings() {
         <CardHeader>
           <CardTitle>Login providers</CardTitle>
           <CardDescription>
-            Choose how learners sign in to your school&apos;s website. At least one has to stay on.
+            Choose how learners sign in to your school&apos;s website. At least one has
+            to stay on.
           </CardDescription>
         </CardHeader>
         <CardContent className="divide-y p-0">
@@ -215,7 +259,9 @@ export function LoginProviderSettings() {
                 {ssoBadge(sso)}
                 {sso ? (
                   <Button asChild variant="outline" size="sm">
-                    <Link href={`/settings/login-providers/sso/${encodeURIComponent(sso.id)}`}>
+                    <Link
+                      href={`/settings/login-providers/sso/${encodeURIComponent(sso.id)}`}
+                    >
                       {isOwner ? "Manage" : "View"}
                     </Link>
                   </Button>
@@ -230,15 +276,23 @@ export function LoginProviderSettings() {
         </CardContent>
       </Card>
       {!isOwner ? (
-        <p className="text-sm text-muted-foreground">Only the school owner can set up or change SSO.</p>
+        <p className="text-sm text-muted-foreground">
+          Only the school owner can set up or change SSO.
+        </p>
       ) : null}
 
-      <Dialog open={confirmOff !== null} onOpenChange={(open) => !open && setConfirmOff(null)}>
+      <Dialog
+        open={confirmOff !== null}
+        onOpenChange={(open) => !open && setConfirmOff(null)}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Turn off {confirmOff ? METHOD_LABELS[confirmOff] : ""}?</DialogTitle>
+            <DialogTitle>
+              Turn off {confirmOff ? METHOD_LABELS[confirmOff] : ""}?
+            </DialogTitle>
             <DialogDescription>
-              Learners who signed in this way will be signed out. They can sign in again with another method.
+              Learners who signed in this way will be signed out. They can sign in again
+              with another method.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -248,7 +302,10 @@ export function LoginProviderSettings() {
             <Button
               type="button"
               disabled={saving}
-              onClick={() => confirmOff && void saveMethods(methodsAfterToggle(methods, confirmOff, false))}
+              onClick={() =>
+                confirmOff &&
+                void saveMethods(methodsAfterToggle(methods, confirmOff, false))
+              }
             >
               Turn off
             </Button>
@@ -258,16 +315,27 @@ export function LoginProviderSettings() {
 
       {schoolId ? (
         <CreateConnectionDialog
+          key={createDraft ? "draft" : "new"}
+          initial={createDraft}
           open={createOpen}
           onOpenChange={setCreateOpen}
           schoolId={schoolId}
           onNeedsSignIn={() => setReauth(true)}
           onCreated={(connection) =>
-            router.push(`/settings/login-providers/sso/${encodeURIComponent(connection.id)}`)
+            router.push(
+              `/settings/login-providers/sso/${encodeURIComponent(connection.id)}`,
+            )
           }
         />
       ) : null}
-      <RecentSignInDialog open={reauth} onOpenChange={setReauth} />
+      <RecentSignInDialog
+        open={reauth}
+        onOpenChange={(next) => {
+          setReauth(next);
+          // Not signing in again after all: the saved draft isn't needed.
+          if (!next) takeSsoCreateDraft(sessionDraftStorage());
+        }}
+      />
     </div>
   );
 }
@@ -278,16 +346,19 @@ function CreateConnectionDialog({
   schoolId,
   onCreated,
   onNeedsSignIn,
+  initial,
 }: {
+  /** A draft saved before signing in again. */
+  initial?: SsoCreateDraft | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   schoolId: string;
   onCreated: (connection: SsoConnection) => void;
   onNeedsSignIn: () => void;
 }) {
-  const [displayName, setDisplayName] = useState("");
-  const [metadataXml, setMetadataXml] = useState("");
-  const [entityId, setEntityId] = useState("");
+  const [displayName, setDisplayName] = useState(initial?.displayName ?? "");
+  const [metadataXml, setMetadataXml] = useState(initial?.metadataXml ?? "");
+  const [entityId, setEntityId] = useState(initial?.entityId ?? "");
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -296,15 +367,27 @@ function CreateConnectionDialog({
     setWorking(true);
     setError(null);
     try {
-      const result = await schoolRequest<SsoConnection>(schoolId, "/api/v1/sso/connections", {
-        method: "POST",
-        body: {
-          displayName: displayName.trim(),
-          ...(metadataXml.trim() ? { metadataXml: metadataXml.trim() } : { idpEntityId: entityId.trim() }),
+      const result = await schoolRequest<SsoConnection>(
+        schoolId,
+        "/api/v1/sso/connections",
+        {
+          method: "POST",
+          body: {
+            displayName: displayName.trim(),
+            ...(metadataXml.trim()
+              ? { metadataXml: metadataXml.trim() }
+              : { idpEntityId: entityId.trim() }),
+          },
         },
-      });
+      );
       if (!result.ok || !result.body) {
         if (errorReason(result.body) === RECENT_AUTHENTICATION_REASON) {
+          // Kept for when the admin is back from signing in again.
+          saveSsoCreateDraft(sessionDraftStorage(), {
+            displayName,
+            metadataXml,
+            entityId,
+          });
           onOpenChange(false);
           onNeedsSignIn();
           return;
@@ -319,7 +402,9 @@ function CreateConnectionDialog({
     }
   }
 
-  const ready = displayName.trim().length > 0 && (metadataXml.trim().length > 0 || entityId.trim().length > 0);
+  const ready =
+    displayName.trim().length > 0 &&
+    (metadataXml.trim().length > 0 || entityId.trim().length > 0);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -327,7 +412,8 @@ function CreateConnectionDialog({
         <DialogHeader>
           <DialogTitle>Set up SSO</DialogTitle>
           <DialogDescription>
-            Start with your provider&apos;s metadata. You can finish the rest on the next page.
+            Start with your provider&apos;s metadata. You can finish the rest on the
+            next page.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -346,7 +432,9 @@ function CreateConnectionDialog({
               placeholder="Acme employees"
               onChange={(event) => setDisplayName(event.target.value)}
             />
-            <p className="text-xs text-muted-foreground">Learners see this on the sign-in button.</p>
+            <p className="text-xs text-muted-foreground">
+              Learners see this on the sign-in button.
+            </p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="sso-create-metadata">Provider metadata (XML)</Label>
@@ -367,7 +455,8 @@ function CreateConnectionDialog({
               onChange={(event) => setEntityId(event.target.value)}
             />
             <p className="text-xs text-muted-foreground">
-              The entity ID can&apos;t be changed later. To use a different provider, create a new connection.
+              The entity ID can&apos;t be changed later. To use a different provider,
+              create a new connection.
             </p>
           </div>
           {error ? (
