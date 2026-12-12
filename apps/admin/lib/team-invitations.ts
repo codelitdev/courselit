@@ -47,3 +47,28 @@ export function invitationLoginPath(invitationId: string): string {
   const next = `/team-invitations/${encodeURIComponent(invitationId)}`;
   return `/login?${new URLSearchParams({ next }).toString()}`;
 }
+
+/**
+ * The name the invitation page suggests. Sign-in names a new account after its
+ * email's local part; that placeholder isn't offered, so the invitee types
+ * the name the team will see (#1166).
+ */
+export function invitationNameDefault(
+  name: string | null | undefined,
+  email: string | null | undefined,
+): string {
+  const current = name?.trim() ?? "";
+  const localPart = email?.split("@")[0]?.trim() ?? "";
+  if (!current || current === localPart) return "";
+  return current;
+}
+
+/** The name to save before accepting, or null when it is unchanged. */
+export function invitationNameToSave(
+  input: string,
+  currentName: string | null | undefined,
+): string | null {
+  const name = input.trim();
+  if (!name || name === (currentName?.trim() ?? "")) return null;
+  return name;
+}

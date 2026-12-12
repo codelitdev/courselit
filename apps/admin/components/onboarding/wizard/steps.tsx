@@ -207,6 +207,10 @@ function ProfileQuestions({
   );
 }
 
+/** Team invitees land here after signing in; point them at their invitation (#1166). */
+export const JOINING_A_TEAM_HINT =
+  "Joining someone else's school? Open the invitation link from your email instead of setting up a school here.";
+
 export function AboutStep({
   name,
   onName,
@@ -245,6 +249,7 @@ export function AboutStep({
         />
       </FieldBlock>
       {email ? <Hint>Signed in as {email}</Hint> : null}
+      <Hint>{JOINING_A_TEAM_HINT}</Hint>
       <ProfileQuestions profile={profile} onProfile={onProfile} />
     </>
   );
