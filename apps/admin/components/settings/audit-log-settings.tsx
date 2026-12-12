@@ -106,9 +106,6 @@ export function AuditLogSettings({ schoolId }: { schoolId: string | null }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Who changed what in your school, newest first.
-      </p>
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}

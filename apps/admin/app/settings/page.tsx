@@ -44,6 +44,7 @@ import {
 } from "@/components/mails/mailing-address-setup";
 import { LoginProviderSettings } from "@/components/settings/login-provider-settings";
 import { NotificationSettings } from "@/components/settings/notification-settings";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { TeamSettings } from "@/components/settings/team-settings";
 import { CodeInjectionSettings } from "@/components/website/code-injection-settings";
 import { DomainSettings } from "@/components/website/domain-settings";
@@ -377,7 +378,13 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
             ]}
           >
             <PlatformTabsContent value="branding" className="w-full pt-4">
-              <BrandingSettings />
+              <SettingsCard
+                icon={<Palette className="size-4 text-muted-foreground" />}
+                title="Branding"
+                description="Your school's name, subtitle and logo."
+              >
+                <BrandingSettings />
+              </SettingsCard>
             </PlatformTabsContent>
             <PlatformTabsContent value="code-injection" className="w-full pt-4">
               <CodeInjectionSettings />
@@ -386,10 +393,22 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
               <DomainSettings />
             </PlatformTabsContent>
             <PlatformTabsContent value="search" className="w-full pt-4">
-              <SearchSettings />
+              <SettingsCard
+                icon={<Search className="size-4 text-muted-foreground" />}
+                title="Search engines"
+                description="How search engines treat your site."
+              >
+                <SearchSettings />
+              </SettingsCard>
             </PlatformTabsContent>
             <PlatformTabsContent value="language" className="w-full pt-4">
-              <LanguageSettings />
+              <SettingsCard
+                icon={<Languages className="size-4 text-muted-foreground" />}
+                title="Language"
+                description="The language of your site's built-in text."
+              >
+                <LanguageSettings />
+              </SettingsCard>
             </PlatformTabsContent>
           </PlatformTabs>
         ) : null}
@@ -471,140 +490,146 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
           <PlatformTabsContent value="payment" className="w-full">
           {mode === "general" && selectedTab === "payment" ? (
             <div className="space-y-6 pt-4">
-            <form
-              className="space-y-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void saveCurrency();
-              }}
+            <SettingsCard
+              icon={<CreditCard className="size-4 text-muted-foreground" />}
+              title="Payments"
+              description="Your school's currency and the payment provider learners pay through."
             >
-              <div className="space-y-1.5">
-                <Label htmlFor="settings-currency">Currency</Label>
-                <Select
-                  value={currency}
-                  disabled={currencyLocked}
-                  onValueChange={(value) => {
-                    setCurrency(value);
-                    setCurrencyError(null);
-                    setCurrencySaved(false);
-                  }}
-                >
-                  <SelectTrigger id="settings-currency">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {currencies.map((item) => (
-                      <SelectItem key={item.isoCode} value={item.isoCode}>
-                        {item.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {currencyLocked ? (
-                  <p className="text-xs text-muted-foreground">
-                    Your school has taken payments, so its currency can no longer be
-                    changed.
-                  </p>
-                ) : null}
-              </div>
-              <div className="flex items-end gap-2">
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <Label htmlFor="settings-payment-method">Payment Method</Label>
+              <form
+                className="space-y-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void saveCurrency();
+                }}
+              >
+                <div className="space-y-1.5">
+                  <Label htmlFor="settings-currency">Currency</Label>
                   <Select
-                    value={paymentMethod || "none"}
-                    onValueChange={(value) =>
-                      setPaymentMethod(value === "none" ? "" : value)
-                    }
+                    value={currency}
+                    disabled={currencyLocked}
+                    onValueChange={(value) => {
+                      setCurrency(value);
+                      setCurrencyError(null);
+                      setCurrencySaved(false);
+                    }}
                   >
-                    <SelectTrigger id="settings-payment-method">
-                      <SelectValue placeholder="None" />
+                    <SelectTrigger id="settings-currency">
+                      <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">None</SelectItem>
-                      {PAYMENT_METHODS.map((method) => (
-                        <SelectItem key={method.value} value={method.value}>
-                          {method.label}
+                      {currencies.map((item) => (
+                        <SelectItem key={item.isoCode} value={item.isoCode}>
+                          {item.name}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  {currencyLocked ? (
+                    <p className="text-xs text-muted-foreground">
+                      Your school has taken payments, so its currency can no longer be
+                      changed.
+                    </p>
+                  ) : null}
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!paymentMethod}
-                  onClick={() => setResetOpen(true)}
-                  title="Clear the current payment method and keep saved gateway credentials"
-                >
-                  <RotateCcw className="size-4" />
-                  Reset
-                </Button>
-              </div>
-              {paymentMethod === "stripe" ? (
-                <>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="stripe-key">Stripe Publishable Key</Label>
-                    <Input
-                      id="stripe-key"
-                      value={stripeKey}
-                      onChange={(event) => setStripeKey(event.target.value)}
-                    />
+                <div className="flex items-end gap-2">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <Label htmlFor="settings-payment-method">Payment Method</Label>
+                    <Select
+                      value={paymentMethod || "none"}
+                      onValueChange={(value) =>
+                        setPaymentMethod(value === "none" ? "" : value)
+                      }
+                    >
+                      <SelectTrigger id="settings-payment-method">
+                        <SelectValue placeholder="None" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        {PAYMENT_METHODS.map((method) => (
+                          <SelectItem key={method.value} value={method.value}>
+                            {method.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="stripe-secret">Stripe Secret Key</Label>
-                    <Input
-                      id="stripe-secret"
-                      type="password"
-                      autoComplete="off"
-                      value={stripeSecret}
-                      onChange={(event) => setStripeSecret(event.target.value)}
-                    />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Stripe&apos;s payment page shows your Stripe account&apos;s public
-                    business name. Set it to your school&apos;s name in Stripe under
-                    Settings › Business › Public details.
-                  </p>
-                </>
-              ) : null}
-              {paymentMethod === "razorpay" ? (
-                <>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="razorpay-key">Razorpay Key</Label>
-                    <Input
-                      id="razorpay-key"
-                      value={razorpayKey}
-                      onChange={(event) => setRazorpayKey(event.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="razorpay-secret">Razorpay Secret Key</Label>
-                    <Input
-                      id="razorpay-secret"
-                      type="password"
-                      autoComplete="off"
-                      value={razorpaySecret}
-                      onChange={(event) => setRazorpaySecret(event.target.value)}
-                    />
-                  </div>
-                </>
-              ) : null}
-              <div className="flex items-center gap-3">
-                <Button type="submit" disabled={!schoolId || currencySaving}>
-                  {currencySaving ? "Saving…" : "Save"}
-                </Button>
-                {currencySaved ? (
-                  <p className="text-sm text-muted-foreground" role="status">
-                    Currency saved.
-                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!paymentMethod}
+                    onClick={() => setResetOpen(true)}
+                    title="Clear the current payment method and keep saved gateway credentials"
+                  >
+                    <RotateCcw className="size-4" />
+                    Reset
+                  </Button>
+                </div>
+                {paymentMethod === "stripe" ? (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="stripe-key">Stripe Publishable Key</Label>
+                      <Input
+                        id="stripe-key"
+                        value={stripeKey}
+                        onChange={(event) => setStripeKey(event.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="stripe-secret">Stripe Secret Key</Label>
+                      <Input
+                        id="stripe-secret"
+                        type="password"
+                        autoComplete="off"
+                        value={stripeSecret}
+                        onChange={(event) => setStripeSecret(event.target.value)}
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Stripe&apos;s payment page shows your Stripe account&apos;s public
+                      business name. Set it to your school&apos;s name in Stripe under
+                      Settings › Business › Public details.
+                    </p>
+                  </>
                 ) : null}
-                {currencyError ? (
-                  <p className="text-sm text-destructive" role="alert">
-                    {currencyError}
-                  </p>
+                {paymentMethod === "razorpay" ? (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="razorpay-key">Razorpay Key</Label>
+                      <Input
+                        id="razorpay-key"
+                        value={razorpayKey}
+                        onChange={(event) => setRazorpayKey(event.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="razorpay-secret">Razorpay Secret Key</Label>
+                      <Input
+                        id="razorpay-secret"
+                        type="password"
+                        autoComplete="off"
+                        value={razorpaySecret}
+                        onChange={(event) => setRazorpaySecret(event.target.value)}
+                      />
+                    </div>
+                  </>
                 ) : null}
-              </div>
-            </form>
+                <div className="flex items-center gap-3">
+                  <Button type="submit" disabled={!schoolId || currencySaving}>
+                    {currencySaving ? "Saving…" : "Save"}
+                  </Button>
+                  {currencySaved ? (
+                    <p className="text-sm text-muted-foreground" role="status">
+                      Currency saved.
+                    </p>
+                  ) : null}
+                  {currencyError ? (
+                    <p className="text-sm text-destructive" role="alert">
+                      {currencyError}
+                    </p>
+                  ) : null}
+                </div>
+              </form>
+            </SettingsCard>
             {isPaymentProvider(paymentMethod) && webhook ? (
               <Card>
                 <CardHeader>
@@ -667,7 +692,13 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
           {mode === "mails" && selectedTab === "delivery" ? (
             <div className="space-y-4 pt-4">
               <EmailDeliveryNotice schoolId={schoolId} />
-              <MailDeliverySettings schoolId={schoolId} />
+              <SettingsCard
+                icon={<Mail className="size-4 text-muted-foreground" />}
+                title="Mailing address"
+                description="Anti-spam law requires a postal address in every marketing email. It appears in their footer."
+              >
+                <MailDeliverySettings schoolId={schoolId} />
+              </SettingsCard>
             </div>
           ) : null}
           </PlatformTabsContent>
@@ -708,7 +739,13 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
           <PlatformTabsContent value="time-zone" className="w-full">
           {mode === "general" && selectedTab === "time-zone" && canManageSchool ? (
             <div className="w-full pt-4">
-              <TimeZoneSettings schoolId={schoolId} />
+              <SettingsCard
+                icon={<Clock className="size-4 text-muted-foreground" />}
+                title="Time zone"
+                description="Your school's default time zone."
+              >
+                <TimeZoneSettings schoolId={schoolId} />
+              </SettingsCard>
             </div>
           ) : null}
           </PlatformTabsContent>
@@ -716,7 +753,13 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
           <PlatformTabsContent value="storage" className="w-full">
           {mode === "general" && selectedTab === "storage" && canManageSchool ? (
             <div className="w-full pt-4">
-              <StorageSettings schoolId={schoolId} />
+              <SettingsCard
+                icon={<HardDrive className="size-4 text-muted-foreground" />}
+                title="Storage"
+                description="How much learners can upload."
+              >
+                <StorageSettings schoolId={schoolId} />
+              </SettingsCard>
             </div>
           ) : null}
           </PlatformTabsContent>
@@ -724,7 +767,13 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
           <PlatformTabsContent value="audit-log" className="w-full">
           {mode === "general" && selectedTab === "audit-log" && canManageSchool ? (
             <div className="w-full pt-4">
-              <AuditLogSettings schoolId={schoolId} />
+              <SettingsCard
+                icon={<ScrollText className="size-4 text-muted-foreground" />}
+                title="Audit log"
+                description="Who changed what in your school, newest first."
+              >
+                <AuditLogSettings schoolId={schoolId} />
+              </SettingsCard>
             </div>
           ) : null}
           </PlatformTabsContent>

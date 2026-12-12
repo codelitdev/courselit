@@ -7,10 +7,11 @@ import type {
   CookieConsentSettings,
   OptionalCookieCategory,
 } from "@courselit/api-contract";
-import { AlertTriangle, Code, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Code, Cookie, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
+import { SettingsCard } from "@/components/settings/settings-card";
 import { Button } from "@/components/ui/codelit/button";
 import {
   Dialog,
@@ -456,215 +457,207 @@ export function CodeInjectionSettings() {
   );
 
   return (
-    <div className="w-full space-y-8">
-      <section className="space-y-4" aria-labelledby="code-snippets-heading">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 id="code-snippets-heading" className="text-base font-semibold">
-              Code snippets
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Added to every page of your website, in this order.
-            </p>
-          </div>
-          {snippets.length > 0 ? addButton : null}
-        </div>
-        {ownerOnly ? (
-          <p className="text-sm text-muted-foreground">
-            During your free trial, this code runs only for you, the owner, when you're
-            signed in to your site. It goes live for everyone with a paid plan.
-          </p>
-        ) : null}
-        {loaded && snippets.length === 0 ? (
-          <EmptyState
-            icon={Code}
-            title="No code snippets yet"
-            description="Add code such as an analytics tag, an ad pixel or a chat widget. Each snippet waits for its cookie category, so it runs only once a visitor agrees."
-            action={addButton}
-          />
-        ) : null}
-        {snippets.length > 0 ? (
-          <ul
-            className="divide-y rounded-[var(--radius)] border"
-            aria-label="Code snippets"
-          >
-            {snippets.map((snippet) => (
-              <li
-                key={snippet.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-              >
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="truncate text-sm font-medium">{snippet.name}</span>
-                  <Badge variant="neutral">{LOCATION_LABELS[snippet.location]}</Badge>
-                  <span className="text-xs text-muted-foreground">
-                    {CATEGORY_LABELS[snippet.category]}
-                  </span>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openEdit(snippet)}
-                    aria-label={`Edit ${snippet.name}`}
-                  >
-                    <Pencil className="size-3.5" />
-                    Edit
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setToDelete(snippet)}
-                    aria-label={`Delete ${snippet.name}`}
-                  >
-                    <Trash2 className="size-3.5" />
-                    Delete
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {canAdd ? null : (
-          <p className="text-xs text-muted-foreground">
-            You can add up to 30 snippets. Delete one to add another.
-          </p>
-        )}
-      </section>
-
-      <form
-        className="space-y-6 border-t pt-6"
-        onSubmit={(event) => void saveBanner(event)}
+    <div className="w-full space-y-6">
+      <SettingsCard
+        icon={<Code className="size-4 text-muted-foreground" />}
+        title="Code snippets"
+        description="Added to every page of your website, in this order."
+        action={snippets.length > 0 ? addButton : null}
       >
-        <div>
-          <h2 className="text-base font-semibold">Cookie banner</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Asks visitors before your snippets run. It shows only when a snippet needs
-            consent.
-          </p>
-        </div>
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-1">
-            <Label htmlFor="cookie-consent-enabled">Ask visitors for consent</Label>
-            <p className="text-sm text-muted-foreground">
-              Code waits until a visitor accepts its category.
-            </p>
-          </div>
-          <Switch
-            id="cookie-consent-enabled"
-            checked={banner.enabled}
-            onCheckedChange={(enabled) => setBanner({ ...banner, enabled })}
-          />
-        </div>
-        {banner.enabled ? null : (
-          <div
-            role="alert"
-            className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100"
-          >
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <p>
-              All of your code runs as soon as a page loads, without asking. If your
-              site has visitors from the EU or the UK, you are responsible for getting
-              their consent another way.
-            </p>
-          </div>
-        )}
-        <div className="space-y-1.5">
-          <Label htmlFor="cookie-banner-title">Title</Label>
-          <Input
-            id="cookie-banner-title"
-            value={banner.title}
-            placeholder={defaults.title}
-            maxLength={200}
-            onChange={(event) => setBanner({ ...banner, title: event.target.value })}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="cookie-banner-description">Description</Label>
-          <Textarea
-            id="cookie-banner-description"
-            rows={3}
-            value={banner.description}
-            placeholder={defaults.description}
-            maxLength={2000}
-            onChange={(event) =>
-              setBanner({ ...banner, description: event.target.value })
-            }
-          />
-          <p className="text-xs text-muted-foreground">
-            Leave a field empty to use the default text, in your site's language.
-          </p>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="cookie-banner-policy">Privacy policy link</Label>
-          <Input
-            id="cookie-banner-policy"
-            value={banner.policyUrl}
-            placeholder={consent?.defaultPolicyUrl ?? "/privacy"}
-            aria-invalid={!policyUrlValid}
-            onChange={(event) =>
-              setBanner({ ...banner, policyUrl: event.target.value })
-            }
-          />
-          <p
-            className={`text-xs ${policyUrlValid ? "text-muted-foreground" : "text-destructive"}`}
-          >
-            {policyUrlValid
-              ? consent?.defaultPolicyUrl
-                ? "Empty links your Privacy policy page."
-                : "Empty links your Privacy policy page once you publish it."
-              : "Use a path on your site (like /privacy) or an http(s) link."}
-          </p>
-        </div>
         <div className="space-y-4">
-          <div>
-            <p className="text-sm font-medium">Categories</p>
+          {ownerOnly ? (
             <p className="text-sm text-muted-foreground">
-              {listed.length > 0
-                ? "What visitors read about each category your snippets use."
-                : "None of your snippets use a category that needs consent yet, so no banner shows."}
+              During your free trial, this code runs only for you, the owner, when you're
+              signed in to your site. It goes live for everyone with a paid plan.
+            </p>
+          ) : null}
+          {loaded && snippets.length === 0 ? (
+            <EmptyState
+              icon={Code}
+              title="No code snippets yet"
+              description="Add code such as an analytics tag, an ad pixel or a chat widget. Each snippet waits for its cookie category, so it runs only once a visitor agrees."
+              action={addButton}
+            />
+          ) : null}
+          {snippets.length > 0 ? (
+            <ul
+              className="divide-y rounded-[var(--radius)] border"
+              aria-label="Code snippets"
+            >
+              {snippets.map((snippet) => (
+                <li
+                  key={snippet.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                >
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="truncate text-sm font-medium">{snippet.name}</span>
+                    <Badge variant="neutral">{LOCATION_LABELS[snippet.location]}</Badge>
+                    <span className="text-xs text-muted-foreground">
+                      {CATEGORY_LABELS[snippet.category]}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openEdit(snippet)}
+                      aria-label={`Edit ${snippet.name}`}
+                    >
+                      <Pencil className="size-3.5" />
+                      Edit
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setToDelete(snippet)}
+                      aria-label={`Delete ${snippet.name}`}
+                    >
+                      <Trash2 className="size-3.5" />
+                      Delete
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {canAdd ? null : (
+            <p className="text-xs text-muted-foreground">
+              You can add up to 30 snippets. Delete one to add another.
+            </p>
+          )}
+        </div>
+      </SettingsCard>
+
+      <SettingsCard
+        icon={<Cookie className="size-4 text-muted-foreground" />}
+        title="Cookie banner"
+        description="Asks visitors before your snippets run. It shows only when a snippet needs consent."
+      >
+        <form className="space-y-6" onSubmit={(event) => void saveBanner(event)}>
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1">
+              <Label htmlFor="cookie-consent-enabled">Ask visitors for consent</Label>
+              <p className="text-sm text-muted-foreground">
+                Code waits until a visitor accepts its category.
+              </p>
+            </div>
+            <Switch
+              id="cookie-consent-enabled"
+              checked={banner.enabled}
+              onCheckedChange={(enabled) => setBanner({ ...banner, enabled })}
+            />
+          </div>
+          {banner.enabled ? null : (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+            >
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <p>
+                All of your code runs as soon as a page loads, without asking. If your
+                site has visitors from the EU or the UK, you are responsible for getting
+                their consent another way.
+              </p>
+            </div>
+          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="cookie-banner-title">Title</Label>
+            <Input
+              id="cookie-banner-title"
+              value={banner.title}
+              placeholder={defaults.title}
+              maxLength={200}
+              onChange={(event) => setBanner({ ...banner, title: event.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="cookie-banner-description">Description</Label>
+            <Textarea
+              id="cookie-banner-description"
+              rows={3}
+              value={banner.description}
+              placeholder={defaults.description}
+              maxLength={2000}
+              onChange={(event) =>
+                setBanner({ ...banner, description: event.target.value })
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              Leave a field empty to use the default text, in your site's language.
             </p>
           </div>
-          {listed.map((id) => (
-            <fieldset key={id} className="space-y-3 rounded-md border p-4">
-              <legend className="px-1 text-sm font-medium">
-                {CATEGORY_LABELS[id]}
-              </legend>
-              <div className="space-y-1.5">
-                <Label htmlFor={`cookie-category-${id}-description`}>Description</Label>
-                <Textarea
-                  id={`cookie-category-${id}-description`}
-                  rows={2}
-                  value={banner.categories[id].description}
-                  placeholder={defaults.categories[id]}
-                  maxLength={1000}
-                  onChange={(event) => setCategoryDescription(id, event.target.value)}
-                />
-              </div>
-              <p
-                className="text-xs text-muted-foreground"
-                data-testid={`cookie-category-${id}-services`}
-              >
-                {services[id] ? (
-                  <>
-                    <span className="font-medium text-foreground">Services used:</span>{" "}
-                    {services[id]}, from your snippets.
-                  </>
-                ) : (
-                  "Services used: none listed. Only tagged code in your snippets uses this category."
-                )}
+          <div className="space-y-1.5">
+            <Label htmlFor="cookie-banner-policy">Privacy policy link</Label>
+            <Input
+              id="cookie-banner-policy"
+              value={banner.policyUrl}
+              placeholder={consent?.defaultPolicyUrl ?? "/privacy"}
+              aria-invalid={!policyUrlValid}
+              onChange={(event) =>
+                setBanner({ ...banner, policyUrl: event.target.value })
+              }
+            />
+            <p
+              className={`text-xs ${policyUrlValid ? "text-muted-foreground" : "text-destructive"}`}
+            >
+              {policyUrlValid
+                ? consent?.defaultPolicyUrl
+                  ? "Empty links your Privacy policy page."
+                  : "Empty links your Privacy policy page once you publish it."
+                : "Use a path on your site (like /privacy) or an http(s) link."}
+            </p>
+          </div>
+          <div className="space-y-4">
+            <div>
+              <p className="text-sm font-medium">Categories</p>
+              <p className="text-sm text-muted-foreground">
+                {listed.length > 0
+                  ? "What visitors read about each category your snippets use."
+                  : "None of your snippets use a category that needs consent yet, so no banner shows."}
               </p>
-            </fieldset>
-          ))}
-        </div>
-        <Button
-          type="submit"
-          disabled={!schoolId || savingBanner || !pendingBanner || !policyUrlValid}
-        >
-          {savingBanner ? "Saving…" : "Save banner"}
-        </Button>
-      </form>
+            </div>
+            {listed.map((id) => (
+              <fieldset key={id} className="space-y-3 rounded-md border p-4">
+                <legend className="px-1 text-sm font-medium">
+                  {CATEGORY_LABELS[id]}
+                </legend>
+                <div className="space-y-1.5">
+                  <Label htmlFor={`cookie-category-${id}-description`}>Description</Label>
+                  <Textarea
+                    id={`cookie-category-${id}-description`}
+                    rows={2}
+                    value={banner.categories[id].description}
+                    placeholder={defaults.categories[id]}
+                    maxLength={1000}
+                    onChange={(event) => setCategoryDescription(id, event.target.value)}
+                  />
+                </div>
+                <p
+                  className="text-xs text-muted-foreground"
+                  data-testid={`cookie-category-${id}-services`}
+                >
+                  {services[id] ? (
+                    <>
+                      <span className="font-medium text-foreground">Services used:</span>{" "}
+                      {services[id]}, from your snippets.
+                    </>
+                  ) : (
+                    "Services used: none listed. Only tagged code in your snippets uses this category."
+                  )}
+                </p>
+              </fieldset>
+            ))}
+          </div>
+          <Button
+            type="submit"
+            disabled={!schoolId || savingBanner || !pendingBanner || !policyUrlValid}
+          >
+            {savingBanner ? "Saving…" : "Save banner"}
+          </Button>
+        </form>
+      </SettingsCard>
 
       <SnippetDialog
         open={dialogOpen}
