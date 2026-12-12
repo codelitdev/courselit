@@ -26,6 +26,7 @@ import {
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
 import { Switch } from "@/components/ui/codelit/switch";
+import { savedDetailsDrafts } from "@/lib/product-details";
 import { type ProductPhase, plansNeededToGoLive } from "@/lib/product-publishing";
 import { cn } from "@/lib/utils";
 import {
@@ -164,17 +165,21 @@ export function ProductSettings({
       return;
     setSavingDetails(true);
     try {
-      await request(`/api/v1/products/${encodeURIComponent(productId)}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          title: titleDraft.trim(),
-          description: descriptionDraft,
-          slug: slugDraft.trim(),
-        }),
-      });
+      const saved = await request<Product>(
+        `/api/v1/products/${encodeURIComponent(productId)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            title: titleDraft.trim(),
+            description: descriptionDraft,
+            slug: slugDraft.trim(),
+          }),
+        },
+      );
       await refresh();
-      setTitleDraft(titleDraft.trim());
-      setSlugDraft(slugDraft.trim());
+      const drafts = savedDetailsDrafts(saved);
+      setTitleDraft(drafts.title);
+      setSlugDraft(drafts.slug);
       toast.success("Details saved");
     } catch (caught) {
       toast.error(errorText(caught, "Unable to save the details."));
