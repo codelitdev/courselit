@@ -38,6 +38,7 @@ import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
 import { audienceNote, subscribedAudience } from "@/lib/broadcast-audience";
 import {
+  BROADCAST_SEND_NOW_AT,
   BROADCAST_SENDING_REFRESH_MS,
   getFutureBroadcastDeliveryDate,
   isBroadcastScheduled,
@@ -887,7 +888,7 @@ export default function BroadcastDetailsPage({
                   </Button>
                   <Button
                     type="button"
-                    onClick={() => void startBroadcast(Date.now())}
+                    onClick={() => void startBroadcast(BROADCAST_SEND_NOW_AT)}
                     disabled={working || saving}
                   >
                     {working ? "Sending…" : "Send now"}

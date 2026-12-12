@@ -3586,6 +3586,20 @@ export async function dispatch(
       credential: auth.credential,
       permissions: school.value.permissions,
     };
+    /** Adds an audit log entry for a change made in this request. */
+    const auditChange = (action: string, resourceType: string, resourceId: string) =>
+      recordAuditEvent(
+        deps.db,
+        {
+          actorId: context.principalId,
+          requestId: context.requestId,
+          schoolId: context.tenantId!,
+          action,
+          resourceType,
+          resourceId,
+        },
+        deps.clock,
+      );
     emitSchoolTelemetry(deps, request, {
       requestId: context.requestId,
       schoolId: school.value.publicId,
@@ -3742,9 +3756,9 @@ export async function dispatch(
           parsed.data,
           deps.clock,
         );
-        return result.ok
-          ? { status: 200, body: result.value }
-          : errorResponse(result.error);
+        if (!result.ok) return errorResponse(result.error);
+        await auditChange("website_branding.updated", "school", school.value.publicId);
+        return { status: 200, body: result.value };
       }
       return {
         status: 200,
@@ -3797,15 +3811,14 @@ export async function dispatch(
         if (!parsed.success) {
           return errorResponse(createPlatformError("validation_failed"));
         }
-        return {
-          status: 201,
-          body: await createWebsiteTheme(
-            deps.db,
-            context.tenantId!,
-            parsed.data,
-            deps.clock,
-          ),
-        };
+        const theme = await createWebsiteTheme(
+          deps.db,
+          context.tenantId!,
+          parsed.data,
+          deps.clock,
+        );
+        await auditChange("website_theme.created", "website_theme", theme.themeId);
+        return { status: 201, body: theme };
       }
       return {
         status: 200,
@@ -3831,9 +3844,9 @@ export async function dispatch(
         parsed.data,
         deps.clock,
       );
-      return result.ok
-        ? { status: 200, body: result.value }
-        : errorResponse(result.error);
+      if (!result.ok) return errorResponse(result.error);
+      await auditChange("website_theme.updated", "website_theme", result.value.themeId);
+      return { status: 200, body: result.value };
     }
 
     const websitePageMatch = /^\/v1\/school\/website\/pages\/([^/]+)$/.exec(path);
@@ -3987,16 +4000,14 @@ export async function dispatch(
         decodeURIComponent(publishWebsitePageMatch[1]!),
         deps.clock,
       );
-      if (result.ok) {
-        trackProductEvent({
-          event: ProductEvent.WEBSITE_PAGE_PUBLISHED,
-          userId: context.principalId,
-          schoolId: school.value.publicId,
-        });
-      }
-      return result.ok
-        ? { status: 200, body: result.value }
-        : errorResponse(result.error);
+      if (!result.ok) return errorResponse(result.error);
+      trackProductEvent({
+        event: ProductEvent.WEBSITE_PAGE_PUBLISHED,
+        userId: context.principalId,
+        schoolId: school.value.publicId,
+      });
+      await auditChange("website_page.published", "website_page", result.value.pageId);
+      return { status: 200, body: result.value };
     }
     const publishWebsiteBlogMatch =
       /^\/v1\/school\/website\/blogs\/([^/]+)\/publish$/.exec(path);
@@ -4004,15 +4015,11 @@ export async function dispatch(
       if (!context.permissions.has("storefront:publish")) {
         return errorResponse(createPlatformError("forbidden"));
       }
-      const result = await publishBlogPost(
-        deps.db,
-        context.tenantId!,
-        decodeURIComponent(publishWebsiteBlogMatch[1]!),
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 200, body: result.value }
-        : errorResponse(result.error);
+      const blogId = decodeURIComponent(publishWebsiteBlogMatch[1]!);
+      const result = await publishBlogPost(deps.db, context.tenantId!, blogId, deps.clock);
+      if (!result.ok) return errorResponse(result.error);
+      await auditChange("blog_post.published", "blog_post", result.value.blogId);
+      return { status: 200, body: result.value };
     }
     if (request.method === "PATCH" && updateSchoolMatch) {
       if (!context.permissions.has("school:write")) {
@@ -4249,9 +4256,13 @@ export async function dispatch(
           deps.clock,
           parsed.data,
         );
-        return result.ok
-          ? { status: 200, body: result.value }
-          : errorResponse(result.error);
+        if (!result.ok) return errorResponse(result.error);
+        await auditChange(
+          "school.signup_settings.updated",
+          "school",
+          school.value.publicId,
+        );
+        return { status: 200, body: result.value };
       }
     }
     if (path === "/v1/school/mails/settings") {

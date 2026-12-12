@@ -74,7 +74,7 @@ afterEach(() => {
 });
 
 describe("mail changes in the audit log", () => {
-  it("logs the mailing address and broadcasts being created, sent, scheduled and paused", async () => {
+  it("logs the mailing address, signup settings and broadcasts being created, sent, scheduled and paused", async () => {
     process.env.AUTH_SECRET = "test-secret-that-is-at-least-thirty-two-characters";
     process.env.INTEGRATIONS_ENCRYPTION_KEY =
       "test-secret-that-is-at-least-thirty-two-characters";
@@ -147,6 +147,13 @@ describe("mail changes in the audit log", () => {
         ).status,
       ).toBe(200);
       expect(
+        (
+          await call("PATCH", "/v1/school/mails/newsletter-signup", {
+            doubleOptIn: false,
+          })
+        ).status,
+      ).toBe(200);
+      expect(
         (await call("POST", "/v1/school/mails/sequences", { type: "broadcast" })).status,
       ).toBe(201);
       expect((await call("POST", "/v1/school/mails/sequences/seq_now/start")).status).toBe(
@@ -170,6 +177,7 @@ describe("mail changes in the audit log", () => {
       expect(logged).toEqual(
         expect.arrayContaining([
           ["school.mailing_address.updated", world.schoolA.publicId, world.owner.id],
+          ["school.signup_settings.updated", world.schoolA.publicId, world.owner.id],
           ["broadcast.created", "seq_now", world.owner.id],
           ["broadcast.sent", "seq_now", world.owner.id],
           ["broadcast.scheduled", "seq_later", world.owner.id],
