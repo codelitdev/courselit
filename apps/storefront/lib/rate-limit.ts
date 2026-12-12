@@ -54,3 +54,13 @@ export function rateLimitedMessage(
     ? text.rateLimitedSeconds(whole)
     : text.rateLimitedMinutes(Math.ceil(whole / 60));
 }
+
+/**
+ * Whether a sign-in code was already sent to `email` (the address the last
+ * code went to, `sentTo`). When asking again is rate limited, the learner
+ * goes back to typing the code they already have (#1081).
+ */
+export function codeAlreadySentTo(email: string, sentTo: string | null): boolean {
+  if (!sentTo) return false;
+  return email.trim().toLowerCase() === sentTo.trim().toLowerCase();
+}

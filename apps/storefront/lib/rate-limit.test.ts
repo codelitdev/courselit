@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { ENGLISH_AUTH_TEXT } from "./login-methods";
 import {
+  codeAlreadySentTo,
   RateLimitedError,
   rateLimitedMessage,
   retryAfterSeconds,
@@ -43,7 +44,9 @@ describe("rateLimitedMessage", () => {
   });
 
   it("falls back to the plain message when the wait is unknown", () => {
-    expect(rateLimitedMessage(ENGLISH_AUTH_TEXT, null)).toBe(ENGLISH_AUTH_TEXT.rateLimited);
+    expect(rateLimitedMessage(ENGLISH_AUTH_TEXT, null)).toBe(
+      ENGLISH_AUTH_TEXT.rateLimited,
+    );
   });
 });
 
@@ -61,5 +64,17 @@ describe("secondsLeft", () => {
     expect(secondsLeft(null, 0)).toBe(0);
     expect(secondsLeft(5_000, 100)).toBe(5);
     expect(secondsLeft(5_000, 6_000)).toBe(0);
+  });
+});
+
+describe("codeAlreadySentTo (#1081)", () => {
+  it("is true for the address the last code went to, ignoring case and spaces", () => {
+    expect(codeAlreadySentTo("a@b.com", "a@b.com")).toBe(true);
+    expect(codeAlreadySentTo(" A@B.com ", "a@b.com")).toBe(true);
+  });
+
+  it("is false for another address or before any code was sent", () => {
+    expect(codeAlreadySentTo("c@b.com", "a@b.com")).toBe(false);
+    expect(codeAlreadySentTo("a@b.com", null)).toBe(false);
   });
 });
