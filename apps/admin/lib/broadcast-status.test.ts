@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { getBroadcastDelivery } from "./broadcast-status";
+import { getBroadcastDelivery, isBroadcastSending } from "./broadcast-status";
 
 const now = Date.parse("2026-11-12T10:00:00Z");
 const later = Date.parse("2026-11-13T09:00:00Z");
@@ -44,5 +44,29 @@ describe("getBroadcastDelivery", () => {
       ),
     ).toEqual({ kind: "none" });
     expect(getBroadcastDelivery(null, now)).toEqual({ kind: "none" });
+  });
+});
+
+describe("isBroadcastSending (#1080)", () => {
+  it("is true for a started broadcast with no future time", () => {
+    expect(
+      isBroadcastSending({ status: "active", emails: [{ delayInMillis: 0 }] }, now),
+    ).toBe(true);
+    expect(
+      isBroadcastSending(
+        { status: "active", report: { broadcast: { lockedAt: now } } },
+        now,
+      ),
+    ).toBe(true);
+  });
+
+  it("is false while scheduled, once sent, and for drafts or paused ones", () => {
+    expect(
+      isBroadcastSending({ status: "active", emails: [{ delayInMillis: later }] }, now),
+    ).toBe(false);
+    expect(isBroadcastSending({ status: "completed" }, now)).toBe(false);
+    expect(isBroadcastSending({ status: "draft" }, now)).toBe(false);
+    expect(isBroadcastSending({ status: "paused" }, now)).toBe(false);
+    expect(isBroadcastSending(null, now)).toBe(false);
   });
 });
