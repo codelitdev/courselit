@@ -963,8 +963,17 @@ export function aiPromptFor(
   offer: OfferKind | null,
   schoolName: string,
   title: string,
+  /** The offer was already created in the wizard: ask to build it out, not make another. */
+  created = false,
 ): string {
   const school = schoolName.trim() || "your school";
+  const named = title.trim();
+  if (created && named && offer === "course") {
+    return `In ${school}, add 5 sections with 3 lessons each to the course “${named}”, and draft the first lesson.`;
+  }
+  if (created && named && offer === "download") {
+    return `In ${school}, write a description for the free download “${named}” that makes people want it.`;
+  }
   switch (offer ?? "course") {
     case "community":
       return `Set up the ${school} community: write a short description, create spaces for introductions, questions and sharing work, and draft a welcome post.`;
