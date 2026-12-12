@@ -109,7 +109,10 @@ async function setUp() {
       headers,
       body: {},
     });
-  const emailsTo = async (to: string, kind: "community-welcome" | "community-invite") =>
+  const emailsTo = async (
+    to: string,
+    kind: "community-welcome" | "community-invite" | "receipt",
+  ) =>
     (
       await runtime.db
         .select()
