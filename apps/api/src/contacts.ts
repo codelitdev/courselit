@@ -6,17 +6,17 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import {
-  type Contact,
-  type ContactConsentRecord,
-  type ContactFilterSet,
-  type ContactSegment,
-  type CreateContactBody,
-  type ImportContactsBody,
-  type ImportContactsResult,
-  type MediaRef,
-  type UpdateContactBody,
-  type UpdateContactMarketingBody,
+import type {
+  Contact,
+  ContactConsentRecord,
+  ContactFilterSet,
+  ContactSegment,
+  CreateContactBody,
+  ImportContactsBody,
+  ImportContactsResult,
+  MediaRef,
+  UpdateContactBody,
+  UpdateContactMarketingBody,
 } from "@courselit/api-contract";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { ActivityType, recordActivity } from "./activities.js";
@@ -371,7 +371,75 @@ export async function recordCheckoutMarketingConsent(
     reason: "checkout.marketing_consent",
     clock: input.clock,
   });
+  await recordSubscribedActivity(
+    db,
+    input.schoolId,
+    input.schoolAccountId,
+    input.clock,
+  );
   return { queued: true };
+}
+
+/**
+ * Whether a subscription is new for the overview's Subscribers count: the
+ * contact's latest subscribe or unsubscribe activity, if any, isn't a
+ * subscribe. A repeat buyer who ticks the box again isn't counted twice.
+ */
+export function isNewSubscription(lastSubscriptionActivity: string | null): boolean {
+  return lastSubscriptionActivity !== ActivityType.NEWSLETTER_SUBSCRIBED;
+}
+
+/**
+ * Records that a contact subscribed, as a newsletter signup does, so a buyer
+ * who opts in at checkout counts towards Subscribers on the overview (#1113).
+ */
+async function recordSubscribedActivity(
+  db: AppDb,
+  schoolId: string,
+  schoolAccountId: string,
+  clock: Clock,
+): Promise<void> {
+  const [account] = await db
+    .select({
+      publicId: schema.schoolAccounts.publicId,
+      email: schema.schoolAccounts.email,
+    })
+    .from(schema.schoolAccounts)
+    .where(
+      and(
+        eq(schema.schoolAccounts.id, schoolAccountId),
+        eq(schema.schoolAccounts.schoolId, schoolId),
+      ),
+    )
+    .limit(1);
+  if (!account) return;
+  const [last] = await db
+    .select({ type: schema.activities.type })
+    .from(schema.activities)
+    .where(
+      and(
+        eq(schema.activities.schoolId, schoolId),
+        eq(schema.activities.entityId, account.publicId),
+        inArray(schema.activities.type, [
+          ActivityType.NEWSLETTER_SUBSCRIBED,
+          ActivityType.NEWSLETTER_UNSUBSCRIBED,
+        ]),
+      ),
+    )
+    .orderBy(desc(schema.activities.createdAt))
+    .limit(1);
+  if (!isNewSubscription(last?.type ?? null)) return;
+  await recordActivity(
+    db,
+    {
+      schoolId,
+      actorId: account.publicId,
+      type: ActivityType.NEWSLETTER_SUBSCRIBED,
+      entityId: account.publicId,
+      metadata: { email: account.email },
+    },
+    clock,
+  );
 }
 
 /**
@@ -411,7 +479,8 @@ export async function subscribeNewsletter(
       ok: false,
       error: createPlatformError("conflict", {
         safeDetails: {
-          reason: "Newsletter signups are unavailable right now. Please try again later.",
+          reason:
+            "Newsletter signups are unavailable right now. Please try again later.",
         },
         cause: error,
       }),
