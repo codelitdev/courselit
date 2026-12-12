@@ -6882,6 +6882,41 @@ export async function dispatch(
         ? { status: 200, body: { ok: true } }
         : errorResponse(result.error);
     }
+    /** Emails a team invitation's link; delivery problems don't fail the request. */
+    const emailTeamInvitation = async (invitation: {
+      id: string;
+      token: string;
+      email: string;
+      expiresAt: Date;
+    }) => {
+      const acceptUrl = new URL(
+        `/team-invitations/${encodeURIComponent(invitation.id)}`,
+        deps.auth.webOrigin,
+      );
+      acceptUrl.hash = `token=${encodeURIComponent(invitation.token)}`;
+      const [schoolRow] = await deps.db
+        .select({ name: schema.schools.name })
+        .from(schema.schools)
+        .where(eq(schema.schools.id, context.tenantId!))
+        .limit(1);
+      const [inviterRow] = await deps.db
+        .select({ name: schema.user.name })
+        .from(schema.user)
+        .where(eq(schema.user.id, context.principalId))
+        .limit(1);
+      void sendTeamInvitationEmail({
+        email: invitation.email,
+        acceptUrl: acceptUrl.toString(),
+        schoolName: schoolRow?.name ?? "your CourseLit school",
+        inviterName: inviterRow?.name ?? null,
+        expiresAt: invitation.expiresAt,
+      }).catch((error) => {
+        deps.observability?.captureException({
+          error,
+          source: "team.invitation.email",
+        });
+      });
+    };
     const resendInvitationMatch =
       /^\/v1\/school\/team\/invitations\/([^/]+)\/resend$/.exec(path);
     if (request.method === "POST" && resendInvitationMatch) {
@@ -6893,7 +6928,11 @@ export async function dispatch(
         decodeURIComponent(resendInvitationMatch[1]!),
         deps.clock,
       );
-      if (result.ok) await inviteSent(deps, context, "team");
+      if (result.ok) {
+        await inviteSent(deps, context, "team");
+        // The old link stops working, so the new one is emailed (#1086).
+        await emailTeamInvitation(result);
+      }
       return result.ok ? { status: 200, body: result } : errorResponse(result.error);
     }
     const teamInvitationMatch = /^\/v1\/school\/team\/invitations\/([^/]+)$/.exec(path);
@@ -6947,33 +6986,7 @@ export async function dispatch(
           userId: context.principalId,
           schoolId: school.value.publicId,
         });
-        const acceptUrl = new URL(
-          `/team-invitations/${encodeURIComponent(result.id)}`,
-          deps.auth.webOrigin,
-        );
-        acceptUrl.hash = `token=${encodeURIComponent(result.token)}`;
-        const [schoolRow] = await deps.db
-          .select({ name: schema.schools.name })
-          .from(schema.schools)
-          .where(eq(schema.schools.id, context.tenantId!))
-          .limit(1);
-        const [inviterRow] = await deps.db
-          .select({ name: schema.user.name })
-          .from(schema.user)
-          .where(eq(schema.user.id, context.principalId))
-          .limit(1);
-        void sendTeamInvitationEmail({
-          email: input.email.trim().toLowerCase(),
-          acceptUrl: acceptUrl.toString(),
-          schoolName: schoolRow?.name ?? "your CourseLit school",
-          inviterName: inviterRow?.name ?? null,
-          expiresAt: result.expiresAt,
-        }).catch((error) => {
-          deps.observability?.captureException({
-            error,
-            source: "team.invitation.email",
-          });
-        });
+        await emailTeamInvitation({ ...result, email: input.email.trim().toLowerCase() });
       }
       return result.ok ? { status: 201, body: result } : errorResponse(result.error);
     }
