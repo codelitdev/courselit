@@ -14,6 +14,7 @@ import {
   persistInvitationToken,
   readInvitationTokenFromHash,
 } from "@/lib/invitation-token";
+import { invitationLoadError } from "@/lib/team-invitations";
 
 type InvitationPreview = {
   invitationId: string;
@@ -101,9 +102,8 @@ export default function TeamInvitationPage() {
           return;
         }
         if (!response.ok) {
-          setError(
-            (await readError(response, "Unable to load this invitation.")).message,
-          );
+          const body = (await response.json().catch(() => null)) as ApiError | null;
+          setError(invitationLoadError(response.status, body?.message));
           setLoading(false);
           return;
         }

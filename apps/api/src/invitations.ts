@@ -204,7 +204,7 @@ export async function resendInvitation(
   invitationIdentifier: string,
   clock: Clock,
 ): Promise<
-  | { ok: true; token: string; id: string; expiresAt: Date }
+  | { ok: true; token: string; id: string; email: string; expiresAt: Date }
   | { ok: false; error: PlatformError }
 > {
   if (!ctx.permissions.has("members:invite") || !ctx.tenantId) {
@@ -293,7 +293,13 @@ export async function resendInvitation(
       createdAt: now,
     });
 
-    return { ok: true as const, token, id: invitation.publicId, expiresAt };
+    return {
+      ok: true as const,
+      token,
+      id: invitation.publicId,
+      email: invitation.normalizedEmail,
+      expiresAt,
+    };
   });
 }
 
