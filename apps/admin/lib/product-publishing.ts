@@ -297,6 +297,22 @@ export function dripBody(form: DripForm): DripSection {
   };
 }
 
+/**
+ * Whether a drip form would change the section's saved release, so leaving
+ * the drip panel (for the unlock email) must save it first (#1077).
+ */
+export function dripFormChanged(section: DripSection, form: DripForm): boolean {
+  const saved = dripBody(dripFormFor(section));
+  const next = dripBody(form);
+  return (
+    saved.dripEnabled !== next.dripEnabled ||
+    saved.dripType !== next.dripType ||
+    saved.dripDelaySeconds !== next.dripDelaySeconds ||
+    (saved.dripAt ? new Date(saved.dripAt).getTime() : null) !==
+      (next.dripAt ? new Date(next.dripAt).getTime() : null)
+  );
+}
+
 /** The badge on a section header, or null when it opens right away. */
 export function dripLabel(section: DripSection, locale?: string): string | null {
   if (!section.dripEnabled || !section.dripType) return null;
