@@ -37,7 +37,9 @@ import {
   LearnerCardContent as PageCardContent,
   LearnerCardImage as PageCardImage,
   LearnerLabel,
+  LearnerSkeleton,
 } from "@/components/themed-page-builder";
+import { courseAccessAction } from "@/lib/course-access-action";
 import {
   checkoutMarketingConsentBody,
   marketingConsentLabel,
@@ -296,6 +298,8 @@ export default function CoursePage() {
     }
   }
 
+  const loading = !product && !error;
+  const accessAction = courseAccessAction(product, previewToken);
   const firstAvailableLesson =
     product?.kind === "course"
       ? (product.lessons.find(
@@ -309,7 +313,7 @@ export default function CoursePage() {
     <LearnerShell
       user={me}
       course={product?.kind === "course" ? product : undefined}
-      loading={!product && !error}
+      loading={loading}
       previewToken={previewToken}
       completedLessonIds={completed}
     >
@@ -317,10 +321,21 @@ export default function CoursePage() {
         <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           {/* The title takes the row on a phone; the links wrap below it. */}
           <div className="min-w-[min(100%,20rem)] flex-1">
-            <LearnerText2 className="text-muted-foreground">
-              {product?.kind === "download" ? t("overview.digitalDownload") : t("overview.course")}
-            </LearnerText2>
-            <LearnerHeader1>{product?.title ?? t("overview.product")}</LearnerHeader1>
+            {loading ? (
+              <div className="grid gap-3">
+                <LearnerSkeleton className="h-4 w-28" />
+                <LearnerSkeleton className="h-9 w-64 max-w-full" />
+              </div>
+            ) : (
+              <>
+                <LearnerText2 className="text-muted-foreground">
+                  {product?.kind === "download"
+                    ? t("overview.digitalDownload")
+                    : t("overview.course")}
+                </LearnerText2>
+                <LearnerHeader1>{product?.title ?? t("overview.product")}</LearnerHeader1>
+              </>
+            )}
             {product?.description ? (
               <ProductDescription value={product.description} />
             ) : null}
@@ -350,12 +365,13 @@ export default function CoursePage() {
         ) : null}
         <PageCard>
           <PageCardContent className="grid gap-5">
+            {loading ? <LearnerSkeleton className="h-10 w-40" /> : null}
             {!previewToken ? (
               <>
                 {product?.kind === "download" && me && product.enrolled ? (
                   <DownloadProductAction productId={productId} />
                 ) : null}
-                {product?.enrolled ? null : (product?.plans ?? []).length ? (
+                {accessAction === "plans" ? (
                   <div className="grid gap-4">
                     <LearnerText2 className="text-muted-foreground">
                       {t("access.chooseAccess")}
@@ -382,7 +398,7 @@ export default function CoursePage() {
                       </div>
                     ))}
                   </div>
-                ) : product?.kind !== "download" ? (
+                ) : accessAction === "enroll" ? (
                   <div className="flex flex-col items-start gap-3">
                     {marketingBox !== "hidden" ? (
                       <div className="flex items-start gap-3">
