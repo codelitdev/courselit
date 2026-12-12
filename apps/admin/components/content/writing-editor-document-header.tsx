@@ -1,6 +1,8 @@
 "use client";
 
+import { type KeyboardEvent, useRef } from "react";
 import { Textarea } from "@/components/ui/codelit/textarea";
+import { isTitleEnter, singleLineTitle } from "@/lib/single-line-title";
 
 type WritingEditorDocumentHeaderProps = {
   title: string;
@@ -20,11 +22,35 @@ export function WritingEditorDocumentHeader({
   onDescriptionChange,
   titleError,
 }: WritingEditorDocumentHeaderProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
+
+  // Enter leaves the title for the body, as in other writing tools: the
+  // description when there is one, otherwise the editor below the header.
+  function onTitleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (!isTitleEnter(event.nativeEvent)) return;
+    event.preventDefault();
+    if (descriptionRef.current) {
+      descriptionRef.current.focus();
+      return;
+    }
+    let scope = rootRef.current?.parentElement ?? null;
+    while (scope) {
+      const body = scope.querySelector<HTMLElement>('[contenteditable="true"]');
+      if (body) {
+        body.focus();
+        return;
+      }
+      scope = scope.parentElement;
+    }
+  }
+
   return (
-    <div className="px-6 pb-7 pt-12 sm:px-10">
+    <div ref={rootRef} className="px-6 pb-7 pt-12 sm:px-10">
       <Textarea
         value={title}
-        onChange={(event) => onTitleChange(event.target.value)}
+        onChange={(event) => onTitleChange(singleLineTitle(event.target.value))}
+        onKeyDown={onTitleKeyDown}
         placeholder={titlePlaceholder}
         aria-label={titlePlaceholder}
         aria-invalid={Boolean(titleError)}
@@ -43,6 +69,7 @@ export function WritingEditorDocumentHeader({
       ) : null}
       {onDescriptionChange ? (
         <Textarea
+          ref={descriptionRef}
           value={description}
           onChange={(event) => onDescriptionChange(event.target.value)}
           placeholder="Add a short description…"
