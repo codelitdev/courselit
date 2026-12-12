@@ -12,7 +12,7 @@ import {
   periodMetric,
   productCustomerRows,
 } from "./analytics-metrics.js";
-import { type AnalyticsRange, analyticsWindow } from "./analytics-range.js";
+import { type AnalyticsRange, type AnalyticsWindow, analyticsWindow } from "./analytics-range.js";
 import { productTrialStats, type TrialStats } from "./trial-stats.js";
 
 export type { AnalyticsRange };
@@ -29,21 +29,14 @@ function normalizeCurrency(value: string | null | undefined) {
 
 function salesMetric(
   events: AnalyticsEvent[],
-  currentStart: Date,
-  previousStart: Date,
-  pointCount: number,
+  window: Pick<AnalyticsWindow, "currentStart" | "previousStart" | "pointDates" | "dayOf">,
 ) {
+  const { currentStart, previousStart } = window;
   const current = periodMetric(events, currentStart, previousStart);
-  const points = new Map<string, number>();
-  const pointStart = new Date(currentStart);
-  for (let index = 0; index < pointCount; index += 1) {
-    const date = new Date(pointStart);
-    date.setUTCDate(date.getUTCDate() + index);
-    points.set(date.toISOString().slice(0, 10), 0);
-  }
+  const points = new Map<string, number>(window.pointDates.map((date) => [date, 0]));
   for (const event of events) {
     if (event.date < currentStart) continue;
-    const key = event.date.toISOString().slice(0, 10);
+    const key = window.dayOf(event.date);
     if (points.has(key)) points.set(key, (points.get(key) ?? 0) + event.value);
   }
   return {
@@ -128,17 +121,23 @@ export async function getProductAnalytics(
   if (!product) return { ok: false, error: createPlatformError("not_found") };
 
   const school = await db
-    .select({ currency: schema.schools.currency, createdAt: schema.schools.createdAt })
+    .select({
+      currency: schema.schools.currency,
+      createdAt: schema.schools.createdAt,
+      timeZone: schema.schools.timeZone,
+    })
     .from(schema.schools)
     .where(eq(schema.schools.id, ctx.tenantId))
     .limit(1);
   const now = clock.now();
   const currency = normalizeCurrency(school[0]?.currency);
-  const {
-    currentStart: currentPeriodStart,
-    previousStart,
-    pointCount,
-  } = analyticsWindow(range, now, school[0]?.createdAt ?? now);
+  const window = analyticsWindow(
+    range,
+    now,
+    school[0]?.createdAt ?? now,
+    school[0]?.timeZone,
+  );
+  const { currentStart: currentPeriodStart, previousStart } = window;
 
   const salesRows = await productSales(db, {
     schoolId: ctx.tenantId,
@@ -239,9 +238,7 @@ export async function getProductAnalytics(
       currency,
       sales: salesMetric(
         salesRows.map((row) => ({ date: row.date, value: row.amountMinor })),
-        currentPeriodStart,
-        previousStart,
-        pointCount,
+        window,
       ),
       customers: distinctPeopleMetric(customerRows, currentPeriodStart, previousStart),
       completions: periodMetric(completionEvents, currentPeriodStart, previousStart),
