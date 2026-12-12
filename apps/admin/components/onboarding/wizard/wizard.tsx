@@ -61,6 +61,7 @@ import {
   isPaidOffer,
   isValidSubdomain,
   learnerLink,
+  nameToSaveOnLeave,
   nextStep,
   type OfferChoice,
   offerChoiceOf,
@@ -76,6 +77,7 @@ import {
   serializeDraft,
   showsPlanStep,
   slugify,
+  stepperGroupDone,
   stepperGroups,
   stepperIndex,
   suggestOffer,
@@ -1046,6 +1048,9 @@ export function SetupWizard({
       window.location.assign(BILLING_PAGE_HREF);
       return;
     }
+    // Before a school exists only the name typed on "About you" is kept.
+    const name = nameToSaveOnLeave(step, accountName);
+    if (name) await updateAccountName(name).catch(() => undefined);
     try {
       if (schoolRef.current) await persist();
     } catch {
@@ -1398,7 +1403,7 @@ export function SetupWizard({
             onSelectImage={selectImage}
             onRemoveUpload={removeUpload}
             paymentsConnected={paymentsConnected}
-            onRecheckPayments={() => void recheckPayments()}
+            onRecheckPayments={recheckPayments}
           />
         );
       case "brand":
@@ -1487,6 +1492,7 @@ export function SetupWizard({
           key: group.key,
           label: group.label,
           skipped: group.key === "offer" && !data.offer && index < stepIndex,
+          done: stepperGroupDone(group, index, stepIndex, { siteOnline }),
         }))}
         current={stepIndex}
         saveState={hasSchool && pickerMode !== "manage" ? saveState : undefined}
