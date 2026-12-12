@@ -70,6 +70,7 @@ describe("main lesson import", () => {
     const quiz = {
       id: "qz_1",
       passingGrade: 60,
+      showCorrectAnswers: false,
       questions: [
         {
           id: "q1",
@@ -90,6 +91,7 @@ describe("main lesson import", () => {
     const quiz = {
       id: "qz_1",
       passingGrade: null,
+      showCorrectAnswers: false,
       questions: [
         {
           id: "q1",

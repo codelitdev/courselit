@@ -518,6 +518,7 @@ export const OPERATION_POLICIES = {
   learnerCompleteLesson: learnerOp(),
   learnerCreateDownloadLink: learnerOp(),
   evaluateLearnerQuiz: learnerOp(),
+  getLearnerQuizAttempt: learnerOp(),
   getLearnerScormRuntime: learnerOp(),
   updateLearnerScormRuntime: learnerOp(),
   listLearnerCertificates: learnerOp(),

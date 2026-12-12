@@ -94,6 +94,7 @@ Start with three tiers.
     expect(readLessonQuiz(content)).toEqual({
       id: "qz_4",
       passingGrade: 70,
+      showCorrectAnswers: false,
       questions: [
         {
           id: "q1",
@@ -139,6 +140,7 @@ Which tier anchors the price?
     expect(readLessonQuiz(content)).toEqual({
       id: "quiz_1",
       passingGrade: null,
+      showCorrectAnswers: false,
       questions: [
         {
           id: "question_2",
@@ -150,6 +152,26 @@ Which tier anchors the price?
         },
       ],
     });
+  });
+
+  test("reads and writes showCorrectAnswers as a bare prop", () => {
+    const quizMarkdown =
+      '<Quiz id="qz_s" showCorrectAnswers>\n\n<Question id="q1" text="Q?">\n\n<Option id="a" text="A" correct />\n\n<Option id="b" text="B" />\n\n</Question>\n\n</Quiz>';
+    const { content } = prepared({ markdown: quizMarkdown });
+    expect(readLessonQuiz(content)?.showCorrectAnswers).toBe(true);
+    expect(lessonMarkdown(content)).toBe(`${quizMarkdown}\n`);
+    // Off is the default and is not written.
+    const off = prepared({ markdown: quizMarkdown.replace(" showCorrectAnswers", "") });
+    expect(readLessonQuiz(off.content)?.showCorrectAnswers).toBe(false);
+    expect(lessonMarkdown(off.content)).not.toContain("showCorrectAnswers");
+    expect(
+      refused({
+        content: doc({
+          type: "quiz",
+          attrs: { id: "qz_s", showCorrectAnswers: "yes", questions: [] },
+        }),
+      })[0]?.code,
+    ).toBeDefined();
   });
 
   test("refuses raw HTML and expressions (L8)", () => {
@@ -354,6 +376,28 @@ describe("lesson JSON", () => {
 });
 
 describe("stripLessonAnswers (L1)", () => {
+  test("carries showCorrectAnswers but never the answers themselves", () => {
+    const learner = stripLessonAnswers(
+      doc(
+        quizNode({
+          showCorrectAnswers: true,
+          questions: [
+            {
+              id: "q1",
+              text: "Pick one",
+              options: [
+                { id: "a", text: "A", correct: true },
+                { id: "b", text: "B", correct: false },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    expect(learner.content?.[0]?.attrs).toMatchObject({ showCorrectAnswers: true });
+    expect(containsQuizAnswers(learner)).toBe(false);
+  });
+
   test("drops every correct flag and unknown quiz fields", () => {
     const stored = doc(paragraph("Intro"), {
       type: "callout",
@@ -385,6 +429,7 @@ describe("stripLessonAnswers (L1)", () => {
       attrs: {
         id: "qz_1",
         passingGrade: 70,
+        showCorrectAnswers: false,
         questions: [
           {
             id: "q1",

@@ -376,6 +376,17 @@ const mcpParityOverrides = [
     },
   },
   {
+    capability: "learner.quiz.attempt.get",
+    rest: { operationId: "getLearnerQuizAttempt" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "A learner's last quiz attempt restores the storefront quiz player and is not exposed as an MCP tool.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
     capability: "learner.quiz.evaluate",
     rest: { operationId: "evaluateLearnerQuiz" },
     parity: "exempt",

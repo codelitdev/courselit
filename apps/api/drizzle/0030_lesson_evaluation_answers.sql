@@ -1,0 +1,1 @@
+ALTER TABLE "lesson_evaluations" ADD COLUMN "answers" jsonb;

@@ -269,6 +269,11 @@ export const lessonEvaluations = pgTable(
     score: real("score"),
     /** The pass mark at the time of the attempt; null when there was none. */
     passingGrade: real("passing_grade"),
+    /**
+     * The options the learner chose, by question ID, so the quiz shows them
+     * again on reload. Null for attempts saved before answers were kept.
+     */
+    answers: jsonb("answers").$type<Record<string, string[]>>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => ({

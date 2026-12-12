@@ -516,6 +516,7 @@ export function createExpressApp(deps: DispatchDeps): Express {
     getLearnerScormRuntime: forward,
     updateLearnerScormRuntime: forward,
     processScormPackage: forward,
+    getLearnerQuizAttempt: forward,
     evaluateLearnerQuiz: forward,
     createLesson: forward,
     listSections: forward,

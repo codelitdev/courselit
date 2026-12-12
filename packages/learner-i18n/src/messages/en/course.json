@@ -83,6 +83,10 @@
     "checking": "Checking…",
     "submit": "Submit answers",
     "previewNotice": "Enrolled learners answer this quiz to complete the lesson.",
+    "marks": {
+      "correctAnswer": "Correct answer",
+      "yourAnswer": "Your answer"
+    },
     "errors": {
       "quizChanged": "This quiz has changed since you opened it. Loading the new quiz…",
       "tooManyAttempts": "You've made many attempts in a short time. Please wait a few minutes and try again.",

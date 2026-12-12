@@ -23,6 +23,11 @@ export type Quiz = {
   id: string;
   /** 0–100. Without a pass mark every attempt passes. */
   passingGrade: number | null;
+  /**
+   * The author lets learners see the correct options once they submit. Off
+   * by default, so a quiz never reveals its answers unless asked to.
+   */
+  showCorrectAnswers: boolean;
   questions: QuizQuestion[];
 };
 
@@ -37,11 +42,16 @@ export type LearnerQuizQuestion = {
 export type LearnerQuiz = {
   id: string;
   passingGrade: number | null;
+  /** Correct options come back with the result, not with the quiz (L1). */
+  showCorrectAnswers: boolean;
   questions: LearnerQuizQuestion[];
 };
 
 /** Chosen option IDs per question ID. */
 export type QuizAnswers = Record<string, string[]>;
+
+/** Correct option IDs per question ID. */
+export type QuizCorrectOptionIds = Record<string, string[]>;
 
 export type QuizValidationReason =
   | "quiz_invalid"
@@ -135,6 +145,7 @@ export function normalizeQuiz(
     }
     passingGrade = input.passingGrade;
   }
+  const showCorrectAnswers = input.showCorrectAnswers === true;
 
   if (!Array.isArray(input.questions) || input.questions.length === 0) {
     return fail("quiz_questions_required", "questions");
@@ -184,7 +195,10 @@ export function normalizeQuiz(
     });
   }
 
-  return { ok: true, value: { id: quizId.id, passingGrade, questions } };
+  return {
+    ok: true,
+    value: { id: quizId.id, passingGrade, showCorrectAnswers, questions },
+  };
 }
 
 /** Stored quiz content, which always has its IDs; `null` when unusable. */
@@ -250,6 +264,44 @@ export function scoreQuiz(quiz: Quiz, answers: QuizAnswers): QuizScore {
   };
 }
 
+/**
+ * The correct options a learner may see with a result: every question's
+ * correct option IDs when the author turned on `showCorrectAnswers`,
+ * otherwise `null`, so answers never leave the server unasked (L1).
+ */
+export function revealedCorrectOptionIds(quiz: Quiz): QuizCorrectOptionIds | null {
+  if (!quiz.showCorrectAnswers) return null;
+  return Object.fromEntries(
+    quiz.questions.map((question) => [
+      question.id,
+      question.options.filter((option) => option.correct).map((option) => option.id),
+    ]),
+  );
+}
+
+/**
+ * Only the stored answers that still fit the quiz: questions and options it
+ * no longer has are dropped, so a restored attempt never selects a ghost.
+ */
+export function answersForQuiz(
+  quiz: { questions: Array<{ id: string; options: Array<{ id: string }> }> },
+  answers: unknown,
+): QuizAnswers {
+  if (!isRecord(answers)) return {};
+  const restored: QuizAnswers = {};
+  for (const question of quiz.questions) {
+    const chosen = answers[question.id];
+    if (!Array.isArray(chosen)) continue;
+    const known = new Set(question.options.map((option) => option.id));
+    const kept = [...new Set(chosen)].filter(
+      (optionId): optionId is string =>
+        typeof optionId === "string" && known.has(optionId),
+    );
+    if (kept.length > 0) restored[question.id] = kept;
+  }
+  return restored;
+}
+
 /** True when any object inside `value` has a `correct` key. */
 export function containsQuizAnswers(value: unknown, depth = 0): boolean {
   if (depth > 128 || !value || typeof value !== "object") return false;
@@ -266,6 +318,7 @@ export const learnerQuizSchema = z
   .object({
     id: quizIdSchema,
     passingGrade: z.number().min(0).max(100).nullable(),
+    showCorrectAnswers: z.boolean().default(false),
     questions: z
       .array(
         z
@@ -292,9 +345,20 @@ export const evaluateQuizBodySchema = z.object({
     }),
 });
 
+const quizOptionIdsSchema = z.record(z.string(), z.array(z.string()));
+
 export const quizEvaluationSchema = z.object({
   quizId: z.string(),
   pass: z.boolean(),
   score: z.number(),
   passingGrade: z.number().nullable(),
+  /** Set only when the quiz shows correct answers after submitting. */
+  correctOptionIds: quizOptionIdsSchema.nullable(),
+});
+
+/** The learner's latest attempt at the lesson's current quiz. */
+export const quizAttemptSchema = quizEvaluationSchema.extend({
+  /** The options the learner chose; null for attempts saved before answers were kept. */
+  answers: quizOptionIdsSchema.nullable(),
+  createdAt: z.string(),
 });

@@ -83,6 +83,10 @@
     "checking": "Verificando…",
     "submit": "Enviar respostas",
     "previewNotice": "Pessoas inscritas respondem a este quiz para concluir a aula.",
+    "marks": {
+      "correctAnswer": "Resposta correta",
+      "yourAnswer": "Sua resposta"
+    },
     "errors": {
       "quizChanged": "Este quiz mudou desde que você o abriu. Carregando o novo quiz…",
       "tooManyAttempts": "Você fez muitas tentativas em pouco tempo. Aguarde alguns minutos e tente novamente.",

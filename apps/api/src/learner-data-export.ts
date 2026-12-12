@@ -675,13 +675,16 @@ async function learningSections(
     passed: e.row.pass,
     score: e.row.score,
     passingGrade: e.row.passingGrade,
+    // Chosen option IDs per question ID; null for attempts saved before
+    // answers were kept.
+    answers: e.row.answers ?? null,
     attemptedAt: iso(e.row.createdAt),
   }));
-  if (quizResults.length > 0) {
+  if (quizResults.some((result) => result.answers === null)) {
     c.notices.push({
       section: "quizResults",
       message:
-        "CourseLit stores the result of each quiz attempt (passed, score, pass mark) but not the answers the learner gave.",
+        "Quiz attempts made before CourseLit kept answers hold only the result (passed, score, pass mark), not the answers the learner gave.",
     });
   }
 

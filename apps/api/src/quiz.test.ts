@@ -1,9 +1,10 @@
 import { describe, expect, it } from "bun:test";
+import type { Clock } from "@codelitdev/platform";
 import { contract } from "@courselit/api-contract";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { QUIZ_EVALUATION_RATE_LIMIT } from "./quiz.js";
-import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
+import { createPgliteRuntime } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 
@@ -11,6 +12,7 @@ function quizAttrs() {
   return {
     id: "qz_check",
     passingGrade: 70,
+    showCorrectAnswers: false,
     questions: [
       {
         id: "q1",
@@ -47,8 +49,19 @@ function quizPage(attrs: Record<string, unknown> = quizAttrs()) {
   };
 }
 
+/** A clock that stands still unless a test moves it, so attempts get distinct times. */
+function movableClock(start: string): Clock & { advance(ms: number): void } {
+  let at = new Date(start).getTime();
+  return {
+    now: () => new Date(at),
+    advance(ms: number) {
+      at += ms;
+    },
+  };
+}
+
 async function setup(options: { enroll?: boolean } = {}) {
-  const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+  const clock = movableClock("2026-03-01T00:00:00.000Z");
   const runtime = await createPgliteRuntime({ clock });
   const world = await seedWorld(runtime, clock);
   const adminHeaders = {
@@ -121,6 +134,12 @@ async function setup(options: { enroll?: boolean } = {}) {
       headers: learnerHeaders,
       body,
     });
+  const readAttempt = () =>
+    dispatch(runtime, {
+      method: "GET",
+      path: `/v1/learner/products/${productId}/lessons/${lessonId}/evaluation`,
+      headers: learnerHeaders,
+    });
   const complete = () =>
     dispatch(runtime, {
       method: "POST",
@@ -161,6 +180,7 @@ async function setup(options: { enroll?: boolean } = {}) {
     productId,
     lessonId,
     evaluate,
+    readAttempt,
     complete,
     replaceQuiz,
   };
@@ -346,6 +366,186 @@ describe.serial("quiz evaluation", () => {
   });
 });
 
+describe.serial("reading the latest quiz attempt", () => {
+  it("returns null before any attempt, then the latest attempt with its answers", async () => {
+    const { runtime, world, clock, lessonId, evaluate, readAttempt } = await setup();
+    const none = await readAttempt();
+    expect(none).toMatchObject({ status: 200, body: null });
+    contract.getLearnerQuizAttempt.responses[200].parse(none.body);
+
+    await evaluate({ quizId: "qz_check", answers: { q1: ["q1b"], q2: ["q2a"] } });
+    clock.advance(60_000);
+    const latest = await evaluate({
+      quizId: "qz_check",
+      answers: { q1: ["q1a"], q2: ["q2a", "q2b"] },
+    });
+    expect(latest.body).toMatchObject({ pass: true, correctOptionIds: null });
+
+    const read = await readAttempt();
+    expect(read).toMatchObject({
+      status: 200,
+      body: {
+        quizId: "qz_check",
+        pass: true,
+        score: 100,
+        passingGrade: 70,
+        answers: { q1: ["q1a"], q2: ["q2a", "q2b"] },
+        // The quiz doesn't show correct answers, so none are sent.
+        correctOptionIds: null,
+        createdAt: "2026-03-01T00:01:00.000Z",
+      },
+    });
+    contract.getLearnerQuizAttempt.responses[200].parse(read.body);
+
+    // Every attempt keeps the learner's answers.
+    const lessonRow = await runtime.db
+      .select({ id: schema.lessons.id })
+      .from(schema.lessons)
+      .where(
+        and(
+          eq(schema.lessons.schoolId, world.schoolA.id),
+          eq(schema.lessons.publicId, lessonId),
+        ),
+      );
+    const rows = await runtime.db
+      .select({ answers: schema.lessonEvaluations.answers })
+      .from(schema.lessonEvaluations)
+      .where(eq(schema.lessonEvaluations.lessonId, lessonRow[0]!.id))
+      .orderBy(schema.lessonEvaluations.createdAt);
+    expect(rows.map((row) => row.answers)).toEqual([
+      { q1: ["q1b"], q2: ["q2a"] },
+      { q1: ["q1a"], q2: ["q2a", "q2b"] },
+    ]);
+    await runtime.close();
+  });
+
+  it("forgets attempts at a replaced quiz and drops options an edit removed", async () => {
+    const { runtime, evaluate, readAttempt, replaceQuiz } = await setup();
+    await evaluate({ quizId: "qz_check", answers: { q1: ["q1b"], q2: ["q2c"] } });
+
+    // Same quiz ID, but option q2c is gone: the stored pick isn't restored.
+    const edited = quizAttrs();
+    edited.questions[1]!.options = edited.questions[1]!.options.slice(0, 2);
+    await replaceQuiz(edited);
+    expect((await readAttempt()).body).toMatchObject({ answers: { q1: ["q1b"] } });
+
+    await replaceQuiz({ ...quizAttrs(), id: "qz_new" });
+    expect(await readAttempt()).toMatchObject({ status: 200, body: null });
+    await runtime.close();
+  });
+
+  it("returns null answers for an attempt saved before answers were kept", async () => {
+    const { runtime, evaluate, readAttempt } = await setup();
+    await evaluate({ quizId: "qz_check", answers: { q1: ["q1a"] } });
+    await runtime.db.update(schema.lessonEvaluations).set({ answers: null });
+    expect((await readAttempt()).body).toMatchObject({ answers: null, pass: false });
+    await runtime.close();
+  });
+
+  it("checks access like grading: enrollment, published quiz lesson, drip", async () => {
+    const notEnrolled = await setup({ enroll: false });
+    expect((await notEnrolled.readAttempt()).status).toBe(403);
+    await notEnrolled.runtime.close();
+
+    const {
+      runtime,
+      world,
+      adminHeaders,
+      learnerHeaders,
+      productId,
+      lessonId,
+      readAttempt,
+    } = await setup();
+    const plain = await dispatch(runtime, {
+      method: "POST",
+      path: `/v1/products/${productId}/lessons`,
+      headers: adminHeaders,
+      body: {
+        title: "No quiz",
+        content: { type: "doc", content: [{ type: "paragraph" }] },
+        status: "published",
+      },
+    });
+    const noQuiz = await dispatch(runtime, {
+      method: "GET",
+      path: `/v1/learner/products/${productId}/lessons/${(plain.body as { id: string }).id}/evaluation`,
+      headers: learnerHeaders,
+    });
+    expect(noQuiz.status).toBe(404);
+
+    await runtime.db
+      .update(schema.lessons)
+      .set({ dripDelaySeconds: 86_400 })
+      .where(
+        and(
+          eq(schema.lessons.schoolId, world.schoolA.id),
+          eq(schema.lessons.publicId, lessonId),
+        ),
+      );
+    expect(await readAttempt()).toMatchObject({
+      status: 403,
+      body: { details: { reason: "lesson_locked" } },
+    });
+    await runtime.close();
+  });
+
+  it("is not rate limited", async () => {
+    const { runtime, readAttempt } = await setup();
+    for (let read = 0; read <= QUIZ_EVALUATION_RATE_LIMIT.limit; read += 1) {
+      expect((await readAttempt()).status).toBe(200);
+    }
+    await runtime.close();
+  });
+});
+
+describe.serial("showing correct answers after submitting", () => {
+  it("sends the correct options only when the author turned it on", async () => {
+    const {
+      runtime,
+      world,
+      productId,
+      lessonId,
+      learnerHeaders,
+      evaluate,
+      readAttempt,
+      replaceQuiz,
+    } = await setup();
+    await replaceQuiz({ ...quizAttrs(), showCorrectAnswers: true });
+    const correctOptionIds = { q1: ["q1a"], q2: ["q2a", "q2b"] };
+
+    const graded = await evaluate({ quizId: "qz_check", answers: { q1: ["q1b"] } });
+    expect(graded).toMatchObject({
+      status: 200,
+      body: { pass: false, correctOptionIds },
+    });
+    contract.evaluateLearnerQuiz.responses[200].parse(graded.body);
+    expect((await readAttempt()).body).toMatchObject({
+      answers: { q1: ["q1b"] },
+      correctOptionIds,
+    });
+
+    // The lesson content itself still never carries them (L1).
+    const product = await dispatch(runtime, {
+      method: "GET",
+      path: `/v1/public/${world.schoolA.publicId}/products/${productId}`,
+      headers: learnerHeaders,
+    });
+    const lesson = (
+      product.body as { lessons: Array<{ id: string; content: unknown }> }
+    ).lessons.find((item) => item.id === lessonId)!;
+    expect(JSON.stringify(lesson.content)).not.toContain('"correct"');
+    expect(JSON.stringify(lesson.content)).toContain('"showCorrectAnswers":true');
+
+    // Turning it off hides them again, for old attempts too.
+    await replaceQuiz({ ...quizAttrs(), showCorrectAnswers: false });
+    expect((await readAttempt()).body).toMatchObject({ correctOptionIds: null });
+    expect((await evaluate({ quizId: "qz_check", answers: {} })).body).toMatchObject({
+      correctOptionIds: null,
+    });
+    await runtime.close();
+  });
+});
+
 describe.serial("quiz answers never reach learners (L1)", () => {
   it("strips answers from learner, public and preview reads; authors keep them", async () => {
     const { runtime, world, adminHeaders, learnerHeaders, productId, lessonId } =
@@ -385,6 +585,7 @@ describe.serial("quiz answers never reach learners (L1)", () => {
     const learnerQuiz = {
       id: "qz_check",
       passingGrade: 70,
+      showCorrectAnswers: false,
       questions: [
         {
           id: "q1",

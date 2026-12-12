@@ -191,7 +191,12 @@ export function stripLessonAnswers(document: unknown): LearnerLessonDocument {
       typeof attrs.passingGrade === "number" && Number.isFinite(attrs.passingGrade)
         ? attrs.passingGrade
         : null;
-    return { type: "quiz", attrs: { id: id(attrs.id), passingGrade, questions } };
+    // Only the setting, never the answers: those come with a result (L1).
+    const showCorrectAnswers = attrs.showCorrectAnswers === true;
+    return {
+      type: "quiz",
+      attrs: { id: id(attrs.id), passingGrade, showCorrectAnswers, questions },
+    };
   });
   return isRecord(stripped) && stripped.type === "doc"
     ? (stripped as LearnerLessonDocument)

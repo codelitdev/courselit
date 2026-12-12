@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  answersForQuiz,
   containsQuizAnswers,
   createQuizId,
   evaluateQuizBodySchema,
@@ -8,7 +9,10 @@ import {
   QUIZ_ID_PATTERN,
   QUIZ_LIMITS,
   type Quiz,
+  quizAttemptSchema,
+  quizEvaluationSchema,
   readStoredQuiz,
+  revealedCorrectOptionIds,
   scoreQuiz,
 } from "./quiz.js";
 
@@ -16,6 +20,7 @@ function quiz(overrides: Partial<Quiz> = {}): Quiz {
   return {
     id: "qz_1",
     passingGrade: 70,
+    showCorrectAnswers: false,
     questions: [
       {
         id: "q1",
@@ -60,6 +65,21 @@ describe("normalizeQuiz", () => {
     expect(result).toEqual({ ok: true, value: quiz() });
   });
 
+  it("defaults showCorrectAnswers to off and keeps it when on", () => {
+    const { showCorrectAnswers: _omitted, ...legacy } = quiz();
+    expect(normalizeQuiz(legacy)).toMatchObject({
+      ok: true,
+      value: { showCorrectAnswers: false },
+    });
+    // Only a real `true` turns it on.
+    expect(normalizeQuiz({ ...legacy, showCorrectAnswers: "yes" })).toMatchObject({
+      value: { showCorrectAnswers: false },
+    });
+    const on = quiz({ showCorrectAnswers: true });
+    expect(normalizeQuiz(on)).toEqual({ ok: true, value: on });
+    expect(readStoredQuiz(on)?.showCorrectAnswers).toBe(true);
+  });
+
   it("fills missing quiz, question and option IDs", () => {
     const result = normalizeQuiz(
       {
@@ -80,6 +100,7 @@ describe("normalizeQuiz", () => {
       value: {
         id: "quiz_1",
         passingGrade: null,
+        showCorrectAnswers: false,
         questions: [
           {
             id: "question_2",
@@ -225,6 +246,7 @@ describe("learnerQuizSchema", () => {
     const stripped = {
       id: "qz_1",
       passingGrade: 70,
+      showCorrectAnswers: true,
       questions: [
         {
           id: "q1",
@@ -251,8 +273,66 @@ describe("learnerQuizSchema", () => {
     expect(learnerQuizSchema.safeParse(stripped).success).toBe(true);
   });
 
+  it("reads a quiz stripped before showCorrectAnswers existed as off", () => {
+    const parsed = learnerQuizSchema.safeParse({
+      id: "qz_1",
+      passingGrade: null,
+      questions: [],
+    });
+    expect(parsed.success && parsed.data.showCorrectAnswers).toBe(false);
+  });
+
   it("refuses a quiz that carries answers", () => {
     expect(learnerQuizSchema.safeParse(quiz()).success).toBe(false);
+  });
+});
+
+describe("revealedCorrectOptionIds", () => {
+  it("reveals nothing unless the author turned it on", () => {
+    expect(revealedCorrectOptionIds(quiz())).toBeNull();
+    expect(revealedCorrectOptionIds(quiz({ showCorrectAnswers: true }))).toEqual({
+      q1: ["q1a"],
+      q2: ["q2a", "q2b"],
+    });
+  });
+});
+
+describe("answersForQuiz", () => {
+  it("keeps only questions and options the quiz still has", () => {
+    expect(
+      answersForQuiz(quiz(), {
+        q1: ["q1a", "gone"],
+        q2: ["q2b", "q2b"],
+        removed: ["x"],
+      }),
+    ).toEqual({ q1: ["q1a"], q2: ["q2b"] });
+    expect(answersForQuiz(quiz(), { q1: [], q2: "q2a" })).toEqual({});
+    expect(answersForQuiz(quiz(), null)).toEqual({});
+  });
+});
+
+describe("quiz result schemas", () => {
+  it("carry correct options only as an explicit field", () => {
+    const evaluation = {
+      quizId: "qz_1",
+      pass: true,
+      score: 100,
+      passingGrade: null,
+      correctOptionIds: null,
+    };
+    expect(quizEvaluationSchema.parse(evaluation)).toEqual(evaluation);
+    expect(
+      quizEvaluationSchema.safeParse({ ...evaluation, correctOptionIds: undefined })
+        .success,
+    ).toBe(false);
+    const attempt = {
+      ...evaluation,
+      correctOptionIds: { q1: ["q1a"] },
+      answers: { q1: ["q1b"] },
+      createdAt: "2026-03-01T00:00:00.000Z",
+    };
+    expect(quizAttemptSchema.parse(attempt)).toEqual(attempt);
+    expect(quizAttemptSchema.parse({ ...attempt, answers: null }).answers).toBeNull();
   });
 });
 
