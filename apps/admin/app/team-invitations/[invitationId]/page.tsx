@@ -1,12 +1,12 @@
 "use client";
 
-import { Check, X } from "lucide-react";
+import type { CourseLitPermission } from "@courselit/api-contract/team-permissions";
+import { Check, LogOut, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import type { CourseLitPermission } from "@courselit/api-contract/team-permissions";
-import { Button } from "@/components/ui/codelit/button";
 import { CourseLitLoading } from "@/components/loading";
 import { summarizeCourseLitPermissions } from "@/components/settings/permission-picker";
+import { Button } from "@/components/ui/codelit/button";
 import {
   clearInvitationHash,
   clearInvitationToken,
@@ -14,7 +14,11 @@ import {
   persistInvitationToken,
   readInvitationTokenFromHash,
 } from "@/lib/invitation-token";
-import { invitationLoadError } from "@/lib/team-invitations";
+import {
+  invitationLoadError,
+  invitationLoginPath,
+  isWrongAccountInvitation,
+} from "@/lib/team-invitations";
 
 type InvitationPreview = {
   invitationId: string;
@@ -58,6 +62,11 @@ export default function TeamInvitationPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<"accept" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Signed in, but not as the invitee: offer to sign out and switch (#1165).
+  const [wrongAccount, setWrongAccount] = useState<{ email: string | null } | null>(
+    null,
+  );
+  const [switching, setSwitching] = useState(false);
 
   useEffect(() => {
     if (!invitationId) {
@@ -93,16 +102,26 @@ export default function TeamInvitationPage() {
         if (!active) return;
         if (response.status === 401) {
           persistInvitationToken(invitationId, invitationToken);
-          const loginUrl = new URL("/login", window.location.origin);
-          loginUrl.searchParams.set(
-            "next",
-            `/team-invitations/${encodeURIComponent(invitationId)}`,
-          );
-          window.location.replace(loginUrl.toString());
+          window.location.replace(invitationLoginPath(invitationId));
           return;
         }
         if (!response.ok) {
           const body = (await response.json().catch(() => null)) as ApiError | null;
+          if (isWrongAccountInvitation(response.status)) {
+            const session = await fetch("/api/auth/get-session", {
+              cache: "no-store",
+              credentials: "include",
+            })
+              .then((sessionResponse) =>
+                sessionResponse.ok ? sessionResponse.json() : null,
+              )
+              .catch(() => null);
+            if (!active) return;
+            setWrongAccount({
+              email:
+                (session as { user?: { email?: string } } | null)?.user?.email ?? null,
+            });
+          }
           setError(invitationLoadError(response.status, body?.message));
           setLoading(false);
           return;
@@ -120,6 +139,17 @@ export default function TeamInvitationPage() {
       active = false;
     };
   }, [invitationId]);
+
+  async function switchAccount() {
+    if (!invitationId || switching) return;
+    setSwitching(true);
+    // The token stays in this tab so the invitation opens again after sign-in.
+    if (token) persistInvitationToken(invitationId, token);
+    await fetch("/api/auth/sign-out", { method: "POST", credentials: "include" }).catch(
+      () => null,
+    );
+    window.location.replace(invitationLoginPath(invitationId));
+  }
 
   async function respond(action: "accept" | "reject") {
     if (!invitationId || !token || busy) return;
@@ -174,9 +204,7 @@ export default function TeamInvitationPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Team invitation</h1>
         </div>
 
-        {loading ? (
-          <CourseLitLoading label="Loading invitation…" />
-        ) : null}
+        {loading ? <CourseLitLoading label="Loading invitation…" /> : null}
         {error ? (
           <p
             role="alert"
@@ -184,6 +212,23 @@ export default function TeamInvitationPage() {
           >
             {error}
           </p>
+        ) : null}
+        {wrongAccount ? (
+          <div className="space-y-4">
+            {wrongAccount.email ? (
+              <p className="text-sm text-muted-foreground">
+                You're signed in as {wrongAccount.email}.
+              </p>
+            ) : null}
+            <Button
+              type="button"
+              onClick={() => void switchAccount()}
+              disabled={switching}
+            >
+              <LogOut className="size-4" />
+              {switching ? "Signing out…" : "Sign out and switch account"}
+            </Button>
+          </div>
         ) : null}
         {preview ? (
           <div className="space-y-5">

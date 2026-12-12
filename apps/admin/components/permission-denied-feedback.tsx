@@ -5,14 +5,22 @@ import { toast } from "sonner";
 
 export const PERMISSION_DENIED_MESSAGE =
   "You do not have permission to perform that action.";
-const SELF_EXPLAINING_REASONS = new Set(["recent_authentication_required", "plan_required"]);
+const SELF_EXPLAINING_REASONS = new Set([
+  "recent_authentication_required",
+  "plan_required",
+]);
 const PERMISSION_DENIED_TOAST_ID = "courselit-permission-denied";
 
 export function showPermissionDeniedToast() {
   toast.error(PERMISSION_DENIED_MESSAGE, { id: PERMISSION_DENIED_TOAST_ID });
 }
 
-function isCourseLitAdminApiRequest(input: RequestInfo | URL): boolean {
+// Screens that explain their own 403s: the team invitation page tells someone
+// signed in as another account to switch (#1165).
+const SELF_EXPLAINING_PATH_PREFIXES = ["/api/v1/team-invitations/"];
+
+/** Whether a 403 from this request gets the generic permission toast. */
+export function isCourseLitAdminApiRequest(input: RequestInfo | URL): boolean {
   try {
     const rawUrl =
       typeof input === "string"
@@ -22,6 +30,8 @@ function isCourseLitAdminApiRequest(input: RequestInfo | URL): boolean {
           : input.url;
     const url = new URL(rawUrl, window.location.origin);
     if (url.origin !== window.location.origin) return false;
+    if (SELF_EXPLAINING_PATH_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)))
+      return false;
     return (
       url.pathname.startsWith("/api/v1/") || url.pathname.startsWith("/api/school/")
     );
