@@ -1,20 +1,19 @@
 "use client";
 
-import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { type FormEvent, useState } from "react";
 import { useTranslations } from "use-intl";
-import { LearnerNameStep } from "@/components/learner-name-step";
-import { CourseLitLoadingIcon } from "@/components/course-lit-loader";
 import { ExternalLoginButton } from "@/components/auth/external-login-button";
 import { useAuthText } from "@/components/auth/use-auth-text";
 import { useRetryCountdown } from "@/components/auth/use-retry-countdown";
-import { RateLimitedError, rateLimitedMessage } from "@/lib/rate-limit";
+import { CourseLitLoadingIcon } from "@/components/course-lit-loader";
+import { LearnerNameStep } from "@/components/learner-name-step";
 import {
   LearnerButton,
   LearnerInput,
   LearnerLabel,
   LearnerText2,
 } from "@/components/themed-page-builder";
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import {
   requestEmailCode,
   signInWithGoogle as startGoogleSignIn,
@@ -22,7 +21,13 @@ import {
   verifyEmailCode,
 } from "@/lib/learner-sign-in";
 import { isSsoRequired, resolveLoginOptions } from "@/lib/login-methods";
+import {
+  codeAlreadySentTo,
+  RateLimitedError,
+  rateLimitedMessage,
+} from "@/lib/rate-limit";
 import { learnerHeaders } from "@/lib/school";
+
 type Learner = {
   id: string;
   email: string;
@@ -48,6 +53,8 @@ export function CheckoutLoginForm({
   const [otpStep, setOtpStep] = useState<"email" | "otp" | "name">("email");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
+  /** The address the last sign-in code went to. */
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   // After a 429 the code button waits out the limit with a live countdown.
@@ -78,11 +85,16 @@ export function CheckoutLoginForm({
     setLoading(true);
     try {
       await requestEmailCode(email, authText);
+      setCodeSentTo(email);
       setOtpStep("otp");
     } catch (caught) {
-      if (caught instanceof RateLimitedError && caught.retryAfterSeconds) {
-        cooldown.start(caught.retryAfterSeconds);
-        return;
+      if (caught instanceof RateLimitedError) {
+        // The code already sent to this address still works: go back to it.
+        if (codeAlreadySentTo(email, codeSentTo)) setOtpStep("otp");
+        if (caught.retryAfterSeconds) {
+          cooldown.start(caught.retryAfterSeconds);
+          return;
+        }
       }
       if (isSsoRequired(caught)) setSsoRequired(true);
       setError(errorText(caught, t("sendCodeFailed")));
