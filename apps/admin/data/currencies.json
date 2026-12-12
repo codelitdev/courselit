@@ -1,6 +1,6 @@
 [
   {
-    "name": "United Arab Emirates Dirham",
+    "name": "UAE dirham",
     "isoCode": "AED",
     "razorpay": true,
     "stripe": true
@@ -36,13 +36,13 @@
     "stripe": true
   },
   {
-    "name": "Azerbaijan Manat",
+    "name": "Azerbaijani manat",
     "isoCode": "AZN",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "Convertible Mark",
+    "name": "Bosnia and Herzegovina convertible mark",
     "isoCode": "BAM",
     "razorpay": true,
     "stripe": true
@@ -60,19 +60,19 @@
     "stripe": true
   },
   {
-    "name": "Bulgarian Lev",
+    "name": "Bulgarian lev",
     "isoCode": "BGN",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "Bahraini Dinar",
+    "name": "Bahraini dinar",
     "isoCode": "BHD",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "Burundi Franc",
+    "name": "Burundian franc",
     "isoCode": "BIF",
     "razorpay": true,
     "stripe": true
@@ -96,7 +96,7 @@
     "stripe": true
   },
   {
-    "name": "Brazilian Real",
+    "name": "Brazilian real",
     "isoCode": "BRL",
     "razorpay": true,
     "stripe": true
@@ -108,7 +108,7 @@
     "stripe": true
   },
   {
-    "name": "Bhutanese Ngultrum",
+    "name": "Bhutanese ngultrum",
     "isoCode": "BTN",
     "razorpay": true,
     "stripe": false
@@ -120,7 +120,7 @@
     "stripe": true
   },
   {
-    "name": "Belarusian Ruble",
+    "name": "Belarusian ruble",
     "isoCode": "BYN",
     "razorpay": false,
     "stripe": true
@@ -138,7 +138,7 @@
     "stripe": true
   },
   {
-    "name": "Congolese Franc",
+    "name": "Congolese franc",
     "isoCode": "CDF",
     "razorpay": false,
     "stripe": true
@@ -150,7 +150,7 @@
     "stripe": true
   },
   {
-    "name": "Chilean Peso",
+    "name": "Chilean peso",
     "isoCode": "CLP",
     "razorpay": true,
     "stripe": true
@@ -168,7 +168,7 @@
     "stripe": true
   },
   {
-    "name": "Costa Rican colon",
+    "name": "Costa Rican colón",
     "isoCode": "CRC",
     "razorpay": true,
     "stripe": true
@@ -180,7 +180,7 @@
     "stripe": false
   },
   {
-    "name": "Cabo Verde Escudo",
+    "name": "Cape Verdean escudo",
     "isoCode": "CVE",
     "razorpay": true,
     "stripe": true
@@ -192,7 +192,7 @@
     "stripe": true
   },
   {
-    "name": "Djibouti Franc",
+    "name": "Djiboutian franc",
     "isoCode": "DJF",
     "razorpay": true,
     "stripe": true
@@ -240,7 +240,7 @@
     "stripe": true
   },
   {
-    "name": "Falkland Islands Pound",
+    "name": "Falkland Islands pound",
     "isoCode": "FKP",
     "razorpay": false,
     "stripe": true
@@ -252,13 +252,13 @@
     "stripe": true
   },
   {
-    "name": "Lari",
+    "name": "Georgian lari",
     "isoCode": "GEL",
     "razorpay": false,
     "stripe": true
   },
   {
-    "name": "Ghanian Cedi",
+    "name": "Ghanaian cedi",
     "isoCode": "GHS",
     "razorpay": true,
     "stripe": false
@@ -276,7 +276,7 @@
     "stripe": true
   },
   {
-    "name": "Guinean Franc",
+    "name": "Guinean franc",
     "isoCode": "GNF",
     "razorpay": true,
     "stripe": true
@@ -342,13 +342,13 @@
     "stripe": true
   },
   {
-    "name": "Iraqi Dinar",
+    "name": "Iraqi dinar",
     "isoCode": "IQD",
     "razorpay": true,
     "stripe": false
   },
   {
-    "name": "Iceland Krona",
+    "name": "Icelandic króna",
     "isoCode": "ISK",
     "razorpay": true,
     "stripe": true
@@ -360,13 +360,13 @@
     "stripe": true
   },
   {
-    "name": "Jordanian Dinar",
+    "name": "Jordanian dinar",
     "isoCode": "JOD",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "Japanese Yen",
+    "name": "Japanese yen",
     "isoCode": "JPY",
     "razorpay": true,
     "stripe": true
@@ -390,19 +390,19 @@
     "stripe": true
   },
   {
-    "name": "Comorian Franc ",
+    "name": "Comorian franc",
     "isoCode": "KMF",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "Korean Won",
+    "name": "South Korean won",
     "isoCode": "KRW",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "Kuwaiti Dinar",
+    "name": "Kuwaiti dinar",
     "isoCode": "KWD",
     "razorpay": true,
     "stripe": true
@@ -456,7 +456,7 @@
     "stripe": true
   },
   {
-    "name": "Malagasy Ariary",
+    "name": "Malagasy ariary",
     "isoCode": "MGA",
     "razorpay": true,
     "stripe": true
@@ -516,7 +516,7 @@
     "stripe": true
   },
   {
-    "name": "Mozambique Metical",
+    "name": "Mozambican metical",
     "isoCode": "MZN",
     "razorpay": true,
     "stripe": true
@@ -558,13 +558,13 @@
     "stripe": true
   },
   {
-    "name": "Rial Omani",
+    "name": "Omani rial",
     "isoCode": "OMR",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "Balboa",
+    "name": "Panamanian balboa",
     "isoCode": "PAB",
     "razorpay": false,
     "stripe": true
@@ -594,13 +594,13 @@
     "stripe": true
   },
   {
-    "name": "Polish Zloty",
+    "name": "Polish złoty",
     "isoCode": "PLN",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "Paraguayan Guarani",
+    "name": "Paraguayan guaraní",
     "isoCode": "PYG",
     "razorpay": true,
     "stripe": true
@@ -612,13 +612,13 @@
     "stripe": true
   },
   {
-    "name": "Romanian Leu",
+    "name": "Romanian leu",
     "isoCode": "RON",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "Serbian Dinar",
+    "name": "Serbian dinar",
     "isoCode": "RSD",
     "razorpay": true,
     "stripe": true
@@ -630,7 +630,7 @@
     "stripe": true
   },
   {
-    "name": "Rwanda Franc",
+    "name": "Rwandan franc",
     "isoCode": "RWF",
     "razorpay": true,
     "stripe": true
@@ -642,7 +642,7 @@
     "stripe": true
   },
   {
-    "name": "Solomon Islands Dollar",
+    "name": "Solomon Islands dollar",
     "isoCode": "SBD",
     "razorpay": false,
     "stripe": true
@@ -666,7 +666,7 @@
     "stripe": true
   },
   {
-    "name": "Saint Helena Pound",
+    "name": "Saint Helena pound",
     "isoCode": "SHP",
     "razorpay": false,
     "stripe": true
@@ -684,13 +684,13 @@
     "stripe": true
   },
   {
-    "name": "Surinam Dollar",
+    "name": "Surinamese dollar",
     "isoCode": "SRD",
     "razorpay": false,
     "stripe": true
   },
   {
-    "name": "Dobra",
+    "name": "São Tomé and Príncipe dobra",
     "isoCode": "STD",
     "razorpay": false,
     "stripe": true
@@ -720,25 +720,25 @@
     "stripe": false
   },
   {
-    "name": "Somoni",
+    "name": "Tajikistani somoni",
     "isoCode": "TJS",
     "razorpay": false,
     "stripe": true
   },
   {
-    "name": "Pa'anga",
+    "name": "Tongan paʻanga",
     "isoCode": "TOP",
     "razorpay": false,
     "stripe": true
   },
   {
-    "name": "Tunisian Dinar",
+    "name": "Tunisian dinar",
     "isoCode": "TND",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "Turkish Lira",
+    "name": "Turkish lira",
     "isoCode": "TRY",
     "razorpay": true,
     "stripe": true
@@ -750,7 +750,7 @@
     "stripe": true
   },
   {
-    "name": "New Taiwan Dollar",
+    "name": "New Taiwan dollar",
     "isoCode": "TWD",
     "razorpay": true,
     "stripe": true
@@ -762,19 +762,19 @@
     "stripe": true
   },
   {
-    "name": "Ukrainian Hryvnia",
+    "name": "Ukrainian hryvnia",
     "isoCode": "UAH",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "Uganda Shilling",
+    "name": "Ugandan shilling",
     "isoCode": "UGX",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "Peso Uruguayo",
+    "name": "Uruguayan peso",
     "isoCode": "UYU",
     "razorpay": true,
     "stripe": true
@@ -786,25 +786,25 @@
     "stripe": true
   },
   {
-    "name": "Netherlands Antillean Guilder",
+    "name": "Netherlands Antillean guilder",
     "isoCode": "ANG",
     "razorpay": false,
     "stripe": true
   },
   {
-    "name": "Lebanese Pound",
+    "name": "Lebanese pound",
     "isoCode": "LBP",
     "razorpay": false,
     "stripe": true
   },
   {
-    "name": "Kwanza",
+    "name": "Angolan kwanza",
     "isoCode": "AOA",
     "razorpay": false,
     "stripe": true
   },
   {
-    "name": "Afghani",
+    "name": "Afghan afghani",
     "isoCode": "AFN",
     "razorpay": false,
     "stripe": true
@@ -816,43 +816,43 @@
     "stripe": true
   },
   {
-    "name": "Vietnamese Dong",
+    "name": "Vietnamese đồng",
     "isoCode": "VND",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "Vatu",
+    "name": "Vanuatu vatu",
     "isoCode": "VUV",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "Tala",
+    "name": "Samoan tālā",
     "isoCode": "WST",
     "razorpay": false,
     "stripe": true
   },
   {
-    "name": "CFA Franc BEAC",
+    "name": "Central African CFA franc",
     "isoCode": "XAF",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "East Caribbean Dollar",
+    "name": "East Caribbean dollar",
     "isoCode": "XCD",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "CFA Franc BCEAO",
+    "name": "West African CFA franc",
     "isoCode": "XOF",
     "razorpay": true,
     "stripe": true
   },
   {
-    "name": "CFP Franc",
+    "name": "CFP franc",
     "isoCode": "XPF",
     "razorpay": true,
     "stripe": true
@@ -870,7 +870,7 @@
     "stripe": true
   },
   {
-    "name": "Zambian Kwacha",
+    "name": "Zambian kwacha",
     "isoCode": "ZMW",
     "razorpay": true,
     "stripe": true

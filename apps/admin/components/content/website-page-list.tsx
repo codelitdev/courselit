@@ -231,11 +231,11 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
         {!loading && !error && visiblePages.length === 0 ? (
           <EmptyState
             icon={FileText}
-            title={onlyBlogs ? "No Blogs Found" : "No Pages Found"}
+            title={onlyBlogs ? "No blog posts yet" : "No pages yet"}
             description={
               onlyBlogs
-                ? "You have not added any blogs yet."
-                : "You have not added any pages yet."
+                ? "Posts you write show up here."
+                : "Pages you add show up here."
             }
             action={
               <Button onClick={openCreateDialog}>

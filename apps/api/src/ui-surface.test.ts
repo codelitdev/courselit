@@ -310,7 +310,7 @@ describe("admin and learner surfaces", () => {
     expect(featuredImage).toContain("@frontlit/media-uploader");
     expect(featuredImage).toContain("allowUnsplash");
     expect(featuredImage).not.toContain("allowUnsplash={false}");
-    expect(certificates).toContain("Issue certificates");
+    expect(certificates).toContain("Offer certificates");
     expect(certificates).toContain("<Switch");
     expect(certificates).toContain("Certificate preview");
     expect(certificates).toContain("signatureImageId");

@@ -206,7 +206,7 @@ export function launchChecklist(input: ChecklistInput): ChecklistStep[] {
       },
       {
         key: "certificate",
-        title: "Issue certificates",
+        title: "Offer certificates",
         detail: "Learners get one when they finish.",
         required: false,
         done: input.certificate,
