@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 /** Answers the wizard's requests and records them. */
-function mockApi(): Call[] {
+function mockApi(options: { sections?: Array<{ id: string }> } = {}): Call[] {
   const calls: Call[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
@@ -21,6 +21,9 @@ function mockApi(): Call[] {
     if (path === "/api/v1/community") json = { id: "com_1" };
     else if (method === "POST" && path.endsWith("/plans"))
       json = { id: `plan_${calls.length}`, isDefault: false, kind: body.kind, status: "active" };
+    else if (method === "GET" && path.endsWith("/sections"))
+      json = { items: options.sections ?? [] };
+    else if (method === "POST" && path.endsWith("/sections")) json = { id: "sec_new" };
     else if (method === "GET" && path.endsWith("/plans"))
       json = { items: [{ id: "plan_1", status: "active" }] };
     else if (path === "/api/v1/products" || path.startsWith("/api/v1/products/prd_1"))
@@ -276,5 +279,30 @@ describe("saveOffer: free download for emails (#1013)", () => {
     });
     expect(published).toBe(true);
     expect(calls.at(-1)).toMatchObject({ body: { status: "published", privacy: "public" } });
+  });
+});
+
+describe("saveOffer: download files section (#1170)", () => {
+  const lessonPosts = (calls: Call[]) =>
+    calls.filter(
+      (call) => call.method === "POST" && call.path === "/api/v1/products/prd_1/lessons",
+    );
+  const sectionPosts = (calls: Call[]) =>
+    calls.filter((call) => call.method === "POST" && call.path.endsWith("/sections"));
+
+  it("puts the files in the section the new download already has", async () => {
+    const calls = mockApi({ sections: [{ id: "sec_first" }] });
+    const refs = await saveOffer("sch_1", download(), () => undefined);
+    expect(sectionPosts(calls)).toHaveLength(0);
+    expect(lessonPosts(calls)[0]?.body).toMatchObject({ sectionId: "sec_first" });
+    expect(refs.sectionId).toBe("sec_first");
+  });
+
+  it("creates a section only when the product has none", async () => {
+    const calls = mockApi({ sections: [] });
+    const refs = await saveOffer("sch_1", download(), () => undefined);
+    expect(sectionPosts(calls)).toHaveLength(1);
+    expect(lessonPosts(calls)[0]?.body).toMatchObject({ sectionId: "sec_new" });
+    expect(refs.sectionId).toBe("sec_new");
   });
 });
