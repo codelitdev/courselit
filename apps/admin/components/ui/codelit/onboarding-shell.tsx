@@ -2,6 +2,7 @@
 
 import { Check, Loader2, Lock, X } from "lucide-react";
 import type * as React from "react";
+import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/codelit/button";
 import { cn } from "@/lib/utils";
@@ -220,6 +221,25 @@ function OnboardingPreview({
   className?: string;
   children: React.ReactNode;
 }) {
+  // The phone sheet closes on Escape, like other overlays, and gives focus back
+  // to whatever opened it.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const closable = Boolean(onClose);
+  useEffect(() => {
+    if (!open || !closable) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      onCloseRef.current?.();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      opener?.focus();
+    };
+  }, [open, closable]);
+
   return (
     <section
       aria-label={title}
