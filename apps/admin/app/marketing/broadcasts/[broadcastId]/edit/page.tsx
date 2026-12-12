@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@codelitdev/design-system";
+import type { ContactFilterSet } from "@courselit/api-contract";
 import {
   ContactFilterBuilder,
   type ContactFilterWithAggregator,
@@ -35,6 +36,7 @@ import {
 } from "@/components/ui/codelit/dialog";
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
+import { audienceNote, subscribedAudience } from "@/lib/broadcast-audience";
 import {
   getFutureBroadcastDeliveryDate,
   isBroadcastScheduled,
@@ -130,7 +132,11 @@ export default function BroadcastDetailsPage({
   const [broadcast, setBroadcast] = useState<Broadcast | null>(null);
   const [title, setTitle] = useState("");
   const [filter, setFilter] = useState<ContactFilterWithAggregator>(EVERYONE_FILTER);
+  /** Subscribed contacts in the audience: who it reaches (or all matching, when that can't be counted). */
   const [recipientCount, setRecipientCount] = useState<number | null>(null);
+  /** Every contact the audience matches, subscribed or not. */
+  const [matchingCount, setMatchingCount] = useState<number | null>(null);
+  const [eligibleCounted, setEligibleCounted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingRecipients, setLoadingRecipients] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -229,7 +235,7 @@ export default function BroadcastDetailsPage({
     const controller = new AbortController();
     const timeout = window.setTimeout(async () => {
       setLoadingRecipients(true);
-      try {
+      const count = async (set: ContactFilterSet) => {
         const response = await fetch("/api/v1/contacts/filter-preview", {
           method: "POST",
           credentials: "include",
@@ -238,20 +244,31 @@ export default function BroadcastDetailsPage({
             "content-type": "application/json",
             "x-school-id": school.id,
           },
-          body: JSON.stringify({
-            filter: toContactFilterSet(filter),
-            page: 1,
-            rowsPerPage: 1,
-          }),
+          body: JSON.stringify({ filter: set, page: 1, rowsPerPage: 1 }),
           signal: controller.signal,
         });
         if (!response.ok) throw new Error("Unable to count eligible recipients.");
         const data = (await response.json()) as { totalCount?: number };
+        return typeof data.totalCount === "number" ? data.totalCount : 0;
+      };
+      try {
+        // Only subscribed contacts get a broadcast, so that's the count (#1112).
+        const audience = toContactFilterSet(filter);
+        const subscribed = subscribedAudience(audience);
+        const [total, eligible] = await Promise.all([
+          count(audience),
+          subscribed ? count(subscribed) : Promise.resolve(null),
+        ]);
         if (!cancelled) {
-          setRecipientCount(typeof data.totalCount === "number" ? data.totalCount : 0);
+          setMatchingCount(total);
+          setEligibleCounted(eligible !== null);
+          setRecipientCount(eligible ?? total);
         }
       } catch {
-        if (!cancelled) setRecipientCount(null);
+        if (!cancelled) {
+          setRecipientCount(null);
+          setMatchingCount(null);
+        }
       } finally {
         if (!cancelled) setLoadingRecipients(false);
       }
@@ -674,11 +691,23 @@ export default function BroadcastDetailsPage({
                       Recipient count is unavailable. Refresh the page or try again.
                     </p>
                   ) : null}
+                  {!loadingRecipients && recipientCount !== 0
+                    ? (() => {
+                        const note = audienceNote(
+                          matchingCount,
+                          eligibleCounted ? recipientCount : null,
+                        );
+                        return note ? (
+                          <p className="text-xs text-muted-foreground">{note}</p>
+                        ) : null;
+                      })()
+                    : null}
                   {recipientCount === 0 ? (
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-amber-700">
                       <p>
-                        No contacts match this audience. Broadcasts require at least one
-                        subscribed contact to activate.
+                        {matchingCount
+                          ? `None of the ${matchingCount} matching ${matchingCount === 1 ? "contact is" : "contacts are"} subscribed. Broadcasts require at least one subscribed contact to activate.`
+                          : "No contacts match this audience. Broadcasts require at least one subscribed contact to activate."}
                       </p>
                       <Link
                         href="/contacts"
