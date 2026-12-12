@@ -568,7 +568,8 @@ export function SetupWizard({
   const inCreating = step === "school" && creating;
   const inCheckout = step === "plan" && planMode === "checkout";
   const inGoingLive = goingLive;
-  const stepIndex = stepperIndex(groups, step);
+  // Once going live finishes, the step bar is on Live, matching "… is live".
+  const stepIndex = stepperIndex(groups, inGoingLive && liveReady ? "live" : step);
 
   // -------------------------------------------------------------- uploads
   const setFile = useCallback(
@@ -1212,8 +1213,10 @@ export function SetupWizard({
         ? "Your site"
         : step === "plan" && pickerMode !== "onboarding"
           ? "Your site"
-          : step === "plan" || inGoingLive
-            ? "Ready to go live"
+          : inGoingLive && liveReady
+            ? "Your site"
+            : step === "plan" || inGoingLive
+              ? "Ready to go live"
             : "Live preview";
     if (step === "live")
       previewBadge = siteOnline ? (
@@ -1605,7 +1608,17 @@ export function SetupWizard({
         }
         rows={resumeRows(
           resumeStep,
-          { firstRun, hosted },
+          {
+            firstRun,
+            // The same steps as the step bar: no Plan row while on the trial.
+            hosted: showsPlanStep({
+              hosted,
+              firstRun,
+              schoolKnown: school !== null,
+              siteOnline,
+              step: resumeStep,
+            }),
+          },
           data,
           accountName,
           trialEndsAt,

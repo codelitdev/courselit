@@ -253,7 +253,7 @@ export function AiForm({
       : data.offer === "download"
         ? data.download.title
         : "";
-  const prompt = aiPromptFor(data.offer, schoolName, title);
+  const prompt = aiPromptFor(data.offer, schoolName, title, Boolean(data.refs.productId));
   return (
     <>
       <div>
