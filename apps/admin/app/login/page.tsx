@@ -1,13 +1,14 @@
 "use client";
 
 import { Button } from "@codelitdev/design-system";
-import { CAPTCHA_ERROR_MESSAGE, captchaHeaders } from "@courselit/page-blocks/captcha";
 import { safeRedirectPath } from "@courselit/api-contract/safe-redirect";
+import { CAPTCHA_ERROR_MESSAGE, captchaHeaders } from "@courselit/page-blocks/captcha";
 import { type FormEvent, useEffect, useState } from "react";
 import { CourseLitLogo } from "@/components/layout/courselit-logo";
 import { LearnerIntlPreview } from "@/components/learner-intl-preview";
 import { useRetryCountdown } from "@/hooks/use-retry-countdown";
 import { retryAfterSeconds, tooManyAttemptsMessage } from "@/lib/rate-limit";
+import { normalizeSignInCode } from "@/lib/sign-in-code";
 
 function destinationAfterSignIn() {
   const next = new URLSearchParams(window.location.search).get("next");
@@ -28,6 +29,8 @@ function SignInForm() {
   const [otp, setOtp] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Confirms that "Send a new code" sent one.
+  const [notice, setNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   // After a 429 the send buttons wait out the limit with a live countdown.
   const cooldown = useRetryCountdown();
@@ -41,7 +44,9 @@ function SignInForm() {
       void fetch("/api/auth/get-session", { cache: "no-store", credentials: "include" })
         .then(async (response) => {
           if (!active || !response.ok) return;
-          const body = (await response.json().catch(() => null)) as { user?: unknown } | null;
+          const body = (await response.json().catch(() => null)) as {
+            user?: unknown;
+          } | null;
           if (active && body?.user) window.location.replace(destinationAfterSignIn());
         })
         .catch(() => {});
@@ -61,6 +66,7 @@ function SignInForm() {
     event?.preventDefault();
     if (sending || waiting) return;
     setError(null);
+    setNotice(null);
     setSending(true);
     try {
       let captcha: Record<string, string>;
@@ -93,6 +99,7 @@ function SignInForm() {
         );
         return;
       }
+      if (sent) setNotice(`We sent a new code to ${email}.`);
       setSent(true);
     } finally {
       setSending(false);
@@ -102,6 +109,7 @@ function SignInForm() {
   async function verifyCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setNotice(null);
     const response = await fetch("/api/auth/sign-in/email-otp", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -127,7 +135,11 @@ function SignInForm() {
             <h1>Sign in</h1>
           </div>
         </div>
-        <p className="subtitle">Access your school dashboard.</p>
+        <p className="subtitle">
+          {sent
+            ? "Access your school dashboard."
+            : "Enter your email to sign in or create an account."}
+        </p>
         {!sent ? (
           <form onSubmit={sendCode} className="stack">
             <label>
@@ -160,7 +172,7 @@ function SignInForm() {
                 name="otp"
                 autoComplete="one-time-code"
                 value={otp}
-                onChange={(event) => setOtp(event.target.value)}
+                onChange={(event) => setOtp(normalizeSignInCode(event.target.value))}
                 required
               />
             </label>
@@ -173,12 +185,26 @@ function SignInForm() {
             >
               Send a new code
             </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setSent(false);
+                setOtp("");
+                setError(null);
+                setNotice(null);
+              }}
+            >
+              Use a different email
+            </Button>
           </form>
         )}
         {waiting ? (
           <p role="alert">{tooManyAttemptsMessage(cooldown.remaining)}</p>
         ) : error ? (
           <p role="alert">{error}</p>
+        ) : notice ? (
+          <p role="status">{notice}</p>
         ) : null}
       </section>
     </main>
