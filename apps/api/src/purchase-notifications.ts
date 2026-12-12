@@ -58,7 +58,7 @@ type Purchase = {
   orderId: string;
   paymentPublicId: string;
   /** The learner membership the purchase is for, if it still exists. */
-  membership: { id: string; createdAt: Date } | null;
+  membership: { id: string; createdAt: Date; welcomeEmailSentAt?: Date | null } | null;
   amountMinor: number;
   currency: string;
   occurredAt: Date;
@@ -307,6 +307,23 @@ async function claimCommunityPayment(
       { title: row.community.name, planName: row.plan.name, amountMinor: payment.amountMinor },
     ),
   };
+}
+
+/**
+ * A free community join whose welcome email went out with it: that email is
+ * the learner's confirmation, so a "You're in" receipt would only repeat it
+ * (#1117). A rejoin, which isn't welcomed again, still gets the receipt.
+ */
+export function welcomedByThisJoin(
+  purchase: Pick<Purchase, "resourceType" | "amountMinor" | "occurredAt" | "membership">,
+): boolean {
+  const welcomedAt = purchase.membership?.welcomeEmailSentAt;
+  return (
+    purchase.resourceType === "community" &&
+    purchase.amountMinor === 0 &&
+    !!welcomedAt &&
+    welcomedAt.getTime() >= purchase.occurredAt.getTime()
+  );
 }
 
 async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock) {
@@ -891,7 +908,7 @@ export async function notifyPaymentSucceeded(
           : await claimCommunityPayment(tx, input.providerPaymentId, clock);
       if (!purchase) return;
       if (purchase.amountMinor === 0 && !purchase.membershipActive) return;
-      await queuePurchaseReceipt(tx, purchase, clock);
+      if (!welcomedByThisJoin(purchase)) await queuePurchaseReceipt(tx, purchase, clock);
       if (purchase.trialConversion) await createConversionAlert(tx, purchase, clock);
       else if (!purchase.renewal) await createPurchaseAlerts(tx, purchase, clock);
     });
