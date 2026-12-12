@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { communityWelcomeEmail } from "./community-welcome.js";
 import * as schema from "./db/schema/index.js";
-import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
+import { welcomedByThisJoin } from "./purchase-notifications.js";
+import { createPgliteRuntime, type Runtime } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
+import { movableClock } from "./test-trial-fixtures.js";
 
 /** Runtimes the tests open, closed after each test. */
 const openRuntimes: Runtime[] = [];
@@ -33,7 +35,7 @@ type Welcome = {
 };
 
 async function setUp() {
-  const clock = freezeRuntimeClock(new Date("2026-03-10T00:00:00.000Z"));
+  const clock = movableClock(new Date("2026-03-10T00:00:00.000Z"));
   const runtime = await createPgliteRuntime({ clock });
   openRuntimes.push(runtime);
   const world = await seedWorld(runtime, clock);
@@ -107,7 +109,10 @@ async function setUp() {
       headers,
       body: {},
     });
-  const emailsTo = async (to: string, kind: "community-welcome" | "community-invite") =>
+  const emailsTo = async (
+    to: string,
+    kind: "community-welcome" | "community-invite" | "receipt",
+  ) =>
     (
       await runtime.db
         .select()
@@ -128,6 +133,7 @@ async function setUp() {
         (payload) => payload.to === to && payload.idempotencyKey.startsWith(`${kind}:`),
       );
   const welcomeEmails = (to: string) => emailsTo(to, "community-welcome");
+  const receipts = (to: string) => emailsTo(to, "receipt");
   const inviteEmails = (to: string) => emailsTo(to, "community-invite");
   const invite = (email: string) =>
     dispatch(runtime, {
@@ -186,6 +192,7 @@ async function setUp() {
     join,
     leave,
     welcomeEmails,
+    receipts,
     inviteEmails,
     invite,
     welcomedAt,
@@ -194,6 +201,34 @@ async function setUp() {
     updateLearnerWelcome,
   };
 }
+
+describe("welcomedByThisJoin", () => {
+  const at = new Date("2026-03-10T00:00:00.000Z");
+  const later = new Date("2026-03-10T00:00:01.000Z");
+  const join = (over: Partial<Parameters<typeof welcomedByThisJoin>[0]> = {}) =>
+    welcomedByThisJoin({
+      resourceType: "community",
+      amountMinor: 0,
+      occurredAt: at,
+      membership: { id: "m", createdAt: at, welcomeEmailSentAt: later },
+      ...over,
+    });
+  it("is true only for a free community join welcomed as it happened", () => {
+    expect(join()).toBe(true);
+    expect(join({ amountMinor: 500 })).toBe(false);
+    expect(join({ resourceType: "product" })).toBe(false);
+    expect(
+      join({ membership: { id: "m", createdAt: at, welcomeEmailSentAt: null } }),
+    ).toBe(false);
+    expect(
+      join({
+        occurredAt: later,
+        membership: { id: "m", createdAt: at, welcomeEmailSentAt: at },
+      }),
+    ).toBe(false);
+    expect(join({ membership: null })).toBe(false);
+  });
+});
 
 describe("communityWelcomeEmail", () => {
   it("turns the owner's message into paragraphs in the school's language", () => {
@@ -271,6 +306,8 @@ describe.serial("community welcome flow", () => {
     const early = await t.signUp("early@example.com");
     expect((await t.join(early.headers, "early-join")).status).toBe(201);
     expect(await t.welcomeEmails("early@example.com")).toHaveLength(0);
+    // ...so the free join's receipt is their confirmation.
+    expect(await t.receipts("early@example.com")).toHaveLength(1);
 
     expect(
       (await t.setWelcome({ message: "Welcome aboard!\n\nSay hi in General." })).status,
@@ -282,11 +319,15 @@ describe.serial("community welcome flow", () => {
     expect(sent[0]!.subject).toContain("Welcome to");
     expect(sent[0]!.text).toContain("Welcome aboard!");
     expect(sent[0]!.text).toContain("Say hi in General.");
+    // The welcome is the free join's one email: no "You're in" receipt too (#1117).
+    expect(await t.receipts("new@example.com")).toHaveLength(0);
 
-    // Leaving and coming back is not a new welcome.
+    // Leaving and coming back is not a new welcome, so the rejoin gets the receipt.
     expect((await t.leave(member.headers)).status).toBe(200);
+    t.clock.advance(60_000);
     expect((await t.join(member.headers, "new-rejoin")).status).toBe(201);
     expect(await t.welcomeEmails("new@example.com")).toHaveLength(1);
+    expect(await t.receipts("new@example.com")).toHaveLength(1);
   });
 
   it("folds the welcome message into an invited member's invite email (#1052)", async () => {
