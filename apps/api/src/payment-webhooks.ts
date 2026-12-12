@@ -55,6 +55,24 @@ function failure(provider: string, status: number, detail?: string): WebhookRegi
   );
 }
 
+/**
+ * Why Stripe rejected a secret key, when the key's shape explains it: a key
+ * copied without its `sk_`/`rk_` prefix, or a publishable key in the secret field.
+ */
+export function stripeSecretKeyProblem(secretKey: string): string | null {
+  const key = secretKey.trim();
+  if (/^(sk|rk)_(test|live)_/.test(key)) return null;
+  if (key.startsWith("pk_")) {
+    return "Stripe rejected the API key. That's the publishable key: the secret key starts with sk_.";
+  }
+  return "Stripe rejected the API key. Secret keys start with sk_ or rk_; check you copied the whole key.";
+}
+
+function stripeFailure(secretKey: string, status: number, detail?: string): WebhookRegistrationError {
+  const problem = status === 401 ? stripeSecretKeyProblem(secretKey) : null;
+  return problem ? new WebhookRegistrationError(problem) : failure("Stripe", status, detail);
+}
+
 async function errorDetail(response: Response): Promise<string | undefined> {
   const body = (await response.json().catch(() => null)) as
     | {
@@ -81,7 +99,7 @@ async function registerStripeWebhook(
   // duplicates: Stripe never shows a secret again, so an old endpoint is of
   // no use. Endpoints of other schools or apps on the account stay.
   const list = await fetch("https://api.stripe.com/v1/webhook_endpoints?limit=100", { headers });
-  if (!list.ok) throw failure("Stripe", list.status, await errorDetail(list));
+  if (!list.ok) throw stripeFailure(secretKey, list.status, await errorDetail(list));
   const existing = ((await list.json()) as { data?: Array<{ id: string; metadata?: Record<string, string> }> }).data ?? [];
   const stale = existing.filter(
     (endpoint) =>
@@ -103,7 +121,7 @@ async function registerStripeWebhook(
     headers,
     body,
   });
-  if (!created.ok) throw failure("Stripe", created.status, await errorDetail(created));
+  if (!created.ok) throw stripeFailure(secretKey, created.status, await errorDetail(created));
   const endpoint = (await created.json()) as { id?: string; secret?: string };
   if (!endpoint.id || !endpoint.secret) throw failure("Stripe", created.status);
 

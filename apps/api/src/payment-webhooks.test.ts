@@ -7,6 +7,7 @@ import { parseStoredPaymentSettings } from "./payments.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { updateSchoolPaymentSettings } from "./schools.js";
 import { seedWorld } from "./seed.js";
+import { stripeSecretKeyProblem } from "./payment-webhooks.js";
 
 type Call = { method: string; url: string; body: string };
 
@@ -190,6 +191,15 @@ describe.serial("automatic payment webhooks", () => {
     });
   });
 
+  it("says why Stripe rejected a secret key missing its prefix (#1116)", async () => {
+    respond = () => json({ error: { message: "Invalid API Key provided" } }, 401);
+    const failed = await save({ provider: "stripe", stripe: { secretKey: "51PgW2QCabc" } });
+    expect(failed.ok && failed.value.stripe.webhook).toMatchObject({
+      connected: false,
+      error: "Stripe rejected the API key. Secret keys start with sk_ or rk_; check you copied the whole key.",
+    });
+  });
+
   it("registers a Razorpay webhook and updates it in place", async () => {
     respond = (call) => {
       if (call.method === "GET") {
@@ -227,5 +237,21 @@ describe.serial("automatic payment webhooks", () => {
     const updated = calls.find((call) => call.method !== "GET")!;
     expect(updated).toMatchObject({ method: "PUT", url: "https://api.razorpay.com/v1/webhooks/wh_1" });
     expect((await stored()).razorpay?.webhookSecret).toBe(JSON.parse(updated.body).secret);
+  });
+});
+
+describe("stripeSecretKeyProblem", () => {
+  it("accepts secret and restricted keys in either mode", () => {
+    for (const key of ["sk_test_1", "sk_live_1", "rk_test_1", " rk_live_1 "]) {
+      expect(stripeSecretKeyProblem(key)).toBeNull();
+    }
+  });
+
+  it("points at a publishable key in the secret field", () => {
+    expect(stripeSecretKeyProblem("pk_test_1")).toContain("publishable key");
+  });
+
+  it("points at a key copied without its prefix", () => {
+    expect(stripeSecretKeyProblem("51PgW2QC")).toContain("start with sk_ or rk_");
   });
 });
