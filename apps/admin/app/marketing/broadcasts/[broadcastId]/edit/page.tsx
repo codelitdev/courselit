@@ -36,8 +36,10 @@ import {
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
 import {
+  BROADCAST_SENDING_REFRESH_MS,
   getFutureBroadcastDeliveryDate,
   isBroadcastScheduled,
+  isBroadcastSending,
 } from "@/lib/broadcast-status";
 import {
   fromStoredAudienceFilter,
@@ -145,6 +147,9 @@ export default function BroadcastDetailsPage({
   const canWrite = hasSchoolPermission(school, "contacts:write");
   const scheduledAt = getFutureBroadcastDeliveryDate(broadcast);
   const scheduled = isBroadcastScheduled(broadcast);
+  const sending = isBroadcastSending(broadcast);
+  /** Bumped by the refresh while sending, so the numbers reload too. */
+  const [statsVersion, setStatsVersion] = useState(0);
   const email = broadcast?.emails?.[0];
   // Both stay the same object across renders, so typing elsewhere on the
   // page doesn't re-render the email preview.
@@ -222,6 +227,35 @@ export default function BroadcastDetailsPage({
       cancelled = true;
     };
   }, [broadcastId]);
+
+  // The mail service sends a started broadcast in the background, so its
+  // status and numbers change after the page loads. Refresh them until it is
+  // sent instead of showing "Sending" with nothing sent (#1080).
+  const schoolId = school?.id;
+  useEffect(() => {
+    if (!sending || !schoolId) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const response = await fetch(
+          `/api/v1/school/mails/sequences/${encodeURIComponent(broadcastId)}`,
+          {
+            credentials: "include",
+            cache: "no-store",
+            headers: { "x-school-id": schoolId },
+          },
+        );
+        if (!response.ok) return;
+        const data = (await response.json()) as Broadcast;
+        setBroadcast((current) =>
+          current ? { ...current, status: data.status, report: data.report } : current,
+        );
+        setStatsVersion((version) => version + 1);
+      } catch {
+        // Try again on the next tick.
+      }
+    }, BROADCAST_SENDING_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [sending, schoolId, broadcastId]);
 
   useEffect(() => {
     if (!school || !broadcast) return;
@@ -626,7 +660,11 @@ export default function BroadcastDetailsPage({
             (broadcast?.status === "active" ||
               broadcast?.status === "completed" ||
               broadcast?.status === "paused") ? (
-              <MailPerformance schoolId={school.id} sequenceId={broadcastId} />
+              <MailPerformance
+                schoolId={school.id}
+                sequenceId={broadcastId}
+                refreshKey={statsVersion}
+              />
             ) : null}
 
             <Card>

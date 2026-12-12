@@ -17,9 +17,12 @@ import { parseMailStats } from "@/lib/mail-stats";
 export function MailPerformance({
   schoolId,
   sequenceId,
+  refreshKey = 0,
 }: {
   schoolId: string;
   sequenceId: string;
+  /** Changing it reloads the stats, e.g. while a broadcast is sending. */
+  refreshKey?: number;
 }) {
   const [stats, setStats] = useState<SequenceStats | null>(null);
 
@@ -38,6 +41,7 @@ export function MailPerformance({
 
   useEffect(() => {
     let active = true;
+    void refreshKey;
     void fetchStats()
       .then((next) => {
         if (active) setStats(next);
@@ -46,7 +50,7 @@ export function MailPerformance({
     return () => {
       active = false;
     };
-  }, [fetchStats]);
+  }, [fetchStats, refreshKey]);
 
   if (!stats) return null;
   return (
