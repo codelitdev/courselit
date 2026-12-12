@@ -134,9 +134,11 @@ function SalesChart({
           <div className="flex justify-between gap-2 text-xs text-muted-foreground">
             {labels.map((point) => (
               <span key={point.date}>
+                {/* A calendar day in the school's time zone, so read as UTC. */}
                 {new Date(`${point.date}T00:00:00Z`).toLocaleDateString(undefined, {
                   day: "2-digit",
                   month: "short",
+                  timeZone: "UTC",
                 })}
               </span>
             ))}
