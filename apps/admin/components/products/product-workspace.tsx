@@ -480,15 +480,15 @@ export function ProductWorkspace({
   return (
     <AuthGate>
       <main className="page-shell">
-        {canWriteProducts && phase !== "live" ? (
+        {/* Drafts need no banner: the Draft pill and the Overview's go-live
+            checklist already say so. Offline is unusual, so call it out. */}
+        {canWriteProducts && phase === "offline" ? (
           <StatusBanner
             className=""
             actionLabel="Manage publishing"
-            actionHref={phase === "draft" ? `${productRoot}#golive` : productRoot}
+            actionHref={productRoot}
           >
-            {phase === "offline"
-              ? `This ${word} is offline. Nobody can see or join it until it's live again.`
-              : `This ${word} is a draft. Nobody can see it until it's live.`}
+            {`This ${word} is offline. Nobody can see or join it until it's live again.`}
           </StatusBanner>
         ) : null}
 
