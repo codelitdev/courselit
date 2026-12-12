@@ -60,6 +60,14 @@ export function isBroadcastSending(
 
 export const BROADCAST_SENDING_REFRESH_MS = 15_000;
 
+/**
+ * The delivery time "Send now" saves. The mail service sends a broadcast
+ * whose time is 0 (or past) at once, by its own clock. The browser's
+ * `Date.now()` would be ahead of the server whenever the computer's clock
+ * is, which held the send back until then and logged it as scheduled (#1162).
+ */
+export const BROADCAST_SEND_NOW_AT = 0;
+
 export type BroadcastDelivery =
   /** It went out at `at`. */
   | { kind: "sent"; at: Date }

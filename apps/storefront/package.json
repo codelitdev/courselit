@@ -18,7 +18,7 @@
     "@courselit/lesson-content": "workspace:*",
     "@courselit/page-blocks": "workspace:*",
     "@frontlit/media-uploader": "0.2.0",
-    "@frontlit/page-builder": "0.6.0",
+    "@frontlit/page-builder": "0.6.1",
     "@frontlit/site-seo": "0.1.1",
     "@frontlit/text-editor": "0.3.2",
     "@medialit/react": "0.4.0",

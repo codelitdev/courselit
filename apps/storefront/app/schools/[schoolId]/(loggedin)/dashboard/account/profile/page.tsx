@@ -387,6 +387,7 @@ export default function AccountPage() {
                 </LearnerText2>
               </div>
               <form
+                method="post"
                 className="grid gap-4"
                 onSubmit={(event) => void saveProfile(event)}
               >

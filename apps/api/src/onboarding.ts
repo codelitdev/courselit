@@ -3,7 +3,7 @@ import { createPlatformError, type PlatformError } from "@codelitdev/platform";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { legacySubdomainsAmong } from "./legacy-schools.js";
-import { getPaymentProvider } from "./payments.js";
+import { schoolAcceptsPayments } from "./payment-readiness.js";
 import { getMailingSettings } from "./sendlit-service.js";
 import type { AppDb } from "./types.js";
 import { isReservedSubdomain } from "@courselit/api-contract/school-subdomain";
@@ -91,12 +91,13 @@ async function loadRow(db: AppDb, schoolId: string, clock: Clock) {
   return again[0]!;
 }
 
+/**
+ * Done once the selected provider has its keys saved: the rule checkout, the
+ * setup wizard and the price dialogs use. Picking a provider alone is not
+ * enough (#1164).
+ */
 async function paymentsDone(db: AppDb, schoolId: string): Promise<boolean> {
-  try {
-    return (await getPaymentProvider(db, schoolId)) !== null;
-  } catch {
-    return false;
-  }
+  return schoolAcceptsPayments(db, schoolId);
 }
 
 async function mailDone(db: AppDb, schoolId: string, clock: Clock): Promise<boolean> {

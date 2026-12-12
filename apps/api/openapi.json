@@ -134389,6 +134389,7 @@
                       },
                       "city": {
                         "type": "string",
+                        "minLength": 1,
                         "maxLength": 100
                       },
                       "region": {
@@ -134406,6 +134407,7 @@
                     },
                     "required": [
                       "line1",
+                      "city",
                       "country"
                     ]
                   }

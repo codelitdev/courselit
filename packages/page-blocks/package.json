@@ -18,7 +18,7 @@
   "dependencies": {
     "@courselit/api-contract": "workspace:*",
     "@courselit/learner-i18n": "workspace:*",
-    "@frontlit/page-builder": "0.6.0",
+    "@frontlit/page-builder": "0.6.1",
     "@frontlit/text-editor": "0.3.2",
     "lucide-react": "^1.41.0",
     "use-intl": "4.15.0"

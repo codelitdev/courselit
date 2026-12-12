@@ -54,7 +54,9 @@ Team, product and community invites share one limit of 50 a school in any rollin
 
 ## What the invited person does
 
-The person opens the link and signs in with the email address you invited. They see the school name, who invited them and the access they will get, and choose **Accept** or **Reject**. After they accept, they join the school and it opens for them.
+The person opens the link and signs in with the email address you invited. They see the school name, who invited them and the access they will get, enter the name the team will see them by, and choose **Accept** or **Reject**. After they accept, they join the school and it opens for them.
+
+If they open the link while signed in with a different account, the page says the invitation was sent to a different email and offers **Sign out and switch account**, which brings them back to the invitation once they sign in with the invited address.
 
 The invitation only works for the email address you entered, and an address can't be invited again while an invitation is pending or if it already belongs to a team member.
 

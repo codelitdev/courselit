@@ -22,7 +22,7 @@ import {
   Users,
   Video,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { getCurrencySymbol, MoneyInput } from "@/components/products/payment-plan-dialog";
 import { Button } from "@/components/ui/codelit/button";
 import { Combobox } from "@/components/ui/codelit/combobox";
@@ -78,6 +78,7 @@ import {
   offerSharePath,
   offerTitleInSentence,
   paidNoteKind,
+  paymentsRecheckMessage,
   type SubdomainStatus,
   shareLabel,
   type UploadedFile,
@@ -207,6 +208,10 @@ function ProfileQuestions({
   );
 }
 
+/** Team invitees land here after signing in; point them at their invitation (#1166). */
+export const JOINING_A_TEAM_HINT =
+  "Joining someone else's school? Open the invitation link from your email instead of setting up a school here.";
+
 export function AboutStep({
   name,
   onName,
@@ -245,6 +250,7 @@ export function AboutStep({
         />
       </FieldBlock>
       {email ? <Hint>Signed in as {email}</Hint> : null}
+      <Hint>{JOINING_A_TEAM_HINT}</Hint>
       <ProfileQuestions profile={profile} onProfile={onProfile} />
     </>
   );
@@ -337,12 +343,14 @@ export function SchoolStep({
             className={cn(
               "flex items-stretch overflow-hidden rounded-[var(--radius)] border border-input bg-card focus-within:border-ring focus-within:shadow-[0_0_0_3px_var(--primary-soft)]",
               badAddress && "border-destructive",
+              // Matches a disabled Input.
+              (disabled || locked) && "cursor-not-allowed bg-muted opacity-50",
             )}
           >
             <input
               id="f-sub"
               data-slot="input-bare"
-              className="h-10 min-w-0 flex-1 bg-transparent px-3 font-mono text-sm outline-none"
+              className="h-10 min-w-0 flex-1 bg-transparent px-3 font-mono text-sm outline-none disabled:cursor-not-allowed"
               autoCapitalize="off"
               spellCheck={false}
               value={data.subdomain}
@@ -362,7 +370,12 @@ export function SchoolStep({
                 Checking {fullUrl}…
               </p>
             ) : null}
-            {availability === "ok" && !errors.subdomain ? (
+            {locked ? (
+              <p className="flex items-center gap-1.5 text-muted-foreground">
+                <Check aria-hidden className="size-3.5" strokeWidth={2.6} />
+                <span className="font-mono">{fullUrl}</span> is your school&apos;s address
+              </p>
+            ) : availability === "ok" && !errors.subdomain ? (
               <p className="flex items-center gap-1.5 text-[oklch(0.44_0.12_150)]">
                 <Check aria-hidden className="size-3.5" strokeWidth={2.6} />
                 <span className="font-mono">{fullUrl}</span> is yours to take
@@ -563,7 +576,8 @@ export function OfferStep({
 export type PaymentsCtx = {
   /** Whether the school can take payments; `null` while it is being checked. */
   connected: boolean | null;
-  onRecheck: () => void;
+  /** Checks again; resolves to whether payments are connected, null if the check failed. */
+  onRecheck: () => Promise<boolean | null>;
 };
 
 function PriceSection({
@@ -583,6 +597,17 @@ function PriceSection({
 }) {
   const paid = data.price === "paid";
   const title = offerTitleInSentence(data) || "your offer";
+  const [rechecking, setRechecking] = useState(false);
+  const [recheckMessage, setRecheckMessage] = useState<string | null>(null);
+  async function recheck() {
+    setRechecking(true);
+    setRecheckMessage(null);
+    try {
+      setRecheckMessage(paymentsRecheckMessage(await payments.onRecheck()));
+    } finally {
+      setRechecking(false);
+    }
+  }
   return (
     <section className="flex flex-col gap-3 border-t border-border pt-5">
       <h2 className="text-base font-semibold">Price</h2>
@@ -630,10 +655,22 @@ function PriceSection({
                 <ExternalLink aria-hidden className="size-3.5" />
               </a>
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={payments.onRecheck}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={rechecking}
+              onClick={() => void recheck()}
+            >
+              {rechecking ? <Spinner className="size-3.5" /> : null}
               I&apos;ve connected them
             </Button>
           </span>
+          {recheckMessage ? (
+            <span role="status" className="mt-2 block font-medium">
+              {recheckMessage}
+            </span>
+          ) : null}
         </Note>
       )}
     </section>
@@ -749,7 +786,7 @@ export function BuildStep({
   onSelectImage: (slot: "cover" | "logo", file: UploadedFile) => void;
   onRemoveUpload: (slot: UploadSlot, id?: string) => void;
   paymentsConnected: boolean | null;
-  onRecheckPayments: () => void;
+  onRecheckPayments: () => Promise<boolean | null>;
 }) {
   const { data, patch, errors, disabled } = ctx;
   const payments: PaymentsCtx = {
@@ -1074,7 +1111,7 @@ export function BuildStep({
                 <DropZone
                   icon={<Upload aria-hidden className="size-4" />}
                   title="Add files"
-                  sub="PDF, ZIP, audio or images. Learners get every file here."
+                  sub="Any file type, such as PDF, ZIP, audio or images. Learners get every file here."
                   multiple
                   disabled={disabled}
                   onFiles={(files) => onUpload("file", files)}
@@ -1204,7 +1241,7 @@ export function BrandStep({
                   ? logo?.name
                   : uploading
                     ? `Uploading · ${Math.round(logo?.pct ?? 0)}%`
-                    : "PNG or SVG. Without one, your school's name is shown."}
+                    : "PNG, JPEG, SVG or WebP. Without one, your school's name is shown."}
             </Hint>
           </div>
         </div>

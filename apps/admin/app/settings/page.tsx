@@ -26,6 +26,7 @@ import {
   Users,
 } from "lucide-react";
 import type { SchoolPaymentSettings } from "@courselit/api-contract";
+import { missingPaymentKeys, type PaymentKeyField } from "@/lib/payment-keys";
 import { PlatformTabs, PlatformTabsContent } from "@courselit/components-library";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -206,6 +207,9 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
   const [razorpaySecret, setRazorpaySecret] = useState("");
   const [paymentSettings, setPaymentSettings] = useState<SchoolPaymentSettings | null>(null);
   const [webhookRetrying, setWebhookRetrying] = useState(false);
+  const [paymentKeyErrors, setPaymentKeyErrors] = useState<
+    Partial<Record<PaymentKeyField, string>>
+  >({});
   const [resetOpen, setResetOpen] = useState(false);
 
 
@@ -248,6 +252,14 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
       .catch(() => {});
   }, []);
 
+  function clearPaymentKeyError(field: PaymentKeyField) {
+    setPaymentKeyErrors((errors) => {
+      if (!errors[field]) return errors;
+      const { [field]: _cleared, ...rest } = errors;
+      return rest;
+    });
+  }
+
   /** Ask the API to register the provider's webhook again. */
   async function retryWebhook() {
     if (!schoolId || !isPaymentProvider(paymentMethod) || webhookRetrying) return;
@@ -267,9 +279,16 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
 
   async function saveCurrency() {
     if (!schoolId || currencySaving) return;
-    setCurrencySaving(true);
     setCurrencyError(null);
     setCurrencySaved(false);
+    const missingKeys = missingPaymentKeys(
+      paymentMethod,
+      { stripeKey, stripeSecret, razorpayKey, razorpaySecret },
+      paymentSettings,
+    );
+    setPaymentKeyErrors(missingKeys);
+    if (Object.keys(missingKeys).length > 0) return;
+    setCurrencySaving(true);
     try {
       const response = await fetch(`/api/v1/schools/${encodeURIComponent(schoolId)}`, {
         method: "PATCH",
@@ -515,9 +534,10 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                     <Label htmlFor="settings-payment-method">Payment Method</Label>
                     <Select
                       value={paymentMethod || "none"}
-                      onValueChange={(value) =>
-                        setPaymentMethod(value === "none" ? "" : value)
-                      }
+                      onValueChange={(value) => {
+                        setPaymentMethod(value === "none" ? "" : value);
+                        setPaymentKeyErrors({});
+                      }}
                     >
                       <SelectTrigger id="settings-payment-method">
                         <SelectValue placeholder="None" />
@@ -550,8 +570,20 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                       <Input
                         id="stripe-key"
                         value={stripeKey}
-                        onChange={(event) => setStripeKey(event.target.value)}
+                        onChange={(event) => {
+                          setStripeKey(event.target.value);
+                          clearPaymentKeyError("stripePublishableKey");
+                        }}
+                        aria-invalid={paymentKeyErrors.stripePublishableKey ? true : undefined}
+                        aria-describedby={
+                          paymentKeyErrors.stripePublishableKey ? "stripe-key-error" : undefined
+                        }
                       />
+                      {paymentKeyErrors.stripePublishableKey ? (
+                        <p id="stripe-key-error" className="text-sm text-destructive">
+                          {paymentKeyErrors.stripePublishableKey}
+                        </p>
+                      ) : null}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="stripe-secret">Stripe Secret Key</Label>
@@ -560,8 +592,20 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                         type="password"
                         autoComplete="off"
                         value={stripeSecret}
-                        onChange={(event) => setStripeSecret(event.target.value)}
+                        onChange={(event) => {
+                          setStripeSecret(event.target.value);
+                          clearPaymentKeyError("stripeSecretKey");
+                        }}
+                        aria-invalid={paymentKeyErrors.stripeSecretKey ? true : undefined}
+                        aria-describedby={
+                          paymentKeyErrors.stripeSecretKey ? "stripe-secret-error" : undefined
+                        }
                       />
+                      {paymentKeyErrors.stripeSecretKey ? (
+                        <p id="stripe-secret-error" className="text-sm text-destructive">
+                          {paymentKeyErrors.stripeSecretKey}
+                        </p>
+                      ) : null}
                     </div>
                     <p className="text-xs text-muted-foreground">
                       Stripe&apos;s payment page shows your Stripe account&apos;s public
@@ -577,8 +621,20 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                       <Input
                         id="razorpay-key"
                         value={razorpayKey}
-                        onChange={(event) => setRazorpayKey(event.target.value)}
+                        onChange={(event) => {
+                          setRazorpayKey(event.target.value);
+                          clearPaymentKeyError("razorpayKeyId");
+                        }}
+                        aria-invalid={paymentKeyErrors.razorpayKeyId ? true : undefined}
+                        aria-describedby={
+                          paymentKeyErrors.razorpayKeyId ? "razorpay-key-error" : undefined
+                        }
                       />
+                      {paymentKeyErrors.razorpayKeyId ? (
+                        <p id="razorpay-key-error" className="text-sm text-destructive">
+                          {paymentKeyErrors.razorpayKeyId}
+                        </p>
+                      ) : null}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="razorpay-secret">Razorpay Secret Key</Label>
@@ -587,8 +643,20 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                         type="password"
                         autoComplete="off"
                         value={razorpaySecret}
-                        onChange={(event) => setRazorpaySecret(event.target.value)}
+                        onChange={(event) => {
+                          setRazorpaySecret(event.target.value);
+                          clearPaymentKeyError("razorpayKeySecret");
+                        }}
+                        aria-invalid={paymentKeyErrors.razorpayKeySecret ? true : undefined}
+                        aria-describedby={
+                          paymentKeyErrors.razorpayKeySecret ? "razorpay-secret-error" : undefined
+                        }
                       />
+                      {paymentKeyErrors.razorpayKeySecret ? (
+                        <p id="razorpay-secret-error" className="text-sm text-destructive">
+                          {paymentKeyErrors.razorpayKeySecret}
+                        </p>
+                      ) : null}
                     </div>
                   </>
                 ) : null}

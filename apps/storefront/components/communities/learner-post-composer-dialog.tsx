@@ -137,7 +137,7 @@ export function LearnerPostComposerDialog({
           </div>
         </DialogHeader>
 
-        <form className="mt-6 grid gap-4" onSubmit={onSubmit}>
+        <form method="post" className="mt-6 grid gap-4" onSubmit={onSubmit}>
           <LearnerInput
             value={title}
             onChange={(event) => onTitleChange(event.target.value)}

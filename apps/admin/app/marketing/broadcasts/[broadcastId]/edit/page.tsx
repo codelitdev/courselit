@@ -39,6 +39,11 @@ import { Label } from "@/components/ui/codelit/label";
 import { audienceNote, subscribedAudience } from "@/lib/broadcast-audience";
 import { countNoun } from "@/lib/count-noun";
 import {
+  broadcastScheduleTimeZoneNote,
+  parseBroadcastScheduleTime,
+} from "@/lib/broadcast-schedule";
+import {
+  BROADCAST_SEND_NOW_AT,
   BROADCAST_SENDING_REFRESH_MS,
   getFutureBroadcastDeliveryDate,
   isBroadcastScheduled,
@@ -149,6 +154,8 @@ export default function BroadcastDetailsPage({
   const [activeDialog, setActiveDialog] = useState<BroadcastDialog>(null);
   const [scheduleDateTime, setScheduleDateTime] = useState("");
   const [scheduleMinimum, setScheduleMinimum] = useState("");
+  /** Shown in the schedule dialog, next to the field it is about. */
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
 
   const editable = broadcast?.status === "draft" || broadcast?.status === "paused";
   const canWrite = hasSchoolPermission(school, "contacts:write");
@@ -358,7 +365,7 @@ export default function BroadcastDetailsPage({
     }
   }
 
-  async function startBroadcast(sendAt: number) {
+  async function startBroadcast(sendAt: number, dialog: "schedule" | "send") {
     if (!school || !broadcast || !email || !canWrite) return;
     if (recipientCount === null) {
       setActiveDialog(null);
@@ -448,6 +455,9 @@ export default function BroadcastDetailsPage({
       if (isMailingAddressRequiredError(message)) {
         setError(null);
         setActiveDialog("mailing-address");
+      } else if (dialog === "schedule") {
+        // Kept open, so the time can be changed and tried again.
+        setScheduleError(message);
       } else {
         setActiveDialog(null);
         setError(message);
@@ -492,17 +502,18 @@ export default function BroadcastDetailsPage({
     const minimum = new Date((Math.floor(now.getTime() / 60_000) + 1) * 60_000);
     setScheduleMinimum(toLocalInputValue(minimum));
     setScheduleDateTime(toLocalInputValue(new Date(now.getTime() + 60 * 60_000)));
+    setScheduleError(null);
     setActiveDialog("schedule");
   }
 
   async function confirmSchedule() {
-    const sendAt = new Date(scheduleDateTime).getTime();
-    if (!scheduleDateTime || Number.isNaN(sendAt) || sendAt <= Date.now()) {
-      setActiveDialog(null);
-      setError("Choose a date and time in the future.");
+    const parsed = parseBroadcastScheduleTime(scheduleDateTime);
+    if (!parsed.ok) {
+      setScheduleError(parsed.error);
       return;
     }
-    await startBroadcast(sendAt);
+    setScheduleError(null);
+    await startBroadcast(parsed.sendAt, "schedule");
   }
 
   async function openEmailEditor() {
@@ -846,9 +857,25 @@ export default function BroadcastDetailsPage({
                     type="datetime-local"
                     min={scheduleMinimum}
                     value={scheduleDateTime}
-                    onChange={(event) => setScheduleDateTime(event.target.value)}
+                    onChange={(event) => {
+                      setScheduleDateTime(event.target.value);
+                      setScheduleError(null);
+                    }}
                     disabled={working}
+                    aria-describedby="broadcast-schedule-time-zone"
+                    aria-invalid={scheduleError ? true : undefined}
                   />
+                  <p
+                    id="broadcast-schedule-time-zone"
+                    className="text-xs text-muted-foreground"
+                  >
+                    {broadcastScheduleTimeZoneNote()}
+                  </p>
+                  {scheduleError ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      {scheduleError}
+                    </p>
+                  ) : null}
                 </div>
                 <DialogFooter>
                   <Button
@@ -890,7 +917,7 @@ export default function BroadcastDetailsPage({
                   </Button>
                   <Button
                     type="button"
-                    onClick={() => void startBroadcast(Date.now())}
+                    onClick={() => void startBroadcast(BROADCAST_SEND_NOW_AT, "send")}
                     disabled={working || saving}
                   >
                     {working ? "Sending…" : "Send now"}

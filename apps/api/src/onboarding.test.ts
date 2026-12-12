@@ -6,6 +6,7 @@ import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
 import { checkSchoolSubdomain } from "./onboarding.js";
 import { createSchool } from "./schools.js";
+import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
 
 async function setup(billingMode?: "oss") {
   const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
@@ -416,6 +417,45 @@ describe("the AI assistant step (#1087)", () => {
       });
       expect(called.status).toBe(200);
       expect(await aiDone()).toBe(true);
+    } finally {
+      await runtime.close();
+    }
+  });
+});
+
+describe("the Connect payments step (#1164)", () => {
+  it("ticks Connect payments only once the selected provider has its secret key (#1164)", async () => {
+    process.env.AUTH_SECRET ??= "onboarding-test-auth-secret";
+    const { runtime, world } = await setup();
+    try {
+      const payDone = async () =>
+        done(
+          (
+            await dispatch(runtime, {
+              method: "GET",
+              path: "/v1/school/onboarding",
+              headers: owner(world),
+            })
+          ).body as Onboarding,
+          "pay",
+        );
+      const store = (settings: unknown) =>
+        runtime.db
+          .update(schema.schools)
+          .set({ paymentSettingsEncrypted: encryptIntegrationSecret(JSON.stringify(settings)) })
+          .where(eq(schema.schools.id, world.schoolA.id));
+
+      expect(await payDone()).toBe(false);
+      // Stripe picked with only the publishable key: checkout can't charge.
+      await store({ provider: "stripe", stripe: { publishableKey: "pk_test_1" } });
+      expect(await payDone()).toBe(false);
+      await store({
+        provider: "stripe",
+        stripe: { publishableKey: "pk_test_1", secretKey: "sk_test_1" },
+      });
+      expect(await payDone()).toBe(true);
+      await store({ provider: "razorpay", razorpay: { keyId: "rzp_test_1" } });
+      expect(await payDone()).toBe(false);
     } finally {
       await runtime.close();
     }

@@ -4856,8 +4856,16 @@ export const mailingSettingsSchema = z
     updatedAt: z.string().nullable().optional(),
   })
   .passthrough();
+/**
+ * What a save must send: anti-spam rules need a full postal address, so the
+ * city is required here (#1174). Reads stay on `postalAddressSchema`, so an
+ * address saved before this rule still loads.
+ */
+export const updatePostalAddressSchema = postalAddressSchema.extend({
+  city: z.string().trim().min(1).max(100),
+});
 export const updateMailingSettingsBodySchema = z
-  .object({ postalAddress: postalAddressSchema })
+  .object({ postalAddress: updatePostalAddressSchema })
   .strict();
 /** How the storefront's newsletter signup forms subscribe people. */
 export const newsletterSignupSettingsSchema = z.object({

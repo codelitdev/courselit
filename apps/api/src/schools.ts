@@ -688,7 +688,7 @@ export async function updateSchoolCodeInjection(
   return { ok: true, value: updated! };
 }
 
-type PaymentSettingsPatch = {
+export type PaymentSettingsPatch = {
   provider?: "stripe" | "razorpay" | null;
   stripe?: { publishableKey?: string; secretKey?: string };
   razorpay?: { keyId?: string; keySecret?: string };
@@ -706,6 +706,35 @@ function mergeSecretGroup<T extends Record<string, string | undefined>>(
     }
   }
   return merged;
+}
+
+/**
+ * The first key the selected provider still lacks once this save is applied,
+ * as `provider.key`, or null. Checkout can't take money without both keys, so
+ * a save that picks a provider or changes its keys must leave them complete
+ * (#1164). A save that touches neither is left alone.
+ */
+export function missingPaymentKey(
+  next: StoredPaymentSettings,
+  patch: PaymentSettingsPatch,
+): string | null {
+  const touched =
+    patch.provider !== undefined || patch.stripe !== undefined || patch.razorpay !== undefined;
+  if (!touched) return null;
+  const required: Array<[string, string | undefined]> =
+    next.provider === "stripe"
+      ? [
+          ["publishableKey", next.stripe?.publishableKey],
+          ["secretKey", next.stripe?.secretKey],
+        ]
+      : next.provider === "razorpay"
+        ? [
+            ["keyId", next.razorpay?.keyId],
+            ["keySecret", next.razorpay?.keySecret],
+          ]
+        : [];
+  const missing = required.find(([, value]) => !value);
+  return missing ? `${next.provider}.${missing[0]}` : null;
 }
 
 /** The saved keys a provider's webhook is registered with. */
@@ -789,6 +818,15 @@ export async function updateSchoolPaymentSettings(
     stripe: mergeSecretGroup(current.stripe, input.settings.stripe),
     razorpay: mergeSecretGroup(current.razorpay, input.settings.razorpay),
   };
+  const missingKey = paymentProviderOverride ? null : missingPaymentKey(next, input.settings);
+  if (missingKey) {
+    return {
+      ok: false as const,
+      error: createPlatformError("validation_failed", {
+        safeDetails: { reason: "payment_keys_required", field: missingKey },
+      }),
+    };
+  }
   await connectPaymentWebhooks(current, next, input.settings, school.publicId);
   const now = clock.now();
   await db.transaction(async (tx) => {

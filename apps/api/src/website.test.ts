@@ -1007,4 +1007,61 @@ describe.serial("school website", () => {
       await runtime.close();
     }
   });
+
+  it("logs publishing pages and posts and theme changes (#1162)", async () => {
+    const { runtime, world, admin } = await setup();
+    try {
+      const termsId = await pageBySlug(runtime, world, "terms");
+      expect(
+        (await admin("POST", `/v1/school/website/pages/${termsId}/publish`)).status,
+      ).toBe(200);
+      const blog = await admin("POST", "/v1/school/website/blogs", { title: "News" });
+      const blogId = (blog.body as { id: string }).id;
+      expect(
+        (await admin("POST", `/v1/school/website/blogs/${blogId}/publish`)).status,
+      ).toBe(200);
+      const theme = await admin("POST", "/v1/school/website/branding/themes", {
+        name: "Terminal (custom)",
+        style: {},
+      });
+      expect(theme.status).toBe(201);
+      const themeId = (theme.body as { themeId: string }).themeId;
+      expect(
+        (
+          await admin("PATCH", `/v1/school/website/branding/themes/${themeId}`, {
+            name: "Terminal 2",
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (await admin("PATCH", "/v1/school/website/branding", { themeId })).status,
+      ).toBe(200);
+      // A change that fails is not logged.
+      expect(
+        (await admin("POST", "/v1/school/website/blogs/blog_missing/publish")).status,
+      ).toBe(404);
+
+      const audit = await runtime.db
+        .select({
+          action: schema.auditEvents.action,
+          resourceType: schema.auditEvents.resourceType,
+          resourceId: schema.auditEvents.resourceId,
+          actorId: schema.auditEvents.actorId,
+        })
+        .from(schema.auditEvents)
+        .where(eq(schema.auditEvents.schoolId, world.schoolA.id));
+      const logged = audit
+        .filter((row) => /^(website_|blog_post)/.test(row.action))
+        .map((row) => [row.action, row.resourceType, row.resourceId, row.actorId]);
+      expect(logged).toEqual([
+        ["website_page.published", "website_page", termsId, world.owner.id],
+        ["blog_post.published", "blog_post", blogId, world.owner.id],
+        ["website_theme.created", "website_theme", themeId, world.owner.id],
+        ["website_theme.updated", "website_theme", themeId, world.owner.id],
+        ["website_branding.updated", "school", world.schoolA.publicId, world.owner.id],
+      ]);
+    } finally {
+      await runtime.close();
+    }
+  });
 });

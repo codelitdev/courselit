@@ -127,6 +127,7 @@ export default function NewsletterSignupWidget({
   return (
     <Section theme={resolvedTheme} id={settings.cssId} background={settings.background}>
       <form
+        method="post"
         onSubmit={(event) => void submit(event)}
         className={`flex w-full flex-col gap-4 ${
           alignment === "center"

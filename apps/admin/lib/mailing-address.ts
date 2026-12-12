@@ -28,7 +28,9 @@ const DEFAULT_COUNTRY = "US";
 /** The form's fields: every part a string, so inputs stay controlled. */
 export type MailingAddressDraft = Required<PostalAddress>;
 
-export type MailingAddressErrors = Partial<Record<"line1" | "postalCode", string>>;
+export type MailingAddressErrors = Partial<
+  Record<"line1" | "city" | "postalCode", string>
+>;
 
 /** The country from a browser locale tag such as `en-IN`, or the United
  * States when the tag names none. */
@@ -76,6 +78,7 @@ export function validateMailingAddress(
 ): MailingAddressErrors {
   const errors: MailingAddressErrors = {};
   if (!address.line1.trim()) errors.line1 = "Add the street address.";
+  if (!address.city.trim()) errors.city = "Add the city.";
   if (!address.postalCode.trim()) errors.postalCode = "Add a postal code.";
   return errors;
 }

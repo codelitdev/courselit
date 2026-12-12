@@ -115,6 +115,41 @@ export function stepperIndex(groups: StepperGroup[], step: WizardStep): number {
   );
 }
 
+/**
+ * Whether a step-bar group reads as done. Plan counts as done only once the
+ * school is covered by a plan: a setup saved while the school still waits for
+ * one passes the Plan step without showing it.
+ */
+export function stepperGroupDone(
+  group: Pick<StepperGroup, "key">,
+  index: number,
+  current: number,
+  env: { siteOnline: boolean },
+): boolean {
+  if (index >= current) return false;
+  return group.key !== "plan" || env.siteOnline;
+}
+
+/**
+ * The name "Finish later" saves from "About you", so leaving keeps what was
+ * typed; null when there is nothing to save.
+ */
+export function nameToSaveOnLeave(step: WizardStep, typed: string): string | null {
+  if (step !== "about") return null;
+  return typed.trim() || null;
+}
+
+/**
+ * What "I've connected them" says when payments still can't be used: the
+ * check ran (`false`) or couldn't run (`null`). Nothing once they are connected.
+ */
+export function paymentsRecheckMessage(connected: boolean | null): string | null {
+  if (connected === true) return null;
+  if (connected === false)
+    return "Payments still aren't connected. Save your Stripe or Razorpay keys in the other tab, then check again.";
+  return "We couldn't check your payment settings. Please try again.";
+}
+
 /** The step to store on the server. The pre-school "about" step is never stored. */
 export function toServerStep(step: WizardStep): ServerStep {
   return step === "about" ? "school" : step;

@@ -14,7 +14,7 @@ The tasks below are the defaults. The checklist adapts to what you told the setu
 
 | Task | What to do |
 | --- | --- |
-| Connect payments | Opens **Settings** on the payment tab, where you connect your payment provider. Then you can add a price to your community, or to any course or download. |
+| Connect payments | Opens **Settings** on the payment tab, where you connect your payment provider. It is done once both of the provider's keys are saved. Then you can add a price to your community, or to any course or download. |
 | Add your mailing address | Opens the marketing settings. Anti-spam law requires it before you can send any email. |
 | Review and publish your Terms of use and Privacy policy | Opens the page editor on the first of the two that is still a draft. They start as drafts with basic text. Your footer and checkout link to them once they are published. |
 

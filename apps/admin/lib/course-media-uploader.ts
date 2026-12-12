@@ -111,7 +111,10 @@ async function throwResponseError(response: Response, fallback: string): Promise
   throw new Error(uploadErrorMessage(body, fallback));
 }
 
-/** The message for a refused upload; a full plan points at the plan page. */
+/**
+ * The message for a refused upload; a full plan points at the plan page, and
+ * a school without a plan is told it needs one.
+ */
 export function uploadErrorMessage(
   body: {
     message?: unknown;
@@ -122,6 +125,11 @@ export function uploadErrorMessage(
   const reason = body?.details?.reason;
   if (reason === "plan_limit_reached" && body?.details?.limit === "max_upload_bytes") {
     const allowed = body.details.allowed;
+    // A school without a plan or trial allows no uploads at all (#1160):
+    // "0 bytes per file" would read like a real plan limit.
+    if (allowed === 0) {
+      return "Your school needs a plan before you can upload files. Pick a plan to go live, then try again.";
+    }
     return typeof allowed === "number"
       ? `This file is larger than your plan allows (${formatBytes(allowed)} per file). Move to a bigger plan to upload larger files.`
       : "This file is larger than your plan allows. Move to a bigger plan to upload larger files.";

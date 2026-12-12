@@ -25,6 +25,11 @@ import {
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
 import {
+  broadcastScheduleTimeZoneNote,
+  parseBroadcastScheduleTime,
+} from "@/lib/broadcast-schedule";
+import {
+  BROADCAST_SEND_NOW_AT,
   getFutureBroadcastDeliveryDate,
   isBroadcastScheduled,
 } from "@/lib/broadcast-status";
@@ -109,6 +114,8 @@ export default function EmailBroadcastEditorPage({
   const [scheduleDateTime, setScheduleDateTime] = useState("");
   const [scheduleMinimum, setScheduleMinimum] = useState("");
   const [scheduling, setScheduling] = useState(false);
+  /** Shown in the schedule dialog, next to the field it is about. */
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const bodyRef = useRef<Email | null>(null);
@@ -326,7 +333,10 @@ export default function EmailBroadcastEditorPage({
           method: "PATCH",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ delayInMillis: Date.now(), published: true }),
+          body: JSON.stringify({
+            delayInMillis: BROADCAST_SEND_NOW_AT,
+            published: true,
+          }),
         },
       );
       if (!emailRes.ok) {
@@ -357,18 +367,20 @@ export default function EmailBroadcastEditorPage({
   }
 
   async function handleSchedule() {
-    const sendAt = new Date(scheduleDateTime).getTime();
-    if (!scheduleDateTime || Number.isNaN(sendAt) || sendAt <= Date.now()) {
-      setError("Choose a valid date and time in the future.");
+    const parsed = parseBroadcastScheduleTime(scheduleDateTime);
+    if (!parsed.ok) {
+      setScheduleError(parsed.error);
       return;
     }
+    const { sendAt } = parsed;
     if (!emailId) {
-      setError("This broadcast does not have an email to schedule.");
+      setScheduleError("This broadcast does not have an email to schedule.");
       return;
     }
 
     setScheduling(true);
     setError(null);
+    setScheduleError(null);
     try {
       if (!(await save(true))) {
         throw new Error("Could not save changes before scheduling.");
@@ -418,7 +430,7 @@ export default function EmailBroadcastEditorPage({
       );
       setScheduleConfirmOpen(false);
     } catch (err) {
-      setError(
+      setScheduleError(
         err instanceof Error ? err.message : "Unable to schedule this broadcast.",
       );
     } finally {
@@ -455,6 +467,7 @@ export default function EmailBroadcastEditorPage({
     );
     setScheduleMinimum(toLocalInputValue(firstSelectableMinute));
     setScheduleDateTime(toLocalInputValue(new Date(now.getTime() + 60 * 60_000)));
+    setScheduleError(null);
     setScheduleConfirmOpen(true);
   }
 
@@ -712,9 +725,25 @@ export default function EmailBroadcastEditorPage({
               type="datetime-local"
               value={scheduleDateTime}
               min={scheduleMinimum}
-              onChange={(event) => setScheduleDateTime(event.target.value)}
+              onChange={(event) => {
+                setScheduleDateTime(event.target.value);
+                setScheduleError(null);
+              }}
               disabled={scheduling}
+              aria-describedby="broadcast-schedule-time-zone"
+              aria-invalid={scheduleError ? true : undefined}
             />
+            <p
+              id="broadcast-schedule-time-zone"
+              className="text-xs text-muted-foreground"
+            >
+              {broadcastScheduleTimeZoneNote()}
+            </p>
+            {scheduleError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {scheduleError}
+              </p>
+            ) : null}
           </div>
           <DialogFooter>
             <Button

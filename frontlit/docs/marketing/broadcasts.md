@@ -13,6 +13,7 @@ Open **Marketing** then **Broadcasts** in the sidebar to see all your broadcasts
 - Add your [mailing address](/docs/marketing/marketing-settings). You can't send until you have.
 - If a banner says your school's mailing service isn't set up, purchase receipts and notifications still go out from a default sender, but broadcasts and sequences can't be sent until the mailing service is ready.
 - You need the `contacts:write` permission to create and send broadcasts.
+- On CourseLit Cloud, marketing email doesn't send during the free trial, so a broadcast sent during the trial isn't delivered. Marketing email starts once your school is on a paid plan, and each plan has a monthly limit. See [Plans and limits](/docs/getting-started/plans-and-limits).
 
 ## Create a broadcast
 
