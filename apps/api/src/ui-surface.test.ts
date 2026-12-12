@@ -240,8 +240,8 @@ describe("admin and learner surfaces", () => {
     expect(products).toContain("No Products Found");
     expect(products).toContain("You have not added any products yet.");
     expect(products).toContain("customers");
-    expect(products).toContain("https://docs.courselit.app/courses/introduction/");
-    expect(products).toContain("https://docs.courselit.app/downloads/introduction/");
+    expect(products).toContain('docsUrl("products/create-a-product")');
+    expect(products).toContain('docsUrl("products/digital-downloads")');
     expect(resources).toContain('target="_blank"');
     expect(productWorkspace).toContain("/api/v1/products/");
     expect(productContent).toContain("lessonsBySection");
@@ -334,7 +334,7 @@ describe("admin and learner surfaces", () => {
     expect(mediaLibrary).toContain("src={item.thumbnailUrl}");
     expect(mediaUploader).toContain("searchCourseLitUnsplash");
     expect(analytics).toContain("People who completed the course");
-    expect(analytics).toContain("https://docs.courselit.app/courses/add-content/");
+    expect(analytics).toContain('docsUrl("products/sections-and-lessons")');
     expect(analytics).toContain(
       "Your product is empty. Add some content to make it look interesting.",
     );
