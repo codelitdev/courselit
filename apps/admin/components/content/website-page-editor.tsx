@@ -11,10 +11,10 @@ import {
   withoutDefaultCopyright,
   withSchoolCopyright,
 } from "@courselit/page-blocks/copyright";
+import { courseLitBlockStarterSettings } from "@courselit/page-blocks/starter";
 import { COURSELIT_SYSTEM_THEMES } from "@courselit/page-blocks/theme";
 import { MediaUploaderProvider } from "@frontlit/media-uploader";
 import { PageBuilder, type PageBuilderState } from "@frontlit/page-builder/builder";
-import { LearnerIntlPreview } from "@/components/learner-intl-preview";
 import type {
   Theme as BuilderTheme,
   WidgetInstance,
@@ -25,25 +25,26 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
+import { LearnerIntlPreview } from "@/components/learner-intl-preview";
 import { CourseLitLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
+import { useCourseLitMediaUploader } from "@/lib/course-media-uploader";
 import {
   contentStatusLabel,
+  resolveEditorRedirect,
   type WebsitePage,
   type WebsiteSettings,
   type WebsiteTheme,
   type WebsiteWidget,
   websiteRequest,
-  resolveEditorRedirect,
 } from "@/lib/website-content";
 import {
   persistCustomThemes,
   resolveEditorTheme,
   themeSnapshot,
 } from "@/lib/website-theme";
-import { useCourseLitMediaUploader } from "@/lib/course-media-uploader";
 
 registerCourseLitBlocks();
 
@@ -173,7 +174,9 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     void fetch("/api/v1/schools", { credentials: "include", cache: "no-store" })
       .then((response) => (response.ok ? response.json() : { items: [] }))
       .then(
-        (body: { items?: Array<{ id: string; selected?: boolean; locale?: string }> }) => {
+        (body: {
+          items?: Array<{ id: string; selected?: boolean; locale?: string }>;
+        }) => {
           const selected = body.items?.find((item) => item.selected) ?? body.items?.[0];
           if (selected) {
             setSchoolLocale(selected.locale);
@@ -550,7 +553,10 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
                     siteBranding.title,
                   )}
                   initialTheme={initialTheme}
-                  themes={{ system: COURSELIT_SYSTEM_THEMES, custom: customThemes ?? [] }}
+                  themes={{
+                    system: COURSELIT_SYSTEM_THEMES,
+                    custom: customThemes ?? [],
+                  }}
                   pageData={{
                     pageType: "custom",
                     siteTitle: siteBranding.title,
@@ -575,6 +581,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
                       page.draftSocialImage as unknown as PageBuilderState["seo"]["socialImage"],
                     robotsAllowed: page.draftRobotsAllowed ?? undefined,
                   }}
+                  blockStarterSettings={courseLitBlockStarterSettings()}
                   allowThemeEditing
                   onChange={(state) => void handleChange(state)}
                 />
