@@ -1074,7 +1074,7 @@ export function BuildStep({
                 <DropZone
                   icon={<Upload aria-hidden className="size-4" />}
                   title="Add files"
-                  sub="PDF, ZIP, audio or images. Learners get every file here."
+                  sub="Any file type, such as PDF, ZIP, audio or images. Learners get every file here."
                   multiple
                   disabled={disabled}
                   onFiles={(files) => onUpload("file", files)}
@@ -1204,7 +1204,7 @@ export function BrandStep({
                   ? logo?.name
                   : uploading
                     ? `Uploading · ${Math.round(logo?.pct ?? 0)}%`
-                    : "PNG or SVG. Without one, your school's name is shown."}
+                    : "PNG, JPEG, SVG or WebP. Without one, your school's name is shown."}
             </Hint>
           </div>
         </div>
