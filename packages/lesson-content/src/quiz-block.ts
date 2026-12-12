@@ -3,13 +3,14 @@
  * Server-safe: no React. The admin editor and the storefront add their own
  * UI and renderer for it in their apps.
  *
- * Attributes: `id`, `passingGrade` (0–100 or null) and
+ * Attributes: `id`, `passingGrade` (0–100 or null), `showCorrectAnswers`
+ * (reveal the correct options after a learner submits; off by default) and
  * `questions: [{ id, text, options: [{ id, text, correct }] }]`.
  *
  * Markdown form (canonical, as `serializeMarkdown` writes it):
  *
  * ```md
- * <Quiz id="qz_4" passingGrade={70}>
+ * <Quiz id="qz_4" passingGrade={70} showCorrectAnswers>
  *
  * <Question id="q1" text="Which tier anchors the price?">
  *
@@ -106,12 +107,16 @@ export function checkQuizQuestions(value: unknown): true | string {
   return true;
 }
 
-/** Canonical attributes: fixed key order, `correct` always a boolean. */
+/**
+ * Canonical attributes: fixed key order, `correct` and `showCorrectAnswers`
+ * always booleans.
+ */
 export function canonicalQuizAttrs(attrs: Json): Json {
   const questions = Array.isArray(attrs.questions) ? attrs.questions : [];
   return {
     id: attrs.id ?? null,
     passingGrade: attrs.passingGrade ?? null,
+    showCorrectAnswers: attrs.showCorrectAnswers === true,
     questions: questions.filter(isRecord).map((question) => ({
       id: question.id ?? null,
       text: typeof question.text === "string" ? question.text : "",
@@ -253,6 +258,17 @@ export const quizBlock: BlockSchema = {
         "passingGrade is a number from 0 to 100.",
       description: "Pass mark in percent, 0–100. Without one every attempt passes.",
     },
+    showCorrectAnswers: {
+      default: false,
+      type: "boolean",
+      validate: (value) =>
+        value === null ||
+        value === undefined ||
+        typeof value === "boolean" ||
+        "showCorrectAnswers is true or false.",
+      description:
+        "Show learners the correct options after they submit. Off by default: learners only see their score.",
+    },
     questions: {
       default: [],
       type: "Question[]",
@@ -262,13 +278,14 @@ export const quizBlock: BlockSchema = {
     },
   },
   fromMarkdown(element, ctx) {
-    const props = ctx.props(element, ["id", "passingGrade"]);
+    const props = ctx.props(element, ["id", "passingGrade", "showCorrectAnswers"]);
     const questions = ctx
       .elements(element, ["Question"])
       .map((child) => readQuestion(child, ctx));
     const attrs = {
       id: props.id ?? null,
       passingGrade: props.passingGrade ?? null,
+      showCorrectAnswers: props.showCorrectAnswers ?? false,
       questions,
     };
     for (const [key, spec] of Object.entries(quizBlock.attrs)) {
@@ -302,6 +319,7 @@ export const quizBlock: BlockSchema = {
         attrs.passingGrade === null
           ? undefined
           : ctx.prop("passingGrade", String(attrs.passingGrade), true),
+        attrs.showCorrectAnswers ? bare("showCorrectAnswers") : undefined,
       ],
       questions.map((question) =>
         ctx.element(
@@ -342,7 +360,7 @@ export const quizBlock: BlockSchema = {
   }),
   docs: {
     summary:
-      "A graded quiz; at most one per lesson. Each <Question> has a text prop and holds <Option> tags; mark right answers with correct. A question with several correct options is multiple-answer. Leave IDs out when creating; keep them when editing so learners' attempts stay attached.",
+      "A graded quiz; at most one per lesson. Each <Question> has a text prop and holds <Option> tags; mark right answers with correct. A question with several correct options is multiple-answer. Add showCorrectAnswers to show learners the correct options after they submit. Leave IDs out when creating; keep them when editing so learners' attempts stay attached.",
     example:
       '<Quiz passingGrade={70}>\n\n<Question text="Which tier anchors the price?">\n\n<Option text="The top tier" correct />\n\n<Option text="The middle tier" />\n\n</Question>\n\n</Quiz>',
     props: [

@@ -1,6 +1,6 @@
 ---
 title: Quizzes
-description: Add a Quiz block to a page lesson, mark the correct answers, set a passing grade and learn how scoring and completion work.
+description: Add a Quiz block to a page lesson, mark the correct answers, set a passing grade, choose whether learners see the correct answers, and learn how scoring and completion work.
 nav_order: 60
 ---
 
@@ -39,6 +39,17 @@ Below the questions, **Graded quiz** controls whether learners must reach a scor
 | Graded quiz on | Learners must score at least the **Passing grade (%)**, a number from 0 to 100. The default is 70. The editor reads, for example, "Learners need 70% to pass before they can mark the lesson complete." |
 | Graded quiz off | "Without a pass mark, every attempt passes." Learners still see their score. |
 
+## Show the correct answers
+
+Below the passing grade, **Show correct answers after submitting** controls whether learners find out which options were correct.
+
+| Setting | Effect |
+| --- | --- |
+| Off (the default) | Learners only see their score. The hint under each question reads "Learners never see which ones are correct." |
+| On | After each attempt, learners see **Correct answer** next to every correct option and **Your answer** next to each wrong option they picked. The hint reads "Learners see which ones are correct after they submit." |
+
+Quizzes made before this setting existed keep it off. You can turn it on or off at any time; the change applies once you publish the page, including to learners' earlier attempts.
+
 ## How scoring works
 
 Each correct option a learner chooses earns one point. The score is the points earned as a percentage of all correct options in the quiz. Two rules stop a learner from passing by ticking everything:
@@ -50,11 +61,12 @@ For example, a quiz with one single-answer question and one question with two co
 
 ## What learners see
 
-Learners answer the questions and select **Submit answers**. CourseLit grades the attempt and shows **Passed** or **Not passed** with their score, for example "Score: 66.67% · Passing grade: 70%".
+Learners answer the questions and select **Submit answers**. CourseLit grades the attempt. On a graded quiz it shows **Passed** or **Not passed** with their score, for example "Score: 66.67% · Passing grade: 70%". On a quiz without a passing grade it shows "Answers submitted" with the score, for example "Answers submitted · Score: 50.00%".
 
 ![A learner's quiz attempt marked Not passed with a score of 66.67%](https://raw.githubusercontent.com/codelitdev/courselit/platform-based-rewrite/assets/docs/lessons/quiz-result.png)
 
-- Learners never see which answers were correct, not even after submitting. Correct answers never leave CourseLit's servers, so they can't be found in the page either.
+- Learners see which answers were correct only if you turn on [Show correct answers after submitting](#show-the-correct-answers), and then only in the result of an attempt. The correct answers are never part of the page, so they can't be found there before submitting.
+- CourseLit keeps each learner's answers. When they come back to the lesson or reload the page, the quiz shows their last attempt: the options they picked and its result. They can change their answers and submit again.
 - A learner can try again as many times as they like. Very many attempts in a short time are paused for a few minutes.
 - If you change the quiz while a learner has it open, they are told "This quiz has changed since you opened it." and get the new version.
 

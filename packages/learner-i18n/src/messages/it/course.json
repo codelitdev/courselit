@@ -78,11 +78,15 @@
     "chooseAll": "Seleziona tutte le risposte valide.",
     "passed": "Superato",
     "notPassed": "Non superato",
-    "score": "Punteggio: {score, number, ::.00}%",
+    "submittedScore": "Risposte inviate · Punteggio: {score, number, ::.00}%",
     "scoreWithPassingGrade": "Punteggio: {score, number, ::.00}% · Soglia di superamento: {grade}%",
     "checking": "Verifica in corso…",
     "submit": "Invia le risposte",
     "previewNotice": "Chi è iscritto risponde a questo quiz per completare la lezione.",
+    "marks": {
+      "correctAnswer": "Risposta corretta",
+      "yourAnswer": "La tua risposta"
+    },
     "errors": {
       "quizChanged": "Questo quiz è cambiato da quando l'hai aperto. Caricamento del nuovo quiz…",
       "tooManyAttempts": "Hai fatto molti tentativi in poco tempo. Attendi qualche minuto e riprova.",

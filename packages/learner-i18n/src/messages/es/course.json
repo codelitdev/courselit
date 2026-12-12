@@ -78,11 +78,15 @@
     "chooseAll": "Elige todas las que correspondan.",
     "passed": "Aprobado",
     "notPassed": "No aprobado",
-    "score": "Puntuación: {score, number, ::.00} %",
+    "submittedScore": "Respuestas enviadas · Puntuación: {score, number, ::.00} %",
     "scoreWithPassingGrade": "Puntuación: {score, number, ::.00} % · Nota para aprobar: {grade} %",
     "checking": "Revisando…",
     "submit": "Enviar respuestas",
     "previewNotice": "Las personas inscritas responden este cuestionario para completar la lección.",
+    "marks": {
+      "correctAnswer": "Respuesta correcta",
+      "yourAnswer": "Tu respuesta"
+    },
     "errors": {
       "quizChanged": "Este cuestionario cambió desde que lo abriste. Cargando el nuevo cuestionario…",
       "tooManyAttempts": "Hiciste muchos intentos en poco tiempo. Espera unos minutos y vuelve a intentarlo.",

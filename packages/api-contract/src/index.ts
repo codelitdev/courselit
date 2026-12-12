@@ -93,6 +93,7 @@ import { COMMUNITY_CONTENT_MAX_LENGTH } from "./community-content.js";
 import {
   containsQuizAnswers,
   evaluateQuizBodySchema,
+  quizAttemptSchema,
   quizEvaluationSchema,
 } from "./quiz.js";
 import { schoolNameSchema } from "./school-name.js";
@@ -2344,7 +2345,7 @@ export const scormPackageInfoSchema = z.object({
 export const processScormPackageBodySchema = z.object({
   mediaId: z.string().min(1),
 });
-export { evaluateQuizBodySchema, quizEvaluationSchema };
+export { evaluateQuizBodySchema, quizAttemptSchema, quizEvaluationSchema };
 
 /** A link on a learner's profile: a label and an http(s) URL. */
 export const profileLinkSchema = z.object({
@@ -7941,6 +7942,19 @@ export const contract = c.router({
         packageInfo: scormPackageInfoSchema,
       }),
       400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+    },
+  },
+  getLearnerQuizAttempt: {
+    method: "GET",
+    path: "/v1/learner/products/:productId/lessons/:lessonId/evaluation",
+    pathParams: z.object({ productId: z.string(), lessonId: z.string() }),
+    summary:
+      "Read the signed-in learner's latest attempt at the lesson's current quiz, or null",
+    responses: {
+      200: quizAttemptSchema.nullable(),
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,

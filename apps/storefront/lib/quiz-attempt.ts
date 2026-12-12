@@ -1,7 +1,10 @@
 import {
+  answersForQuiz,
   type LearnerQuiz,
   learnerQuizSchema,
   type QuizAnswers,
+  type QuizCorrectOptionIds,
+  quizAttemptSchema,
   quizEvaluationSchema,
 } from "@courselit/api-contract/quiz";
 
@@ -10,7 +13,64 @@ export type QuizEvaluation = {
   pass: boolean;
   score: number;
   passingGrade: number | null;
+  /** Set only when the author shows correct answers after submitting. */
+  correctOptionIds: QuizCorrectOptionIds | null;
 };
+
+/**
+ * How one option is marked under a result that carries the correct options:
+ * a correct option (picked or missed) and a wrong pick are marked, anything
+ * else isn't. Without correct options nothing is marked (L1).
+ */
+export type QuizOptionMark = "correct" | "wrongPick" | null;
+
+export function quizOptionMark(
+  evaluation: Pick<QuizEvaluation, "correctOptionIds"> | null,
+  answers: QuizAnswers,
+  questionId: string,
+  optionId: string,
+): QuizOptionMark {
+  const correct = evaluation?.correctOptionIds?.[questionId];
+  if (!correct) return null;
+  if (correct.includes(optionId)) return "correct";
+  return (answers[questionId] ?? []).includes(optionId) ? "wrongPick" : null;
+}
+
+/**
+ * What the quiz shows on load from the learner's latest attempt: their
+ * picks (only those the quiz still has) and the result. `null` when there
+ * is no attempt or it belongs to another quiz.
+ */
+export function restoredQuizState(
+  quiz: Pick<LearnerQuiz, "id" | "questions">,
+  attempt: (QuizEvaluation & { answers: QuizAnswers | null }) | null,
+): { answers: QuizAnswers; evaluation: QuizEvaluation } | null {
+  if (!attempt || attempt.quizId !== quiz.id) return null;
+  return {
+    answers: answersForQuiz(quiz, attempt.answers ?? {}),
+    evaluation: {
+      quizId: attempt.quizId,
+      pass: attempt.pass,
+      score: attempt.score,
+      passingGrade: attempt.passingGrade,
+      correctOptionIds: attempt.correctOptionIds,
+    },
+  };
+}
+
+/**
+ * How a quiz result reads. A graded quiz shows pass or fail with the score.
+ * An ungraded one (no passing grade) passes every attempt, so a "Passed"
+ * badge next to a low score read as both at once (#1111): it says the
+ * answers were submitted, with the score.
+ */
+export function quizResultView(
+  evaluation: QuizEvaluation,
+): { kind: "graded"; pass: boolean } | { kind: "submitted" } {
+  return evaluation.passingGrade === null
+    ? { kind: "submitted" }
+    : { kind: "graded", pass: evaluation.pass };
+}
 
 /** Learner lesson content as a quiz, or `null` when it isn't one. */
 export function readLearnerQuiz(content: unknown): LearnerQuiz | null {
@@ -39,13 +99,61 @@ export function toggleQuizAnswer(
  * Why an attempt failed, as a key under the `course` namespace's
  * `quiz.errors`: `t(`quiz.errors.${error}`)`.
  */
-export type QuizAttemptError = "quizChanged" | "tooManyAttempts" | "notAvailable" | "failed";
+export type QuizAttemptError =
+  | "quizChanged"
+  | "tooManyAttempts"
+  | "notAvailable"
+  | "failed";
 
-export function quizEvaluationError(status: number, reason: string | null): QuizAttemptError {
+export function quizEvaluationError(
+  status: number,
+  reason: string | null,
+): QuizAttemptError {
   if (status === 409 && reason === "quiz_changed") return "quizChanged";
   if (status === 429) return "tooManyAttempts";
   if (status === 403) return "notAvailable";
   return "failed";
+}
+
+/**
+ * The evaluation as the storefront reads it. An API from before correct
+ * answers could be shown (a rolling deploy) sends no `correctOptionIds`;
+ * that reads as none rather than as a failed attempt.
+ */
+const evaluationResponseSchema = quizEvaluationSchema.extend({
+  correctOptionIds: quizEvaluationSchema.shape.correctOptionIds.default(null),
+});
+
+function evaluationUrl(productId: string, lessonId: string): string {
+  return `/api/v1/learner/products/${encodeURIComponent(productId)}/lessons/${encodeURIComponent(lessonId)}/evaluation`;
+}
+
+export type LatestQuizAttempt = QuizEvaluation & { answers: QuizAnswers | null };
+
+/**
+ * The learner's latest attempt at the lesson's current quiz, or `null` when
+ * there is none or it can't be read (the quiz then just starts empty).
+ */
+export async function fetchLatestQuizAttempt(
+  input: {
+    productId: string;
+    lessonId: string;
+    headers: (extra?: Record<string, string>) => HeadersInit;
+  },
+  fetcher: typeof fetch = fetch,
+): Promise<LatestQuizAttempt | null> {
+  try {
+    const response = await fetcher(evaluationUrl(input.productId, input.lessonId), {
+      method: "GET",
+      credentials: "include",
+      headers: input.headers(),
+    });
+    if (!response.ok) return null;
+    const parsed = quizAttemptSchema.nullable().safeParse(await response.json());
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }
 
 export type QuizAttemptResult =
@@ -69,15 +177,12 @@ export async function submitQuizAttempt(
   fetcher: typeof fetch = fetch,
 ): Promise<QuizAttemptResult> {
   try {
-    const response = await fetcher(
-      `/api/v1/learner/products/${encodeURIComponent(input.productId)}/lessons/${encodeURIComponent(input.lessonId)}/evaluation`,
-      {
-        method: "POST",
-        credentials: "include",
-        headers: input.headers({ "content-type": "application/json" }),
-        body: JSON.stringify({ quizId: input.quizId, answers: input.answers }),
-      },
-    );
+    const response = await fetcher(evaluationUrl(input.productId, input.lessonId), {
+      method: "POST",
+      credentials: "include",
+      headers: input.headers({ "content-type": "application/json" }),
+      body: JSON.stringify({ quizId: input.quizId, answers: input.answers }),
+    });
     if (!response.ok) {
       const body = (await response.json().catch(() => null)) as {
         details?: { reason?: string };
@@ -88,7 +193,7 @@ export async function submitQuizAttempt(
       }
       return { kind: "failed", error: quizEvaluationError(response.status, reason) };
     }
-    const parsed = quizEvaluationSchema.safeParse(await response.json());
+    const parsed = evaluationResponseSchema.safeParse(await response.json());
     return parsed.success
       ? { kind: "evaluated", evaluation: parsed.data }
       : { kind: "failed", error: "failed" };

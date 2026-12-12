@@ -314,6 +314,7 @@ beforeAll(async () => {
     pass: true,
     score: 87.5,
     passingGrade: 70,
+    answers: { q1: ["q1a"] },
     createdAt: now,
   });
   await runtime.db.insert(schema.scormRuntimeStates).values({
@@ -677,8 +678,15 @@ describe.serial("exporting one learner's data", () => {
       }),
     ]);
     expect(s.quizResults).toEqual([
-      expect.objectContaining({ passed: true, score: 87.5, passingGrade: 70 }),
+      expect.objectContaining({
+        passed: true,
+        score: 87.5,
+        passingGrade: 70,
+        answers: { q1: ["q1a"] },
+      }),
     ]);
+    // Every attempt here has its answers, so nothing is said to be missing.
+    expect(data.notices.map((n) => n.section)).not.toContain("quizResults");
     expect(s.scorm![0]!.state).toEqual({ "cmi.core.lesson_status": "completed" });
     expect(s.certificates).toEqual([
       expect.objectContaining({ productTitle: "Exported course" }),

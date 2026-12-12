@@ -6,16 +6,19 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/codelit/button";
 import { Checkbox } from "@/components/ui/codelit/checkbox";
 import { Input } from "@/components/ui/codelit/input";
-import type {
-  QuizEditorAction,
-  QuizEditorQuestion,
-  QuizEditorState,
+import { Switch } from "@/components/ui/codelit/switch";
+import {
+  correctOptionsHint,
+  type QuizEditorAction,
+  type QuizEditorQuestion,
+  type QuizEditorState,
 } from "@/lib/lesson-quiz";
 
 /**
  * The quiz form, as main's quiz builder: questions with options, a checkbox
  * per option to mark it correct (several make a multiple-answer question)
- * and an optional pass mark. State lives with the caller (the Quiz block).
+ * and an optional pass mark, plus whether learners see the correct options
+ * after submitting. State lives with the caller (the Quiz block).
  */
 export function QuizEditor({
   quiz,
@@ -37,6 +40,7 @@ export function QuizEditor({
           disabled={disabled}
           // Main's builder keeps the first question; later ones can go.
           canDelete={questionIndex > 0}
+          showCorrectAnswers={quiz.showCorrectAnswers}
           dispatch={dispatch}
         />
       ))}
@@ -80,6 +84,24 @@ export function QuizEditor({
             ? `Learners need ${quiz.passingGrade}% to pass before they can mark the lesson complete.`
             : "Without a pass mark, every attempt passes."}
         </p>
+        <div className="flex basis-full items-center gap-3 text-sm font-medium">
+          <Switch
+            id={`${id}-show-correct`}
+            checked={quiz.showCorrectAnswers}
+            disabled={disabled}
+            onCheckedChange={(checked) =>
+              dispatch({ type: "setShowCorrectAnswers", show: checked })
+            }
+          />
+          <label htmlFor={`${id}-show-correct`}>
+            Show correct answers after submitting
+          </label>
+        </div>
+        <p className="-mt-2 basis-full text-xs text-muted-foreground">
+          {quiz.showCorrectAnswers
+            ? "After each attempt, learners see which options were correct and which of their picks were wrong."
+            : "Learners only see their score, never which options were correct."}
+        </p>
       </div>
     </div>
   );
@@ -90,12 +112,14 @@ function QuestionEditor({
   index,
   canDelete,
   disabled,
+  showCorrectAnswers,
   dispatch,
 }: {
   question: QuizEditorQuestion;
   index: number;
   canDelete: boolean;
   disabled: boolean;
+  showCorrectAnswers: boolean;
   dispatch: (action: QuizEditorAction) => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -214,7 +238,7 @@ function QuestionEditor({
             <Plus className="size-4" /> Add option
           </Button>
           <p className="text-xs text-muted-foreground">
-            Tick every correct option. Learners never see which ones are correct.
+            {correctOptionsHint(showCorrectAnswers)}
           </p>
         </div>
       ) : null}

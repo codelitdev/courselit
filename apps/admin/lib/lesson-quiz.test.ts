@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { QUIZ_LIMITS } from "@courselit/api-contract/quiz";
 import {
   clampPassingGrade,
+  correctOptionsHint,
   DEFAULT_PASSING_GRADE,
   emptyQuizContent,
   quizContentError,
@@ -14,6 +15,7 @@ import {
 const saved = {
   id: "qz_1",
   passingGrade: 80,
+  showCorrectAnswers: false,
   questions: [
     {
       id: "q1",
@@ -45,6 +47,18 @@ describe("quiz editor state", () => {
   it("reads an ungraded quiz with the default pass mark ready", () => {
     const state = quizEditorState({ ...saved, passingGrade: null });
     expect(state).toMatchObject({ graded: false, passingGrade: DEFAULT_PASSING_GRADE });
+  });
+
+  it("keeps answers hidden unless the author shows them", () => {
+    const { showCorrectAnswers: _omitted, ...legacy } = saved;
+    expect(quizEditorState(legacy).showCorrectAnswers).toBe(false);
+    expect(emptyQuizContent()).toMatchObject({ showCorrectAnswers: false });
+    const shown = quizEditorState({ ...saved, showCorrectAnswers: true });
+    expect(shown.showCorrectAnswers).toBe(true);
+    expect(quizContentFromEditor(shown)).toEqual({
+      ...saved,
+      showCorrectAnswers: true,
+    });
   });
 
   it("gives a new quiz valid IDs", () => {
@@ -119,6 +133,7 @@ describe("quizEditorReducer", () => {
     expect(quizContentFromEditor(state)).toEqual({
       id: "qz_1",
       passingGrade: 80,
+      showCorrectAnswers: false,
       questions: [
         {
           id: "q1",
@@ -167,6 +182,16 @@ describe("quizEditorReducer", () => {
     expect(clampPassingGrade(69.6)).toBe(70);
   });
 
+  it("turns showing correct answers on and off", () => {
+    let state = quizEditorReducer(start(), {
+      type: "setShowCorrectAnswers",
+      show: true,
+    });
+    expect(quizContentFromEditor(state).showCorrectAnswers).toBe(true);
+    state = quizEditorReducer(state, { type: "setShowCorrectAnswers", show: false });
+    expect(quizContentFromEditor(state).showCorrectAnswers).toBe(false);
+  });
+
   it("ignores edits to questions or options that don't exist", () => {
     const state = start();
     expect(
@@ -183,11 +208,26 @@ describe("quizEditorReducer", () => {
   });
 });
 
+describe("correctOptionsHint", () => {
+  it("tells the author whether learners see the correct options", () => {
+    expect(correctOptionsHint(false)).toContain(
+      "Learners never see which ones are correct.",
+    );
+    expect(correctOptionsHint(true)).toContain("after they submit");
+  });
+});
+
 describe("sameQuizContent", () => {
   it("matches attributes the editor wrote and spots outside changes", () => {
     const state = quizEditorState(saved);
     expect(sameQuizContent(state, saved)).toBe(true);
     expect(sameQuizContent(state, { ...saved, passingGrade: 50 })).toBe(false);
+    expect(sameQuizContent(state, { ...saved, showCorrectAnswers: true })).toBe(false);
+  });
+
+  it("reads a quiz saved before the setting as unchanged, so it isn't rewritten", () => {
+    const { showCorrectAnswers: _omitted, ...legacy } = saved;
+    expect(sameQuizContent(quizEditorState(legacy), legacy)).toBe(true);
   });
 
   it("flags attributes without IDs, so the editor writes its IDs back", () => {

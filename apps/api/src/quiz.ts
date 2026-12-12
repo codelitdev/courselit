@@ -5,9 +5,15 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { type QuizAnswers, scoreQuiz } from "@courselit/api-contract/quiz";
+import {
+  answersForQuiz,
+  type QuizAnswers,
+  type QuizCorrectOptionIds,
+  revealedCorrectOptionIds,
+  scoreQuiz,
+} from "@courselit/api-contract/quiz";
 import { hasLessonQuiz, readLessonQuiz } from "@courselit/lesson-content";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { ActivityType, recordActivity } from "./activities.js";
 import { lessonUnlockAt, sectionUnlockAt } from "./catalog.js";
 import * as schema from "./db/schema/index.js";
@@ -19,6 +25,14 @@ export type QuizEvaluationDto = {
   pass: boolean;
   score: number;
   passingGrade: number | null;
+  /** Only when the quiz shows correct answers after submitting. */
+  correctOptionIds: QuizCorrectOptionIds | null;
+};
+
+/** The learner's latest attempt at the lesson's current quiz. */
+export type QuizAttemptDto = QuizEvaluationDto & {
+  answers: QuizAnswers | null;
+  createdAt: string;
 };
 
 export type QuizEvaluationInput = {
@@ -191,6 +205,8 @@ export async function evaluateQuizLesson(
     pass,
     score,
     passingGrade: quiz.passingGrade,
+    // Kept so the quiz shows the learner's picks again after a reload.
+    answers: answersForQuiz(quiz, attempt.answers),
     createdAt: now,
   });
   const activityMetadata = {
@@ -225,6 +241,62 @@ export async function evaluateQuizLesson(
   }
   return {
     ok: true,
-    value: { quizId: quiz.id, pass, score, passingGrade: quiz.passingGrade },
+    value: {
+      quizId: quiz.id,
+      pass,
+      score,
+      passingGrade: quiz.passingGrade,
+      correctOptionIds: revealedCorrectOptionIds(quiz),
+    },
+  };
+}
+
+/**
+ * The learner's latest attempt at the page's current quiz, so the quiz shows
+ * the last result and picks after a reload; `null` when there is none (a
+ * replaced quiz starts with no attempts). Same access rules as grading, no
+ * rate limit: reading an attempt says nothing new about the answers.
+ */
+export async function readLatestQuizAttempt(
+  db: AppDb,
+  input: QuizEvaluationInput,
+  clock: Clock,
+): Promise<
+  { ok: true; value: QuizAttemptDto | null } | { ok: false; error: PlatformError }
+> {
+  const access = await loadQuizLessonAccess(db, input, clock.now());
+  if (!access.ok) return access;
+  const quiz = readLessonQuiz(access.value.lesson.content);
+  if (!quiz) return invalid("quiz_content_invalid");
+  const rows = await db
+    .select()
+    .from(schema.lessonEvaluations)
+    .where(
+      and(
+        eq(schema.lessonEvaluations.schoolId, input.schoolId),
+        eq(schema.lessonEvaluations.membershipId, access.value.membership.id),
+        eq(schema.lessonEvaluations.lessonId, access.value.lesson.id),
+        eq(schema.lessonEvaluations.quizId, quiz.id),
+      ),
+    )
+    .orderBy(
+      desc(schema.lessonEvaluations.createdAt),
+      desc(schema.lessonEvaluations.id),
+    )
+    .limit(1);
+  const row = rows[0];
+  if (!row) return { ok: true, value: null };
+  return {
+    ok: true,
+    value: {
+      quizId: row.quizId,
+      pass: row.pass,
+      score: row.score ?? 0,
+      passingGrade: row.passingGrade,
+      correctOptionIds: revealedCorrectOptionIds(quiz),
+      // The quiz may have been edited under the same ID since.
+      answers: row.answers === null ? null : answersForQuiz(quiz, row.answers),
+      createdAt: serializeDate(row.createdAt),
+    },
   };
 }

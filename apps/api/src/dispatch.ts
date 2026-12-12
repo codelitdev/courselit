@@ -482,7 +482,7 @@ import {
   listPublicProducts,
   updateProduct,
 } from "./products.js";
-import { evaluateQuizLesson } from "./quiz.js";
+import { evaluateQuizLesson, readLatestQuizAttempt } from "./quiz.js";
 import {
   changeSchoolCancellation,
   readBillingSession,
@@ -2399,6 +2399,21 @@ export async function dispatch(
       }
       const learnerQuizEvaluationMatch =
         /^\/v1\/learner\/products\/([^/]+)\/lessons\/([^/]+)\/evaluation$/.exec(path);
+      if (request.method === "GET" && learnerQuizEvaluationMatch) {
+        const result = await readLatestQuizAttempt(
+          deps.db,
+          {
+            schoolId: learnerAuth.value.school.id,
+            learnerId: learnerAuth.value.learner.id,
+            productPublicId: decodeURIComponent(learnerQuizEvaluationMatch[1]!),
+            lessonPublicId: decodeURIComponent(learnerQuizEvaluationMatch[2]!),
+          },
+          deps.clock,
+        );
+        return result.ok
+          ? { status: 200, body: result.value }
+          : errorResponse(result.error);
+      }
       if (request.method === "POST" && learnerQuizEvaluationMatch) {
         const parsed = evaluateQuizBodySchema.safeParse(request.body ?? {});
         if (!parsed.success) {

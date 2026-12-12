@@ -1,7 +1,7 @@
 "use client";
 
 import type { LearnerQuiz, QuizAnswers } from "@courselit/api-contract/quiz";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import {
   LearnerBadge,
@@ -17,7 +17,12 @@ import {
   LearnerText2,
 } from "@/components/themed-page-builder";
 import {
+  fetchLatestQuizAttempt,
   type QuizEvaluation,
+  type QuizOptionMark,
+  quizOptionMark,
+  quizResultView,
+  restoredQuizState,
   submitQuizAttempt,
   toggleQuizAnswer,
 } from "@/lib/quiz-attempt";
@@ -26,7 +31,10 @@ import { learnerHeaders } from "@/lib/school";
 /**
  * The learner's quiz, drawn where the author placed the Quiz block. It holds
  * the questions without answers (L1), sends `{ quizId, answers }` and shows
- * only the score and pass or fail (section 5.5), with unlimited retries.
+ * the score and pass or fail (section 5.5), with unlimited retries. On load
+ * it restores the learner's latest attempt (picks and result). Only when the
+ * author shows correct answers does a result carry them, and then each
+ * correct option and each wrong pick is marked.
  * `gradable` is false in previews: grading needs an enrolled learner.
  */
 export function LessonQuiz({
@@ -50,13 +58,41 @@ export function LessonQuiz({
   const [evaluation, setEvaluation] = useState<QuizEvaluation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Once the learner picks or submits, a late restore must not undo it.
+  const touched = useRef(false);
+  // The block is keyed by quiz ID; its parsed quiz is a new object each render.
+  const quizRef = useRef(quiz);
+  quizRef.current = quiz;
+  const result = evaluation ? quizResultView(evaluation) : null;
+
+  useEffect(() => {
+    if (!gradable) return;
+    let active = true;
+    void fetchLatestQuizAttempt({ productId, lessonId, headers: learnerHeaders }).then(
+      (attempt) => {
+        const restored = restoredQuizState(quizRef.current, attempt);
+        if (!active || touched.current || !restored) return;
+        setAnswers(restored.answers);
+        setEvaluation(restored.evaluation);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [gradable, productId, lessonId]);
+
+  function markFor(questionId: string, optionId: string): QuizOptionMark {
+    return quizOptionMark(evaluation, answers, questionId, optionId);
+  }
 
   function select(questionId: string, optionId: string, multiple: boolean) {
+    touched.current = true;
     setEvaluation(null);
     setAnswers((current) => toggleQuizAnswer(current, questionId, optionId, multiple));
   }
 
   async function submit() {
+    touched.current = true;
     setError(null);
     setSubmitting(true);
     const result = await submitQuizAttempt({
@@ -116,6 +152,7 @@ export function LessonQuiz({
                           onCheckedChange={() => select(question.id, option.id, true)}
                         />
                         <LearnerLabel htmlFor={inputId}>{option.text}</LearnerLabel>
+                        <OptionMark mark={markFor(question.id, option.id)} />
                       </div>
                     );
                   })}
@@ -134,6 +171,7 @@ export function LessonQuiz({
                       <div className="flex items-center gap-2" key={option.id}>
                         <LearnerRadioGroupItem id={inputId} value={option.id} />
                         <LearnerLabel htmlFor={inputId}>{option.text}</LearnerLabel>
+                        <OptionMark mark={markFor(question.id, option.id)} />
                       </div>
                     );
                   })}
@@ -149,13 +187,15 @@ export function LessonQuiz({
         ) : null}
         {evaluation ? (
           <div role="status" className="flex flex-wrap items-center gap-2">
-            <LearnerBadge variant={evaluation.pass ? "default" : "destructive"}>
-              {evaluation.pass ? t("quiz.passed") : t("quiz.notPassed")}
-            </LearnerBadge>
+            {result?.kind === "graded" ? (
+              <LearnerBadge variant={result.pass ? "default" : "destructive"}>
+                {result.pass ? t("quiz.passed") : t("quiz.notPassed")}
+              </LearnerBadge>
+            ) : null}
             <LearnerText2>
-              {/* Pass or fail is shown beside it; which answers were right never is (5.5). */}
+              {/* Pass or fail is shown beside it; right answers only if the author allows. */}
               {evaluation.passingGrade === null
-                ? t("quiz.score", { score: evaluation.score })
+                ? t("quiz.submittedScore", { score: evaluation.score })
                 : t("quiz.scoreWithPassingGrade", {
                     score: evaluation.score,
                     grade: evaluation.passingGrade,
@@ -180,4 +220,20 @@ export function LessonQuiz({
       </LearnerCardContent>
     </LearnerCard>
   );
+}
+
+/** "Correct answer" or "Your answer" beside an option under a result. */
+function OptionMark({ mark }: { mark: QuizOptionMark }) {
+  const t = useTranslations("course");
+  if (mark === "correct") {
+    return (
+      <LearnerBadge variant="secondary">{t("quiz.marks.correctAnswer")}</LearnerBadge>
+    );
+  }
+  if (mark === "wrongPick") {
+    return (
+      <LearnerBadge variant="destructive">{t("quiz.marks.yourAnswer")}</LearnerBadge>
+    );
+  }
+  return null;
 }

@@ -20,6 +20,8 @@ export type QuizEditorState = {
   id: string;
   graded: boolean;
   passingGrade: number;
+  /** Learners see the correct options once they submit. Off by default. */
+  showCorrectAnswers: boolean;
   questions: QuizEditorQuestion[];
 };
 
@@ -83,6 +85,7 @@ export function quizEditorState(
     id: keepId(content.id, "quiz"),
     graded: passingGrade !== null,
     passingGrade: passingGrade ?? DEFAULT_PASSING_GRADE,
+    showCorrectAnswers: content.showCorrectAnswers === true,
     questions: questions.length > 0 ? questions : [emptyQuizQuestion(1)],
   };
 }
@@ -92,6 +95,7 @@ export function quizContentFromEditor(state: QuizEditorState): Record<string, un
   return {
     id: state.id,
     passingGrade: state.graded ? state.passingGrade : null,
+    showCorrectAnswers: state.showCorrectAnswers,
     questions: state.questions.map((question) => ({
       id: question.id,
       text: question.text,
@@ -129,8 +133,18 @@ export function quizContentError(content: Record<string, unknown>): string | und
 }
 
 /**
+ * The hint under each question's options: whether learners get to see the
+ * options ticked there, which follows the quiz's "show correct answers" switch.
+ */
+export function correctOptionsHint(showCorrectAnswers: boolean): string {
+  return showCorrectAnswers
+    ? "Tick every correct option. Learners see which ones are correct after they submit."
+    : "Tick every correct option. Learners never see which ones are correct.";
+}
+
+/**
  * Every change the quiz editor makes (questions, options, correct answers,
- * the optional pass mark), as in main's quiz builder: the first question
+ * the optional pass mark, showing correct answers), as in main's quiz builder: the first question
  * stays, and a new question starts with one empty option. Limits follow
  * the API (100 questions, 20 options per question).
  */
@@ -143,7 +157,8 @@ export type QuizEditorAction =
   | { type: "setOptionText"; question: number; option: number; text: string }
   | { type: "setOptionCorrect"; question: number; option: number; correct: boolean }
   | { type: "setGraded"; graded: boolean }
-  | { type: "setPassingGrade"; value: number };
+  | { type: "setPassingGrade"; value: number }
+  | { type: "setShowCorrectAnswers"; show: boolean };
 
 function mapQuestion(
   state: QuizEditorState,
@@ -232,6 +247,8 @@ export function quizEditorReducer(
       return { ...state, graded: action.graded };
     case "setPassingGrade":
       return { ...state, passingGrade: clampPassingGrade(action.value) };
+    case "setShowCorrectAnswers":
+      return { ...state, showCorrectAnswers: action.show };
   }
 }
 
@@ -242,6 +259,8 @@ function quizAttrsShape(attrs: Record<string, unknown> | null) {
   return {
     id: value.id ?? null,
     passingGrade: value.passingGrade ?? null,
+    // Absent on quizzes saved before the setting existed; that means off.
+    showCorrectAnswers: value.showCorrectAnswers === true,
     questions: list(value.questions).map((question) => ({
       id: question.id ?? null,
       text: question.text ?? "",
