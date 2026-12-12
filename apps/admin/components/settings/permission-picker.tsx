@@ -1,5 +1,6 @@
 "use client";
 
+import { docsUrl } from "@/lib/docs-links";
 import {
   COURSELIT_HIGH_IMPACT_PERMISSIONS,
   COURSELIT_PERMISSION_GROUPS,
@@ -98,7 +99,17 @@ export function PermissionPicker({
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor="course-permission-preset">Permission preset</Label>
+        <div className="flex items-baseline justify-between gap-3">
+          <Label htmlFor="course-permission-preset">Permission preset</Label>
+          <a
+            href={docsUrl("settings/permissions")}
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs text-muted-foreground underline"
+          >
+            What each permission allows
+          </a>
+        </div>
         <Select
           value={preset}
           onValueChange={(value) =>
