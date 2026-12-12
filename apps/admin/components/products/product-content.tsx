@@ -48,6 +48,7 @@ import {
   type DripMode,
   draftLessonIds,
   dripBody,
+  dripFormChanged,
   dripFormFor,
   dripLabel,
   lessonCounts,
@@ -144,12 +145,15 @@ function DripEditor({
   busy,
   onCancel,
   onSave,
+  onEditEmail,
 }: {
   section: Section;
   productRoot: string;
   busy: boolean;
   onCancel: () => void;
   onSave: (form: DripForm) => void;
+  /** Opens the unlock email, saving a pending release change first. */
+  onEditEmail: (form: DripForm, href: string) => void;
 }) {
   const [form, setForm] = useState<DripForm>(() => dripFormFor(section));
   const [error, setError] = useState<string | null>(null);
@@ -237,6 +241,17 @@ function DripEditor({
           <Button asChild variant="outline" size="sm">
             <Link
               href={`${productRoot}/content/section/${encodeURIComponent(section.id)}/email`}
+              aria-disabled={busy}
+              onClick={(event) => {
+                // Leaving the panel would drop an unsaved release change
+                // (#1077), so it is checked and saved before navigating.
+                event.preventDefault();
+                if (busy) return;
+                const problem = validateDripForm(form);
+                setError(problem);
+                if (!problem)
+                  onEditEmail(form, event.currentTarget.getAttribute("href")!);
+              }}
             >
               <Mail className="size-4" /> Edit unlock email
             </Link>
@@ -467,6 +482,15 @@ export function ProductContent({
   async function saveDrip(section: Section, form: DripForm) {
     if (await patchSection(section, dripBody(form), "Drip release saved"))
       setDripOpen(null);
+  }
+
+  async function openUnlockEmail(section: Section, form: DripForm, href: string) {
+    if (
+      dripFormChanged(section, form) &&
+      !(await patchSection(section, dripBody(form), "Drip release saved"))
+    )
+      return;
+    router.push(href);
   }
 
   async function deleteSection(section: Section) {
@@ -928,6 +952,7 @@ export function ProductContent({
                 busy={busy}
                 onCancel={() => setDripOpen(null)}
                 onSave={(form) => void saveDrip(section, form)}
+                onEditEmail={(form, href) => void openUnlockEmail(section, form, href)}
               />
             ) : null}
 
