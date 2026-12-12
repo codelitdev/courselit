@@ -45,7 +45,7 @@ export function LearnerNameStep({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-3">
+    <form method="post" onSubmit={save} className="flex flex-col gap-3">
       <LearnerText2>{t("prompt")}</LearnerText2>
       <LearnerLabel theme={theme} htmlFor="learner-name" className="sr-only">
         {t("label")}

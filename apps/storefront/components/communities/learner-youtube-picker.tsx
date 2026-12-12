@@ -121,7 +121,7 @@ export function LearnerYoutubePicker({
         </Button>
       </ComposerTooltip>
       <LearnerPopoverContent className="w-80" align="start">
-        <form className="grid gap-3" onSubmit={add}>
+        <form method="post" className="grid gap-3" onSubmit={add}>
           <LearnerLabel htmlFor="youtube-link">{t("link")}</LearnerLabel>
           <LearnerInput
             id="youtube-link"

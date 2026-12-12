@@ -166,6 +166,7 @@ function CommunityProfileForm({
 
         {profile.fields.length > 0 ? (
           <form
+            method="post"
             className="grid gap-4"
             onSubmit={(event) => {
               event.preventDefault();
