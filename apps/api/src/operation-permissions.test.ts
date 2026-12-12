@@ -278,7 +278,7 @@ describe("mail operations", () => {
     expect(
       (
         await call(readKey.key, "PATCH", "/v1/school/mails/settings", {
-          postalAddress: { line1: "x", country: "US" },
+          postalAddress: { line1: "x", city: "y", country: "US" },
         })
       ).body,
     ).toMatchObject({ code: "forbidden" });

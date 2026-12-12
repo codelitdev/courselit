@@ -139,10 +139,25 @@ describe("mail changes in the audit log", () => {
       const call = (method: string, path: string, body?: unknown) =>
         dispatch(runtime, { method, path, headers, body });
 
+      // Anti-spam rules need the city, so a save without one is refused (#1174).
       expect(
         (
           await call("PATCH", "/v1/school/mails/settings", {
             postalAddress: { line1: "1 Main St", country: "US" },
+          })
+        ).status,
+      ).toBe(400);
+      expect(
+        (
+          await call("PATCH", "/v1/school/mails/settings", {
+            postalAddress: { line1: "1 Main St", city: " ", country: "US" },
+          })
+        ).status,
+      ).toBe(400);
+      expect(
+        (
+          await call("PATCH", "/v1/school/mails/settings", {
+            postalAddress: { line1: "1 Main St", city: "Springfield", country: "US" },
           })
         ).status,
       ).toBe(200);
