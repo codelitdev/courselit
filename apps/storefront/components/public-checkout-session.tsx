@@ -1,23 +1,5 @@
 "use client";
 
-import {
-  checkoutMarketingConsentBody,
-  marketingConsentLabel,
-} from "@/lib/checkout-marketing-consent";
-import { asksJoiningReason, checkoutAwaitsApproval } from "@/lib/community-membership";
-import {
-  communityCheckoutAccess,
-  upgradeCheckoutPlans,
-  upgradeEndsRecurringBilling,
-} from "@/lib/locked-spaces";
-import { useLearnerErrorMessage } from "@/lib/learner-errors";
-import { formatPlanPrice, formatPrice, isFreePlan } from "@/lib/price";
-import {
-  publicApiPath,
-  useCheckoutMarketingBox,
-  useLegalPages,
-  useSchoolId,
-} from "@/components/school-context";
 import type { MediaRef } from "@courselit/api-contract";
 import { formatMoney } from "@courselit/api-contract/money";
 import {
@@ -36,25 +18,13 @@ import { useFormatter, useTranslations } from "use-intl";
 import { CheckoutCouponField } from "@/components/checkout-coupon-field";
 import { CheckoutLoginForm } from "@/components/checkout-login-form";
 import { CheckoutOrderBump } from "@/components/checkout-order-bump";
-import { checkoutRenderState, checkoutSubmitLabel } from "@/lib/checkout-render-state";
-import {
-  type CheckoutTrialState,
-  checkoutTrialNotes,
-  checkoutTrialState,
-  dueTodayMinor,
-  pickerPlan,
-  startsTrial,
-} from "@/lib/checkout-trial";
-import {
-  type CheckoutAttemptStatus,
-  checkoutSucceeded,
-  thankYouAction,
-  thankYouMessageKey,
-  thankYouResourceName,
-  thankYouTitleKey,
-} from "@/lib/checkout-thank-you";
 import { CourseLitLoading } from "@/components/course-lit-loader";
-import { usePriceText } from "@/components/use-price-text";
+import {
+  publicApiPath,
+  useCheckoutMarketingBox,
+  useLegalPages,
+  useSchoolId,
+} from "@/components/school-context";
 import {
   LearnerBadge,
   LearnerCardImage,
@@ -66,6 +36,12 @@ import {
   LearnerSkeleton,
   LearnerTextarea,
 } from "@/components/themed-page-builder";
+import { usePriceText } from "@/components/use-price-text";
+import {
+  type CheckoutCommunityOffer,
+  checkoutSessionTarget,
+  productCheckoutPlans,
+} from "@/lib/checkout-community-plans";
 import {
   clearCouponCookie,
   couponErrorReason,
@@ -75,12 +51,41 @@ import {
   readCouponCookie,
 } from "@/lib/checkout-coupon";
 import {
+  checkoutMarketingConsentBody,
+  marketingConsentLabel,
+} from "@/lib/checkout-marketing-consent";
+import {
   type CheckoutItemLine,
   type CheckoutOrderBump as OrderBumpOffer,
   orderBumpErrorReason,
   summaryItemLines,
   visibleOrderBump,
 } from "@/lib/checkout-order-bump";
+import { checkoutRenderState, checkoutSubmitLabel } from "@/lib/checkout-render-state";
+import {
+  type CheckoutAttemptStatus,
+  checkoutSucceeded,
+  thankYouAction,
+  thankYouMessageKey,
+  thankYouResourceName,
+  thankYouTitleKey,
+} from "@/lib/checkout-thank-you";
+import {
+  type CheckoutTrialState,
+  checkoutTrialNotes,
+  checkoutTrialState,
+  dueTodayMinor,
+  pickerPlan,
+  startsTrial,
+} from "@/lib/checkout-trial";
+import { asksJoiningReason, checkoutAwaitsApproval } from "@/lib/community-membership";
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
+import {
+  communityCheckoutAccess,
+  upgradeCheckoutPlans,
+  upgradeEndsRecurringBilling,
+} from "@/lib/locked-spaces";
+import { formatPlanPrice, formatPrice, isFreePlan } from "@/lib/price";
 import { openRazorpayCheckout, type RazorpayCheckoutData } from "@/lib/razorpay";
 import { requestErrorFrom } from "@/lib/request-json";
 import { learnerHeaders } from "@/lib/school";
@@ -301,7 +306,11 @@ function CheckoutStatusView({
         </Button>
       ) : null}
       {isPaid && !awaitingApproval ? (
-        <Button theme={theme} type="button" onClick={() => void openResource(session, schoolId)}>
+        <Button
+          theme={theme}
+          type="button"
+          onClick={() => void openResource(session, schoolId)}
+        >
           {t(thankYouAction(session))}
         </Button>
       ) : null}
@@ -361,6 +370,10 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   const [session, setSession] = useState<CheckoutSession | null>(null);
   const [product, setProduct] = useState<Product | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
+  /** At a product's checkout, the community plans that also give it (#1083). */
+  const [communityOffer, setCommunityOffer] = useState<CheckoutCommunityOffer | null>(
+    null,
+  );
   // Until the plans arrive an empty list means "still loading", not "nothing
   // to buy"; telling visitors it isn't available yet sent them away.
   const [plansLoaded, setPlansLoaded] = useState(false);
@@ -399,20 +412,23 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   const [bumpBusy, setBumpBusy] = useState(false);
   const [bumpError, setBumpError] = useState<string | null>(null);
 
-  const loadSession = useCallback(async (checkoutSessionId: string) => {
-    const response = await fetch(
-      publicApiPath(
-        schoolId,
-        `/checkout-sessions/${encodeURIComponent(checkoutSessionId)}`,
-      ),
-      { credentials: "include", cache: "no-store", headers: learnerHeaders() },
-    );
-    if (!response.ok) throw new Error(t("errors.sessionExpired"));
-    const nextSession = (await response.json()) as CheckoutSession;
-    setSession(nextSession);
-    setSelectedPlanId((current) => current ?? nextSession.planId);
-    return nextSession;
-  }, [schoolId, t]);
+  const loadSession = useCallback(
+    async (checkoutSessionId: string) => {
+      const response = await fetch(
+        publicApiPath(
+          schoolId,
+          `/checkout-sessions/${encodeURIComponent(checkoutSessionId)}`,
+        ),
+        { credentials: "include", cache: "no-store", headers: learnerHeaders() },
+      );
+      if (!response.ok) throw new Error(t("errors.sessionExpired"));
+      const nextSession = (await response.json()) as CheckoutSession;
+      setSession(nextSession);
+      setSelectedPlanId((current) => current ?? nextSession.planId);
+      return nextSession;
+    },
+    [schoolId, t],
+  );
 
   // The three requests run in parallel and none waits for another: the form
   // renders once the session arrives, and the sign-in status and methods fill
@@ -481,7 +497,38 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     const plansPath =
       resourceType === "product"
         ? publicApiPath(schoolId, `/products/${encodeURIComponent(resourceId)}/plans`)
-        : publicApiPath(schoolId, `/communities/${encodeURIComponent(resourceId)}/plans`);
+        : publicApiPath(
+            schoolId,
+            `/communities/${encodeURIComponent(resourceId)}/plans`,
+          );
+    // Like the sales page, a product's checkout also offers the community
+    // plans that include the product. Without a public community it's none.
+    const communityPlansLoad: Promise<{ id: string; plans: Plan[] } | null> =
+      resourceType === "product"
+        ? Promise.all([
+            fetch(publicApiPath(schoolId, "/communities/community"), {
+              credentials: "include",
+              cache: "no-store",
+              headers: learnerHeaders(),
+            }),
+            fetch(publicApiPath(schoolId, "/communities/community/plans"), {
+              credentials: "include",
+              cache: "no-store",
+              headers: learnerHeaders(),
+            }),
+          ])
+            .then(async ([communityResponse, communityPlansResponse]) => {
+              if (!communityResponse.ok || !communityPlansResponse.ok) return null;
+              const community = (await communityResponse.json()) as { id?: string };
+              const body = (await communityPlansResponse.json()) as {
+                items?: Array<Plan & { includedProducts?: string[] }>;
+              };
+              return community.id
+                ? { id: community.id, plans: body.items ?? [] }
+                : null;
+            })
+            .catch(() => null)
+        : Promise.resolve(null);
     void Promise.all([
       fetch(resourcePath, {
         credentials: "include",
@@ -493,8 +540,9 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         cache: "no-store",
         headers: learnerHeaders(),
       }),
+      communityPlansLoad,
     ])
-      .then(async ([productResponse, plansResponse]) => {
+      .then(async ([productResponse, plansResponse, community]) => {
         if (!active) return;
         if (productResponse.ok) {
           const resource = (await productResponse.json()) as Product & {
@@ -521,11 +569,21 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
             setUpgradeFromPlanId(access.upgradeFromPlanId);
           }
         }
-        if (plansResponse.ok) {
-          const body = (await plansResponse.json()) as { items?: Plan[] };
-          setPlans(body.items?.length ? body.items : [fallbackPlan(session)]);
+        const own = plansResponse.ok
+          ? ((await plansResponse.json()) as { items?: Plan[] }).items
+          : undefined;
+        const ownPlans = own?.length ? own : [fallbackPlan(session)];
+        if (community) {
+          const offered = productCheckoutPlans(resourceId, ownPlans, community.plans);
+          setPlans(offered.plans);
+          setCommunityOffer(
+            offered.communityPlanIds.length
+              ? { communityId: community.id, planIds: offered.communityPlanIds }
+              : null,
+          );
         } else {
-          setPlans([fallbackPlan(session)]);
+          setPlans(ownPlans);
+          setCommunityOffer(null);
         }
       })
       .catch(() => {
@@ -663,9 +721,12 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
           // The offer went away; the refreshed session no longer shows it.
           await loadSession(session.id).catch(() => {});
           setNotice(
-            tBump(reason === "order_bump_already_owned" ? "alreadyOwned" : "unavailable", {
-              product: session.orderBump?.product.title ?? "",
-            }),
+            tBump(
+              reason === "order_bump_already_owned" ? "alreadyOwned" : "unavailable",
+              {
+                product: session.orderBump?.product.title ?? "",
+              },
+            ),
           );
           return;
         }
@@ -707,9 +768,8 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
       credentials: "include",
       headers: learnerHeaders({ "content-type": "application/json" }),
       body: JSON.stringify({
-        ...(session.resourceType === "product"
-          ? { productId: session.resourceId }
-          : { communityId: session.resourceId }),
+        // A community plan offered at a product's checkout switches it to the community.
+        ...checkoutSessionTarget(session, plan.id, communityOffer),
         planId: plan.id,
       }),
     });
@@ -803,9 +863,14 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
           if (cleared.ok) setSession((await cleared.json()) as CheckoutSession);
           else await loadSession(activeSession.id).catch(() => {});
           setNotice(
-            tBump(bumpReason === "order_bump_already_owned" ? "alreadyOwned" : "unavailable", {
-              product: offerTitle,
-            }),
+            tBump(
+              bumpReason === "order_bump_already_owned"
+                ? "alreadyOwned"
+                : "unavailable",
+              {
+                product: offerTitle,
+              },
+            ),
           );
           return;
         }
@@ -934,7 +999,9 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     return (
       <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-6 text-center">
         <Header1 theme={theme}>
-          {membershipStatus === "active" ? t("access.alreadyTitle") : t("access.deniedTitle")}
+          {membershipStatus === "active"
+            ? t("access.alreadyTitle")
+            : t("access.deniedTitle")}
         </Header1>
         <Text2 theme={theme}>
           {membershipStatus === "active"
@@ -982,7 +1049,11 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         <section className="flex flex-col gap-4">
           <Header4 theme={theme}>{t("personalInformation")}</Header4>
           {view.personalInfo === "skeleton" ? (
-            <div role="status" aria-label={t("loading")} className="flex flex-col gap-3">
+            <div
+              role="status"
+              aria-label={t("loading")}
+              className="flex flex-col gap-3"
+            >
               <LearnerSkeleton className="h-10 w-full" />
               <LearnerSkeleton className="h-10 w-40" />
             </div>
@@ -1225,7 +1296,9 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
                       </Caption>
                     </span>
                     <Text2 theme={theme} component="span">
-                      {formatPrice(line.amountMinor, session.currency, { text: priceText })}
+                      {formatPrice(line.amountMinor, session.currency, {
+                        text: priceText,
+                      })}
                     </Text2>
                   </li>
                 ))}
