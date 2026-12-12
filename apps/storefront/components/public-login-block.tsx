@@ -228,7 +228,7 @@ export function PublicLoginBlock() {
         <LearnerNameStep onDone={leaveAfterSignIn} />
       ) : showEmail ? (
         otpStep === "email" ? (
-          <form onSubmit={requestOtp} className="flex flex-col gap-3">
+          <form method="post" onSubmit={requestOtp} className="flex flex-col gap-3">
             <LearnerLabel theme={theme} htmlFor="login-email" className="sr-only">
               {t("emailLabel")}
             </LearnerLabel>
@@ -256,7 +256,7 @@ export function PublicLoginBlock() {
             </LearnerButton>
           </form>
         ) : (
-          <form onSubmit={verifyOtp} className="flex flex-col gap-3">
+          <form method="post" onSubmit={verifyOtp} className="flex flex-col gap-3">
             <LearnerLabel theme={theme} htmlFor="login-code">
               {t("codeLabel")}
             </LearnerLabel>
