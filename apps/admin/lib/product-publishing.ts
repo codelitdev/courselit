@@ -313,12 +313,33 @@ export function dripFormChanged(section: DripSection, form: DripForm): boolean {
   );
 }
 
-/** The badge on a section header, or null when it opens right away. */
-export function dripLabel(section: DripSection, locale?: string): string | null {
+/**
+ * Whether a section's "days after the previous section" release counts from
+ * enrolment: no section above it is released that way, as the course player
+ * and the sales page count it (#1096).
+ */
+export function dripCountsFromEnrolment(
+  sections: readonly DripSection[],
+  index: number,
+): boolean {
+  return !sections
+    .slice(0, Math.max(0, index))
+    .some((section) => section.dripEnabled && section.dripType === "relative-date");
+}
+
+/**
+ * The badge on a section header, or null when it opens right away. A
+ * relative release with no relative release above it counts from enrolment.
+ */
+export function dripLabel(
+  section: DripSection,
+  locale?: string,
+  fromEnrolment = false,
+): string | null {
   if (!section.dripEnabled || !section.dripType) return null;
   if (section.dripType === "relative-date") {
     const days = Math.round((section.dripDelaySeconds ?? 0) / SECONDS_PER_DAY);
-    return `Opens ${plural(days, "day")} after previous`;
+    return `Opens ${plural(days, "day")} after ${fromEnrolment ? "enrolment" : "previous"}`;
   }
   if (!section.dripAt) return null;
   const date = new Date(section.dripAt);

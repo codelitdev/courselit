@@ -7,6 +7,7 @@ import {
   dripBody,
   dripFormChanged,
   dripFormFor,
+  dripCountsFromEnrolment,
   dripLabel,
   hasDescription,
   launchChecklist,
@@ -286,6 +287,28 @@ describe("drip release", () => {
         "en-GB",
       ),
     ).toBe("Opens 1 Dec");
+  });
+
+  it("counts a relative release from enrolment when no section above drips by days (#1096)", () => {
+    const relative = {
+      ...none,
+      dripEnabled: true,
+      dripType: "relative-date" as const,
+      dripDelaySeconds: SECONDS_PER_DAY,
+    };
+    const exact = {
+      ...none,
+      dripEnabled: true,
+      dripType: "exact-date" as const,
+      dripAt: "2026-12-01T12:00:00.000Z",
+    };
+    expect(dripLabel(relative, undefined, true)).toBe("Opens 1 day after enrolment");
+    expect(dripCountsFromEnrolment([relative, none], 0)).toBe(true);
+    expect(dripCountsFromEnrolment([none, exact, relative], 2)).toBe(true);
+    expect(dripCountsFromEnrolment([relative, none, relative], 2)).toBe(false);
+    expect(dripCountsFromEnrolment([{ ...relative, dripEnabled: false }, relative], 1)).toBe(
+      true,
+    );
   });
 });
 
