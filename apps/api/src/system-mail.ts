@@ -187,18 +187,51 @@ export function smtpFrom(
   return { name: fromName, address };
 }
 
+/**
+ * When a team invitation expires, as people read dates ("December 19, 2026
+ * at 6:11 PM GMT+5:30"), in the school's time zone, or UTC when the school
+ * has none (or an unknown one).
+ */
+export function formatInvitationExpiry(
+  expiresAt: Date,
+  timeZone?: string | null,
+): string {
+  const options: Intl.DateTimeFormatOptions = {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  };
+  if (timeZone) {
+    try {
+      return new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(
+        expiresAt,
+      );
+    } catch {
+      // An unknown zone falls back to UTC.
+    }
+  }
+  return new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(
+    expiresAt,
+  );
+}
+
 export function sendTeamInvitationEmail(input: {
   email: string;
   acceptUrl: string;
   schoolName: string;
   inviterName: string | null;
   expiresAt: Date;
+  /** The school's IANA time zone, for the expiry date. */
+  timeZone?: string | null;
 }): Promise<SystemMailDelivery> {
   const acceptUrl = escapeHtml(input.acceptUrl);
   const email = escapeHtml(input.email);
   const schoolName = escapeHtml(input.schoolName);
   const inviterName = escapeHtml(input.inviterName || "Someone");
-  const expiresAt = input.expiresAt.toUTCString();
+  const expiresAt = formatInvitationExpiry(input.expiresAt, input.timeZone);
   const subjectSchoolName = input.schoolName.replace(/[\r\n]+/g, " ").trim();
   return sendSystemMail({
     to: input.email,

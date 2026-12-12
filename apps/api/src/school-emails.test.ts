@@ -243,7 +243,7 @@ describe("school emails", () => {
       {
         title: "Your first learner: Starter kit",
         body: expect.stringContaining(
-          "Congratulations on your first learner! first enrolled in Starter kit (Free).",
+          "Congratulations on your first learner! first got Starter kit (Free).",
         ),
         href: `/products/${productId}/customers`,
       },
@@ -253,22 +253,22 @@ describe("school emails", () => {
       await ownerEmails("Your first learner: Starter kit | School A"),
     ).toHaveLength(1);
 
-    // Anyone after them is a new enrolment.
+    // Anyone after them is a new download (an enrolment alert).
     expect((await signUp("second@example.com")).status).toBe(200);
     expect(await ownerAlerts("first_learner")).toHaveLength(1);
     expect(await ownerAlerts("new_enrolment")).toEqual([
       {
-        title: "New enrolment: Starter kit",
-        body: "second enrolled in Starter kit for free.",
+        title: "New download: Starter kit",
+        body: "second got Starter kit for free.",
         href: `/products/${productId}/customers`,
       },
     ]);
-    expect(await ownerEmails("New enrolment: Starter kit | School A")).toHaveLength(1);
+    expect(await ownerEmails("New download: Starter kit | School A")).toHaveLength(1);
 
     // Signing up again for something they already have alerts nobody.
     expect((await signUp("second@example.com")).status).toBe(200);
     expect(await ownerAlerts("new_enrolment")).toHaveLength(1);
-    expect(await ownerEmails("New enrolment: Starter kit | School A")).toHaveLength(1);
+    expect(await ownerEmails("New download: Starter kit | School A")).toHaveLength(1);
 
     // With the preference off, the owner hears nothing.
     const off = await dispatch(runtime, {
@@ -280,7 +280,7 @@ describe("school emails", () => {
     expect(off.status).toBe(200);
     expect((await signUp("third@example.com")).status).toBe(200);
     expect(await ownerAlerts("new_enrolment")).toHaveLength(1);
-    expect(await ownerEmails("New enrolment: Starter kit | School A")).toHaveLength(1);
+    expect(await ownerEmails("New download: Starter kit | School A")).toHaveLength(1);
     // The visitor still gets their download.
     expect(
       (await queuedEmails(runtime)).filter((email) => email.to === "third@example.com"),

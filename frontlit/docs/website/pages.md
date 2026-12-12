@@ -55,7 +55,7 @@ Every school comes with three system pages. They can't be deleted and their addr
 | Page | Address | Starts as |
 | --- | --- | --- |
 | Homepage | `/` | Published, with a hero, your offers and a newsletter signup |
-| Terms of Service | `/terms` | A draft with starter text that names your school |
+| Terms of use | `/terms` | A draft with starter text that names your school |
 | Privacy policy | `/privacy` | A draft with starter text that names your school |
 
 <Callout type="note" title="Review and publish your legal pages">

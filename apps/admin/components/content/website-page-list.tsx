@@ -125,7 +125,7 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
     event.preventDefault();
     const name = createFormRef.current.name.trim();
     if (!name) {
-      setCreateError(`Enter a ${onlyBlogs ? "blog" : "page"} name.`);
+      setCreateError(`Enter a ${onlyBlogs ? "post" : "page"} name.`);
       return;
     }
 
@@ -146,7 +146,7 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
           message?: string;
         } | null;
         throw new Error(
-          body?.message || `Unable to create the ${onlyBlogs ? "blog" : "page"}.`,
+          body?.message || `Unable to create the ${onlyBlogs ? "post" : "page"}.`,
         );
       }
       const page = (await response.json()) as WebsiteContent;
@@ -164,7 +164,7 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
       setCreateError(
         caught instanceof Error
           ? caught.message
-          : `Unable to create the ${onlyBlogs ? "blog" : "page"}.`,
+          : `Unable to create the ${onlyBlogs ? "post" : "page"}.`,
       );
     } finally {
       setCreating(false);
@@ -173,7 +173,7 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
 
   async function deletePage() {
     if (!pageToDelete) return;
-    const kind = onlyBlogs ? "blog" : "page";
+    const kind = onlyBlogs ? "post" : "page";
     setDeleting(true);
     try {
       const response = await fetch(
@@ -188,7 +188,7 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
       }
       setPages((current) => current.filter((page) => page.id !== pageToDelete.id));
       setPageToDelete(null);
-      toast.success(onlyBlogs ? "Blog deleted." : "Page deleted.");
+      toast.success(onlyBlogs ? "Post deleted." : "Page deleted.");
     } catch (caught: unknown) {
       toast.error(
         caught instanceof Error ? caught.message : `Unable to delete the ${kind}.`,
@@ -211,7 +211,7 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
           action={
             <Button type="button" onClick={openCreateDialog}>
               <Plus className="size-4" />
-              {onlyBlogs ? "New blog" : "New page"}
+              {onlyBlogs ? "New post" : "New page"}
             </Button>
           }
         />
@@ -240,7 +240,7 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
             action={
               <Button onClick={openCreateDialog}>
                 <Plus className="size-4" />
-                {onlyBlogs ? "New blog" : "New page"}
+                {onlyBlogs ? "New post" : "New page"}
               </Button>
             }
           />
@@ -319,7 +319,7 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
                         onSelect={() => setPageToDelete(page)}
                       >
                         <Trash2 className="size-4" />
-                        {onlyBlogs ? "Delete blog" : "Delete page"}
+                        {onlyBlogs ? "Delete post" : "Delete page"}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -337,10 +337,10 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{onlyBlogs ? "Delete blog?" : "Delete page?"}</DialogTitle>
+            <DialogTitle>{onlyBlogs ? "Delete post?" : "Delete page?"}</DialogTitle>
             <DialogDescription>
               {pageToDelete?.name} will be removed from your website. Images and files
-              used only by this {onlyBlogs ? "blog" : "page"} are deleted from the media
+              used only by this {onlyBlogs ? "post" : "page"} are deleted from the media
               library. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
@@ -368,10 +368,10 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
         <DialogContent>
           <form onSubmit={createPage}>
             <DialogHeader>
-              <DialogTitle>{onlyBlogs ? "New blog" : "New page"}</DialogTitle>
+              <DialogTitle>{onlyBlogs ? "New post" : "New page"}</DialogTitle>
               <DialogDescription>
                 {onlyBlogs
-                  ? "Create a blog page for your school."
+                  ? "Create a post for your school's blog."
                   : "Create a page for your school website."}
               </DialogDescription>
             </DialogHeader>
@@ -384,7 +384,7 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
                   createFormRef.current.name = event.target.value;
                   setCreateName(event.target.value);
                 }}
-                placeholder={onlyBlogs ? "My first blog" : "About us"}
+                placeholder={onlyBlogs ? "My first post" : "About us"}
                 autoFocus
                 disabled={creating}
               />
@@ -404,7 +404,7 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
                 Cancel
               </Button>
               <Button type="submit" disabled={creating || !createName.trim()}>
-                {creating ? "Creating…" : onlyBlogs ? "Create blog" : "Create page"}
+                {creating ? "Creating…" : onlyBlogs ? "Create post" : "Create page"}
               </Button>
             </DialogFooter>
           </form>

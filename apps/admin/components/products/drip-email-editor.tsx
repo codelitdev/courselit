@@ -13,6 +13,11 @@ import {
 import { Button } from "@/components/ui/codelit/button";
 import { Label } from "@/components/ui/codelit/label";
 import { Switch } from "@/components/ui/codelit/switch";
+import {
+  DEFAULT_UNLOCK_BODY,
+  initialUnlockSubject,
+  unlockEmailStatus,
+} from "@/lib/drip-email";
 
 type DripEmail = {
   sectionId: string;
@@ -33,8 +38,7 @@ const DEFAULT_UNLOCK_EMAIL: Email = {
     {
       blockType: "text",
       settings: {
-        content:
-          "# A new section is open\n\nThe next part of your course is now available. Sign in to pick up where you left off.",
+        content: DEFAULT_UNLOCK_BODY,
         alignment: "left",
       },
     },
@@ -123,9 +127,10 @@ export function DripEmailEditor({
         if (!active) return;
         const nextEmail = parseEmailContent(dripEmail.content);
         setSchoolId(selectedSchool.id);
-        subjectRef.current = dripEmail.subject;
+        const nextSubject = initialUnlockSubject(dripEmail);
+        subjectRef.current = nextSubject;
         emailRef.current = nextEmail;
-        setSubject(dripEmail.subject);
+        setSubject(nextSubject);
         setEnabled(dripEmail.enabled);
         setEmail(nextEmail);
         setSaved(Boolean(dripEmail.updatedAt));
@@ -200,6 +205,8 @@ export function DripEmailEditor({
     }
   }
 
+  const status = unlockEmailStatus({ saving, saved, edited });
+
   if (loading) {
     return (
       <div className="flex h-dvh w-full items-center justify-center bg-background p-6">
@@ -256,19 +263,19 @@ export function DripEmailEditor({
             role="status"
             aria-live="polite"
           >
-            {saving ? (
+            {status === "saving" ? (
               <>
                 <CourseLitLoadingIcon size={14} />
                 <span>Saving…</span>
               </>
-            ) : saved ? (
+            ) : status === "saved" ? (
               <>
                 <Check className="size-3.5 text-emerald-600" />
                 <span className="font-medium text-emerald-600">Saved</span>
               </>
-            ) : (
+            ) : status === "unsaved" ? (
               <span>Unsaved changes</span>
-            )}
+            ) : null}
           </div>
           <Button
             type="button"

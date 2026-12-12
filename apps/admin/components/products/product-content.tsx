@@ -213,7 +213,7 @@ function DripEditor({
             </span>
             {fromEnrolment ? (
               <p className="text-xs text-muted-foreground">
-                No section above opens after a delay, so this counts from enrolment.
+                No section above opens after a delay, so this counts from enrollment.
               </p>
             ) : null}
           </div>

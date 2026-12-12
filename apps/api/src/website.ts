@@ -152,8 +152,8 @@ function systemPages(schoolName: string | null | undefined): ReadonlyArray<{
     { slug: "", name: "Homepage", title: "", body: HOME_PAGE_TEMPLATE, published: true },
     {
       slug: "terms",
-      name: "Terms of Service",
-      title: "Terms of Service",
+      name: "Terms of use",
+      title: "Terms of use",
       body: [
         bodyWidget("courselit-terms-text", "rich-text", {
           text: termsOfServiceDoc(schoolName),

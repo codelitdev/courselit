@@ -41,6 +41,7 @@ import {
   buyOptionCopy,
   buyOptions,
   leadMagnetConsentWording,
+  showsPlanName,
 } from "./plan-copy";
 
 function resourceForBanner(
@@ -354,9 +355,11 @@ export default function BannerWidget({
           </div>
         ) : (
           <div className="flex flex-col gap-1">
-            <Text2 theme={resolvedTheme} className="text-muted-foreground">
-              {selected.plan.name}
-            </Text2>
+            {showsPlanName(selected.plan.name, selectedCopy.price) ? (
+              <Text2 theme={resolvedTheme} className="text-muted-foreground">
+                {selected.plan.name}
+              </Text2>
+            ) : null}
             <div className="flex flex-wrap items-baseline gap-x-2">
               <Header2 theme={resolvedTheme} as="p">
                 {selectedCopy.price}

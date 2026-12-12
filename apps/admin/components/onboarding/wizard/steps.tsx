@@ -76,7 +76,7 @@ import {
   type OfferSuggestion,
   offerIsLive,
   offerSharePath,
-  offerTitleOr,
+  offerTitleInSentence,
   paidNoteKind,
   type SubdomainStatus,
   shareLabel,
@@ -227,7 +227,7 @@ export function AboutStep({
       <StepHeader
         eyebrow="Welcome to CourseLit"
         title="First, what should we call you?"
-        sub="Your name goes on your community posts and the certificates you issue."
+        sub="Your name goes on your community posts and the certificates you offer."
       />
       <FieldBlock
         label="Your name"
@@ -428,7 +428,7 @@ export function SchoolStep({
           <FieldBlock
             label="Language"
             htmlFor="f-lang"
-            hint="For your site and learner emails. You can change it later in Settings."
+            hint="For your site and learner emails. You can change it later in Website › Settings."
           >
             <Select
               value={data.locale}
@@ -582,7 +582,7 @@ function PriceSection({
   error?: string;
 }) {
   const paid = data.price === "paid";
-  const title = offerTitleOr(data) || "your offer";
+  const title = offerTitleInSentence(data) || "your offer";
   return (
     <section className="flex flex-col gap-3 border-t border-border pt-5">
       <h2 className="text-base font-semibold">Price</h2>
@@ -911,7 +911,7 @@ export function BuildStep({
             disabled={disabled}
             payments={payments}
             error={errors.price}
-            freeHint={<Hint>Anyone can enrol after signing up with their email.</Hint>}
+            freeHint={<Hint>Anyone can enroll after signing up with their email.</Hint>}
           />
         </>
       ) : null}
@@ -1601,7 +1601,7 @@ export function LiveStep({
           label={shareLabel(data.offer)}
           hint={
             !offerIsLive(data)
-              ? `This link works once ${offerTitleOr(data)} has a price.`
+              ? `This link works once ${offerTitleInSentence(data)} has a price.`
               : online
                 ? undefined
                 : "This link works once your site is live."

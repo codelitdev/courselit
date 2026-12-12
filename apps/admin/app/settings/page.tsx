@@ -73,7 +73,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/codelit/select";
-import currencies from "@/data/currencies.json";
+import { CURRENCIES_BY_NAME } from "@/lib/currency-options";
 
 const GENERAL_SETTINGS_TABS = ["payment", "time-zone", "team", "notifications", "login-providers", "api-keys", "ai-assistants", "storage", "audit-log"] as const;
 const MAIL_SETTINGS_TABS = ["delivery", "signups"] as const;
@@ -496,7 +496,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {currencies.map((item) => (
+                      {CURRENCIES_BY_NAME.map((item) => (
                         <SelectItem key={item.isoCode} value={item.isoCode}>
                           {item.name}
                         </SelectItem>

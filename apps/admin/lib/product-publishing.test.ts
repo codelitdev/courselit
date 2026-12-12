@@ -303,7 +303,7 @@ describe("drip release", () => {
       dripType: "exact-date" as const,
       dripAt: "2026-12-01T12:00:00.000Z",
     };
-    expect(dripLabel(relative, undefined, true)).toBe("Opens 1 day after enrolment");
+    expect(dripLabel(relative, undefined, true)).toBe("Opens 1 day after enrollment");
     expect(dripCountsFromEnrolment([relative, none], 0)).toBe(true);
     expect(dripCountsFromEnrolment([none, exact, relative], 2)).toBe(true);
     expect(dripCountsFromEnrolment([relative, none, relative], 2)).toBe(false);

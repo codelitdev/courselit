@@ -9,6 +9,7 @@ import {
   computeEffectiveCourseLitPermissions,
   expandCourseLitPermissionPreset,
 } from "@courselit/api-contract/team-permissions";
+import { Badge } from "@codelitdev/design-system";
 import { Checkbox } from "@/components/ui/codelit/checkbox";
 import { Label } from "@/components/ui/codelit/label";
 import {
@@ -164,15 +165,20 @@ export function PermissionPicker({
                       disabled={implied}
                       onCheckedChange={(value) => toggle(permission, value === true)}
                     />
-                    <span>
-                      {permission}
+                    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                      <span>{permission}</span>
                       {implied && (
-                        <span className="ml-1 text-xs text-muted-foreground">
-                          (implied)
-                        </span>
+                        <span className="text-xs text-muted-foreground"> (implied)</span>
                       )}
+                      {/* The space keeps "sensitive" apart from the scope in copied
+                          and read-aloud text; the flex gap separates it on screen. */}
                       {highImpact && (
-                        <span className="ml-1 text-xs text-amber-700">sensitive</span>
+                        <>
+                          {" "}
+                          <Badge variant="warning">
+                            sensitive
+                          </Badge>
+                        </>
                       )}
                     </span>
                   </label>

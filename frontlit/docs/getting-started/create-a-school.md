@@ -34,7 +34,7 @@ The same step has three optional questions: **What do you teach?**, **What will 
 Fill in:
 
 - **School name**, for example "Inkwell Studio".
-- **Site address**, which is suggested from your name and checked for availability. It must be 3 to 63 characters, using lowercase letters, numbers and single hyphens. If it is taken, the wizard suggests alternatives. Reserved addresses such as `www`, `app`, `api`, `admin`, `login`, `billing`, `support` and `docs` can't be used and show as taken.
+- **Site address**, which is suggested from your name and checked for availability. It must be 3 to 63 characters, using lowercase letters, numbers and single hyphens. Spaces you type become hyphens. If it is taken, the wizard suggests alternatives. Reserved addresses such as `www`, `app`, `api`, `admin`, `login`, `billing`, `support` and `docs` can't be used and show as taken.
 - **Currency**, which sets the prices learners see. You can pick any currency that **Settings** › **Payments** offers; type a code or a name, such as `JPY` or "rupee", to find it. It starts as your browser region's currency.
 - **Language**, for your site and learner emails. The choices are English, Español, Français, Deutsch, Português (Brasil) and Italiano. It starts as your browser's language when it's one of these. You can change it later; see [Site language](/docs/website/site-language).
 

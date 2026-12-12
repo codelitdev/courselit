@@ -59,7 +59,7 @@ The header and footer are the same on every page of your site. When you change t
 
 Type a new address in the **Page URL** box and click outside the box. The editor removes any leading or trailing slashes and saves the new address immediately. If another page already uses it, the change is refused and the old address stays.
 
-The box is disabled for the Homepage, Terms of Service and Privacy policy pages, and for sales pages, because their addresses are fixed.
+The box is disabled for the Homepage, Terms of use and Privacy policy pages, and for sales pages, because their addresses are fixed.
 
 ## Set SEO details
 

@@ -119,8 +119,18 @@ describe("subdomain rules", () => {
     expect(slugify("a".repeat(80)).length).toBe(63);
   });
 
+  it("joins words across apostrophes", () => {
+    expect(slugify("Lena's Template Shop")).toBe("lenas-template-shop");
+    expect(slugify("Lena’s Template Shop")).toBe("lenas-template-shop");
+  });
+
   it("sanitizes typed subdomains", () => {
-    expect(sanitizeSubdomainInput("My School!")).toBe("myschool");
+    expect(sanitizeSubdomainInput("My School!")).toBe("my-school");
+    expect(sanitizeSubdomainInput("Bad Address")).toBe("bad-address");
+    expect(sanitizeSubdomainInput("bad  _address")).toBe("bad-address");
+    // A space typed at the end stays a hyphen, so the next word can follow.
+    expect(sanitizeSubdomainInput("bad ")).toBe("bad-");
+    expect(sanitizeSubdomainInput("lena's")).toBe("lenas");
     expect(sanitizeSubdomainInput("a--b")).toBe("a-b");
   });
 

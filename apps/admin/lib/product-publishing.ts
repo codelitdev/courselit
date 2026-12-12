@@ -350,7 +350,7 @@ export function dripLabel(
   if (!section.dripEnabled || !section.dripType) return null;
   if (section.dripType === "relative-date") {
     const days = Math.round((section.dripDelaySeconds ?? 0) / SECONDS_PER_DAY);
-    return `Opens ${plural(days, "day")} after ${fromEnrolment ? "enrolment" : "previous"}`;
+    return `Opens ${plural(days, "day")} after ${fromEnrolment ? "enrollment" : "previous"}`;
   }
   if (!section.dripAt) return null;
   const date = new Date(section.dripAt);

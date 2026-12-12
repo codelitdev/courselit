@@ -59,6 +59,15 @@ export function leadMagnetConsentWording(
 
 /** Wording for one way to buy, in the language of `text` (English by
  * default). Button captions match main: "Buy now" and "Get for free". */
+/**
+ * Whether the buy card names the only plan above its price. A plan called
+ * "Free" above the price "Free" says the same thing twice (#1179).
+ */
+export function showsPlanName(planName: string, price: string): boolean {
+  const name = planName.trim();
+  return Boolean(name) && name.toLocaleLowerCase() !== price.trim().toLocaleLowerCase();
+}
+
 export function buyOptionCopy(
   { plan, source }: BuyOption,
   { leadMagnet, schoolName }: { leadMagnet: boolean; schoolName?: string | null },

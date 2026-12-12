@@ -5,6 +5,7 @@ import {
   buyOptions,
   leadMagnetConsentNotice,
   leadMagnetConsentWording,
+  showsPlanName,
 } from "./plan-copy";
 
 const plan = (overrides: Partial<CourseLitPlan>): CourseLitPlan => ({
@@ -159,5 +160,21 @@ describe("lead magnet consent", () => {
       `Free checklist — ${notice}`,
     );
     expect(leadMagnetConsentWording("", notice)).toBe(notice);
+  });
+});
+
+describe("showsPlanName", () => {
+  it("hides a plan name that repeats the price", () => {
+    expect(showsPlanName("Free", "Free")).toBe(false);
+    expect(showsPlanName(" free ", "Free")).toBe(false);
+  });
+
+  it("shows a plan name that says something else", () => {
+    expect(showsPlanName("Starter", "Free")).toBe(true);
+    expect(showsPlanName("Lifetime", "$49")).toBe(true);
+  });
+
+  it("hides an empty plan name", () => {
+    expect(showsPlanName("  ", "$49")).toBe(false);
   });
 });

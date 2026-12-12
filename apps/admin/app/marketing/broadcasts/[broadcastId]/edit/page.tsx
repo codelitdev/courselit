@@ -37,6 +37,7 @@ import {
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
 import { audienceNote, subscribedAudience } from "@/lib/broadcast-audience";
+import { countNoun } from "@/lib/count-noun";
 import {
   BROADCAST_SENDING_REFRESH_MS,
   getFutureBroadcastDeliveryDate,
@@ -715,7 +716,7 @@ export default function BroadcastDetailsPage({
                     filterDefinitions={filterDefinitions}
                     onChange={setFilter}
                     count={recipientCount ?? undefined}
-                    countLabel={recipientCount === 1 ? "recipient" : "recipients"}
+                    countLabel={countNoun(recipientCount, "recipient")}
                     disabled={!editable || !canWrite || saving || working}
                     defaultSegmentLabel="Everyone"
                   />
@@ -832,7 +833,8 @@ export default function BroadcastDetailsPage({
                   <DialogTitle>Schedule this broadcast?</DialogTitle>
                   <DialogDescription>
                     “{title || "Untitled broadcast"}” will be sent to{" "}
-                    {recipientCount ?? "eligible"} {recipientCount === 1 ? "recipient" : "recipients"} at the selected time.
+                    {recipientCount ?? "eligible"}{" "}
+                    {countNoun(recipientCount, "recipient")} at the selected time.
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-1.5 py-2">
@@ -872,7 +874,8 @@ export default function BroadcastDetailsPage({
                   <DialogTitle>Send this broadcast now?</DialogTitle>
                   <DialogDescription>
                     “{title || "Untitled broadcast"}” will be sent to{" "}
-                    {recipientCount ?? "eligible"} recipients immediately. This action
+                    {recipientCount ?? "eligible"}{" "}
+                    {countNoun(recipientCount, "recipient")} immediately. This action
                     cannot be undone.
                   </DialogDescription>
                 </DialogHeader>

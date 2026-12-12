@@ -71,6 +71,8 @@ type Purchase = {
   awaitingApproval: boolean;
   resourceType: "product" | "community";
   resourceId: string;
+  /** A product's kind: a download is got, not enrolled in. */
+  productKind?: "course" | "download";
   title: string;
   planName: string;
   /** The plan's own line and the add-on the learner ticked, if they did. */
@@ -110,6 +112,7 @@ type AlertedPurchase = Pick<
   | "awaitingApproval"
   | "resourceType"
   | "resourceId"
+  | "productKind"
   | "title"
   | "planName"
 > & { lines?: Purchase["lines"] };
@@ -220,6 +223,7 @@ async function claimProductPayment(
     awaitingApproval: false,
     resourceType: "product",
     resourceId: row.product.publicId,
+    productKind: row.product.kind,
     title: row.product.title,
     planName: row.plan.name,
     lines: await purchaseLines(
@@ -523,15 +527,17 @@ async function alertStaff(
 
 /** The staff alert for a free product enrolment. */
 export function enrolmentAlertText(
-  purchase: Pick<Purchase, "title" | "planName">,
+  purchase: Pick<Purchase, "title" | "planName" | "productKind">,
   who: string,
 ): { title: string; body: string } {
+  const download = purchase.productKind === "download";
+  const verb = download ? "got" : "enrolled in";
   return {
-    title: `New enrolment: ${purchase.title}`,
+    title: `${download ? "New download" : "New enrollment"}: ${purchase.title}`,
     // A plan already called "Free" would read "(Free) for free".
     body: /\bfree\b/i.test(purchase.planName)
-      ? `${who} enrolled in ${purchase.title} for free.`
-      : `${who} enrolled in ${purchase.title} (${purchase.planName}) for free.`,
+      ? `${who} ${verb} ${purchase.title} for free.`
+      : `${who} ${verb} ${purchase.title} (${purchase.planName}) for free.`,
   };
 }
 
@@ -542,7 +548,10 @@ export function enrolmentAlertText(
  */
 export function milestoneAlertText(
   milestone: "first_sale" | "first_learner",
-  purchase: Pick<Purchase, "resourceType" | "resourceId" | "title" | "planName"> & {
+  purchase: Pick<
+    Purchase,
+    "resourceType" | "resourceId" | "productKind" | "title" | "planName"
+  > & {
     lines?: Purchase["lines"];
   },
   who: string,
@@ -553,6 +562,9 @@ export function milestoneAlertText(
   email: NotificationEmailContent;
 } {
   const community = purchase.resourceType === "community";
+  // A download is got once, not taken like a course: no "enrolled in" or
+  // "once they've settled in".
+  const download = !community && purchase.productKind === "download";
   const addOn = purchase.lines?.addOn;
   const intro =
     milestone === "first_sale"
@@ -562,11 +574,14 @@ export function milestoneAlertText(
           addOn ? ` and added ${addOn.title}, for ${amount} in total.` : ` for ${amount}.`
         }`
       : `Congratulations on your first ${community ? "member" : "learner"}! ${who} ${
-          community ? "joined" : "enrolled in"
+          community ? "joined" : download ? "got" : "enrolled in"
         } ${purchase.title} (${purchase.planName}).`;
+  const askForTestimonial = download
+    ? `ask ${who} for a testimonial once they've had a chance to use it`
+    : `ask ${who} for a testimonial once they've settled in`;
   const steps = [
     {
-      text: `Ask ${who} for a testimonial once they've settled in. A few kind words from a real ${
+      text: `${askForTestimonial[0].toUpperCase()}${askForTestimonial.slice(1)}. A few kind words from a real ${
         community ? "member" : "customer"
       } help the next person decide.`,
       link: {
@@ -584,7 +599,7 @@ export function milestoneAlertText(
       milestone === "first_sale"
         ? `Your first sale: ${purchase.title}`
         : `Your first ${community ? "member" : "learner"}: ${purchase.title}`,
-    body: `${intro} Next: ask ${who} for a testimonial once they've settled in, and set up a welcome sequence for everyone who joins after them.`,
+    body: `${intro} Next: ${askForTestimonial}, and set up a welcome sequence for everyone who joins after them.`,
     email: { paragraphs: [intro, "Here's what to do next:"], steps },
   };
 }
@@ -988,6 +1003,7 @@ export async function notifyFreeEnrolment(
           awaitingApproval: false,
           resourceType: "product",
           resourceId: row.product.publicId,
+          productKind: row.product.kind,
           title: row.product.title,
           planName: plan?.name ?? "Free",
         },

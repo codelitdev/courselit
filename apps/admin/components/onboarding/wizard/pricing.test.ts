@@ -181,7 +181,7 @@ describe("live copy", () => {
     });
     expect(offerIsLive(priced)).toBe(true);
     expect(liveSubtitle(priced)).toBe(
-      "Learners can visit your site and enrol in Watercolour basics now.",
+      "Learners can visit your site and enroll in Watercolour basics now.",
     );
     expect(laterItems(priced)).toEqual([]);
   });

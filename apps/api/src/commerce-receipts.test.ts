@@ -685,11 +685,58 @@ describe("enrolment and milestone alert text", () => {
 
   it("describes a free product enrolment", () => {
     expect(enrolmentAlertText({ title: "Intro", planName: "Free" }, "Ada")).toEqual({
-      title: "New enrolment: Intro",
+      title: "New enrollment: Intro",
       body: "Ada enrolled in Intro for free.",
     });
     expect(enrolmentAlertText({ title: "Intro", planName: "Scholarship" }, "Ada").body).toBe(
       "Ada enrolled in Intro (Scholarship) for free.",
+    );
+  });
+
+  it("says a free download was got, not enrolled in", () => {
+    const download = {
+      resourceType: "product" as const,
+      resourceId: "prd_1",
+      productKind: "download" as const,
+      title: "Client tracker",
+      planName: "Free",
+    };
+    const alert = milestoneAlertText("first_learner", download, "Ada", "$0.00");
+    expect(alert.email.paragraphs[0]).toBe(
+      "Congratulations on your first learner! Ada got Client tracker (Free).",
+    );
+    expect(alert.body).not.toContain("enrolled");
+    expect(alert.body).not.toContain("settled in");
+    expect(alert.body).toContain(
+      "Next: ask Ada for a testimonial once they've had a chance to use it,",
+    );
+    expect(alert.email.steps[0]?.text).toStartWith(
+      "Ask Ada for a testimonial once they've had a chance to use it.",
+    );
+    expect(enrolmentAlertText(download, "Ada")).toEqual({
+      title: "New download: Client tracker",
+      body: "Ada got Client tracker for free.",
+    });
+  });
+
+  it("keeps the course wording for a first course learner", () => {
+    const alert = milestoneAlertText(
+      "first_learner",
+      {
+        resourceType: "product",
+        resourceId: "prd_2",
+        productKind: "course",
+        title: "Intro",
+        planName: "Free",
+      },
+      "Ada",
+      "$0.00",
+    );
+    expect(alert.email.paragraphs[0]).toBe(
+      "Congratulations on your first learner! Ada enrolled in Intro (Free).",
+    );
+    expect(alert.email.steps[0]?.text).toStartWith(
+      "Ask Ada for a testimonial once they've settled in.",
     );
   });
 
@@ -802,13 +849,13 @@ describe.serial("commerce: enrolment alerts and milestones", () => {
     expect(await ownerNotifications(setup, "first_learner")).toHaveLength(1);
     expect(await ownerNotifications(setup, "new_enrolment")).toEqual([
       {
-        title: "New enrolment: Paid course",
+        title: "New enrollment: Paid course",
         body: "second-free enrolled in Paid course for free.",
         href: `/products/${setup.productId}/customers`,
       },
     ]);
     expect(
-      await ownerEmails(setup, "New enrolment: Paid course | School A"),
+      await ownerEmails(setup, "New enrollment: Paid course | School A"),
     ).toHaveLength(1);
     // Free enrolments are no sales.
     expect(await ownerNotifications(setup, "new_sale")).toHaveLength(0);
@@ -835,7 +882,7 @@ describe.serial("commerce: enrolment alerts and milestones", () => {
     expect((await checkout(setup.runtime, third, setup.freePlanId)).status).toBe(201);
     expect(await ownerNotifications(setup, "new_enrolment")).toHaveLength(1);
     expect(
-      await ownerEmails(setup, "New enrolment: Paid course | School A"),
+      await ownerEmails(setup, "New enrollment: Paid course | School A"),
     ).toHaveLength(1);
     // The learner still gets their confirmation.
     expect(await receiptsTo(setup.runtime, "third-free@example.com")).toHaveLength(1);
