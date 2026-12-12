@@ -1,11 +1,11 @@
 {
   "title": "Checkout",
   "loading": "Loading checkout",
-  "personalInformation": "Personal Information",
+  "personalInformation": "Personal information",
   "learnerEmail": "<b>Email:</b> {email}",
   "learnerName": "<b>Name:</b> {name}",
   "termsNotice": "By submitting, you accept the <link>Terms</link>.",
-  "selectPlan": "Select Your Plan",
+  "selectPlan": "Select your plan",
   "loadingPlans": "Loading plans…",
   "notAvailable": "{resourceType, select, community {This community is not available for checkout yet.} other {This product is not available for checkout yet.}}",
   "includedProducts": "{count, plural, one {# product included} other {# products included}}",

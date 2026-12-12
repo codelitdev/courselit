@@ -625,7 +625,7 @@ export function EventEditor({
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirm(null)}>
-              Keep it
+              {confirm === "publish" ? "Keep as draft" : "Keep event"}
             </Button>
             <Button
               variant={confirm === "publish" ? "primary" : "destructive"}

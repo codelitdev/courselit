@@ -234,7 +234,7 @@ export function ProductCertificates({
             checked={enabled}
             onCheckedChange={(checked) => onToggle(checked === true)}
             disabled={loading || saving}
-            aria-label="Issue certificates"
+            aria-label="Offer certificates"
           />
         </div>
       </div>
@@ -246,9 +246,9 @@ export function ProductCertificates({
         >
           <div className="flex items-center justify-between gap-4">
             <div>
-              <h3 className="font-semibold">Certificate Template</h3>
+              <h3 className="font-semibold">Certificate template</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Customize the content and branding for issued certificates.
+                Customize what learners see on the certificate they download when they finish.
               </p>
             </div>
             <CollapsibleTrigger asChild>
@@ -273,7 +273,7 @@ export function ProductCertificates({
               ) : null}
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="certificate-title">Certificate Title</Label>
+                  <Label htmlFor="certificate-title">Title</Label>
                   <Input
                     id="certificate-title"
                     value={template.title}
@@ -288,7 +288,7 @@ export function ProductCertificates({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="certificate-subtitle">Certificate Subtitle</Label>
+                  <Label htmlFor="certificate-subtitle">Subtitle</Label>
                   <Input
                     id="certificate-subtitle"
                     value={template.subtitle}
@@ -306,7 +306,7 @@ export function ProductCertificates({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="certificate-description">
-                    Certificate Description
+                    Description
                   </Label>
                   <span className="text-xs text-muted-foreground">
                     {template.description.length}/400 characters
@@ -328,7 +328,7 @@ export function ProductCertificates({
               </div>
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="certificate-signature-name">Signature Name</Label>
+                  <Label htmlFor="certificate-signature-name">Signature name</Label>
                   <Input
                     id="certificate-signature-name"
                     value={template.signatureName}
@@ -344,7 +344,7 @@ export function ProductCertificates({
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="certificate-signature-designation">
-                    Signature Designation
+                    Signature title
                   </Label>
                   <Input
                     id="certificate-signature-designation"
