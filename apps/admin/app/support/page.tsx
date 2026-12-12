@@ -1,4 +1,5 @@
 import { AuthGate } from "@/components/auth-gate";
+import { docsUrl } from "@/lib/docs-links";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   Card,
@@ -13,7 +14,7 @@ const CHANNELS = [
   {
     title: "Documentation",
     body: "Our documentation contains tutorials on how to do everything in CourseLit.",
-    href: "https://docs.courselit.app",
+    href: docsUrl(),
     action: "See documentation",
   },
   {
