@@ -54,14 +54,14 @@ describe("quiz evaluation copy", () => {
   it("shows the pass mark only when there is one", () => {
     const { t } = createLearnerTranslator("en");
     expect(t("course.quiz.scoreWithPassingGrade", { score: 50, grade: 70 })).toBe(
-      "Score: 50.00% · Passing grade: 70%",
+      "Score: 50% · Passing grade: 70%",
     );
     expect(t("course.quiz.submittedScore", { score: 0 })).toBe(
-      "Answers submitted · Score: 0.00%",
+      "Answers submitted · Score: 0%",
     );
     expect(
       createLearnerTranslator("fr").t("course.quiz.submittedScore", { score: 87.5 }),
-    ).toBe("Réponses envoyées · Score : 87,50 %");
+    ).toBe("Réponses envoyées · Score : 87,5 %");
   });
 
   it("shows pass or fail only for a graded quiz (#1111)", () => {
