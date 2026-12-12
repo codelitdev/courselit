@@ -289,6 +289,14 @@ describe("copy helpers", () => {
     expect(aiPromptFor(null, "", "")).toContain("your school");
   });
 
+  it("builds out an offer the wizard already created instead of making another (#1088)", () => {
+    const course = aiPromptFor("course", "Inkwell", "Watercolour", true);
+    expect(course).not.toContain("Create a course");
+    expect(course).toContain("to the course “Watercolour”");
+    expect(aiPromptFor("download", "Inkwell", "Guide", true)).toContain("free download “Guide”");
+    expect(aiPromptFor("course", "Inkwell", "", true)).toContain("Create a course");
+  });
+
   it("drops the email step from older drafts", () => {
     const restored = parseDraft({ school: "Inkwell", email: { line1: "18 Harbour Lane" } });
     expect(restored).not.toHaveProperty("email");
