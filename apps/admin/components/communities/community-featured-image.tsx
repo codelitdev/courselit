@@ -80,7 +80,7 @@ export function CommunityFeaturedImage({
             No image
           </div>
         )}
-        <div className="min-w-0 flex-1 text-sm">
+        <div className="min-w-[12rem] flex-1 text-sm">
           {value ? (
             <>
               <p className="truncate font-mono">

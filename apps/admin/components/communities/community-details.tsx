@@ -259,7 +259,7 @@ export function CommunityDetails({
           </div>
           {salesPageEditorHref ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/40 px-4 py-3 text-sm">
-              <p className="flex min-w-0 flex-1 items-start gap-2 text-muted-foreground">
+              <p className="flex min-w-[14rem] flex-1 items-start gap-2 text-muted-foreground">
                 <LayoutTemplate className="mt-0.5 size-4 shrink-0" />
                 <span>
                   These details headline your community&apos;s sales page. In the page
