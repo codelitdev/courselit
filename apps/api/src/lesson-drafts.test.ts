@@ -370,6 +370,61 @@ describe.serial("lesson content drafts", () => {
       await t.runtime.close();
     }
   });
+
+  it("keeps saving a free preview's draft with a quiz, and refuses making it live (#1078)", async () => {
+    const t = await setup();
+    try {
+      const quizPage = {
+        type: "doc",
+        content: [
+          {
+            type: "quiz",
+            attrs: {
+              questions: [
+                { text: "Q", options: [{ text: "A", correct: true }, { text: "B" }] },
+              ],
+            },
+          },
+          { type: "paragraph", content: [{ type: "text", text: "more" }] },
+        ],
+      };
+      const lesson = await t.create({
+        title: "Preview",
+        content: textDoc("intro"),
+        status: "draft",
+        requiresEnrollment: false,
+      });
+      const saved = await t.update(lesson.id, {
+        content: quizPage,
+        expectedContentVersion: 1,
+      });
+      expect(saved).toMatchObject({
+        status: 200,
+        body: { content: quizPage, hasUnpublishedChanges: true, contentVersion: 2 },
+      });
+      // Later edits keep saving too.
+      expect(
+        await t.update(lesson.id, { content: quizPage, expectedContentVersion: 2 }),
+      ).toMatchObject({ status: 200 });
+      // Learners would read the quiz once it is live, so that is refused.
+      expect(await t.update(lesson.id, { status: "published" })).toMatchObject({
+        status: 400,
+        body: { details: { reason: "quiz_cannot_be_previewed" } },
+      });
+      expect(
+        await t.update(lesson.id, {
+          content: quizPage,
+          expectedContentVersion: 3,
+          status: "published",
+        }),
+      ).toMatchObject({
+        status: 400,
+        body: { details: { reason: "quiz_cannot_be_previewed" } },
+      });
+    } finally {
+      await t.runtime.close();
+    }
+  });
 });
 
 describe("lesson draft helpers", () => {
