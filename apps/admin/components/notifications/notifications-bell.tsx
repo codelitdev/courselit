@@ -4,6 +4,7 @@ import { Bell, Check, Inbox } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CourseLitInlineLoading } from "@/components/loading";
+import { shouldDismiss } from "@/lib/dismiss-on-outside";
 import {
   backoffDelay,
   createSingleFlight,
@@ -35,6 +36,25 @@ export function NotificationsBell() {
   const [items, setItems] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  // Escape or a press outside closes the panel, like the app's other popovers.
+  useEffect(() => {
+    if (!open) return;
+    function onEvent(event: KeyboardEvent | PointerEvent) {
+      if (!shouldDismiss(event as { type: string; key?: string; target: unknown }, containerRef.current)) return;
+      setOpen(false);
+      if (event.type === "keydown") triggerRef.current?.focus();
+    }
+    document.addEventListener("keydown", onEvent);
+    document.addEventListener("pointerdown", onEvent);
+    return () => {
+      document.removeEventListener("keydown", onEvent);
+      document.removeEventListener("pointerdown", onEvent);
+    };
+  }, [open]);
 
   const schoolIdRef = useRef<string | null>(null);
   const lastLoadedAt = useRef(0);
@@ -215,8 +235,9 @@ export function NotificationsBell() {
   const hasUnread = items.some((item) => !item.readAt);
 
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         aria-label="View notifications"
         aria-expanded={open}
