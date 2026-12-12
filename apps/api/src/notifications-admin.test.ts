@@ -168,6 +168,48 @@ describe("admin notifications", () => {
     }
   });
 
+  it("lets a team member without members:read list and mark only their own notifications", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });
+    const world = await seedWorld(runtime, clock);
+    for (const adminUserId of [world.owner.id, world.member.id]) {
+      await createAdminNotification(
+        runtime.db,
+        { schoolId: world.schoolA.id, adminUserId },
+        {
+          type: "community_post_created",
+          title: `For ${adminUserId}`,
+          body: "A learner posted in a community.",
+          href: "/communities",
+        },
+        clock,
+      );
+    }
+    const headers = {
+      cookie: world.member.sessionCookie,
+      "x-school-id": world.schoolA.publicId,
+    };
+    try {
+      const listed = await dispatch(runtime, {
+        method: "GET",
+        path: "/v1/notifications",
+        headers,
+      });
+      expect(listed.status).toBe(200);
+      const items = (listed.body as { items: Array<{ id: string; title: string }> }).items;
+      expect(items.map((item) => item.title)).toEqual([`For ${world.member.id}`]);
+      const read = await dispatch(runtime, {
+        method: "PATCH",
+        path: `/v1/notifications/${items[0]!.id}/read`,
+        headers,
+        body: {},
+      });
+      expect(read.status).toBe(200);
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("streams admin notifications only to staff browser sessions that may read them", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });
@@ -192,8 +234,9 @@ describe("admin notifications", () => {
       expect(await open({ "x-api-key": world.apiKeyA.raw })).toBe(403);
       // Signed in, but not on this school's team.
       expect(await open({ cookie: world.outsider.sessionCookie })).toBe(403);
-      // On the team, without the permission the listing needs.
-      expect(await open({ cookie: world.member.sessionCookie })).toBe(403);
+      // On the team without members:read: their own notifications still
+      // stream (#1167).
+      expect(await open({ cookie: world.member.sessionCookie })).toBe(200);
     } finally {
       server.close();
       await runtime.close();

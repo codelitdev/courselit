@@ -460,9 +460,11 @@ export const OPERATION_POLICIES = {
   // A team member's own preferences: school membership is the only requirement.
   listStaffNotificationPreferences: schoolSessionOp([]),
   updateStaffNotificationPreference: schoolSessionOp([]),
-  listAdminNotifications: schoolSessionOp(["members:read"]),
-  markAdminNotificationRead: schoolSessionOp(["members:read"]),
-  markAllAdminNotificationsRead: schoolSessionOp(["members:read"]),
+  // A team member's own notifications: every staff member receives them and
+  // the list only returns the caller's own, so no permission is needed (#1167).
+  listAdminNotifications: schoolSessionOp([]),
+  markAdminNotificationRead: schoolSessionOp([]),
+  markAllAdminNotificationsRead: schoolSessionOp([]),
 
   // Public catalog & storefront
   resolvePublicHost: publicOp(),
