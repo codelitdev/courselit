@@ -1,7 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
+import { ActivityType, recordActivity } from "./activities.js";
 import { CLIENT_IP_HEADER } from "./auth/api-key-throttle.js";
-import { queueSendLitContactSync, recordCheckoutMarketingConsent } from "./contacts.js";
+import {
+  isNewSubscription,
+  queueSendLitContactSync,
+  recordCheckoutMarketingConsent,
+} from "./contacts.js";
 import * as schema from "./db/schema/index.js";
 import { MarketingConsentSource } from "./marketing-consent.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
@@ -166,8 +171,11 @@ describe.serial("marketing consent at checkout", () => {
     const unticked = await checkout({ marketingConsent: false });
     expect(unticked.status).toBe(201);
     // An older client that doesn't send the field at all.
-    const { runtime: other, checkout: checkoutOther, pendingSync: otherSync } =
-      await checkoutWorld();
+    const {
+      runtime: other,
+      checkout: checkoutOther,
+      pendingSync: otherSync,
+    } = await checkoutWorld();
     expect((await checkoutOther({})).status).toBe(201);
     for (const sync of await otherSync()) {
       expect(sync.subscribed).toBeUndefined();
@@ -277,9 +285,9 @@ describe.serial("marketing consent at checkout", () => {
     expect(
       (await checkout({ marketingConsent: true, consentWording: WORDING })).status,
     ).toBe(201);
-    expect((await enroll({ marketingConsent: true, consentWording: WORDING })).status).toBe(
-      201,
-    );
+    expect(
+      (await enroll({ marketingConsent: true, consentWording: WORDING })).status,
+    ).toBe(201);
     for (const sync of await pendingSync()) {
       expect(sync.subscribed).toBeUndefined();
     }
@@ -331,7 +339,10 @@ describe.serial("marketing consent at checkout", () => {
 
   it("only queues a change for a ticked box", async () => {
     const { runtime, clock, world, account } = await checkoutWorld();
-    const consent = { source: MarketingConsentSource.CHECKOUT_CUSTOMER, actor: "contact" as const };
+    const consent = {
+      source: MarketingConsentSource.CHECKOUT_CUSTOMER,
+      actor: "contact" as const,
+    };
     const input = {
       schoolId: world.schoolA.id,
       schoolAccountId: account.id,
@@ -354,5 +365,70 @@ describe.serial("marketing consent at checkout", () => {
       }),
     ).toEqual({ queued: true });
     await runtime.close();
+  });
+
+  it("counts a buyer who opts in as a subscriber once (#1113)", async () => {
+    const { runtime, clock, world, account } = await checkoutWorld();
+    const input = {
+      schoolId: world.schoolA.id,
+      schoolAccountId: account.id,
+      consent: {
+        source: MarketingConsentSource.CHECKOUT_CUSTOMER,
+        actor: "contact" as const,
+      },
+      clock,
+      marketingConsent: true,
+    };
+    const subscriptions = async () =>
+      (
+        await runtime.db
+          .select({ type: schema.activities.type })
+          .from(schema.activities)
+          .where(
+            and(
+              eq(schema.activities.schoolId, world.schoolA.id),
+              eq(schema.activities.type, ActivityType.NEWSLETTER_SUBSCRIBED),
+            ),
+          )
+      ).length;
+    const before = await subscriptions();
+    await recordCheckoutMarketingConsent(runtime.db, {
+      ...input,
+      marketingConsent: false,
+    });
+    expect(await subscriptions()).toBe(before);
+    await recordCheckoutMarketingConsent(runtime.db, input);
+    expect(await subscriptions()).toBe(before + 1);
+    // Opting in again while subscribed isn't a new subscriber.
+    await recordCheckoutMarketingConsent(runtime.db, input);
+    expect(await subscriptions()).toBe(before + 1);
+    // After unsubscribing, opting in again is.
+    const [row] = await runtime.db
+      .select({ publicId: schema.schoolAccounts.publicId })
+      .from(schema.schoolAccounts)
+      .where(eq(schema.schoolAccounts.id, account.id));
+    const later = freezeRuntimeClock(new Date(clock.now().getTime() + 60_000));
+    await recordActivity(
+      runtime.db,
+      {
+        schoolId: world.schoolA.id,
+        actorId: row!.publicId,
+        type: ActivityType.NEWSLETTER_UNSUBSCRIBED,
+        entityId: row!.publicId,
+      },
+      later,
+    );
+    await recordCheckoutMarketingConsent(runtime.db, {
+      ...input,
+      clock: freezeRuntimeClock(new Date(clock.now().getTime() + 120_000)),
+    });
+    expect(await subscriptions()).toBe(before + 2);
+    await runtime.close();
+  });
+
+  it("treats a subscription as new unless the contact's last change was subscribing", () => {
+    expect(isNewSubscription(null)).toBe(true);
+    expect(isNewSubscription(ActivityType.NEWSLETTER_UNSUBSCRIBED)).toBe(true);
+    expect(isNewSubscription(ActivityType.NEWSLETTER_SUBSCRIBED)).toBe(false);
   });
 });
