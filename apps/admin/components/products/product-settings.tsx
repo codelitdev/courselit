@@ -26,7 +26,7 @@ import {
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
 import { Switch } from "@/components/ui/codelit/switch";
-import type { ProductPhase } from "@/lib/product-publishing";
+import { type ProductPhase, plansNeededToGoLive } from "@/lib/product-publishing";
 import { cn } from "@/lib/utils";
 import {
   hasConfiguredPaymentProvider,
@@ -374,7 +374,11 @@ export function ProductSettings({
       <PaymentPlanList
         id="set-plans"
         highlighted={highlighted === "set-plans"}
-        badge={phase === "draft" ? <AccentBadge>Needed to go live</AccentBadge> : null}
+        badge={
+          plansNeededToGoLive(phase, plans) ? (
+            <AccentBadge>Needed to go live</AccentBadge>
+          ) : null
+        }
         title="Payment plans"
         description="Offer one or several. Learners pick one at checkout; the starred plan is shown first."
         listPath={`/api/v1/products/${encodeURIComponent(productId)}/plans`}

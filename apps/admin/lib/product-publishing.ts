@@ -314,6 +314,17 @@ export function dripFormChanged(section: DripSection, form: DripForm): boolean {
 }
 
 /**
+ * Whether the Payment plans card still says "Needed to go live": a draft with
+ * no active plan. Once a plan exists the requirement is met (#1091).
+ */
+export function plansNeededToGoLive(
+  phase: ProductPhase,
+  plans: readonly { status: string }[],
+): boolean {
+  return phase === "draft" && !plans.some((plan) => plan.status === "active");
+}
+
+/**
  * Whether a section's "days after the previous section" release counts from
  * enrolment: no section above it is released that way, as the course player
  * and the sales page count it (#1096).

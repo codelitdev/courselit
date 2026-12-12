@@ -5,9 +5,9 @@ import {
   coursePreviewPath,
   draftLessonIds,
   dripBody,
+  dripCountsFromEnrolment,
   dripFormChanged,
   dripFormFor,
-  dripCountsFromEnrolment,
   dripLabel,
   hasDescription,
   launchChecklist,
@@ -16,6 +16,7 @@ import {
   lessonShortLabel,
   nextSectionName,
   optionalProgress,
+  plansNeededToGoLive,
   productDiscussionPath,
   productPhase,
   SECONDS_PER_DAY,
@@ -400,5 +401,15 @@ describe("productDiscussionPath", () => {
         discussionSpaceId: "sp1",
       }),
     ).toBeNull();
+  });
+});
+
+describe("plansNeededToGoLive (#1091)", () => {
+  it("asks for a plan only while a draft has no active one", () => {
+    expect(plansNeededToGoLive("draft", [])).toBe(true);
+    expect(plansNeededToGoLive("draft", [{ status: "archived" }])).toBe(true);
+    expect(plansNeededToGoLive("draft", [{ status: "active" }])).toBe(false);
+    expect(plansNeededToGoLive("live", [])).toBe(false);
+    expect(plansNeededToGoLive("offline", [])).toBe(false);
   });
 });
