@@ -660,7 +660,7 @@ export default function BroadcastDetailsPage({
                     filterDefinitions={filterDefinitions}
                     onChange={setFilter}
                     count={recipientCount ?? undefined}
-                    countLabel="recipients"
+                    countLabel={recipientCount === 1 ? "recipient" : "recipients"}
                     disabled={!editable || !canWrite || saving || working}
                     defaultSegmentLabel="Everyone"
                   />
@@ -765,7 +765,7 @@ export default function BroadcastDetailsPage({
                   <DialogTitle>Schedule this broadcast?</DialogTitle>
                   <DialogDescription>
                     “{title || "Untitled broadcast"}” will be sent to{" "}
-                    {recipientCount ?? "eligible"} recipients at the selected time.
+                    {recipientCount ?? "eligible"} {recipientCount === 1 ? "recipient" : "recipients"} at the selected time.
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-1.5 py-2">

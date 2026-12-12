@@ -36,7 +36,7 @@ export default function SupportPage() {
       <main className="page-shell">
         <PageHeader
           title="Support"
-          description="If you need a helping hand, we are out there for you."
+          description="Questions, problems or ideas: here is how to reach us."
         />
         <section className="grid gap-4 lg:grid-cols-3">
           {CHANNELS.map((channel) => (
