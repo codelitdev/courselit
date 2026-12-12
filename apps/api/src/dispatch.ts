@@ -1,3 +1,4 @@
+import type { SendLitSequence } from "./sendlit-client.js";
 import {
   type AuthenticationResult,
   captureAndMapException,
@@ -610,7 +611,7 @@ import {
 import type { DispatchResponse, IncomingRequest } from "./types.js";
 import { decryptIntegrationSecret } from "./utils/integration-secrets.js";
 import { schoolHasFeature, schoolPlanFeatureList } from "./plan-features.js";
-import { listAuditEvents } from "./audit-log.js";
+import { listAuditEvents, recordAuditEvent, sequenceAuditAction } from "./audit-log.js";
 import { lessonBlockAvailability } from "./lesson-pages.js";
 import { lessonType, scormPlanError } from "./scorm-plan.js";
 import {
@@ -4271,9 +4272,20 @@ export async function dispatch(
           deps.clock,
           parsed.data,
         );
-        return result.ok
-          ? { status: 200, body: result.value }
-          : errorResponse(result.error);
+        if (!result.ok) return errorResponse(result.error);
+        await recordAuditEvent(
+          deps.db,
+          {
+            actorId: context.principalId,
+            requestId: context.requestId,
+            schoolId: context.tenantId!,
+            action: "school.mailing_address.updated",
+            resourceType: "school",
+            resourceId: school.value.publicId,
+          },
+          deps.clock,
+        );
+        return { status: 200, body: result.value };
       }
     }
 
@@ -4292,6 +4304,24 @@ export async function dispatch(
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
     }
+
+    /** Broadcasts and sequences are SendLit's; their changes are logged here. */
+    const auditSequence = (
+      sequence: SendLitSequence,
+      change: "created" | "started" | "paused",
+    ) =>
+      recordAuditEvent(
+        deps.db,
+        {
+          actorId: context.principalId,
+          requestId: context.requestId,
+          schoolId: context.tenantId!,
+          action: sequenceAuditAction(sequence, change, deps.clock.now()),
+          resourceType: sequence.type === "broadcast" ? "broadcast" : "sequence",
+          resourceId: sequence.sequenceId,
+        },
+        deps.clock,
+      );
 
     if (path === "/v1/school/mails/sequences") {
       if (request.method === "GET") {
@@ -4331,9 +4361,9 @@ export async function dispatch(
           deps.clock,
           parsed.data,
         );
-        return result.ok
-          ? { status: 201, body: result.value }
-          : errorResponse(result.error);
+        if (!result.ok) return errorResponse(result.error);
+        await auditSequence(result.value, "created");
+        return { status: 201, body: result.value };
       }
     }
 
@@ -4395,9 +4425,9 @@ export async function dispatch(
         deps.clock,
         sequenceId,
       );
-      return result.ok
-        ? { status: 200, body: result.value }
-        : errorResponse(result.error);
+      if (!result.ok) return errorResponse(result.error);
+      await auditSequence(result.value, "started");
+      return { status: 200, body: result.value };
     }
 
     const sequencePauseMatch = /^\/v1\/school\/mails\/sequences\/([^/]+)\/pause$/.exec(
@@ -4414,9 +4444,9 @@ export async function dispatch(
         deps.clock,
         sequenceId,
       );
-      return result.ok
-        ? { status: 200, body: result.value }
-        : errorResponse(result.error);
+      if (!result.ok) return errorResponse(result.error);
+      await auditSequence(result.value, "paused");
+      return { status: 200, body: result.value };
     }
 
     const sequenceEmailTestMatch =
@@ -6619,7 +6649,10 @@ export async function dispatch(
       return result.ok ? { status: 204, body: undefined } : errorResponse(result.error);
     }
 
-    const ssoResponse = await handleSsoAdminRequest(deps, request, path, school.value);
+    const ssoResponse = await handleSsoAdminRequest(deps, request, path, school.value, {
+      actorId: context.principalId,
+      requestId: context.requestId,
+    });
     if (ssoResponse) return ssoResponse;
 
     if (request.method === "GET" && path === "/v1/school/hosts") {

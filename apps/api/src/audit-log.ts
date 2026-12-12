@@ -1,4 +1,9 @@
-import { createPlatformError, type PlatformError } from "@codelitdev/platform";
+import {
+  type Clock,
+  createPlatformError,
+  type PlatformError,
+  uuidv7,
+} from "@codelitdev/platform";
 import { and, desc, eq, inArray, lt, ne, notLike, or, type SQL } from "drizzle-orm";
 import { ORDER_BUMP_SHOWN_ACTION } from "./checkout-items.js";
 import * as schema from "./db/schema/index.js";
@@ -27,6 +32,81 @@ export function decodeAuditCursor(
   if (!id || Number.isNaN(createdAt.getTime()) || !/^[0-9a-f-]{36}$/i.test(id))
     return null;
   return { createdAt, id };
+}
+
+/** Who made a change and in which request, for its audit log entry. */
+export type AuditActor = { actorId: string; requestId: string };
+
+/** Add one entry to a school's audit log. */
+export async function recordAuditEvent(
+  db: AppDb,
+  input: AuditActor & {
+    schoolId: string;
+    action: string;
+    resourceType: string;
+    resourceId: string;
+  },
+  clock: Clock,
+): Promise<void> {
+  await db.insert(schema.auditEvents).values({
+    id: uuidv7(clock),
+    schoolId: input.schoolId,
+    actorId: input.actorId,
+    action: input.action,
+    resourceType: input.resourceType,
+    resourceId: input.resourceId,
+    requestId: input.requestId,
+    createdAt: clock.now(),
+  });
+}
+
+/**
+ * The audit actions for a change of a school's sign-in methods: one per method
+ * turned on or off.
+ */
+export function loginMethodChanges(
+  before: readonly string[],
+  after: readonly string[],
+): { action: "login_method.enabled" | "login_method.disabled"; method: string }[] {
+  return [
+    ...after
+      .filter((method) => !before.includes(method))
+      .map((method) => ({ action: "login_method.enabled" as const, method })),
+    ...before
+      .filter((method) => !after.includes(method))
+      .map((method) => ({ action: "login_method.disabled" as const, method })),
+  ];
+}
+
+type AuditedSequence = {
+  type: string;
+  emails?: readonly { delayInMillis?: unknown }[];
+};
+
+/** A broadcast's send time: a timestamp, as a number or a string. */
+function broadcastSendAt(sequence: AuditedSequence): number | null {
+  const value = sequence.emails?.[0]?.delayInMillis;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value !== "string" || !value.trim()) return null;
+  const numeric = Number(value);
+  if (Number.isFinite(numeric)) return numeric;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * The audit action for a broadcast or sequence change. Starting a broadcast
+ * sends it, or schedules it when its send time is still ahead.
+ */
+export function sequenceAuditAction(
+  sequence: AuditedSequence,
+  change: "created" | "started" | "paused",
+  now: Date,
+): string {
+  if (sequence.type !== "broadcast") return `sequence.${change}`;
+  if (change !== "started") return `broadcast.${change}`;
+  const sendAt = broadcastSendAt(sequence);
+  return sendAt !== null && sendAt > now.getTime() ? "broadcast.scheduled" : "broadcast.sent";
 }
 
 /** A learner's action is recorded under their school account's public id. */

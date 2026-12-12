@@ -29,9 +29,19 @@ export function auditActorLabel(actor: AuditLogEvent["actor"]): string {
   return actor.name || actor.email || "A removed account";
 }
 
-/** `school.updated` reads as "School updated". */
+/** Resource names as the rest of the admin calls them. */
+const AUDIT_RESOURCE_NAMES: Record<string, string> = {
+  api_key: "API key",
+  coupon: "Discount code",
+};
+
+/** `school.updated` reads as "School updated", `coupon.created` as "Discount code created". */
 export function auditActionLabel(action: string): string {
-  const words = action.replace(/[._]+/g, " ").trim();
+  const [resource = "", ...rest] = action.split(".");
+  const named = AUDIT_RESOURCE_NAMES[resource];
+  const words = (named ? [named, ...rest].join(" ") : action)
+    .replace(/[._]+/g, " ")
+    .trim();
   return words ? words[0]!.toUpperCase() + words.slice(1) : action;
 }
 

@@ -23,4 +23,11 @@ describe("audit log labels", () => {
       "Learner owner profile provisioned",
     );
   });
+
+  it("calls resources what the admin calls them (#1079)", () => {
+    expect(auditActionLabel("coupon.created")).toBe("Discount code created");
+    expect(auditActionLabel("api_key.revoked")).toBe("API key revoked");
+    expect(auditActionLabel("login_method.enabled")).toBe("Login method enabled");
+    expect(auditActionLabel("broadcast.sent")).toBe("Broadcast sent");
+  });
 });

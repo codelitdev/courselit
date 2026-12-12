@@ -1,6 +1,7 @@
 import type { BillingEngine } from "@codelitdev/billing/workflows";
 import { type Clock, createPlatformError, type PlatformError } from "@codelitdev/platform";
 import { eq } from "drizzle-orm";
+import { type AuditActor, loginMethodChanges, recordAuditEvent } from "./audit-log.js";
 import * as schema from "./db/schema/index.js";
 import { schoolHasFeature } from "./plan-features.js";
 import {
@@ -84,6 +85,7 @@ export async function updateSchoolLoginMethods(
   schoolId: string,
   input: { loginMethods: Method[] },
   clock: Clock,
+  actor?: AuditActor,
 ): Promise<Result<SchoolLoginMethodsDto>> {
   const [school] = await db
     .select()
@@ -112,6 +114,21 @@ export async function updateSchoolLoginMethods(
     .where(eq(schema.schools.id, school.id));
   for (const method of school.loginMethods) {
     if (!next.includes(method)) await endSessionsForMethod(db, school.id, method);
+  }
+  if (actor) {
+    for (const change of loginMethodChanges(school.loginMethods, next)) {
+      await recordAuditEvent(
+        db,
+        {
+          ...actor,
+          schoolId: school.id,
+          action: change.action,
+          resourceType: "login_method",
+          resourceId: change.method,
+        },
+        clock,
+      );
+    }
   }
   return readSchoolLoginMethods(db, billing, schoolId);
 }
