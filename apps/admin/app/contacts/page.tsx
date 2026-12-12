@@ -16,6 +16,7 @@ import { CourseLitLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
 import { AuthGate } from "../../components/auth-gate";
 import { ImportContactsDialog } from "@/components/import-contacts-dialog";
+import { countNoun } from "@/lib/count-noun";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 import {
   contactSubscriptionLabel,
@@ -290,7 +291,7 @@ export default function ContactsPage() {
             onSaveSegment={handleSaveSegment}
             onDeleteSegment={handleDeleteSegment}
             count={total}
-            countLabel="Contacts"
+            countLabel={countNoun(total, "contact")}
           />
         </div>
 

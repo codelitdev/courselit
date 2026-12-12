@@ -1,5 +1,5 @@
 import { describe, expect, it, spyOn } from "bun:test";
-import { sendSystemMail, smtpFrom } from "./system-mail.js";
+import { formatInvitationExpiry, sendSystemMail, smtpFrom } from "./system-mail.js";
 
 const message = {
   to: "teammate@example.com",
@@ -188,5 +188,24 @@ describe("system mail delivery", () => {
 
     expect(info).not.toHaveBeenCalled();
     info.mockRestore();
+  });
+});
+
+describe("team invitation expiry", () => {
+  const expiresAt = new Date("2026-12-19T18:11:56Z");
+
+  it("reads as a date in the school's time zone", () => {
+    expect(formatInvitationExpiry(expiresAt, "Asia/Kolkata")).toBe(
+      "December 19, 2026 at 11:41 PM GMT+5:30",
+    );
+  });
+
+  it("uses UTC when the school has no or an unknown time zone", () => {
+    expect(formatInvitationExpiry(expiresAt, null)).toBe(
+      "December 19, 2026 at 6:11 PM UTC",
+    );
+    expect(formatInvitationExpiry(expiresAt, "Not/AZone")).toBe(
+      "December 19, 2026 at 6:11 PM UTC",
+    );
   });
 });

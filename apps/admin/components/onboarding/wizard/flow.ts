@@ -180,21 +180,30 @@ export function isValidSubdomain(value: string): boolean {
   return SUBDOMAIN_RE.test(value);
 }
 
+/** Apostrophes join a word ("Lena's" is "lenas", not "lena-s"). */
+const APOSTROPHES = /['’ʼ]/g;
+
 export function slugify(value: string, max = 63): string {
   return String(value ?? "")
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
+    .replace(APOSTROPHES, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, max)
     .replace(/-+$/g, "");
 }
 
-/** What the subdomain input lets a person type: lowercase letters, digits, hyphens. */
+/**
+ * What the subdomain input lets a person type: lowercase letters, digits,
+ * hyphens. Spaces and underscores become hyphens, as in the address made
+ * from the school name; anything else is dropped.
+ */
 export function sanitizeSubdomainInput(value: string): string {
   return String(value ?? "")
     .toLowerCase()
+    .replace(/[\s_]+/g, "-")
     .replace(/[^a-z0-9-]/g, "")
     .replace(/-{2,}/g, "-")
     .slice(0, 63);
@@ -634,6 +643,14 @@ export function offerTitleOr(data: WizardData): string {
   );
 }
 
+/**
+ * {@link offerTitleOr} for the middle of a sentence: a typed name stays as
+ * typed, the placeholder is lower case ("…, your course is saved as a draft").
+ */
+export function offerTitleInSentence(data: WizardData): string {
+  return offerTitle(data) || offerTitleOr(data).toLowerCase();
+}
+
 export function offerDescription(data: WizardData): string {
   if (data.offer === "course") return data.course.description.trim();
   if (data.offer === "community") return data.community.description.trim();
@@ -989,15 +1006,17 @@ export function liveSubtitle(data: WizardData): string {
     return `Your site is up. ${title} appears once you connect payments and add a price.`;
   }
   const verb =
-    data.offer === "course" ? "enrol in" : data.offer === "community" ? "join" : "get";
-  return `Learners can visit your site and ${verb} ${title} now.`;
+    data.offer === "course" ? "enroll in" : data.offer === "community" ? "join" : "get";
+  return `Learners can visit your site and ${verb} ${offerTitleInSentence(data)} now.`;
 }
 
 export function laterItems(data: WizardData, online = true): string[] {
   const items: string[] = [];
   if (!online) items.push("Pick a CourseLit plan to put your site online");
   if (data.offer && !offerIsLive(data)) {
-    items.push(`Connect payments and add a price to publish ${offerTitleOr(data)}`);
+    items.push(
+      `Connect payments and add a price to publish ${offerTitleInSentence(data)}`,
+    );
   }
   return items;
 }

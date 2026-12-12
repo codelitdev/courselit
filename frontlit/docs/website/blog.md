@@ -16,9 +16,9 @@ Open **Website** then **Blogs**. Each post is a card showing its title, featured
 
 <Step>
 
-### Click New blog
+### Click New post
 
-On the **Blogs** screen, click **New blog**.
+On the **Blogs** screen, click **New post**.
 
 </Step>
 
@@ -26,7 +26,7 @@ On the **Blogs** screen, click **New blog**.
 
 ### Name it
 
-Enter a **Name** such as `My first blog` and click **Create blog**. The post's slug is created from this name.
+Enter a **Name** such as `My first post` and click **Create post**. The post's slug is created from this name.
 
 </Step>
 
@@ -71,7 +71,7 @@ Open **Document settings** and click **Unpublish** in the **Publishing** section
 
 ## Delete a post
 
-On the **Blogs** screen, open the actions menu on a post's card and choose **Delete blog**, then confirm. Images and files used only by that post are also deleted from your media library. This can't be undone.
+On the **Blogs** screen, open the actions menu on a post's card and choose **Delete post**, then confirm. Images and files used only by that post are also deleted from your media library. This can't be undone.
 
 ## Permissions
 

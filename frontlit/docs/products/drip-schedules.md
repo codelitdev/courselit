@@ -60,7 +60,7 @@ Until a section unlocks, its lessons show as locked in the course viewer. If a l
 
 Under a scheduled section's drip settings, select **Edit unlock email** to write an email that goes out when the section unlocks. The editor opens full-screen.
 
-- Write a **subject** and the email's content.
+- Write a **subject** and the email's content. A new email starts with the subject "A new section is open" and a short message saying the next part is available, which you can change.
 - Turn on **Send when the section unlocks** to send it. The email is off until you turn it on, and you need a subject and content before you can turn it on.
 - Use **Save** to save. The editor shows **Saving…** and **Saved**.
 

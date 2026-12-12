@@ -6954,7 +6954,7 @@ export async function dispatch(
       );
       acceptUrl.hash = `token=${encodeURIComponent(invitation.token)}`;
       const [schoolRow] = await deps.db
-        .select({ name: schema.schools.name })
+        .select({ name: schema.schools.name, timeZone: schema.schools.timeZone })
         .from(schema.schools)
         .where(eq(schema.schools.id, context.tenantId!))
         .limit(1);
@@ -6969,6 +6969,7 @@ export async function dispatch(
         schoolName: schoolRow?.name ?? "your CourseLit school",
         inviterName: inviterRow?.name ?? null,
         expiresAt: invitation.expiresAt,
+        timeZone: schoolRow?.timeZone ?? null,
       }).catch((error) => {
         deps.observability?.captureException({
           error,

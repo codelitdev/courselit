@@ -352,7 +352,7 @@ export function LessonAuthoring({
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {lessonLive
-                    ? "Learners can see this lesson."
+                    ? `Learners can see this ${itemLabel}.`
                     : "Drafts are hidden from learners until you make them live."}
                 </p>
               </div>
