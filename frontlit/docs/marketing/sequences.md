@@ -10,6 +10,8 @@ Open **Marketing** then **Sequences** to see all your sequences. Each row shows 
 
 You need the `contacts:write` permission to create and change sequences.
 
+On CourseLit Cloud, marketing email, including sequence emails, doesn't send during the free trial. It starts once your school is on a paid plan. See [Plans and limits](/docs/getting-started/plans-and-limits).
+
 ## Create a sequence
 
 <Steps>
