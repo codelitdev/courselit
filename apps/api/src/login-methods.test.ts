@@ -77,7 +77,17 @@ describe.serial("school login methods", () => {
         const accepted = await patch(t, ["email", "google"]);
         expect(accepted.status).toBe(200);
         expect(accepted.body).toMatchObject({ loginMethods: ["email", "google"], googleAvailable: true, usable: ["email", "google"] });
+        expect((await patch(t, ["email"])).status).toBe(200);
       });
+      // Each method turned on or off is in the audit log, with who did it (#1079).
+      const logged = await t.runtime.db
+        .select()
+        .from(schema.auditEvents)
+        .where(eq(schema.auditEvents.resourceType, "login_method"));
+      expect(logged.map((event) => [event.action, event.resourceId, event.actorId])).toEqual([
+        ["login_method.enabled", "google", t.world.owner.id],
+        ["login_method.disabled", "google", t.world.owner.id],
+      ]);
     } finally {
       await t.close();
     }

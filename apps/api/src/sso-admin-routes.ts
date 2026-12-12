@@ -1,3 +1,4 @@
+import { createPlatformError, toPublicHttpError } from "@codelitdev/platform";
 import {
   addSsoDomainBodySchema,
   createSsoConnectionBodySchema,
@@ -5,7 +6,7 @@ import {
   updateSchoolLoginMethodsBodySchema,
   updateSsoConnectionBodySchema,
 } from "@courselit/api-contract";
-import { createPlatformError, toPublicHttpError } from "@codelitdev/platform";
+import type { AuditActor } from "./audit-log.js";
 import type { DispatchDeps } from "./deps.js";
 import { readSchoolLoginMethods, updateSchoolLoginMethods } from "./login-methods.js";
 import type { ResolvedSchool } from "./school-context.js";
@@ -53,6 +54,7 @@ export async function handleSsoAdminRequest(
   request: IncomingRequest,
   path: string,
   school: ResolvedSchool,
+  actor: AuditActor,
 ): Promise<DispatchResponse | null> {
   const ctx: SsoAdminContext = {
     db: deps.db,
@@ -81,6 +83,7 @@ export async function handleSsoAdminRequest(
           school.schoolId,
           parsed.data,
           deps.clock,
+          actor,
         ),
       );
     }
