@@ -10,7 +10,7 @@ describe("audit log labels", () => {
       "m@example.com",
     );
     expect(auditActorLabel({ kind: "user", name: null, email: null })).toBe(
-      "A former team member",
+      "A removed account",
     );
     expect(auditActorLabel({ kind: "system", name: null, email: null })).toBe(
       "CourseLit",
