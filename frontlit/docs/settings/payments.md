@@ -43,6 +43,8 @@ Fill in the fields for the provider you chose. You get these values from the pro
 
 Secret keys are never shown again after you save them. If you leave a secret field empty when you save, the value you saved before is kept.
 
+Stripe's payment page shows your Stripe account's public business name. To show your school's name there, set it in Stripe under **Settings**, **Business**, **Public details**.
+
 </Step>
 
 <Step>

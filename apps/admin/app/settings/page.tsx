@@ -1,5 +1,6 @@
 "use client";
 
+import { docsUrl } from "@/lib/docs-links";
 import {
   Bell,
   Check,
@@ -616,7 +617,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                       when you save your keys.{" "}
                       <a
                         className="underline"
-                        href="https://docs.courselit.app/schools/set-up-payments"
+                        href={docsUrl("settings/payments")}
                         target="_blank"
                         rel="noreferrer"
                       >

@@ -1,5 +1,6 @@
 "use client";
 
+import { docsUrl } from "@/lib/docs-links";
 import {
   BookOpen,
   CheckCircle,
@@ -308,11 +309,11 @@ export default function ProductsPage() {
           <Resources
             links={[
               {
-                href: "https://docs.courselit.app/courses/introduction/",
+                href: docsUrl("products/create-a-product"),
                 text: "Create a course",
               },
               {
-                href: "https://docs.courselit.app/downloads/introduction/",
+                href: docsUrl("products/digital-downloads"),
                 text: "Create a digital download",
               },
             ]}

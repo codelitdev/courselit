@@ -1,5 +1,6 @@
 "use client";
 
+import { docsUrl } from "@/lib/docs-links";
 import {
   BadgeCheck,
   DollarSign,
@@ -311,15 +312,12 @@ export function ProductAnalytics({
           {
             href:
               productKind === "course"
-                ? "https://docs.courselit.app/courses/add-content/"
-                : "https://docs.courselit.app/downloads/add-content/",
+                ? docsUrl("products/sections-and-lessons")
+                : docsUrl("products/digital-downloads"),
             text: "Add content to a product",
           },
           {
-            href:
-              productKind === "course"
-                ? "https://docs.courselit.app/courses/introduction/"
-                : "https://docs.courselit.app/downloads/introduction/",
+            href: docsUrl("products/manage-a-product"),
             text: "Understand the product dashboard",
           },
         ]}
