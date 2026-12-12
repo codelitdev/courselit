@@ -95,6 +95,34 @@ describe.serial("activities", () => {
     expect(response.body).toMatchObject({ sales: { amountMinor: 1250 }, customers: { count: 2 } });
     await runtime.close();
   });
+
+  it("charts a sale on its day in the school's time zone (#1082)", async () => {
+    // 1:30 AM on Dec 12 in Kolkata, still Dec 11 in UTC.
+    const clock = freezeRuntimeClock(new Date("2026-12-11T20:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    await runtime.db
+      .update(schema.schools)
+      .set({ timeZone: "Asia/Calcutta" })
+      .where(eq(schema.schools.id, world.schoolA.id));
+    await insertPayments(runtime, world, clock, [
+      // 12:34 AM on Dec 12 in Kolkata.
+      { amountMinor: 2900, currency: "USD", status: "succeeded", occurredAt: new Date("2026-12-11T19:04:00.000Z") },
+      // 11:00 PM on Dec 11 in Kolkata: yesterday there.
+      { amountMinor: 1000, currency: "USD", status: "succeeded", occurredAt: new Date("2026-12-11T17:30:00.000Z") },
+    ]);
+    const today = await getSchoolOverview(runtime.db, world.schoolA.id, "1d", clock);
+    if (!today.ok) throw new Error("overview refused");
+    expect(today.value.sales.amountMinor).toBe(2900);
+    expect(today.value.sales.points).toEqual([{ date: "2026-12-12", amountMinor: 2900 }]);
+    const week = await getSchoolOverview(runtime.db, world.schoolA.id, "7d", clock);
+    if (!week.ok) throw new Error("overview refused");
+    expect(week.value.sales.points.slice(-2)).toEqual([
+      { date: "2026-12-11", amountMinor: 1000 },
+      { date: "2026-12-12", amountMinor: 2900 },
+    ]);
+    await runtime.close();
+  });
 });
 
 /** A learner with a membership of the given state in noteA. */
@@ -162,6 +190,7 @@ async function insertPayments(
     amountMinor: number;
     currency: string;
     status: "succeeded" | "refunded";
+    occurredAt?: Date;
   }>,
 ) {
   const date = new Date("2026-03-04T10:00:00.000Z");
@@ -240,7 +269,7 @@ async function insertPayments(
       status: payment.status,
       currency: payment.currency,
       amountMinor: payment.amountMinor,
-      occurredAt: date,
+      occurredAt: payment.occurredAt ?? date,
       createdAt: date,
       updatedAt: date,
     });

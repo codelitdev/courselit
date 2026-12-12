@@ -113,16 +113,21 @@ export async function getSchoolOverview(
   | { ok: false; error: ReturnType<typeof createPlatformError> }
 > {
   const schools = await db
-    .select({ currency: schema.schools.currency, createdAt: schema.schools.createdAt })
+    .select({
+      currency: schema.schools.currency,
+      createdAt: schema.schools.createdAt,
+      timeZone: schema.schools.timeZone,
+    })
     .from(schema.schools)
     .where(eq(schema.schools.id, schoolId))
     .limit(1);
   if (!schools[0]) return { ok: false, error: createPlatformError("not_found") };
 
-  const { currentStart, previousStart, pointCount } = analyticsWindow(
+  const { currentStart, previousStart, end, pointDates, dayOf } = analyticsWindow(
     range,
     clock.now(),
     schools[0].createdAt,
+    schools[0].timeZone,
   );
   const rows = await db
     .select({ type: schema.activities.type, metadata: schema.activities.metadata, createdAt: schema.activities.createdAt })
@@ -135,7 +140,7 @@ export async function getSchoolOverview(
           ActivityType.NEWSLETTER_SUBSCRIBED,
         ]),
         gte(schema.activities.createdAt, previousStart),
-        lt(schema.activities.createdAt, new Date(currentStart.getTime() + pointCount * 86_400_000)),
+        lt(schema.activities.createdAt, end),
       ),
     );
 
@@ -171,15 +176,10 @@ export async function getSchoolOverview(
     count: currentRevenue,
     growth: growthPercent(currentRevenue, previousRevenue),
   };
-  const points = new Map<string, number>();
-  for (let index = 0; index < pointCount; index += 1) {
-    const date = new Date(currentStart);
-    date.setUTCDate(date.getUTCDate() + index);
-    points.set(date.toISOString().slice(0, 10), 0);
-  }
+  const points = new Map<string, number>(pointDates.map((date) => [date, 0]));
   for (const event of revenue) {
     if (event.date < currentStart) continue;
-    const key = event.date.toISOString().slice(0, 10);
+    const key = dayOf(event.date);
     if (points.has(key)) points.set(key, (points.get(key) ?? 0) + event.value);
   }
   // Trials add nothing to sales above: revenue comes from payments only.
