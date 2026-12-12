@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
+  TAGLINE_MAX,
+  taglineError,
   AI_TIMEOUT_MS,
   aiPromptFor,
   aiStatusAfterPoll,
@@ -405,5 +407,18 @@ describe("showsPlanStep", () => {
         step: "plan",
       }),
     ).toBe(true);
+  });
+});
+
+describe("taglineError (#1092)", () => {
+  it("accepts a tagline up to the limit", () => {
+    expect(taglineError("")).toBeNull();
+    expect(taglineError("x".repeat(TAGLINE_MAX))).toBeNull();
+  });
+
+  it("asks to shorten a longer tagline instead of cutting it", () => {
+    expect(taglineError("x".repeat(TAGLINE_MAX + 1))).toBe(
+      "Shorten your tagline to 90 characters or fewer.",
+    );
   });
 });

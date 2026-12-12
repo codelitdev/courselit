@@ -85,6 +85,7 @@ import {
   validateStep,
   type WizardData,
   type WizardStep,
+  taglineError,
 } from "./flow";
 import {
   HomePreview,
@@ -1267,6 +1268,7 @@ export function SetupWizard({
     (step === "offer" && !data.offer) ||
     (step === "plan" && !planPricesAvailable(catalog)) ||
     ((step === "build" || step === "brand") && uploadsBusy) ||
+    (step === "brand" && taglineError(data.brand.tagline) !== null) ||
     (step === "school" &&
       !inCreating &&
       (availability === "checking" ||

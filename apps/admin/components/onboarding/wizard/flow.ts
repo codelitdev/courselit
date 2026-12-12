@@ -668,6 +668,16 @@ export function buildCopy(
   }
 }
 
+/** The longest tagline the homepage headline takes. */
+export const TAGLINE_MAX = 90;
+
+/** Why the tagline can't be saved yet: it is over the limit. Text is never cut. */
+export function taglineError(tagline: string): string | null {
+  return tagline.length > TAGLINE_MAX
+    ? `Shorten your tagline to ${TAGLINE_MAX} characters or fewer.`
+    : null;
+}
+
 export function paidNoteKind(offer: OfferKind | null): string {
   return offer === "community" ? "membership plan" : "price";
 }
@@ -1193,7 +1203,7 @@ export function parseDraft(
     },
     brand: {
       themeId: str(brand.themeId, DEFAULT_THEME_ID) || DEFAULT_THEME_ID,
-      tagline: str(brand.tagline).slice(0, 90),
+      tagline: str(brand.tagline).slice(0, TAGLINE_MAX),
       logo: parseFile(brand.logo),
     },
     plan: {
