@@ -52,7 +52,7 @@ When Google sign-in is available for your school, a Google button appears below 
 
 ## Sign in with your organization's account (SSO)
 
-When your school has turned on single sign-on, a button labelled **Sign in with** followed by the name you chose appears on the sign-in page. Learners sign in at your identity provider and come back to the same destination as the email flow. If you require SSO for an email domain, learners with an address on that domain can only use this button. Setting it up is described in [Single sign-on (SSO)](/docs/self-hosting/single-sign-on).
+When your school has turned on single sign-on, a button labelled **Sign in with** followed by the name you chose appears on the sign-in page. Learners sign in at your identity provider and come back to the same destination as the email flow. If you require SSO for an email domain, learners with an address on that domain can only use this button. You choose which methods are on under [Login providers](/docs/settings/login-providers).
 
 ## How long a sign-in lasts
 

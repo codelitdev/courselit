@@ -1,10 +1,10 @@
 ---
 title: School settings
-description: Manage your team, payments, notifications, AI assistants, API keys, plan and account for your school.
+description: Manage your team, payments, notifications, learner sign-in, AI assistants, API keys, plan and account for your school.
 nav_order: 10
 ---
 
-Settings is where you run the school itself rather than its content. Open **Settings** at the bottom of the sidebar. The screen has tabs for **Payments**, **Time zone**, **Team**, **Notifications**, **API keys**, **AI assistants**, **Audit log** and **Storage**. Your **Account** and **Billing and plan** pages are in the menu under your name at the bottom of the sidebar.
+Settings is where you run the school itself rather than its content. Open **Settings** at the bottom of the sidebar. The screen has tabs for **Payments**, **Time zone**, **Team**, **Notifications**, **Login providers**, **API keys**, **AI assistants**, **Audit log** and **Storage**. Your **Account** and **Billing and plan** pages are in the menu under your name at the bottom of the sidebar.
 
 Settings for your website, such as branding, domain and code injection, live under **Website** then **Settings**. See [Website](/docs/website). Mailing address settings are under **Marketing** then **Settings**. See [Marketing](/docs/marketing).
 
@@ -39,6 +39,12 @@ Set the time zone new events and scheduled posts start in.
 <Card title="Notifications" href="/docs/settings/notifications">
 
 Choose which activity notifies you in the app and by email.
+
+</Card>
+
+<Card title="Login providers" href="/docs/settings/login-providers">
+
+Choose how learners sign in: email codes, Google or single sign-on.
 
 </Card>
 

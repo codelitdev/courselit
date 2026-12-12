@@ -107,6 +107,8 @@ System themes are read-only. When you edit one, the editor saves your changes as
 
 The section **Custom Themes** shows **No custom themes yet** until you make one. Your custom themes belong to your school and are available on every page.
 
+Custom themes can't be deleted. To stop using one, pick another theme and click **Use this theme**. You can also rename a custom theme or edit it again at any time.
+
 ## Permissions
 
 You need the `storefront:write` permission to change branding and themes.
