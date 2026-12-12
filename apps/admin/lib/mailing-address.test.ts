@@ -20,16 +20,22 @@ const indore = {
 };
 
 describe("mailing address", () => {
-  it("requires a street address and postal code", () => {
+  it("requires a street address, city and postal code", () => {
     const address = emptyMailingAddress();
     expect(Object.keys(validateMailingAddress(address)).sort()).toEqual([
+      "city",
       "line1",
       "postalCode",
     ]);
     address.line1 = "18 Harbour Lane";
+    address.city = "Bristol";
     address.postalCode = "BS1 4RN";
     expect(validateMailingAddress(address)).toEqual({});
     expect(validateMailingAddress({ ...address, line1: "   " })).toHaveProperty("line1");
+    // A postal address without a city may not meet anti-spam rules (#1174).
+    expect(validateMailingAddress({ ...address, city: "  " })).toEqual({
+      city: "Add the city.",
+    });
   });
 
   it("formats one part per line, skipping empty parts", () => {

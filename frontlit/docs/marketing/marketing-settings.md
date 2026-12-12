@@ -26,7 +26,7 @@ The preview beside the form, **Where your address appears**, is a marketing emai
 
 ### Save
 
-Click **Save and continue**. The screen you opened appears. **Street address** and **Postal code** are required.
+Click **Save and continue**. The screen you opened appears. **Street address**, **City** and **Postal code** are required.
 
 </Step>
 

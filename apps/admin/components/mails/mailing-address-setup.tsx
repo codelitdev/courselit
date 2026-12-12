@@ -211,12 +211,13 @@ export function MailingAddressForm({
           />
         </FieldBlock>
         <div className="grid grid-cols-2 gap-4 max-md:grid-cols-1">
-          <FieldBlock label="City" htmlFor="mail-city">
+          <FieldBlock label="City" htmlFor="mail-city" error={errors.city}>
             <Input
               id="mail-city"
               autoComplete="address-level2"
               value={address.city}
               disabled={saving}
+              aria-invalid={Boolean(errors.city)}
               onChange={(event) => set("city", event.target.value)}
             />
           </FieldBlock>
