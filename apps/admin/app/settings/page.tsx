@@ -27,7 +27,7 @@ import {
 import type { SchoolPaymentSettings } from "@courselit/api-contract";
 import { PlatformTabs, PlatformTabsContent } from "@courselit/components-library";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import { AiAssistantSettings } from "@/components/settings/ai-assistant-settings";
 import { ApiKeySettings } from "@/components/settings/api-key-settings";
@@ -38,10 +38,7 @@ import { BrandingSettings } from "@/components/settings/branding-settings";
 import { EmailDeliveryNotice } from "@/components/mails/email-delivery-notice";
 import { CheckoutMarketingBoxSettings } from "@/components/mails/checkout-marketing-box-settings";
 import { NewsletterSignupSettings } from "@/components/mails/newsletter-signup-settings";
-import {
-  MailDeliverySettings,
-  MailingAddressGate,
-} from "@/components/mails/mailing-address-setup";
+import { MailDeliverySettings } from "@/components/mails/mailing-address-setup";
 import { LoginProviderSettings } from "@/components/settings/login-provider-settings";
 import { NotificationSettings } from "@/components/settings/notification-settings";
 import { TeamSettings } from "@/components/settings/team-settings";
@@ -133,21 +130,6 @@ type SchoolItem = {
   permissions?: string[];
 };
 
-
-/** Marketing settings ask for the mailing address first, like the other
- * marketing screens; the other settings pages render as they are. */
-function MailsSetupGate({
-  enabled,
-  schoolId,
-  children,
-}: {
-  enabled: boolean;
-  schoolId: string | null;
-  children: ReactNode;
-}) {
-  if (!enabled) return <>{children}</>;
-  return <MailingAddressGate schoolId={schoolId}>{children}</MailingAddressGate>;
-}
 
 export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
   const router = useRouter();
@@ -354,10 +336,6 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
   return (
     <AuthGate>
       <div className="page-shell">
-        <MailsSetupGate
-          enabled={mode === "mails"}
-          schoolId={schoolId}
-        >
         <header>
           <h1 className="text-2xl font-semibold tracking-tight">{pageDetails.title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{pageDetails.description}</p>
@@ -749,7 +727,6 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
 
         
 
-        </MailsSetupGate>
 
         <Dialog open={resetOpen} onOpenChange={setResetOpen}>
           <DialogContent>
