@@ -74,8 +74,10 @@ export default function HomeOffersWidget({
                 )}
                 <PageCardContent theme={resolvedTheme} className="flex flex-col gap-3">
                   <div className="flex items-start justify-between gap-3">
-                    <Header4 theme={resolvedTheme}>{offer.title}</Header4>
-                    <Badge theme={resolvedTheme} variant="secondary">
+                    <Header4 theme={resolvedTheme} className="min-w-0">
+                      {offer.title}
+                    </Header4>
+                    <Badge theme={resolvedTheme} variant="secondary" className="shrink-0 whitespace-nowrap">
                       {offerPriceLabel(offer, text)}
                     </Badge>
                   </div>
