@@ -20,6 +20,8 @@ type OnboardingStep = {
   label: string;
   /** Dims the step in the indicator, for a step the user chose to skip. */
   skipped?: boolean;
+  /** Overrides "done" (every step before `current`), for a step passed without being shown. */
+  done?: boolean;
 };
 
 function OnboardingShell({
@@ -77,7 +79,7 @@ function OnboardingShell({
           className="flex items-center justify-center gap-2 max-md:hidden"
         >
           {steps.map((step, index) => {
-            const done = index < current;
+            const done = step.done ?? index < current;
             const now = index === current;
             return (
               <li

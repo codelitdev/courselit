@@ -27,6 +27,9 @@ import {
   showsPlanStep,
   stepperGroups,
   stepperIndex,
+  stepperGroupDone,
+  nameToSaveOnLeave,
+  paymentsRecheckMessage,
   toServerStep,
   type UploadedFile,
   validateBuild,
@@ -428,5 +431,33 @@ describe("taglineError (#1092)", () => {
     expect(taglineError("x".repeat(TAGLINE_MAX + 1))).toBe(
       "Shorten your tagline to 90 characters or fewer.",
     );
+  });
+});
+
+describe("setup wizard small defects (#1171)", () => {
+  it("keeps the name typed on About you when leaving with Finish later", () => {
+    expect(nameToSaveOnLeave("about", "  Sana Iqbal ")).toBe("Sana Iqbal");
+    expect(nameToSaveOnLeave("about", "   ")).toBeNull();
+    expect(nameToSaveOnLeave("school", "Sana Iqbal")).toBeNull();
+  });
+
+  it("says when payments still aren't connected after the check", () => {
+    expect(paymentsRecheckMessage(true)).toBeNull();
+    expect(paymentsRecheckMessage(false)).toContain("still aren't connected");
+    expect(paymentsRecheckMessage(null)).toContain("couldn't check");
+  });
+
+  it("ticks Plan only when the school is covered by a plan", () => {
+    const groups = stepperGroups({ firstRun: false, hosted: true });
+    const live = stepperIndex(groups, "live");
+    const plan = groups.findIndex((group) => group.key === "plan");
+    const site = groups.findIndex((group) => group.key === "site");
+    // Saved while the school still waits for a plan: Plan was never shown.
+    expect(stepperGroupDone(groups[plan], plan, live, { siteOnline: false })).toBe(false);
+    expect(stepperGroupDone(groups[site], site, live, { siteOnline: false })).toBe(true);
+    // Covered by a plan (paid or trial): Plan is done like the others.
+    expect(stepperGroupDone(groups[plan], plan, live, { siteOnline: true })).toBe(true);
+    // Steps ahead are never done.
+    expect(stepperGroupDone(groups[live], live, live, { siteOnline: true })).toBe(false);
   });
 });
