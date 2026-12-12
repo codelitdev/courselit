@@ -80,6 +80,16 @@ export function validateMailingAddress(
   return errors;
 }
 
+/** The errors left once a field is edited: that field's error goes. */
+export function clearMailingAddressError(
+  errors: MailingAddressErrors,
+  key: keyof MailingAddressDraft,
+): MailingAddressErrors {
+  if (!(key in errors)) return errors;
+  const { [key as keyof MailingAddressErrors]: _cleared, ...rest } = errors;
+  return rest;
+}
+
 /** The address to preview, or null until something is typed. */
 export function addressPreview(draft: MailingAddressDraft): PostalAddress | null {
   const typed = [draft.line1, draft.line2, draft.city, draft.region, draft.postalCode].some(

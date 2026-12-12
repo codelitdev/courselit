@@ -1,0 +1,39 @@
+import { describe, expect, it } from "bun:test";
+import { couponFieldsOf, EMPTY_COUPON_FORM, formToBody } from "./coupons";
+
+describe("formToBody (#1102)", () => {
+  it("reports every problem at once, keyed by field", () => {
+    const checked = formToBody(
+      { ...EMPTY_COUPON_FORM, code: "qa claude", discountType: "percent", percentOff: "150" },
+      "USD",
+    );
+    expect(checked.ok).toBe(false);
+    if (checked.ok) return;
+    expect(checked.errors).toMatchObject({
+      code: "Use 3 to 40 letters, digits, - or _ for the code.",
+      value: "Enter a whole percentage from 1 to 100.",
+    });
+    expect(checked.error).toBe(checked.errors.code!);
+  });
+
+  it("builds the body for a valid form", () => {
+    const checked = formToBody(
+      { ...EMPTY_COUPON_FORM, code: "LAUNCH20", discountType: "percent", percentOff: "20" },
+      "USD",
+    );
+    expect(checked.ok && checked.body).toMatchObject({ code: "LAUNCH20", percentOff: 20 });
+  });
+});
+
+describe("couponFieldsOf", () => {
+  it("maps an edit to the fields whose errors it clears", () => {
+    expect(couponFieldsOf({ code: "A" })).toEqual(["code"]);
+    expect(couponFieldsOf({ percentOff: "5" })).toEqual(["value"]);
+    expect(couponFieldsOf({ discountType: "fixed" })).toEqual(["value"]);
+    expect(couponFieldsOf({ maxRedemptionsPerCustomer: "1" })).toEqual(["limits"]);
+    expect(couponFieldsOf({ startsAt: "" })).toEqual(["endsAt"]);
+    expect(couponFieldsOf({ planIds: [] })).toEqual(["targets"]);
+    expect(couponFieldsOf({ duration: "once" })).toEqual(["durationPayments"]);
+    expect(couponFieldsOf({ status: "active" })).toEqual([]);
+  });
+});

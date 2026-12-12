@@ -403,7 +403,7 @@ export function PaymentPlanDialog({
             Configure the basic details and pricing structure for this {entityLabel}.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={save} className="space-y-6">
+        <form onSubmit={save} noValidate className="space-y-6">
           <section className="space-y-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2 font-medium">

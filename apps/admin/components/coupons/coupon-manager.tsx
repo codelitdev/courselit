@@ -37,7 +37,10 @@ import {
 import {
   COUPON_STATE_LABELS,
   type Coupon,
+  type CouponField,
   type CouponForm,
+  type CouponFormErrors,
+  couponFieldsOf,
   couponApiError,
   couponToForm,
   describeDiscount,
@@ -215,30 +218,49 @@ function CouponDialog({
 }) {
   const [form, setForm] = useState<CouponForm>(EMPTY_COUPON_FORM);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<CouponFormErrors>({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setForm(editing ? couponToForm(editing, currency) : EMPTY_COUPON_FORM);
     setError(null);
+    setFieldErrors({});
   }, [currency, editing, open]);
 
   useEffect(() => {
     if (open && form.appliesTo === "selected") onNeedTargets();
   }, [form.appliesTo, onNeedTargets, open]);
 
-  const update = (next: Partial<CouponForm>) =>
+  const update = (next: Partial<CouponForm>) => {
     setForm((current) => ({ ...current, ...next }));
+    const touched = couponFieldsOf(next);
+    setFieldErrors((current) =>
+      touched.some((field) => field in current)
+        ? Object.fromEntries(
+            Object.entries(current).filter(([field]) => !touched.includes(field as CouponField)),
+          )
+        : current,
+    );
+  };
+  const fieldError = (field: CouponField, id: string) =>
+    fieldErrors[field] ? (
+      <p id={id} className="text-sm text-destructive">
+        {fieldErrors[field]}
+      </p>
+    ) : null;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const checked = formToBody(form, currency);
     if (!checked.ok) {
-      setError(checked.error);
+      setFieldErrors(checked.errors);
+      setError(null);
       return;
     }
     setSaving(true);
     setError(null);
+    setFieldErrors({});
     const result = await schoolRequest<Coupon>(
       schoolId,
       editing ? `/api/v1/coupons/${encodeURIComponent(editing.id)}` : "/api/v1/coupons",
@@ -279,7 +301,10 @@ function CouponDialog({
               placeholder="LAUNCH20"
               maxLength={40}
               autoComplete="off"
+              aria-invalid={fieldErrors.code ? true : undefined}
+              aria-describedby={fieldErrors.code ? "coupon-code-error" : undefined}
             />
+            {fieldError("code", "coupon-code-error")}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -320,7 +345,10 @@ function CouponDialog({
                   )
                 }
                 placeholder={form.discountType === "percent" ? "20" : "10"}
+                aria-invalid={fieldErrors.value ? true : undefined}
+                aria-describedby={fieldErrors.value ? "coupon-value-error" : undefined}
               />
+              {fieldError("value", "coupon-value-error")}
             </div>
           </div>
 
@@ -345,6 +373,7 @@ function CouponDialog({
             {form.appliesTo === "selected" ? (
               <TargetPicker targets={targets} form={form} onChange={update} />
             ) : null}
+            {fieldError("targets", "coupon-targets-error")}
           </div>
 
           <div className="space-y-2">
@@ -372,9 +401,14 @@ function CouponDialog({
                   value={form.durationPayments}
                   onChange={(event) => update({ durationPayments: event.target.value })}
                   placeholder="Payments, e.g. 3"
+                  aria-invalid={fieldErrors.durationPayments ? true : undefined}
+                  aria-describedby={
+                    fieldErrors.durationPayments ? "coupon-duration-error" : undefined
+                  }
                 />
               ) : null}
             </div>
+            {fieldError("durationPayments", "coupon-duration-error")}
             <p className="text-xs text-muted-foreground">
               One-time plans have a single payment. With Razorpay, only codes that
               discount every payment work on subscriptions and payment plans.
@@ -398,7 +432,10 @@ function CouponDialog({
                 type="datetime-local"
                 value={form.endsAt}
                 onChange={(event) => update({ endsAt: event.target.value })}
+                aria-invalid={fieldErrors.endsAt ? true : undefined}
+                aria-describedby={fieldErrors.endsAt ? "coupon-ends-error" : undefined}
               />
+              {fieldError("endsAt", "coupon-ends-error")}
             </div>
             <div className="space-y-2">
               <Label htmlFor="coupon-max">Total uses (optional)</Label>
@@ -423,6 +460,7 @@ function CouponDialog({
               />
             </div>
           </div>
+          {fieldError("limits", "coupon-limits-error")}
           <p className="text-xs text-muted-foreground">
             A use counts only once a payment succeeds, so abandoned checkouts don't use
             up a code.

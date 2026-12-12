@@ -353,7 +353,7 @@ export function EventEditor({
         </div>
       ) : null}
 
-      <form onSubmit={submit} className="space-y-6">
+      <form onSubmit={submit} noValidate className="space-y-6">
         <CommunityCard title="Details">
           <div className="space-y-2">
             <Label htmlFor="event-title">Title</Label>
