@@ -507,6 +507,18 @@ async function ensureSection(
   emit: (refs: OfferRefs) => void,
 ): Promise<string> {
   if (refs.sectionId) return refs.sectionId;
+  // A new download already has a first section (the API makes one for its
+  // files); use it instead of adding a second, empty one beside it.
+  const sections = await request<{ items?: Array<{ id: string }> }>(
+    `/api/v1/products/${encodeURIComponent(productId)}/sections`,
+    { schoolId },
+  );
+  const existing = sections.items?.[0]?.id;
+  if (existing) {
+    refs.sectionId = existing;
+    emit({ ...refs });
+    return existing;
+  }
   const section = await request<{ id: string }>(
     `/api/v1/products/${encodeURIComponent(productId)}/sections`,
     { method: "POST", schoolId, body: { title } },
