@@ -5,6 +5,7 @@ import {
   coursePreviewPath,
   draftLessonIds,
   dripBody,
+  dripFormChanged,
   dripFormFor,
   dripLabel,
   hasDescription,
@@ -203,6 +204,34 @@ describe("drip release", () => {
         dripDelaySeconds: 3 * SECONDS_PER_DAY,
       }),
     ).toMatchObject({ mode: "relative-date", days: "3" });
+  });
+
+  it("tells whether the form changes the saved release (#1077)", () => {
+    const relative = {
+      ...none,
+      dripEnabled: true,
+      dripType: "relative-date" as const,
+      dripDelaySeconds: 3 * SECONDS_PER_DAY,
+    };
+    expect(dripFormChanged(none, dripFormFor(none))).toBe(false);
+    expect(dripFormChanged(none, { mode: "relative-date", days: "1", at: "" })).toBe(
+      true,
+    );
+    expect(dripFormChanged(relative, dripFormFor(relative))).toBe(false);
+    expect(
+      dripFormChanged(relative, { mode: "relative-date", days: "4", at: "" }),
+    ).toBe(true);
+    expect(dripFormChanged(relative, { mode: "now", days: "3", at: "" })).toBe(true);
+    const exact = {
+      ...none,
+      dripEnabled: true,
+      dripType: "exact-date" as const,
+      dripAt: new Date(2026, 11, 20, 9, 30).toISOString(),
+    };
+    expect(dripFormChanged(exact, dripFormFor(exact))).toBe(false);
+    expect(
+      dripFormChanged(exact, { mode: "exact-date", days: "1", at: "2026-12-21T09:30" }),
+    ).toBe(true);
   });
 
   it("validates days and dates", () => {
