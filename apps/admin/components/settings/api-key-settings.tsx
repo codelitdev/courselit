@@ -1,5 +1,6 @@
 "use client";
 
+import { shortApiKeyPrefix } from "@/lib/api-key-display";
 import { Badge } from "@codelitdev/design-system";
 import {
   COURSELIT_PERMISSIONS,
@@ -339,8 +340,8 @@ export function ApiKeySettings({ schoolId }: { schoolId: string | null }) {
                   <TableRow key={key.id}>
                     <TableCell className="font-medium">{key.name}</TableCell>
                     <TableCell>
-                      <code className="font-mono text-xs break-all">
-                        {key.prefix}…
+                      <code className="font-mono text-xs whitespace-nowrap" title={key.prefix}>
+                        {shortApiKeyPrefix(key.prefix)}
                       </code>
                     </TableCell>
                     <TableCell title={key.permissions.join(", ")}>
