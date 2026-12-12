@@ -26,7 +26,7 @@ type AuditLogPage = { items: AuditLogEvent[]; nextCursor: string | null };
 /** Who did it, as the list shows it. */
 export function auditActorLabel(actor: AuditLogEvent["actor"]): string {
   if (actor.kind === "system") return "CourseLit";
-  return actor.name || actor.email || "A former team member";
+  return actor.name || actor.email || "A removed account";
 }
 
 /** `school.updated` reads as "School updated". */

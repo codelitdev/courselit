@@ -2,6 +2,7 @@ import { createPlatformError, type PlatformError } from "@codelitdev/platform";
 import { and, desc, eq, inArray, lt, ne, notLike, or, type SQL } from "drizzle-orm";
 import { ORDER_BUMP_SHOWN_ACTION } from "./checkout-items.js";
 import * as schema from "./db/schema/index.js";
+import { CONTACT_PUBLIC_ID_PREFIX } from "./public-id-prefixes.js";
 import type { AppDb } from "./types.js";
 
 export type AuditEventDto = {
@@ -26,6 +27,11 @@ export function decodeAuditCursor(
   if (!id || Number.isNaN(createdAt.getTime()) || !/^[0-9a-f-]{36}$/i.test(id))
     return null;
   return { createdAt, id };
+}
+
+/** A learner's action is recorded under their school account's public id. */
+export function isLearnerActorId(actorId: string): boolean {
+  return actorId.startsWith(`${CONTACT_PUBLIC_ID_PREFIX}_`);
 }
 
 /**
@@ -81,7 +87,25 @@ export async function listAuditEvents(
         .from(schema.user)
         .where(inArray(schema.user.id, userIds))
     : [];
-  const byId = new Map(users.map((user) => [user.id, user]));
+  // Learners act under their school account's public id (`cnt_...`), not a
+  // platform user id, so they are named from the school's accounts.
+  const learnerIds = userIds.filter(isLearnerActorId);
+  const learners = learnerIds.length
+    ? await db
+        .select({
+          id: schema.schoolAccounts.publicId,
+          name: schema.schoolAccounts.displayName,
+          email: schema.schoolAccounts.email,
+        })
+        .from(schema.schoolAccounts)
+        .where(
+          and(
+            eq(schema.schoolAccounts.schoolId, input.schoolId),
+            inArray(schema.schoolAccounts.publicId, learnerIds),
+          ),
+        )
+    : [];
+  const byId = new Map([...users, ...learners].map((actor) => [actor.id, actor]));
 
   return {
     ok: true,

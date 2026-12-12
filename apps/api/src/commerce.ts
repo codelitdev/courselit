@@ -1444,7 +1444,8 @@ async function fulfillFreeCheckout(
       id: uuidv7(clock),
       schoolId: context.schoolId,
       actorId: context.learnerPublicId,
-      action: "storefront_checkout.paid",
+      // This path completes only free checkouts.
+      action: "storefront_checkout.free_access_granted",
       resourceType: "storefront_checkout",
       resourceId: current.publicId,
       requestId: context.requestId,
