@@ -77,8 +77,8 @@ export function PublicCatalogCard({
         )}
         <LearnerCardContent className="flex h-full flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
-            <LearnerHeader4>{title}</LearnerHeader4>
-            <LearnerBadge variant="secondary">
+            <LearnerHeader4 className="min-w-0">{title}</LearnerHeader4>
+            <LearnerBadge variant="secondary" className="shrink-0 whitespace-nowrap">
               {formatCatalogPrice(priceMinor, currency, {
                 text: priceText,
                 freeAccess: t("freeAccess"),
