@@ -1042,8 +1042,11 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   if (error) return <Text2 theme={theme}>{error}</Text2>;
 
   return (
-    <div className="grid w-full items-start gap-x-8 gap-y-10 md:grid-cols-[minmax(0,1fr)_22.5rem]">
-      <main className="flex min-w-0 flex-col gap-9">
+    // Narrow screens stack main, summary, then the buy button, so the
+    // discount code field comes before the button that completes the
+    // purchase. Wide screens keep the summary beside the form (#1178).
+    <div className="grid w-full items-start gap-x-8 gap-y-10 md:grid-cols-[minmax(0,1fr)_22.5rem] md:grid-rows-[auto_1fr] md:gap-y-4">
+      <main className="flex min-w-0 flex-col gap-9 md:col-start-1 md:row-start-1">
         <Header1 theme={theme}>{t("title")}</Header1>
 
         <section className="flex flex-col gap-4">
@@ -1226,35 +1229,10 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
               </LearnerLabel>
             </div>
           ) : null}
-
-          {notice ? <Text2 theme={theme}>{notice}</Text2> : null}
-          {error ? (
-            <Text2 theme={theme} className="text-destructive">
-              {error}
-            </Text2>
-          ) : null}
-          <Button
-            theme={theme}
-            type="button"
-            disabled={
-              !learner ||
-              !selectedPlan ||
-              !submitLabel ||
-              busy ||
-              couponBusy ||
-              bumpBusy ||
-              session.checkoutStatus === "pending" ||
-              (needsJoiningReason && !joiningReason.trim())
-            }
-            onClick={() => void continueCheckout()}
-            className="w-fit"
-          >
-            {submitLabel ? t(submitLabel) : <LearnerSkeleton className="h-4 w-28" />}
-          </Button>
         </section>
       </main>
 
-      <aside className="md:pt-16">
+      <aside className="md:col-start-2 md:row-span-2 md:row-start-1 md:pt-16">
         <PageCard theme={theme}>
           <PageCardContent theme={theme} className="flex flex-col gap-5">
             <Header4 theme={theme}>{t("orderSummary")}</Header4>
@@ -1420,6 +1398,33 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
           </PageCardContent>
         </PageCard>
       </aside>
+
+      <div className="flex min-w-0 flex-col gap-4 md:col-start-1 md:row-start-2">
+        {notice ? <Text2 theme={theme}>{notice}</Text2> : null}
+        {error ? (
+          <Text2 theme={theme} className="text-destructive">
+            {error}
+          </Text2>
+        ) : null}
+        <Button
+          theme={theme}
+          type="button"
+          disabled={
+            !learner ||
+            !selectedPlan ||
+            !submitLabel ||
+            busy ||
+            couponBusy ||
+            bumpBusy ||
+            session.checkoutStatus === "pending" ||
+            (needsJoiningReason && !joiningReason.trim())
+          }
+          onClick={() => void continueCheckout()}
+          className="w-fit"
+        >
+          {submitLabel ? t(submitLabel) : <LearnerSkeleton className="h-4 w-28" />}
+        </Button>
+      </div>
     </div>
   );
 }
