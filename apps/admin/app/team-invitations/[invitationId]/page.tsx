@@ -7,6 +7,8 @@ import { useEffect, useMemo, useState } from "react";
 import { CourseLitLoading } from "@/components/loading";
 import { summarizeCourseLitPermissions } from "@/components/settings/permission-picker";
 import { Button } from "@/components/ui/codelit/button";
+import { Input } from "@/components/ui/codelit/input";
+import { Label } from "@/components/ui/codelit/label";
 import {
   clearInvitationHash,
   clearInvitationToken,
@@ -17,6 +19,8 @@ import {
 import {
   invitationLoadError,
   invitationLoginPath,
+  invitationNameDefault,
+  invitationNameToSave,
   isWrongAccountInvitation,
 } from "@/lib/team-invitations";
 
@@ -30,6 +34,15 @@ type InvitationPreview = {
 };
 
 type ApiError = { message?: string };
+type SessionBody = { user?: { name?: string | null; email?: string | null } } | null;
+
+async function readSession(): Promise<SessionBody> {
+  return fetch("/api/auth/get-session", { cache: "no-store", credentials: "include" })
+    .then((response) =>
+      response.ok ? (response.json() as Promise<SessionBody>) : null,
+    )
+    .catch(() => null);
+}
 
 function invitationIdFromParams(value: string | string[] | undefined): string | null {
   const id = Array.isArray(value) ? value[0] : value;
@@ -67,6 +80,9 @@ export default function TeamInvitationPage() {
     null,
   );
   const [switching, setSwitching] = useState(false);
+  // The invitee's name, shown to the team; sign-in only set a placeholder (#1166).
+  const [currentName, setCurrentName] = useState<string | null>(null);
+  const [name, setName] = useState("");
 
   useEffect(() => {
     if (!invitationId) {
@@ -108,25 +124,20 @@ export default function TeamInvitationPage() {
         if (!response.ok) {
           const body = (await response.json().catch(() => null)) as ApiError | null;
           if (isWrongAccountInvitation(response.status)) {
-            const session = await fetch("/api/auth/get-session", {
-              cache: "no-store",
-              credentials: "include",
-            })
-              .then((sessionResponse) =>
-                sessionResponse.ok ? sessionResponse.json() : null,
-              )
-              .catch(() => null);
+            const session = await readSession();
             if (!active) return;
-            setWrongAccount({
-              email:
-                (session as { user?: { email?: string } } | null)?.user?.email ?? null,
-            });
+            setWrongAccount({ email: session?.user?.email ?? null });
           }
           setError(invitationLoadError(response.status, body?.message));
           setLoading(false);
           return;
         }
-        setPreview((await response.json()) as InvitationPreview);
+        const loaded = (await response.json()) as InvitationPreview;
+        const session = await readSession();
+        if (!active) return;
+        setCurrentName(session?.user?.name ?? null);
+        setName(invitationNameDefault(session?.user?.name, session?.user?.email));
+        setPreview(loaded);
         setLoading(false);
       })
       .catch(() => {
@@ -153,9 +164,28 @@ export default function TeamInvitationPage() {
 
   async function respond(action: "accept" | "reject") {
     if (!invitationId || !token || busy) return;
+    if (action === "accept" && !name.trim()) {
+      setError("Enter your name.");
+      return;
+    }
     setBusy(action);
     setError(null);
     try {
+      const newName =
+        action === "accept" ? invitationNameToSave(name, currentName) : null;
+      if (newName) {
+        // Saved first: accepting copies the account's name into the school.
+        const nameResponse = await fetch("/api/auth/update-user", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ name: newName }),
+        });
+        if (!nameResponse.ok) {
+          throw await readError(nameResponse, "Unable to save your name.");
+        }
+        setCurrentName(newName);
+      }
       const response = await fetch(`/api/v1/team-invitations/${action}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -243,6 +273,21 @@ export default function TeamInvitationPage() {
               <p>
                 Access:{" "}
                 <strong>{summarizeCourseLitPermissions(preview.permissions)}</strong>
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="invitation-name">Your name</Label>
+              <Input
+                id="invitation-name"
+                autoComplete="name"
+                placeholder="e.g. Maya Patel"
+                value={name}
+                maxLength={200}
+                disabled={Boolean(busy)}
+                onChange={(event) => setName(event.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Shown to the rest of the team.
               </p>
             </div>
             <div className="flex gap-3">

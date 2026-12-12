@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import {
   invitationLoadError,
   invitationLoginPath,
+  invitationNameDefault,
+  invitationNameToSave,
   inviteAfterRevoke,
   isWrongAccountInvitation,
   teamInvitationLink,
@@ -44,5 +46,18 @@ describe("team invitations", () => {
     expect(invitationLoginPath("tinv_1")).toBe(
       "/login?next=%2Fteam-invitations%2Ftinv_1",
     );
+  });
+
+  it("asks for a real name instead of the email's local part (#1166)", () => {
+    expect(invitationNameDefault("maya", "maya@example.com")).toBe("");
+    expect(invitationNameDefault("", "maya@example.com")).toBe("");
+    expect(invitationNameDefault(null, "maya@example.com")).toBe("");
+    expect(invitationNameDefault("Maya Patel", "maya@example.com")).toBe("Maya Patel");
+  });
+
+  it("saves the name only when it changed", () => {
+    expect(invitationNameToSave("  Maya Patel ", "maya")).toBe("Maya Patel");
+    expect(invitationNameToSave("Maya Patel", "Maya Patel")).toBeNull();
+    expect(invitationNameToSave("   ", "maya")).toBeNull();
   });
 });
