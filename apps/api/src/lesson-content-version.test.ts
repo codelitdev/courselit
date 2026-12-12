@@ -298,7 +298,7 @@ describe("prepareLessonWrite", () => {
     expect(fromMarkdown.ok && fromMarkdown.content).toEqual(
       doc({
         type: "heading",
-        attrs: { level: 2 },
+        attrs: { id: null, level: 2 },
         content: [{ type: "text", text: "Hi" }],
       }),
     );

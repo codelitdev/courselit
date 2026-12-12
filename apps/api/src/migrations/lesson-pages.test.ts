@@ -120,7 +120,10 @@ describe("normalizeMainDocument", () => {
       paragraph("Body"),
       { type: "bulletList", content: [{ type: "listItem", content: [paragraph("One")] }] },
     );
-    expect(normalize(input)).toEqual({ content: input.content as never, warnings: [] });
+    // The editor's heading node gives every heading an `id` attribute.
+    const [heading, ...rest] = input.content as Array<Record<string, unknown>>;
+    const expected = [{ ...heading, attrs: { id: null, level: 2 } }, ...rest];
+    expect(normalize(input)).toEqual({ content: expected as never, warnings: [] });
   });
 
   it("drops base64 images and reports them", () => {
@@ -156,8 +159,8 @@ describe("normalizeMainDocument", () => {
       ),
     );
     expect(result.content).toEqual([
-      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Big" }] },
-      { type: "heading", attrs: { level: 4 }, content: [{ type: "text", text: "Small" }] },
+      { type: "heading", attrs: { id: null, level: 2 }, content: [{ type: "text", text: "Big" }] },
+      { type: "heading", attrs: { id: null, level: 4 }, content: [{ type: "text", text: "Small" }] },
       paragraph("Caption"),
       { type: "paragraph", content: [{ type: "text", text: "u", marks: [{ type: "bold" }] }] },
     ] as never);
