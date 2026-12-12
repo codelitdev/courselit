@@ -25,6 +25,7 @@ import {
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
 import {
+  BROADCAST_SEND_NOW_AT,
   getFutureBroadcastDeliveryDate,
   isBroadcastScheduled,
 } from "@/lib/broadcast-status";
@@ -326,7 +327,10 @@ export default function EmailBroadcastEditorPage({
           method: "PATCH",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ delayInMillis: Date.now(), published: true }),
+          body: JSON.stringify({
+            delayInMillis: BROADCAST_SEND_NOW_AT,
+            published: true,
+          }),
         },
       );
       if (!emailRes.ok) {

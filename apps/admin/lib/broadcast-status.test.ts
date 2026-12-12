@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { getBroadcastDelivery, isBroadcastSending } from "./broadcast-status";
+import {
+  BROADCAST_SEND_NOW_AT,
+  getBroadcastDelivery,
+  isBroadcastScheduled,
+  isBroadcastSending,
+} from "./broadcast-status";
 
 const now = Date.parse("2026-11-12T10:00:00Z");
 const later = Date.parse("2026-11-13T09:00:00Z");
@@ -68,5 +73,19 @@ describe("isBroadcastSending (#1080)", () => {
     expect(isBroadcastSending({ status: "draft" }, now)).toBe(false);
     expect(isBroadcastSending({ status: "paused" }, now)).toBe(false);
     expect(isBroadcastSending(null, now)).toBe(false);
+  });
+});
+
+describe("BROADCAST_SEND_NOW_AT (#1162)", () => {
+  it("never reads as a future time, whatever the clock says", () => {
+    const sentNow = {
+      status: "active",
+      emails: [{ delayInMillis: BROADCAST_SEND_NOW_AT }],
+    };
+    for (const clock of [0, 1, now, later]) {
+      expect(isBroadcastScheduled(sentNow, clock)).toBe(false);
+      expect(isBroadcastSending(sentNow, clock)).toBe(true);
+      expect(getBroadcastDelivery(sentNow, clock)).toEqual({ kind: "none" });
+    }
   });
 });
