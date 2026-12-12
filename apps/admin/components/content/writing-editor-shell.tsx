@@ -111,7 +111,7 @@ export function WritingEditorShell({
   return (
     <div className="flex h-dvh min-h-0 w-full flex-col overflow-hidden bg-background">
       <header className="flex h-16 shrink-0 items-center gap-3 border-b bg-card px-4">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden">
           <Link
             href={backHref}
             className="shrink-0 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
@@ -119,13 +119,13 @@ export function WritingEditorShell({
             ← {backLabel}
           </Link>
           <span aria-hidden className="h-7 w-px bg-border" />
-          <span className="hidden max-w-48 shrink-0 truncate text-sm text-muted-foreground sm:inline">
+          <span className="hidden min-w-0 max-w-48 shrink-[2] truncate text-sm text-muted-foreground sm:inline">
             {contextLabel}
           </span>
           <span aria-hidden className="hidden text-sm text-muted-foreground sm:inline">
             /
           </span>
-          <span className="truncate text-sm font-semibold">{title}</span>
+          <span className="min-w-12 truncate text-sm font-semibold">{title}</span>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
