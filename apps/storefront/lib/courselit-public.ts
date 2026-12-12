@@ -7,6 +7,7 @@ import type {
 import type { WidgetInstance } from "@frontlit/page-builder/models";
 import type { TextEditorContent } from "@frontlit/text-editor";
 import type { LearnerEvent } from "./events";
+import { communityHomeOffer } from "./home-community-offer";
 
 const API_URL = (process.env.API_URL ?? "http://127.0.0.1:4000").replace(/\/$/, "");
 
@@ -298,9 +299,10 @@ export async function listPublicProducts(schoolId: string): Promise<PublicOfferL
 export async function listPublicHomeOffers(
   schoolId: string,
 ): Promise<CourseLitHomeOffer[]> {
-  const [products, communities] = await Promise.all([
+  const [products, community, communityPlans] = await Promise.all([
     getFromApi<{ items?: PublicOfferListItem[] }>(schoolId, "/products?limit=6"),
-    getFromApi<{ items?: PublicOfferListItem[] }>(schoolId, "/communities?limit=3"),
+    getPublicCommunity(schoolId, "community"),
+    getPublicCommunityPlans(schoolId, "community"),
   ]);
   const toOffer =
     (kind: CourseLitHomeOffer["kind"]) =>
@@ -316,9 +318,10 @@ export async function listPublicHomeOffers(
       currency: item.currency,
       ...(item.membersCount !== undefined ? { membersCount: item.membersCount } : {}),
     });
+  const communityOffer = communityHomeOffer(community, communityPlans);
   return [
     ...(products?.items ?? []).map(toOffer("course")),
-    ...(communities?.items ?? []).map(toOffer("community")),
+    ...(communityOffer ? [communityOffer] : []),
   ].filter((offer) => offer.title);
 }
 
