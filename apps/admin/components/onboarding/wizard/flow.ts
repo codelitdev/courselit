@@ -877,7 +877,7 @@ export function offerPriceLabel(data: Pick<WizardData, "offer" | "price" | "amou
 export function offerSavedToast(data: WizardData): string {
   const title = offerTitleOr(data);
   return isHiddenPaidOffer(data)
-    ? `${title} is saved. It stays hidden until you add a price`
+    ? `${title} is saved as a draft. Add a price and publish it from your dashboard`
     : `${title} is saved. It goes live with your school`;
 }
 
