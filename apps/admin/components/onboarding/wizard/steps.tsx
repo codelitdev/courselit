@@ -619,8 +619,8 @@ function PriceSection({
         <Note tone="info" icon={<CreditCard aria-hidden className="size-4" />}>
           <b>Connect payments to set a price.</b> Add your Stripe or Razorpay keys
           in a new tab, then come back to set the price here. If you continue
-          without them, {title} is saved but stays hidden from your site until you
-          add a {paidNoteKind(data.offer)} from your dashboard.
+          without them, {title} is saved as a draft, off your site. To sell it, add a{" "}
+          {paidNoteKind(data.offer)} and publish it from your dashboard.
           <span className="mt-2.5 flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" asChild>
               <a href={PAYMENT_SETTINGS_PATH} target="_blank" rel="noreferrer">

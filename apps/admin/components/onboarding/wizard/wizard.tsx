@@ -1144,13 +1144,13 @@ export function SetupWizard({
           data.offer !== "community"
             ? "Ready for when you switch it on"
             : isHiddenPaidOffer(data)
-              ? "Saved, hidden until you add a price"
+              ? "Saved as a draft. Add a price to publish it"
               : "Your community and its join page",
       },
       offer: {
         name: offerTitleOr(data) || "Your offer",
         desc: isHiddenPaidOffer(data)
-          ? "Saved, hidden until you add a price"
+          ? "Saved as a draft. Add a price to publish it"
           : "Its sales page",
       },
     };
@@ -1171,7 +1171,7 @@ export function SetupWizard({
       desc: !data.offer
         ? "Add one any time from your dashboard"
         : offerTitleOr(data) +
-          (isHiddenPaidOffer(data) ? ", hidden until you add a price" : ""),
+          (isHiddenPaidOffer(data) ? ", a draft until you add a price" : ""),
       state: (!data.offer || isHiddenPaidOffer(data) ? "later" : "done") as RowState,
     },
   ];

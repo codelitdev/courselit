@@ -218,7 +218,7 @@ describe("offerSavedToast", () => {
   it("says a paid offer without a price stays hidden (#1011)", () => {
     const hidden = { ...course({ price: "paid", refs: {} }), offer: "community" as const };
     hidden.community = { ...hidden.community, name: "Makers" };
-    expect(offerSavedToast(hidden)).toBe("Makers is saved. It stays hidden until you add a price");
+    expect(offerSavedToast(hidden)).toBe("Makers is saved as a draft. Add a price and publish it from your dashboard");
     expect(offerSavedToast(hidden)).not.toContain("goes live");
   });
 
