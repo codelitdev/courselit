@@ -78,7 +78,7 @@
     "chooseAll": "Choose all that apply.",
     "passed": "Passed",
     "notPassed": "Not passed",
-    "score": "Score: {score, number, ::.00}%",
+    "submittedScore": "Answers submitted · Score: {score, number, ::.00}%",
     "scoreWithPassingGrade": "Score: {score, number, ::.00}% · Passing grade: {grade}%",
     "checking": "Checking…",
     "submit": "Submit answers",
