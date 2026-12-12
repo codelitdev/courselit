@@ -43,6 +43,23 @@ export function isBroadcastScheduled(
   );
 }
 
+/**
+ * A broadcast the mail service is still sending: started, and not waiting
+ * for a future time. Its page refreshes the status and numbers every
+ * `BROADCAST_SENDING_REFRESH_MS` until it is sent (#1080).
+ */
+export function isBroadcastSending(
+  broadcast: BroadcastSchedule | null | undefined,
+  now = Date.now(),
+): boolean {
+  return (
+    String(broadcast?.status ?? "").toLowerCase() === "active" &&
+    !isBroadcastScheduled(broadcast, now)
+  );
+}
+
+export const BROADCAST_SENDING_REFRESH_MS = 15_000;
+
 export type BroadcastDelivery =
   /** It went out at `at`. */
   | { kind: "sent"; at: Date }
