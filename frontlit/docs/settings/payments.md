@@ -41,7 +41,7 @@ Fill in the fields for the provider you chose. You get these values from the pro
 | Stripe | **Stripe Publishable Key**, **Stripe Secret Key** |
 | Razorpay | **Razorpay Key**, **Razorpay Secret Key** |
 
-Secret keys are never shown again after you save them. If you leave a secret field empty when you save, the value you saved before is kept.
+Both fields are required the first time you save a provider; if one is empty, CourseLit doesn't save and shows an error under that field. Secret keys are never shown again after you save them. If you leave a secret field empty when you save, the value you saved before is kept.
 
 Stripe's payment page shows your Stripe account's public business name. To show your school's name there, set it in Stripe under **Settings**, **Business**, **Public details**.
 
