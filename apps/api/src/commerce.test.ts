@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
+import { listAuditEvents } from "./audit-log.js";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./test-learner-auth.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
@@ -411,6 +412,20 @@ describe.serial("storefront commerce", () => {
       .from(schema.activities)
       .where(eq(schema.activities.type, "enrolled"));
     expect(enrolled).toHaveLength(1);
+    // The audit log names the learner and doesn't call free access a payment.
+    const log = await listAuditEvents(runtime.db, {
+      schoolId: world.schoolA.id,
+      limit: 100,
+      includeBilling: false,
+    });
+    const checkoutEvents = log.ok
+      ? log.value.items.filter((item) => item.resourceType === "storefront_checkout")
+      : [];
+    expect(checkoutEvents).toHaveLength(1);
+    expect(checkoutEvents[0]).toMatchObject({
+      action: "storefront_checkout.free_access_granted",
+      actor: { kind: "user", name: "Free", email: "free@example.com" },
+    });
     await runtime.close();
   });
 
