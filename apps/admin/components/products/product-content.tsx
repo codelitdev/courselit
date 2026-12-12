@@ -48,6 +48,7 @@ import {
   type DripMode,
   draftLessonIds,
   dripBody,
+  dripCountsFromEnrolment,
   dripFormChanged,
   dripFormFor,
   dripLabel,
@@ -141,6 +142,7 @@ function StatusSwitch({
 
 function DripEditor({
   section,
+  fromEnrolment,
   productRoot,
   busy,
   onCancel,
@@ -148,6 +150,8 @@ function DripEditor({
   onEditEmail,
 }: {
   section: Section;
+  /** No section above is released after a delay, so the days count from enrolment. */
+  fromEnrolment: boolean;
   productRoot: string;
   busy: boolean;
   onCancel: () => void;
@@ -207,6 +211,11 @@ function DripEditor({
               />
               days
             </span>
+            {fromEnrolment ? (
+              <p className="text-xs text-muted-foreground">
+                No section above opens after a delay, so this counts from enrolment.
+              </p>
+            ) : null}
           </div>
         ) : null}
         {form.mode === "exact-date" ? (
@@ -714,11 +723,12 @@ export function ProductContent({
         </WorkspaceCard>
       ) : null}
 
-      {product.sections.map((section) => {
+      {product.sections.map((section, sectionIndex) => {
         const collapsed = collapsedSections.includes(section.id);
         const lessons = lessonsBySection(section.id);
         const sectionDrafts = draftLessonIds(lessons);
-        const badge = dripLabel(section);
+        const fromEnrolment = dripCountsFromEnrolment(product.sections, sectionIndex);
+        const badge = dripLabel(section, undefined, fromEnrolment);
         const isRenaming = renaming?.id === section.id;
         const canDelete = !(isDownload && product.sections.length === 1);
         return (
@@ -948,6 +958,7 @@ export function ProductContent({
             {dripOpen === section.id ? (
               <DripEditor
                 section={section}
+                fromEnrolment={fromEnrolment}
                 productRoot={productRoot}
                 busy={busy}
                 onCancel={() => setDripOpen(null)}
