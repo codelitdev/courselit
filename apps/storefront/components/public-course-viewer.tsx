@@ -1,11 +1,5 @@
 "use client";
 
-import { formatPlanPrice } from "@/lib/price";
-import { communityAccessTextFor,
-  communityAccessNote,
-  communityPlansIncludingProduct,
-} from "@/lib/community-plans";
-import { publicApiPath, useSchoolId } from "@/components/school-context";
 import type { MediaRef } from "@courselit/api-contract";
 import type { TextEditorContent } from "@frontlit/text-editor";
 import { TextRenderer } from "@frontlit/text-editor/renderer";
@@ -14,8 +8,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
+import { CourseLitLoading } from "@/components/course-lit-loader";
+import { DownloadProductAction } from "@/components/download-product-action";
 import { useTextEditorLabels } from "@/components/frontlit-labels";
-import { usePriceText } from "@/components/use-price-text";
 import {
   CourseViewerShell,
   courseViewerPath,
@@ -31,6 +26,7 @@ import {
   LessonContent,
   LessonMediaContent,
 } from "@/components/lesson-viewer";
+import { publicApiPath, useSchoolId } from "@/components/school-context";
 import {
   LearnerButton as Button,
   LearnerBadge,
@@ -48,13 +44,19 @@ import {
   LearnerSelectValue,
   LearnerText2,
 } from "@/components/themed-page-builder";
-import { CourseLitLoading } from "@/components/course-lit-loader";
-import { DownloadProductAction } from "@/components/download-product-action";
-import { learnerHeaders } from "@/lib/school";
-import { useSchoolThemeStyle } from "@/lib/school-theme-context";
+import { usePriceText } from "@/components/use-price-text";
+import {
+  communityAccessNote,
+  communityAccessTextFor,
+  communityPlansIncludingProduct,
+} from "@/lib/community-plans";
+import { lessonForwardHref } from "@/lib/course-viewer-nav";
+import { requestLessonCompletion } from "@/lib/lesson-completion";
 import { lessonLockState } from "@/lib/lesson-lock";
 import { lessonPageHasQuiz } from "@/lib/lesson-page";
-import { requestLessonCompletion } from "@/lib/lesson-completion";
+import { formatPlanPrice } from "@/lib/price";
+import { learnerHeaders } from "@/lib/school";
+import { useSchoolThemeStyle } from "@/lib/school-theme-context";
 
 type Learner = {
   id: string;
@@ -466,7 +468,9 @@ function LessonPage({
                 <LockKeyhole className="size-8 text-muted-foreground" />
               )}
               <LearnerHeader2>
-                {lockState === "empty" ? t("lesson.nothingHereYet") : t("lesson.contentLocked")}
+                {lockState === "empty"
+                  ? t("lesson.nothingHereYet")
+                  : t("lesson.contentLocked")}
               </LearnerHeader2>
               <LearnerText2 className="text-muted-foreground">
                 {lockState === "dripped" && lesson.availableAt
@@ -558,13 +562,13 @@ function LessonPage({
               </Button>
             </Link>
             <Link
-              href={courseViewerHref(
-                nextLesson
-                  ? courseViewerPath(productSlug, product.id, nextLesson.id)
-                  : courseViewerPath(productSlug, product.id),
+              href={lessonForwardHref({
+                productSlug,
+                productId: product.id,
+                nextLessonId: nextLesson?.id ?? null,
                 previewToken,
                 entryPoint,
-              )}
+              })}
             >
               <Button type="button" variant="outline" size="sm">
                 <LearnerText2 component="span" className="hidden sm:inline">
