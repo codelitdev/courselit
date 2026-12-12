@@ -82,6 +82,8 @@ import {
   shareLabel,
   type UploadedFile,
   type WizardData,
+  TAGLINE_MAX,
+  taglineError,
 } from "./flow";
 import { WizardImagePicker } from "./image-picker";
 import { THEME_PRESETS } from "./themes";
@@ -1242,18 +1244,17 @@ export function BrandStep({
       <FieldBlock
         label="Tagline"
         htmlFor="b-tag"
-        aside={`${data.brand.tagline.length} / 90`}
+        aside={`${data.brand.tagline.length} / ${TAGLINE_MAX}`}
+        error={taglineError(data.brand.tagline)}
         hint="Your homepage's headline, and the description search engines show. Without one, the headline is your school's name."
       >
         <Input
           id="b-tag"
           placeholder="One line about your school"
-          maxLength={90}
           value={data.brand.tagline}
+          aria-invalid={taglineError(data.brand.tagline) ? true : undefined}
           onChange={(event) =>
-            patch({
-              brand: { ...data.brand, tagline: event.target.value.slice(0, 90) },
-            })
+            patch({ brand: { ...data.brand, tagline: event.target.value } })
           }
         />
       </FieldBlock>
