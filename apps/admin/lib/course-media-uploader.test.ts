@@ -31,6 +31,21 @@ describe("uploadErrorMessage", () => {
     ).toContain("larger than your plan allows");
   });
 
+  it("says a school without a plan needs one instead of naming a 0-byte limit", () => {
+    const message = uploadErrorMessage(
+      {
+        details: {
+          reason: "plan_limit_reached",
+          limit: "max_upload_bytes",
+          allowed: 0,
+        },
+      },
+      "x",
+    );
+    expect(message).toContain("needs a plan");
+    expect(message).not.toContain("0 bytes");
+  });
+
   it("names the branding image limit when a logo is refused", () => {
     for (const reason of ["file_too_large", "logo_too_large"]) {
       expect(uploadErrorMessage({ details: { reason } }, "x")).toBe(
