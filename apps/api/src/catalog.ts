@@ -313,7 +313,9 @@ type PageWrite = {
  * their package details as JSON `content`; file lessons hold no content. A
  * page that learners will read once the write lands (`publishing`) must be
  * complete; drafts may be incomplete. A page with a quiz can't be a free
- * preview: grading needs a learner.
+ * preview: grading needs a learner. That rule applies to what learners read,
+ * so a write that only lands in a page's draft (`draft`) skips it: the draft
+ * keeps saving, and making it live is refused instead (#1078).
  */
 export function prepareLessonWrite(input: {
   type: LessonType;
@@ -325,6 +327,8 @@ export function prepareLessonWrite(input: {
   stored: Record<string, unknown> | null;
   /** The result becomes what learners read now, so it must be complete. */
   publishing: boolean;
+  /** The result is stored as a page's draft, which learners don't read. */
+  draft?: boolean;
   requiresEnrollment: boolean;
   unavailable?: Record<string, string>;
 }):
@@ -369,7 +373,7 @@ export function prepareLessonWrite(input: {
       }
     }
   }
-  if (!input.requiresEnrollment && hasLessonQuiz(content)) {
+  if (!input.draft && !input.requiresEnrollment && hasLessonQuiz(content)) {
     return lessonValidationError("quiz_cannot_be_previewed");
   }
   return { ok: true, content };
@@ -1015,6 +1019,7 @@ export async function updateLesson(
       write: input,
       stored: working,
       publishing: goingLive,
+      draft: drafted,
       requiresEnrollment,
       unavailable: input.unavailable,
     });

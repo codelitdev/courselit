@@ -374,6 +374,15 @@ describe("prepareLessonWrite", () => {
         write: { content: doc() },
       }).ok,
     ).toBe(true);
+    // A page's draft isn't what learners read, so it keeps saving (#1078).
+    expect(
+      prepareLessonWrite({
+        ...base,
+        requiresEnrollment: false,
+        draft: true,
+        write: { content: doc(quiz) },
+      }).ok,
+    ).toBe(true);
   });
 
   it("refuses adding an unavailable block with plan_required", () => {
