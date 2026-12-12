@@ -272,7 +272,7 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   getSchoolPaymentSettings:
     "Reads the school's payment settings: the payment provider, its saved keys (secrets are not returned), whether its payment webhook is connected, and what the provider can do for free trials (trials: supported, paymentMethod always or optional, maxDays).",
   updateSchoolPaymentSettings:
-    "Changes the school's payment provider or its keys. Saving a provider's keys also registers the payment webhook on that account. This changes how customers pay. Confirm with the user first.",
+    "Changes the school's payment provider or its keys. The chosen provider must end up with both keys (Stripe: publishableKey and secretKey; Razorpay: keyId and keySecret), counting keys already saved; otherwise it is refused with the missing field. Saving a provider's keys also registers the payment webhook on that account. This changes how customers pay. Confirm with the user first.",
   getSchoolPlanFeatures:
     "Lists the features the school's CourseLit plan includes (for example scorm or audit_log) and the largest file staff may upload (maxUploadBytes, null for no limit), to explain why an action or upload is refused.",
   listSchoolAuditEvents:

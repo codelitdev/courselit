@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { parseStoredPaymentSettings } from "./payments.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
-import { updateSchoolPaymentSettings } from "./schools.js";
+import { missingPaymentKey, updateSchoolPaymentSettings } from "./schools.js";
 import { seedWorld } from "./seed.js";
 import { stripeSecretKeyProblem } from "./payment-webhooks.js";
 
@@ -65,6 +65,26 @@ describe.serial("automatic payment webhooks", () => {
     return parseStoredPaymentSettings(row!.settings);
   }
 
+  it("refuses a save that leaves the chosen provider without a key (#1164)", async () => {
+    respond = () => json({});
+    const noSecret = await save({ provider: "stripe", stripe: { publishableKey: "pk_test_1" } });
+    expect(noSecret.ok).toBe(false);
+    if (!noSecret.ok) {
+      expect(noSecret.error.code).toBe("validation_failed");
+      expect(noSecret.error.safeDetails).toMatchObject({
+        reason: "payment_keys_required",
+        field: "stripe.secretKey",
+      });
+    }
+    const noKeyId = await save({ provider: "razorpay", razorpay: { keySecret: "rzp_secret" } });
+    expect(!noKeyId.ok && noKeyId.error.safeDetails).toMatchObject({
+      field: "razorpay.keyId",
+    });
+    // Nothing was saved and no webhook was registered.
+    expect((await stored()).provider ?? null).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+
   it("registers a Stripe webhook when the secret key is saved", async () => {
     respond = (call) => {
       if (call.method === "GET") {
@@ -79,7 +99,7 @@ describe.serial("automatic payment webhooks", () => {
       return json({ deleted: true });
     };
 
-    const result = await save({ provider: "stripe", stripe: { secretKey: "sk_test_1" } });
+    const result = await save({ provider: "stripe", stripe: { publishableKey: "pk_test_1", secretKey: "sk_test_1" } });
 
     expect(result.ok).toBe(true);
     const created = calls.find((call) => call.method === "POST")!;
@@ -115,7 +135,7 @@ describe.serial("automatic payment webhooks", () => {
   it("registers the Stripe webhook again when it was deleted at Stripe", async () => {
     respond = (call) =>
       call.method === "GET" ? json({ data: [] }) : json({ id: "we_1", secret: "whsec_1" });
-    await save({ provider: "stripe", stripe: { secretKey: "sk_test_1" } });
+    await save({ provider: "stripe", stripe: { publishableKey: "pk_test_1", secretKey: "sk_test_1" } });
     // The creator resets the payment method; the keys and webhook are kept
     // for earlier purchases.
     await save({ provider: null });
@@ -128,7 +148,7 @@ describe.serial("automatic payment webhooks", () => {
       if (call.method === "GET") return json({ data: [] });
       return json({ id: "we_2", secret: "whsec_2" });
     };
-    const result = await save({ provider: "stripe", stripe: { secretKey: "sk_test_1" } });
+    const result = await save({ provider: "stripe", stripe: { publishableKey: "pk_test_1", secretKey: "sk_test_1" } });
 
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
     const settings = await stored();
@@ -141,7 +161,7 @@ describe.serial("automatic payment webhooks", () => {
   it("registers the Stripe webhook again when Stripe disabled it", async () => {
     respond = (call) =>
       call.method === "GET" ? json({ data: [] }) : json({ id: "we_1", secret: "whsec_1" });
-    await save({ provider: "stripe", stripe: { secretKey: "sk_test_1" } });
+    await save({ provider: "stripe", stripe: { publishableKey: "pk_test_1", secretKey: "sk_test_1" } });
 
     calls = [];
     respond = (call) => {
@@ -161,7 +181,7 @@ describe.serial("automatic payment webhooks", () => {
   it("keeps a webhook it can't check", async () => {
     respond = (call) =>
       call.method === "GET" ? json({ data: [] }) : json({ id: "we_1", secret: "whsec_1" });
-    await save({ provider: "stripe", stripe: { secretKey: "sk_test_1" } });
+    await save({ provider: "stripe", stripe: { publishableKey: "pk_test_1", secretKey: "sk_test_1" } });
 
     calls = [];
     respond = () => json({ error: { message: "Server error" } }, 500);
@@ -173,7 +193,7 @@ describe.serial("automatic payment webhooks", () => {
 
   it("keeps the keys and reports why a registration failed, then retries", async () => {
     respond = () => json({ error: { message: "Invalid API Key provided" } }, 401);
-    const failed = await save({ provider: "stripe", stripe: { secretKey: "sk_test_bad" } });
+    const failed = await save({ provider: "stripe", stripe: { publishableKey: "pk_test_1", secretKey: "sk_test_bad" } });
 
     expect(failed.ok).toBe(true);
     expect((await stored()).stripe?.secretKey).toBe("sk_test_bad");
@@ -193,7 +213,7 @@ describe.serial("automatic payment webhooks", () => {
 
   it("says why Stripe rejected a secret key missing its prefix (#1116)", async () => {
     respond = () => json({ error: { message: "Invalid API Key provided" } }, 401);
-    const failed = await save({ provider: "stripe", stripe: { secretKey: "51PgW2QCabc" } });
+    const failed = await save({ provider: "stripe", stripe: { publishableKey: "pk_test_1", secretKey: "51PgW2QCabc" } });
     expect(failed.ok && failed.value.stripe.webhook).toMatchObject({
       connected: false,
       error: "Stripe rejected the API key. Secret keys start with sk_ or rk_; check you copied the whole key.",
@@ -253,5 +273,34 @@ describe("stripeSecretKeyProblem", () => {
 
   it("points at a key copied without its prefix", () => {
     expect(stripeSecretKeyProblem("51PgW2QC")).toContain("start with sk_ or rk_");
+  });
+});
+
+describe("missingPaymentKey", () => {
+  it("names the first key the chosen provider lacks after the save", () => {
+    expect(
+      missingPaymentKey(
+        { provider: "stripe", stripe: { publishableKey: "pk" } },
+        { provider: "stripe" },
+      ),
+    ).toBe("stripe.secretKey");
+    expect(
+      missingPaymentKey({ provider: "razorpay", razorpay: { keySecret: "s" } }, { razorpay: {} }),
+    ).toBe("razorpay.keyId");
+  });
+
+  it("accepts complete keys, no provider, and saves that touch neither", () => {
+    expect(
+      missingPaymentKey(
+        { provider: "stripe", stripe: { publishableKey: "pk", secretKey: "sk" } },
+        { provider: "stripe" },
+      ),
+    ).toBeNull();
+    expect(missingPaymentKey({ provider: null }, { provider: null })).toBeNull();
+    // A save that changes nothing about the provider or its keys is left
+    // alone, even for a school saved before this rule.
+    expect(
+      missingPaymentKey({ provider: "stripe", stripe: { publishableKey: "pk" } }, {}),
+    ).toBeNull();
   });
 });
