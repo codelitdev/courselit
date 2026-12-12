@@ -86,7 +86,7 @@ export function TimeZoneSettings({ schoolId }: { schoolId: string | null }) {
   }
 
   return (
-    <form className="w-full max-w-md space-y-4" onSubmit={(event) => void save(event)}>
+    <form className="w-full space-y-4" onSubmit={(event) => void save(event)}>
       <div className="space-y-1.5">
         <Label htmlFor="school-time-zone">Time zone</Label>
         <Select value={value} onValueChange={setValue} disabled={!loaded}>

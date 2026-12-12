@@ -79,7 +79,7 @@ export function StorageSettings({ schoolId }: { schoolId: string | null }) {
   }
 
   return (
-    <form className="w-full max-w-md space-y-4" onSubmit={(event) => void save(event)}>
+    <form className="w-full space-y-4" onSubmit={(event) => void save(event)}>
       <div className="space-y-1.5">
         <Label htmlFor="learner-upload-limit">Upload limit per learner (MB)</Label>
         <Input
