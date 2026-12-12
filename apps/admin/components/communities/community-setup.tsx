@@ -2,7 +2,7 @@
 
 import { ArrowRight, CheckCircle2, Circle } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   hasConfiguredPaymentProvider,
   type PaymentSettings,
@@ -166,17 +166,21 @@ export function WhoGetsIn({
         "They ask to join and tell you why. You approve or reject from Members.",
     },
   ];
+  const idBase = useId();
   return (
     <div className="space-y-4">
       <div role="radiogroup" aria-label="Who gets in" className="grid gap-3 sm:grid-cols-2">
         {options.map((option) => {
           const active = autoAcceptMembers === option.value;
+          const id = `${idBase}-${option.value ? "everyone" : "approve"}`;
           return (
             <button
               key={option.title}
               type="button"
               role="radio"
               aria-checked={active}
+              aria-labelledby={`${id}-title`}
+              aria-describedby={`${id}-desc`}
               onClick={() => onAutoAcceptChange(option.value)}
               className={cn(
                 "flex gap-3 rounded-lg border p-4 text-left transition-colors",
@@ -195,8 +199,10 @@ export function WhoGetsIn({
                 {active ? <span className="size-2 rounded-full bg-primary" /> : null}
               </span>
               <span>
-                <span className="block font-medium">{option.title}</span>
-                <span className="mt-1 block text-sm text-muted-foreground">
+                <span id={`${id}-title`} className="block font-medium">
+                  {option.title}
+                </span>
+                <span id={`${id}-desc`} className="mt-1 block text-sm text-muted-foreground">
                   {option.description}
                 </span>
               </span>
