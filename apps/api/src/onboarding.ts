@@ -216,10 +216,18 @@ async function aiConnected(
     .where(eq(schema.oauthConsent.userId, principalId))
     .limit(1);
   if (consents[0]) return true;
+  // A key only connects an assistant once something has called the API with
+  // it; creating one in the wizard isn't a connection (#1087).
   const keys = await db
     .select({ id: schema.apiKeys.id })
     .from(schema.apiKeys)
-    .where(and(eq(schema.apiKeys.schoolId, schoolId), isNull(schema.apiKeys.revokedAt)))
+    .where(
+      and(
+        eq(schema.apiKeys.schoolId, schoolId),
+        isNull(schema.apiKeys.revokedAt),
+        isNotNull(schema.apiKeys.lastUsedAt),
+      ),
+    )
     .limit(1);
   return Boolean(keys[0]);
 }

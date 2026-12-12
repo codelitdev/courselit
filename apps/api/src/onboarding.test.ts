@@ -388,3 +388,36 @@ describe("reserved subdomains (S19)", () => {
     }
   });
 });
+
+describe("the AI assistant step (#1087)", () => {
+  it("isn't done for an API key nothing has used yet, and is once it's used", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const aiDone = async () =>
+        done(
+          (
+            await dispatch(runtime, {
+              method: "GET",
+              path: "/v1/school/onboarding",
+              headers: owner(world),
+            })
+          ).body as Onboarding,
+          "ai",
+        );
+      // No assistant has signed in; the seeded API key has never been used.
+      await runtime.db.delete(schema.oauthConsent);
+      expect(await aiDone()).toBe(false);
+      const called = await dispatch(runtime, {
+        method: "GET",
+        path: "/v1/products",
+        headers: { "x-api-key": world.apiKeyA.raw },
+      });
+      expect(called.status).toBe(200);
+      expect(await aiDone()).toBe(true);
+    } finally {
+      await runtime.close();
+    }
+  });
+});
