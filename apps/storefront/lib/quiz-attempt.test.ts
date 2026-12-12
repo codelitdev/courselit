@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { createLearnerTranslator } from "@courselit/learner-i18n";
 import {
   quizEvaluationError,
+  quizResultView,
   readLearnerQuiz,
   submitQuizAttempt,
   toggleQuizAnswer,
@@ -55,10 +56,29 @@ describe("quiz evaluation copy", () => {
     expect(t("course.quiz.scoreWithPassingGrade", { score: 50, grade: 70 })).toBe(
       "Score: 50.00% · Passing grade: 70%",
     );
-    expect(t("course.quiz.score", { score: 0 })).toBe("Score: 0.00%");
-    expect(createLearnerTranslator("fr").t("course.quiz.score", { score: 87.5 })).toBe(
-      "Score : 87,50 %",
+    expect(t("course.quiz.submittedScore", { score: 0 })).toBe(
+      "Answers submitted · Score: 0.00%",
     );
+    expect(
+      createLearnerTranslator("fr").t("course.quiz.submittedScore", { score: 87.5 }),
+    ).toBe("Réponses envoyées · Score : 87,50 %");
+  });
+
+  it("shows pass or fail only for a graded quiz (#1111)", () => {
+    const base = { quizId: "q", score: 0 };
+    expect(quizResultView({ ...base, pass: true, passingGrade: null })).toEqual({
+      kind: "submitted",
+    });
+    expect(quizResultView({ ...base, pass: false, passingGrade: 70 })).toEqual({
+      kind: "graded",
+      pass: false,
+    });
+    expect(
+      quizResultView({ ...base, score: 80, pass: true, passingGrade: 70 }),
+    ).toEqual({
+      kind: "graded",
+      pass: true,
+    });
   });
 
   it("explains a changed quiz and the attempt limit", () => {
@@ -85,7 +105,12 @@ describe("submitQuizAttempt", () => {
     let request: { url: string; body: unknown } | null = null;
     const fetcher = (async (url: string, init: RequestInit) => {
       request = { url, body: JSON.parse(String(init.body)) };
-      return Response.json({ quizId: "qz_1", pass: true, score: 100, passingGrade: 70 });
+      return Response.json({
+        quizId: "qz_1",
+        pass: true,
+        score: 100,
+        passingGrade: 70,
+      });
     }) as unknown as typeof fetch;
     expect(await submitQuizAttempt(input, fetcher)).toEqual({
       kind: "evaluated",
@@ -99,7 +124,10 @@ describe("submitQuizAttempt", () => {
 
   it("asks for a reload when the quiz changed", async () => {
     const fetcher = (async () =>
-      Response.json({ details: { reason: "quiz_changed" } }, { status: 409 })) as unknown as typeof fetch;
+      Response.json(
+        { details: { reason: "quiz_changed" } },
+        { status: 409 },
+      )) as unknown as typeof fetch;
     expect(await submitQuizAttempt(input, fetcher)).toEqual({ kind: "quiz_changed" });
   });
 
@@ -110,7 +138,8 @@ describe("submitQuizAttempt", () => {
       kind: "failed",
       error: "tooManyAttempts",
     });
-    const malformed = (async () => Response.json({ ok: true })) as unknown as typeof fetch;
+    const malformed = (async () =>
+      Response.json({ ok: true })) as unknown as typeof fetch;
     expect(await submitQuizAttempt(input, malformed)).toEqual({
       kind: "failed",
       error: "failed",

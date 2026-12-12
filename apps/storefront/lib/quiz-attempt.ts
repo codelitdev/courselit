@@ -12,6 +12,20 @@ export type QuizEvaluation = {
   passingGrade: number | null;
 };
 
+/**
+ * How a quiz result reads. A graded quiz shows pass or fail with the score.
+ * An ungraded one (no passing grade) passes every attempt, so a "Passed"
+ * badge next to a low score read as both at once (#1111): it says the
+ * answers were submitted, with the score.
+ */
+export function quizResultView(
+  evaluation: QuizEvaluation,
+): { kind: "graded"; pass: boolean } | { kind: "submitted" } {
+  return evaluation.passingGrade === null
+    ? { kind: "submitted" }
+    : { kind: "graded", pass: evaluation.pass };
+}
+
 /** Learner lesson content as a quiz, or `null` when it isn't one. */
 export function readLearnerQuiz(content: unknown): LearnerQuiz | null {
   const parsed = learnerQuizSchema.safeParse(content);
@@ -39,9 +53,16 @@ export function toggleQuizAnswer(
  * Why an attempt failed, as a key under the `course` namespace's
  * `quiz.errors`: `t(`quiz.errors.${error}`)`.
  */
-export type QuizAttemptError = "quizChanged" | "tooManyAttempts" | "notAvailable" | "failed";
+export type QuizAttemptError =
+  | "quizChanged"
+  | "tooManyAttempts"
+  | "notAvailable"
+  | "failed";
 
-export function quizEvaluationError(status: number, reason: string | null): QuizAttemptError {
+export function quizEvaluationError(
+  status: number,
+  reason: string | null,
+): QuizAttemptError {
   if (status === 409 && reason === "quiz_changed") return "quizChanged";
   if (status === 429) return "tooManyAttempts";
   if (status === 403) return "notAvailable";

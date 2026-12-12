@@ -78,7 +78,7 @@
     "chooseAll": "Elige todas las que correspondan.",
     "passed": "Aprobado",
     "notPassed": "No aprobado",
-    "score": "Puntuación: {score, number, ::.00} %",
+    "submittedScore": "Respuestas enviadas · Puntuación: {score, number, ::.00} %",
     "scoreWithPassingGrade": "Puntuación: {score, number, ::.00} % · Nota para aprobar: {grade} %",
     "checking": "Revisando…",
     "submit": "Enviar respuestas",

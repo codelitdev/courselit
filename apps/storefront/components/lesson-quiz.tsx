@@ -18,6 +18,7 @@ import {
 } from "@/components/themed-page-builder";
 import {
   type QuizEvaluation,
+  quizResultView,
   submitQuizAttempt,
   toggleQuizAnswer,
 } from "@/lib/quiz-attempt";
@@ -50,6 +51,7 @@ export function LessonQuiz({
   const [evaluation, setEvaluation] = useState<QuizEvaluation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const result = evaluation ? quizResultView(evaluation) : null;
 
   function select(questionId: string, optionId: string, multiple: boolean) {
     setEvaluation(null);
@@ -149,13 +151,15 @@ export function LessonQuiz({
         ) : null}
         {evaluation ? (
           <div role="status" className="flex flex-wrap items-center gap-2">
-            <LearnerBadge variant={evaluation.pass ? "default" : "destructive"}>
-              {evaluation.pass ? t("quiz.passed") : t("quiz.notPassed")}
-            </LearnerBadge>
+            {result?.kind === "graded" ? (
+              <LearnerBadge variant={result.pass ? "default" : "destructive"}>
+                {result.pass ? t("quiz.passed") : t("quiz.notPassed")}
+              </LearnerBadge>
+            ) : null}
             <LearnerText2>
               {/* Pass or fail is shown beside it; which answers were right never is (5.5). */}
               {evaluation.passingGrade === null
-                ? t("quiz.score", { score: evaluation.score })
+                ? t("quiz.submittedScore", { score: evaluation.score })
                 : t("quiz.scoreWithPassingGrade", {
                     score: evaluation.score,
                     grade: evaluation.passingGrade,
