@@ -3,9 +3,12 @@
 import {
   createContext,
   type ElementType,
+  type HTMLAttributes,
   type ReactNode,
   useContext,
+  useEffect,
   useId,
+  useRef,
   useState,
 } from "react";
 
@@ -48,8 +51,97 @@ function panelId(baseId: string, value: string) {
   return `${baseId}-panel-${value.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
 }
 
+// One row at every width: tabs that don't fit scroll sideways instead of
+// wrapping onto uneven rows.
 const TAB_LIST_CLASS =
-  "flex min-w-0 flex-wrap items-center gap-1.5 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1";
+  "relative flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:thin]";
+
+/** Which edges of a scrolling row have more content beyond them. */
+export function scrollEdges({
+  scrollLeft,
+  scrollWidth,
+  clientWidth,
+}: {
+  scrollLeft: number;
+  scrollWidth: number;
+  clientWidth: number;
+}): { start: boolean; end: boolean } {
+  // Browsers report fractional positions, so allow a pixel of slack.
+  const start = scrollLeft > 1;
+  const end = scrollLeft + clientWidth < scrollWidth - 1;
+  return { start, end };
+}
+
+const EDGE_FADE_CLASS = {
+  both: "[mask-image:linear-gradient(to_right,transparent,black_2rem,black_calc(100%-2rem),transparent)]",
+  start: "[mask-image:linear-gradient(to_right,transparent,black_2rem)]",
+  end: "[mask-image:linear-gradient(to_left,transparent,black_2rem)]",
+} as const;
+
+/**
+ * The tab row. Fades an edge when more tabs are hidden past it, and keeps
+ * the active tab scrolled into view.
+ */
+function ScrollingTabList({
+  activeKey,
+  itemsKey,
+  className,
+  children,
+  ...props
+}: HTMLAttributes<HTMLDivElement> & {
+  activeKey: string;
+  /** Changes when the set of tabs changes, such as tabs that appear once
+   * permissions load: the row's own size stays the same then. */
+  itemsKey: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: false, end: false });
+
+  useEffect(() => {
+    const list = ref.current;
+    if (!list) return;
+    const update = () => setEdges(scrollEdges(list));
+    update();
+    list.addEventListener("scroll", update, { passive: true });
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(list);
+    return () => {
+      list.removeEventListener("scroll", update);
+      observer?.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    const list = ref.current;
+    if (!list) return;
+    const active = list.querySelector<HTMLElement>('[data-state="active"]');
+    if (active) {
+      // Scroll only the row, never the page. The row is the offset parent.
+      const start = active.offsetLeft;
+      const end = start + active.offsetWidth;
+      if (start < list.scrollLeft) list.scrollLeft = start;
+      else if (end > list.scrollLeft + list.clientWidth)
+        list.scrollLeft = end - list.clientWidth;
+    }
+    setEdges(scrollEdges(list));
+  }, [activeKey, itemsKey]);
+
+  const fade =
+    edges.start && edges.end
+      ? EDGE_FADE_CLASS.both
+      : edges.start
+        ? EDGE_FADE_CLASS.start
+        : edges.end
+          ? EDGE_FADE_CLASS.end
+          : null;
+
+  return (
+    <div ref={ref} className={joinClassNames(TAB_LIST_CLASS, fade, className)} {...props}>
+      {children}
+    </div>
+  );
+}
 
 /** The section-tab pill, shared by `PlatformTabs` and `PlatformTabNav`. */
 export function platformTabClassName(active: boolean) {
@@ -119,8 +211,10 @@ export function PlatformTabs({
 
   return (
     <div className={joinClassNames("w-full", className)} data-slot="tabs">
-      <div
-        className={joinClassNames(TAB_LIST_CLASS, listClassName)}
+      <ScrollingTabList
+        activeKey={activeValue}
+        itemsKey={items.map((item) => item.value).join(" ")}
+        className={listClassName}
         role="tablist"
         aria-label={ariaLabel}
       >
@@ -143,7 +237,7 @@ export function PlatformTabs({
             </button>
           );
         })}
-      </div>
+      </ScrollingTabList>
       <PlatformTabContext.Provider value={{ activeValue, baseId }}>
         {children}
       </PlatformTabContext.Provider>
@@ -200,7 +294,11 @@ export function PlatformTabNav({
 }) {
   return (
     <nav className={joinClassNames("min-w-0", className)} aria-label={ariaLabel}>
-      <div className={joinClassNames(TAB_LIST_CLASS, listClassName)}>
+      <ScrollingTabList
+        activeKey={value}
+        itemsKey={items.map((item) => item.value).join(" ")}
+        className={listClassName}
+      >
         {items.map((item) => {
           const active = item.value === value;
           return (
@@ -219,7 +317,7 @@ export function PlatformTabNav({
             </LinkComponent>
           );
         })}
-      </div>
+      </ScrollingTabList>
     </nav>
   );
 }
