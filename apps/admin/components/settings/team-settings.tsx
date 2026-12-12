@@ -37,6 +37,7 @@ import {
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
 import { inviteErrorMessage } from "@/lib/invite-errors";
+import { inviteAfterRevoke, teamInvitationLink } from "@/lib/team-invitations";
 
 type TeamMember = {
   id: string;
@@ -63,6 +64,7 @@ type TeamResponse = {
 };
 
 type InviteResult = {
+  invitationId: string;
   email: string;
   link: string;
 };
@@ -96,6 +98,7 @@ export function TeamSettings() {
   const [savingMemberId, setSavingMemberId] = useState<string | null>(null);
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
   const [revokingInvitationId, setRevokingInvitationId] = useState<string | null>(null);
+  const [resendingInvitationId, setResendingInvitationId] = useState<string | null>(null);
   const [lastInvite, setLastInvite] = useState<InviteResult | null>(null);
 
   const loadTeam = useCallback(async () => {
@@ -189,14 +192,10 @@ export function TeamSettings() {
       if (!response.ok || !body?.token) {
         throw new Error(inviteErrorMessage(body, "Unable to create the invitation."));
       }
-      const invitationUrl = new URL(
-        `/team-invitations/${encodeURIComponent(body.id ?? "")}`,
-        window.location.origin,
-      );
-      invitationUrl.hash = `token=${encodeURIComponent(body.token)}`;
       setLastInvite({
+        invitationId: body.id ?? "",
         email,
-        link: invitationUrl.toString(),
+        link: teamInvitationLink(window.location.origin, body.id ?? "", body.token),
       });
       setInviteOpen(false);
       setInviteEmail("");
@@ -230,6 +229,7 @@ export function TeamSettings() {
       setInvitations((current) =>
         current.filter((item) => item.invitationId !== invitation.invitationId),
       );
+      setLastInvite((current) => inviteAfterRevoke(current, invitation.invitationId));
       toast.success("Invitation revoked.");
     } catch (caught) {
       toast.error(
@@ -240,11 +240,41 @@ export function TeamSettings() {
     }
   }
 
-  function resendInvitation(invitation: TeamInvitation) {
-    setInviteEmail(invitation.email);
-    setInvitePreset(courseLitPermissionPresetFor(invitation.permissions));
-    setInvitePermissions(invitation.permissions);
-    setInviteOpen(true);
+  /** Emails the invitation again with a fresh link; the old link stops working. */
+  async function resendInvitation(invitation: TeamInvitation) {
+    if (resendingInvitationId) return;
+    setResendingInvitationId(invitation.invitationId);
+    try {
+      const response = await fetch(
+        `/api/v1/school/team/invitations/${encodeURIComponent(invitation.invitationId)}/resend`,
+        { method: "POST", credentials: "include" },
+      );
+      const body = (await response.json().catch(() => null)) as {
+        id?: string;
+        token?: string;
+        message?: string;
+      } | null;
+      if (!response.ok || !body?.token) {
+        throw new Error(inviteErrorMessage(body, "Unable to resend the invitation."));
+      }
+      setLastInvite({
+        invitationId: invitation.invitationId,
+        email: invitation.email,
+        link: teamInvitationLink(
+          window.location.origin,
+          body.id ?? invitation.invitationId,
+          body.token,
+        ),
+      });
+      await loadTeam();
+      toast.success(`Invitation sent again to ${invitation.email}.`);
+    } catch (caught) {
+      toast.error(
+        caught instanceof Error ? caught.message : "Unable to resend the invitation.",
+      );
+    } finally {
+      setResendingInvitationId(null);
+    }
   }
 
   function openEditMember(member: TeamMember) {
@@ -492,10 +522,14 @@ export function TeamSettings() {
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => resendInvitation(invitation)}
-                      disabled={!canInvite}
+                      onClick={() => void resendInvitation(invitation)}
+                      disabled={
+                        !canInvite || resendingInvitationId === invitation.invitationId
+                      }
                     >
-                      Resend
+                      {resendingInvitationId === invitation.invitationId
+                        ? "Sending…"
+                        : "Resend"}
                     </Button>
                     <Button
                       type="button"
