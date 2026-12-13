@@ -32,9 +32,7 @@
     "startLearning": "Inizia a imparare",
     "viewCourse": "Vedi il corso",
     "previewMode": "Modalità anteprima",
-    "openDiscussions": "Apri le discussioni",
-    "openLesson": "Apri la lezione",
-    "viewCourseCertificate": "Vedi il tuo certificato del corso"
+    "openDiscussions": "Apri le discussioni"
   },
   "lesson": {
     "kicker": "Lezione",
@@ -122,7 +120,9 @@
   "download": {
     "files": "Scarica i file",
     "preparing": "Preparazione del download…",
-    "failed": "Impossibile preparare il download."
+    "failed": "Impossibile preparare il download.",
+    "file": "Scarica",
+    "fileNamed": "Scarica {fileName}"
   },
   "shell": {
     "breadcrumb": "Percorso del corso",

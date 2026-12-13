@@ -32,9 +32,7 @@
     "startLearning": "Start learning",
     "viewCourse": "View course",
     "previewMode": "Preview mode",
-    "openDiscussions": "Open discussions",
-    "openLesson": "Open lesson",
-    "viewCourseCertificate": "View your course certificate"
+    "openDiscussions": "Open discussions"
   },
   "lesson": {
     "kicker": "Lesson",
@@ -122,7 +120,9 @@
   "download": {
     "files": "Download files",
     "preparing": "Preparing download…",
-    "failed": "Unable to prepare the download."
+    "failed": "Unable to prepare the download.",
+    "file": "Download",
+    "fileNamed": "Download {fileName}"
   },
   "shell": {
     "breadcrumb": "Course breadcrumb",

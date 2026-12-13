@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { createLearnerTranslator } from "@courselit/learner-i18n";
-import { lessonCompletionError, requestLessonCompletion } from "./lesson-completion";
+import {
+  lessonCompletionError,
+  requestLessonCompletion,
+  tracksLessonCompletion,
+} from "./lesson-completion";
 
 describe("lessonCompletionError", () => {
   test("explains each refusal", () => {
@@ -75,5 +79,12 @@ describe("requestLessonCompletion", () => {
         error: "failed",
       },
     );
+  });
+});
+
+describe("tracksLessonCompletion", () => {
+  test("course lessons are marked complete, download files are not", () => {
+    expect(tracksLessonCompletion("course")).toBe(true);
+    expect(tracksLessonCompletion("download")).toBe(false);
   });
 });

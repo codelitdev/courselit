@@ -68,14 +68,34 @@ function reloadWindow() {
   window.location.reload();
 }
 
+type FileButtonTranslator = (
+  key: "download.file" | "download.fileNamed" | "lesson.openFile",
+  values?: { fileName: string },
+) => string;
+
+/** The file button's text. Compact buttons say only "Download", so their
+ * accessible name keeps the file name. */
+export function mediaFileButtonLabel(
+  t: FileButtonTranslator,
+  fileName: string,
+  compact: boolean,
+): { text: string; ariaLabel: string | undefined } {
+  return compact
+    ? { text: t("download.file"), ariaLabel: t("download.fileNamed", { fileName }) }
+    : { text: t("lesson.openFile", { fileName }), ariaLabel: undefined };
+}
+
 export function LessonMediaContent({
   productId,
   lesson,
   previewToken,
+  compact = false,
 }: {
   productId: string;
   lesson: LearnerLesson;
   previewToken: string | null;
+  /** A short "Download" button, for a file listed beside its title. */
+  compact?: boolean;
 }) {
   const t = useTranslations("course");
   const schoolId = useSchoolId();
@@ -160,11 +180,18 @@ export function LessonMediaContent({
       <ScormViewer productId={productId} lessonId={lesson.id} launchUrl={launchUrl} />
     );
   }
+  const label = mediaFileButtonLabel(t, media.fileName, compact);
   return (
     <LearnerButton asChild variant="outline" className="w-fit">
-      <a href={media.url} download={media.fileName} target="_blank" rel="noreferrer">
+      <a
+        href={media.url}
+        download={media.fileName}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={label.ariaLabel}
+      >
         <Download aria-hidden className="size-4" />
-        {t("lesson.openFile", { fileName: media.fileName })}
+        {label.text}
       </a>
     </LearnerButton>
   );
