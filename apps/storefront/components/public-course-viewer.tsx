@@ -51,7 +51,7 @@ import {
   communityPlansIncludingProduct,
 } from "@/lib/community-plans";
 import { lessonForwardHref } from "@/lib/course-viewer-nav";
-import { requestLessonCompletion } from "@/lib/lesson-completion";
+import { requestLessonCompletion, tracksLessonCompletion } from "@/lib/lesson-completion";
 import { lessonLockState } from "@/lib/lesson-lock";
 import { lessonPageHasQuiz } from "@/lib/lesson-page";
 import { formatPlanPrice } from "@/lib/price";
@@ -514,7 +514,11 @@ function LessonPage({
             </LearnerText2>
           )}
 
-          {!previewToken && learner && product.enrolled && hasContent ? (
+          {!previewToken &&
+          learner &&
+          product.enrolled &&
+          hasContent &&
+          tracksLessonCompletion(product.kind) ? (
             <div className="flex flex-wrap items-center gap-3 border-t pt-5">
               {completed ? (
                 <Button type="button" variant="secondary" disabled>

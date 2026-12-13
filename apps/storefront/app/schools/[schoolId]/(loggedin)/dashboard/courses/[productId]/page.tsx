@@ -13,25 +13,21 @@ import { TextRenderer } from "@frontlit/text-editor/renderer";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useFormatter, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
 import { useTextEditorLabels } from "@/components/frontlit-labels";
 import { usePriceText } from "@/components/use-price-text";
 import { useLearnerSessionState } from "@/components/auth/learner-session";
 import { CourseSpaceDiscussion } from "@/components/course-space-discussion";
 import { DownloadProductAction } from "@/components/download-product-action";
+import { DownloadProductFiles } from "@/components/download-product-files";
 import { UpcomingEvents } from "@/components/events/upcoming-events";
 import type { CourseViewerProduct } from "@/components/layout/course-viewer-sidebar";
 import { LearnerShell } from "@/components/layout/learner-shell";
-import {
-  type LearnerLesson,
-  LessonContent,
-  LessonMediaContent,
-} from "@/components/lesson-viewer";
+import type { LearnerLesson } from "@/components/lesson-viewer";
 import {
   LearnerButton as Button,
   LearnerCheckbox,
   LearnerHeader1,
-  LearnerHeader4,
   LearnerText2,
   LearnerCard as PageCard,
   LearnerCardContent as PageCardContent,
@@ -44,7 +40,6 @@ import {
   checkoutMarketingConsentBody,
   marketingConsentLabel,
 } from "@/lib/checkout-marketing-consent";
-import { requestLessonCompletion } from "@/lib/lesson-completion";
 import { learnerHeaders } from "@/lib/school";
 import { useSchoolBrand, useSchoolThemeStyle } from "@/lib/school-theme-context";
 
@@ -104,7 +99,6 @@ export default function CoursePage() {
   const marketingConsentText = marketingConsentLabel(tCheckout, useSchoolBrand().title);
   const marketingBox = useCheckoutMarketingBox();
   const [marketingConsent, setMarketingConsent] = useState(marketingBox === "ticked");
-  const format = useFormatter();
   const priceText = usePriceText();
   const params = useParams<{ productId: string }>();
   const productId = params.productId;
@@ -112,10 +106,6 @@ export default function CoursePage() {
   const [product, setProduct] = useState<Product | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [completed, setCompleted] = useState<Set<string>>(new Set());
-  const [certificate, setCertificate] = useState<{
-    verificationId: string;
-    productTitle: string;
-  } | null>(null);
   const { learner: me } = useLearnerSessionState();
   const [previewToken, setPreviewToken] = useState<string | null>(null);
   const [previewChecked, setPreviewChecked] = useState(false);
@@ -266,38 +256,6 @@ export default function CoursePage() {
     window.location.assign(`/checkout?session=${encodeURIComponent(result.id)}`);
   }
 
-  async function complete(lessonId: string) {
-    setError(null);
-    const progress = await requestLessonCompletion({ lessonId, headers: learnerHeaders });
-    if (!progress.ok) {
-      if (progress.status === 401) {
-        window.location.assign("/login");
-        return;
-      }
-      setError(t(`completionErrors.${progress.error}`));
-      return;
-    }
-    setCompleted((current) => new Set(current).add(lessonId));
-    if (progress.courseCompleted && progress.certificateId) {
-      const certificatesResponse = await fetch("/api/v1/learner/certificates", {
-        credentials: "include",
-        cache: "no-store",
-        headers: learnerHeaders(),
-      });
-      if (certificatesResponse.ok) {
-        const body = (await certificatesResponse.json()) as {
-          items?: Array<{
-            id: string;
-            verificationId: string;
-            productTitle: string;
-          }>;
-        };
-        const issued = body.items?.find((item) => item.id === progress.certificateId);
-        if (issued) setCertificate(issued);
-      }
-    }
-  }
-
   const loading = !product && !error;
   const accessAction = courseAccessAction(product, previewToken);
   const firstAvailableLesson =
@@ -445,68 +403,12 @@ export default function CoursePage() {
                 ) : null}
               </>
             ) : null}
-            {product?.kind === "download" &&
-              (product?.lessons ?? []).map((lesson) => (
-                <article
-                  id={`lesson-${lesson.id}`}
-                  key={lesson.id}
-                  className="grid gap-4 scroll-mt-6"
-                >
-                  <LearnerHeader4>{lesson.title}</LearnerHeader4>
-                  <Link
-                    className="w-fit text-sm font-medium text-primary hover:underline"
-                    href={`/dashboard/courses/${encodeURIComponent(productId)}/${encodeURIComponent(lesson.id)}${previewToken ? `#preview=${encodeURIComponent(previewToken)}` : ""}`}
-                  >
-                    {t("overview.openLesson")}
-                  </Link>
-                  {lesson.mediaId ? (
-                    <LessonMediaContent
-                      productId={productId}
-                      lesson={lesson}
-                      previewToken={previewToken}
-                    />
-                  ) : lesson.content && Object.keys(lesson.content).length > 0 ? (
-                    <LessonContent
-                        content={lesson.content}
-                        lessonId={lesson.id}
-                        lessonTitle={lesson.title}
-                        productId={productId}
-                        previewToken={previewToken}
-                      />
-                  ) : (
-                    <LearnerText2 className="text-muted-foreground">
-                      {lesson.availableAt
-                        ? t("lesson.unlocksOn", {
-                            date: format.dateTime(new Date(lesson.availableAt), {
-                              dateStyle: "medium",
-                              timeStyle: "short",
-                            }),
-                          })
-                        : t("lesson.enrollToRead")}
-                    </LearnerText2>
-                  )}
-                  {!previewToken &&
-                  (lesson.mediaId ||
-                    (lesson.content && Object.keys(lesson.content).length > 0)) ? (
-                    !completed.has(lesson.id) ? (
-                      <Button type="button" onClick={() => void complete(lesson.id)}>
-                        {t("lesson.markComplete")}
-                      </Button>
-                    ) : (
-                      <LearnerText2>{t("lesson.lessonCompleted")}</LearnerText2>
-                    )
-                  ) : null}
-                </article>
-              ))}
-            {certificate ? (
-              <LearnerText2>
-                <Link
-                  href={`/certificates/${encodeURIComponent(certificate.verificationId)}`}
-                  className="font-medium text-primary hover:underline"
-                >
-                  {t("overview.viewCourseCertificate")}
-                </Link>
-              </LearnerText2>
+            {product?.kind === "download" ? (
+              <DownloadProductFiles
+                productId={productId}
+                lessons={product.lessons ?? []}
+                previewToken={previewToken}
+              />
             ) : null}
           </PageCardContent>
         </PageCard>

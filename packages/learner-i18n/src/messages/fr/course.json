@@ -32,9 +32,7 @@
     "startLearning": "Commencer",
     "viewCourse": "Voir le cours",
     "previewMode": "Mode aperçu",
-    "openDiscussions": "Ouvrir les discussions",
-    "openLesson": "Ouvrir la leçon",
-    "viewCourseCertificate": "Voir votre certificat de cours"
+    "openDiscussions": "Ouvrir les discussions"
   },
   "lesson": {
     "kicker": "Leçon",

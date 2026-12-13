@@ -64,3 +64,9 @@ export async function requestLessonCompletion(
     return { ok: false, status: 0, error: "failed" };
   }
 }
+
+/** Only course lessons are marked complete. A digital download's files are
+ * not lessons to work through: there is no progress or certificate to earn. */
+export function tracksLessonCompletion(kind: "course" | "download"): boolean {
+  return kind === "course";
+}

@@ -20,7 +20,7 @@ import {
   LessonContent,
   LessonMediaContent,
 } from "@/components/lesson-viewer";
-import { requestLessonCompletion } from "@/lib/lesson-completion";
+import { requestLessonCompletion, tracksLessonCompletion } from "@/lib/lesson-completion";
 import { learnerHeaders } from "@/lib/school";
 import {
   LearnerButton as Button,
@@ -238,7 +238,7 @@ export default function LearnerLessonPage() {
             <LearnerText2 className="text-muted-foreground">{t("lesson.enrollToView")}</LearnerText2>
           )}
 
-          {!previewToken && me && hasContent ? (
+          {!previewToken && me && hasContent && tracksLessonCompletion(product.kind) ? (
             <div className="flex flex-wrap items-center gap-2 border-t pt-4">
               {!completed ? (
                 <Button type="button" onClick={() => void completeLesson()}>
