@@ -120,7 +120,9 @@
   "download": {
     "files": "Download files",
     "preparing": "Preparing download…",
-    "failed": "Unable to prepare the download."
+    "failed": "Unable to prepare the download.",
+    "file": "Download",
+    "fileNamed": "Download {fileName}"
   },
   "shell": {
     "breadcrumb": "Course breadcrumb",

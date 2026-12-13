@@ -120,7 +120,9 @@
   "download": {
     "files": "Descargar archivos",
     "preparing": "Preparando la descarga…",
-    "failed": "No se pudo preparar la descarga."
+    "failed": "No se pudo preparar la descarga.",
+    "file": "Descargar",
+    "fileNamed": "Descargar {fileName}"
   },
   "shell": {
     "breadcrumb": "Ruta del curso",

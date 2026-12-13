@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { getLearnerMessages } from "@courselit/learner-i18n";
+import { createLearnerTranslator, getLearnerMessages } from "@courselit/learner-i18n";
 import { renderToString } from "react-dom/server";
 import { IntlProvider } from "use-intl";
 import { DownloadProductFiles } from "@/components/download-product-files";
-import type { LearnerLesson } from "@/components/lesson-viewer";
+import { type LearnerLesson, mediaFileButtonLabel } from "@/components/lesson-viewer";
 import { SchoolProvider } from "@/components/school-context";
 
 function render(lessons: LearnerLesson[]) {
@@ -33,5 +33,25 @@ describe("DownloadProductFiles", () => {
   it("tells a learner without access to enroll", () => {
     const html = render([{ id: "lsn_1", title: "planner-a.pdf" } as LearnerLesson]);
     expect(html).toContain(getLearnerMessages("en").course.lesson.enrollToRead);
+  });
+});
+
+describe("mediaFileButtonLabel", () => {
+  const { t } = createLearnerTranslator("en");
+  const course = (key: string, values?: { fileName: string }) =>
+    t(`course.${key}` as never, values as never);
+
+  it("says Download beside a listed file and keeps the file name for screen readers", () => {
+    expect(mediaFileButtonLabel(course, "planner-a.pdf", true)).toEqual({
+      text: "Download",
+      ariaLabel: "Download planner-a.pdf",
+    });
+  });
+
+  it("names the file on a lesson page", () => {
+    expect(mediaFileButtonLabel(course, "planner-a.pdf", false)).toEqual({
+      text: "Open planner-a.pdf",
+      ariaLabel: undefined,
+    });
   });
 });

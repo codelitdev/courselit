@@ -120,7 +120,9 @@
   "download": {
     "files": "Télécharger les fichiers",
     "preparing": "Préparation du téléchargement…",
-    "failed": "Impossible de préparer le téléchargement."
+    "failed": "Impossible de préparer le téléchargement.",
+    "file": "Télécharger",
+    "fileNamed": "Télécharger {fileName}"
   },
   "shell": {
     "breadcrumb": "Fil d'Ariane du cours",
