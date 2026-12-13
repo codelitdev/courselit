@@ -98,7 +98,7 @@
             "@grpc/grpc-js": "^1.14.7",
             "linkify-it": "^5.0.2",
             "markdown-it": "^14.3.3",
-            "ws@8": "^8.22.2",
+            "ws@8": "^8.23.0",
             "ip-address": "^10.7.6",
             "browserslist": "^4.29.5",
             "immutable@3": "^3.8.4",
