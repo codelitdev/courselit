@@ -1,13 +1,21 @@
 {
-  "schemaVersion": 2,
-  "product": {
-    "name": "courselit",
-    "slug": "courselit"
-  },
-  "cliVersion": "0.11.0",
-  "capabilities": ["auth", "mcp", "observability", "billing"],
-  "managedFiles": {
-    ".github/workflows/platform-conformance.yml": "b7c9e20a0b409aafd0eb61cf097d08d005a107215caa4051d72eb560b2e6e0ca"
-  },
-  "productOwnedGlobs": ["apps/**", "packages/api-contract/**"]
+    "schemaVersion": 2,
+    "product": {
+        "name": "courselit",
+        "slug": "courselit"
+    },
+    "cliVersion": "0.19.0",
+    "capabilities": [
+        "auth",
+        "mcp",
+        "observability",
+        "billing"
+    ],
+    "managedFiles": {
+        ".github/workflows/platform-conformance.yml": "1dccabef7f908a3f4d5a0db7155c79aac89446543fbfa23554dc40c9e65493fe"
+    },
+    "productOwnedGlobs": [
+        "apps/**",
+        "packages/api-contract/**"
+    ]
 }
