@@ -446,7 +446,7 @@ export function SetupWizard({
         // Back from checkout: only a paid plan confirms the payment. A running
         // trial is entitled too, but it says nothing about this checkout.
         const paid = onboarding.billing.paid || !onboarding.billing.required;
-        setTrialEndsAt(onboarding.billing.paid ? null : onboarding.billing.trialEndsAt);
+        setTrialEndsAt(onboarding.billing.trialEndsAt);
         setSiteOnline(
           schoolGoesLive({ billing: onboarding.billing, schoolStatus: existing.status }),
         );
@@ -752,7 +752,7 @@ export function SetupWizard({
       const onboarding = await getOnboarding(created.id).catch(() => null);
       if (onboarding) {
         setHosted(isHostedDeployment(null, onboarding.billing.required));
-        setTrialEndsAt(onboarding.billing.paid ? null : onboarding.billing.trialEndsAt);
+        setTrialEndsAt(onboarding.billing.trialEndsAt);
       }
       setSiteOnline(
         schoolGoesLive({
@@ -1342,6 +1342,7 @@ export function SetupWizard({
           failed={Boolean(liveFailed)}
           allDone={liveAllDone}
           paidConfirmed={paidConfirmed}
+          trialEndsAt={trialEndsAt}
           online={siteOnline}
           planSummary={planSummary}
           onRetry={(key) => void runGoingLive(key as LiveKey)}

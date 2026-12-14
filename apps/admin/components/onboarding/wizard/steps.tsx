@@ -58,7 +58,11 @@ import {
   toggleSell,
 } from "@/lib/creator-profile";
 import { cn } from "@/lib/utils";
-import { type PlanPickerCopy, planPricesAvailable } from "@/lib/plan-picker";
+import {
+  checkoutConfirmation,
+  type PlanPickerCopy,
+  planPricesAvailable,
+} from "@/lib/plan-picker";
 import { type BillingCatalog, PAYMENT_SETTINGS_PATH } from "./api";
 import {
   buildCopy,
@@ -1515,6 +1519,7 @@ export function SetupStep({
   failed,
   allDone,
   paidConfirmed,
+  trialEndsAt = null,
   online = true,
   planSummary,
   onRetry,
@@ -1524,16 +1529,19 @@ export function SetupStep({
   failed: boolean;
   allDone: boolean;
   paidConfirmed: boolean;
+  /** Set when the checkout started a free trial: nothing was charged yet. */
+  trialEndsAt?: string | null;
   /** False while the school waits for a CourseLit plan: it isn't going live. */
   online?: boolean;
   planSummary: string;
   onRetry: (key: string) => void;
 }) {
+  const confirmation = checkoutConfirmation({ planSummary, schoolName, trialEndsAt });
   return (
     <>
       {paidConfirmed ? (
         <Note tone="ok" role="status" icon={<Check aria-hidden className="size-4" />}>
-          <b>Payment confirmed.</b> {planSummary} for {schoolName}.
+          <b>{confirmation.title}</b> {confirmation.text}
         </Note>
       ) : null}
       <StepHeader

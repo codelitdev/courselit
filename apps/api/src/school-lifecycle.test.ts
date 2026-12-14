@@ -507,7 +507,7 @@ describe("staff commands", () => {
 });
 
 describe("onboarding during a trial", () => {
-  it("counts a checkout trial as entitled but not as paid", async () => {
+  it("counts a checkout trial as entitled and bought at checkout, with its end", async () => {
     const t = await setup();
     const school = await newSchool(t, "trial-onboarding");
     await checkout(t, school.id);
@@ -520,7 +520,7 @@ describe("onboarding during a trial", () => {
     expect((response.body as { billing: unknown }).billing).toEqual({
       required: true,
       entitled: true,
-      paid: false,
+      paid: true,
       trialEndsAt: new Date(START.getTime() + TRIAL_DAYS * DAY).toISOString(),
     });
     await t.runtime.close();

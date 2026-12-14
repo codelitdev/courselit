@@ -7560,7 +7560,11 @@ export async function dispatch(
       const billing = {
         required: deps.billingMode === "cloud",
         entitled: plan.kind === "oss" || plan.kind === "paid" || plan.kind === "trial",
-        paid: plan.kind === "oss" || plan.kind === "paid",
+        // A checkout trial was bought at checkout, so a return from it is confirmed.
+        paid:
+          plan.kind === "oss" ||
+          plan.kind === "paid" ||
+          (plan.kind === "trial" && plan.source === "checkout"),
         trialEndsAt:
           plan.kind === "trial" ? (plan.endsAt?.toISOString() ?? null) : null,
       };

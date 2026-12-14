@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   afterBrandStep,
   catalogTrialDays,
+  checkoutConfirmation,
   isHostedDeployment,
   planPickerCopy,
   planPricesAvailable,
@@ -445,5 +446,24 @@ describe("afterBrandStep", () => {
     ).toEqual({
       kind: "plan",
     });
+  });
+});
+
+describe("checkoutConfirmation", () => {
+  it("says a checkout trial charged nothing yet, and when it will", () => {
+    const note = checkoutConfirmation({
+      planSummary: "Pro plan, billed monthly",
+      schoolName: "M4",
+      trialEndsAt: "2026-12-28T15:30:00.000Z",
+    });
+    expect(note.title).toBe("Free trial started.");
+    expect(note.text).toStartWith("Pro plan, billed monthly for M4. Your first payment is on ");
+    expect(note.text).toContain("2026");
+  });
+
+  it("confirms the payment of a checkout without a trial", () => {
+    expect(
+      checkoutConfirmation({ planSummary: "Pro plan, billed monthly", schoolName: "M4", trialEndsAt: null }),
+    ).toEqual({ title: "Payment confirmed.", text: "Pro plan, billed monthly for M4." });
   });
 });

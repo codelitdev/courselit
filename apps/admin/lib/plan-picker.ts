@@ -244,3 +244,23 @@ export function planPickerCopy(input: {
     leaveLabel: "Back to billing",
   };
 }
+
+/**
+ * The note after a confirmed return from checkout. A checkout trial charged
+ * nothing yet, so it names the first payment date instead of a payment.
+ */
+export function checkoutConfirmation(input: {
+  planSummary: string;
+  schoolName: string;
+  trialEndsAt: string | null;
+}): { title: string; text: string } {
+  const ends = input.trialEndsAt ? new Date(input.trialEndsAt) : null;
+  if (ends && !Number.isNaN(ends.valueOf())) {
+    const date = new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(ends);
+    return {
+      title: "Free trial started.",
+      text: `${input.planSummary} for ${input.schoolName}. Your first payment is on ${date}.`,
+    };
+  }
+  return { title: "Payment confirmed.", text: `${input.planSummary} for ${input.schoolName}.` };
+}
