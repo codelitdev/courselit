@@ -33,15 +33,15 @@ The email limit counts marketing email only. Sign-in codes, receipts, access ema
 
 ## Free trial
 
-Every account gets one 14-day free trial, with no card needed.
+Every account gets one 14-day free trial of Pro or Business. You add a card when you choose your plan, and the first payment is taken when the trial ends. Cancel before then and you aren't charged.
 
-- The trial includes every Business feature, except removing CourseLit branding.
+- The trial includes every feature of the plan you chose, except removing CourseLit branding.
 - Code you add with code injection runs only for you, the school owner, not for visitors.
 - Marketing emails don't send during the trial. Learners still get sign-in codes, receipts and access emails.
 - You have 500 MB of storage, and each file you upload can be up to 100 MB.
 - A custom domain works, but emails CourseLit sends to learners link to your school's courselit.app address until you choose a plan.
 
-To keep your school, choose a plan from [Billing and plan](/docs/settings/billing-and-plan) before the trial ends.
+When the trial ends, your plan continues with its full limits. To stop it, cancel from [Billing and plan](/docs/settings/billing-and-plan) before the trial ends.
 
 ## When a trial or plan ends
 

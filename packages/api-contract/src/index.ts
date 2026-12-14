@@ -4762,7 +4762,10 @@ export const schoolOnboardingSchema = z.object({
     required: z.boolean(),
     /** A paid plan, a running trial, or self-hosted: the school can go live. */
     entitled: z.boolean(),
-    /** An entitled paid plan: what a return from checkout confirms. */
+    /**
+     * A plan bought at checkout, paid or still in its checkout trial: what a
+     * return from checkout confirms. A cardless CourseLit trial is not one.
+     */
     paid: z.boolean(),
     trialEndsAt: z.string().nullable(),
   }),

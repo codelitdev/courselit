@@ -61,9 +61,8 @@ describe("school onboarding", () => {
       draft: {},
       checklistHidden: false,
       resumePromptHidden: false,
-      // The account's first school starts a cardless trial: it can go live,
-      // but nothing has been paid.
-      billing: { required: true, entitled: true, paid: false, trialEndsAt: expect.any(String) },
+      // A hosted school waits for its first checkout, where the trial starts.
+      billing: { required: true, entitled: false, paid: false, trialEndsAt: null },
     });
     expect(state.checklist.map((item) => item.key)).toEqual([
       "pay", "mail", "legal", "home", "domain", "ai", "learners", "welcome", "course", "team",

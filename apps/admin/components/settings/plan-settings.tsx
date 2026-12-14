@@ -25,6 +25,11 @@ import {
   DialogTitle,
 } from "@/components/ui/codelit/dialog";
 import { UsageMeters } from "@/components/settings/usage-meters";
+import {
+  onSchoolTrial,
+  planScheduleLine,
+  planSummary,
+} from "@/lib/school-plan-summary";
 
 type SchoolPlan = {
   billingAvailable: boolean;
@@ -223,11 +228,7 @@ export function PlanSettings({ schoolId }: { schoolId: string | null }) {
               {PLAN_NAMES[plan.plan]} plan
               {statusBadge(plan)}
             </CardTitle>
-            <CardDescription>
-              {plan.courseLitTrial
-                ? "A free trial with every Business feature. Pick Pro or Business before it ends to keep your school running."
-                : `${price ? `${price}. ` : ""}Billed through your CourseLit account.`}
-            </CardDescription>
+            <CardDescription>{planSummary(plan, price, trialEnds)}</CardDescription>
           </div>
           <div className="flex shrink-0 gap-2">
             {plan.courseLitTrial ? (
@@ -259,13 +260,7 @@ export function PlanSettings({ schoolId }: { schoolId: string | null }) {
           ) : (
             <p className="flex items-start gap-2">
               <CalendarClock className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <span>
-                {trialEnds
-                  ? `Your free trial ends on ${trialEnds}.`
-                  : renewsOn
-                    ? `Renews on ${renewsOn}.`
-                    : "Renews automatically."}
-              </span>
+              <span>{planScheduleLine(plan, trialEnds, renewsOn)}</span>
             </p>
           )}
           {plan.status === "past_due" || plan.status === "unpaid" ? (
@@ -278,7 +273,7 @@ export function PlanSettings({ schoolId }: { schoolId: string | null }) {
             <p className="text-muted-foreground">A plan change is being processed.</p>
           ) : null}
           <div className="pt-3">
-            <UsageMeters schoolId={schoolId} trial={plan.courseLitTrial === true} />
+            <UsageMeters schoolId={schoolId} trial={onSchoolTrial(plan)} />
           </div>
         </CardContent>
       </Card>

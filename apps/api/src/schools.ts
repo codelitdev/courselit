@@ -50,7 +50,6 @@ import {
   SCHOOL_CREATION_WINDOW_MS,
   schoolCreationsPerDay,
   schoolCreationsToday,
-  startTrial,
 } from "./school-trials.js";
 import { rateLimitedError, windowRetryAfterSeconds } from "./rate-limit-retry.js";
 import { sendLitConfig } from "./sendlit-client.js";
@@ -166,9 +165,9 @@ export async function createSchool(
     principalId: string;
     requestId: string;
     /**
-     * Set by the public create-school route. In `cloud` mode the account's
-     * first school starts a 14-day trial and later ones wait for checkout
-     * (`pending_checkout`); school creation is also rate-limited. Internal
+     * Set by the public create-school route. In `cloud` mode every school
+     * waits for checkout (`pending_checkout`), where the account's first
+     * checkout includes the trial; school creation is also rate-limited. Internal
      * callers (imports, tests) leave it unset and get an active school.
      */
     billingMode?: "cloud" | "oss";
@@ -201,7 +200,11 @@ export async function createSchool(
     publicId,
     name: input.name,
     subdomain: input.subdomain,
-    status: "active" as SchoolStatus,
+    // Every hosted school waits for its owner's checkout; the account's first
+    // checkout includes the trial (school-trials.ts).
+    status: (input.billingMode === "cloud"
+      ? "pending_checkout"
+      : "active") as SchoolStatus,
     locale: resolveLearnerLocale(input.locale),
     currency: input.currency,
     timeZone: null,
@@ -344,22 +347,6 @@ export async function createSchool(
       createdAt: now,
       updatedAt: now,
     });
-
-    if (input.billingMode === "cloud") {
-      const trial = await startTrial(
-        tx as AppDb,
-        { userId: input.principalId, email: ownerEmail, schoolId },
-        clock,
-      );
-      if (!trial.started) {
-        // One trial per account: this school waits for its owner's checkout.
-        row.status = "pending_checkout";
-        await tx
-          .update(schema.schools)
-          .set({ status: "pending_checkout" })
-          .where(eq(schema.schools.id, schoolId));
-      }
-    }
   });
   return { ok: true, value: toSchoolDto(row, true) };
 }

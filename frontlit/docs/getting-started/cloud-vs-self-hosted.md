@@ -24,7 +24,7 @@ On both, learners pay through your own Stripe or Razorpay account, and CourseLit
 
 - You want to teach and sell, not run servers.
 - You want updates, backups and email delivery handled for you.
-- You'd like to start today: create a school in a few minutes, with no card needed for the trial.
+- You'd like to start today: create a school in a few minutes and try it free for 14 days before your first payment.
 
 See [Plans and limits](/docs/getting-started/plans-and-limits) for what each plan includes, then [create your school](/docs/getting-started/create-a-school).
 

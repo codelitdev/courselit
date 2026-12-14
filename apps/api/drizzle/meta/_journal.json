@@ -218,6 +218,13 @@
       "when": 1797086259941,
       "tag": "0030_lesson_evaluation_answers",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797272279965,
+      "tag": "0031_billing_checkout_trial_days",
+      "breakpoints": true
     }
   ]
 }

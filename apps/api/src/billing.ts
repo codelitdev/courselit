@@ -53,8 +53,9 @@ const OFFERS = REFERENCE_OFFERS.filter((offer) =>
  * (`BILLING_PROVIDER=dodo` or `lemonsqueezy`; see `@codelitdev/billing/providers/env`).
  * With none set, cloud mode uses the fake. Prices, currency, revision and product ids
  * all come from env and must be set, so a deploy can never sell at a price nobody
- * configured. Provider products must have no trial: the cardless trial is
- * CourseLit's own (see docs/wip/plan-limits.md, S17).
+ * configured. Provider products must have no trial: CourseLit asks for the
+ * trial per checkout, only on an account's first one (`SCHOOL_TRIAL_DAYS`; see
+ * school-trials.ts and docs/wip/plan-limits.md, section 3).
  */
 export function readBillingConfig(env: NodeJS.ProcessEnv): BillingProviderEnvConfig | null {
   if (env.NODE_ENV === "test") return null;
