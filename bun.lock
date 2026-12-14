@@ -69,7 +69,7 @@
         "@codelitdev/mcp-server-kit": "0.18.0",
         "@codelitdev/oauth-server-kit": "0.18.0",
         "@codelitdev/observability": "0.18.0",
-        "@codelitdev/platform": "0.18.0",
+        "@codelitdev/platform": "0.19.0",
         "@codelitdev/platform-conformance": "0.18.0",
         "@courselit/api-contract": "workspace:*",
         "@courselit/learner-i18n": "workspace:*",
@@ -350,7 +350,7 @@
 
     "@codelitdev/observability": ["@codelitdev/observability@0.18.0", "", { "dependencies": { "pino": "^9.6.0" }, "peerDependencies": { "express": "^4.21.2", "posthog-js": "^1.200.0", "posthog-node": "^4.0.0" }, "optionalPeers": ["express", "posthog-js", "posthog-node"] }, "sha512-1eup7J6EqKmWVTWwv0uEQ1kUqds6QwfGYJy88fTS+OkVt9c5o22NrtJCKCTWQhYnvs+NPdAT9/Ql8L6N7hvWKw=="],
 
-    "@codelitdev/platform": ["@codelitdev/platform@0.18.0", "", { "dependencies": { "tldts": "7.4.19" }, "peerDependencies": { "@codelitdev/billing": ">=0.18.0", "drizzle-orm": "^0.45.2" }, "optionalPeers": ["@codelitdev/billing", "drizzle-orm"] }, "sha512-aVcLzzA4veXhZkjHm/hcflFMuxCQ6tI2i+dPvqX9oKaK2o1pV0K9ufcy8oJ22UZIC2MAQBy6KEV3egXFUNIQXQ=="],
+    "@codelitdev/platform": ["@codelitdev/platform@0.19.0", "", { "dependencies": { "tldts": "7.4.19" }, "peerDependencies": { "@codelitdev/billing": ">=0.19.0", "drizzle-orm": "^0.45.2" }, "optionalPeers": ["@codelitdev/billing", "drizzle-orm"] }, "sha512-j2mYZX5Q3InTwO1P5pOefC9iFLdOnlxizECvXXfMaY7qIzUy3kBgnGUtQ2zPsv0l1QsTbmXci89recTYnwOP/A=="],
 
     "@codelitdev/platform-conformance": ["@codelitdev/platform-conformance@0.18.0", "", { "peerDependencies": { "@codelitdev/platform": ">=0.18.0" } }, "sha512-m6ljXSzbx9mqtHOVsTD1xxTuqjD20b1sPIjff0xP/KuwImTAIQQOKcmC4dX3dVtL7n0gy8R2cXV1iGnJoKYlrQ=="],
 

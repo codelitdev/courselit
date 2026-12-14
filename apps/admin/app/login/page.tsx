@@ -84,6 +84,7 @@ function SignInForm() {
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as {
           code?: string;
+          message?: string;
           details?: { retryAfterSeconds?: unknown };
         } | null;
         if (response.status === 429) {
@@ -95,7 +96,9 @@ function SignInForm() {
         setError(
           body?.code === "VERIFICATION_FAILED" || body?.code === "MISSING_RESPONSE"
             ? CAPTCHA_ERROR_MESSAGE
-            : "Unable to send a sign-in code.",
+            : body?.code === "DISPOSABLE_EMAIL" && body.message
+              ? body.message
+              : "Unable to send a sign-in code.",
         );
         return;
       }
