@@ -56,6 +56,7 @@ function resourceForBanner(
     kind: data.product.kind,
     leadMagnet: data.product.leadMagnet,
     enrolled: data.product.enrolled ?? false,
+    accessPending: data.product.accessPending ?? false,
     membersCount: null,
     featuredImage: data.product.featuredImage,
     plans: data.product.plans,
@@ -267,7 +268,7 @@ export default function BannerWidget({
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (editing || busy) return;
+          if (editing || busy || resource.accessPending) return;
           if (claimsByEmail) {
             if (!email.trim()) {
               setError(t("enterEmailToContinue"));
@@ -412,7 +413,7 @@ export default function BannerWidget({
               theme={resolvedTheme}
               type="submit"
               className="w-full"
-              disabled={editing || busy}
+              disabled={editing || busy || resource.accessPending}
             >
               {busy ? t("pleaseWait") : buttonCaption || selectedCopy.cta}
             </Button>

@@ -11,7 +11,11 @@ import {
   signedInHeaderSettings,
   writeSignedInHint,
 } from "@/lib/header-account";
-import { salesProductToCheck, withLearnerProduct } from "@/lib/sales-visitor";
+import {
+  salesProductToCheck,
+  withAccessPending,
+  withLearnerProduct,
+} from "@/lib/sales-visitor";
 import { learnerHeaders } from "@/lib/school";
 
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -87,6 +91,8 @@ export function useSalesPageDataForVisitor(pageData: PageData, signedIn: boolean
     productId: string;
     view: Parameters<typeof withLearnerProduct>[1];
   } | null>(null);
+  // The product whose access lookup has finished, whatever it said.
+  const [checkedProductId, setCheckedProductId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!signedIn || !productId || !schoolId) return;
@@ -100,19 +106,22 @@ export function useSalesPageDataForVisitor(pageData: PageData, signedIn: boolean
         const view = (await response.json()) as Parameters<typeof withLearnerProduct>[1];
         if (active) setLearnerView({ productId, view });
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (active) setCheckedProductId(productId);
+      });
     return () => {
       active = false;
     };
   }, [productId, schoolId, signedIn]);
 
-  return useMemo(
-    () =>
-      signedIn && learnerView && learnerView.productId === productId
-        ? withLearnerProduct(pageData, learnerView.view)
-        : pageData,
-    [learnerView, pageData, productId, signedIn],
-  );
+  return useMemo(() => {
+    if (!signedIn || !productId) return pageData;
+    if (learnerView && learnerView.productId === productId) {
+      return withLearnerProduct(pageData, learnerView.view);
+    }
+    return checkedProductId === productId ? pageData : withAccessPending(pageData);
+  }, [checkedProductId, learnerView, pageData, productId, signedIn]);
 }
 
 /** The layout with the header switched to "Dashboard" for a signed-in learner. */
