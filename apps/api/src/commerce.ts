@@ -3164,6 +3164,26 @@ async function webhookSchoolId(db: AppDb, rawBody: string): Promise<string | nul
   return null;
 }
 
+/** How long an unmatched Stripe dispute is retried (see receivePaymentWebhook). */
+const UNMATCHED_DISPUTE_RETRY_MS = 24 * 60 * 60 * 1000;
+
+function recentStripeDispute(rawBody: string, clock: Clock): boolean {
+  let event: { type?: unknown; created?: unknown } | null;
+  try {
+    event = JSON.parse(rawBody);
+  } catch {
+    return false;
+  }
+  if (!event || typeof event !== "object" || event.type !== "charge.dispute.created") {
+    return false;
+  }
+  const created = integerValue(event.created);
+  return (
+    created !== null &&
+    clock.now().getTime() - created * 1000 < UNMATCHED_DISPUTE_RETRY_MS
+  );
+}
+
 export async function receivePaymentWebhook(
   db: AppDb,
   providerName: "stripe" | "razorpay",
@@ -3181,14 +3201,30 @@ export async function receivePaymentWebhook(
   // set up, is acknowledged and dropped: failing it would only make the
   // provider retry it for days and eventually switch the endpoint off.
   const schoolId = await webhookSchoolId(db, rawBody);
-  if (!schoolId) return { ok: true, duplicate: false, status: "ignored" };
+  if (!schoolId) {
+    // Stripe can open a dispute the moment a charge succeeds, before the
+    // checkout's completion has recorded the payment it disputes. The
+    // dispute carries no CourseLit metadata, so until then it can't be
+    // matched to a school; acknowledging it would drop it for good and the
+    // buyer would keep their access (#1209). A recent one is retried.
+    if (providerName === "stripe" && recentStripeDispute(rawBody, clock)) {
+      return error("conflict", { reason: "webhook_payment_not_recorded" });
+    }
+    return { ok: true, duplicate: false, status: "ignored" };
+  }
   const provider = await getConfiguredPaymentProvider(db, schoolId, providerName, paymentProviderOverride);
   if (!provider) return { ok: true, duplicate: false, status: "ignored" };
   let event: NormalizedPaymentEvent;
   try {
     provider.verifyWebhook(rawBody, headers, clock.now());
     event = provider.parseWebhook(rawBody, headers);
-  } catch {
+  } catch (caught) {
+    console.warn("[CourseLit] Payment webhook rejected", {
+      provider: providerName,
+      school: schoolId,
+      requestId,
+      error: caught instanceof Error ? caught.message : String(caught),
+    });
     return error("unauthenticated");
   }
   const existing = await db.select({ id: schema.storefrontWebhookEvents.id, status: schema.storefrontWebhookEvents.status }).from(schema.storefrontWebhookEvents).where(eq(schema.storefrontWebhookEvents.providerEventId, event.eventId)).limit(1);
