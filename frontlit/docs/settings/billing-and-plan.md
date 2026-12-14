@@ -24,11 +24,13 @@ There is no limit on the number of team members.
 
 ## Free trial
 
-The first school on your account gets a free 14-day trial. It needs no card, and each account gets one trial. The trial has every Business feature except removing CourseLit branding and running injected code for everyone. It does not include marketing email, and it has 500 MB of storage with files of up to 100 MB each. Pro lets you upload files of up to 1 GB, and Business up to 2 GB.
+Every school picks a plan during setup. Your account's first checkout includes a free 14-day trial of the plan you pick, Pro or Business. You add a card on the CourseLit checkout page, and the first payment is taken when the trial ends. Each account gets one trial; later schools are charged at checkout. Until checkout is done, the site stays offline and visitors see "This site isn't available." See [Create your school](/docs/getting-started/create-a-school).
 
-Any school you add later must pick a plan during setup, on the **Pick a plan to go live** step. You pay on the CourseLit checkout page and then come back to the setup screen as your school goes live. Until you pay, the site stays offline and visitors see "This site isn't available." See [Create your school](/docs/getting-started/create-a-school).
+The trial has the features of the plan you picked, except removing CourseLit branding and running injected code for everyone. It does not include marketing email, and it has 500 MB of storage with files of up to 100 MB each. When the first payment goes through, the plan's full limits apply. Pro lets you upload files of up to 1 GB, and Business up to 2 GB.
 
-During a trial, the page shows "Business plan" with the badge **Free trial**, the text "A free trial with every Business feature. Pick Pro or Business before it ends to keep your school running.", a **Choose a plan** button and "Your free trial ends on" followed by the date.
+During a trial, the page shows your plan with the badge **Free trial**, the trial's end date and price, a **Cancel plan** button, and "Your free trial ends on" followed by the date and "Your first payment is taken then, unless you cancel before." Cancel before that date and you aren't charged.
+
+Schools that started the older cardless trial see "Business plan" with the text "A free trial with every Business feature. Pick Pro or Business before it ends to keep your school running." and a **Choose a plan** button until their trial ends.
 
 If you haven't chosen a plan yet, the page says "This school has no paid plan yet" and shows a **Choose a plan** button. If a checkout is in progress, it tells you the plan will show here once the payment completes.
 

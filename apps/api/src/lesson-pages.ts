@@ -11,9 +11,9 @@ import {
   type LessonMediaUse,
   mediaMatchesAcceptedTypes,
 } from "@courselit/lesson-content";
-import { and, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
-import { type Billing, schoolHasFeature } from "./plan-features.js";
+import { type Billing, schoolHasFeature, schoolOnTrial } from "./plan-features.js";
 import { CODE_INJECTION_FEATURE } from "./school-plan.js";
 import type { AppDb } from "./types.js";
 
@@ -59,18 +59,13 @@ export async function lessonBlockAvailability(
     }
   }
   if (features.size === new Set(Object.values(LESSON_BLOCK_FEATURES)).size) return {};
-  const [trial] = await deps.db
-    .select({ id: schema.schoolTrials.id })
-    .from(schema.schoolTrials)
-    .where(
-      and(
-        eq(schema.schoolTrials.schoolId, schoolInternalId),
-        isNull(schema.schoolTrials.endedAt),
-        gt(schema.schoolTrials.endsAt, deps.now),
-      ),
-    )
-    .limit(1);
-  return unavailableLessonBlocks((feature) => features.has(feature), Boolean(trial));
+  const onTrial = await schoolOnTrial(
+    deps.billing,
+    deps.db,
+    schoolInternalId,
+    deps.now,
+  );
+  return unavailableLessonBlocks((feature) => features.has(feature), onTrial);
 }
 
 /** Course products take pages and SCORM; download products take files only (section 7). */

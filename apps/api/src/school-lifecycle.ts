@@ -4,6 +4,7 @@ import { and, eq, isNull, notInArray } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { queueSchoolEmail, renderSchoolEmail } from "./school-emails.js";
 import { schoolPlan } from "./school-plan.js";
+import { recordCheckoutTrial } from "./school-trials.js";
 import { ProductEvent, trackSchoolEvent } from "./product-events.js";
 import type { AppDb } from "./types.js";
 
@@ -169,6 +170,10 @@ async function applySchoolLifecycle(
 
   if (plan.kind === "paid" || plan.kind === "oss" || plan.kind === "trial") {
     let action: LifecycleAction = "unchanged";
+    if (plan.kind === "trial" && plan.source === "checkout") {
+      // The account's one trial is now used, even if this school is deleted.
+      await recordCheckoutTrial(deps.db, { schoolId, endsAt: plan.endsAt }, deps.clock);
+    }
     if (plan.kind === "paid") {
       // A purchase ends the trial (S18).
       const closed = await deps.db

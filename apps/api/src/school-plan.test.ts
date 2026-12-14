@@ -9,7 +9,9 @@ import {
   type SchoolPlan,
   schoolPlan,
   TRIAL,
+  trialFeatures,
 } from "./school-plan.js";
+import { planIncludesFeatureOrThrow, schoolHasFeature } from "./plan-features.js";
 import { seedWorld } from "./seed.js";
 
 const NOW = new Date("2026-03-01T00:00:00.000Z");
@@ -73,7 +75,12 @@ describe("schoolPlan", () => {
     const { runtime, world, deps } = await setup();
     const endsAt = new Date(NOW.getTime() + 10 * DAY);
     await addTrial(runtime, world.schoolB.id, endsAt);
-    expect(await schoolPlan(deps, world.schoolB.id)).toEqual({ kind: "trial", endsAt });
+    expect(await schoolPlan(deps, world.schoolB.id)).toEqual({
+      kind: "trial",
+      plan: "business",
+      source: "courselit",
+      endsAt,
+    });
     await runtime.close();
   });
 
@@ -116,7 +123,10 @@ describe("schoolPlan", () => {
     const { runtime, world, deps } = await setup();
     const confirmed = await schoolPlan(deps, world.schoolA.id);
     const [cached] = await runtime.db
-      .select({ lastPlan: schema.schools.lastPlan, lastPlanAt: schema.schools.lastPlanAt })
+      .select({
+        lastPlan: schema.schools.lastPlan,
+        lastPlanAt: schema.schools.lastPlanAt,
+      })
       .from(schema.schools)
       .where(eq(schema.schools.id, world.schoolA.id));
     expect(cached!.lastPlan).toEqual(confirmed);
@@ -138,8 +148,17 @@ describe("schoolPlan", () => {
 });
 
 describe("planIncludesFeature", () => {
-  const paid = (plan: "pro" | "business"): SchoolPlan => ({ kind: "paid", plan, status: "active" });
-  const trial: SchoolPlan = { kind: "trial", endsAt: NOW };
+  const paid = (plan: "pro" | "business"): SchoolPlan => ({
+    kind: "paid",
+    plan,
+    status: "active",
+  });
+  const trial: SchoolPlan = {
+    kind: "trial",
+    plan: "business",
+    source: "courselit",
+    endsAt: NOW,
+  };
 
   it("follows the plan matrix", () => {
     expect(planIncludesFeature(paid("pro"), "remove_branding")).toBe(true);
@@ -159,7 +178,123 @@ describe("planIncludesFeature", () => {
   });
 
   it("gives nothing to no plan or an unknown one", () => {
-    expect(planIncludesFeature({ kind: "none", reason: "expired" }, "remove_branding")).toBe(false);
+    expect(
+      planIncludesFeature({ kind: "none", reason: "expired" }, "remove_branding"),
+    ).toBe(false);
     expect(planIncludesFeature({ kind: "unknown" }, "learner_sso")).toBe(false);
+  });
+});
+
+describe("checkout trials", () => {
+  const stubState = (
+    plan: "pro" | "business",
+    status: string,
+    trialEndsAt: Date | null,
+  ) => ({
+    activePaidPlan: plan,
+    subscriptionStatus: status,
+    providerTrialEndsAt: trialEndsAt,
+  });
+
+  it("reads a trialing subscription as a trial on its plan until the trial ends", async () => {
+    const { runtime, world, deps } = await setup();
+    const endsAt = new Date(NOW.getTime() + 14 * DAY);
+    const billing = {
+      commercialState: async () => stubState("pro", "trialing", endsAt) as never,
+    };
+    expect(await schoolPlan({ ...deps, billing }, world.schoolB.id)).toEqual({
+      kind: "trial",
+      plan: "pro",
+      source: "checkout",
+      endsAt,
+    });
+    // Past its end, a subscription still reported as trialing is waiting for
+    // its first charge: it counts as paid.
+    const later = {
+      ...deps,
+      billing,
+      clock: freezeRuntimeClock(new Date(endsAt.getTime() + DAY)),
+    };
+    expect(await schoolPlan(later, world.schoolB.id)).toEqual({
+      kind: "paid",
+      plan: "pro",
+      status: "trialing",
+    });
+    await runtime.close();
+  });
+
+  it("gives a trial its plan's features, minus removing branding and code injection", () => {
+    const pro: SchoolPlan = {
+      kind: "trial",
+      plan: "pro",
+      source: "checkout",
+      endsAt: NOW,
+    };
+    const business: SchoolPlan = { ...pro, plan: "business" };
+    expect(planIncludesFeature(pro, "learner_sso")).toBe(false);
+    expect(planIncludesFeature(pro, "remove_branding")).toBe(false);
+    expect(planIncludesFeature(pro, "code_injection")).toBe(false);
+    expect(planIncludesFeature(business, "learner_sso")).toBe(true);
+    expect(planIncludesFeature(business, "remove_branding")).toBe(false);
+    expect(trialFeatures("pro")).toEqual([]);
+  });
+
+  it("revives a trial cached before checkout trials as the Business cardless trial", () => {
+    expect(
+      lastKnownPlan({ kind: "unknown" }, { kind: "trial", endsAt: NOW.toISOString() }),
+    ).toEqual({
+      kind: "trial",
+      plan: "business",
+      source: "courselit",
+      endsAt: NOW,
+    });
+  });
+
+  it("answers feature checks from the trial, not the paid plan billing reports", async () => {
+    const endsAt = new Date(NOW.getTime() + 14 * DAY);
+    const billing = (plan: "pro" | "business", status = "trialing") => ({
+      commercialState: async () => stubState(plan, status, endsAt) as never,
+      hasFeature: async () => true,
+    });
+    expect(
+      await schoolHasFeature(
+        billing("pro"),
+        "school",
+        "remove_branding",
+        undefined,
+        NOW,
+      ),
+    ).toBe(false);
+    expect(
+      await schoolHasFeature(
+        billing("business"),
+        "school",
+        "learner_sso",
+        undefined,
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      await schoolHasFeature(billing("pro"), "school", "learner_sso", undefined, NOW),
+    ).toBe(false);
+    expect(
+      await planIncludesFeatureOrThrow(
+        billing("pro"),
+        "school",
+        "code_injection",
+        undefined,
+        NOW,
+      ),
+    ).toBe(false);
+    // Once it's active, the paid plan answers.
+    expect(
+      await schoolHasFeature(
+        billing("pro", "active"),
+        "school",
+        "remove_branding",
+        undefined,
+        NOW,
+      ),
+    ).toBe(true);
   });
 });

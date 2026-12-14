@@ -47,7 +47,7 @@ S1–S31. The IDs are stable, so some numbers are skipped or merged; see
 | Modes | OSS (self-hosted) unlocks every feature with no limits. Cloud (courselit.app) has two paid plans and no free plan. |
 | Prices | Pro $29 a month or $290 a year. Business $79 a month or $790 a year. No fee on sales on either plan. (Decided 2026-11-15: Pro raised from $19 to stay under the vision's $30 with unlimited storage.) |
 | Payment provider | CourseLit's own plans are paid through Dodo. The provider is a setting (`BILLING_PROVIDER`, from `@codelitdev/billing/providers/env`), so changing it needs no code. (2026-11-17: back to Dodo from LemonSqueezy, which is winding down.) |
-| Trial | 14 days, no card, one per account. It gets every Business feature except removing branding, public code injection (the owner alone sees injected code) and priority support. No marketing email; 500 MB of storage. |
+| Trial | 14 days (`SCHOOL_TRIAL_DAYS`), started at checkout with a card and charged when it ends, one per account, on Pro or Business. It gets the chosen plan's features except removing branding, public code injection (the owner alone sees injected code) and priority support. No marketing email; 500 MB of storage. Until 2026-12-14 the trial was cardless and always Business. |
 | End of trial or subscription | 15 days read-only, then the school is hard-deleted. The deletion itself is a separate change. |
 | Limits | Marketing email per month and storage only, set per deployment by environment variables. On courselit.app: Pro 25,000 emails a month and unlimited storage; Business 100,000 emails and unlimited storage; trial no marketing email and 500 MB. No seat limit. |
 | Business-only features | Learner SSO, SCORM, the audit log screen, priority support. |
@@ -88,6 +88,20 @@ S1–S31. The IDs are stable, so some numbers are skipped or merged; see
 ## 3. The trial
 
 ### What a trial gets
+
+> **Changed 2026-12-14: the trial starts at checkout, with a card.** Every
+> new school is created `pending_checkout`. The account's first checkout, on
+> any plan and interval, passes `trialDays` (`SCHOOL_TRIAL_DAYS`, default
+> 14; 0 turns trials off) to `startCheckout`, so the provider saves the card
+> and takes the first payment when the trial ends. The subscription is
+> `trialing` meanwhile, and `schoolPlan` reads it as
+> `{ kind: "trial", plan, source: "checkout" }`: the chosen plan's features
+> minus the exceptions below, with the trial's limits. The lifecycle job
+> records the used trial in `school_trials` (closed at once as `purchased`,
+> because billing runs the trial), so one account, or one mailbox, gets one
+> trial. The catalog shows each account the trial its checkout would get (0
+> once used). Cardless trials started before the change run until they end;
+> the rest of this section describes them.
 
 - A cardless, 14-day trial, as on `main`. People have asked to try Business,
   so it covers Business, not just Pro.

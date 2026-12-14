@@ -19,7 +19,7 @@ describe("marketingQuotaFor", () => {
     expect(marketingQuotaFor({ kind: "paid", plan: "business", status: "active" })).toBe(
       planLimits().business.marketing_emails_month,
     );
-    expect(marketingQuotaFor({ kind: "trial", endsAt: new Date() })).toBe(0);
+    expect(marketingQuotaFor({ kind: "trial", plan: "business", source: "checkout", endsAt: new Date() })).toBe(0);
     expect(marketingQuotaFor({ kind: "none", reason: "expired" })).toBe(0);
     expect(marketingQuotaFor({ kind: "oss" })).toBeNull();
   });

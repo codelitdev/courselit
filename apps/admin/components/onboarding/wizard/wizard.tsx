@@ -105,6 +105,7 @@ import { coursePreviewPath } from "@/lib/product-publishing";
 import {
   afterBrandStep,
   BILLING_PAGE_HREF,
+  catalogTrialDays,
   CHOOSE_PLAN_HREF,
   isHostedDeployment,
   type PlanPickerMode,
@@ -1169,6 +1170,7 @@ export function SetupWizard({
     mode: pickerMode,
     schoolName,
     schoolStatus: school?.status,
+    trialDays: catalogTrialDays(catalog),
   });
   const planSummaryRows = [
     { key: "site", name: "Your site", desc: host, state: "done" as RowState },

@@ -1,13 +1,23 @@
 import { describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
+import { billingCheckoutAttempts } from "./db/schema/billing.generated.js";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { evaluateSchoolLifecycle, GRACE_DAYS, PENDING_CHECKOUT_DAYS } from "./school-lifecycle.js";
 import {
+  accountTrialDays,
+  readPublicBillingCatalog,
+  startSchoolCheckout,
+} from "./school-billing.js";
+import { schoolPlan } from "./school-plan.js";
+import {
+  checkoutTrialDays,
   normalizeTrialEmail,
   SCHOOL_CREATIONS_PER_DAY,
   schoolCreationsPerDay,
+  schoolTrialDays,
+  startTrial,
   TRIAL_DAYS,
 } from "./school-trials.js";
 import { createSchool, schoolCreationRefusal } from "./schools.js";
@@ -57,6 +67,72 @@ async function newSchool(
   return row!;
 }
 
+/**
+ * Checks the school out on `plan` as its owner and completes the payment in
+ * the fake provider, then runs the lifecycle as the billing hook's job would.
+ */
+async function checkout(
+  t: Awaited<ReturnType<typeof setup>>,
+  schoolId: string,
+  plan: "pro" | "business" = "pro",
+) {
+  const catalog = await readPublicBillingCatalog(t.runtime.billing.billing);
+  const started = await startSchoolCheckout({
+    db: t.runtime.db,
+    billing: t.runtime.billing,
+    clock: t.clock,
+    principalId: t.world.owner.id,
+    schoolInternalId: schoolId,
+    plan,
+    interval: "month",
+    catalogRevision: catalog.catalogRevision!,
+    returnUrl: "https://app.test/billing",
+    session: { id: `session-${schoolId}`, createdAt: t.clock.now() },
+  });
+  if (!started.ok) throw new Error(`checkout failed: ${started.error.code}`);
+  const attempts = await t.runtime.db
+    .select()
+    .from(billingCheckoutAttempts)
+    .where(eq(billingCheckoutAttempts.billableEntityId, schoolId));
+  const attempt = attempts[0]!;
+  const paid = await t.runtime.billing.fake.simulatePayment(
+    attempt.providerCheckoutSessionId!,
+  );
+  await t.runtime.billing.billing.ingestWebhook({
+    provider: "fake",
+    raw: t.runtime.billing.fake.signWebhook(
+      JSON.stringify({
+        type: "subscription.active",
+        data: {
+          subscription_id: paid.providerSubscriptionId,
+          metadata: { checkoutAttemptId: attempt.attemptId },
+        },
+      }),
+    ),
+  });
+  await t.runtime.billing.billing.runWebhookInboxBatch({ workerId: "test-webhooks" });
+  return evaluateSchoolLifecycle(t.deps, schoolId);
+}
+
+/** A school on the cardless trial new schools got before checkout trials. */
+async function cardlessTrialSchool(
+  t: Awaited<ReturnType<typeof setup>>,
+  subdomain: string,
+) {
+  const school = await newSchool(t, subdomain);
+  await t.runtime.db
+    .update(schema.schools)
+    .set({ status: "active" })
+    .where(eq(schema.schools.id, school.id));
+  const trial = await startTrial(
+    t.runtime.db,
+    { userId: t.world.owner.id, email: t.world.owner.email, schoolId: school.id },
+    t.clock,
+  );
+  expect(trial.started).toBe(true);
+  return school;
+}
+
 async function status(t: Awaited<ReturnType<typeof setup>>, schoolId: string) {
   const [row] = await t.runtime.db
     .select({ status: schema.schools.status, graceEndsAt: schema.schools.graceEndsAt })
@@ -86,40 +162,91 @@ describe("normalizeTrialEmail", () => {
 });
 
 describe("one trial per account", () => {
-  it("starts a trial for the first school and waits for checkout on the next", async () => {
+  it("makes every hosted school wait for checkout, with no trial yet", async () => {
     const t = await setup();
     const first = await newSchool(t, "first-school");
-    expect(first.status).toBe("active");
+    const second = await newSchool(t, "second-school");
+    expect(first.status).toBe("pending_checkout");
+    expect(second.status).toBe("pending_checkout");
+    expect(await t.runtime.db.select().from(schema.schoolTrials)).toHaveLength(0);
+    expect(await accountTrialDays(t.runtime.db, t.world.owner.id)).toBe(TRIAL_DAYS);
+    await t.runtime.close();
+  });
+
+  it("gives the account's first checkout the trial, and charges later ones at once", async () => {
+    const t = await setup();
+    const first = await newSchool(t, "first-school");
+    expect(await checkout(t, first.id, "business")).toBe("activated");
+    expect((await status(t, first.id)).status).toBe("active");
+    const state = await t.runtime.billing.billing.commercialState(first.id);
+    expect(state).toMatchObject({
+      activePaidPlan: "business",
+      subscriptionStatus: "trialing",
+    });
+    expect(state.providerTrialEndsAt).toEqual(
+      new Date(START.getTime() + TRIAL_DAYS * DAY),
+    );
+    expect(await schoolPlan(t.deps, first.id)).toEqual({
+      kind: "trial",
+      plan: "business",
+      source: "checkout",
+      endsAt: new Date(START.getTime() + TRIAL_DAYS * DAY),
+    });
+    // The trial is recorded as used, closed, since billing runs it.
     const [trial] = await t.runtime.db
       .select()
       .from(schema.schoolTrials)
       .where(eq(schema.schoolTrials.schoolId, first.id));
-    expect(trial!.endsAt).toEqual(new Date(START.getTime() + TRIAL_DAYS * DAY));
-    // The lifecycle job is queued for the trial's end.
-    const [job] = await t.runtime.db
-      .select()
-      .from(schema.integrationOutboxJobs)
-      .where(
-        and(
-          eq(schema.integrationOutboxJobs.schoolId, first.id),
-          eq(schema.integrationOutboxJobs.type, "evaluate_school_lifecycle"),
-        ),
-      );
-    expect(job!.nextAttemptAt).toEqual(trial!.endsAt);
+    expect(trial).toMatchObject({ userId: t.world.owner.id, endReason: "purchased" });
+    expect(await accountTrialDays(t.runtime.db, t.world.owner.id)).toBe(0);
 
     const second = await newSchool(t, "second-school");
-    expect(second.status).toBe("pending_checkout");
+    expect(await checkout(t, second.id)).toBe("activated");
+    expect(await t.runtime.billing.billing.commercialState(second.id)).toMatchObject({
+      activePaidPlan: "pro",
+      subscriptionStatus: "active",
+      providerTrialEndsAt: null,
+    });
     await t.runtime.close();
   });
 
   it("doesn't give a new trial after the first school is deleted", async () => {
     const t = await setup();
     const first = await newSchool(t, "first-school");
+    await checkout(t, first.id);
     await t.runtime.db
       .update(schema.schools)
       .set({ status: "deleted" })
       .where(eq(schema.schools.id, first.id));
-    expect((await newSchool(t, "again-school")).status).toBe("pending_checkout");
+    const again = await newSchool(t, "again-school");
+    await checkout(t, again.id);
+    expect(
+      (await t.runtime.billing.billing.commercialState(again.id)).subscriptionStatus,
+    ).toBe("active");
+    await t.runtime.close();
+  });
+
+  it("doesn't give a checkout trial to an account that had the cardless trial", async () => {
+    const t = await setup();
+    await cardlessTrialSchool(t, "cardless-school");
+    const next = await newSchool(t, "next-school");
+    await checkout(t, next.id);
+    expect(
+      (await t.runtime.billing.billing.commercialState(next.id)).subscriptionStatus,
+    ).toBe("active");
+    await t.runtime.close();
+  });
+
+  it("reads the trial length from SCHOOL_TRIAL_DAYS; 0 turns trials off", async () => {
+    expect(schoolTrialDays(undefined)).toBe(TRIAL_DAYS);
+    expect(schoolTrialDays("30")).toBe(30);
+    expect(schoolTrialDays("0")).toBe(0);
+    expect(schoolTrialDays("-3")).toBe(TRIAL_DAYS);
+    expect(schoolTrialDays("two weeks")).toBe(TRIAL_DAYS);
+    const t = await setup();
+    const account = { userId: t.world.owner.id, email: t.world.owner.email };
+    expect(await checkoutTrialDays(t.runtime.db, [account], 30)).toBe(30);
+    expect(await checkoutTrialDays(t.runtime.db, [account], 0)).toBe(0);
     await t.runtime.close();
   });
 
@@ -199,9 +326,9 @@ describe("one trial per account", () => {
 });
 
 describe("evaluateSchoolLifecycle", () => {
-  it("leaves a running trial alone, then makes the school read-only when it ends unpaid", async () => {
+  it("leaves a running cardless trial alone, then makes the school read-only when it ends unpaid", async () => {
     const t = await setup();
-    const school = await newSchool(t, "trial-school");
+    const school = await cardlessTrialSchool(t, "trial-school");
     expect(await evaluateSchoolLifecycle(t.deps, school.id)).toBe("unchanged");
 
     const ended = new Date(START.getTime() + (TRIAL_DAYS + 1) * DAY);
@@ -226,7 +353,7 @@ describe("evaluateSchoolLifecycle", () => {
 
   it("warns the owner 7 days and 1 day before deletion, once each", async () => {
     const t = await setup();
-    const school = await newSchool(t, "warn-school");
+    const school = await cardlessTrialSchool(t, "warn-school");
     const ended = new Date(START.getTime() + (TRIAL_DAYS + 1) * DAY);
     await evaluateSchoolLifecycle({ ...t.deps, clock: at(ended) }, school.id);
     const grace = (await status(t, school.id)).graceEndsAt!;
@@ -380,9 +507,10 @@ describe("staff commands", () => {
 });
 
 describe("onboarding during a trial", () => {
-  it("counts a trial as entitled but not as paid", async () => {
+  it("counts a checkout trial as entitled but not as paid", async () => {
     const t = await setup();
     const school = await newSchool(t, "trial-onboarding");
+    await checkout(t, school.id);
     const response = await dispatch(t.runtime, {
       method: "GET",
       path: "/v1/school/onboarding",
