@@ -1393,7 +1393,11 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
             <div className="flex items-end justify-between gap-4 border-t border-border pt-4">
               <div className="flex flex-col gap-1">
                 <Text2 theme={theme} component="span" className="font-semibold">
-                  {startsTrial(trial) ? t("dueToday") : t("total")}
+                  {/* An installment plan charges one payment now, not its
+                      total (#1204). */}
+                  {startsTrial(trial) || knownPlan.type === "emi"
+                    ? t("dueToday")
+                    : t("total")}
                 </Text2>
                 <Caption theme={theme}>
                   {selectedPlan?.type === "free" ? t("freePlan") : selectedPlan?.name}

@@ -48,6 +48,7 @@
   "buyNow": "Acquista ora",
   "spreadTheCost": "Dividi il costo in rate mensili",
   "cancelAnyTime": "Disdici quando vuoi",
+  "trialCancelAnyTime": "{days, plural, one {Gratis per # giorno} other {Gratis per # giorni}} · Disdici quando vuoi",
   "unitPerYear": "/ anno",
   "unitPerMonth": "/ mese",
   "unitInstallments": "× {count}",

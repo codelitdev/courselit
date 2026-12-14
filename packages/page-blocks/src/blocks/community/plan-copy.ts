@@ -44,7 +44,9 @@ export function planCopy(
       return {
         price,
         unit: interval === "year" ? t("unitPerYearLong") : t("unitPerMonthLong"),
-        detail: plan.description || t("cancelAnyTime"),
+        detail:
+          plan.description ||
+          (days ? t("trialCancelAnyTime", { days }) : t("cancelAnyTime")),
         join: days ? t("startFreeTrial") : t("joinForPricePerInterval", { price, interval }),
         note: days
           ? t("trialBilledNote", { days, interval })

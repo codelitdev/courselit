@@ -48,6 +48,7 @@
   "buyNow": "Jetzt kaufen",
   "spreadTheCost": "Verteile die Kosten auf Monatsraten",
   "cancelAnyTime": "Jederzeit kündbar",
+  "trialCancelAnyTime": "{days, plural, one {# Tag kostenlos} other {# Tage kostenlos}} · Jederzeit kündbar",
   "unitPerYear": "/ Jahr",
   "unitPerMonth": "/ Monat",
   "unitInstallments": "× {count}",

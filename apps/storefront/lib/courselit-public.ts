@@ -35,7 +35,7 @@ export interface PublicSettings {
   hideFromSearch?: boolean;
   /** robots.txt blocks AI training crawlers. */
   blockAiTraining?: boolean;
-  /** The "email me about other courses" box at checkout. */
+  /** The "email me about other products" box at checkout. */
   checkoutMarketingBox?: "ticked" | "unticked" | "hidden";
   /** The learner-side language; read it through `resolveLearnerLocale`. */
   locale?: string;
