@@ -30,6 +30,8 @@ export type CourseLitProductPreview = {
   description: string;
   leadMagnet: boolean;
   enrolled?: boolean;
+  /** A signed-in learner's access is still being looked up (#1208). */
+  accessPending?: boolean;
   featuredImage: MediaRef | null;
   sections: Array<{
     id: string;
@@ -78,6 +80,8 @@ export type BannerResource = {
   kind: CourseLitProductPreview["kind"] | null;
   leadMagnet: boolean;
   enrolled: boolean;
+  /** Buying waits until a signed-in learner's access is known. */
+  accessPending: boolean;
   membersCount: number | null;
   featuredImage: CourseLitCommunityPreview["featuredImage"];
   plans: CourseLitPlan[];

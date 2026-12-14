@@ -605,7 +605,14 @@ describe.serial("free trials: checkout start", () => {
       path: `/v1/public/${env.world.schoolA.publicId}/checkout-sessions/${first.sessionId}`,
       headers: learner.headers,
     });
-    expect(expired.status).toBe(404);
+    // The learner may still be paying at the provider, so the session they
+    // come back to shows the payment's status rather than "expired" (#1202).
+    expect(expired.status).toBe(200);
+    expect(expired.body).toMatchObject({
+      status: "open",
+      checkoutId: first.checkoutId,
+      checkoutStatus: "pending",
+    });
     expect((await state(env, product.productId)).usages).toMatchObject([
       { status: "released" },
     ]);
@@ -625,6 +632,27 @@ describe.serial("free trials: checkout start", () => {
     expect(usages).toHaveLength(2);
     expect(usages.every((usage) => usage.status === "released")).toBe(true);
     expect(second.checkoutId).not.toBe(first.checkoutId);
+    // The sweep keeps sessions whose payment started, so the learner can
+    // still see the result.
+    const swept = await dispatch(env.runtime, {
+      method: "GET",
+      path: `/v1/public/${env.world.schoolA.publicId}/checkout-sessions/${second.sessionId}`,
+      headers: learner.headers,
+    });
+    expect(swept.status).toBe(200);
+    expect(swept.body).toMatchObject({ status: "expired", checkoutStatus: "pending" });
+    // Past the retention, a payment that never finished no longer holds the
+    // learner on the session: it reads as expired, so they can start again.
+    await env.runtime.db
+      .update(schema.storefrontCheckoutSessions)
+      .set({ expiresAt: new Date(NOW.getTime() - 25 * 60 * 60 * 1000) })
+      .where(eq(schema.storefrontCheckoutSessions.publicId, second.sessionId));
+    const stale = await dispatch(env.runtime, {
+      method: "GET",
+      path: `/v1/public/${env.world.schoolA.publicId}/checkout-sessions/${second.sessionId}`,
+      headers: learner.headers,
+    });
+    expect(stale.status).toBe(404);
 
     // A session whose trial started is completed, and never expires it.
     const third = await openSession();

@@ -632,6 +632,52 @@ describe.serial("payment webhooks: Stripe products", () => {
     await env.runtime.close();
   });
 
+  it("retries a dispute that arrives before its payment is recorded (#1209)", async () => {
+    // Stripe can open a dispute the moment the charge succeeds. The dispute
+    // carries no CourseLit metadata, only the payment intent, which isn't
+    // recorded until the checkout completes.
+    const env = await setup("stripe");
+    const sale = await buyProduct(env, "one_time");
+    const dispute = stripeEvent("charge.dispute.created", {
+      id: "du_early",
+      object: "dispute",
+      charge: "ch_early",
+      payment_intent: "pi_disputed",
+      amount: AMOUNTS.one_time,
+      currency: "usd",
+      metadata: {},
+    });
+    const early = await env.deliver(dispute);
+    expect(early.status).toBe(409);
+    expectProcessed(
+      await env.deliver(
+        stripeEvent(
+          "checkout.session.completed",
+          stripeSession(sale.metadata, AMOUNTS.one_time, null, "pi_disputed"),
+        ),
+      ),
+    );
+    expect((await productState(env, sale.productId)).membership?.status).toBe("active");
+    // Stripe's retry finds the payment and ends the access.
+    expectProcessed(await env.deliver(dispute));
+    const state = await productState(env, sale.productId);
+    expect(state.payments[0]?.status).toBe("disputed");
+    expect(state.membership?.status).toBe("expired");
+
+    // An old dispute about a payment CourseLit never saw is acknowledged.
+    const stale = await env.deliver({
+      ...stripeEvent("charge.dispute.created", {
+        id: "du_elsewhere",
+        object: "dispute",
+        payment_intent: "pi_elsewhere",
+        metadata: {},
+      }),
+      created: NOW_SECONDS - 2 * 24 * 60 * 60,
+    });
+    expect(stale).toMatchObject({ status: 200, body: { status: "ignored" } });
+    await env.runtime.close();
+  });
+
   it("ignores trial events for a checkout that didn't offer a trial", async () => {
     // A trial start must not be taken for an active, paid subscription, nor
     // its $0 checkout for a payment (trials: commerce-trials.test.ts).
@@ -1049,6 +1095,19 @@ describe.serial("payment webhooks: Stripe products", () => {
     let state = await productState(env, sale.productId);
     expect(state.subscription?.status).toBe("past_due");
     expect(state.membership?.status).toBe("payment_failed");
+
+    // Buying again would start a second subscription beside the one Stripe
+    // keeps retrying (#1210).
+    const again = await dispatch(env.runtime, {
+      method: "POST",
+      path: "/v1/learner/checkout",
+      headers: { ...sale.learner.headers, "idempotency-key": "buy-again-past-due" },
+      body: { planId: sale.planId, returnUrl: "http://localhost:3000/checkout/complete" },
+    });
+    expect(again).toMatchObject({
+      status: 409,
+      body: { details: { reason: "subscription_past_due" } },
+    });
 
     // The retried invoice succeeds: access comes back.
     await env.deliver(

@@ -1232,6 +1232,14 @@ export function SetupWizard({
       ) : (
         <StatusBadge tone="wait">Not live yet</StatusBadge>
       );
+    // Back from checkout, once going live finishes the preview says what the
+    // main panel says, not the picker's "Not live yet" (#1208).
+    else if (step === "plan" && inGoingLive && liveReady)
+      previewBadge = siteOnline ? (
+        <StatusBadge tone="ok">Live</StatusBadge>
+      ) : (
+        <StatusBadge tone="wait">Not live yet</StatusBadge>
+      );
     else if (step === "plan" && pickerCopy.badge)
       previewBadge = (
         <StatusBadge tone={pickerCopy.badge.tone}>{pickerCopy.badge.label}</StatusBadge>

@@ -12,13 +12,13 @@ describe("marketingConsentLabel", () => {
 
   it("names the school", () => {
     expect(marketingConsentLabel(checkoutT, "  Acme Academy ")).toBe(
-      "Email me about other courses from Acme Academy",
+      "Email me about other products from Acme Academy",
     );
   });
 
   it("still reads well when the school has no name", () => {
-    expect(marketingConsentLabel(checkoutT, null)).toBe("Email me about other courses");
-    expect(marketingConsentLabel(checkoutT, " ")).toBe("Email me about other courses");
+    expect(marketingConsentLabel(checkoutT, null)).toBe("Email me about other products");
+    expect(marketingConsentLabel(checkoutT, " ")).toBe("Email me about other products");
   });
 });
 

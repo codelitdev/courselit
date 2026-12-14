@@ -158,6 +158,8 @@
   },
   "membership": {
     "pending": "Deine Anfrage, {community} beizutreten, wartet auf Bestätigung. Wir geben dir Bescheid.",
+    "paymentIncomplete": "Deine Zahlung für den Beitritt zu {community} ist nicht durchgegangen, daher kann deine Anfrage noch nicht geprüft werden.",
+    "completePayment": "Zahlung abschließen",
     "left": "Du hast {community} verlassen.",
     "leftWithBilling": "Du hast {community} verlassen. Deine Abrechnung wurde gekündigt.",
     "leaveFailed": "{community} konnte nicht verlassen werden. Deine Mitgliedschaft und Abrechnung bleiben unverändert. Versuche es erneut oder wende dich an die Schule, wenn das weiter passiert.",

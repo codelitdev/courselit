@@ -441,9 +441,11 @@ export function CommunityMembers({
         `/api/v1/community-memberships/${member.id}`,
         { method: "PATCH", body: JSON.stringify(update) },
       );
+      // The update returns the membership alone; keep what only the list
+      // adds, such as the subscription and total paid (#1208).
       setMembers((items) =>
         items
-          .map((item) => (item.id === updated.id ? updated : item))
+          .map((item) => (item.id === updated.id ? { ...item, ...updated } : item))
           .filter((item) => matchesMemberFilter(item, filter)),
       );
       if (update.status) onPendingChanged();

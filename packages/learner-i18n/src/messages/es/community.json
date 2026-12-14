@@ -158,6 +158,8 @@
   },
   "membership": {
     "pending": "Tu solicitud para unirte a {community} está pendiente de aprobación. Te avisaremos.",
+    "paymentIncomplete": "Tu pago para unirte a {community} no se completó, así que tu solicitud aún no se puede revisar.",
+    "completePayment": "Completar el pago",
     "left": "Saliste de {community}.",
     "leftWithBilling": "Saliste de {community}. Se canceló tu facturación.",
     "leaveFailed": "No se pudo salir de {community}. Tu membresía y tu facturación no cambiaron. Inténtalo de nuevo o contacta a la escuela si sigue pasando.",

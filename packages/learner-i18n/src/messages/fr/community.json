@@ -158,6 +158,8 @@
   },
   "membership": {
     "pending": "Votre demande pour rejoindre {community} est en attente d'approbation. Nous vous préviendrons.",
+    "paymentIncomplete": "Votre paiement pour rejoindre {community} n'a pas abouti, votre demande ne peut donc pas encore être examinée.",
+    "completePayment": "Finaliser le paiement",
     "left": "Vous avez quitté {community}.",
     "leftWithBilling": "Vous avez quitté {community}. Votre facturation a été annulée.",
     "leaveFailed": "Impossible de quitter {community}. Votre adhésion et votre facturation restent inchangées. Réessayez, ou contactez l'école si le problème persiste.",

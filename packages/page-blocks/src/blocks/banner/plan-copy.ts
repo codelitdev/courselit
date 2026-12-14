@@ -127,7 +127,12 @@ export function buyOptionCopy(
       return {
         price,
         unit: unitFor(plan, text),
-        detail: plan.description || t("cancelAnyTime"),
+        // The trial shows on the plan itself, not only once it's picked (#1204).
+        detail:
+          plan.description ||
+          (trialDays(plan)
+            ? t("trialCancelAnyTime", { days: trialDays(plan) })
+            : t("cancelAnyTime")),
         cta: trialDays(plan) ? t("startFreeTrial") : t("buyNow"),
         finePrint: paymentTerms(plan, price, text),
       };
