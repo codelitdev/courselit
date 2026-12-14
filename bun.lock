@@ -17,8 +17,8 @@
       "name": "@courselit/admin",
       "version": "1.0.0-alpha.0",
       "dependencies": {
-        "@codelitdev/design-system": "0.18.0",
-        "@codelitdev/observability": "0.18.0",
+        "@codelitdev/design-system": "0.19.0",
+        "@codelitdev/observability": "0.19.0",
         "@courselit/api-contract": "workspace:*",
         "@courselit/components-library": "workspace:*",
         "@courselit/learner-i18n": "workspace:*",
@@ -65,12 +65,12 @@
         "@better-auth/oauth-provider": "1.7.22",
         "@better-auth/utils": "0.5.1",
         "@better-fetch/fetch": "1.3.3",
-        "@codelitdev/billing": "0.18.0",
-        "@codelitdev/mcp-server-kit": "0.18.0",
-        "@codelitdev/oauth-server-kit": "0.18.0",
-        "@codelitdev/observability": "0.18.0",
+        "@codelitdev/billing": "0.19.0",
+        "@codelitdev/mcp-server-kit": "0.19.0",
+        "@codelitdev/oauth-server-kit": "0.19.0",
+        "@codelitdev/observability": "0.19.0",
         "@codelitdev/platform": "0.19.0",
-        "@codelitdev/platform-conformance": "0.18.0",
+        "@codelitdev/platform-conformance": "0.19.0",
         "@courselit/api-contract": "workspace:*",
         "@courselit/learner-i18n": "workspace:*",
         "@courselit/lesson-content": "workspace:*",
@@ -113,8 +113,8 @@
       "name": "@courselit/storefront",
       "version": "1.0.0-alpha.0",
       "dependencies": {
-        "@codelitdev/design-system": "0.18.0",
-        "@codelitdev/observability": "0.18.0",
+        "@codelitdev/design-system": "0.19.0",
+        "@codelitdev/observability": "0.19.0",
         "@courselit/api-contract": "workspace:*",
         "@courselit/learner-i18n": "workspace:*",
         "@courselit/lesson-content": "workspace:*",
@@ -340,19 +340,19 @@
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.5.12", "", { "os": "win32", "cpu": "x64" }, "sha512-B1R/l+CwEpKFSuqiwePzPNRk1EiJN8kc0UhdafNz6MZN9v5OFP9HYP1irptvWzHrwVI4blVNGMbxc5zt70m3IA=="],
 
-    "@codelitdev/billing": ["@codelitdev/billing@0.18.0", "", { "dependencies": { "drizzle-orm": "^0.45.2", "nanoid": "^5.1.6", "zod": "^3.25.76" }, "peerDependencies": { "dodopayments": "^2.48.0" }, "optionalPeers": ["dodopayments"], "bin": { "codelit-billing": "bin/codelit-billing.js" } }, "sha512-uXH4O2uJ4T18fmOmOzivO9aOvSSdN2rSiWzGivrsIXGNLWVdTArDBiWFLnNzKu8EhFHhwnEzm6hcoO5vfoGRmw=="],
+    "@codelitdev/billing": ["@codelitdev/billing@0.19.0", "", { "dependencies": { "drizzle-orm": "^0.45.2", "nanoid": "^5.1.6", "zod": "^3.25.76" }, "peerDependencies": { "dodopayments": "^2.48.0" }, "optionalPeers": ["dodopayments"], "bin": { "codelit-billing": "bin/codelit-billing.js" } }, "sha512-FGQecxWmuWSxqHKqpR/vV1qGJ/5185uOUOGQB0lGpC19Ss2KQy1uBw+VTyMJvP3CHz+nyT2rgCgytv/Xa9m8Eg=="],
 
-    "@codelitdev/design-system": ["@codelitdev/design-system@0.18.0", "", { "peerDependencies": { "react": ">=18", "react-dom": ">=18" } }, "sha512-fhX+Py5WBNKWfwfycVG8DBemVCj27Sqv68eRhauMixvyPRN5xs3tjnjjgROoEPB2TuCzulRIvS9aYf5+2kLHMA=="],
+    "@codelitdev/design-system": ["@codelitdev/design-system@0.19.0", "", { "peerDependencies": { "react": ">=18", "react-dom": ">=18" } }, "sha512-mug+UC5aUJxOVQLDn2W5zdPY4ikFCab70KHBE4fER+5vbJpWZZpQCspTUOqBSxAuYQP6WzqfE7pCoIt8X1V+HA=="],
 
-    "@codelitdev/mcp-server-kit": ["@codelitdev/mcp-server-kit@0.18.0", "", { "dependencies": { "@modelcontextprotocol/server": "^2.4.0", "zod": "^3.25.76", "zod-to-json-schema": "^3.25.2" }, "peerDependencies": { "@codelitdev/platform": ">=0.18.0" } }, "sha512-C6C10Z7IEMuGXuOb5QYIfV8GP93f1h+pa85+v2Yedtz9OQ4GdhiWT5CUWsZ/bJq7CiRHq6XiDdgMZc4mbP6nZg=="],
+    "@codelitdev/mcp-server-kit": ["@codelitdev/mcp-server-kit@0.19.0", "", { "dependencies": { "@modelcontextprotocol/server": "^2.4.0", "zod": "^3.25.76", "zod-to-json-schema": "^3.25.2" }, "peerDependencies": { "@codelitdev/platform": ">=0.19.0" } }, "sha512-9D3oTJyMWbSwLoUxMxpQIINGWMlMvnPv1OLf6svOkXpyya7UklcVkMYS4QqvsuanVtPqfz+8nYYE6pfHFSzSKw=="],
 
-    "@codelitdev/oauth-server-kit": ["@codelitdev/oauth-server-kit@0.18.0", "", { "peerDependencies": { "@better-auth/oauth-provider": "^1.7.16", "better-auth": "^1.7.16", "express": "^4.21.2" } }, "sha512-X/SSWXjFRD6ajnZHecIfCPjTL39WLYYW+W922LvxP7hnO0ry3xHLQqawh15NJHN+YL+8cmFOGDVdQkyD2HnVEg=="],
+    "@codelitdev/oauth-server-kit": ["@codelitdev/oauth-server-kit@0.19.0", "", { "peerDependencies": { "@better-auth/oauth-provider": "^1.7.16", "better-auth": "^1.7.16", "express": "^4.21.2" } }, "sha512-eUzRTFr9XnkuD32R76OC6SX6ZY2z+gbfi1epAb3PDsQXKduuKa78mG0Z2CikNlbENs6Yd2cerRcbLh0K1kTEaA=="],
 
-    "@codelitdev/observability": ["@codelitdev/observability@0.18.0", "", { "dependencies": { "pino": "^9.6.0" }, "peerDependencies": { "express": "^4.21.2", "posthog-js": "^1.200.0", "posthog-node": "^4.0.0" }, "optionalPeers": ["express", "posthog-js", "posthog-node"] }, "sha512-1eup7J6EqKmWVTWwv0uEQ1kUqds6QwfGYJy88fTS+OkVt9c5o22NrtJCKCTWQhYnvs+NPdAT9/Ql8L6N7hvWKw=="],
+    "@codelitdev/observability": ["@codelitdev/observability@0.19.0", "", { "dependencies": { "pino": "^9.6.0" }, "peerDependencies": { "express": "^4.21.2", "posthog-js": "^1.200.0", "posthog-node": "^4.0.0" }, "optionalPeers": ["express", "posthog-js", "posthog-node"] }, "sha512-5vS0fgt/0pMzxLTDMgm2r1x6wkGEyMj3l3qNmwqD/N9EhNtPaRLQbtYD2ZRD+OZ6cDe/UoDYYE6fHOwftlO7cw=="],
 
     "@codelitdev/platform": ["@codelitdev/platform@0.19.0", "", { "dependencies": { "tldts": "7.4.19" }, "peerDependencies": { "@codelitdev/billing": ">=0.19.0", "drizzle-orm": "^0.45.2" }, "optionalPeers": ["@codelitdev/billing", "drizzle-orm"] }, "sha512-j2mYZX5Q3InTwO1P5pOefC9iFLdOnlxizECvXXfMaY7qIzUy3kBgnGUtQ2zPsv0l1QsTbmXci89recTYnwOP/A=="],
 
-    "@codelitdev/platform-conformance": ["@codelitdev/platform-conformance@0.18.0", "", { "peerDependencies": { "@codelitdev/platform": ">=0.18.0" } }, "sha512-m6ljXSzbx9mqtHOVsTD1xxTuqjD20b1sPIjff0xP/KuwImTAIQQOKcmC4dX3dVtL7n0gy8R2cXV1iGnJoKYlrQ=="],
+    "@codelitdev/platform-conformance": ["@codelitdev/platform-conformance@0.19.0", "", { "peerDependencies": { "@codelitdev/platform": ">=0.19.0" } }, "sha512-9qTfjXVXvURkvN7QxCDUHL+6AMjDV7vcDcLr8qeFYc8S+nB8eZ9h95cbzhKm2WFlh4EUh+rA2Er2NpXElCpZ3A=="],
 
     "@commitlint/cli": ["@commitlint/cli@21.2.4", "", { "dependencies": { "@commitlint/config-conventional": "^21.2.4", "@commitlint/format": "^21.2.3", "@commitlint/lint": "^21.2.4", "@commitlint/load": "^21.2.4", "@commitlint/read": "^21.2.3", "@commitlint/types": "^21.2.3", "tinyexec": "^1.0.0", "yargs": "^18.0.0" }, "bin": { "commitlint": "cli.js" } }, "sha512-g3M/wrQdElqGH5vROIeL2QiYIxrzqUkhCgsDyDlWfKEyQdCt10OyMB28W2cJtpZ+VNGMvmaN923infr1hOfyrg=="],
 

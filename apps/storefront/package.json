@@ -11,8 +11,8 @@
     "start": "next start --port 3001"
   },
   "dependencies": {
-    "@codelitdev/design-system": "0.18.0",
-    "@codelitdev/observability": "0.18.0",
+    "@codelitdev/design-system": "0.19.0",
+    "@codelitdev/observability": "0.19.0",
     "@courselit/api-contract": "workspace:*",
     "@courselit/learner-i18n": "workspace:*",
     "@courselit/lesson-content": "workspace:*",
