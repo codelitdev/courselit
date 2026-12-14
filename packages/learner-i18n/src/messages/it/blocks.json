@@ -73,6 +73,7 @@
   "yearlySaving": "Risparmia {amount} all'anno ({percent}%)",
   "goToCommunity": "Vai alla community",
   "requestPending": "La tua richiesta di iscrizione è in attesa di approvazione. Ti faremo sapere.",
+  "requestPaymentIncomplete": "Il pagamento non è andato a buon fine, quindi la tua richiesta non può ancora essere esaminata. Completalo per inviare la richiesta.",
   "joiningOpensSoon": "Le iscrizioni apriranno presto.",
   "curriculum": "Programma",
   "content": "Contenuti",

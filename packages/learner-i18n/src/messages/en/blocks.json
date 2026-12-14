@@ -73,6 +73,7 @@
   "yearlySaving": "Save {amount} a year ({percent}%)",
   "goToCommunity": "Go to the community",
   "requestPending": "Your request to join is waiting for approval. We'll let you know.",
+  "requestPaymentIncomplete": "Your payment didn't go through, so your request can't be reviewed yet. Complete it to send your request.",
   "joiningOpensSoon": "Joining opens soon.",
   "curriculum": "Curriculum",
   "content": "Content",

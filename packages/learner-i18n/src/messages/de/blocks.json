@@ -73,6 +73,7 @@
   "yearlySaving": "Spare {amount} im Jahr ({percent} %)",
   "goToCommunity": "Zur Community",
   "requestPending": "Deine Beitrittsanfrage wartet auf Freigabe. Wir melden uns bei dir.",
+  "requestPaymentIncomplete": "Deine Zahlung ist nicht durchgegangen, daher kann deine Anfrage noch nicht geprüft werden. Schließe sie ab, um deine Anfrage zu senden.",
   "joiningOpensSoon": "Der Beitritt ist bald möglich.",
   "curriculum": "Lehrplan",
   "content": "Inhalt",

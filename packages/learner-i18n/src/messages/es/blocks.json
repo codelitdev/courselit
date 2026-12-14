@@ -73,6 +73,7 @@
   "yearlySaving": "Ahorra {amount} al año ({percent} %)",
   "goToCommunity": "Ir a la comunidad",
   "requestPending": "Tu solicitud para unirte está pendiente de aprobación. Te avisaremos.",
+  "requestPaymentIncomplete": "Tu pago no se completó, así que tu solicitud aún no se puede revisar. Complétalo para enviar tu solicitud.",
   "joiningOpensSoon": "Pronto podrás unirte.",
   "curriculum": "Temario",
   "content": "Contenido",

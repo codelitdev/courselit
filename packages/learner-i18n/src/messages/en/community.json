@@ -158,6 +158,8 @@
   },
   "membership": {
     "pending": "Your request to join {community} is waiting for approval. We'll let you know.",
+    "paymentIncomplete": "Your payment to join {community} didn't go through, so your request can't be reviewed yet.",
+    "completePayment": "Complete payment",
     "left": "You left {community}.",
     "leftWithBilling": "You left {community}. Your billing has been cancelled.",
     "leaveFailed": "Unable to leave {community}. Your membership and billing are unchanged. Try again, or contact the school if this keeps happening.",

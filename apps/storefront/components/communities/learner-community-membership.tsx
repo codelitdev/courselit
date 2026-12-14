@@ -18,6 +18,7 @@ import { publicApiPath, useSchoolId } from "@/components/school-context";
 import {
   type CommunityWithViewerMembership,
   pendingCommunityRequest,
+  requestMayAwaitPayment,
 } from "@/lib/community-membership";
 import {
   LearnerAlertDialog,
@@ -97,7 +98,21 @@ export function LearnerCommunityMembershipBar({
           }
         >(publicApiPath(schoolId, "/communities/community"));
         if (!active) return;
-        setPendingRequest(pendingCommunityRequest(detail));
+        // An unpaid request on a paid plan is offered checkout again.
+        const paidPlanIds = requestMayAwaitPayment(detail)
+          ? await requestJson<{ items: Array<{ id: string; type: string }> }>(
+              publicApiPath(schoolId, "/communities/community/plans"),
+            )
+              .then(
+                (plans) =>
+                  new Set(
+                    plans.items.filter((plan) => plan.type !== "free").map((plan) => plan.id),
+                  ),
+              )
+              .catch(() => new Set<string>())
+          : new Set<string>();
+        if (!active) return;
+        setPendingRequest(pendingCommunityRequest(detail, paidPlanIds));
         const restriction = communityRestriction(detail.membership);
         setRestricted(restriction ? { restriction, community: detail.name } : null);
       })
@@ -231,9 +246,26 @@ function PendingCommunityRequest({
   onWithdrawn: () => void;
 }) {
   const t = useTranslations("community");
+  const schoolId = useSchoolId();
   const [confirming, setConfirming] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
+  const [paying, setPaying] = useState(false);
   const copy = withdrawRequestCopy(request, t);
+
+  // The same checkout `/join` starts, for the plan the request is on.
+  async function completePayment(planId: string) {
+    setPaying(true);
+    try {
+      const session = await requestJson<{ id: string }>(
+        publicApiPath(schoolId, "/checkout-sessions"),
+        { method: "POST", body: JSON.stringify({ communityId: request.id, planId }) },
+      );
+      window.location.assign(`/checkout?session=${encodeURIComponent(session.id)}`);
+    } catch {
+      toast.error(t("errors.join"));
+      setPaying(false);
+    }
+  }
 
   async function withdraw() {
     setWithdrawing(true);
@@ -254,8 +286,20 @@ function PendingCommunityRequest({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <LearnerText2 className="min-w-0 flex-1 text-muted-foreground" role="status">
-        {t("membership.pending", { community: request.name })}
+        {request.unpaidPlanId
+          ? t("membership.paymentIncomplete", { community: request.name })
+          : t("membership.pending", { community: request.name })}
       </LearnerText2>
+      {request.unpaidPlanId ? (
+        <LearnerButton
+          type="button"
+          size="sm"
+          disabled={paying}
+          onClick={() => void completePayment(request.unpaidPlanId!)}
+        >
+          {t("membership.completePayment")}
+        </LearnerButton>
+      ) : null}
       <LearnerButton
         type="button"
         variant="outline"

@@ -1,7 +1,11 @@
 export type CommunityWithViewerMembership = {
   id: string;
   name: string;
-  membership?: { status?: string; paymentReceived?: boolean } | null;
+  membership?: {
+    status?: string;
+    paymentReceived?: boolean;
+    paymentPlanId?: string | null;
+  } | null;
 };
 
 /**
@@ -37,14 +41,36 @@ export function checkoutAwaitsApproval(input: {
 /**
  * The learner's own join request still waiting for approval, with whether it
  * has paid (withdrawing a paid request refunds it); otherwise null.
+ * `unpaidPlanId` is set for a request on a paid plan whose payment never went
+ * through: it can't be approved until it's paid, so the learner is offered
+ * checkout for that plan again (#1206). `paidPlanIds` are the community's
+ * plans that cost money.
  */
 export function pendingCommunityRequest(
   community: CommunityWithViewerMembership | null | undefined,
-): { id: string; name: string; paid: boolean } | null {
+  paidPlanIds: ReadonlySet<string> = new Set(),
+): { id: string; name: string; paid: boolean; unpaidPlanId: string | null } | null {
   if (community?.membership?.status !== "pending") return null;
+  const paid = community.membership.paymentReceived === true;
+  const planId = community.membership.paymentPlanId ?? null;
   return {
     id: community.id,
     name: community.name,
-    paid: community.membership.paymentReceived === true,
+    paid,
+    unpaidPlanId:
+      !paid && community.membership.paymentReceived === false && planId && paidPlanIds.has(planId)
+        ? planId
+        : null,
   };
+}
+
+/** Whether the learner's join request is on a plan and still unpaid. */
+export function requestMayAwaitPayment(
+  community: CommunityWithViewerMembership | null | undefined,
+): boolean {
+  return (
+    community?.membership?.status === "pending" &&
+    community.membership.paymentReceived === false &&
+    Boolean(community.membership.paymentPlanId)
+  );
 }
