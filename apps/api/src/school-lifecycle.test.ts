@@ -4,7 +4,13 @@ import { billingCheckoutAttempts } from "./db/schema/billing.generated.js";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
-import { evaluateSchoolLifecycle, GRACE_DAYS, PENDING_CHECKOUT_DAYS } from "./school-lifecycle.js";
+import {
+  evaluateSchoolLifecycle,
+  GRACE_DAYS,
+  PENDING_CHECKOUT_DAYS,
+  trialReminderDue,
+  trialReminderLines,
+} from "./school-lifecycle.js";
 import {
   accountTrialDays,
   readPublicBillingCatalog,
@@ -523,6 +529,86 @@ describe("onboarding during a trial", () => {
       paid: true,
       trialEndsAt: new Date(START.getTime() + TRIAL_DAYS * DAY).toISOString(),
     });
+    await t.runtime.close();
+  });
+});
+
+describe("trial ending reminder", () => {
+  it("is due in the last 3 days of a trial that will be charged", () => {
+    const endsAt = new Date(START.getTime() + 14 * DAY);
+    const at = (days: number) => new Date(START.getTime() + days * DAY);
+    expect(trialReminderDue({ trialEndsAt: endsAt, cancelAtPeriodEnd: false }, at(10))).toBe(false);
+    expect(trialReminderDue({ trialEndsAt: endsAt, cancelAtPeriodEnd: false }, at(11))).toBe(true);
+    expect(trialReminderDue({ trialEndsAt: endsAt, cancelAtPeriodEnd: false }, at(13.9))).toBe(true);
+    expect(trialReminderDue({ trialEndsAt: endsAt, cancelAtPeriodEnd: false }, at(14))).toBe(false);
+    // A trial set to cancel is never charged, so it gets no reminder.
+    expect(trialReminderDue({ trialEndsAt: endsAt, cancelAtPeriodEnd: true }, at(12))).toBe(false);
+    expect(trialReminderDue({ trialEndsAt: null, cancelAtPeriodEnd: false }, at(12))).toBe(false);
+  });
+
+  it("states the amount and date, or just the date without a price", () => {
+    const lines = trialReminderLines({
+      schoolName: "M4",
+      planName: "Pro",
+      endsOn: "March 15, 2026",
+      price: "$29.00 a month",
+    });
+    expect(lines[0]).toBe("Your free trial of CourseLit for M4 ends on March 15, 2026.");
+    expect(lines[1]).toBe(
+      "On March 15, 2026 your card is charged $29.00 a month for the Pro plan, and the plan carries on.",
+    );
+    expect(lines[2]).toContain("cancel the plan from Billing and plan before then");
+    expect(
+      trialReminderLines({ schoolName: "M4", planName: "Pro", endsOn: "March 15, 2026", price: null })[1],
+    ).toBe("On March 15, 2026 your card is charged for the Pro plan, and the plan carries on.");
+  });
+
+  it("emails the owner once, 3 days before a checkout trial's first charge", async () => {
+    const t = await setup();
+    const school = await newSchool(t, "remind-school");
+    await checkout(t, school.id);
+    const early = { ...t.deps, clock: at(new Date(START.getTime() + 10 * DAY)) };
+    await evaluateSchoolLifecycle(early, school.id);
+    expect(await ownerNotices(t, school.id)).toHaveLength(0);
+
+    const due = { ...t.deps, clock: at(new Date(START.getTime() + 11.5 * DAY)) };
+    expect(await evaluateSchoolLifecycle(due, school.id)).toBe("trial_reminder");
+    const notices = await ownerNotices(t, school.id);
+    expect(notices).toEqual([
+      expect.objectContaining({
+        subject: "Your CourseLit trial for School remind-school ends on March 15, 2026",
+        stream: "staff",
+      }),
+    ]);
+    const [job] = await t.runtime.db
+      .select({ payload: schema.integrationOutboxJobs.payload })
+      .from(schema.integrationOutboxJobs)
+      .where(
+        and(
+          eq(schema.integrationOutboxJobs.schoolId, school.id),
+          eq(schema.integrationOutboxJobs.type, "send_system_email"),
+        ),
+      );
+    const text = JSON.stringify(job!.payload);
+    expect(text).toContain("your card is charged $");
+    expect(text).toContain("/account/billing");
+    // Running it again sends nothing more.
+    expect(await evaluateSchoolLifecycle(due, school.id)).toBe("unchanged");
+    expect(await ownerNotices(t, school.id)).toHaveLength(1);
+    await t.runtime.close();
+  });
+
+  it("never sends it with self-hosted billing (oss)", async () => {
+    const t = await setup();
+    const school = await newSchool(t, "oss-remind");
+    await checkout(t, school.id);
+    const oss = {
+      ...t.deps,
+      mode: "oss" as const,
+      clock: at(new Date(START.getTime() + 11.5 * DAY)),
+    };
+    expect(await evaluateSchoolLifecycle(oss, school.id)).not.toBe("trial_reminder");
+    expect(await ownerNotices(t, school.id)).toHaveLength(0);
     await t.runtime.close();
   });
 });

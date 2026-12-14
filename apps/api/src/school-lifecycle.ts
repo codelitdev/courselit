@@ -5,6 +5,7 @@ import * as schema from "./db/schema/index.js";
 import { queueSchoolEmail, renderSchoolEmail } from "./school-emails.js";
 import { schoolPlan } from "./school-plan.js";
 import { recordCheckoutTrial } from "./school-trials.js";
+import { formatMoney } from "@courselit/api-contract/money";
 import { ProductEvent, trackSchoolEvent } from "./product-events.js";
 import type { AppDb } from "./types.js";
 
@@ -17,7 +18,10 @@ export const PENDING_CHECKOUT_DAYS = 7;
 
 export type LifecycleDeps = {
   db: AppDb;
-  billing: Pick<BillingEngine, "commercialState">;
+  /** `publicCatalog`, when given, puts the price in the trial reminder. */
+  billing: Pick<BillingEngine, "commercialState"> & {
+    publicCatalog?: BillingEngine["publicCatalog"];
+  };
   mode: "cloud" | "oss";
   clock: Clock;
 };
@@ -30,6 +34,7 @@ export type LifecycleAction =
   | "read_only"
   | "warned"
   | "expired_pending"
+  | "trial_reminder"
   | "unchanged";
 
 export function adminOrigin(): string {
@@ -58,10 +63,12 @@ async function noticeOwnerOnce(
   input: {
     schoolId: string;
     schoolName: string;
-    notice: "read_only" | "deletion_7d" | "deletion_1d";
+    notice: "read_only" | "deletion_7d" | "deletion_1d" | "trial_ending";
+    /** The date the notice is about; one notice per school and date. */
     graceEndsAt: Date;
     subject: string;
     lines: string[];
+    button?: { label: string; url: string };
   },
 ): Promise<boolean> {
   const marker = `${input.schoolId}:${input.graceEndsAt.toISOString()}`;
@@ -92,7 +99,7 @@ async function noticeOwnerOnce(
   const rendered = renderSchoolEmail({
     schoolName: input.schoolName,
     paragraphs: input.lines,
-    button: { label: "Choose a plan", url: `${adminOrigin()}/account/billing` },
+    button: input.button ?? { label: "Choose a plan", url: `${adminOrigin()}/account/billing` },
     footer: { text: "You're receiving this because you own this school." },
   });
   await queueSchoolEmail(
@@ -108,6 +115,81 @@ async function noticeOwnerOnce(
     "staff",
   );
   return true;
+}
+
+/** How long before a checkout trial's first charge its owner is reminded. */
+export const TRIAL_REMINDER_DAYS = 3;
+
+/**
+ * Whether a checkout trial's reminder is due: the trial ends within
+ * `TRIAL_REMINDER_DAYS` and a charge will follow (not set to cancel).
+ */
+export function trialReminderDue(
+  state: { trialEndsAt: Date | null; cancelAtPeriodEnd: boolean },
+  now: Date,
+): boolean {
+  if (!state.trialEndsAt || state.cancelAtPeriodEnd) return false;
+  const left = state.trialEndsAt.getTime() - now.getTime();
+  return left > 0 && left <= TRIAL_REMINDER_DAYS * DAY;
+}
+
+/** The first payment after a checkout trial, as the reminder states it. */
+export function trialReminderLines(input: {
+  schoolName: string;
+  planName: string;
+  endsOn: string;
+  price: string | null;
+}): string[] {
+  const charge = input.price
+    ? `On ${input.endsOn} your card is charged ${input.price} for the ${input.planName} plan, and the plan carries on.`
+    : `On ${input.endsOn} your card is charged for the ${input.planName} plan, and the plan carries on.`;
+  return [
+    `Your free trial of CourseLit for ${input.schoolName} ends on ${input.endsOn}.`,
+    charge,
+    "Nothing to do if you'd like to keep going. To stop, cancel the plan from Billing and plan before then, and you won't be charged.",
+  ];
+}
+
+/**
+ * Emails the owner once, `TRIAL_REMINDER_DAYS` before a checkout trial's
+ * first charge, with the amount, the date and where to cancel.
+ */
+async function remindTrialEnding(
+  deps: LifecycleDeps,
+  input: { schoolId: string; schoolName: string; plan: "pro" | "business"; endsAt: Date },
+): Promise<boolean> {
+  const state = await deps.billing.commercialState(input.schoolId);
+  if (
+    !trialReminderDue(
+      { trialEndsAt: input.endsAt, cancelAtPeriodEnd: state.cancelAtPeriodEnd },
+      deps.clock.now(),
+    )
+  ) {
+    return false;
+  }
+  let price: string | null = null;
+  try {
+    const catalog = await deps.billing.publicCatalog?.();
+    const offer = catalog?.offers.find(
+      (entry) => entry.plan === input.plan && entry.interval === state.billingInterval,
+    );
+    if (offer) {
+      price = `${formatMoney(offer.amountMinor, offer.currency)} a ${offer.interval === "year" ? "year" : "month"}`;
+    }
+  } catch {
+    // The reminder still goes out without the price.
+  }
+  const planName = input.plan === "pro" ? "Pro" : "Business";
+  const endsOn = formatDate(input.endsAt);
+  return noticeOwnerOnce(deps, {
+    schoolId: input.schoolId,
+    schoolName: input.schoolName,
+    notice: "trial_ending",
+    graceEndsAt: input.endsAt,
+    subject: `Your CourseLit trial for ${input.schoolName} ends on ${endsOn}`,
+    lines: trialReminderLines({ schoolName: input.schoolName, planName, endsOn, price }),
+    button: { label: "Manage your plan", url: `${adminOrigin()}/account/billing` },
+  });
 }
 
 const formatDate = (date: Date) =>
@@ -173,6 +255,17 @@ async function applySchoolLifecycle(
     if (plan.kind === "trial" && plan.source === "checkout") {
       // The account's one trial is now used, even if this school is deleted.
       await recordCheckoutTrial(deps.db, { schoolId, endsAt: plan.endsAt }, deps.clock);
+      if (
+        plan.endsAt &&
+        (await remindTrialEnding(deps, {
+          schoolId,
+          schoolName: school.name,
+          plan: plan.plan,
+          endsAt: plan.endsAt,
+        }))
+      ) {
+        action = "trial_reminder";
+      }
     }
     if (plan.kind === "paid") {
       // A purchase ends the trial (S18).

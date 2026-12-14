@@ -28,7 +28,7 @@ Every school picks a plan during setup. Your account's first checkout includes a
 
 The trial has the features of the plan you picked, except removing CourseLit branding and running injected code for everyone. It does not include marketing email, and it has 500 MB of storage with files of up to 100 MB each. When the first payment goes through, the plan's full limits apply. Pro lets you upload files of up to 1 GB, and Business up to 2 GB.
 
-During a trial, the page shows your plan with the badge **Free trial**, the trial's end date and price, a **Cancel plan** button, and "Your free trial ends on" followed by the date and "Your first payment is taken then, unless you cancel before." Cancel before that date and you aren't charged.
+During a trial, the page shows your plan with the badge **Free trial**, the trial's end date and price, a **Cancel plan** button, and "Your free trial ends on" followed by the date and "Your first payment is taken then, unless you cancel before." Cancel before that date and you aren't charged. Three days before the trial ends, CourseLit emails the school owner the date and amount of the first payment, with a link to Billing and plan.
 
 Schools that started the older cardless trial see "Business plan" with the text "A free trial with every Business feature. Pick Pro or Business before it ends to keep your school running." and a **Choose a plan** button until their trial ends.
 

@@ -100,7 +100,11 @@ S1–S31. The IDs are stable, so some numbers are skipped or merged; see
 > records the used trial in `school_trials` (closed at once as `purchased`,
 > because billing runs the trial), so one account, or one mailbox, gets one
 > trial. The catalog shows each account the trial its checkout would get (0
-> once used). Cardless trials started before the change run until they end;
+> once used). Three days before a checkout trial's first charge, the
+> lifecycle job emails the owner the amount, the date and a link to cancel
+> (`trial_ending`, once per school and trial end; never in OSS mode). Turn
+> off Dodo's own "Subscription Trial Ending" customer email so owners get
+> one reminder. Cardless trials started before the change run until they end;
 > the rest of this section describes them.
 
 - A cardless, 14-day trial, as on `main`. People have asked to try Business,
