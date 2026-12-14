@@ -163,6 +163,7 @@ export const billingCheckoutAttempts = pgTable(
             .references(() => billingPriceEntries.id, { onDelete: "restrict" }),
         quotedAmountMinor: integer("quoted_amount_minor").notNull(),
         quotedCurrency: text("quoted_currency").notNull(),
+        trialDays: integer("trial_days").notNull().default(0),
         billingCustomerId: uuid("billing_customer_id").references(
             () => billingProviderCustomers.id,
             { onDelete: "restrict" },
@@ -193,6 +194,10 @@ export const billingCheckoutAttempts = pgTable(
         amountCheck: check(
             "billing_checkout_attempts_amount_check",
             sql`${table.quotedAmountMinor} > 0`,
+        ),
+        trialDaysCheck: check(
+            "billing_checkout_attempts_trial_days_check",
+            sql`${table.trialDays} >= 0`,
         ),
         planCheck: check(
             "billing_checkout_attempts_plan_check",
