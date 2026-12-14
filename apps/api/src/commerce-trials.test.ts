@@ -641,6 +641,18 @@ describe.serial("free trials: checkout start", () => {
     });
     expect(swept.status).toBe(200);
     expect(swept.body).toMatchObject({ status: "expired", checkoutStatus: "pending" });
+    // Past the retention, a payment that never finished no longer holds the
+    // learner on the session: it reads as expired, so they can start again.
+    await env.runtime.db
+      .update(schema.storefrontCheckoutSessions)
+      .set({ expiresAt: new Date(NOW.getTime() - 25 * 60 * 60 * 1000) })
+      .where(eq(schema.storefrontCheckoutSessions.publicId, second.sessionId));
+    const stale = await dispatch(env.runtime, {
+      method: "GET",
+      path: `/v1/public/${env.world.schoolA.publicId}/checkout-sessions/${second.sessionId}`,
+      headers: learner.headers,
+    });
+    expect(stale.status).toBe(404);
 
     // A session whose trial started is completed, and never expires it.
     const third = await openSession();

@@ -717,6 +717,19 @@ function sessionPaymentStarted(
   return Boolean(row.checkoutId || row.communityCheckoutId);
 }
 
+/**
+ * Whether an expired session is still shown for its payment's result: only a
+ * started payment, and only within the retention the sweep keeps it for. A
+ * payment that never finished stops holding the learner on "Check again" and
+ * lets them start again (#1202, #1203).
+ */
+function expiredSessionStillShown(row: CheckoutSessionRow, clock: Clock): boolean {
+  return (
+    sessionPaymentStarted(row) &&
+    row.expiresAt.getTime() > clock.now().getTime() - STARTED_SESSION_RETENTION_MS
+  );
+}
+
 /** Whether an attempt's status completes its checkout session. */
 function finalCheckoutStatus(status: CheckoutStatus): boolean {
   return status === "paid" || status === "trial_started";
@@ -913,8 +926,9 @@ export async function getCheckoutSession(
       await expireCheckoutSession(db, row.session, clock);
     }
     // A learner who paid after the session expired comes back to it for the
-    // result: it shows the payment's status, not "expired" (#1202).
-    if (!sessionPaymentStarted(row.session)) return error("not_found");
+    // result: it shows the payment's status, not "expired" (#1202), for as
+    // long as the sweep keeps the session.
+    if (!expiredSessionStillShown(row.session, clock)) return error("not_found");
   }
   return {
     ok: true,
