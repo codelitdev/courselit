@@ -1,0 +1,2 @@
+ALTER TABLE "billing_checkout_attempts" ADD COLUMN "trial_days" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "billing_checkout_attempts" ADD CONSTRAINT "billing_checkout_attempts_trial_days_check" CHECK ("billing_checkout_attempts"."trial_days" >= 0);
