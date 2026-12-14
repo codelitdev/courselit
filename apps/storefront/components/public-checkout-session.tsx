@@ -203,6 +203,54 @@ function fallbackPlan(session: CheckoutSession): Plan {
   };
 }
 
+type CheckoutResource = Pick<CheckoutSession, "resourceType" | "resourceId">;
+
+const RESOURCE_KEY_PREFIX = "checkout-resource:";
+
+/**
+ * The tab remembers what each checkout session was for, so an expired
+ * session, which the API no longer describes, can still lead back to it.
+ */
+function rememberResource(sessionId: string, session: CheckoutResource) {
+  try {
+    window.sessionStorage.setItem(
+      RESOURCE_KEY_PREFIX + sessionId,
+      JSON.stringify({
+        resourceType: session.resourceType,
+        resourceId: session.resourceId,
+      }),
+    );
+  } catch {
+    // Storage can be unavailable; the products page is the fallback.
+  }
+}
+
+function rememberedResource(sessionId: string): CheckoutResource | null {
+  try {
+    const stored = window.sessionStorage.getItem(RESOURCE_KEY_PREFIX + sessionId);
+    if (!stored) return null;
+    const value = JSON.parse(stored) as Partial<CheckoutResource>;
+    if (
+      (value.resourceType === "product" || value.resourceType === "community") &&
+      typeof value.resourceId === "string"
+    ) {
+      return { resourceType: value.resourceType, resourceId: value.resourceId };
+    }
+  } catch {
+    // Fall through to the products page.
+  }
+  return null;
+}
+
+/** The sales page a learner starts a new checkout from. */
+function checkoutRestartPath(resource: CheckoutResource | null): string {
+  if (resource?.resourceType === "community") return "/join";
+  if (resource?.resourceType === "product") {
+    return `/p/${encodeURIComponent(resource.resourceId)}`;
+  }
+  return "/products";
+}
+
 async function openResource(session: CheckoutSession, schoolId: string) {
   if (session.resourceType === "community") {
     window.location.assign("/dashboard");
@@ -388,6 +436,8 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   const [busy, setBusy] = useState(false);
   const [refreshingStatus, setRefreshingStatus] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Where to start again once the session has expired (#1203).
+  const [expiredRestartPath, setExpiredRestartPath] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [joiningReason, setJoiningReason] = useState("");
@@ -421,8 +471,14 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         ),
         { credentials: "include", cache: "no-store", headers: learnerHeaders() },
       );
-      if (!response.ok) throw new Error(t("errors.sessionExpired"));
+      if (!response.ok) {
+        if (response.status === 404) {
+          setExpiredRestartPath(checkoutRestartPath(rememberedResource(checkoutSessionId)));
+        }
+        throw new Error(t("errors.sessionExpired"));
+      }
       const nextSession = (await response.json()) as CheckoutSession;
+      rememberResource(checkoutSessionId, nextSession);
       setSession(nextSession);
       setSelectedPlanId((current) => current ?? nextSession.planId);
       return nextSession;
@@ -948,6 +1004,18 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     planCount: visiblePlans.length,
   });
   if (view.page === "loading") return <CourseLitLoading label={t("loading")} />;
+  if (!session && expiredRestartPath) {
+    return (
+      <div className="flex flex-col items-start gap-4">
+        <Text2 theme={theme}>{t("errors.sessionExpired")}</Text2>
+        <Link href={expiredRestartPath} prefetch={false}>
+          <Button theme={theme} type="button">
+            {t("startAgain")}
+          </Button>
+        </Link>
+      </div>
+    );
+  }
   if (view.page === "unavailable" || !session) {
     return <Text2 theme={theme}>{error ?? t("errors.unavailable")}</Text2>;
   }
