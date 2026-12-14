@@ -885,6 +885,9 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         if (body?.details?.reason === "checkout_refused") {
           throw new Error(t("errors.paymentsRefused"));
         }
+        if (body?.details?.reason === "subscription_past_due") {
+          throw new Error(t("errors.subscriptionPastDue"));
+        }
         if (body?.details?.reason === "provider_unavailable") {
           throw new Error(t("errors.providerUnavailable"));
         }

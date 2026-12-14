@@ -108,6 +108,7 @@
     "statusFailed": "Unable to check payment status.",
     "selectPlanFailed": "Unable to select this plan.",
     "paymentsRefused": "This school can't take payments right now. We've let the school know. Please try again later.",
+    "subscriptionPastDue": "Your last payment for this didn't go through, so it can't be bought again while that subscription is open. Contact the school to sort it out.",
     "providerUnavailable": "This school isn't set up to take payments yet.",
     "startFailed": "Unable to start checkout.",
     "continueFailed": "Unable to continue."

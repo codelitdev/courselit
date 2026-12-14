@@ -1510,6 +1510,30 @@ async function fulfillFreeCheckout(
   });
 }
 
+/** Whether the product subscription behind a membership is past due. */
+async function productSubscriptionPastDue(
+  db: AppDb,
+  schoolId: string,
+  providerSubscriptionId: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: schema.storefrontSubscriptions.id })
+    .from(schema.storefrontSubscriptions)
+    .innerJoin(
+      schema.storefrontCheckoutAttempts,
+      eq(schema.storefrontCheckoutAttempts.id, schema.storefrontSubscriptions.checkoutId),
+    )
+    .where(
+      and(
+        eq(schema.storefrontSubscriptions.providerSubscriptionId, providerSubscriptionId),
+        eq(schema.storefrontCheckoutAttempts.schoolId, schoolId),
+        eq(schema.storefrontSubscriptions.status, "past_due"),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
 /**
  * Whether the product subscription behind a membership is in its free trial
  * (unconverted, not yet ended), whatever its status: a trial the learner
@@ -1632,6 +1656,21 @@ export async function startLearnerCheckout(
   });
   if (existingMembership?.status === "rejected") {
     return error("conflict", { reason: "membership_rejected" });
+  }
+  // A subscription whose renewal failed stays open at the provider, which
+  // keeps retrying it. Buying the product again would start a second
+  // subscription beside it and charge the learner twice once a retry goes
+  // through (#1210).
+  if (
+    existingMembership?.status === "payment_failed" &&
+    existingMembership.subscriptionId &&
+    (await productSubscriptionPastDue(
+      db,
+      context.schoolId,
+      existingMembership.subscriptionId,
+    ))
+  ) {
+    return error("conflict", { reason: "subscription_past_due" });
   }
   // A learner who already has access never starts another checkout: staging
   // one would set their membership to pending and lock them out until (or

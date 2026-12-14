@@ -108,6 +108,7 @@
     "statusFailed": "No se pudo verificar el estado del pago.",
     "selectPlanFailed": "No se pudo seleccionar este plan.",
     "paymentsRefused": "Esta escuela no puede recibir pagos en este momento. Ya se lo informamos. Inténtalo de nuevo más tarde.",
+    "subscriptionPastDue": "Tu último pago no se completó, así que no se puede volver a comprar mientras esa suscripción siga abierta. Contacta con la escuela para resolverlo.",
     "providerUnavailable": "Esta escuela aún no está configurada para recibir pagos.",
     "startFailed": "No se pudo iniciar el pago.",
     "continueFailed": "No se pudo continuar."

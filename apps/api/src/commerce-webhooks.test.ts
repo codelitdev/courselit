@@ -1096,6 +1096,19 @@ describe.serial("payment webhooks: Stripe products", () => {
     expect(state.subscription?.status).toBe("past_due");
     expect(state.membership?.status).toBe("payment_failed");
 
+    // Buying again would start a second subscription beside the one Stripe
+    // keeps retrying (#1210).
+    const again = await dispatch(env.runtime, {
+      method: "POST",
+      path: "/v1/learner/checkout",
+      headers: { ...sale.learner.headers, "idempotency-key": "buy-again-past-due" },
+      body: { planId: sale.planId, returnUrl: "http://localhost:3000/checkout/complete" },
+    });
+    expect(again).toMatchObject({
+      status: 409,
+      body: { details: { reason: "subscription_past_due" } },
+    });
+
     // The retried invoice succeeds: access comes back.
     await env.deliver(
       stripeEvent(

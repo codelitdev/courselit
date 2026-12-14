@@ -108,6 +108,7 @@
     "statusFailed": "Der Zahlungsstatus konnte nicht geprüft werden.",
     "selectPlanFailed": "Dieser Tarif konnte nicht ausgewählt werden.",
     "paymentsRefused": "Diese Schule kann gerade keine Zahlungen annehmen. Wir haben die Schule informiert. Bitte versuche es später erneut.",
+    "subscriptionPastDue": "Deine letzte Zahlung dafür ist nicht durchgegangen. Solange dieses Abo offen ist, kann es nicht erneut gekauft werden. Wende dich an die Schule, um das zu klären.",
     "providerUnavailable": "Diese Schule ist noch nicht für Zahlungen eingerichtet.",
     "startFailed": "Der Bezahlvorgang konnte nicht gestartet werden.",
     "continueFailed": "Fortfahren ist nicht möglich."

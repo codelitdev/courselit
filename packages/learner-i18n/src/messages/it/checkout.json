@@ -108,6 +108,7 @@
     "statusFailed": "Impossibile verificare lo stato del pagamento.",
     "selectPlanFailed": "Impossibile selezionare questo piano.",
     "paymentsRefused": "Questa scuola non può ricevere pagamenti in questo momento. Abbiamo avvisato la scuola. Riprova più tardi.",
+    "subscriptionPastDue": "Il tuo ultimo pagamento non è andato a buon fine, quindi non puoi acquistarlo di nuovo finché quell'abbonamento è aperto. Contatta la scuola per risolvere.",
     "providerUnavailable": "Questa scuola non è ancora configurata per ricevere pagamenti.",
     "startFailed": "Impossibile avviare il pagamento.",
     "continueFailed": "Impossibile continuare."
