@@ -86,6 +86,25 @@ describe("checkoutAwaitsApproval", () => {
     ).toBe(true);
   });
 
+  it("is true when the page never saw the request, in a community that approves members (#1207)", () => {
+    const paid = {
+      resourceType: "community" as const,
+      checkoutStatus: "paid",
+      amountMinor: 1000,
+      membershipStatus: null,
+    };
+    expect(checkoutAwaitsApproval({ ...paid, autoAcceptMembers: false })).toBe(true);
+    expect(checkoutAwaitsApproval({ ...paid, autoAcceptMembers: true })).toBe(false);
+    expect(checkoutAwaitsApproval(paid)).toBe(false);
+    expect(
+      checkoutAwaitsApproval({
+        ...paid,
+        membershipStatus: "active",
+        autoAcceptMembers: false,
+      }),
+    ).toBe(false);
+  });
+
   it("is false once approved, before payment, for free requests, or for products", () => {
     expect(
       checkoutAwaitsApproval({

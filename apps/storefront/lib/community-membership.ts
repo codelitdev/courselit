@@ -23,18 +23,25 @@ export function asksJoiningReason(input: {
 /**
  * A paid community checkout whose join request is still waiting for staff:
  * the payment went through, but the learner isn't in yet.
+ *
+ * `membershipStatus` can be stale: a payment taken in the page (Razorpay)
+ * doesn't reload it, so it still says what it said before checkout started,
+ * when there was no request yet. Without a known status, a community that
+ * approves its members is waiting for approval (#1207).
  */
 export function checkoutAwaitsApproval(input: {
   resourceType: "product" | "community";
   checkoutStatus: string | null;
   amountMinor: number;
   membershipStatus: string | null;
+  autoAcceptMembers?: boolean;
 }): boolean {
   return (
     input.resourceType === "community" &&
     input.checkoutStatus === "paid" &&
     input.amountMinor > 0 &&
-    input.membershipStatus === "pending"
+    (input.membershipStatus === "pending" ||
+      (input.membershipStatus === null && input.autoAcceptMembers === false))
   );
 }
 

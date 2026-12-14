@@ -282,6 +282,7 @@ function CheckoutStatusView({
   session,
   resourceTitle,
   membershipStatus,
+  autoAcceptMembers,
   error,
   refreshing,
   onRefresh,
@@ -290,6 +291,8 @@ function CheckoutStatusView({
   /** The product or community title, once loaded. */
   resourceTitle: string | null;
   membershipStatus: MembershipStatus;
+  /** A community's admission setting, once loaded. */
+  autoAcceptMembers: boolean | undefined;
   error: string | null;
   refreshing: boolean;
   onRefresh: () => Promise<void>;
@@ -309,6 +312,7 @@ function CheckoutStatusView({
     checkoutStatus: session.checkoutStatus,
     amountMinor: session.amountMinor,
     membershipStatus,
+    autoAcceptMembers,
   });
   const title = t(thankYouTitleKey(status, awaitingApproval));
   const message = t(thankYouMessageKey(status, awaitingApproval));
@@ -1104,6 +1108,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         session={session}
         resourceTitle={product?.title ?? null}
         membershipStatus={membershipStatus}
+        autoAcceptMembers={product?.autoAcceptMembers}
         error={error}
         refreshing={refreshingStatus}
         onRefresh={refreshStatus}
