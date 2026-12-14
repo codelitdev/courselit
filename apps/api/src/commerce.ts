@@ -6,7 +6,7 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, eq, gte, isNull, lt, or } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, lt, or } from "drizzle-orm";
 import {
   activateAddOn,
   addOnAmountMinor,
@@ -598,6 +598,13 @@ async function sessionTrial(
 const CHECKOUT_SESSION_TTL_MS = 30 * 60 * 1000;
 
 /**
+ * How long an expired session whose payment started is kept. The provider's
+ * own payment page can outlive the session (Stripe's lasts up to a day), and
+ * the learner returns to the session to see the result (#1202).
+ */
+const STARTED_SESSION_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+/**
  * A checkout session as the learner sees it. `viewerId` is the signed-in
  * learner, if any: an offer for a product they already have isn't shown.
  * `markShown` records the first time the offer was shown, for its take rate.
@@ -703,6 +710,13 @@ function checkoutSessionExpired(row: CheckoutSessionRow, clock: Clock): boolean 
   return row.expiresAt.getTime() <= clock.now().getTime();
 }
 
+/** Whether the learner has gone on to pay for this session. */
+function sessionPaymentStarted(
+  row: Pick<CheckoutSessionRow, "checkoutId" | "communityCheckoutId">,
+): boolean {
+  return Boolean(row.checkoutId || row.communityCheckoutId);
+}
+
 /** Whether an attempt's status completes its checkout session. */
 function finalCheckoutStatus(status: CheckoutStatus): boolean {
   return status === "paid" || status === "trial_started";
@@ -786,13 +800,29 @@ export async function createCheckoutSession(
   const now = clock.now();
   // Checkout intents contain no financial history. Remove stale intents as
   // new ones are created; the checkout attempt/payment rows remain the source
-  // of truth for any provider callback or audit record.
+  // of truth for any provider callback or audit record. A session whose
+  // payment started is only marked expired for now: the learner may still be
+  // paying at the provider and comes back to it for the result.
+  const paymentStarted = or(
+    isNotNull(schema.storefrontCheckoutSessions.checkoutId),
+    isNotNull(schema.storefrontCheckoutSessions.communityCheckoutId),
+  );
   const stale = await db
     .delete(schema.storefrontCheckoutSessions)
     .where(
       and(
         eq(schema.storefrontCheckoutSessions.schoolId, school.schoolId),
         lt(schema.storefrontCheckoutSessions.expiresAt, now),
+        or(
+          and(
+            isNull(schema.storefrontCheckoutSessions.checkoutId),
+            isNull(schema.storefrontCheckoutSessions.communityCheckoutId),
+          ),
+          lt(
+            schema.storefrontCheckoutSessions.expiresAt,
+            new Date(now.getTime() - STARTED_SESSION_RETENTION_MS),
+          ),
+        ),
       ),
     )
     .returning({
@@ -800,7 +830,23 @@ export async function createCheckoutSession(
       checkoutId: schema.storefrontCheckoutSessions.checkoutId,
       communityCheckoutId: schema.storefrontCheckoutSessions.communityCheckoutId,
     });
-  for (const expired of stale) {
+  const lapsed = await db
+    .update(schema.storefrontCheckoutSessions)
+    .set({ status: "expired", updatedAt: now })
+    .where(
+      and(
+        eq(schema.storefrontCheckoutSessions.schoolId, school.schoolId),
+        lt(schema.storefrontCheckoutSessions.expiresAt, now),
+        eq(schema.storefrontCheckoutSessions.status, "open"),
+        paymentStarted,
+      ),
+    )
+    .returning({
+      status: schema.storefrontCheckoutSessions.status,
+      checkoutId: schema.storefrontCheckoutSessions.checkoutId,
+      communityCheckoutId: schema.storefrontCheckoutSessions.communityCheckoutId,
+    });
+  for (const expired of [...stale, ...lapsed]) {
     if (expired.status !== "completed") await releaseSessionTrial(db, expired, clock);
   }
   const session: CheckoutSessionRow = {
@@ -863,8 +909,12 @@ export async function getCheckoutSession(
     checkoutSessionExpired(row.session, clock) &&
     row.session.status !== "completed"
   ) {
-    await expireCheckoutSession(db, row.session, clock);
-    return error("not_found");
+    if (row.session.status === "open") {
+      await expireCheckoutSession(db, row.session, clock);
+    }
+    // A learner who paid after the session expired comes back to it for the
+    // result: it shows the payment's status, not "expired" (#1202).
+    if (!sessionPaymentStarted(row.session)) return error("not_found");
   }
   return {
     ok: true,
