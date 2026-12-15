@@ -85,9 +85,9 @@ The wizard doesn't set up marketing email. When you first open **Marketing**, it
 
 ### Choose a plan (hosted CourseLit only)
 
-On hosted CourseLit, your first school starts a free 14-day trial with no card, so the wizard skips this step. Each account gets one trial.
+On hosted CourseLit, every school picks a plan before it goes live. Your account's first checkout starts a free 14-day trial: the step says **Start your 14-day free trial**, you add a card on the checkout page, and the first payment is taken when the trial ends. Each account gets one trial, so later schools show **Pick a plan to go live** and are charged at checkout.
 
-Every later school shows the **Pick a plan to go live** step. Pick a plan and billing period, then continue to checkout. Your site stays offline, showing "This site isn't available.", until you pay. If you cancel the checkout, you return to the wizard with your choices kept. Self-hosted installations do not show this step.
+Pick a plan and billing period, then continue to checkout. Your site stays offline, showing "This site isn't available.", until you pay. If you cancel the checkout, you return to the wizard with your choices kept. Self-hosted installations do not show this step.
 
 See [Billing and plan](/docs/settings/billing-and-plan) for what each plan includes. Sites must follow the [Acceptable Use Policy](/docs/policies/acceptable-use-policy).
 

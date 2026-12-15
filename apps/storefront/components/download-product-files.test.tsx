@@ -34,6 +34,18 @@ describe("DownloadProductFiles", () => {
     const html = render([{ id: "lsn_1", title: "planner-a.pdf" } as LearnerLesson]);
     expect(html).toContain(getLearnerMessages("en").course.lesson.enrollToRead);
   });
+
+  it("says a dripped file, not a lesson, unlocks later (#1204)", () => {
+    const html = render([
+      {
+        id: "lsn_1",
+        title: "planner-a.pdf",
+        availableAt: "2027-01-15T10:00:00.000Z",
+      } as LearnerLesson,
+    ]);
+    expect(html).toContain("This file unlocks on Jan 15, 2027");
+    expect(html).not.toContain("This lesson unlocks");
+  });
 });
 
 describe("mediaFileButtonLabel", () => {

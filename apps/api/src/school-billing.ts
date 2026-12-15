@@ -11,6 +11,7 @@ import type { BillingBundle } from "./billing.js";
 import * as schema from "./db/schema/index.js";
 import type { AppDb } from "./types.js";
 import { type PlanLimitValues, planLimits } from "./plan-limits-config.js";
+import { checkoutTrialDays, schoolOwnerAccount } from "./school-trials.js";
 
 export type BillingMode = "cloud" | "oss";
 
@@ -29,8 +30,14 @@ export type PublicCatalogDto = {
   limits: { pro: PlanLimitValues; business: PlanLimitValues } | null;
 };
 
+/**
+ * The catalog, with each offer's `trialDays` set to the trial a checkout
+ * would get: `trialDays` for everyone when given (for example the trial this
+ * account can still start, or 0), otherwise what the catalog itself says.
+ */
 export async function readPublicBillingCatalog(
   billing: BillingBundle["billing"],
+  options: { trialDays?: number } = {},
 ): Promise<PublicCatalogDto> {
   const catalog = await billing.publicCatalog();
   if (!catalog) {
@@ -52,7 +59,7 @@ export async function readPublicBillingCatalog(
       interval: offer.interval,
       currency: offer.currency,
       amountMinor: offer.amountMinor,
-      trialDays: offer.displayTrialDays,
+      trialDays: options.trialDays ?? offer.displayTrialDays,
     })),
     limits: { pro: planLimits().pro, business: planLimits().business },
   };
@@ -69,6 +76,8 @@ export async function startSchoolCheckout(input: {
   catalogRevision: number;
   returnUrl: string;
   session: BillingSession | null;
+  /** The trial length for an eligible account; `SCHOOL_TRIAL_DAYS` by default. */
+  trialDays?: number;
 }): Promise<{ ok: true; checkoutUrl: string } | { ok: false; error: PlatformError }> {
   const offerKey = `${input.plan}_${input.interval}`;
   const catalog = await readPublicBillingCatalog(input.billing.billing);
@@ -104,6 +113,12 @@ export async function startSchoolCheckout(input: {
     schoolInternalId: input.schoolInternalId,
   });
   if (!grant.ok) return grant;
+  const owner = await schoolOwnerAccount(input.db, input.schoolInternalId);
+  const trialDays = await checkoutTrialDays(
+    input.db,
+    [{ userId: input.principalId, email: actor.email }, ...(owner ? [owner] : [])],
+    input.trialDays,
+  );
   try {
     const checkout = await input.billing.billing.startCheckout({
       grant: grant.grant,
@@ -116,6 +131,7 @@ export async function startSchoolCheckout(input: {
       offerKey,
       catalogRevision: input.catalogRevision,
       returnUrl: input.returnUrl,
+      trialDays,
     });
     return { ok: true, checkoutUrl: checkout.checkoutUrl };
   } catch (error) {
@@ -157,6 +173,24 @@ function mapCheckoutError(error: unknown): PlatformError {
     }
   }
   return createPlatformError("internal_error");
+}
+
+/**
+ * The trial days the signed-in account's next checkout gets, for the
+ * catalog: 0 when it already had its trial.
+ */
+export async function accountTrialDays(
+  db: AppDb,
+  principalId: string,
+  days?: number,
+): Promise<number> {
+  const [actor] = await db
+    .select({ email: schema.user.email })
+    .from(schema.user)
+    .where(eq(schema.user.id, principalId))
+    .limit(1);
+  if (!actor) return 0;
+  return checkoutTrialDays(db, [{ userId: principalId, email: actor.email }], days);
 }
 
 /** The signed-in browser session a billing action is bound to. */
@@ -250,7 +284,10 @@ export type SchoolPlanDto = {
   /** People can cancel now, or resume a scheduled cancellation. */
   canCancel: boolean;
   canResume: boolean;
-  /** A cardless CourseLit trial (Business features), not a paid plan. */
+  /**
+   * A cardless CourseLit trial (Business features), not a paid plan. A trial
+   * started at checkout is the chosen plan with `status: "trialing"`.
+   */
   courseLitTrial: boolean;
 };
 

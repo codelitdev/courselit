@@ -26,6 +26,23 @@ export function salesProductToCheck(pageData: PageData): string | null {
   return product && !product.enrolled ? product.id : null;
 }
 
+/**
+ * The sales page data while a signed-in learner's access is still being
+ * looked up: buying waits, so a learner who already has the product isn't
+ * offered Buy now in the meantime (#1208).
+ */
+export function withAccessPending(pageData: PageData): PageData {
+  const product = salesProduct(pageData);
+  if (!product || product.enrolled) return pageData;
+  return {
+    ...pageData,
+    courseLitSalesData: {
+      ...(pageData.courseLitSalesData as Record<string, unknown>),
+      product: { ...product, accessPending: true },
+    },
+  };
+}
+
 /** The sales page data with the learner's own view of the product (their
  * access and drip dates), once the product read says they have it. */
 export function withLearnerProduct(

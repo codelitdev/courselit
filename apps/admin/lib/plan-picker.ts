@@ -184,11 +184,36 @@ export type PlanPickerCopy = {
   leaveLabel: string;
 };
 
+/**
+ * The free trial this account's checkout includes, from the catalog: the
+ * longest `trialDays` of its offers (the API sends 0 once the account used
+ * its one trial).
+ */
+export function catalogTrialDays(
+  catalog: { offers: ReadonlyArray<{ trialDays: number }> } | null | undefined,
+): number {
+  return Math.max(0, ...(catalog?.offers ?? []).map((offer) => offer.trialDays || 0));
+}
+
 export function planPickerCopy(input: {
   mode: PlanPickerMode;
   schoolName: string;
   schoolStatus?: string | null;
+  /** The free trial this checkout includes; 0 or unset for none. */
+  trialDays?: number;
 }): PlanPickerCopy {
+  const trialDays = input.trialDays ?? 0;
+  if (input.mode === "onboarding" && trialDays > 0) {
+    return {
+      title: `Start your ${trialDays}-day free trial`,
+      sub: `${input.schoolName} is ready. Pick a plan and add a card to put it online for learners. You won't be charged during the trial.`,
+      hint: `You'll add your card on the CourseLit checkout page. Your first payment is taken when the ${trialDays}-day trial ends, unless you cancel before then.`,
+      checkoutSub: `Add your card on our secure checkout page. Nothing is charged until your ${trialDays}-day trial ends. When you're back, ${input.schoolName} goes live.`,
+      badge: { tone: "wait", label: "Not live yet" },
+      showSetupSummary: true,
+      leaveLabel: "Finish later",
+    };
+  }
   if (input.mode === "onboarding") {
     return {
       title: "Pick a plan to go live",
@@ -201,12 +226,16 @@ export function planPickerCopy(input: {
     };
   }
   const readOnly = input.schoolStatus === "read_only";
+  const trialNote =
+    trialDays > 0
+      ? ` Your plan starts with a ${trialDays}-day free trial: you're charged when it ends.`
+      : "";
   return {
     title: readOnly ? "Pick a plan to keep going" : "Choose your plan",
     sub: readOnly
       ? `${input.schoolName} is read-only. Start a plan to make changes again.`
       : `${input.schoolName} is live. Pick the plan that keeps it running for your learners.`,
-    hint: "You'll pay on the CourseLit checkout page, then come back to Billing and plan.",
+    hint: `You'll pay on the CourseLit checkout page, then come back to Billing and plan.${trialNote}`,
     checkoutSub: "Pay for your CourseLit plan on our secure checkout page. When you're back, your plan shows on Billing and plan.",
     badge: readOnly
       ? { tone: "wait", label: "Read-only" }
@@ -214,4 +243,24 @@ export function planPickerCopy(input: {
     showSetupSummary: false,
     leaveLabel: "Back to billing",
   };
+}
+
+/**
+ * The note after a confirmed return from checkout. A checkout trial charged
+ * nothing yet, so it names the first payment date instead of a payment.
+ */
+export function checkoutConfirmation(input: {
+  planSummary: string;
+  schoolName: string;
+  trialEndsAt: string | null;
+}): { title: string; text: string } {
+  const ends = input.trialEndsAt ? new Date(input.trialEndsAt) : null;
+  if (ends && !Number.isNaN(ends.valueOf())) {
+    const date = new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(ends);
+    return {
+      title: "Free trial started.",
+      text: `${input.planSummary} for ${input.schoolName}. Your first payment is on ${date}.`,
+    };
+  }
+  return { title: "Payment confirmed.", text: `${input.planSummary} for ${input.schoolName}.` };
 }

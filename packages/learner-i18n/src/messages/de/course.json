@@ -39,6 +39,7 @@
     "nothingHereYet": "Hier gibt es noch nichts",
     "contentLocked": "Inhalt gesperrt",
     "unlocksOn": "Diese Lektion wird am {date} freigeschaltet.",
+    "fileUnlocksOn": "Diese Datei wird am {date} freigeschaltet.",
     "noContentYet": "Diese Lektion hat noch keinen Inhalt. Schau später wieder vorbei.",
     "notEnrolled": "Du bist nicht in diesen Kurs eingeschrieben.",
     "enrollToView": "Schreib dich ein, um diese Lektion zu sehen.",

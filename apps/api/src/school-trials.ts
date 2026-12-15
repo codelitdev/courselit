@@ -3,15 +3,26 @@ import { and, asc, eq, gte, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import type { AppDb } from "./types.js";
 
-/** How long a CourseLit trial lasts (docs/wip/plan-limits.md, section 3). */
+/** How long a CourseLit trial lasts by default (docs/wip/plan-limits.md, section 3). */
 export const TRIAL_DAYS = 14;
 const DAY = 24 * 60 * 60 * 1000;
 
 /**
+ * How many days the trial at checkout lasts: `SCHOOL_TRIAL_DAYS` when it is a
+ * whole number of 0 or more (0 turns trials off), otherwise 14.
+ */
+export function schoolTrialDays(
+  value: string | undefined = process.env.SCHOOL_TRIAL_DAYS,
+): number {
+  if (value === undefined || !/^\s*\d+\s*$/.test(value)) return TRIAL_DAYS;
+  return Number.parseInt(value, 10);
+}
+
+/**
  * How many schools one account may create in a day (S15), by default.
  *
- * Only an account's first school gets a trial; later ones wait for checkout
- * and are deleted after 7 unpaid days. The limit stops a script from burning
+ * Every new school waits for checkout and is deleted after 7 unpaid days;
+ * only an account's first checkout includes a trial. The limit stops a script from burning
  * subdomains and lifecycle jobs with throwaway schools, not people running
  * several brands: 10 a day covers an agency setting up a batch of clients.
  * `SCHOOL_CREATIONS_PER_DAY` overrides it.
@@ -57,8 +68,83 @@ export async function hasUsedTrial(db: AppDb, userId: string, email: string): Pr
 }
 
 /**
- * Records a new trial for the school and queues the lifecycle job for its
- * end, when no billing event will fire. Returns false when the account or
+ * The trial days a checkout by `payer` for a school owned by `owner` gets:
+ * `schoolTrialDays()` when neither account, nor either mailbox, has had a
+ * trial (one trial per account), otherwise 0.
+ */
+export async function checkoutTrialDays(
+  db: AppDb,
+  accounts: Array<{ userId: string; email: string }>,
+  days: number = schoolTrialDays(),
+): Promise<number> {
+  if (days <= 0) return 0;
+  for (const { userId, email } of accounts) {
+    if (await hasUsedTrial(db, userId, email)) return 0;
+  }
+  return days;
+}
+
+/** The school owner's account, whose one trial a checkout uses. */
+export async function schoolOwnerAccount(
+  db: AppDb,
+  schoolId: string,
+): Promise<{ userId: string; email: string } | null> {
+  const [owner] = await db
+    .select({
+      userId: schema.schoolAccounts.userId,
+      email: schema.schoolAccounts.email,
+    })
+    .from(schema.memberships)
+    .innerJoin(
+      schema.schoolAccounts,
+      eq(schema.schoolAccounts.id, schema.memberships.schoolAccountId),
+    )
+    .where(
+      and(
+        eq(schema.memberships.schoolId, schoolId),
+        eq(schema.memberships.isOwner, true),
+      ),
+    )
+    .limit(1);
+  return owner ?? null;
+}
+
+/**
+ * Records that the school's owner used their one trial, when a subscription
+ * started with a trial at checkout. The row only marks the trial as used: it
+ * is closed at once (`purchased`), because billing, not this table, runs a
+ * checkout trial. Does nothing when the account or mailbox already has one.
+ */
+export async function recordCheckoutTrial(
+  db: AppDb,
+  input: { schoolId: string; endsAt: Date | null },
+  clock: Clock,
+): Promise<boolean> {
+  const owner = await schoolOwnerAccount(db, input.schoolId);
+  if (!owner) return false;
+  if (await hasUsedTrial(db, owner.userId, owner.email)) return false;
+  const now = clock.now();
+  const inserted = await db
+    .insert(schema.schoolTrials)
+    .values({
+      id: uuidv7(clock),
+      userId: owner.userId,
+      normalizedEmail: normalizeTrialEmail(owner.email),
+      schoolId: input.schoolId,
+      startedAt: now,
+      endsAt: input.endsAt ?? now,
+      endedAt: now,
+      endReason: "purchased",
+    })
+    .onConflictDoNothing()
+    .returning({ id: schema.schoolTrials.id });
+  return Boolean(inserted[0]);
+}
+
+/**
+ * Starts a cardless CourseLit trial for the school and queues the lifecycle
+ * job for its end, when no billing event will fire. New schools no longer get
+ * one (their trial starts at checkout); only the local seed does. Returns false when the account or
  * mailbox already has a trial (including a race with another school).
  */
 export async function startTrial(

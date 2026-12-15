@@ -51,6 +51,13 @@ export default function CommunityWidget({
   const [membershipStatus, setMembershipStatus] = useState<string | null>(
     community?.membership?.status ?? null,
   );
+  // The plan of the learner's join request and whether it has paid: a
+  // request on a paid plan whose payment never went through can't be
+  // approved, so the learner is offered checkout again (#1206).
+  const [request, setRequest] = useState<{
+    paymentPlanId: string | null;
+    paymentReceived: boolean | null;
+  } | null>(null);
   const communityPath = community?.id
     ? publicApiPath(pageData, `/communities/${encodeURIComponent(community.id)}`)
     : null;
@@ -65,9 +72,21 @@ export default function CommunityWidget({
       .then(async (response) => {
         if (!response.ok || !active) return;
         const body = (await response.json()) as {
-          membership?: { status?: string } | null;
+          membership?: {
+            status?: string;
+            paymentPlanId?: string | null;
+            paymentReceived?: boolean;
+          } | null;
         };
         setMembershipStatus(body.membership?.status ?? null);
+        setRequest(
+          body.membership
+            ? {
+                paymentPlanId: body.membership.paymentPlanId ?? null,
+                paymentReceived: body.membership.paymentReceived ?? null,
+              }
+            : null,
+        );
       })
       .catch(() => {});
     return () => {
@@ -99,7 +118,12 @@ export default function CommunityWidget({
   const plans = [...community.plans].sort(
     (a, b) => Number(Boolean(b.isDefault)) - Number(Boolean(a.isDefault)),
   );
-  const selected = plans.find((plan) => plan.id === selectedPlanId) ?? plans[0];
+  const unpaidRequestPlan =
+    membershipStatus === "pending" && request?.paymentReceived === false
+      ? plans.find((plan) => plan.id === request.paymentPlanId && plan.type !== "free")
+      : undefined;
+  const selected =
+    plans.find((plan) => plan.id === selectedPlanId) ?? unpaidRequestPlan ?? plans[0];
   const savings = yearlySavings(plans);
   const savingBadge = (plan: (typeof plans)[number]) => {
     const saving = savings.get(plan.id);
@@ -118,7 +142,7 @@ export default function CommunityWidget({
   };
   const selectedCopy = selected ? planCopy(selected, needsApproval, text) : null;
   const member = membershipStatus === "active";
-  const waiting = membershipStatus === "pending";
+  const waiting = membershipStatus === "pending" && !unpaidRequestPlan;
   const alignment =
     settings.textAlignment === "center"
       ? "items-center text-center"
@@ -228,6 +252,9 @@ export default function CommunityWidget({
         <Text2 theme={resolvedTheme}>{t("requestPending")}</Text2>
       ) : selected && selectedCopy ? (
         <div className="flex w-full flex-col items-center gap-3">
+          {unpaidRequestPlan ? (
+            <Text2 theme={resolvedTheme}>{t("requestPaymentIncomplete")}</Text2>
+          ) : null}
           <Button
             theme={resolvedTheme}
             type="button"

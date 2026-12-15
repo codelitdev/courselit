@@ -6,7 +6,7 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, eq, gte, isNull, lt, or } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, lt, or } from "drizzle-orm";
 import {
   activateAddOn,
   addOnAmountMinor,
@@ -598,6 +598,13 @@ async function sessionTrial(
 const CHECKOUT_SESSION_TTL_MS = 30 * 60 * 1000;
 
 /**
+ * How long an expired session whose payment started is kept. The provider's
+ * own payment page can outlive the session (Stripe's lasts up to a day), and
+ * the learner returns to the session to see the result (#1202).
+ */
+const STARTED_SESSION_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+/**
  * A checkout session as the learner sees it. `viewerId` is the signed-in
  * learner, if any: an offer for a product they already have isn't shown.
  * `markShown` records the first time the offer was shown, for its take rate.
@@ -703,6 +710,26 @@ function checkoutSessionExpired(row: CheckoutSessionRow, clock: Clock): boolean 
   return row.expiresAt.getTime() <= clock.now().getTime();
 }
 
+/** Whether the learner has gone on to pay for this session. */
+function sessionPaymentStarted(
+  row: Pick<CheckoutSessionRow, "checkoutId" | "communityCheckoutId">,
+): boolean {
+  return Boolean(row.checkoutId || row.communityCheckoutId);
+}
+
+/**
+ * Whether an expired session is still shown for its payment's result: only a
+ * started payment, and only within the retention the sweep keeps it for. A
+ * payment that never finished stops holding the learner on "Check again" and
+ * lets them start again (#1202, #1203).
+ */
+function expiredSessionStillShown(row: CheckoutSessionRow, clock: Clock): boolean {
+  return (
+    sessionPaymentStarted(row) &&
+    row.expiresAt.getTime() > clock.now().getTime() - STARTED_SESSION_RETENTION_MS
+  );
+}
+
 /** Whether an attempt's status completes its checkout session. */
 function finalCheckoutStatus(status: CheckoutStatus): boolean {
   return status === "paid" || status === "trial_started";
@@ -786,13 +813,29 @@ export async function createCheckoutSession(
   const now = clock.now();
   // Checkout intents contain no financial history. Remove stale intents as
   // new ones are created; the checkout attempt/payment rows remain the source
-  // of truth for any provider callback or audit record.
+  // of truth for any provider callback or audit record. A session whose
+  // payment started is only marked expired for now: the learner may still be
+  // paying at the provider and comes back to it for the result.
+  const paymentStarted = or(
+    isNotNull(schema.storefrontCheckoutSessions.checkoutId),
+    isNotNull(schema.storefrontCheckoutSessions.communityCheckoutId),
+  );
   const stale = await db
     .delete(schema.storefrontCheckoutSessions)
     .where(
       and(
         eq(schema.storefrontCheckoutSessions.schoolId, school.schoolId),
         lt(schema.storefrontCheckoutSessions.expiresAt, now),
+        or(
+          and(
+            isNull(schema.storefrontCheckoutSessions.checkoutId),
+            isNull(schema.storefrontCheckoutSessions.communityCheckoutId),
+          ),
+          lt(
+            schema.storefrontCheckoutSessions.expiresAt,
+            new Date(now.getTime() - STARTED_SESSION_RETENTION_MS),
+          ),
+        ),
       ),
     )
     .returning({
@@ -800,7 +843,23 @@ export async function createCheckoutSession(
       checkoutId: schema.storefrontCheckoutSessions.checkoutId,
       communityCheckoutId: schema.storefrontCheckoutSessions.communityCheckoutId,
     });
-  for (const expired of stale) {
+  const lapsed = await db
+    .update(schema.storefrontCheckoutSessions)
+    .set({ status: "expired", updatedAt: now })
+    .where(
+      and(
+        eq(schema.storefrontCheckoutSessions.schoolId, school.schoolId),
+        lt(schema.storefrontCheckoutSessions.expiresAt, now),
+        eq(schema.storefrontCheckoutSessions.status, "open"),
+        paymentStarted,
+      ),
+    )
+    .returning({
+      status: schema.storefrontCheckoutSessions.status,
+      checkoutId: schema.storefrontCheckoutSessions.checkoutId,
+      communityCheckoutId: schema.storefrontCheckoutSessions.communityCheckoutId,
+    });
+  for (const expired of [...stale, ...lapsed]) {
     if (expired.status !== "completed") await releaseSessionTrial(db, expired, clock);
   }
   const session: CheckoutSessionRow = {
@@ -863,8 +922,13 @@ export async function getCheckoutSession(
     checkoutSessionExpired(row.session, clock) &&
     row.session.status !== "completed"
   ) {
-    await expireCheckoutSession(db, row.session, clock);
-    return error("not_found");
+    if (row.session.status === "open") {
+      await expireCheckoutSession(db, row.session, clock);
+    }
+    // A learner who paid after the session expired comes back to it for the
+    // result: it shows the payment's status, not "expired" (#1202), for as
+    // long as the sweep keeps the session.
+    if (!expiredSessionStillShown(row.session, clock)) return error("not_found");
   }
   return {
     ok: true,
@@ -1460,6 +1524,30 @@ async function fulfillFreeCheckout(
   });
 }
 
+/** Whether the product subscription behind a membership is past due. */
+async function productSubscriptionPastDue(
+  db: AppDb,
+  schoolId: string,
+  providerSubscriptionId: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: schema.storefrontSubscriptions.id })
+    .from(schema.storefrontSubscriptions)
+    .innerJoin(
+      schema.storefrontCheckoutAttempts,
+      eq(schema.storefrontCheckoutAttempts.id, schema.storefrontSubscriptions.checkoutId),
+    )
+    .where(
+      and(
+        eq(schema.storefrontSubscriptions.providerSubscriptionId, providerSubscriptionId),
+        eq(schema.storefrontCheckoutAttempts.schoolId, schoolId),
+        eq(schema.storefrontSubscriptions.status, "past_due"),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
 /**
  * Whether the product subscription behind a membership is in its free trial
  * (unconverted, not yet ended), whatever its status: a trial the learner
@@ -1582,6 +1670,21 @@ export async function startLearnerCheckout(
   });
   if (existingMembership?.status === "rejected") {
     return error("conflict", { reason: "membership_rejected" });
+  }
+  // A subscription whose renewal failed stays open at the provider, which
+  // keeps retrying it. Buying the product again would start a second
+  // subscription beside it and charge the learner twice once a retry goes
+  // through (#1210).
+  if (
+    existingMembership?.status === "payment_failed" &&
+    existingMembership.subscriptionId &&
+    (await productSubscriptionPastDue(
+      db,
+      context.schoolId,
+      existingMembership.subscriptionId,
+    ))
+  ) {
+    return error("conflict", { reason: "subscription_past_due" });
   }
   // A learner who already has access never starts another checkout: staging
   // one would set their membership to pending and lock them out until (or
@@ -3114,6 +3217,26 @@ async function webhookSchoolId(db: AppDb, rawBody: string): Promise<string | nul
   return null;
 }
 
+/** How long an unmatched Stripe dispute is retried (see receivePaymentWebhook). */
+const UNMATCHED_DISPUTE_RETRY_MS = 24 * 60 * 60 * 1000;
+
+function recentStripeDispute(rawBody: string, clock: Clock): boolean {
+  let event: { type?: unknown; created?: unknown } | null;
+  try {
+    event = JSON.parse(rawBody);
+  } catch {
+    return false;
+  }
+  if (!event || typeof event !== "object" || event.type !== "charge.dispute.created") {
+    return false;
+  }
+  const created = integerValue(event.created);
+  return (
+    created !== null &&
+    clock.now().getTime() - created * 1000 < UNMATCHED_DISPUTE_RETRY_MS
+  );
+}
+
 export async function receivePaymentWebhook(
   db: AppDb,
   providerName: "stripe" | "razorpay",
@@ -3131,14 +3254,30 @@ export async function receivePaymentWebhook(
   // set up, is acknowledged and dropped: failing it would only make the
   // provider retry it for days and eventually switch the endpoint off.
   const schoolId = await webhookSchoolId(db, rawBody);
-  if (!schoolId) return { ok: true, duplicate: false, status: "ignored" };
+  if (!schoolId) {
+    // Stripe can open a dispute the moment a charge succeeds, before the
+    // checkout's completion has recorded the payment it disputes. The
+    // dispute carries no CourseLit metadata, so until then it can't be
+    // matched to a school; acknowledging it would drop it for good and the
+    // buyer would keep their access (#1209). A recent one is retried.
+    if (providerName === "stripe" && recentStripeDispute(rawBody, clock)) {
+      return error("conflict", { reason: "webhook_payment_not_recorded" });
+    }
+    return { ok: true, duplicate: false, status: "ignored" };
+  }
   const provider = await getConfiguredPaymentProvider(db, schoolId, providerName, paymentProviderOverride);
   if (!provider) return { ok: true, duplicate: false, status: "ignored" };
   let event: NormalizedPaymentEvent;
   try {
     provider.verifyWebhook(rawBody, headers, clock.now());
     event = provider.parseWebhook(rawBody, headers);
-  } catch {
+  } catch (caught) {
+    console.warn("[CourseLit] Payment webhook rejected", {
+      provider: providerName,
+      school: schoolId,
+      requestId,
+      error: caught instanceof Error ? caught.message : String(caught),
+    });
     return error("unauthenticated");
   }
   const existing = await db.select({ id: schema.storefrontWebhookEvents.id, status: schema.storefrontWebhookEvents.status }).from(schema.storefrontWebhookEvents).where(eq(schema.storefrontWebhookEvents.providerEventId, event.eventId)).limit(1);

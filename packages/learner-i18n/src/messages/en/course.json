@@ -39,6 +39,7 @@
     "nothingHereYet": "Nothing here yet",
     "contentLocked": "Content locked",
     "unlocksOn": "This lesson unlocks on {date}.",
+    "fileUnlocksOn": "This file unlocks on {date}.",
     "noContentYet": "This lesson has no content yet. Check back later.",
     "notEnrolled": "You are not enrolled in the course.",
     "enrollToView": "Enroll to view this lesson.",

@@ -65,7 +65,7 @@ export function DownloadProductFiles({
             ) : (
               <LearnerText2 className="text-muted-foreground">
                 {lesson.availableAt
-                  ? t("lesson.unlocksOn", {
+                  ? t("lesson.fileUnlocksOn", {
                       date: format.dateTime(new Date(lesson.availableAt), {
                         dateStyle: "medium",
                         timeStyle: "short",

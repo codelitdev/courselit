@@ -27,18 +27,41 @@ export const PLAN_FEATURES: Record<"pro" | "business", readonly string[]> = {
   business: BUSINESS_FEATURES,
 };
 
+/** The features no trial includes, whichever plan it runs on. */
+const TRIAL_EXCLUDED_FEATURES: readonly string[] = [
+  REMOVE_BRANDING_FEATURE,
+  CODE_INJECTION_FEATURE,
+];
+
 /**
- * The trial's features: Business minus removing branding and public code
+ * A trial's features: its plan's, minus removing branding and public code
  * injection. Its limits are the deployment's `PLAN_TRIAL_*` settings
- * (plan-limits-config.ts), never Business's, so the trial can't pick up a
- * Business allowance by accident.
+ * (plan-limits-config.ts), never the plan's, so a trial can't pick up a paid
+ * allowance before its first charge.
  */
-export const TRIAL = {
-  features: BUSINESS_FEATURES.filter(
-    (feature) =>
-      feature !== REMOVE_BRANDING_FEATURE && feature !== CODE_INJECTION_FEATURE,
-  ) as readonly string[],
-} as const;
+export function trialFeatures(plan: "pro" | "business"): readonly string[] {
+  return PLAN_FEATURES[plan].filter(
+    (feature) => !TRIAL_EXCLUDED_FEATURES.includes(feature),
+  );
+}
+
+/** The cardless CourseLit trial ran on Business. */
+export const TRIAL = { features: trialFeatures("business") } as const;
+
+/**
+ * Whether a billing state is a trial started at checkout: the provider
+ * reports `trialing` and the trial hasn't ended. A `trialing` state whose end
+ * has passed is waiting for its first charge, so it counts as paid.
+ */
+export function isCheckoutTrial(
+  state: { subscriptionStatus: string | null; providerTrialEndsAt: Date | null },
+  now: Date,
+): boolean {
+  return (
+    state.subscriptionStatus === "trialing" &&
+    (state.providerTrialEndsAt === null || state.providerTrialEndsAt > now)
+  );
+}
 
 /**
  * A school's plan, as every feature check, limit check, sync and the Plan
@@ -47,7 +70,17 @@ export const TRIAL = {
 export type SchoolPlan =
   | { kind: "oss" }
   | { kind: "paid"; plan: "pro" | "business"; status: string }
-  | { kind: "trial"; endsAt: Date }
+  /**
+   * A running trial. `checkout`: started with a card at checkout, billed when
+   * it ends. `courselit`: the cardless trial schools got before checkout
+   * trials, which always ran on Business.
+   */
+  | {
+      kind: "trial";
+      plan: "pro" | "business";
+      source: "checkout" | "courselit";
+      endsAt: Date | null;
+    }
   | { kind: "none"; reason: "expired" | "pending_checkout" | "imported" }
   | { kind: "unknown" };
 
@@ -56,9 +89,10 @@ type Billing = Pick<BillingEngine, "commercialState">;
 /**
  * Reads the school's plan. The order matters:
  * 1. `oss` mode has every feature.
- * 2. Billing first, so a school that has paid is never treated as a trial
- *    (S18). A billing read error gives `unknown` (S23).
- * 3. A running trial.
+ * 2. Billing first, so a school that has paid is never treated as a
+ *    cardless trial (S18). A billing read error gives `unknown` (S23). A
+ *    subscription still in its checkout trial is a trial, not paid.
+ * 3. A running cardless trial.
  * 4. Otherwise none, with the reason taken from the school's state.
  *
  * Every successful billing read is cached on the school (`last_plan`), for
@@ -79,19 +113,33 @@ export async function schoolPlan(
     .limit(1);
   if (!school) return { kind: "none", reason: "expired" };
 
-  let activePaidPlan: string | null;
-  let subscriptionStatus: string | null;
+  let state: Awaited<ReturnType<Billing["commercialState"]>>;
   try {
-    ({ activePaidPlan, subscriptionStatus } = await deps.billing.commercialState(schoolId));
+    state = await deps.billing.commercialState(schoolId);
   } catch {
     return { kind: "unknown" };
   }
+  const { activePaidPlan, subscriptionStatus } = state;
+  const now = deps.clock.now();
 
   let plan: SchoolPlan;
-  if (activePaidPlan === "pro" || activePaidPlan === "business") {
-    plan = { kind: "paid", plan: activePaidPlan, status: subscriptionStatus ?? "active" };
+  if (
+    (activePaidPlan === "pro" || activePaidPlan === "business") &&
+    isCheckoutTrial(state, now)
+  ) {
+    plan = {
+      kind: "trial",
+      plan: activePaidPlan,
+      source: "checkout",
+      endsAt: state.providerTrialEndsAt,
+    };
+  } else if (activePaidPlan === "pro" || activePaidPlan === "business") {
+    plan = {
+      kind: "paid",
+      plan: activePaidPlan,
+      status: subscriptionStatus ?? "active",
+    };
   } else {
-    const now = deps.clock.now();
     const [trial] = await deps.db
       .select({ endsAt: schema.schoolTrials.endsAt })
       .from(schema.schoolTrials)
@@ -104,7 +152,7 @@ export async function schoolPlan(
       )
       .limit(1);
     plan = trial
-      ? { kind: "trial", endsAt: trial.endsAt }
+      ? { kind: "trial", plan: "business", source: "courselit", endsAt: trial.endsAt }
       : {
           kind: "none",
           reason:
@@ -134,7 +182,13 @@ export function lastKnownPlan(plan: SchoolPlan, lastPlan: unknown): SchoolPlan {
   if (lastPlan && typeof lastPlan === "object" && "kind" in lastPlan) {
     const cached = lastPlan as SchoolPlan;
     if (cached.kind === "trial") {
-      return { kind: "trial", endsAt: new Date(cached.endsAt) };
+      // Plans cached before checkout trials have no plan or source.
+      return {
+        kind: "trial",
+        plan: cached.plan ?? "business",
+        source: cached.source ?? "courselit",
+        endsAt: cached.endsAt ? new Date(cached.endsAt) : null,
+      };
     }
     return cached;
   }
@@ -149,7 +203,7 @@ export function planIncludesFeature(plan: SchoolPlan, feature: string): boolean 
     case "paid":
       return PLAN_FEATURES[plan.plan].includes(feature);
     case "trial":
-      return TRIAL.features.includes(feature);
+      return trialFeatures(plan.plan ?? "business").includes(feature);
     case "none":
     case "unknown":
       return false;

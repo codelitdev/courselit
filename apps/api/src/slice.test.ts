@@ -64,7 +64,8 @@ describe.serial("first vertical slice", () => {
     expect(school).toMatchObject({
       name: "Slice School",
       subdomain: "slice-school",
-      status: "active",
+      // A hosted school waits for checkout, where the trial starts.
+      status: "pending_checkout",
       locale: "en",
       currency: "USD",
     });

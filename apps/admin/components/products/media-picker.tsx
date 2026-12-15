@@ -23,8 +23,8 @@ function acceptedTypesForLesson(lessonType: LessonType): string[] | undefined {
         "application/x-zip-compressed",
         "application/octet-stream",
       ];
-    case "file":
-      return ["*/*"];
+    // A file lesson takes any file: no list, so the picker says "Any file"
+    // instead of a raw "*/*" pattern (#1204).
     default:
       return undefined;
   }

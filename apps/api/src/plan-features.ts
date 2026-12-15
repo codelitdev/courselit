@@ -4,9 +4,11 @@ import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import {
   BUSINESS_FEATURES,
+  isCheckoutTrial,
   lastKnownPlan,
   planIncludesFeature,
   TRIAL,
+  trialFeatures,
 } from "./school-plan.js";
 import { endNonSsoSessionsForEnforcedDomains } from "./sign-in-policy.js";
 import { activationBlocker, SSO_FEATURE } from "./sso-config.js";
@@ -55,12 +57,30 @@ async function lastKnownIncludes(
 }
 
 /**
+ * The answer for a subscription in its checkout trial: the trial's features
+ * (its plan's, minus removing branding and public code injection), whatever
+ * billing says. Undefined when the school isn't in a checkout trial.
+ */
+function checkoutTrialAnswer(
+  state: Awaited<ReturnType<Billing["commercialState"]>>,
+  feature: string,
+  now: Date,
+): boolean | undefined {
+  const plan = state.activePaidPlan;
+  if ((plan !== "pro" && plan !== "business") || !isCheckoutTrial(state, now)) {
+    return undefined;
+  }
+  return trialFeatures(plan).includes(feature);
+}
+
+/**
  * Whether the plan includes a feature, for the plan sync. `hasFeature` fails
  * closed (a read error answers false), which is wrong for taking SSO away
- * from a paying school. So before acting on a no, this reads the commercial
- * state directly, which throws when billing can't be read: the job retries
- * instead of suspending connections on a transient error. A running
- * CourseLit trial (school state, not billing) counts too (S11).
+ * from a paying school. So this reads the commercial state first, which
+ * throws when billing can't be read: the job retries instead of suspending
+ * connections on a transient error. A checkout trial gets its trial
+ * features, and a running cardless CourseLit trial (school state, not
+ * billing) counts too (S11).
  */
 export async function planIncludesFeatureOrThrow(
   billing: SyncBilling,
@@ -69,18 +89,19 @@ export async function planIncludesFeatureOrThrow(
   db?: AppDb,
   now: Date = new Date(),
 ): Promise<boolean> {
-  if ((await billing.hasFeature(schoolId, feature)) === true) return true;
-  await billing.commercialState(schoolId);
+  const state = await billing.commercialState(schoolId);
+  const trial = checkoutTrialAnswer(state, feature, now);
+  if (trial !== undefined) return trial;
   if ((await billing.hasFeature(schoolId, feature)) === true) return true;
   return db ? trialIncludes(db, schoolId, feature, now) : false;
 }
 
 /**
  * Whether a school's plan includes a feature: a paid plan (or `oss` mode)
- * through `@codelitdev/billing`, or a running CourseLit trial. When billing
- * can't be read, it answers from the last plan billing confirmed
- * (`schools.last_plan`) instead of no, so a billing outage never locks
- * learners out of SSO (S10, S23).
+ * through `@codelitdev/billing`, a checkout trial's features, or a running
+ * cardless CourseLit trial. When billing can't be read, it answers from the
+ * last plan billing confirmed (`schools.last_plan`) instead of no, so a
+ * billing outage never locks learners out of SSO (S10, S23).
  */
 export async function schoolHasFeature(
   billing: Billing,
@@ -89,13 +110,46 @@ export async function schoolHasFeature(
   db?: AppDb,
   now: Date = new Date(),
 ): Promise<boolean> {
+  let state: Awaited<ReturnType<Billing["commercialState"]>>;
   try {
-    await billing.commercialState(schoolInternalId);
+    state = await billing.commercialState(schoolInternalId);
   } catch {
     return db ? lastKnownIncludes(db, schoolInternalId, feature) : false;
   }
+  const trial = checkoutTrialAnswer(state, feature, now);
+  if (trial !== undefined) return trial;
   if ((await billing.hasFeature(schoolInternalId, feature)) === true) return true;
   return db ? trialIncludes(db, schoolInternalId, feature, now) : false;
+}
+
+/**
+ * Whether the school is on a trial: a checkout trial in billing, or a running
+ * cardless CourseLit trial. A billing read error counts as no trial.
+ */
+export async function schoolOnTrial(
+  billing: Billing,
+  db: AppDb,
+  schoolInternalId: string,
+  now: Date,
+): Promise<boolean> {
+  try {
+    if (isCheckoutTrial(await billing.commercialState(schoolInternalId), now))
+      return true;
+  } catch {
+    // Fall through to the CourseLit trial, which is school state.
+  }
+  const [trial] = await db
+    .select({ id: schema.schoolTrials.id })
+    .from(schema.schoolTrials)
+    .where(
+      and(
+        eq(schema.schoolTrials.schoolId, schoolInternalId),
+        isNull(schema.schoolTrials.endedAt),
+        gt(schema.schoolTrials.endsAt, now),
+      ),
+    )
+    .limit(1);
+  return Boolean(trial);
 }
 
 /**

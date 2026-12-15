@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { PageData } from "@frontlit/page-builder/models";
-import { salesProductToCheck, withLearnerProduct } from "./sales-visitor";
+import { salesProductToCheck, withAccessPending, withLearnerProduct } from "./sales-visitor";
 
 const product = {
   id: "prd_1",
@@ -55,5 +55,21 @@ describe("withLearnerProduct", () => {
 
   it("leaves pages without a product alone", () => {
     expect(withLearnerProduct(communityPage, { enrolled: true })).toBe(communityPage);
+  });
+});
+
+describe("withAccessPending", () => {
+  const salesProduct = (page: PageData) =>
+    (page.courseLitSalesData as { product: Record<string, unknown> }).product;
+
+  it("holds buying while a signed-in learner's access is looked up (#1208)", () => {
+    expect(salesProduct(withAccessPending(productPage)).accessPending).toBe(true);
+    expect(salesProduct(productPage).accessPending).toBeUndefined();
+  });
+
+  it("leaves other pages and owned products alone", () => {
+    expect(withAccessPending(communityPage)).toBe(communityPage);
+    const owned = withLearnerProduct(productPage, { enrolled: true });
+    expect(withAccessPending(owned)).toBe(owned);
   });
 });

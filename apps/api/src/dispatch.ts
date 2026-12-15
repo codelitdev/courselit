@@ -486,6 +486,7 @@ import {
 import { evaluateQuizLesson, readLatestQuizAttempt } from "./quiz.js";
 import {
   changeSchoolCancellation,
+  accountTrialDays,
   readBillingSession,
   readPublicBillingCatalog,
   readSchoolPlan,
@@ -3399,7 +3400,13 @@ export async function dispatch(
         await deps.billing.billing.recordRequestedCatalog();
         await deps.billing.billing.verifyRequestedCatalog();
       }
-      const catalog = await readPublicBillingCatalog(deps.billing.billing);
+      // Each offer shows the trial this account's checkout would get.
+      const catalog = await readPublicBillingCatalog(
+        deps.billing.billing,
+        deps.billingMode === "cloud"
+          ? { trialDays: await accountTrialDays(deps.db, auth.principalId) }
+          : {},
+      );
       return { status: 200, body: catalog };
     }
     if (request.method === "POST" && path === "/v1/schools") {
@@ -7553,8 +7560,13 @@ export async function dispatch(
       const billing = {
         required: deps.billingMode === "cloud",
         entitled: plan.kind === "oss" || plan.kind === "paid" || plan.kind === "trial",
-        paid: plan.kind === "oss" || plan.kind === "paid",
-        trialEndsAt: plan.kind === "trial" ? plan.endsAt.toISOString() : null,
+        // A checkout trial was bought at checkout, so a return from it is confirmed.
+        paid:
+          plan.kind === "oss" ||
+          plan.kind === "paid" ||
+          (plan.kind === "trial" && plan.source === "checkout"),
+        trialEndsAt:
+          plan.kind === "trial" ? (plan.endsAt?.toISOString() ?? null) : null,
       };
       if (request.method === "GET") {
         return {

@@ -158,6 +158,8 @@
   },
   "membership": {
     "pending": "La tua richiesta di unirti a {community} è in attesa di approvazione. Ti faremo sapere.",
+    "paymentIncomplete": "Il pagamento per unirti a {community} non è andato a buon fine, quindi la tua richiesta non può ancora essere esaminata.",
+    "completePayment": "Completa il pagamento",
     "left": "Hai lasciato {community}.",
     "leftWithBilling": "Hai lasciato {community}. La fatturazione è stata annullata.",
     "leaveFailed": "Impossibile lasciare {community}. La tua iscrizione e la fatturazione non sono cambiate. Riprova o contatta la scuola se il problema continua.",

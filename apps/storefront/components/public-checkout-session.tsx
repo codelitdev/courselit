@@ -203,6 +203,54 @@ function fallbackPlan(session: CheckoutSession): Plan {
   };
 }
 
+type CheckoutResource = Pick<CheckoutSession, "resourceType" | "resourceId">;
+
+const RESOURCE_KEY_PREFIX = "checkout-resource:";
+
+/**
+ * The tab remembers what each checkout session was for, so an expired
+ * session, which the API no longer describes, can still lead back to it.
+ */
+function rememberResource(sessionId: string, session: CheckoutResource) {
+  try {
+    window.sessionStorage.setItem(
+      RESOURCE_KEY_PREFIX + sessionId,
+      JSON.stringify({
+        resourceType: session.resourceType,
+        resourceId: session.resourceId,
+      }),
+    );
+  } catch {
+    // Storage can be unavailable; the products page is the fallback.
+  }
+}
+
+function rememberedResource(sessionId: string): CheckoutResource | null {
+  try {
+    const stored = window.sessionStorage.getItem(RESOURCE_KEY_PREFIX + sessionId);
+    if (!stored) return null;
+    const value = JSON.parse(stored) as Partial<CheckoutResource>;
+    if (
+      (value.resourceType === "product" || value.resourceType === "community") &&
+      typeof value.resourceId === "string"
+    ) {
+      return { resourceType: value.resourceType, resourceId: value.resourceId };
+    }
+  } catch {
+    // Fall through to the products page.
+  }
+  return null;
+}
+
+/** The sales page a learner starts a new checkout from. */
+function checkoutRestartPath(resource: CheckoutResource | null): string {
+  if (resource?.resourceType === "community") return "/join";
+  if (resource?.resourceType === "product") {
+    return `/p/${encodeURIComponent(resource.resourceId)}`;
+  }
+  return "/products";
+}
+
 async function openResource(session: CheckoutSession, schoolId: string) {
   if (session.resourceType === "community") {
     window.location.assign("/dashboard");
@@ -234,6 +282,7 @@ function CheckoutStatusView({
   session,
   resourceTitle,
   membershipStatus,
+  autoAcceptMembers,
   error,
   refreshing,
   onRefresh,
@@ -242,6 +291,8 @@ function CheckoutStatusView({
   /** The product or community title, once loaded. */
   resourceTitle: string | null;
   membershipStatus: MembershipStatus;
+  /** A community's admission setting, once loaded. */
+  autoAcceptMembers: boolean | undefined;
   error: string | null;
   refreshing: boolean;
   onRefresh: () => Promise<void>;
@@ -261,6 +312,7 @@ function CheckoutStatusView({
     checkoutStatus: session.checkoutStatus,
     amountMinor: session.amountMinor,
     membershipStatus,
+    autoAcceptMembers,
   });
   const title = t(thankYouTitleKey(status, awaitingApproval));
   const message = t(thankYouMessageKey(status, awaitingApproval));
@@ -388,6 +440,8 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   const [busy, setBusy] = useState(false);
   const [refreshingStatus, setRefreshingStatus] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Where to start again once the session has expired (#1203).
+  const [expiredRestartPath, setExpiredRestartPath] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [joiningReason, setJoiningReason] = useState("");
@@ -421,8 +475,14 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         ),
         { credentials: "include", cache: "no-store", headers: learnerHeaders() },
       );
-      if (!response.ok) throw new Error(t("errors.sessionExpired"));
+      if (!response.ok) {
+        if (response.status === 404) {
+          setExpiredRestartPath(checkoutRestartPath(rememberedResource(checkoutSessionId)));
+        }
+        throw new Error(t("errors.sessionExpired"));
+      }
       const nextSession = (await response.json()) as CheckoutSession;
+      rememberResource(checkoutSessionId, nextSession);
       setSession(nextSession);
       setSelectedPlanId((current) => current ?? nextSession.planId);
       return nextSession;
@@ -885,6 +945,9 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         if (body?.details?.reason === "checkout_refused") {
           throw new Error(t("errors.paymentsRefused"));
         }
+        if (body?.details?.reason === "subscription_past_due") {
+          throw new Error(t("errors.subscriptionPastDue"));
+        }
         if (body?.details?.reason === "provider_unavailable") {
           throw new Error(t("errors.providerUnavailable"));
         }
@@ -945,6 +1008,18 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     planCount: visiblePlans.length,
   });
   if (view.page === "loading") return <CourseLitLoading label={t("loading")} />;
+  if (!session && expiredRestartPath) {
+    return (
+      <div className="flex flex-col items-start gap-4">
+        <Text2 theme={theme}>{t("errors.sessionExpired")}</Text2>
+        <Link href={expiredRestartPath} prefetch={false}>
+          <Button theme={theme} type="button">
+            {t("startAgain")}
+          </Button>
+        </Link>
+      </div>
+    );
+  }
   if (view.page === "unavailable" || !session) {
     return <Text2 theme={theme}>{error ?? t("errors.unavailable")}</Text2>;
   }
@@ -1033,6 +1108,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         session={session}
         resourceTitle={product?.title ?? null}
         membershipStatus={membershipStatus}
+        autoAcceptMembers={product?.autoAcceptMembers}
         error={error}
         refreshing={refreshingStatus}
         onRefresh={refreshStatus}
@@ -1322,7 +1398,11 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
             <div className="flex items-end justify-between gap-4 border-t border-border pt-4">
               <div className="flex flex-col gap-1">
                 <Text2 theme={theme} component="span" className="font-semibold">
-                  {startsTrial(trial) ? t("dueToday") : t("total")}
+                  {/* An installment plan charges one payment now, not its
+                      total (#1204). */}
+                  {startsTrial(trial) || knownPlan.type === "emi"
+                    ? t("dueToday")
+                    : t("total")}
                 </Text2>
                 <Caption theme={theme}>
                   {selectedPlan?.type === "free" ? t("freePlan") : selectedPlan?.name}

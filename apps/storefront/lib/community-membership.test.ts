@@ -3,20 +3,45 @@ import {
   asksJoiningReason,
   checkoutAwaitsApproval,
   pendingCommunityRequest,
+  requestMayAwaitPayment,
 } from "./community-membership";
 
 describe("pendingCommunityRequest", () => {
   it("is the learner's waiting request, and whether it has paid", () => {
     expect(
       pendingCommunityRequest({ id: "c", name: "Makers", membership: { status: "pending" } }),
-    ).toEqual({ id: "c", name: "Makers", paid: false });
+    ).toEqual({ id: "c", name: "Makers", paid: false, unpaidPlanId: null });
     expect(
       pendingCommunityRequest({
         id: "c",
         name: "Makers",
         membership: { status: "pending", paymentReceived: true },
       }),
-    ).toEqual({ id: "c", name: "Makers", paid: true });
+    ).toEqual({ id: "c", name: "Makers", paid: true, unpaidPlanId: null });
+  });
+
+  it("offers payment again for an unpaid request on a paid plan (#1206)", () => {
+    const unpaid = {
+      id: "c",
+      name: "Makers",
+      membership: { status: "pending", paymentReceived: false, paymentPlanId: "pln_paid" },
+    };
+    expect(requestMayAwaitPayment(unpaid)).toBe(true);
+    expect(pendingCommunityRequest(unpaid, new Set(["pln_paid"]))?.unpaidPlanId).toBe(
+      "pln_paid",
+    );
+    // A free plan's request waits for approval as before.
+    expect(pendingCommunityRequest(unpaid, new Set(["pln_other"]))?.unpaidPlanId).toBeNull();
+    // A paid request waits for approval.
+    expect(
+      pendingCommunityRequest(
+        { ...unpaid, membership: { ...unpaid.membership, paymentReceived: true } },
+        new Set(["pln_paid"]),
+      )?.unpaidPlanId,
+    ).toBeNull();
+    expect(
+      requestMayAwaitPayment({ ...unpaid, membership: { status: "pending" } }),
+    ).toBe(false);
   });
 
   it("is null for members, rejected requests and non-members", () => {
@@ -59,6 +84,25 @@ describe("checkoutAwaitsApproval", () => {
         membershipStatus: "pending",
       }),
     ).toBe(true);
+  });
+
+  it("is true when the page never saw the request, in a community that approves members (#1207)", () => {
+    const paid = {
+      resourceType: "community" as const,
+      checkoutStatus: "paid",
+      amountMinor: 1000,
+      membershipStatus: null,
+    };
+    expect(checkoutAwaitsApproval({ ...paid, autoAcceptMembers: false })).toBe(true);
+    expect(checkoutAwaitsApproval({ ...paid, autoAcceptMembers: true })).toBe(false);
+    expect(checkoutAwaitsApproval(paid)).toBe(false);
+    expect(
+      checkoutAwaitsApproval({
+        ...paid,
+        membershipStatus: "active",
+        autoAcceptMembers: false,
+      }),
+    ).toBe(false);
   });
 
   it("is false once approved, before payment, for free requests, or for products", () => {

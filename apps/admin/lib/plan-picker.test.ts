@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import {
   afterBrandStep,
+  catalogTrialDays,
+  checkoutConfirmation,
   isHostedDeployment,
   planPickerCopy,
   planPricesAvailable,
@@ -269,7 +271,42 @@ describe("planPricesAvailable", () => {
   });
 });
 
+describe("catalogTrialDays", () => {
+  it("is the longest offer trial, or 0 without a catalog", () => {
+    expect(catalogTrialDays({ offers: [{ trialDays: 14 }, { trialDays: 14 }] })).toBe(
+      14,
+    );
+    expect(catalogTrialDays({ offers: [{ trialDays: 0 }] })).toBe(0);
+    expect(catalogTrialDays({ offers: [] })).toBe(0);
+    expect(catalogTrialDays(null)).toBe(0);
+  });
+});
+
 describe("planPickerCopy", () => {
+  it("offers the free trial during onboarding when the checkout includes one", () => {
+    const copy = planPickerCopy({
+      mode: "onboarding",
+      schoolName: "M4",
+      trialDays: 14,
+    });
+    expect(copy.title).toBe("Start your 14-day free trial");
+    expect(copy.hint).toContain(
+      "Your first payment is taken when the 14-day trial ends",
+    );
+    expect(copy.checkoutSub).toContain(
+      "Nothing is charged until your 14-day trial ends",
+    );
+    expect(copy.badge).toEqual({ tone: "wait", label: "Not live yet" });
+  });
+
+  it("mentions the trial on the manage picker too", () => {
+    const copy = planPickerCopy({ mode: "manage", schoolName: "M4", trialDays: 14 });
+    expect(copy.hint).toContain("14-day free trial");
+    expect(planPickerCopy({ mode: "manage", schoolName: "M4" }).hint).not.toContain(
+      "trial",
+    );
+  });
+
   it("keeps the go-live wording and setup rows during onboarding", () => {
     const copy = planPickerCopy({ mode: "onboarding", schoolName: "M4" });
     expect(copy.title).toBe("Pick a plan to go live");
@@ -409,5 +446,24 @@ describe("afterBrandStep", () => {
     ).toEqual({
       kind: "plan",
     });
+  });
+});
+
+describe("checkoutConfirmation", () => {
+  it("says a checkout trial charged nothing yet, and when it will", () => {
+    const note = checkoutConfirmation({
+      planSummary: "Pro plan, billed monthly",
+      schoolName: "M4",
+      trialEndsAt: "2026-12-28T15:30:00.000Z",
+    });
+    expect(note.title).toBe("Free trial started.");
+    expect(note.text).toStartWith("Pro plan, billed monthly for M4. Your first payment is on ");
+    expect(note.text).toContain("2026");
+  });
+
+  it("confirms the payment of a checkout without a trial", () => {
+    expect(
+      checkoutConfirmation({ planSummary: "Pro plan, billed monthly", schoolName: "M4", trialEndsAt: null }),
+    ).toEqual({ title: "Payment confirmed.", text: "Pro plan, billed monthly for M4." });
   });
 });

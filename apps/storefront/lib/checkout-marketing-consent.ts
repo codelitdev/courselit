@@ -1,5 +1,5 @@
 /**
- * The "email me about other courses" box at checkout and on the free enroll
+ * The "email me about other products" box at checkout and on the free enroll
  * button. It starts ticked and the learner can untick it (the existing-customer
  * basis for marketing email). The API subscribes the learner only when it is
  * still ticked, and keeps the label they saw in their consent history.
