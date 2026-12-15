@@ -83,6 +83,7 @@ In the email service, give the organization a default email provider and turn on
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `RATE_LIMIT_PER_MINUTE` | `1200` per address in production, 10,000 otherwise | Requests per client address per minute. See [Rate limits and retries](/docs/developers/rate-limits-and-retries). |
+| `SIGNUP_BLOCK_DISPOSABLE` | `true` | Refuse new admin accounts on disposable (temporary) email domains. Set to `false` to allow them. Existing accounts and learners are not affected. |
 | `LOG_LEVEL` | `info` | Log verbosity |
 | `POSTHOG_API_KEY`, `POSTHOG_HOST` | unset; host `https://us.i.posthog.com` | Send product analytics (sign-up, school setup, billing and learner milestones, grouped by school), error reports and logs to PostHog |
 | `OTLP_LOGS_ENDPOINT`, `OTLP_LOGS_AUTHORIZATION` | PostHog's logs endpoint when `POSTHOG_API_KEY` is set | Send logs to another OpenTelemetry endpoint instead |

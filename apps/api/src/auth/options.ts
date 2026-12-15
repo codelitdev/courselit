@@ -6,6 +6,7 @@ import {
   sessionCookieName,
 } from "@codelitdev/oauth-server-kit/better-auth";
 import { cimd } from "@better-auth/cimd";
+import { createAuthMiddleware } from "better-auth/api";
 import { captcha, emailOTP } from "better-auth/plugins";
 import { jwt } from "better-auth/plugins/jwt";
 import { oauthProvider } from "@better-auth/oauth-provider";
@@ -17,6 +18,7 @@ import { fetchClientMetadataResource } from "./cimd-fetch.js";
 import { CLIENT_IP_HEADER } from "./api-key-throttle.js";
 import { isShadowUser } from "../shadow-users.js";
 import { ProductEvent, signUpMethod, trackProductEvent } from "../product-events.js";
+import { assertStaffSignUpAllowed, STAFF_SIGN_UP_ENDPOINTS } from "../signup-guard.js";
 
 export const AUTH_COOKIE_PREFIX = "courselit";
 
@@ -147,6 +149,10 @@ export function buildBetterAuthOptions(input: {
       // directly, never through better-auth.
       user: {
         create: {
+          // Also covers Google sign-ups, which skip the email-code endpoints.
+          before: async (user: { email: string }) => {
+            assertStaffSignUpAllowed(user.email);
+          },
           after: async (user: { id: string }, context?: { path?: string } | null) => {
             trackProductEvent({
               event: ProductEvent.SIGNED_UP,
@@ -168,6 +174,25 @@ export function buildBetterAuthOptions(input: {
     },
     verification: {
       modelName: "verification",
+    },
+    hooks: {
+      // Refuse a new account on a disposable domain before its sign-in code
+      // is even sent. Existing staff on such a domain can still sign in.
+      before: createAuthMiddleware(async (context) => {
+        if (!(STAFF_SIGN_UP_ENDPOINTS as readonly string[]).includes(context.path)) {
+          return;
+        }
+        const email = (context.body as { email?: unknown } | undefined)?.email;
+        if (typeof email !== "string") return;
+        try {
+          assertStaffSignUpAllowed(email);
+        } catch (error) {
+          const existing = await context.context.internalAdapter.findUserByEmail(
+            email.trim().toLowerCase(),
+          );
+          if (!existing) throw error;
+        }
+      }),
     },
     rateLimit: {
       window: 60,

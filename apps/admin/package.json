@@ -10,8 +10,8 @@
     "start": "next start"
   },
   "dependencies": {
-    "@codelitdev/design-system": "0.18.0",
-    "@codelitdev/observability": "0.18.0",
+    "@codelitdev/design-system": "0.20.0",
+    "@codelitdev/observability": "0.20.0",
     "@courselit/api-contract": "workspace:*",
     "@courselit/components-library": "workspace:*",
     "@courselit/learner-i18n": "workspace:*",

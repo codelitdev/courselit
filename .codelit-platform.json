@@ -4,10 +4,10 @@
     "name": "courselit",
     "slug": "courselit"
   },
-  "cliVersion": "0.11.0",
+  "cliVersion": "0.20.0",
   "capabilities": ["auth", "mcp", "observability", "billing"],
   "managedFiles": {
-    ".github/workflows/platform-conformance.yml": "b7c9e20a0b409aafd0eb61cf097d08d005a107215caa4051d72eb560b2e6e0ca"
+    ".github/workflows/platform-conformance.yml": "3e45c0214d4ceb8a7c0540574bb700d0f6bc07a528f5afc4a3ab8e32107a5836"
   },
   "productOwnedGlobs": ["apps/**", "packages/api-contract/**"]
 }
