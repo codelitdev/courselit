@@ -306,7 +306,10 @@ export async function queueLearnerNotificationEmails(
         link: { label: step.link.label, url: absoluteUrl(origin, step.link.href) },
       })),
       button: item.href
-        ? { label: t("emails.notification.button"), url: absoluteUrl(origin, item.href) }
+        ? {
+            label: item.email?.buttonLabel ?? t("emails.notification.button"),
+            url: absoluteUrl(origin, item.href),
+          }
         : undefined,
       footer: {
         text: t("emails.notification.footer"),

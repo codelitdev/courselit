@@ -373,9 +373,10 @@ CourseLit must support:
 - lesson `downloadable` as a Boolean defaulting to `false`, preserved on lesson
   create, update, and learner-facing reads;
 - relative and fixed-date drip rules;
-- drip-release email notification configuration follows the `main` behavior and is
-  ported with the SendLit delivery integration; until Milestone 7, authoring must
-  expose the scheduling behavior without persisting a partial email configuration;
+- a per-section switch that notifies learners when a dripped section unlocks:
+  an in-app notification and CourseLit's fixed, translated email
+  (`course_section_unlocked`). `main`'s school-written drip email is not ported;
+  imported sections with one turn the switch on;
 - downloadable products and lesson assets;
 - course certificates;
 - course-level discussions;

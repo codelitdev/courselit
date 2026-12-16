@@ -48649,7 +48649,8 @@
                               "community_direct_message",
                               "community_membership_granted",
                               "community_membership_rejected",
-                              "community_challenge_completed"
+                              "community_challenge_completed",
+                              "course_section_unlocked"
                             ]
                           },
                           "appEnabled": {
@@ -48759,7 +48760,8 @@
                 "community_direct_message",
                 "community_membership_granted",
                 "community_membership_rejected",
-                "community_challenge_completed"
+                "community_challenge_completed",
+                "course_section_unlocked"
               ]
             }
           }
@@ -48808,7 +48810,8 @@
                         "community_direct_message",
                         "community_membership_granted",
                         "community_membership_rejected",
-                        "community_challenge_completed"
+                        "community_challenge_completed",
+                        "course_section_unlocked"
                       ]
                     },
                     "appEnabled": {
@@ -73385,6 +73388,9 @@
                           "dripAt": {
                             "type": "string",
                             "nullable": true
+                          },
+                          "dripEmailEnabled": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -73394,7 +73400,8 @@
                           "dripEnabled",
                           "dripType",
                           "dripDelaySeconds",
-                          "dripAt"
+                          "dripAt",
+                          "dripEmailEnabled"
                         ]
                       }
                     },
@@ -83626,6 +83633,9 @@
                           "dripAt": {
                             "type": "string",
                             "nullable": true
+                          },
+                          "dripEmailEnabled": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -83635,7 +83645,8 @@
                           "dripEnabled",
                           "dripType",
                           "dripDelaySeconds",
-                          "dripAt"
+                          "dripAt",
+                          "dripEmailEnabled"
                         ]
                       }
                     },
@@ -87291,6 +87302,9 @@
                           "dripAt": {
                             "type": "string",
                             "nullable": true
+                          },
+                          "dripEmailEnabled": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -87300,7 +87314,8 @@
                           "dripEnabled",
                           "dripType",
                           "dripDelaySeconds",
-                          "dripAt"
+                          "dripAt",
+                          "dripEmailEnabled"
                         ]
                       }
                     },
@@ -90894,6 +90909,9 @@
                           "dripAt": {
                             "type": "string",
                             "nullable": true
+                          },
+                          "dripEmailEnabled": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -90903,7 +90921,8 @@
                           "dripEnabled",
                           "dripType",
                           "dripDelaySeconds",
-                          "dripAt"
+                          "dripAt",
+                          "dripEmailEnabled"
                         ]
                       }
                     }
@@ -91197,6 +91216,9 @@
                     "type": "string",
                     "format": "date-time",
                     "nullable": true
+                  },
+                  "dripEmailEnabled": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -91242,6 +91264,9 @@
                     "dripAt": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "dripEmailEnabled": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -91251,7 +91276,8 @@
                     "dripEnabled",
                     "dripType",
                     "dripDelaySeconds",
-                    "dripAt"
+                    "dripAt",
+                    "dripEmailEnabled"
                   ]
                 }
               }
@@ -91571,6 +91597,9 @@
                           "dripAt": {
                             "type": "string",
                             "nullable": true
+                          },
+                          "dripEmailEnabled": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -91580,7 +91609,8 @@
                           "dripEnabled",
                           "dripType",
                           "dripDelaySeconds",
-                          "dripAt"
+                          "dripAt",
+                          "dripEmailEnabled"
                         ]
                       }
                     }
@@ -94441,6 +94471,9 @@
                     "type": "string",
                     "format": "date-time",
                     "nullable": true
+                  },
+                  "dripEmailEnabled": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -94483,6 +94516,9 @@
                     "dripAt": {
                       "type": "string",
                       "nullable": true
+                    },
+                    "dripEmailEnabled": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -94492,7 +94528,8 @@
                     "dripEnabled",
                     "dripType",
                     "dripDelaySeconds",
-                    "dripAt"
+                    "dripAt",
+                    "dripEmailEnabled"
                   ]
                 }
               }
@@ -94992,561 +95029,6 @@
           }
         },
         "operationId": "deleteSection",
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "oauth": []
-          }
-        ]
-      }
-    },
-    "/v1/sections/{sectionId}/drip-email": {
-      "get": {
-        "tags": [
-          "Products & Courses"
-        ],
-        "parameters": [
-          {
-            "name": "sectionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "sectionId": {
-                      "type": "string"
-                    },
-                    "enabled": {
-                      "type": "boolean"
-                    },
-                    "subject": {
-                      "type": "string"
-                    },
-                    "content": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "nullable": true
-                      },
-                      "nullable": true
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "nullable": true
-                    }
-                  },
-                  "required": [
-                    "sectionId",
-                    "enabled",
-                    "subject",
-                    "content",
-                    "updatedAt"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "unauthenticated",
-                        "credential_ambiguous",
-                        "tenant_required",
-                        "tenant_forbidden",
-                        "forbidden",
-                        "not_found",
-                        "conflict",
-                        "validation_failed",
-                        "rate_limited",
-                        "internal_error"
-                      ]
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "details": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "oneOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "string",
-                            "format": "null",
-                            "nullable": true
-                          }
-                        ],
-                        "nullable": true
-                      }
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "unauthenticated",
-                        "credential_ambiguous",
-                        "tenant_required",
-                        "tenant_forbidden",
-                        "forbidden",
-                        "not_found",
-                        "conflict",
-                        "validation_failed",
-                        "rate_limited",
-                        "internal_error"
-                      ]
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "details": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "oneOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "string",
-                            "format": "null",
-                            "nullable": true
-                          }
-                        ],
-                        "nullable": true
-                      }
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "unauthenticated",
-                        "credential_ambiguous",
-                        "tenant_required",
-                        "tenant_forbidden",
-                        "forbidden",
-                        "not_found",
-                        "conflict",
-                        "validation_failed",
-                        "rate_limited",
-                        "internal_error"
-                      ]
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "details": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "oneOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "string",
-                            "format": "null",
-                            "nullable": true
-                          }
-                        ],
-                        "nullable": true
-                      }
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "operationId": "getSectionDripEmail",
-        "security": [
-          {
-            "apiKey": []
-          },
-          {
-            "oauth": []
-          }
-        ]
-      },
-      "put": {
-        "tags": [
-          "Products & Courses"
-        ],
-        "parameters": [
-          {
-            "name": "sectionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "description": "Body",
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "enabled": {
-                    "type": "boolean"
-                  },
-                  "subject": {
-                    "type": "string",
-                    "maxLength": 250
-                  },
-                  "content": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "nullable": true
-                    },
-                    "nullable": true
-                  },
-                  "html": {
-                    "type": "string",
-                    "maxLength": 1000000,
-                    "nullable": true
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "sectionId": {
-                      "type": "string"
-                    },
-                    "enabled": {
-                      "type": "boolean"
-                    },
-                    "subject": {
-                      "type": "string"
-                    },
-                    "content": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "nullable": true
-                      },
-                      "nullable": true
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "nullable": true
-                    }
-                  },
-                  "required": [
-                    "sectionId",
-                    "enabled",
-                    "subject",
-                    "content",
-                    "updatedAt"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "unauthenticated",
-                        "credential_ambiguous",
-                        "tenant_required",
-                        "tenant_forbidden",
-                        "forbidden",
-                        "not_found",
-                        "conflict",
-                        "validation_failed",
-                        "rate_limited",
-                        "internal_error"
-                      ]
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "details": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "oneOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "string",
-                            "format": "null",
-                            "nullable": true
-                          }
-                        ],
-                        "nullable": true
-                      }
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "401",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "unauthenticated",
-                        "credential_ambiguous",
-                        "tenant_required",
-                        "tenant_forbidden",
-                        "forbidden",
-                        "not_found",
-                        "conflict",
-                        "validation_failed",
-                        "rate_limited",
-                        "internal_error"
-                      ]
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "details": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "oneOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "string",
-                            "format": "null",
-                            "nullable": true
-                          }
-                        ],
-                        "nullable": true
-                      }
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "unauthenticated",
-                        "credential_ambiguous",
-                        "tenant_required",
-                        "tenant_forbidden",
-                        "forbidden",
-                        "not_found",
-                        "conflict",
-                        "validation_failed",
-                        "rate_limited",
-                        "internal_error"
-                      ]
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "details": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "oneOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "string",
-                            "format": "null",
-                            "nullable": true
-                          }
-                        ],
-                        "nullable": true
-                      }
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "string",
-                      "enum": [
-                        "unauthenticated",
-                        "credential_ambiguous",
-                        "tenant_required",
-                        "tenant_forbidden",
-                        "forbidden",
-                        "not_found",
-                        "conflict",
-                        "validation_failed",
-                        "rate_limited",
-                        "internal_error"
-                      ]
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "details": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "oneOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "string",
-                            "format": "null",
-                            "nullable": true
-                          }
-                        ],
-                        "nullable": true
-                      }
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "operationId": "updateSectionDripEmail",
         "security": [
           {
             "apiKey": []
@@ -133726,7 +133208,8 @@
                               "community_direct_message",
                               "community_membership_granted",
                               "community_membership_rejected",
-                              "community_challenge_completed"
+                              "community_challenge_completed",
+                              "course_section_unlocked"
                             ]
                           },
                           "appEnabled": {
@@ -133928,7 +133411,8 @@
                         "community_direct_message",
                         "community_membership_granted",
                         "community_membership_rejected",
-                        "community_challenge_completed"
+                        "community_challenge_completed",
+                        "course_section_unlocked"
                       ]
                     },
                     "appEnabled": {

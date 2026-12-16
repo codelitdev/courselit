@@ -79,16 +79,6 @@ export async function syncMarketingQuota(
     { monthlyLimit: quota },
     { config },
   );
-  // The quota may have gone up (an upgrade), so drip can try again now.
-  await deps.db
-    .update(schema.schoolIntegrations)
-    .set({ marketingPausedUntil: null })
-    .where(
-      and(
-        eq(schema.schoolIntegrations.schoolId, schoolId),
-        eq(schema.schoolIntegrations.provider, "sendlit"),
-      ),
-    );
   return "updated";
 }
 

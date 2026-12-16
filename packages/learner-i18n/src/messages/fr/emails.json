@@ -130,7 +130,11 @@
     "directMessageBody": "{name} vous a envoyé un message.",
     "directMessageBodyNoName": "Quelqu’un vous a envoyé un message.",
     "challengeCompletedTitle": "Défi relevé",
-    "challengeCompletedBody": "Vous avez relevé le défi « {challenge} ». Bravo !"
+    "challengeCompletedBody": "Vous avez relevé le défi « {challenge} ». Bravo !",
+    "sectionUnlockedTitle": "Nouvelle section débloquée",
+    "sectionUnlockedBody": "« {section} » est maintenant disponible dans {product}.",
+    "sectionUnlockedSubject": "Une nouvelle section de {product} est disponible",
+    "sectionUnlockedButton": "Continuer à apprendre"
   },
   "eventReminder": {
     "subject": "Rappel : {event}",

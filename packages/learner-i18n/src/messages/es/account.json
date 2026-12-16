@@ -100,7 +100,8 @@
       "communityDirectMessage": "Mensajes directos",
       "communityMembershipGranted": "Acceso a la comunidad concedido",
       "communityMembershipRejected": "Solicitud de acceso a la comunidad rechazada",
-      "communityChallengeCompleted": "Reto completado"
+      "communityChallengeCompleted": "Reto completado",
+      "courseSectionUnlocked": "Sección del curso desbloqueada"
     }
   },
   "purchases": {

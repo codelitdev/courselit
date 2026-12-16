@@ -100,7 +100,8 @@
       "communityDirectMessage": "Messages privés",
       "communityMembershipGranted": "Accès à la communauté accordé",
       "communityMembershipRejected": "Demande d’adhésion à la communauté refusée",
-      "communityChallengeCompleted": "Défi relevé"
+      "communityChallengeCompleted": "Défi relevé",
+      "courseSectionUnlocked": "Section de cours débloquée"
     }
   },
   "purchases": {

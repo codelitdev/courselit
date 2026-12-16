@@ -86,11 +86,6 @@ export const schoolIntegrations = pgTable(
       withTimezone: true,
     }),
     lastError: text("last_error"),
-    /**
-     * Marketing sends (drip) wait until this time after SendLit refused one for
-     * quota; set from SendLit's `retryAfter`. Only used on the `sendlit` row.
-     */
-    marketingPausedUntil: timestamp("marketing_paused_until", { withTimezone: true }),
     /** The SendLit signup form newsletter signups go through when double
      * opt-in is on. Only used on the `sendlit` row. */
     newsletterFormId: text("newsletter_form_id"),

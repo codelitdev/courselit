@@ -156,7 +156,6 @@ import {
   updateSchoolWebsitePageBodySchema,
   updateSchoolWebsiteThemeBodySchema,
   updateSectionBodySchema,
-  updateSectionDripEmailBodySchema,
   updateSpaceBodySchema,
   updateStorefrontPlanBodySchema,
   setPlanOrderBumpBodySchema,
@@ -362,7 +361,6 @@ import {
   updateWebsitePage,
   updateWebsiteTheme,
 } from "./website.js";
-import { getSectionDripEmail, updateSectionDripEmail } from "./drip-emails.js";
 import { processNextIntegrationJob } from "./integration-provisioning.js";
 import {
   acceptInvitation,
@@ -6477,34 +6475,6 @@ export async function dispatch(
         ? { status: 200, body: { items: result.value } }
         : errorResponse(result.error);
     }
-    const sectionDripEmailMatch = /^\/v1\/sections\/([^/]+)\/drip-email$/.exec(path);
-    if (sectionDripEmailMatch && request.method === "GET") {
-      const result = await getSectionDripEmail(
-        deps.db,
-        context,
-        decodeURIComponent(sectionDripEmailMatch[1]!),
-      );
-      return result.ok
-        ? { status: 200, body: result.value }
-        : errorResponse(result.error);
-    }
-    if (sectionDripEmailMatch && request.method === "PUT") {
-      const parsed = updateSectionDripEmailBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success) {
-        return errorResponse(createPlatformError("validation_failed"));
-      }
-      const result = await updateSectionDripEmail(
-        deps.db,
-        context,
-        decodeURIComponent(sectionDripEmailMatch[1]!),
-        parsed.data,
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 200, body: result.value }
-        : errorResponse(result.error);
-    }
-
     const sectionMatch = /^\/v1\/sections\/([^/]+)$/.exec(path);
     if (request.method === "DELETE" && sectionMatch) {
       const result = await deleteSection(

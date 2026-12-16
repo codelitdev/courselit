@@ -2271,6 +2271,8 @@ export const sectionSchema = z.object({
   dripType: z.enum(["relative-date", "exact-date"]).nullable(),
   dripDelaySeconds: z.number().int().nonnegative().nullable(),
   dripAt: z.string().nullable(),
+  /** Learners get a notification and email when the section unlocks for them. */
+  dripEmailEnabled: z.boolean(),
 });
 
 export const productDetailSchema = productSchema.extend({
@@ -3325,6 +3327,7 @@ export const notificationPreferenceTypeSchema = z.enum([
   "community_membership_granted",
   "community_membership_rejected",
   "community_challenge_completed",
+  "course_section_unlocked",
 ]);
 export const notificationPreferenceSchema = z.object({
   type: notificationPreferenceTypeSchema,
@@ -4087,6 +4090,9 @@ export const createSectionBodySchema = z.object({
   dripType: z.enum(["relative-date", "exact-date"]).nullable().optional(),
   dripDelaySeconds: z.number().int().min(0).max(315_360_000).nullable().optional(),
   dripAt: z.string().datetime().nullable().optional(),
+  /** Notify and email learners when the section unlocks. On by default
+   * when the section starts dripping. */
+  dripEmailEnabled: z.boolean().optional(),
 });
 
 export const updateSectionBodySchema = z.object({
@@ -4095,29 +4101,10 @@ export const updateSectionBodySchema = z.object({
   dripType: z.enum(["relative-date", "exact-date"]).nullable().optional(),
   dripDelaySeconds: z.number().int().min(0).max(315_360_000).nullable().optional(),
   dripAt: z.string().datetime().nullable().optional(),
+  /** Notify and email learners when the section unlocks. On by default
+   * when the section starts dripping. */
+  dripEmailEnabled: z.boolean().optional(),
 });
-
-export const sectionDripEmailSchema = z.object({
-  sectionId: z.string(),
-  enabled: z.boolean(),
-  subject: z.string(),
-  /** The editable email document; `null` until the creator writes one. */
-  content: z.record(z.unknown()).nullable(),
-  updatedAt: z.string().nullable(),
-});
-export type SectionDripEmail = z.infer<typeof sectionDripEmailSchema>;
-
-export const updateSectionDripEmailBodySchema = z
-  .object({
-    enabled: z.boolean().optional(),
-    subject: z.string().max(250).optional(),
-    content: z.record(z.unknown()).nullable().optional(),
-    /** HTML rendered from `content`, sent to learners as is. */
-    html: z.string().max(1_000_000).nullable().optional(),
-  })
-  .refine((body) => (body.content === undefined) === (body.html === undefined), {
-    message: "content and html must be sent together",
-  });
 
 export const reorderSectionsBodySchema = z.object({
   sectionIds: z.array(z.string().min(1)),
@@ -8139,30 +8126,6 @@ export const contract = c.router({
     body: updateSectionBodySchema,
     responses: {
       200: sectionSchema,
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-    },
-  },
-  getSectionDripEmail: {
-    method: "GET",
-    path: "/v1/sections/:sectionId/drip-email",
-    pathParams: z.object({ sectionId: z.string() }),
-    responses: {
-      200: sectionDripEmailSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-    },
-  },
-  updateSectionDripEmail: {
-    method: "PUT",
-    path: "/v1/sections/:sectionId/drip-email",
-    pathParams: z.object({ sectionId: z.string() }),
-    body: updateSectionDripEmailBodySchema,
-    responses: {
-      200: sectionDripEmailSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,

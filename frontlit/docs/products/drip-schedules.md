@@ -56,15 +56,16 @@ A date-based section opens on its date for every learner, whenever they joined.
 
 Until a section unlocks, its lessons show as locked in the course viewer. If a learner opens a locked lesson, they see "Content Locked" and the date it unlocks. The lock applies to every lesson in the section, including [free preview](/docs/products/free-preview-lessons) lessons.
 
-## Email learners when a section unlocks
+## Notify learners when a section unlocks
 
-Under a scheduled section's drip settings, select **Edit unlock email** to write an email that goes out when the section unlocks. The editor opens full-screen.
+Under a scheduled section's drip settings, **Notify learners when it unlocks** is on by default. When the section unlocks for a learner, they get a notification in their dashboard and an email.
 
-- Write a **subject** and the email's content. A new email starts with the subject "A new section is open" and a short message saying the next part is available, which you can change.
-- Turn on **Send when the section unlocks** to send it. The email is off until you turn it on, and you need a subject and content before you can turn it on.
-- Use **Save** to save. The editor shows **Saving…** and **Saved**.
+- The email is a standard one written by CourseLit, in your school's learner language. It names the section and the course and links to the course. You can't change its wording.
+- It comes from your school's name, and it doesn't count toward your email marketing limit.
+- Learners whose section unlocked before you turned it on aren't notified.
+- Learners can turn these notifications off, in the app or by email, under **Course section unlocked** in their notification settings.
 
-The email goes to each active learner when the section unlocks for them. Learners whose section unlocked before you turned the email on do not receive it. Unlock emails go out as written, with no marketing footer or merge tags.
+Turn the switch off and select **Done** to stop notifying learners about that section.
 
 ## Tips
 

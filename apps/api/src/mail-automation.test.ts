@@ -3,8 +3,7 @@ import { uuidv7 } from "@codelitdev/platform";
 import { and, eq, inArray } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
-import { DRIP_QUOTA_PAUSE_MS, processDripEmails } from "./drip-emails.js";
-import { SendLitApiError } from "./sendlit-client.js";
+import { processDripEmails } from "./drip-emails.js";
 import {
   processNextIntegrationJob,
   type SendLitOperations,
@@ -288,180 +287,188 @@ describe("membership events", () => {
   });
 });
 
-describe("section drip emails", () => {
-  it("emails each learner once when their dripped section unlocks", async () => {
-    const { runtime, adminHeaders, productId } = await setUp();
-    const createdSection = await dispatch(runtime, {
-      method: "POST",
-      path: `/v1/products/${productId}/sections`,
-      headers: adminHeaders,
-      body: { title: "First section" },
-    });
-    const sectionId = (createdSection.body as { id: string }).id;
-    await dispatch(runtime, {
-      method: "PATCH",
-      path: `/v1/sections/${sectionId}`,
-      headers: adminHeaders,
-      body: { dripEnabled: true, dripType: "relative-date", dripDelaySeconds: 86_400 },
-    });
+async function dripSection(
+  runtime: Awaited<ReturnType<typeof setUp>>["runtime"],
+  adminHeaders: Record<string, string>,
+  productId: string,
+  extra: Record<string, unknown> = {},
+) {
+  const createdSection = await dispatch(runtime, {
+    method: "POST",
+    path: `/v1/products/${productId}/sections`,
+    headers: adminHeaders,
+    body: { title: "Week 2" },
+  });
+  const sectionId = (createdSection.body as { id: string }).id;
+  const updated = await dispatch(runtime, {
+    method: "PATCH",
+    path: `/v1/sections/${sectionId}`,
+    headers: adminHeaders,
+    body: {
+      dripEnabled: true,
+      dripType: "relative-date",
+      dripDelaySeconds: 86_400,
+      ...extra,
+    },
+  });
+  expect(updated.status).toBe(200);
+  return { sectionId, section: updated.body as { dripEmailEnabled: boolean } };
+}
 
-    const incomplete = await dispatch(runtime, {
-      method: "PUT",
-      path: `/v1/sections/${sectionId}/drip-email`,
-      headers: adminHeaders,
-      body: { enabled: true, subject: "Week 2 is open" },
-    });
-    expect(incomplete.status).toBe(400);
-
-    const saved = await dispatch(runtime, {
-      method: "PUT",
-      path: `/v1/sections/${sectionId}/drip-email`,
-      headers: adminHeaders,
-      body: {
-        enabled: true,
-        subject: "Week 2 is open",
-        content: { content: [] },
-        html: "<p>Week 2 is open</p>",
+async function queuedEmails(runtime: Awaited<ReturnType<typeof setUp>>["runtime"]) {
+  const jobs = await runtime.db
+    .select({ payload: schema.integrationOutboxJobs.payload })
+    .from(schema.integrationOutboxJobs)
+    .where(eq(schema.integrationOutboxJobs.type, "send_system_email"));
+  return jobs.map(
+    (job) =>
+      job.payload as {
+        to: string;
+        subject: string;
+        html: string;
+        stream: string;
+        fromName?: string;
+        headers?: Record<string, string>;
       },
-    });
-    expect(saved.status).toBe(200);
-    expect(saved.body).toMatchObject({
-      sectionId,
-      enabled: true,
-      subject: "Week 2 is open",
-    });
+  );
+}
 
-    const fetched = await dispatch(runtime, {
-      method: "GET",
-      path: `/v1/sections/${sectionId}/drip-email`,
-      headers: adminHeaders,
-    });
-    expect(fetched.body).toMatchObject({ enabled: true, content: { content: [] } });
+async function unlockNotifications(
+  runtime: Awaited<ReturnType<typeof setUp>>["runtime"],
+) {
+  return runtime.db
+    .select()
+    .from(schema.notifications)
+    .where(eq(schema.notifications.type, "course_section_unlocked"));
+}
 
+const beforeUnlock = () => freezeRuntimeClock(new Date("2026-03-01T12:00:00.000Z"));
+const afterUnlock = () => freezeRuntimeClock(new Date("2026-03-02T01:00:00.000Z"));
+
+describe("section unlock notifications", () => {
+  it("turns on when a section starts dripping and tells each learner once", async () => {
+    const { runtime, world, adminHeaders, productId } = await setUp();
+    const { section } = await dripSection(runtime, adminHeaders, productId);
+    expect(section.dripEmailEnabled).toBe(true);
     await grantMembership(runtime, adminHeaders, productId);
+    // It goes out as platform mail: the school's mailing team isn't needed.
+    await runtime.db
+      .delete(schema.schoolIntegrations)
+      .where(eq(schema.schoolIntegrations.schoolId, world.schoolA.id));
+    const before = (await queuedEmails(runtime)).length;
 
-    const sent: Array<{ to: string; subject?: string; html?: string }> = [];
-    const sendEmail = async (
-      _key: string,
-      input: { to: string; subject: string; html?: string },
-    ) => {
-      sent.push(input);
-      return { txeId: `txe_${sent.length}`, status: "queued" as const };
-    };
+    expect(await processDripEmails(runtime.db, beforeUnlock())).toBe(0);
+    expect(await processDripEmails(runtime.db, afterUnlock())).toBe(1);
 
-    const beforeUnlock = freezeRuntimeClock(new Date("2026-03-01T12:00:00.000Z"));
-    expect(
-      await processDripEmails(runtime.db, beforeUnlock, {
-        config: sendLitConfig,
-        sendEmail,
-      }),
-    ).toBe(0);
+    const [notification] = await unlockNotifications(runtime);
+    expect(notification).toMatchObject({
+      title: "New section unlocked",
+      body: "“Week 2” is now open in Automation course.",
+      href: `/dashboard/courses/${productId}`,
+    });
+    const emails = (await queuedEmails(runtime)).slice(before);
+    expect(emails).toHaveLength(1);
+    expect(emails[0]).toMatchObject({
+      to: "buyer@example.com",
+      stream: "notifications",
+      fromName: "School A",
+    });
+    expect(emails[0]!.subject).toStartWith("A new section of Automation course is open");
+    expect(emails[0]!.html).toContain("Continue learning");
+    expect(emails[0]!.html).toContain("“Week 2” is now open in Automation course.");
+    expect(emails[0]!.headers?.["List-Unsubscribe"]).toContain("course_section_unlocked");
+    // Learner mail carries the CourseLit badge unless the plan removes it.
+    expect(emails[0]!.html).toContain("CourseLit");
 
-    const afterUnlock = freezeRuntimeClock(new Date("2026-03-02T01:00:00.000Z"));
-    expect(
-      await processDripEmails(runtime.db, afterUnlock, {
-        config: sendLitConfig,
-        sendEmail,
-      }),
-    ).toBe(1);
-    expect(sent).toEqual([
-      expect.objectContaining({
-        to: "buyer@example.com",
-        subject: "Week 2 is open",
-        html: "<p>Week 2 is open</p>",
-      }),
-    ]);
-
-    expect(
-      await processDripEmails(runtime.db, afterUnlock, {
-        config: sendLitConfig,
-        sendEmail,
-      }),
-    ).toBe(0);
+    expect(await processDripEmails(runtime.db, afterUnlock())).toBe(0);
+    expect(await unlockNotifications(runtime)).toHaveLength(1);
     await runtime.close();
   });
 
-  it("pauses a school out of marketing quota instead of failing every learner", async () => {
+  it("is written in the school's learner language", async () => {
+    const { runtime, world, adminHeaders, productId } = await setUp();
+    await runtime.db
+      .update(schema.schools)
+      .set({ locale: "de" })
+      .where(eq(schema.schools.id, world.schoolA.id));
+    await dripSection(runtime, adminHeaders, productId);
+    await grantMembership(runtime, adminHeaders, productId);
+    const before = (await queuedEmails(runtime)).length;
+
+    expect(await processDripEmails(runtime.db, afterUnlock())).toBe(1);
+    const [notification] = await unlockNotifications(runtime);
+    expect(notification).toMatchObject({
+      title: "Neuer Abschnitt freigeschaltet",
+      body: "„Week 2“ ist jetzt in Automation course verfügbar.",
+    });
+    const [email] = (await queuedEmails(runtime)).slice(before);
+    expect(email!.subject).toStartWith("Ein neuer Abschnitt von Automation course ist verfügbar");
+    expect(email!.html).toContain("Weiterlernen");
+    await runtime.close();
+  });
+
+  it("sends nothing while off, and only for unlocks after it is turned on", async () => {
     const { runtime, adminHeaders, productId } = await setUp();
-    const createdSection = await dispatch(runtime, {
-      method: "POST",
-      path: `/v1/products/${productId}/sections`,
-      headers: adminHeaders,
-      body: { title: "First section" },
+    const { sectionId, section } = await dripSection(runtime, adminHeaders, productId, {
+      dripEmailEnabled: false,
     });
-    const sectionId = (createdSection.body as { id: string }).id;
-    await dispatch(runtime, {
-      method: "PATCH",
-      path: `/v1/sections/${sectionId}`,
-      headers: adminHeaders,
-      body: { dripEnabled: true, dripType: "relative-date", dripDelaySeconds: 86_400 },
-    });
-    await dispatch(runtime, {
-      method: "PUT",
-      path: `/v1/sections/${sectionId}/drip-email`,
-      headers: adminHeaders,
-      body: {
-        enabled: true,
-        subject: "Week 2 is open",
-        content: { content: [] },
-        html: "<p>Week 2 is open</p>",
-      },
-    });
+    expect(section.dripEmailEnabled).toBe(false);
     await grantMembership(runtime, adminHeaders, productId);
 
-    let attempts = 0;
-    let quotaLeft = false;
-    const sent: string[] = [];
-    const sendEmail = async (
-      _key: string,
-      input: { to: string; subject: string },
-    ) => {
-      attempts += 1;
-      if (!quotaLeft) {
-        throw new SendLitApiError(
-          "SendLit API error 429: Team quota exhausted",
-          429,
-          true,
-          "organization_team_quota_exhausted",
-          "organization_team_quota_exhausted",
-        );
-      }
-      sent.push(input.to);
-      return { txeId: "txe_1", status: "queued" as const };
-    };
-    const warnings: unknown[] = [];
-    const logger = { warn: (...args: unknown[]) => warnings.push(args), info: () => {} };
+    expect(await processDripEmails(runtime.db, afterUnlock())).toBe(0);
 
-    const unlocked = freezeRuntimeClock(new Date("2026-03-02T01:00:00.000Z"));
-    expect(
-      await processDripEmails(runtime.db, unlocked, { config: sendLitConfig, sendEmail, logger }),
-    ).toBe(0);
-    expect(attempts).toBe(1);
-    expect(warnings).toEqual([]);
-    const [integration] = await runtime.db
-      .select({ until: schema.schoolIntegrations.marketingPausedUntil })
-      .from(schema.schoolIntegrations)
-      .where(eq(schema.schoolIntegrations.provider, "sendlit"));
-    expect(integration!.until).toEqual(
-      new Date(unlocked.now().getTime() + DRIP_QUOTA_PAUSE_MS),
+    // Turned on after the learner's section opened: they aren't told late.
+    const later = freezeRuntimeClock(new Date("2026-03-03T00:00:00.000Z"));
+    const turnedOn = await dispatch(
+      { ...runtime, clock: later },
+      {
+        method: "PATCH",
+        path: `/v1/sections/${sectionId}`,
+        headers: adminHeaders,
+        body: { dripEmailEnabled: true },
+      },
     );
+    expect(turnedOn.body).toMatchObject({ dripEmailEnabled: true });
+    expect(await processDripEmails(runtime.db, later)).toBe(0);
+    expect(await unlockNotifications(runtime)).toHaveLength(0);
+    await runtime.close();
+  });
 
-    // Inside the pause, SendLit isn't asked again.
-    const later = freezeRuntimeClock(new Date("2026-03-02T01:30:00.000Z"));
-    await processDripEmails(runtime.db, later, { config: sendLitConfig, sendEmail, logger });
-    expect(attempts).toBe(1);
+  it("doesn't tell a learner about a section that was open when they joined", async () => {
+    const { runtime, adminHeaders, productId } = await setUp();
+    await dripSection(runtime, adminHeaders, productId, {
+      dripType: "exact-date",
+      dripDelaySeconds: null,
+      dripAt: "2026-03-01T06:00:00.000Z",
+    });
+    const joinedLater = freezeRuntimeClock(new Date("2026-03-02T00:00:00.000Z"));
+    await grantMembership({ ...runtime, clock: joinedLater }, adminHeaders, productId);
 
-    // The quota sync clears the pause when it raises the quota; the learner
-    // whose claim was released gets the email.
-    quotaLeft = true;
-    await runtime.db
-      .update(schema.schoolIntegrations)
-      .set({ marketingPausedUntil: null })
-      .where(eq(schema.schoolIntegrations.provider, "sendlit"));
-    expect(
-      await processDripEmails(runtime.db, later, { config: sendLitConfig, sendEmail, logger }),
-    ).toBe(1);
-    expect(sent).toEqual(["buyer@example.com"]);
+    expect(await processDripEmails(runtime.db, afterUnlock())).toBe(0);
+    expect(await unlockNotifications(runtime)).toHaveLength(0);
+    await runtime.close();
+  });
+
+  it("follows the learner's notification settings", async () => {
+    const { runtime, world, adminHeaders, productId } = await setUp();
+    await dripSection(runtime, adminHeaders, productId);
+    const account = await grantMembership(runtime, adminHeaders, productId);
+    const now = new Date();
+    await runtime.db.insert(schema.learnerNotificationPreferences).values({
+      id: uuidv7(),
+      schoolId: world.schoolA.id,
+      schoolAccountId: account.id,
+      type: "course_section_unlocked",
+      appEnabled: true,
+      emailEnabled: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const before = (await queuedEmails(runtime)).length;
+
+    expect(await processDripEmails(runtime.db, afterUnlock())).toBe(1);
+    expect(await unlockNotifications(runtime)).toHaveLength(1);
+    expect((await queuedEmails(runtime)).slice(before)).toHaveLength(0);
     await runtime.close();
   });
 });

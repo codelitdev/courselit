@@ -54,6 +54,8 @@ export type Section = {
   dripType: "relative-date" | "exact-date" | null;
   dripDelaySeconds: number | null;
   dripAt: string | null;
+  /** Learners are notified and emailed when the section unlocks. */
+  dripEmailEnabled: boolean;
 };
 
 export type Lesson = {

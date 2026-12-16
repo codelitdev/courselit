@@ -130,7 +130,11 @@
     "directMessageBody": "{name} sent you a message.",
     "directMessageBodyNoName": "Someone sent you a message.",
     "challengeCompletedTitle": "Challenge completed",
-    "challengeCompletedBody": "You completed “{challenge}”. Nice work!"
+    "challengeCompletedBody": "You completed “{challenge}”. Nice work!",
+    "sectionUnlockedTitle": "New section unlocked",
+    "sectionUnlockedBody": "“{section}” is now open in {product}.",
+    "sectionUnlockedSubject": "A new section of {product} is open",
+    "sectionUnlockedButton": "Continue learning"
   },
   "eventReminder": {
     "subject": "Reminder: {event}",

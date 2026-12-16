@@ -89,6 +89,7 @@ export type SectionDto = {
   dripType: "relative-date" | "exact-date" | null;
   dripDelaySeconds: number | null;
   dripAt: string | null;
+  dripEmailEnabled: boolean;
 };
 
 export type ProductDetailDto = ProductDto & {
@@ -262,10 +263,12 @@ function sectionToDto(row: typeof schema.productSections.$inferSelect): SectionD
     dripType: row.dripType,
     dripDelaySeconds: row.dripDelaySeconds,
     dripAt: row.dripAt ? serializeDate(row.dripAt) : null,
+    dripEmailEnabled: row.dripEmailEnabled,
   };
 }
 
 type SectionDripInput = {
+  dripEmailEnabled?: boolean;
   dripEnabled?: boolean;
   dripType?: "relative-date" | "exact-date" | null;
   dripDelaySeconds?: number | null;
@@ -547,6 +550,33 @@ function normalizeSectionDrip(
   return {
     ok: true,
     value: { dripEnabled, dripType, dripDelaySeconds, dripAt },
+  };
+}
+
+/**
+ * Whether learners are told when the section unlocks. Unless the client says,
+ * it turns on when the section starts dripping and otherwise keeps its value.
+ * `dripEmailEnabledAt` moves only when it turns on, so learners whose section
+ * unlocked while it was off are never emailed later.
+ */
+function normalizeSectionDripEmail(
+  input: SectionDripInput,
+  dripEnabled: boolean,
+  now: Date,
+  existing?: Pick<
+    typeof schema.productSections.$inferSelect,
+    "dripEnabled" | "dripEmailEnabled" | "dripEmailEnabledAt"
+  >,
+): { dripEmailEnabled: boolean; dripEmailEnabledAt: Date | null } {
+  const startsDripping = dripEnabled && !existing?.dripEnabled;
+  const dripEmailEnabled =
+    input.dripEmailEnabled ?? (startsDripping || (existing?.dripEmailEnabled ?? false));
+  if (!dripEmailEnabled) return { dripEmailEnabled, dripEmailEnabledAt: null };
+  return {
+    dripEmailEnabled,
+    dripEmailEnabledAt: existing?.dripEmailEnabled
+      ? (existing.dripEmailEnabledAt ?? now)
+      : now,
   };
 }
 
@@ -1556,6 +1586,7 @@ export async function createSection(
       title: input.title,
       position,
       ...drip.value,
+      ...normalizeSectionDripEmail(input, drip.value.dripEnabled, now),
       createdBy: ctx.principalId,
       createdAt: now,
       updatedAt: now,
@@ -1603,7 +1634,12 @@ export async function updateSection(
       return { ok: false as const, error: createPlatformError("validation_failed") };
     }
     const now = clock.now();
-    const next = { title: input.title ?? row.title, ...drip.value, updatedAt: now };
+    const next = {
+      title: input.title ?? row.title,
+      ...drip.value,
+      ...normalizeSectionDripEmail(input, drip.value.dripEnabled, now, row),
+      updatedAt: now,
+    };
     await tx
       .update(schema.productSections)
       .set(next)

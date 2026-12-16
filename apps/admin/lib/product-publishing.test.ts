@@ -6,7 +6,6 @@ import {
   draftLessonIds,
   dripBody,
   dripCountsFromEnrolment,
-  dripFormChanged,
   dripFormFor,
   dripLabel,
   hasDescription,
@@ -197,7 +196,7 @@ describe("drip release", () => {
   };
 
   it("reads a section into the form", () => {
-    expect(dripFormFor(none)).toEqual({ mode: "now", days: "1", at: "" });
+    expect(dripFormFor(none)).toEqual({ mode: "now", days: "1", at: "", email: true });
     expect(
       dripFormFor({
         ...none,
@@ -205,62 +204,50 @@ describe("drip release", () => {
         dripType: "relative-date",
         dripDelaySeconds: 3 * SECONDS_PER_DAY,
       }),
-    ).toMatchObject({ mode: "relative-date", days: "3" });
-  });
-
-  it("tells whether the form changes the saved release (#1077)", () => {
-    const relative = {
-      ...none,
-      dripEnabled: true,
-      dripType: "relative-date" as const,
-      dripDelaySeconds: 3 * SECONDS_PER_DAY,
-    };
-    expect(dripFormChanged(none, dripFormFor(none))).toBe(false);
-    expect(dripFormChanged(none, { mode: "relative-date", days: "1", at: "" })).toBe(
-      true,
-    );
-    expect(dripFormChanged(relative, dripFormFor(relative))).toBe(false);
+    ).toMatchObject({ mode: "relative-date", days: "3", email: true });
     expect(
-      dripFormChanged(relative, { mode: "relative-date", days: "4", at: "" }),
-    ).toBe(true);
-    expect(dripFormChanged(relative, { mode: "now", days: "3", at: "" })).toBe(true);
-    const exact = {
-      ...none,
-      dripEnabled: true,
-      dripType: "exact-date" as const,
-      dripAt: new Date(2026, 11, 20, 9, 30).toISOString(),
-    };
-    expect(dripFormChanged(exact, dripFormFor(exact))).toBe(false);
-    expect(
-      dripFormChanged(exact, { mode: "exact-date", days: "1", at: "2026-12-21T09:30" }),
-    ).toBe(true);
+      dripFormFor({
+        ...none,
+        dripEnabled: true,
+        dripType: "relative-date",
+        dripDelaySeconds: SECONDS_PER_DAY,
+        dripEmailEnabled: false,
+      }),
+    ).toMatchObject({ email: false });
   });
 
   it("validates days and dates", () => {
-    expect(validateDripForm({ mode: "relative-date", days: "0", at: "" })).toMatch(
+    expect(validateDripForm({ mode: "relative-date", days: "0", at: "", email: true })).toMatch(
       /days/,
     );
-    expect(validateDripForm({ mode: "relative-date", days: "2.5", at: "" })).toMatch(
+    expect(validateDripForm({ mode: "relative-date", days: "2.5", at: "", email: true })).toMatch(
       /days/,
     );
-    expect(validateDripForm({ mode: "exact-date", days: "1", at: "" })).toMatch(/date/);
-    expect(validateDripForm({ mode: "relative-date", days: "2", at: "" })).toBeNull();
-    expect(validateDripForm({ mode: "now", days: "", at: "" })).toBeNull();
+    expect(validateDripForm({ mode: "exact-date", days: "1", at: "", email: true })).toMatch(/date/);
+    expect(validateDripForm({ mode: "relative-date", days: "2", at: "", email: true })).toBeNull();
+    expect(validateDripForm({ mode: "now", days: "", at: "", email: true })).toBeNull();
   });
 
   it("builds the section body", () => {
-    expect(dripBody({ mode: "now", days: "4", at: "" })).toEqual(none);
-    expect(dripBody({ mode: "relative-date", days: "2", at: "" })).toEqual({
+    expect(dripBody({ mode: "now", days: "4", at: "", email: true })).toEqual(none);
+    expect(dripBody({ mode: "relative-date", days: "2", at: "", email: true })).toEqual({
       dripEnabled: true,
       dripType: "relative-date",
       dripDelaySeconds: 2 * SECONDS_PER_DAY,
       dripAt: null,
+      dripEmailEnabled: true,
     });
-    const exact = dripBody({ mode: "exact-date", days: "1", at: "2026-12-01T09:30" });
+    const exact = dripBody({
+      mode: "exact-date",
+      days: "1",
+      at: "2026-12-01T09:30",
+      email: false,
+    });
     expect(exact).toMatchObject({
       dripEnabled: true,
       dripType: "exact-date",
       dripDelaySeconds: null,
+      dripEmailEnabled: false,
     });
     expect(new Date(exact.dripAt!).getTime()).toBe(
       new Date("2026-12-01T09:30").getTime(),

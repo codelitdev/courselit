@@ -130,7 +130,11 @@
     "directMessageBody": "{name} hat dir eine Nachricht geschickt.",
     "directMessageBodyNoName": "Jemand hat dir eine Nachricht geschickt.",
     "challengeCompletedTitle": "Challenge abgeschlossen",
-    "challengeCompletedBody": "Du hast „{challenge}“ abgeschlossen. Gut gemacht!"
+    "challengeCompletedBody": "Du hast „{challenge}“ abgeschlossen. Gut gemacht!",
+    "sectionUnlockedTitle": "Neuer Abschnitt freigeschaltet",
+    "sectionUnlockedBody": "„{section}“ ist jetzt in {product} verfügbar.",
+    "sectionUnlockedSubject": "Ein neuer Abschnitt von {product} ist verfügbar",
+    "sectionUnlockedButton": "Weiterlernen"
   },
   "eventReminder": {
     "subject": "Erinnerung: {event}",

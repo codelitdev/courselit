@@ -58,6 +58,11 @@ describe.serial("legacy product migration", () => {
             type: "relative-date",
             status: true,
             delayInMillis: 86_400_000,
+            // Its wording isn't imported; the section gets the standard email.
+            email: {
+              subject: "A new section is now available in Legacy course",
+              content: { content: [{ blockType: "text", settings: { content: "Hi" } }] },
+            },
           },
         },
         {
@@ -157,6 +162,7 @@ describe.serial("legacy product migration", () => {
           publicId: "legacy-group-1",
           position: 1,
           dripEnabled: false,
+          dripEmailEnabled: false,
         }),
         expect.objectContaining({
           publicId: "legacy-group-2",
@@ -164,6 +170,8 @@ describe.serial("legacy product migration", () => {
           dripEnabled: true,
           dripType: "relative-date",
           dripDelaySeconds: 86_400,
+          dripEmailEnabled: true,
+          dripEmailEnabledAt: expect.any(Date),
         }),
       ]),
     );

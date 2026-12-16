@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  ChevronDown,
-  Clock,
-  GripVertical,
-  Mail,
-  MoreHorizontal,
-  Plus,
-} from "lucide-react";
+import { ChevronDown, Clock, GripVertical, MoreHorizontal, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type Dispatch, type SetStateAction, useRef, useState } from "react";
@@ -37,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/codelit/select";
+import { Switch } from "@/components/ui/codelit/switch";
 import {
   createPageLessonAndOpen,
   lessonFormHref,
@@ -49,7 +43,6 @@ import {
   draftLessonIds,
   dripBody,
   dripCountsFromEnrolment,
-  dripFormChanged,
   dripFormFor,
   dripLabel,
   lessonCounts,
@@ -143,21 +136,16 @@ function StatusSwitch({
 function DripEditor({
   section,
   fromEnrolment,
-  productRoot,
   busy,
   onCancel,
   onSave,
-  onEditEmail,
 }: {
   section: Section;
   /** No section above is released after a delay, so the days count from enrolment. */
   fromEnrolment: boolean;
-  productRoot: string;
   busy: boolean;
   onCancel: () => void;
   onSave: (form: DripForm) => void;
-  /** Opens the unlock email, saving a pending release change first. */
-  onEditEmail: (form: DripForm, href: string) => void;
 }) {
   const [form, setForm] = useState<DripForm>(() => dripFormFor(section));
   const [error, setError] = useState<string | null>(null);
@@ -235,6 +223,22 @@ function DripEditor({
           </div>
         ) : null}
       </div>
+      {form.mode !== "now" ? (
+        <div className="flex items-start gap-3">
+          <Switch
+            id={`${idBase}-email`}
+            checked={form.email}
+            onCheckedChange={(email) => setForm((current) => ({ ...current, email }))}
+          />
+          <div className="flex flex-col gap-0.5">
+            <Label htmlFor={`${idBase}-email`}>Notify learners when it unlocks</Label>
+            <p className="text-xs text-muted-foreground">
+              Learners get a notification and a standard email in your school's
+              language. They can turn these off in their notification settings.
+            </p>
+          </div>
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -244,28 +248,8 @@ function DripEditor({
         <p className="flex-[1_1_260px] text-[13px] text-muted-foreground">
           {form.mode === "now"
             ? "Learners can open this section as soon as they join."
-            : "Learners see this section locked until then. You can email them when it unlocks."}
+            : "Learners see this section locked until then."}
         </p>
-        {form.mode !== "now" ? (
-          <Button asChild variant="outline" size="sm">
-            <Link
-              href={`${productRoot}/content/section/${encodeURIComponent(section.id)}/email`}
-              aria-disabled={busy}
-              onClick={(event) => {
-                // Leaving the panel would drop an unsaved release change
-                // (#1077), so it is checked and saved before navigating.
-                event.preventDefault();
-                if (busy) return;
-                const problem = validateDripForm(form);
-                setError(problem);
-                if (!problem)
-                  onEditEmail(form, event.currentTarget.getAttribute("href")!);
-              }}
-            >
-              <Mail className="size-4" /> Edit unlock email
-            </Link>
-          </Button>
-        ) : null}
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
           Cancel
         </Button>
@@ -290,7 +274,6 @@ export function ProductContent({
   product,
   setProduct,
   phase,
-  productRoot,
   request,
   refresh,
   schoolId,
@@ -298,7 +281,6 @@ export function ProductContent({
   product: ProductDetail;
   setProduct: Dispatch<SetStateAction<ProductDetail | null>>;
   phase: ProductPhase;
-  productRoot: string;
   request: WorkspaceRequest;
   refresh: () => Promise<void>;
   schoolId: string | null | undefined;
@@ -491,15 +473,6 @@ export function ProductContent({
   async function saveDrip(section: Section, form: DripForm) {
     if (await patchSection(section, dripBody(form), "Drip release saved"))
       setDripOpen(null);
-  }
-
-  async function openUnlockEmail(section: Section, form: DripForm, href: string) {
-    if (
-      dripFormChanged(section, form) &&
-      !(await patchSection(section, dripBody(form), "Drip release saved"))
-    )
-      return;
-    router.push(href);
   }
 
   async function deleteSection(section: Section) {
@@ -959,11 +932,9 @@ export function ProductContent({
               <DripEditor
                 section={section}
                 fromEnrolment={fromEnrolment}
-                productRoot={productRoot}
                 busy={busy}
                 onCancel={() => setDripOpen(null)}
                 onSave={(form) => void saveDrip(section, form)}
-                onEditEmail={(form, href) => void openUnlockEmail(section, form, href)}
               />
             ) : null}
 

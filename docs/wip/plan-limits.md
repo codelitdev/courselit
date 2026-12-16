@@ -52,7 +52,7 @@ S1–S31. The IDs are stable, so some numbers are skipped or merged; see
 | Limits | Marketing email per month and storage only, set per deployment by environment variables. On courselit.app: Pro 25,000 emails a month and unlimited storage; Business 100,000 emails and unlimited storage; trial no marketing email and 500 MB. No seat limit. |
 | Business-only features | Learner SSO, SCORM, the audit log screen, priority support. |
 | Branding | A "Powered by CourseLit" badge in four places. Any paid plan or OSS can remove it; a trial can't. |
-| Email routing | Learner mail goes through CourseLit's own SendLit organization, in three streams: sign-in codes, transactional mail and community notifications, each with its own budget. The school's SendLit team carries only marketing (broadcasts, sequences, drip). |
+| Email routing | Learner mail goes through CourseLit's own SendLit organization, in three streams: sign-in codes, transactional mail and community notifications, each with its own budget. The school's SendLit team carries only marketing (broadcasts and sequences). Drip-unlock emails are learner notifications on the notifications stream. |
 | Sender name | The school's name, once SendLit supports a sender name per message. Until then, "CourseLit", with the school's name in the subject. |
 | Trial safety | Code injection runs only for the school's owner. A custom domain works, but platform mail links to `<slug>.courselit.app` until the school pays. |
 | Abuse | An acceptable use policy, an `abuse@` address with a "Report this site" link, a suspend-school action. Schools stay on `<slug>.courselit.app`. Live payments aren't blocked during a trial. |
@@ -132,7 +132,6 @@ S1–S31. The IDs are stable, so some numbers are skipped or merged; see
 |---|---|
 | School state | `schools.status`. Today's values are `active`, `read_only`, `maintenance`, `migrating` and `deleted`. This change adds `pending_checkout`, `imported` and `suspended`, and gives `read_only` its meaning (grace after a lapse). |
 | Last known plan | `schools.last_plan` (jsonb, the last `SchoolPlan` that wasn't `unknown`) and `schools.last_plan_at`. Written every time `schoolPlan` reads billing successfully, and used when billing is `unknown` (S23). |
-| Drip pause | `school_integrations.marketing_paused_until` (timestamptz) on the `sendlit` row (section 5) |
 | Grace | `schools.grace_ends_at` (timestamptz, null unless `read_only` because a plan lapsed) |
 | Suspension | `schools.suspended_reason` (text), set by the staff CLI (S26) |
 | Trial records | New table `school_trials`: `id`, `user_id`, `normalized_email`, `school_id` (nullable; no foreign key, so the row outlives the school), `started_at`, `ends_at`, `ended_at`, `end_reason` (`purchased`, `expired`). Unique on `user_id` and on `normalized_email`. |
@@ -310,7 +309,8 @@ Business adds what organisations pay for: identity, compliance and support.
 | Stripe, LemonSqueezy, Razorpay on the school's own account; no fee on sales | ✓ | ✓ | ✓ |
 | Page builder, blog | ✓ | ✓ | ✓ |
 | Custom domain (during a trial, platform mail still links to `<slug>.courselit.app`; S31) | ✓ | ✓ | ✓ |
-| Contacts, segments, broadcasts, sequences, drip emails | ✓ (nothing is sent: quota 0) | ✓ | ✓ |
+| Contacts, segments, broadcasts, sequences | ✓ (nothing is sent: quota 0) | ✓ | ✓ |
+| Section-unlock notifications and emails (drip) | ✓ | ✓ | ✓ |
 | REST API, API keys, MCP | ✓ | ✓ | ✓ |
 | Code injection (`code_injection`) | owner only | ✓ | ✓ |
 | Remove CourseLit branding (`remove_branding`) | — | ✓ | ✓ |
@@ -512,13 +512,10 @@ Block new usage; never delete anything.
     reschedules them when the quota runs out
     (`process-ongoing-sequence.ts`, using `retryAfterMs`). CourseLit does
     nothing.
-  - **Drip:** CourseLit sends it (`drip-emails.ts`). When SendLit refuses a
-    send with `organization_team_quota_exhausted`:
-    - store `retryAfter` as `marketing_paused_until` on the school's
-      `school_integrations` row (provider `sendlit`);
-    - release the delivery claim, as the code already does.
-    - Drip runs skip the school until `marketing_paused_until` has passed,
-      and they don't log a warning for it.
+  - **Drip:** not marketing mail. When a section unlocks, `drip-emails.ts`
+    sends the learner notification `course_section_unlocked`: CourseLit's
+    fixed, translated text on the notifications stream, so it uses the
+    notification cap, not the marketing quota, and trials send it too.
 - **Storage:** new uploads are refused, and existing files stay.
 - **The error:** `plan_limit_reached { limit, used, allowed }`.
   - The admin shows it as an upgrade prompt.
@@ -553,8 +550,8 @@ schools' marketing.
 | Staff | Admin sign-in, team invites, owner notices (read-only, deletion warnings, 80% limit warnings) | Team `platform-staff` (`sendSystemMail`) | team invites: 50 per school per day (S6) |
 | Sign-in codes | Learner sign-in codes | Team `platform-sign-in` | per-address, per-school, per-IP and platform-wide limits |
 | Transactional | Receipts, access granted, product and community invites, lead-magnet delivery, newsletter confirmations, SSO notices to the owner | Team `platform-transactional` | the school's daily transactional cap. Product and community invites also count toward the invite limit of 50 per school per day (S6). |
-| Notifications | Community notifications | Team `platform-notifications` | **its own** daily cap per school; once it's used up, notifications are in-app only for the rest of the day |
-| Marketing | Broadcasts, sequences, drip emails | The school's SendLit team | `marketing_emails_month` |
+| Notifications | Community notifications and section-unlock (drip) notifications | Team `platform-notifications` | **its own** daily cap per school; once it's used up, notifications are in-app only for the rest of the day |
+| Marketing | Broadcasts and sequences | The school's SendLit team | `marketing_emails_month` |
 
 - **SendLit limits for the platform organization** (starting values;
   review them with real volume):
@@ -695,7 +692,10 @@ with at most 200 pending.
 **S14. Platform mail carries the school's own text (high).**
 - **Fixed templates.** CourseLit writes every platform email.
   - The only school-supplied parts are short, plain fields: the school name,
-    product and community titles, and an invite message if there is one.
+    product, section and community titles, and an invite message if there is one.
+  - Drip-unlock emails follow this too: schools only switch them on or off
+    per section; the text is CourseLit's (there is no school-written drip
+    email).
     They're escaped and length-capped.
   - The only links are CourseLit-generated links to the school's own host.
   - School names are restricted when they're saved: limited length, and no
@@ -1053,7 +1053,6 @@ The rest of steps 5–10 can then follow in any order.
    - A contract test.
    - Quota set from `schoolPlan`, synced on plan changes and reconciled
      daily.
-   - Drip pausing with `marketing_paused_until`.
 3. **Email routing (section 6), S14, S21, S22 and S28:**
    - the platform organization and its four teams;
    - learner mail and notifications moved off school teams;

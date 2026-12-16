@@ -100,7 +100,8 @@
       "communityDirectMessage": "Direct messages",
       "communityMembershipGranted": "Community membership granted",
       "communityMembershipRejected": "Community membership request declined",
-      "communityChallengeCompleted": "Challenge completed"
+      "communityChallengeCompleted": "Challenge completed",
+      "courseSectionUnlocked": "Course section unlocked"
     }
   },
   "purchases": {

@@ -239,9 +239,17 @@ export type DripSection = {
   dripType: "relative-date" | "exact-date" | null;
   dripDelaySeconds: number | null;
   dripAt: string | null;
+  /** Learners are notified and emailed when the section unlocks. */
+  dripEmailEnabled?: boolean;
 };
 
-export type DripForm = { mode: DripMode; days: string; at: string };
+export type DripForm = {
+  mode: DripMode;
+  days: string;
+  at: string;
+  /** Notify learners when the section unlocks; on for a newly dripped section. */
+  email: boolean;
+};
 
 /** A `datetime-local` value in the viewer's time zone. */
 export function toDatetimeLocal(value: string | null): string {
@@ -254,9 +262,10 @@ export function toDatetimeLocal(value: string | null): string {
 
 export function dripFormFor(section: DripSection): DripForm {
   if (!section.dripEnabled || !section.dripType)
-    return { mode: "now", days: "1", at: "" };
+    return { mode: "now", days: "1", at: "", email: true };
   return {
     mode: section.dripType,
+    email: section.dripEmailEnabled ?? true,
     days:
       section.dripDelaySeconds === null
         ? "1"
@@ -287,6 +296,7 @@ export function dripBody(form: DripForm): DripSection {
       dripType: "relative-date",
       dripDelaySeconds: Number(form.days) * SECONDS_PER_DAY,
       dripAt: null,
+      dripEmailEnabled: form.email,
     };
   }
   return {
@@ -294,23 +304,8 @@ export function dripBody(form: DripForm): DripSection {
     dripType: "exact-date",
     dripDelaySeconds: null,
     dripAt: new Date(form.at).toISOString(),
+    dripEmailEnabled: form.email,
   };
-}
-
-/**
- * Whether a drip form would change the section's saved release, so leaving
- * the drip panel (for the unlock email) must save it first (#1077).
- */
-export function dripFormChanged(section: DripSection, form: DripForm): boolean {
-  const saved = dripBody(dripFormFor(section));
-  const next = dripBody(form);
-  return (
-    saved.dripEnabled !== next.dripEnabled ||
-    saved.dripType !== next.dripType ||
-    saved.dripDelaySeconds !== next.dripDelaySeconds ||
-    (saved.dripAt ? new Date(saved.dripAt).getTime() : null) !==
-      (next.dripAt ? new Date(next.dripAt).getTime() : null)
-  );
 }
 
 /**
