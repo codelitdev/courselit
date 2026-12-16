@@ -226,7 +226,7 @@ export function AiAssistantSettings() {
         <CardHeader>
           <CardTitle>Connected assistants</CardTitle>
           <CardDescription>
-            Disconnecting stops access straight away. Anything an assistant
+            Disconnecting stops access within an hour. Anything an assistant
             already created stays.
           </CardDescription>
         </CardHeader>
@@ -294,9 +294,9 @@ export function AiAssistantSettings() {
           <DialogHeader>
             <DialogTitle>Disconnect {toDisconnect?.name}?</DialogTitle>
             <DialogDescription>
-              {toDisconnect?.name} will lose access to your school straight
-              away. Courses, lessons and contacts it created stay as they are.
-              You can connect it again any time.
+              {toDisconnect?.name} will lose access to your school within
+              an hour. Courses, lessons and contacts it created stay as they
+              are. You can connect it again any time.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

@@ -55,7 +55,7 @@ The assistant acts on the school that is selected in your admin. Use the school 
 
 </Steps>
 
-To stop an assistant, choose **Disconnect** next to it in **Connected assistants**. Access ends straight away. Anything the assistant already created stays.
+To stop an assistant, choose **Disconnect** next to it in **Connected assistants**. Access ends within an hour. Anything the assistant already created stays.
 
 ## How the connection is authenticated
 

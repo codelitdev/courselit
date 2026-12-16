@@ -67,7 +67,7 @@ In **Connected assistants**, click **Disconnect** next to the assistant.
 
 ### Confirm
 
-Confirm in the dialog. The assistant loses access to your school straight away. Courses, lessons and contacts it created stay as they are, and you can connect it again any time.
+Confirm in the dialog. The assistant loses access to your school within an hour. Courses, lessons and contacts it created stay as they are, and you can connect it again any time.
 
 </Step>
 
