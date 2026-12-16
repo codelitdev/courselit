@@ -109,6 +109,11 @@ export const productSections = pgTable(
     dripType: text("drip_type").$type<"relative-date" | "exact-date">(),
     dripDelaySeconds: integer("drip_delay_seconds"),
     dripAt: timestamp("drip_at", { withTimezone: true }),
+    /** Learners get CourseLit's standard email when the section unlocks. */
+    dripEmailEnabled: boolean("drip_email_enabled").notNull().default(false),
+    /** Only unlocks at or after this time are emailed, so turning the email on
+     * doesn't send it to everyone who unlocked the section earlier. */
+    dripEmailEnabledAt: timestamp("drip_email_enabled_at", { withTimezone: true }),
     createdBy: text("created_by")
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
@@ -364,27 +369,6 @@ export const previewGrants = pgTable("preview_grants", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
-});
-
-/** The email sent to a learner when a dripped section unlocks for them. The
- * admin keeps the editable `content` and the `html` rendered from it, which
- * is what learners receive. */
-export const sectionDripEmails = pgTable("section_drip_emails", {
-  sectionId: uuid("section_id")
-    .primaryKey()
-    .references(() => productSections.id, { onDelete: "cascade" }),
-  schoolId: uuid("school_id")
-    .notNull()
-    .references(() => schools.id, { onDelete: "cascade" }),
-  enabled: boolean("enabled").notNull().default(false),
-  subject: text("subject").notNull().default(""),
-  content: jsonb("content").$type<Record<string, unknown> | null>(),
-  html: text("html"),
-  /** Only unlocks at or after this time are emailed, so turning the email on
-   * doesn't send it to everyone who unlocked the section earlier. */
-  enabledAt: timestamp("enabled_at", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
 });
 
 /** One row per learner membership and section whose drip email was sent. */

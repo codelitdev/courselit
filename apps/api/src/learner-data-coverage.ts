@@ -169,7 +169,6 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   certificate_templates: { excluded: STAFF_CONTENT },
   storefront_plans: { excluded: STAFF_CONTENT },
   preview_grants: { excluded: SECRET },
-  section_drip_emails: { excluded: STAFF_CONTENT },
   events: { excluded: STAFF_CONTENT },
   community_post_drafts: {
     excluded:

@@ -261,10 +261,6 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   deleteLesson: "Deletes a lesson. Confirm with the user first.",
   reorderLessons:
     "Sets the order of lessons within a product's sections. Pass the lessonIds in the order wanted.",
-  getSectionDripEmail:
-    "Reads the email sent to learners when a drip-scheduled section unlocks.",
-  updateSectionDripEmail:
-    "Sets or changes the email sent to learners when a drip-scheduled section unlocks.",
   searchUnsplash:
     "Searches Unsplash for stock photos. Results can be used as an image URL, but are not added to the media library.",
 

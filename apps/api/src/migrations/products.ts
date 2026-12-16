@@ -44,7 +44,6 @@ export type ProductImportRejection = {
     | "invalid_group_lesson_order"
     | "invalid_drip"
     | "drip_precision_loss"
-    | "drip_email_requires_sendlit"
     | "creator_not_found"
     | "school_mapping_missing"
     | "product_conflict"
@@ -121,6 +120,8 @@ export type LegacyProductExport = {
 
 type NormalizedDrip = {
   enabled: boolean;
+  /** Whether learners are told when the section unlocks. */
+  email: boolean;
   type: "relative-date" | "exact-date" | null;
   delaySeconds: number | null;
   at: Date | null;
@@ -237,7 +238,7 @@ function normalizeDrip(
   if (raw === undefined || raw === null) {
     return {
       ok: true,
-      value: { enabled: false, type: null, delaySeconds: null, at: null },
+      value: { enabled: false, email: false, type: null, delaySeconds: null, at: null },
     };
   }
   const drip = asRecord(raw);
@@ -247,20 +248,15 @@ function normalizeDrip(
   if (drip.status !== true) {
     return {
       ok: true,
-      value: { enabled: false, type: null, delaySeconds: null, at: null },
+      value: { enabled: false, email: false, type: null, delaySeconds: null, at: null },
     };
   }
   const type = stringValue(drip.type);
-  const email = drip.email === undefined || drip.email === null
-    ? null
-    : asRecord(drip.email);
-  if (drip.email !== undefined && drip.email !== null &&
-      (!email || Object.keys(email).length > 0)) {
-    return {
-      ok: false,
-      error: rejection(sourceId, "drip_email_requires_sendlit"),
-    };
-  }
+  // The legacy queue emailed learners whenever a section's email had a
+  // subject and content. Its wording isn't kept: the target sends CourseLit's
+  // standard, translated unlock email instead (docs/wip/plan-limits.md).
+  const legacyEmail = asRecord(drip.email);
+  const email = Boolean(legacyEmail?.subject && legacyEmail?.content);
   if (type === "relative-date") {
     if (typeof drip.delayInMillis !== "number" || !Number.isFinite(drip.delayInMillis)) {
       return { ok: false, error: rejection(sourceId, "invalid_drip") };
@@ -272,6 +268,7 @@ function normalizeDrip(
       ok: true,
       value: {
         enabled: true,
+        email,
         type,
         delaySeconds: drip.delayInMillis / 1000,
         at: null,
@@ -283,7 +280,7 @@ function normalizeDrip(
     if (!at) return { ok: false, error: rejection(sourceId, "invalid_drip") };
     return {
       ok: true,
-      value: { enabled: true, type, delaySeconds: null, at },
+      value: { enabled: true, email, type, delaySeconds: null, at },
     };
   }
   return { ok: false, error: rejection(sourceId, "invalid_drip") };
@@ -506,7 +503,7 @@ function normalizeProduct(
       sourceId: `${courseId}:first-section`,
       title: "First section",
       position: 1,
-      drip: { enabled: false, type: null, delaySeconds: null, at: null },
+      drip: { enabled: false, email: false, type: null, delaySeconds: null, at: null },
       lessonOrder: [],
     });
   }
@@ -802,6 +799,9 @@ export async function importLegacyProducts(
             dripType: group.drip.type,
             dripDelaySeconds: group.drip.delaySeconds,
             dripAt: group.drip.at,
+            dripEmailEnabled: group.drip.email,
+            // Unlocks before the import were emailed by the legacy queue.
+            dripEmailEnabledAt: group.drip.email ? input.clock.now() : null,
             createdBy: product.creatorId,
             createdAt: product.createdAt,
             updatedAt: product.updatedAt,

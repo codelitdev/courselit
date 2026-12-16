@@ -658,7 +658,6 @@ export function ProductWorkspace({
             product={product}
             setProduct={setProduct}
             phase={phase}
-            productRoot={productRoot}
             request={request}
             refresh={refresh}
             schoolId={school?.id}

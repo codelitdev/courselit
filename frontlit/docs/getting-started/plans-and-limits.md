@@ -16,7 +16,7 @@ None of the plans charge a fee on your sales. Learners pay through your own paym
 | Courses, downloads and learners | Unlimited | Unlimited |
 | Team members | Unlimited | Unlimited |
 | Community, website, blog and custom domain | Included | Included |
-| Email marketing (broadcasts, sequences, drip emails) | 25,000 emails a month | 100,000 emails a month |
+| Email marketing (broadcasts and sequences) | 25,000 emails a month | 100,000 emails a month |
 | Storage | Unlimited | Unlimited |
 | Largest file you can upload | 1 GB | 2 GB |
 | Remove CourseLit branding | Yes | Yes |
@@ -37,7 +37,7 @@ Every account gets one 14-day free trial of Pro or Business. You add a card when
 
 - The trial includes every feature of the plan you chose, except removing CourseLit branding.
 - Code you add with code injection runs only for you, the school owner, not for visitors.
-- Marketing emails don't send during the trial. Learners still get sign-in codes, receipts and access emails.
+- Marketing emails don't send during the trial. Learners still get sign-in codes, receipts, access emails and notifications, including when a dripped section unlocks.
 - You have 500 MB of storage, and each file you upload can be up to 100 MB.
 - A custom domain works, but emails CourseLit sends to learners link to your school's courselit.app address until you choose a plan.
 

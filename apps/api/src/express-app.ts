@@ -527,8 +527,6 @@ export function createExpressApp(deps: DispatchDeps): Express {
     publishLessonContent: forward,
     discardLessonDraft: forward,
     updateSection: forward,
-    getSectionDripEmail: forward,
-    updateSectionDripEmail: forward,
     getProductCertificateTemplate: forward,
     upsertProductCertificateTemplate: forward,
     authorizeMediaUpload: forward,

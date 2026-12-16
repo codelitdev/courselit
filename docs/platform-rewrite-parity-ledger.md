@@ -47,7 +47,7 @@ A quick view of what is already in the `platform-based-rewrite` branch. A ticked
 - [x] Preview of unpublished products via short-lived grants (PRD-005)
 - [x] Certificates, templates, and public verification (PRD-006)
 - [x] Learner memberships and "My content" (PRD-007)
-- [x] Drip scheduling, plus the drip-release email in the worker (PRD-008)
+- [x] Drip scheduling, plus the section-unlock notification and email in the worker (PRD-008)
 - [x] Product manage screen: details, featured image, plans, discussions, lead magnet, publishing, certificates, deletion (M3-FPB-001, M3-FPB-002)
 - [x] Product dashboard and per-product analytics (M3-FPB-004)
 - [x] Product catalog list (M3-FPB-005)
@@ -371,11 +371,12 @@ evidence and the production regression cases are ported.
   resource through `apps/admin/components/resources.tsx`, using the current docs
   route without the retired `/en` prefix;
   browser side-by-side evidence and dedicated target UI regression tests remain
-  pending. Section drip scheduling is ported now; drip-release email configuration
-  and delivery are explicitly deferred to Milestone 7's SendLit replacement
-  integration because that integration owns the target email workflow. The target
-  section screen names this deferral and does not persist a misleading partial email
-  configuration. SCORM package runtime extraction, learner launch, and progress state are
+  pending. Section drip scheduling is ported. The drip-release email is replaced by a
+  per-section "Notify learners when it unlocks" switch: learners get an in-app
+  notification and CourseLit's fixed email in the school's learner language, as the
+  `course_section_unlocked` notification type. The legacy custom subject and content
+  are not ported; the importer turns the switch on for sections that had them (the
+  2026-12-15 production dump had one school using it, with the default text). SCORM package runtime extraction, learner launch, and progress state are
   now ported in the Milestone 4 learner vertical: the API derives and stores manifest
   metadata, serves private package files through the storefront app, exposes SCORM 1.2/2004
   browser APIs, and persists membership-scoped runtime state. Quiz evaluation is also
@@ -724,7 +725,7 @@ External `courselit-subscriptions` logical models are `Subscriber`, `Domain`, em
 | JOB-001 | BullMQ `mail` worker; `POST /job/mail`                                   | Send queued email and update delivery state                 | SendLit; retire worker after cutover                  |
 | JOB-002 | BullMQ `sequence` worker                                                 | Advance ongoing email sequences                             | SendLit; import or archive active state, then retire  |
 | JOB-003 | `processRules()` one-minute loop                                         | Materialize due scheduled broadcasts into ongoing sequences | SendLit; retire                                       |
-| JOB-004 | `processDrip()` one-minute loop and `drip` queue                         | Unlock drip course content and enqueue related mail         | CourseLit worker for unlock/access; SendLit for email |
+| JOB-004 | `processDrip()` one-minute loop and `drip` queue                         | Unlock drip course content and enqueue related mail         | CourseLit worker for unlock/access and the section-unlock notification |
 | JOB-005 | BullMQ `notification` worker; `POST /job/notification`                   | Persist/process per-user notification                       | CourseLit worker                                      |
 | JOB-006 | BullMQ `dispatch-notification` worker; `POST /job/dispatch-notification` | Expand activity into recipient notifications                | CourseLit worker                                      |
 | JOB-007 | SSE routes                                                               | Stream job/progress events                                  | Replace only for verified user journeys               |

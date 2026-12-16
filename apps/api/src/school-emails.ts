@@ -470,6 +470,8 @@ export type NotificationEmailContent = {
   /** A short quote of what was written, e.g. a post's opening words. */
   quote?: string;
   steps: { text: string; link: { label: string; href: string } }[];
+  /** The button's label instead of "View notification". */
+  buttonLabel?: string;
 };
 
 /** Emails a notification to its recipient. Callers check the recipient's
@@ -528,7 +530,10 @@ export async function queueNotificationEmail(
       link: { label: step.link.label, url: absoluteUrl(origin, step.link.href) },
     })),
     button: input.href
-      ? { label: t("emails.notification.button"), url: absoluteUrl(origin, input.href) }
+      ? {
+          label: input.email?.buttonLabel ?? t("emails.notification.button"),
+          url: absoluteUrl(origin, input.href),
+        }
       : undefined,
     footer: {
       text: t("emails.notification.footer"),

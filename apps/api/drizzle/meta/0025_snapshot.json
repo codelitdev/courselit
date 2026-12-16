@@ -2878,6 +2878,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "drip_email_enabled": {
+          "name": "drip_email_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "drip_email_enabled_at": {
+          "name": "drip_email_enabled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -3192,102 +3205,6 @@
           "tableTo": "learner_memberships",
           "columnsFrom": [
             "membership_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.section_drip_emails": {
-      "name": "section_drip_emails",
-      "schema": "",
-      "columns": {
-        "section_id": {
-          "name": "section_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "school_id": {
-          "name": "school_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "subject": {
-          "name": "subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "content": {
-          "name": "content",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "html": {
-          "name": "html",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "enabled_at": {
-          "name": "enabled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "section_drip_emails_section_id_product_sections_id_fk": {
-          "name": "section_drip_emails_section_id_product_sections_id_fk",
-          "tableFrom": "section_drip_emails",
-          "tableTo": "product_sections",
-          "columnsFrom": [
-            "section_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "section_drip_emails_school_id_schools_id_fk": {
-          "name": "section_drip_emails_school_id_schools_id_fk",
-          "tableFrom": "section_drip_emails",
-          "tableTo": "schools",
-          "columnsFrom": [
-            "school_id"
           ],
           "columnsTo": [
             "id"
@@ -9697,12 +9614,6 @@
         "last_error": {
           "name": "last_error",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "marketing_paused_until": {
-          "name": "marketing_paused_until",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

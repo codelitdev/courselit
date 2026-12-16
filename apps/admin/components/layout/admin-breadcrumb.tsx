@@ -57,14 +57,10 @@ export function getFallbackBreadcrumbs(pathname: string): BreadcrumbItemType[] {
       }
       crumbs.push({ label: "Content", href: contentRoot });
 
-      // Sections are edited inline on Content; only their lessons and
-      // unlock emails have pages of their own.
+      // Sections are edited inline on Content; only their lessons have
+      // pages of their own.
       if (parts[3] === "section" && parts[5] === "lesson") {
         crumbs.push({ label: "Lesson" });
-        return crumbs;
-      }
-      if (parts[3] === "section" && parts[5] === "email") {
-        crumbs.push({ label: "Unlock email" });
         return crumbs;
       }
     } else if (parts[2] === "customers") {

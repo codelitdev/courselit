@@ -27,6 +27,7 @@ export const LEARNER_NOTIFICATION_TYPES = [
   "community_membership_granted",
   "community_membership_rejected",
   "community_challenge_completed",
+  "course_section_unlocked",
 ] as const;
 
 /** Learner email that is off until the learner turns it on. */

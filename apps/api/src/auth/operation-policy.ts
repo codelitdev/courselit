@@ -226,8 +226,6 @@ export const OPERATION_POLICIES = {
   listSections: schoolOp(["products:read"]),
   createSection: schoolOp(["products:write"]),
   updateSection: schoolOp(["products:write"]),
-  getSectionDripEmail: schoolOp(["products:read"]),
-  updateSectionDripEmail: schoolOp(["products:write"]),
   deleteSection: schoolOp(["products:write"]),
   reorderSections: schoolOp(["products:write"]),
   getLesson: schoolOp(["products:read"]),
