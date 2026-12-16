@@ -23,6 +23,21 @@ const DAY = 86_400_000;
 
 process.env.AUTH_SECRET ??= "integration-test-auth-secret";
 
+const originalFetch = globalThis.fetch;
+
+/**
+ * Every runtime `setup` creates, closed after each test. An open runtime keeps
+ * its PGlite instance and auth server alive, and its `fetch` wrapper chains
+ * every earlier runtime into memory, so leaking them adds gigabytes.
+ */
+const openRuntimes: Runtime[] = [];
+
+afterEach(async () => {
+  // Newest first: each runtime restores the `fetch` it wrapped.
+  for (const runtime of openRuntimes.splice(0).reverse()) await runtime.close();
+  globalThis.fetch = originalFetch;
+});
+
 type Env = Awaited<ReturnType<typeof setup>>;
 
 /**
@@ -37,6 +52,7 @@ async function setup(options: { provider?: MemoryPaymentProvider | null } = {}) 
       ? undefined
       : (options.provider ?? new MemoryPaymentProvider());
   const runtime = await createPgliteRuntime({ clock, paymentProvider: provider });
+  openRuntimes.push(runtime);
   const world = await seedWorld(runtime, clock);
   const admin = {
     cookie: world.owner.sessionCookie,
@@ -503,7 +519,6 @@ describe("payment settings trials", () => {
 // Webhook re-sync on a school's first trial.
 // ---------------------------------------------------------------------------
 
-const originalFetch = globalThis.fetch;
 let stripeCalls: Array<{ method: string; url: string }> = [];
 let stripeFails = false;
 /** Runs while the provider registers the endpoint (a save landing meanwhile). */
@@ -663,7 +678,6 @@ describe("webhook re-sync on the first trial", () => {
       expect(await storedSettings(env.runtime, env.world.schoolA.id)).toEqual(
         parseStoredPaymentSettings(encryptIntegrationSecret(JSON.stringify(switched))),
       );
-      await env.runtime.close();
     }
   });
 
