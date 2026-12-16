@@ -311,7 +311,7 @@ describe("planPickerCopy", () => {
     const copy = planPickerCopy({ mode: "onboarding", schoolName: "M4" });
     expect(copy.title).toBe("Pick a plan to go live");
     expect(copy.badge).toEqual({ tone: "wait", label: "Not live yet" });
-    expect(copy.showSetupSummary).toBe(true);
+    expect(copy.showDraftNote).toBe(true);
     expect(copy.leaveLabel).toBe("Finish later");
   });
 
@@ -324,7 +324,7 @@ describe("planPickerCopy", () => {
     expect(copy.title).toBe("Choose your plan");
     expect(copy.sub).toContain("M4 is live");
     expect(copy.badge).toEqual({ tone: "ok", label: "Live" });
-    expect(copy.showSetupSummary).toBe(false);
+    expect(copy.showDraftNote).toBe(false);
     expect(copy.leaveLabel).toBe("Back to billing");
     expect(`${copy.title} ${copy.sub} ${copy.hint} ${copy.checkoutSub}`).not.toMatch(
       /not live|goes live|hidden until/i,

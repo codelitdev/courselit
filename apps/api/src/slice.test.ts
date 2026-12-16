@@ -3,6 +3,7 @@ import { contract } from "@courselit/api-contract";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { LEARNER_SESSION_COOKIE } from "./learners.js";
+import { planLimits } from "./plan-limits-config.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { textDoc } from "./test-content.js";
@@ -34,8 +35,11 @@ describe.serial("first vertical slice", () => {
       catalogRevision: number | null;
       checkoutAvailable: boolean;
       offers: Array<{ catalogKey: string }>;
+      limits: unknown;
     };
     expect(catalogBody.checkoutAvailable).toBe(true);
+    // The plan picker shows what a trial allows, not only the plans.
+    expect(catalogBody.limits).toEqual(planLimits());
     expect(catalogBody.offers.some((offer) => offer.catalogKey === "pro_month")).toBe(
       true,
     );

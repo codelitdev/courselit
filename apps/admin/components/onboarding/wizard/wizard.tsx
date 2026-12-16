@@ -69,6 +69,7 @@ import {
   offerTitleOr,
   parseDraft,
   pickOfferPatch,
+  planDraftNote,
   previousStep,
   resolveResumeStep,
   resumeRows,
@@ -1172,18 +1173,6 @@ export function SetupWizard({
     schoolStatus: school?.status,
     trialDays: catalogTrialDays(catalog),
   });
-  const planSummaryRows = [
-    { key: "site", name: "Your site", desc: host, state: "done" as RowState },
-    {
-      key: "offer",
-      name: "First offer",
-      desc: !data.offer
-        ? "Add one any time from your dashboard"
-        : offerTitleOr(data) +
-          (isHiddenPaidOffer(data) ? ", a draft until you add a price" : ""),
-      state: (!data.offer || isHiddenPaidOffer(data) ? "later" : "done") as RowState,
-    },
-  ];
 
   const planSummary = `${data.plan.plan === "pro" ? "Pro" : "Business"} plan, billed ${data.plan.interval === "month" ? "monthly" : "yearly"}`;
 
@@ -1442,7 +1431,7 @@ export function SetupWizard({
               setSaving(false);
               setCancelled(true);
             }}
-            summaryRows={planSummaryRows}
+            draftNote={planDraftNote(data)}
             mode={planMode}
             copy={pickerCopy}
           />

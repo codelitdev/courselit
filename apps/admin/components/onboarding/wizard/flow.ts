@@ -949,6 +949,17 @@ export function isHiddenPaidOffer(data: Pick<WizardData, "offer" | "price" | "re
 }
 
 /**
+ * The Plan step's warning that paying won't publish the offer: it goes live
+ * with the school only once it has a price. Null when there is nothing to warn
+ * about.
+ */
+export function planDraftNote(data: WizardData): string | null {
+  return isHiddenPaidOffer(data)
+    ? `${offerTitleOr(data)} stays a draft until you add a price.`
+    : null;
+}
+
+/**
  * Where "See it as a learner" goes on the "You're live" step: the live page
  * once the offer is published, an owner preview of an unpublished course, or
  * nothing (no button) for anything else that isn't live. Without an offer it

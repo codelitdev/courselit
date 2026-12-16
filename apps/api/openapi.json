@@ -106236,11 +106236,34 @@
                             "storage_bytes",
                             "max_upload_bytes"
                           ]
+                        },
+                        "trial": {
+                          "type": "object",
+                          "properties": {
+                            "marketing_emails_month": {
+                              "type": "integer",
+                              "nullable": true
+                            },
+                            "storage_bytes": {
+                              "type": "integer",
+                              "nullable": true
+                            },
+                            "max_upload_bytes": {
+                              "type": "integer",
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "marketing_emails_month",
+                            "storage_bytes",
+                            "max_upload_bytes"
+                          ]
                         }
                       },
                       "required": [
                         "pro",
-                        "business"
+                        "business",
+                        "trial"
                       ],
                       "nullable": true
                     }

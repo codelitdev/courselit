@@ -4805,9 +4805,14 @@ export const billingCatalogSchema = z.object({
   currency: z.string().nullable(),
   checkoutAvailable: z.boolean(),
   offers: z.array(billingOfferSchema),
-  /** What each plan allows on this deployment; null when nothing is sold. */
+  /** What each plan, and a free trial of one, allows on this deployment;
+   * null when nothing is sold. */
   limits: z
-    .object({ pro: planLimitValuesSchema, business: planLimitValuesSchema })
+    .object({
+      pro: planLimitValuesSchema,
+      business: planLimitValuesSchema,
+      trial: planLimitValuesSchema,
+    })
     .nullable(),
 });
 

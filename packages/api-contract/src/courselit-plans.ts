@@ -36,18 +36,51 @@ function upload(bytes: number | null): string {
     : `Upload files up to ${size(bytes)}`;
 }
 
-/** The short list shown on a plan. Without limits, only the features. */
+function allowanceLines(limits: CourseLitPlanLimits): string[] {
+  return [
+    emails(limits.marketing_emails_month),
+    storage(limits.storage_bytes),
+    upload(limits.max_upload_bytes),
+  ];
+}
+
+/**
+ * The line under plans that start with a free trial. A trial has its own,
+ * smaller limits, not those on the plan's card.
+ */
+export function courseLitTrialLimitsNote(limits: CourseLitPlanLimits): string {
+  const storageText =
+    limits.storage_bytes === null
+      ? "unlimited storage"
+      : `${size(limits.storage_bytes)} of storage`;
+  const uploadText =
+    limits.max_upload_bytes === null
+      ? "files of any size"
+      : `files up to ${size(limits.max_upload_bytes)}`;
+  const count = limits.marketing_emails_month;
+  const emailText =
+    count === null
+      ? "unlimited marketing emails"
+      : count === 0
+        ? "no marketing emails"
+        : `${count.toLocaleString("en-US")} marketing emails a month`;
+  return `During the trial: ${storageText}, ${uploadText} and ${emailText}.`;
+}
+
+/**
+ * The short list shown on a plan. Without limits, only the features. Business
+ * starts with "Everything in Pro", so it names a limit only where it differs
+ * from Pro's.
+ */
 export function courseLitPlanHighlights(
   plan: CourseLitPlanKey,
-  limits?: CourseLitPlanLimits | null,
+  limits?: Record<CourseLitPlanKey, CourseLitPlanLimits> | null,
 ): string[] {
-  const allowance = limits
-    ? [
-        emails(limits.marketing_emails_month),
-        storage(limits.storage_bytes),
-        upload(limits.max_upload_bytes),
-      ]
-    : [];
+  const proAllowance = limits ? allowanceLines(limits.pro) : [];
+  const allowance =
+    limits && plan === "business"
+      ? allowanceLines(limits.business).filter((line) => !proAllowance.includes(line))
+      : proAllowance;
   return plan === "pro"
     ? [
         "Courses, downloads, communities, website and blog",
