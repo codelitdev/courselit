@@ -24,8 +24,15 @@ The worker is the API image started with `bun apps/api/src/worker.ts`. Give it t
 | `PORT` | Optional | `4000` | The port the API listens on |
 | `NODE_ENV` | Optional | `production` in the image | Set to `production` for deployments. In other modes, system mail is printed to the log instead of sent. |
 | `INTEGRATIONS_ENCRYPTION_KEY` | Recommended | `AUTH_SECRET` | Key that encrypts credentials that schools save, such as payment provider keys. Use a dedicated random value. |
-| `BILLING_MODE` | Recommended | `cloud` | Use `oss` for a self-hosted deployment. It makes every plan feature available to every school, including [single sign-on](/docs/self-hosting/single-sign-on). `cloud` is for CourseLit's hosted service and requires its billing provider settings. |
+| `BILLING_MODE` | Recommended | `cloud` | Use `oss` for a self-hosted deployment. It runs one school and makes every plan feature available to it, including [single sign-on](/docs/self-hosting/single-sign-on). `cloud` is for CourseLit's hosted service and requires its billing provider settings. |
+| `SUPER_ADMIN_EMAIL` | Required with `oss` | none | The email of the account that creates the installation's school. The API and the worker don't start in `oss` mode without it. See [one school per installation](#one-school-per-installation). |
 | `SEED` | Do not set | unset | Seeds sample data for development. Leave it unset. |
+
+### One school per installation
+
+A self-hosted installation (`BILLING_MODE=oss`) runs one school. Only the account that signs in with `SUPER_ADMIN_EMAIL` can create it, and once it exists nobody can create another. If that school is deleted, the super admin can create a new one.
+
+Anyone can still sign in. Others join the school when its owner invites them to the team; until then the admin tells them to ask for an invitation. Hosting many schools is what CourseLit's hosted service is for.
 
 ### Domains
 

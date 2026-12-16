@@ -30,16 +30,16 @@ Words used here:
 - The npm package is `courselit`. The name is reserved with a placeholder release, `0.0.1`.
 - The code lives in **`packages/cli`**. Unlike the other workspace packages, which stay at `0.0.0`, it is published, so it carries the product version.
 - It runs on **Node 24 LTS or later**, so `npx courselit …` works without Bun.
-- It is published together with the `codelit/courselit-*` images, at the same version. `npx courselit@1.0.0-alpha.N install` installs exactly that release.
+- It is published together with the `codelit/courselit-*` images, at the same version. `npx courselit@0.80.0-alpha.N install` installs exactly that release.
 - Each CLI release pins the image versions it installs: CourseLit, MediaLit, SendLit, RustFS, Postgres, Redis and Caddy. The MediaLit and SendLit versions are a set known to work with that CourseLit release.
 
-Pins for development, until the first `1.0.0-alpha` release:
+Pins for development:
 
 | Image | Tag |
 | --- | --- |
 | `codelit/medialit` | `v0.10.1` |
 | `codelit/sendlit` | `v0.0.0` |
-| `codelit/courselit-api`, `-admin`, `-storefront` | The tag deployed on QA at the time (to be filled in) |
+| `codelit/courselit-api`, `-admin`, `-storefront` | `0.80.0-alpha.0`, the first release with one school per self-hosted installation |
 
 ### Publishing
 
@@ -78,12 +78,12 @@ npx courselit install --ci --name prod \
 A self-hosted installation (`BILLING_MODE=oss`) serves **exactly one school**, as a self-hosted v0 did by default. Hosting many schools is what Cloud (`BILLING_MODE=cloud`) is for, so no separate flag is needed: the billing mode decides. v0's `SUPER_ADMIN_EMAIL` keeps its meaning:
 
 - In `oss` mode, `SUPER_ADMIN_EMAIL` is **required**: the API refuses to start without it, with a clear message, as v0 did.
-- Only the signed-in user with that email can create a school, through the normal onboarding. This closes the race in which a stranger reaches the admin first after the server goes live.
-- Once a school exists, `POST /v1/schools` refuses for everyone (`403`, reason `school_limit_reached`), and the admin hides "New school". The check sits in `createSchool` in `apps/api/src/schools.ts`, next to the Cloud-only `schoolCreationRefusal`, so REST and MCP behave the same.
+- Only the signed-in user with that verified email can create a school, through the normal onboarding. This closes the race in which a stranger reaches the admin first after the server goes live.
+- Once a school exists, `POST /v1/schools` refuses for everyone (`403`, reason `school_limit_reached`); a deleted school doesn't count. `GET /v1/schools` returns `canCreateSchool`, so the admin hides "New school" and tells a user with no school to ask for an invitation. The check is `selfHostedSchoolCreationRefusal` in `apps/api/src/schools.ts`, next to the Cloud-only `schoolCreationRefusal`; internal callers such as imports skip it.
 - Signup itself stays open, so invited teammates sign up the normal way. Strangers can create an account but get nothing with it.
 - In `cloud` mode `SUPER_ADMIN_EMAIL` is ignored, and nothing changes.
 
-The installer writes the wizard's admin email to `SUPER_ADMIN_EMAIL`. Today, a public self-hosted 1.0 server lets anyone sign up and create schools with no limits, so this must land before `install` ships ([3.8](#38-before-install-can-ship)).
+The installer writes the wizard's admin email to `SUPER_ADMIN_EMAIL`. This rule ships in `0.80.0-alpha.0`; earlier builds let anyone sign up and create schools with no limits, so the CLI never installs them.
 
 Running `install` again with the same name reconfigures that installation in place. It keeps the existing secrets and any variables added to `.env` by hand. Upgrading is also done this way: run `install` again with a newer CLI.
 
@@ -224,8 +224,8 @@ Video encoding in the MediaLit worker is the largest load.
 
 | Item | Where |
 | --- | --- |
-| One school per self-hosted installation, created only by `SUPER_ADMIN_EMAIL` ([one school per installation](#one-school-per-self-hosted-installation)), with tests and the self-hosting configuration docs. | CourseLit API and admin |
-| A first versioned 1.0 release. Docker Hub has only `qa-*` and `rewrite-*` tags for `courselit-api`. | release-please |
+| ~~One school per self-hosted installation, created only by `SUPER_ADMIN_EMAIL`~~ ([one school per installation](#one-school-per-self-hosted-installation)). Done in `0.80.0-alpha.0`. | CourseLit API and admin |
+| ~~A first versioned release.~~ `0.80.0-alpha.0`, via a `Release-As` footer. | release-please |
 | A tested set of compatible MediaLit and SendLit versions. Development starts from MediaLit `v0.10.1` and SendLit `v0.0.0` ([section 2](#2-package-and-versioning)). | All three repositories |
 | MediaLit's integration tests passing against RustFS, and MediaLit's own self-host compose switched from MinIO to RustFS. | MediaLit repository |
 | The trusted publisher for `courselit` on npmjs.com, and a check that each of the five named providers offers SMTP credentials. | Package owner; release checklist |
@@ -389,7 +389,7 @@ They share the ledger tables `migration_runs`, `migration_mappings` and `migrati
 
 1. **API and admin:** one school per self-hosted installation, created only by `SUPER_ADMIN_EMAIL`.
 2. **API image:** `courselit-internal` with schema migrations; MediaLit and SendLit image pins; RustFS validated.
-3. **CLI:** `install`, released with the first `1.0.0-alpha` tag.
+3. **CLI:** `install`, released with the next `0.80.x` pre-release after `0.80.0-alpha.0`.
 4. **Migration:** the bundle format, the export, and one-pass orchestration over the existing importers.
 5. **Migration:** the missing importers, most valuable first: memberships and progress, admin team, invoices and subscriptions, certificates, then the rest. Each one is its own pull request.
 6. **CLI:** `migrate`.

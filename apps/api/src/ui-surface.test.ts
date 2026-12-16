@@ -211,7 +211,9 @@ describe("admin and learner surfaces", () => {
     expect(settings).toContain("Currency saved.");
     expect(settings).toContain("/api/v1/school/payment-settings");
     expect(settings).not.toContain("/api/v1/settings/payment");
-    expect(shell).toContain('router.replace("/onboarding/setup")');
+    expect(shell).toContain(
+      'router.replace(body.canCreateSchool === false ? "/schools" : "/onboarding/setup")',
+    );
     expect(onboardingApi).toContain("/api/v1/billing/catalog");
     expect(onboardingApi).toContain("/api/v1/schools/subdomain-availability");
     expect(onboardingApi).toContain("/api/v1/school/billing/checkout");

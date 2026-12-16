@@ -33,9 +33,9 @@ Changing `AUTH_SECRET` signs everybody out. Changing `API_KEY_PEPPER` makes ever
 Use one version for all three images.
 
 ```bash
-docker pull codelit/courselit-api:1.0.0-alpha.0
-docker pull codelit/courselit-admin:1.0.0-alpha.0
-docker pull codelit/courselit-storefront:1.0.0-alpha.0
+docker pull codelit/courselit-api:0.80.0-alpha.0
+docker pull codelit/courselit-admin:0.80.0-alpha.0
+docker pull codelit/courselit-storefront:0.80.0-alpha.0
 ```
 
 Replace the version with the release you want to run.
@@ -51,7 +51,7 @@ The API does not create or update its tables when it starts. If the tables are m
 ```bash
 docker run --rm \
   -e DATABASE_URL="postgres://courselit:password@db-host:5432/courselit" \
-  codelit/courselit-api:1.0.0-alpha.0 \
+  codelit/courselit-api:0.80.0-alpha.0 \
   bun apps/api/scripts/migrate.mjs
 ```
 
@@ -75,6 +75,7 @@ docker run -d --name courselit-api -p 4000:4000 \
   -e WEB_ORIGIN="https://admin.example.com" \
   -e PLATFORM_SITE_DOMAIN="example.com" \
   -e BILLING_MODE="oss" \
+  -e SUPER_ADMIN_EMAIL="you@example.com" \
   -e MEDIALIT_SERVER="https://media.example.com" \
   -e MEDIALIT_APIKEY="..." \
   -e EMAIL_HOST="smtp.example.com" \
@@ -82,7 +83,7 @@ docker run -d --name courselit-api -p 4000:4000 \
   -e EMAIL_USER="..." \
   -e EMAIL_PASS="..." \
   -e EMAIL_FROM="CourseLit <no-reply@example.com>" \
-  codelit/courselit-api:1.0.0-alpha.0
+  codelit/courselit-api:0.80.0-alpha.0
 ```
 
 Check that it is healthy.
@@ -94,7 +95,7 @@ curl https://api.example.com/ready
 
 `/health` returns the running version, and `/ready` reports whether the database is reachable. Leave the `SEED` variable unset in production, because it creates sample data for development.
 
-`BILLING_MODE=oss` lets you create any number of schools without a CourseLit plan. The default, `cloud`, is for CourseLit's own hosted service and requires a hosted billing provider.
+`BILLING_MODE=oss` runs one school with every feature and no CourseLit plan. Sign in to the admin with the `SUPER_ADMIN_EMAIL` address to create it; nobody else can, and the API won't start without that variable (see [one school per installation](/docs/self-hosting/configuration#one-school-per-installation)). The default, `cloud`, is for CourseLit's own hosted service and requires a hosted billing provider.
 
 </Step>
 
@@ -109,7 +110,7 @@ Notifications the worker or another API container creates reach open browsers th
 ```bash
 docker run -d --name courselit-worker \
   --env-file courselit-api.env \
-  codelit/courselit-api:1.0.0-alpha.0 \
+  codelit/courselit-api:0.80.0-alpha.0 \
   bun apps/api/src/worker.ts
 ```
 
@@ -126,7 +127,7 @@ The admin image listens on port 3000. It needs only the address of the API.
 ```bash
 docker run -d --name courselit-admin -p 3000:3000 \
   -e API_URL="http://courselit-api:4000" \
-  codelit/courselit-admin:1.0.0-alpha.0
+  codelit/courselit-admin:0.80.0-alpha.0
 ```
 
 Use an address that the admin container can reach, such as the API container's name on a shared Docker network. The admin forwards the browser's requests under `/api` to the API.
@@ -142,7 +143,7 @@ The storefront image listens on port 3001. It also needs only the address of the
 ```bash
 docker run -d --name courselit-storefront -p 3001:3001 \
   -e API_URL="http://courselit-api:4000" \
-  codelit/courselit-storefront:1.0.0-alpha.0
+  codelit/courselit-storefront:0.80.0-alpha.0
 ```
 
 SCORM lessons are unpacked into a cache directory on the storefront container. Set `SCORM_CACHE_DIR` to a writable path if the default temporary directory is not suitable.
@@ -174,7 +175,7 @@ This sketch shows how the containers refer to each other on one Docker network. 
 ```yaml title="compose.yaml"
 services:
   migrate:
-    image: codelit/courselit-api:1.0.0-alpha.0
+    image: codelit/courselit-api:0.80.0-alpha.0
     command: ["bun", "apps/api/scripts/migrate.mjs"]
     environment:
       DATABASE_URL: postgres://courselit:password@db:5432/courselit
@@ -183,7 +184,7 @@ services:
         condition: service_healthy
 
   api:
-    image: codelit/courselit-api:1.0.0-alpha.0
+    image: codelit/courselit-api:0.80.0-alpha.0
     env_file: courselit-api.env
     ports: ["4000:4000"]
     depends_on:
@@ -191,7 +192,7 @@ services:
         condition: service_completed_successfully
 
   worker:
-    image: codelit/courselit-api:1.0.0-alpha.0
+    image: codelit/courselit-api:0.80.0-alpha.0
     command: ["bun", "apps/api/src/worker.ts"]
     env_file: courselit-api.env
     depends_on:
@@ -199,13 +200,13 @@ services:
         condition: service_completed_successfully
 
   admin:
-    image: codelit/courselit-admin:1.0.0-alpha.0
+    image: codelit/courselit-admin:0.80.0-alpha.0
     environment:
       API_URL: http://api:4000
     ports: ["3000:3000"]
 
   storefront:
-    image: codelit/courselit-storefront:1.0.0-alpha.0
+    image: codelit/courselit-storefront:0.80.0-alpha.0
     environment:
       API_URL: http://api:4000
     ports: ["3001:3001"]

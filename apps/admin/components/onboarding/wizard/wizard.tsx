@@ -160,6 +160,9 @@ function uid(): string {
 
 /** A rate-limited school creation says why and how long to wait (#1017). */
 function createSchoolErrorText(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.reason === "school_limit_reached") {
+    return "This installation already has its school, or your account can't create one. Ask a school owner to invite you to their team.";
+  }
   return (error instanceof ApiError && rateLimitErrorMessage(error)) || fallback;
 }
 
