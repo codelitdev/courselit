@@ -457,14 +457,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                       : []),
                     {
                       value: "ai-assistants",
-                      label: (
-                        <span className="inline-flex items-center gap-2">
-                          AI assistants
-                          <span className="rounded-full bg-[var(--primary-soft)] px-1.5 py-0.5 font-mono text-[10.5px] font-semibold leading-none text-primary">
-                            New
-                          </span>
-                        </span>
-                      ),
+                      label: "AI assistants",
                       icon: <Sparkles className="size-4" />,
                     },
                     // Storage and the audit log are for people who manage the school's settings.
