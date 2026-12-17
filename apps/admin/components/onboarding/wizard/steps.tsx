@@ -1,6 +1,9 @@
 "use client";
 
-import { courseLitPlanHighlights } from "@courselit/api-contract/courselit-plans";
+import {
+  courseLitPlanHighlights,
+  courseLitTrialLimitsNote,
+} from "@courselit/api-contract/courselit-plans";
 import { formatMoney } from "@courselit/api-contract/money";
 import { SCHOOL_BRANDING_IMAGE_MAX_BYTES } from "@courselit/api-contract/school-branding";
 import {
@@ -59,6 +62,7 @@ import {
 } from "@/lib/creator-profile";
 import { cn } from "@/lib/utils";
 import {
+  catalogTrialDays,
   checkoutConfirmation,
   type PlanPickerCopy,
   planPricesAvailable,
@@ -1319,7 +1323,6 @@ export function PlanStep({
   checkingOut,
   onOpenCheckout,
   onChangePlan,
-  summaryRows,
   mode,
   copy,
 }: {
@@ -1332,13 +1335,13 @@ export function PlanStep({
   checkingOut: boolean;
   onOpenCheckout: () => void;
   onChangePlan: () => void;
-  summaryRows: Array<{ key: string; name: string; desc: ReactNode; state: RowState }>;
   mode: "form" | "checkout";
   /** Onboarding or Billing-page wording (see `planPickerCopy`). */
   copy: PlanPickerCopy;
 }) {
   const { data, patch } = ctx;
   const pricesAvailable = planPricesAvailable(catalog);
+  const trialLimits = catalogTrialDays(catalog) > 0 ? catalog?.limits?.trial : null;
   const selected = catalog?.offers.find(
     (offer) => offer.plan === data.plan.plan && offer.interval === data.plan.interval,
   );
@@ -1423,7 +1426,6 @@ export function PlanStep({
         title={copy.title}
         sub={copy.sub}
       />
-      {copy.showSetupSummary ? <ProgressList rows={summaryRows} /> : null}
       <section className="flex flex-col gap-3 border-t border-border pt-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">Choose a plan</h2>
@@ -1470,7 +1472,7 @@ export function PlanStep({
                   </>
                 ) : null}
                 <ul className="mt-2 flex flex-col gap-1.5 text-[13px] text-muted-foreground">
-                  {courseLitPlanHighlights(plan, catalog?.limits?.[plan]).map(
+                  {courseLitPlanHighlights(plan, catalog?.limits).map(
                     (line) => (
                       <li key={line} className="flex items-start gap-2">
                         <Check
@@ -1486,6 +1488,9 @@ export function PlanStep({
             );
           })}
         </div>
+        {trialLimits ? (
+          <Hint className="font-bold">{courseLitTrialLimitsNote(trialLimits)}</Hint>
+        ) : null}
         {checkoutError ? (
           <Note
             tone="bad"

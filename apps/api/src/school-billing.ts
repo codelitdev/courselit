@@ -10,7 +10,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import type { BillingBundle } from "./billing.js";
 import * as schema from "./db/schema/index.js";
 import type { AppDb } from "./types.js";
-import { type PlanLimitValues, planLimits } from "./plan-limits-config.js";
+import { type PlanLimitsConfig, planLimits } from "./plan-limits-config.js";
 import { checkoutTrialDays, schoolOwnerAccount } from "./school-trials.js";
 
 export type BillingMode = "cloud" | "oss";
@@ -27,7 +27,7 @@ export type PublicCatalogDto = {
     amountMinor: number;
     trialDays: number;
   }>;
-  limits: { pro: PlanLimitValues; business: PlanLimitValues } | null;
+  limits: PlanLimitsConfig | null;
 };
 
 /**
@@ -61,7 +61,7 @@ export async function readPublicBillingCatalog(
       amountMinor: offer.amountMinor,
       trialDays: options.trialDays ?? offer.displayTrialDays,
     })),
-    limits: { pro: planLimits().pro, business: planLimits().business },
+    limits: planLimits(),
   };
 }
 

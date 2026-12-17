@@ -179,8 +179,6 @@ export type PlanPickerCopy = {
   checkoutSub: string;
   /** The preview pane's badge; null shows none. */
   badge: { tone: "ok" | "wait"; label: string } | null;
-  /** The "Your site" and "First offer" rows belong to onboarding only. */
-  showSetupSummary: boolean;
   leaveLabel: string;
 };
 
@@ -210,7 +208,6 @@ export function planPickerCopy(input: {
       hint: `You'll add your card on the CourseLit checkout page. Your first payment is taken when the ${trialDays}-day trial ends, unless you cancel before then.`,
       checkoutSub: `Add your card on our secure checkout page. Nothing is charged until your ${trialDays}-day trial ends. When you're back, ${input.schoolName} goes live.`,
       badge: { tone: "wait", label: "Not live yet" },
-      showSetupSummary: true,
       leaveLabel: "Finish later",
     };
   }
@@ -221,7 +218,6 @@ export function planPickerCopy(input: {
       hint: "You'll pay on the CourseLit checkout page, then come straight back here as your school goes live.",
       checkoutSub: `Pay for your CourseLit plan on our secure checkout page. When you're back, ${input.schoolName} goes live.`,
       badge: { tone: "wait", label: "Not live yet" },
-      showSetupSummary: true,
       leaveLabel: "Finish later",
     };
   }
@@ -240,7 +236,6 @@ export function planPickerCopy(input: {
     badge: readOnly
       ? { tone: "wait", label: "Read-only" }
       : { tone: "ok", label: "Live" },
-    showSetupSummary: false,
     leaveLabel: "Back to billing",
   };
 }

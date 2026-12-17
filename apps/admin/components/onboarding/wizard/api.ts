@@ -105,8 +105,8 @@ export type BillingCatalog = {
     amountMinor: number;
     trialDays: number;
   }>;
-  /** What each plan allows here; `null` values are unlimited. */
-  limits?: Record<PlanId, CourseLitPlanLimits> | null;
+  /** What each plan and a free trial allow here; `null` values are unlimited. */
+  limits?: Record<PlanId | "trial", CourseLitPlanLimits> | null;
 };
 
 export type SchoolOnboarding = {
