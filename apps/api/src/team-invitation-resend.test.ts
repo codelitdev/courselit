@@ -5,12 +5,14 @@ import { seedWorld } from "./seed.js";
 
 const saved = {
   fetch: globalThis.fetch,
+  server: process.env.SENDLIT_SERVER,
   key: process.env.SENDLIT_PLATFORM_TEAM_API_KEY,
   staffKey: process.env.SENDLIT_STAFF_TEAM_API_KEY,
 };
 afterEach(() => {
   globalThis.fetch = saved.fetch;
   for (const [name, value] of [
+    ["SENDLIT_SERVER", saved.server],
     ["SENDLIT_PLATFORM_TEAM_API_KEY", saved.key],
     ["SENDLIT_STAFF_TEAM_API_KEY", saved.staffKey],
   ] as const) {
@@ -21,6 +23,7 @@ afterEach(() => {
 
 describe("resending a team invitation (#1086)", () => {
   it("emails the new link, which replaces the old one", async () => {
+    process.env.SENDLIT_SERVER = "http://sendlit.test";
     process.env.SENDLIT_PLATFORM_TEAM_API_KEY = "sl_platform_test";
     delete process.env.SENDLIT_STAFF_TEAM_API_KEY;
     const sent: { to?: string; html?: string }[] = [];

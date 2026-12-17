@@ -1,0 +1,208 @@
+{
+  "$schema": "https://frontlit.app/schema/page.v1.json",
+  "title": "Thinkific alternative: CourseLit vs Thinkific",
+  "description": "Compare CourseLit and Thinkific on price, fees and limits. CourseLit is a Thinkific alternative at $29/mo or $290/yr, with API access on every plan.",
+  "robotsAllowed": false,
+  "published": false,
+  "layout": [
+    {
+      "name": "hero",
+      "settings": {
+        "verticalPadding": "py-16",
+        "maxWidth": "max-w-4xl",
+        "background": {
+          "type": "gradient",
+          "backgroundImage": "linear-gradient(135deg, #eef2ff 0%, #f5f3ff 50%, #fdf2f8 100%)",
+          "backgroundImageDark": "linear-gradient(135deg, #1e1b4b 0%, #2e1065 50%, #500724 100%)"
+        },
+        "layout": "centered",
+        "preTitle": "Open-source alternative",
+        "title": "CourseLit vs Thinkific: Which is best for creators?",
+        "titleLevel": "h1",
+        "titleSize": {
+          "mobile": 30,
+          "tablet": 40,
+          "desktop": 48
+        },
+        "description": "*We are open-source.* If you need data privacy and control over your data, you can [self-host CourseLit](/docs/self-hosting). Thinkific is hosted-only; you cannot run it on your own server.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://app.courselit.cluster.clqa.site",
+        "secondaryButtonCaption": "See CourseLit pricing",
+        "secondaryButtonAction": "/pricing",
+        "contentAlignment": "center"
+      }
+    },
+    {
+      "name": "marquee",
+      "settings": {
+        "verticalPadding": "py-6",
+        "items": [
+          {
+            "text": "CourseLit vs Teachable",
+            "href": "/courselit-vs-teachable"
+          },
+          {
+            "text": "CourseLit vs Kajabi",
+            "href": "/courselit-vs-kajabi"
+          },
+          {
+            "text": "CourseLit vs Podia",
+            "href": "/courselit-vs-podia"
+          }
+        ],
+        "direction": "left",
+        "speed": 40
+      }
+    },
+    {
+      "name": "featured",
+      "settings": {
+        "verticalPadding": "py-12",
+        "maxWidth": "max-w-5xl",
+        "layout": "grid",
+        "title": "Why creators look at CourseLit",
+        "titleLevel": "h2",
+        "items": [
+          {
+            "title": "Open source",
+            "description": "Run it on your own server with the self-hosting guide, or use the hosted plan.",
+            "icon": "Code"
+          },
+          {
+            "title": "Flat Pro plan",
+            "description": "$29 a month, or $290 a year.",
+            "icon": "Wallet"
+          },
+          {
+            "title": "No CourseLit transaction fees",
+            "description": "Your payment processor still charges its own fee.",
+            "icon": "Percent"
+          },
+          {
+            "title": "Unlimited on Pro",
+            "description": "Courses, downloads, learners, team members and storage.",
+            "icon": "Infinity"
+          }
+        ]
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## CourseLit vs Thinkific at a glance\n\nBoth platforms offer competing features, but CourseLit puts the core tools in a [flat Pro plan](/pricing) so that you can focus on running your business instead of calculating which plan is right for you.\n\n### Fewer plans to choose between\n\n- Thinkific offers a tiered pricing plan scheme where you have to spend more to unlock more features. For example, Thinkific lists API access and webhooks on its Grow plan.\n\n- CourseLit Pro includes unlimited courses, downloads, learners, team members and storage in one plan. The REST API and an MCP server for AI assistants are on every plan. Learner single sign-on (SSO), SCORM lessons, an audit log and priority support are on the [Business plan](/pricing), at $79 a month or $790 a year.\n\n### Freedom to migrate\n\n- Thinkific does not offer a migration plan if you want to host your school on your own server.\n\n- You can self-host CourseLit with every feature, and your content is reachable through the [REST API](/docs/developers) on the cloud and on your own server. There is no one-click move between the two yet.\n\n### Native email sequences\n\n- Thinkific does not offer email sequences. However, you can integrate third-party systems like MailChimp, but it will cost you extra.\n\n- CourseLit offers [email sequences](/docs/marketing/sequences) built right in. Pro includes 25,000 marketing emails a month, which start with your first payment. You can save money by not buying additional software."
+      }
+    },
+    {
+      "name": "pricing",
+      "settings": {
+        "cssId": "pricing",
+        "verticalPadding": "py-12",
+        "maxWidth": "max-w-6xl",
+        "layout": "grid",
+        "title": "Pricing at a glance",
+        "titleLevel": "h2",
+        "description": "Regular list prices as of 1 December 2026 (Asia/Calcutta), including Thinkific's August 2026 price update.",
+        "pricingSwitcher": true,
+        "monthlyPriceCaption": "Monthly billing",
+        "yearlyPriceCaption": "Yearly billing",
+        "defaultPeriod": "yearly",
+        "tiers": [
+          {
+            "name": "CourseLit Pro",
+            "price": "$29/mo",
+            "priceYearly": "$24.17/mo ($290/yr)",
+            "description": "Flat plan, no CourseLit transaction fees",
+            "features": [
+              "Platform transaction fee (Thinkific Payments / CourseLit): None",
+              "Extra fee if you use your own Stripe or PayPal, in listed countries: None"
+            ],
+            "buttonCaption": "Try CourseLit",
+            "buttonAction": "https://app.courselit.cluster.clqa.site",
+            "highlighted": true
+          },
+          {
+            "name": "Thinkific Start",
+            "price": "$109/mo",
+            "priceYearly": "$82/mo ($978/yr)",
+            "features": [
+              "Platform transaction fee (Thinkific Payments / CourseLit): None",
+              "Extra fee if you use your own Stripe or PayPal, in listed countries: 2%"
+            ]
+          },
+          {
+            "name": "Thinkific Grow",
+            "price": "$219/mo",
+            "priceYearly": "$164/mo ($1,968/yr)",
+            "features": [
+              "Platform transaction fee (Thinkific Payments / CourseLit): None",
+              "Extra fee if you use your own Stripe or PayPal, in listed countries: 1%"
+            ]
+          },
+          {
+            "name": "Thinkific Expand",
+            "price": "$499/mo",
+            "priceYearly": "$374/mo ($4,488/yr)",
+            "features": [
+              "Platform transaction fee (Thinkific Payments / CourseLit): None",
+              "Extra fee if you use your own Stripe or PayPal, in listed countries: 0.5%"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "Thinkific also lists a Plus plan (talk to sales) and a $199/mo branded mobile app add-on. The extra gateway fee applies in the US, Canada, UK and listed EU countries on the first $1M of sales per calendar year.\n\nCourseLit is also free to [self-host](/docs/self-hosting) with every feature (you run the servers, storage and email), and has a [Business plan](/pricing) at $79 a month or $790 a year, which adds learner single sign-on (SSO), SCORM lessons, an audit log, 100,000 marketing emails a month and priority support.\n\nSources: [Thinkific pricing](https://www.thinkific.com/pricing/), [Thinkific's 2026 plan pricing update](https://support.thinkific.com/hc/en-us/articles/41582716364567-Thinkific-s-2026-Plan-Pricing-Update-What-It-Means-for-You), [How much does Thinkific cost](https://support.thinkific.com/hc/en-us/articles/360030721393-How-much-does-Thinkific-cost), [CourseLit pricing](/pricing)."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## What you pay at $1,000, $5,000 and $10,000 a month in course revenue\n\nThe figures below are **monthly platform subscription (yearly billing) plus platform transaction fees only**. They exclude card processing (typically 2.9% + 30¢ for US cards), which you pay on every platform.\n\n### If you use Thinkific Payments\n\n- **$1,000** — CourseLit Pro: **$24.17**; Thinkific Start: **$82**; Thinkific Grow: **$164**; Thinkific Expand: **$374**\n\n- **$5,000** — CourseLit Pro: **$24.17**; Thinkific Start: **$82**; Thinkific Grow: **$164**; Thinkific Expand: **$374**\n\n- **$10,000** — CourseLit Pro: **$24.17**; Thinkific Start: **$82**; Thinkific Grow: **$164**; Thinkific Expand: **$374**\n\n### If you use your own Stripe or PayPal in a listed country\n\n- **$1,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Thinkific Start (2%): $82 + $20 = **$102**; Thinkific Grow (1%): $164 + $10 = **$174**; Thinkific Expand (0.5%): $374 + $5 = **$379**\n\n- **$5,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Thinkific Start (2%): $82 + $100 = **$182**; Thinkific Grow (1%): $164 + $50 = **$214**; Thinkific Expand (0.5%): $374 + $25 = **$399**\n\n- **$10,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Thinkific Start (2%): $82 + $200 = **$282**; Thinkific Grow (1%): $164 + $100 = **$264**; Thinkific Expand (0.5%): $374 + $50 = **$424**\n\nOn monthly billing instead of yearly, add $4.83 for CourseLit Pro ($29 vs $24.17), $27 for Start ($109 vs $82), $55 for Grow ($219 vs $164) and $125 for Expand ($499 vs $374)."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## When Thinkific is the better fit\n\nCourseLit is the cheaper way to sell courses if you want a flat fee, no product caps and the option to self-host. Thinkific is the better fit when you need features that start on its higher plans, and you are willing to pay for them.\n\nChoose Thinkific if:\n\n- You need outgoing webhooks, bulk enrollment, B2B sales and invoicing, phone and priority chat support, or to remove Thinkific branding. Those are listed on Grow.\n\n- You need 10 communities with 200 spaces, 15 administrator accounts, email white-labeling, or revenue sharing with up to 10 partners. Those are listed on Expand.\n\n- You want a branded mobile app. Thinkific lists this as a $199/mo add-on.\n\n- You need Thinkific Plus (talk to sales).\n\n- You already run your school on Thinkific and the cost of moving outweighs the lower CourseLit subscription.\n\nCourseLit includes a REST API on every plan, but does not send outgoing webhooks. Thinkific lists API access and webhooks on Grow.\n\n## Frequently asked questions\n\n### Does Thinkific take a cut of sales?\n\nNot as a platform fee when you use Thinkific Payments. If you use your own Stripe or PayPal account in a listed country, Thinkific adds 2% (Start), 1% (Grow) or 0.5% (Expand) on the first $1M of sales a year. CourseLit does not add a platform transaction fee; you only pay the processor.\n\n### How much is CourseLit compared with Thinkific?\n\n[CourseLit Pro](/pricing) is $29 a month, or $290 a year ($24.17 a month). Thinkific is $82/mo billed yearly ($109 monthly) for Start, $164/mo ($219 monthly) for Grow and $374/mo ($499 monthly) for Expand, as of 1 December 2026.\n\n### Does CourseLit include API access?\n\nYes, on every plan, including Pro. You also get an MCP server, so assistants such as Claude and ChatGPT can work on your school. See the [developer docs](/docs/developers).\n\n### Can I self-host Thinkific or CourseLit?\n\nThinkific is a hosted, proprietary product. CourseLit is open source. You can [run it on your own server](/docs/self-hosting) with every feature at no license cost. CourseLit 1.0 is in pre-release, so self-hosting suits experienced operators."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## Also compare\n\nAlso compare CourseLit with [Teachable](/courselit-vs-teachable), [Kajabi](/courselit-vs-kajabi) and [Podia](/courselit-vs-podia). See [CourseLit pricing](/pricing) and the [documentation](/docs), including the [self-hosting guide](/docs/self-hosting).\n\n> \"I no longer have to duct tape a lot of software together to run my online school\"\n>\n> Rajat Saxena — Founder, CodeLit.dev"
+      }
+    },
+    {
+      "name": "banner",
+      "settings": {
+        "layout": "stacked",
+        "title": "Start earning with what you already know",
+        "titleLevel": "h2",
+        "description": "Join hundreds of creators who are monetizing their knowledge to make a living.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://app.courselit.cluster.clqa.site",
+        "secondaryButtonCaption": ""
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-4",
+        "maxWidth": "max-w-3xl",
+        "text": "*Prices checked on 1 December 2026 (Asia/Calcutta) against official pages.*"
+      }
+    }
+  ]
+}

@@ -55,7 +55,7 @@ Checkout our [documentation](https://docs.courselit.app/introduction/#key-featur
 
 ## Getting started
 
-Visit [courselit.app](https://courselit.app) to use the cloud hosted version. Sign up for a free account to get a 14 days trial period to experience the platform without any restrictions. No credit card required.
+Visit [courselit.app](https://courselit.app) to use the cloud hosted version. Your first plan starts with a 14-day free trial. You add a card at checkout.
 
 To self host CourseLit, follow our [official guide](https://docs.courselit.app/self-hosting/).
 

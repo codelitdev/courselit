@@ -23,7 +23,7 @@
         "buttonAction": "https://app.courselit.cluster.clqa.site",
         "secondaryButtonCaption": "Read the website docs",
         "secondaryButtonAction": "/docs/website",
-        "smallPrint": "14-day free trial. No credit card needed."
+        "smallPrint": "14-day free trial."
       }
     },
     {
@@ -153,7 +153,7 @@
       "settings": {
         "layout": "boxed",
         "title": "Launch your school's website",
-        "description": "Pick a theme, edit your homepage and publish. No card needed for the trial.",
+        "description": "Pick a theme, edit your homepage and publish.",
         "buttonCaption": "Start free trial",
         "buttonAction": "https://app.courselit.cluster.clqa.site",
         "secondaryButtonCaption": "See pricing",

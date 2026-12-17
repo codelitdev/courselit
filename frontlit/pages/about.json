@@ -82,7 +82,7 @@
       "settings": {
         "layout": "boxed",
         "title": "See what CourseLit can do",
-        "description": "Explore the features, or try CourseLit free for 14 days. No card needed.",
+        "description": "Explore the features, or try CourseLit free for 14 days.",
         "buttonCaption": "See the features",
         "buttonAction": "/features",
         "secondaryButtonCaption": "Start free trial",

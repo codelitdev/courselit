@@ -1,0 +1,212 @@
+{
+  "$schema": "https://frontlit.app/schema/page.v1.json",
+  "title": "Teachable alternative: CourseLit vs Teachable",
+  "description": "Compare CourseLit and Teachable on price, fees and limits. CourseLit is a Teachable alternative at $29/mo or $290/yr with no platform fee.",
+  "robotsAllowed": false,
+  "published": false,
+  "layout": [
+    {
+      "name": "hero",
+      "settings": {
+        "verticalPadding": "py-16",
+        "maxWidth": "max-w-4xl",
+        "background": {
+          "type": "gradient",
+          "backgroundImage": "linear-gradient(135deg, #eef2ff 0%, #f5f3ff 50%, #fdf2f8 100%)",
+          "backgroundImageDark": "linear-gradient(135deg, #1e1b4b 0%, #2e1065 50%, #500724 100%)"
+        },
+        "layout": "centered",
+        "preTitle": "Open-source alternative",
+        "title": "CourseLit vs Teachable: Which is best for creators?",
+        "titleLevel": "h1",
+        "titleSize": {
+          "mobile": 30,
+          "tablet": 40,
+          "desktop": 48
+        },
+        "description": "*We are open-source.* If you need data privacy and control over your data, you can [self-host CourseLit](/docs/self-hosting). Teachable is hosted-only; you cannot run it on your own server.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://app.courselit.cluster.clqa.site",
+        "secondaryButtonCaption": "See CourseLit pricing",
+        "secondaryButtonAction": "/pricing",
+        "contentAlignment": "center"
+      }
+    },
+    {
+      "name": "marquee",
+      "settings": {
+        "verticalPadding": "py-6",
+        "items": [
+          {
+            "text": "CourseLit vs Thinkific",
+            "href": "/courselit-vs-thinkific"
+          },
+          {
+            "text": "CourseLit vs Kajabi",
+            "href": "/courselit-vs-kajabi"
+          },
+          {
+            "text": "CourseLit vs Podia",
+            "href": "/courselit-vs-podia"
+          }
+        ],
+        "direction": "left",
+        "speed": 40
+      }
+    },
+    {
+      "name": "featured",
+      "settings": {
+        "verticalPadding": "py-12",
+        "maxWidth": "max-w-5xl",
+        "layout": "grid",
+        "title": "Why creators look at CourseLit",
+        "titleLevel": "h2",
+        "items": [
+          {
+            "title": "Open source",
+            "description": "Run it on your own server with the self-hosting guide, or use the hosted plan.",
+            "icon": "Code"
+          },
+          {
+            "title": "Flat Pro plan",
+            "description": "$29 a month, or $290 a year.",
+            "icon": "Wallet"
+          },
+          {
+            "title": "No CourseLit transaction fees",
+            "description": "Your payment processor still charges its own fee.",
+            "icon": "Percent"
+          },
+          {
+            "title": "Unlimited on Pro",
+            "description": "Courses, downloads, learners, team members and storage.",
+            "icon": "Infinity"
+          }
+        ]
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## CourseLit vs Teachable at a glance\n\nBoth platforms offer competing features, but CourseLit puts the core tools in a [flat Pro plan](/pricing) so that you can focus on running your business instead of calculating which plan is right for you.\n\n### No transaction fees\n\n- Teachable's lower-tier plan (Starter) takes a 7.5% cut from each sale you make. Builder and Growth have no Teachable transaction fee when you use Teachable Payments; US schools that connect their own Stripe account are charged a 2% Teachable integration fee on top of Stripe.\n\n- CourseLit charges a flat monthly fee, with no transaction fees or limitations on student enrollment. Stripe (or another processor) still charges its processing fee, as it does on every platform.\n\n### Unlimited, in one plan\n\n- Teachable offers a tiered pricing plan scheme where you have to spend more to unlock more. Starter includes 5 products, Builder 10 and Growth 50.\n\n- CourseLit Pro includes unlimited courses, downloads, learners, team members and storage in one plan. The REST API and an MCP server for AI assistants are on every plan. Learner single sign-on (SSO), SCORM lessons, an audit log and priority support are on the [Business plan](/pricing).\n\n### Freedom to migrate\n\n- Teachable does not offer a migration plan if you want to host your school on your own server.\n\n- You can self-host CourseLit with every feature, and your content is reachable through the [REST API](/docs/developers) on the cloud and on your own server. There is no one-click move between the two yet.\n\n### Powerful page builder\n\n- Teachable has a very basic page builder.\n\n- CourseLit's page builder is much more capable.\n\n### Open-source vs proprietary\n\n- Teachable is a proprietary platform, so you can't change anything.\n\n- CourseLit is open source, so you can easily extend its functionality on a [self-hosted instance](/docs/self-hosting)."
+      }
+    },
+    {
+      "name": "pricing",
+      "settings": {
+        "cssId": "pricing",
+        "verticalPadding": "py-12",
+        "maxWidth": "max-w-6xl",
+        "layout": "grid",
+        "title": "Pricing at a glance",
+        "titleLevel": "h2",
+        "description": "Regular list prices as of 1 December 2026 (Asia/Calcutta). Teachable was running a Black Friday promotion that day; the figures below are the regular prices, not the promo.",
+        "pricingSwitcher": true,
+        "monthlyPriceCaption": "Monthly billing",
+        "yearlyPriceCaption": "Yearly billing",
+        "defaultPeriod": "yearly",
+        "tiers": [
+          {
+            "name": "CourseLit Pro",
+            "price": "$29/mo",
+            "priceYearly": "$24.17/mo ($290/yr)",
+            "description": "Flat plan, no CourseLit transaction fees",
+            "features": [
+              "Platform transaction fee: None",
+              "Products: Unlimited",
+              "Trial: 14 days, card needed, charged when it ends"
+            ],
+            "buttonCaption": "Try CourseLit",
+            "buttonAction": "https://app.courselit.cluster.clqa.site",
+            "highlighted": true
+          },
+          {
+            "name": "Teachable Starter",
+            "price": "$39/mo",
+            "priceYearly": "$29/mo ($348/yr)",
+            "features": [
+              "Platform transaction fee: 7.5%",
+              "Products: 5",
+              "Trial: 7 days, 30-day money-back"
+            ]
+          },
+          {
+            "name": "Teachable Builder",
+            "price": "$89/mo",
+            "priceYearly": "$69/mo ($828/yr)",
+            "features": [
+              "Platform transaction fee: None",
+              "Products: 10",
+              "Trial: 7 days, 30-day money-back"
+            ]
+          },
+          {
+            "name": "Teachable Growth",
+            "price": "$189/mo",
+            "priceYearly": "$139/mo ($1,668/yr)",
+            "features": [
+              "Platform transaction fee: None",
+              "Products: 50",
+              "Trial: 7 days, 30-day money-back"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "Teachable also lists a Custom plan (contact sales). CourseLit is also free to [self-host](/docs/self-hosting) with every feature (you run the servers, storage and email), and has a [Business plan](/pricing) at $79 a month or $790 a year, which adds learner single sign-on (SSO), SCORM lessons, an audit log, 100,000 marketing emails a month and priority support.\n\nSources: [Teachable pricing](https://teachable.com/pricing), [Teachable fees](https://support.teachable.com/en/articles/11682553-teachable-fees), [CourseLit pricing](/pricing)."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## What you pay at $1,000, $5,000 and $10,000 a month in course revenue\n\nThe figures below are **monthly platform subscription (yearly billing) plus platform transaction fees only**. They exclude card processing (Teachable Payments or Stripe, typically 2.9% + 30¢ for US cards), which you pay on every platform.\n\n- **$1,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Teachable Starter (7.5%): $29 + $75 = **$104**; Teachable Builder (0%): $69 + $0 = **$69**; Teachable Growth (0%): $139 + $0 = **$139**\n\n- **$5,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Teachable Starter (7.5%): $29 + $375 = **$404**; Teachable Builder (0%): $69 + $0 = **$69**; Teachable Growth (0%): $139 + $0 = **$139**\n\n- **$10,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Teachable Starter (7.5%): $29 + $750 = **$779**; Teachable Builder (0%): $69 + $0 = **$69**; Teachable Growth (0%): $139 + $0 = **$139**\n\nIf you are a US school that uses your own Stripe account instead of Teachable Payments, Teachable adds a 2% integration fee on top of Stripe's processing. On monthly billing instead of yearly, add $4.83 for CourseLit Pro ($29 vs $24.17), $10 for Starter ($39 vs $29), $20 for Builder ($89 vs $69) and $50 for Growth ($189 vs $139)."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## When Teachable is the better fit\n\nCourseLit is the cheaper way to sell courses if you want a flat fee, no product caps and the option to self-host. Teachable may still be the better fit in a few cases.\n\nChoose Teachable if:\n\n- You already run your school on Teachable and the cost of moving outweighs the lower CourseLit subscription.\n\n- You want a 30-day money-back guarantee on top of a trial. Teachable offers a 7-day trial and a 30-day money-back guarantee; CourseLit offers a 14-day trial.\n\n- You need the Custom plan listed on Teachable's public pricing page (contact sales), which is described as having flexible product limits.\n\nTeachable Starter is limited to 5 products and adds a 7.5% transaction fee. Builder and Growth have no Teachable platform fee when you use Teachable Payments, but they cap you at 10 and 50 products and cost more per month than CourseLit Pro. US schools that connect their own Stripe account also pay a 2% Teachable integration fee.\n\n## Frequently asked questions\n\n### Does Teachable take a cut of sales?\n\nOn the Starter plan, yes: a 7.5% Teachable transaction fee on each sale. Builder and Growth have no Teachable platform fee when you use Teachable Payments. Card processing still applies everywhere. CourseLit does not add a platform transaction fee; you only pay the processor.\n\n### How much is CourseLit compared with Teachable?\n\n[CourseLit Pro](/pricing) is $29 a month, or $290 a year ($24.17 a month). Teachable is $29/mo billed yearly ($39 monthly) for Starter, $69/mo ($89 monthly) for Builder and $139/mo ($189 monthly) for Growth, as of 1 December 2026.\n\n### Can I self-host Teachable or CourseLit?\n\nTeachable is a hosted, proprietary product. CourseLit is open source. You can [run it on your own server](/docs/self-hosting) with every feature at no license cost. CourseLit 1.0 is in pre-release, so self-hosting suits experienced operators."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## Also compare\n\nAlso compare CourseLit with [Thinkific](/courselit-vs-thinkific), [Kajabi](/courselit-vs-kajabi) and [Podia](/courselit-vs-podia). See [CourseLit pricing](/pricing) and the [documentation](/docs), including the [self-hosting guide](/docs/self-hosting).\n\n> \"I no longer have to duct tape a lot of software together to run my online school\"\n>\n> Rajat Saxena — Founder, CodeLit.dev"
+      }
+    },
+    {
+      "name": "banner",
+      "settings": {
+        "layout": "stacked",
+        "title": "Start earning with what you already know",
+        "titleLevel": "h2",
+        "description": "Join hundreds of creators who are monetizing their knowledge to make a living.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://app.courselit.cluster.clqa.site",
+        "secondaryButtonCaption": ""
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-4",
+        "maxWidth": "max-w-3xl",
+        "text": "*Prices checked on 1 December 2026 (Asia/Calcutta) against official pages.*"
+      }
+    }
+  ]
+}
