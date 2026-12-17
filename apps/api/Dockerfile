@@ -54,12 +54,15 @@ COPY --from=prod-deps /app/packages/learner-i18n/node_modules ./packages/learner
 COPY --from=builder --chown=courselit:courselit /app/apps/api/src ./apps/api/src
 COPY --from=builder --chown=courselit:courselit /app/apps/api/drizzle ./apps/api/drizzle
 COPY --from=builder --chown=courselit:courselit /app/apps/api/scripts/migrate.mjs ./apps/api/scripts/migrate.mjs
+# The commands `npx courselit` runs in this image (apps/api/src/internal-cli.ts).
+COPY --from=builder --chmod=755 /app/apps/api/bin/courselit-internal /usr/local/bin/courselit-internal
 COPY --from=builder --chown=courselit:courselit /app/packages/api-contract/src ./packages/api-contract/src
 COPY --from=builder --chown=courselit:courselit /app/packages/lesson-content/src ./packages/lesson-content/src
 COPY --from=builder --chown=courselit:courselit /app/packages/learner-i18n/src ./packages/learner-i18n/src
 
 # Verify production workspace links and migration imports in the final image.
 RUN cd apps/api && bun -e 'try { await import("./scripts/migrate.mjs"); } catch (error) { if (error.message !== "DATABASE_URL_REQUIRED") throw error; }'
+RUN courselit-internal version
 
 USER courselit
 EXPOSE 4000
