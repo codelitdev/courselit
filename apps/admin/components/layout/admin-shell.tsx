@@ -88,6 +88,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [authError, setAuthError] = useState<string | null>(null);
   const [account, setAccount] = useState<CurrentAccount | null>(null);
   const [schools, setSchools] = useState<School[]>([]);
+  const [canCreateSchool, setCanCreateSchool] = useState(false);
   const [pageLoaders, setPageLoaders] = useState<Map<string, string>>(
     () => new Map(),
   );
@@ -207,12 +208,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           return;
         }
 
-        const body = (await schoolsResponse.json()) as { items?: School[] };
+        const body = (await schoolsResponse.json()) as {
+          items?: School[];
+          canCreateSchool?: boolean;
+        };
         const items = Array.isArray(body.items) ? body.items : [];
         if (cancelled) return;
         setSchools(items);
+        setCanCreateSchool(body.canCreateSchool === true);
         if (items.length === 0 && !schoolOptional) {
-          router.replace("/onboarding/setup");
+          // Someone who can't create a school (a self-hosted installation
+          // has its one school) is told to ask for an invitation instead.
+          router.replace(body.canCreateSchool === false ? "/schools" : "/onboarding/setup");
           return;
         }
         // First load of a session: an owner with an unfinished setup is offered
@@ -310,7 +317,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : (
           <SidebarProvider defaultOpen={true}>
-            <AppSidebar schools={schools} account={account} />
+            <AppSidebar
+              schools={schools}
+              account={account}
+              canCreateSchool={canCreateSchool}
+            />
             <SidebarInset>
               <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
                 <SidebarTrigger className="-ml-1" />

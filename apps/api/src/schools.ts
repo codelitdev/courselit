@@ -137,6 +137,59 @@ export function toSchoolDto(
 }
 
 /**
+ * The email of the one account that may create a self-hosted installation's
+ * school (`SUPER_ADMIN_EMAIL`), normalized, or null when it isn't set. The API
+ * refuses to start in `oss` mode without it (runtime.ts).
+ */
+export function superAdminEmail(
+  value: string | undefined = process.env.SUPER_ADMIN_EMAIL,
+): string | null {
+  const email = value?.trim();
+  return email ? normalizeEmail(email) : null;
+}
+
+/**
+ * Why this account can't create a school on a self-hosted installation
+ * (`oss` mode), or null when it can. An installation runs one school, and only
+ * the account with the verified `SUPER_ADMIN_EMAIL` creates it. Deleted
+ * schools don't count, so the super admin can start over.
+ */
+export async function selfHostedSchoolCreationRefusal(
+  db: AppDb,
+  principalId: string,
+  adminEmail: string | null = superAdminEmail(),
+): Promise<PlatformError | null> {
+  const refusal = createPlatformError("forbidden", {
+    safeDetails: { reason: "school_limit_reached" },
+  });
+  if (!adminEmail) return refusal;
+  const [account] = await db
+    .select({ email: schema.user.email, emailVerified: schema.user.emailVerified })
+    .from(schema.user)
+    .where(eq(schema.user.id, principalId))
+    .limit(1);
+  if (!account?.emailVerified || normalizeEmail(account.email) !== adminEmail) {
+    return refusal;
+  }
+  const [existing] = await db
+    .select({ id: schema.schools.id })
+    .from(schema.schools)
+    .where(ne(schema.schools.status, "deleted"))
+    .limit(1);
+  return existing ? refusal : null;
+}
+
+/** Whether this account may create a school now; Cloud's rate limit isn't checked here. */
+export async function canCreateSchool(
+  db: AppDb,
+  principalId: string,
+  billingMode: "cloud" | "oss",
+): Promise<boolean> {
+  if (billingMode === "cloud") return true;
+  return (await selfHostedSchoolCreationRefusal(db, principalId)) === null;
+}
+
+/**
  * The rate limit error when the account has used up its daily school
  * creations (S15), naming the limit and when the next one is allowed.
  */
@@ -167,8 +220,9 @@ export async function createSchool(
     /**
      * Set by the public create-school route. In `cloud` mode every school
      * waits for checkout (`pending_checkout`), where the account's first
-     * checkout includes the trial; school creation is also rate-limited. Internal
-     * callers (imports, tests) leave it unset and get an active school.
+     * checkout includes the trial; school creation is also rate-limited. In
+     * `oss` mode only the super admin creates the installation's one school.
+     * Internal callers (imports, tests) leave it unset and get an active school.
      */
     billingMode?: "cloud" | "oss";
   },
@@ -176,6 +230,10 @@ export async function createSchool(
 ): Promise<{ ok: true; value: SchoolDto } | { ok: false; error: PlatformError }> {
   if (input.billingMode === "cloud") {
     const refusal = await schoolCreationRefusal(db, input.principalId, clock);
+    if (refusal) return { ok: false, error: refusal };
+  }
+  if (input.billingMode === "oss") {
+    const refusal = await selfHostedSchoolCreationRefusal(db, input.principalId);
     if (refusal) return { ok: false, error: refusal };
   }
   const duplicate = await db

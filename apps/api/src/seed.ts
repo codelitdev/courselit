@@ -59,7 +59,7 @@ function cookiesFromResponse(response: Response): string {
   return header.split(";", 1)[0]!;
 }
 
-async function signUp(
+export async function signUp(
   runtime: Runtime,
   name: string,
   email: string,

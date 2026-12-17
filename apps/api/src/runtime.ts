@@ -34,6 +34,7 @@ import {
   TELEMETRY_IDENTIFIER_KEYS,
   TELEMETRY_PROPERTY_ALLOWLIST,
 } from "./permissions.js";
+import { superAdminEmail } from "./schools.js";
 import { sendLitConfig } from "./sendlit-client.js";
 import type { AppDb } from "./types.js";
 import { createUnsplashClientFromEnv, type UnsplashClient } from "./unsplash.js";
@@ -240,6 +241,18 @@ export async function createPgliteRuntime(options: {
   };
 }
 
+/**
+ * A self-hosted installation (`BILLING_MODE=oss`) runs one school, which only
+ * the `SUPER_ADMIN_EMAIL` account can create, so the API won't start without it.
+ */
+export function assertSelfHostedConfig(env: NodeJS.ProcessEnv): void {
+  if (env.BILLING_MODE === "oss" && !superAdminEmail(env.SUPER_ADMIN_EMAIL)) {
+    throw new Error(
+      "SUPER_ADMIN_EMAIL is required when BILLING_MODE=oss: set it to the email of the account that creates this installation's school.",
+    );
+  }
+}
+
 /** Production runtime; migrations are applied by the application deployment. */
 export async function createPostgresRuntime(options: {
   databaseUrl: string;
@@ -256,6 +269,7 @@ export async function createPostgresRuntime(options: {
   gifs?: GifClient;
   paymentProvider?: PaymentProvider;
 }): Promise<Runtime> {
+  assertSelfHostedConfig(process.env);
   const client = new Pool({ connectionString: options.databaseUrl });
   await client.query("select 1");
   const requiredTables = [

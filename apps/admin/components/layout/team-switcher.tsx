@@ -59,9 +59,11 @@ function SchoolMark({ school, className }: { school?: School; className?: string
 export function TeamSwitcher({
   schools,
   currentSchoolId,
+  canCreateSchool = false,
 }: {
   schools: School[];
   currentSchoolId: string | null;
+  canCreateSchool?: boolean;
 }) {
   const { isMobile } = useSidebar();
   const [switching, setSwitching] = useState(false);
@@ -155,15 +157,19 @@ export function TeamSwitcher({
                 );
               })
             )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild className="gap-2 p-2">
-              <Link href="/onboarding/setup?new=1">
-                <div className="flex size-6 items-center justify-center rounded-md border bg-transparent">
-                  <Plus className="size-4" />
-                </div>
-                <div className="font-medium text-muted-foreground">Add school</div>
-              </Link>
-            </DropdownMenuItem>
+            {canCreateSchool ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild className="gap-2 p-2">
+                  <Link href="/onboarding/setup?new=1">
+                    <div className="flex size-6 items-center justify-center rounded-md border bg-transparent">
+                      <Plus className="size-4" />
+                    </div>
+                    <div className="font-medium text-muted-foreground">Add school</div>
+                  </Link>
+                </DropdownMenuItem>
+              </>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
