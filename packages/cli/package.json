@@ -1,0 +1,33 @@
+{
+  "name": "courselit",
+  "version": "0.80.0-alpha.0",
+  "description": "Install a self-hosted CourseLit on one server",
+  "type": "module",
+  "bin": {
+    "courselit": "dist/index.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "bun build src/index.ts --target=node --format=esm --outfile=dist/index.mjs --banner='#!/usr/bin/env node'",
+    "test": "bun test",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "biome lint ."
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codelitdev/courselit.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://courselit.app/docs/self-hosting",
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "@types/node": "22.20.1",
+    "typescript": "5.9.3"
+  }
+}

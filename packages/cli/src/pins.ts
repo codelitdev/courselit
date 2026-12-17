@@ -1,0 +1,25 @@
+import pkg from "../package.json" with { type: "json" };
+
+/** The CLI carries the product version and installs CourseLit images of that version. */
+export const CLI_VERSION: string = pkg.version;
+
+/**
+ * The images this CLI release installs. MediaLit and SendLit are a set known
+ * to work with this CourseLit version; RustFS is the exact version MediaLit's
+ * integration tests run against. See docs/cli.md, section 2.
+ */
+export const IMAGES = {
+  courselitApi: `codelit/courselit-api:${CLI_VERSION}`,
+  courselitAdmin: `codelit/courselit-admin:${CLI_VERSION}`,
+  courselitStorefront: `codelit/courselit-storefront:${CLI_VERSION}`,
+  // Media option 2 (RustFS) needs the next MediaLit release: v0.10.1 sends a
+  // copy request RustFS refuses (fixed in codelitdev/medialit#381).
+  medialit: "codelit/medialit:v0.10.1",
+  sendlit: "codelit/sendlit:v0.0.0",
+  rustfs: "rustfs/rustfs:1.0.7",
+  postgres: "postgres:17",
+  redis: "redis:7",
+  caddy: "caddy:2",
+};
+
+export type ImageSet = { [K in keyof typeof IMAGES]: string };

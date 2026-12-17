@@ -1,0 +1,122 @@
+import { parseArgs } from "node:util";
+import { ConfigError } from "./config.ts";
+import { type InstallFlags, install, SECRET_ENV } from "./install.ts";
+import { CLI_VERSION } from "./pins.ts";
+
+const HELP = `courselit ${CLI_VERSION}
+
+Usage:
+  npx courselit install            Set up or update a self-hosted CourseLit
+  npx courselit --version
+
+install asks its questions, or takes them as flags with --ci:
+  --ci                        Don't ask; fail when something is missing
+  --name <name>               Installation name (default: courselit). Files go
+                              in ~/.courselit/<name>/
+  --dir <path>                Use <path> instead of ~/.courselit
+  --domain <domain>           The platform domain, such as example.com
+  --admin-email <email>       The only account that can create the school
+  --server-ip <ipv4>          Shown to schools as the A record for apex domains
+  --media <existing|rustfs|s3>
+  --medialit-server <url>     With --media existing (default: hosted MediaLit)
+  --s3-endpoint <url>         With --media s3, and:
+  --s3-region <region>
+  --s3-private-bucket <name>
+  --s3-public-bucket <name>
+  --s3-public-url <url>       The public bucket's URL, or its CDN
+  --email-provider <ses|postmark|resend|sendgrid|mailgun|smtp>
+  --smtp-host <host>
+  --smtp-port <port>          A STARTTLS port (default: 587)
+  --smtp-user <user>
+  --email-from-name <name>    (default: CourseLit)
+  --email-from-address <email>
+  --skip-checks               Skip the Docker, port and server size checks
+
+Credentials are read from environment variables, so they stay out of your
+shell history:
+  ${SECRET_ENV.smtpPassword}       SMTP password
+  ${SECRET_ENV.medialitApiKey}     With --media existing
+  ${SECRET_ENV.s3AccessKey}       With --media s3
+  ${SECRET_ENV.s3SecretKey}       With --media s3
+
+Running install again with the same name updates that installation. It keeps
+its secrets, and the previous answers are the defaults.
+`;
+
+const INSTALL_OPTIONS = {
+  ci: { type: "boolean" },
+  dir: { type: "string" },
+  name: { type: "string" },
+  domain: { type: "string" },
+  "admin-email": { type: "string" },
+  "server-ip": { type: "string" },
+  media: { type: "string" },
+  "medialit-server": { type: "string" },
+  "s3-endpoint": { type: "string" },
+  "s3-region": { type: "string" },
+  "s3-private-bucket": { type: "string" },
+  "s3-public-bucket": { type: "string" },
+  "s3-public-url": { type: "string" },
+  "email-provider": { type: "string" },
+  "smtp-host": { type: "string" },
+  "smtp-port": { type: "string" },
+  "smtp-user": { type: "string" },
+  "email-from-name": { type: "string" },
+  "email-from-address": { type: "string" },
+  "skip-checks": { type: "boolean" },
+} as const;
+
+const camel = (flag: string) =>
+  flag.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+
+export function parseInstallFlags(args: string[]): InstallFlags {
+  const { values } = parseArgs({ args, options: INSTALL_OPTIONS, strict: true });
+  const flags: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(values)) flags[camel(key)] = value;
+  return flags as InstallFlags;
+}
+
+export async function main(argv: string[]): Promise<number> {
+  const [command, ...rest] = argv;
+  if (!command || command === "help" || command === "--help" || command === "-h") {
+    process.stdout.write(HELP);
+    return command ? 0 : 1;
+  }
+  if (command === "--version" || command === "-v" || command === "version") {
+    console.log(CLI_VERSION);
+    return 0;
+  }
+  if (command !== "install") {
+    console.error(`Unknown command "${command}". Run \`npx courselit --help\`.`);
+    return 1;
+  }
+  if (rest.includes("--help") || rest.includes("-h")) {
+    process.stdout.write(HELP);
+    return 0;
+  }
+  const major = Number(process.versions.node.split(".")[0]);
+  if (major < 24 && !process.versions.bun) {
+    console.error(
+      `courselit needs Node.js 24 or later; this is ${process.versions.node}.`,
+    );
+    return 1;
+  }
+  try {
+    await install(parseInstallFlags(rest));
+    return 0;
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      console.error(error.message);
+      return 1;
+    }
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      String(error.code).startsWith("ERR_PARSE_ARGS")
+    ) {
+      console.error(`${error.message}. Run \`npx courselit --help\`.`);
+      return 1;
+    }
+    throw error;
+  }
+}
