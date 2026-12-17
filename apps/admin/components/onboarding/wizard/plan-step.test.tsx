@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { type PlanPickerMode, planPickerCopy } from "@/lib/plan-picker";
+import { planPickerCopy } from "@/lib/plan-picker";
 import type { BillingCatalog } from "./api";
-import { emptyWizardData, planDraftNote, type WizardData } from "./flow";
+import { emptyWizardData, type WizardData } from "./flow";
 import { PlanStep } from "./steps";
 
 function offer(price: WizardData["price"]): WizardData {
@@ -47,11 +47,7 @@ function catalog(trialDays: number): BillingCatalog {
   };
 }
 
-function render(
-  data: WizardData,
-  mode: PlanPickerMode = "onboarding",
-  billing: BillingCatalog | null = null,
-) {
+function render(data: WizardData, billing: BillingCatalog | null = null) {
   return renderToStaticMarkup(
     <PlanStep
       ctx={{ data, patch: () => {}, errors: {} } as never}
@@ -63,38 +59,27 @@ function render(
       checkingOut={false}
       onOpenCheckout={() => {}}
       onChangePlan={() => {}}
-      draftNote={planDraftNote(data)}
       mode="form"
-      copy={planPickerCopy({ mode, schoolName: "Inkwell" })}
+      copy={planPickerCopy({ mode: "onboarding", schoolName: "Inkwell" })}
     />,
   );
 }
 
 describe("onboarding Plan step", () => {
-  test("goes straight to the plans when the offer goes live with the school", () => {
-    const html = render(free);
-    expect(html).toContain("Choose a plan");
-    expect(html).not.toContain("Your site");
-    expect(html).not.toContain("First offer");
-    expect(html).not.toContain("stays a draft");
-  });
-
-  test("warns that a paid offer without a price stays a draft", () => {
-    expect(render(unpriced)).toContain("Night Owls stays a draft until you add a price.");
-  });
-
-  test("has no draft warning without an offer", () => {
-    expect(planDraftNote({ ...unpriced, offer: null })).toBeNull();
-  });
-
-  test("has no draft warning when picking a plan from Billing", () => {
-    expect(render(unpriced, "manage")).not.toContain("stays a draft");
+  test("goes straight to the plans, whatever the first offer is", () => {
+    for (const data of [free, unpriced, emptyWizardData()]) {
+      const html = render(data);
+      expect(html).toContain("Choose a plan");
+      expect(html).not.toContain("Your site");
+      expect(html).not.toContain("First offer");
+      expect(html).not.toContain("draft");
+    }
   });
 
   test("says what the trial allows only when checkout starts one", () => {
     const note =
       "During the trial: 500 MB of storage, files up to 100 MB and no marketing emails.";
-    expect(render(free, "onboarding", catalog(14))).toContain(note);
-    expect(render(free, "onboarding", catalog(0))).not.toContain("During the trial");
+    expect(render(free, catalog(14))).toContain(note);
+    expect(render(free, catalog(0))).not.toContain("During the trial");
   });
 });

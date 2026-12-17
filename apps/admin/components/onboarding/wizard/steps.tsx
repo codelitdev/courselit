@@ -1323,7 +1323,6 @@ export function PlanStep({
   checkingOut,
   onOpenCheckout,
   onChangePlan,
-  draftNote,
   mode,
   copy,
 }: {
@@ -1336,8 +1335,6 @@ export function PlanStep({
   checkingOut: boolean;
   onOpenCheckout: () => void;
   onChangePlan: () => void;
-  /** Set when the paid offer has no price yet (see `planDraftNote`). */
-  draftNote: string | null;
   mode: "form" | "checkout";
   /** Onboarding or Billing-page wording (see `planPickerCopy`). */
   copy: PlanPickerCopy;
@@ -1429,11 +1426,6 @@ export function PlanStep({
         title={copy.title}
         sub={copy.sub}
       />
-      {copy.showDraftNote && draftNote ? (
-        <Note tone="warn" icon={<CircleAlert aria-hidden className="size-4" />}>
-          {draftNote}
-        </Note>
-      ) : null}
       <section className="flex flex-col gap-3 border-t border-border pt-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold">Choose a plan</h2>

@@ -69,7 +69,6 @@ import {
   offerTitleOr,
   parseDraft,
   pickOfferPatch,
-  planDraftNote,
   previousStep,
   resolveResumeStep,
   resumeRows,
@@ -1431,7 +1430,6 @@ export function SetupWizard({
               setSaving(false);
               setCancelled(true);
             }}
-            draftNote={planDraftNote(data)}
             mode={planMode}
             copy={pickerCopy}
           />
