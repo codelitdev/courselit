@@ -1,0 +1,228 @@
+{
+  "$schema": "https://frontlit.app/schema/page.v1.json",
+  "title": "CourseLit vs Podia: Which is best for creators?",
+  "description": "Compare CourseLit and Podia on price, transaction fees and limits. CourseLit Pro is $29/mo or $290/yr with no platform fee. See when Podia still fits.",
+  "robotsAllowed": false,
+  "published": false,
+  "layout": [
+    {
+      "name": "hero",
+      "settings": {
+        "verticalPadding": "py-16",
+        "maxWidth": "max-w-4xl",
+        "background": {
+          "type": "gradient",
+          "backgroundImage": "linear-gradient(135deg, #eef2ff 0%, #f5f3ff 50%, #fdf2f8 100%)",
+          "backgroundImageDark": "linear-gradient(135deg, #1e1b4b 0%, #2e1065 50%, #500724 100%)"
+        },
+        "layout": "centered",
+        "preTitle": "Open-source alternative",
+        "title": "CourseLit vs Podia: Which is best for creators?",
+        "titleLevel": "h1",
+        "titleSize": {
+          "mobile": 30,
+          "tablet": 40,
+          "desktop": 48
+        },
+        "description": "*We are open-source.* If you need data privacy and control over your data, you can [self-host CourseLit](/docs/self-hosting). Podia is hosted-only; you cannot run it on your own server.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://app.courselit.cluster.clqa.site",
+        "secondaryButtonCaption": "See CourseLit pricing",
+        "secondaryButtonAction": "/pricing",
+        "contentAlignment": "center"
+      }
+    },
+    {
+      "name": "marquee",
+      "settings": {
+        "verticalPadding": "py-6",
+        "items": [
+          {
+            "text": "CourseLit vs Teachable",
+            "href": "/courselit-vs-teachable"
+          },
+          {
+            "text": "CourseLit vs Thinkific",
+            "href": "/courselit-vs-thinkific"
+          },
+          {
+            "text": "CourseLit vs Kajabi",
+            "href": "/courselit-vs-kajabi"
+          }
+        ],
+        "direction": "left",
+        "speed": 40
+      }
+    },
+    {
+      "name": "featured",
+      "settings": {
+        "verticalPadding": "py-12",
+        "maxWidth": "max-w-5xl",
+        "layout": "grid",
+        "title": "Why creators look at CourseLit",
+        "titleLevel": "h2",
+        "items": [
+          {
+            "title": "Open source",
+            "description": "Run it on your own server with the self-hosting guide, or use the hosted plan.",
+            "icon": "Code"
+          },
+          {
+            "title": "Flat Pro plan",
+            "description": "$29 a month, or $290 a year.",
+            "icon": "Wallet"
+          },
+          {
+            "title": "No CourseLit transaction fees",
+            "description": "Your payment processor still charges its own fee.",
+            "icon": "Percent"
+          },
+          {
+            "title": "Unlimited on Pro",
+            "description": "Courses, downloads, learners, team members and storage.",
+            "icon": "Infinity"
+          }
+        ]
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## CourseLit vs Podia at a glance\n\nBoth platforms help you sell courses, digital downloads and memberships from your own site. Podia is a polished all-in-one for solo creators, with community, email, events and coaching in the same account. CourseLit is an open-source Podia alternative that puts the core tools — courses, a website, email automations, blogs and communities — in a [flat Pro plan](/pricing) so you can focus on running your business instead of calculating which plan is right for you.\n\n### No CourseLit transaction fees\n\n- Podia's Mover plan charges a 5% transaction fee on each sale, on top of Stripe or PayPal processing (typically 2.9% + 30¢, which varies by location). There are no Podia fees on Shaker or Earthquaker; you still pay the processor.\n\n- CourseLit charges a flat monthly fee, with no transaction fees and no student-enrollment caps. Stripe (or another processor) still charges its processing fee, as it does on every platform.\n\n### Limits vs a flat plan\n\n- Podia caps what you can publish and who you can email. Mover includes 50 products, 500 videos, 25 community spaces and 100 email subscribers. Shaker includes 150 products, 1,000 videos, 100 spaces and 500 subscribers, plus an assistant, affiliates, upsells, PayPal and Zapier. Earthquaker removes the product, video, space and assistant caps and includes 1,000 email subscribers. You can buy more email subscribers; Podia does not auto-upgrade your plan.\n\n- CourseLit Pro includes unlimited courses, downloads, learners, team members and storage in one plan, plus a website with a no-code page builder, a community, a blog, graded quizzes and 25,000 marketing emails a month. The REST API and an MCP server for AI assistants are on every plan. Learner single sign-on (SSO), SCORM lessons, an audit log and priority support are on the [Business plan](/pricing).\n\n### Freedom to migrate\n\n- Podia will help you move courses, downloads and customer emails onto Podia (up to 50 products on Mover and 150 on Shaker or Earthquaker). It does not offer a way to host your school on your own server.\n\n- You can self-host CourseLit with every feature, and your content is reachable through the [REST API](/docs/developers) on the cloud and on your own server. There is no one-click move between the two yet.\n\n### Open-source vs proprietary\n\n- Podia is a proprietary platform, so you can't change the product itself.\n\n- CourseLit is open source, so you can extend it on a [self-hosted instance](/docs/self-hosting).\n\n### Native email on both sides\n\n- Podia includes email on every plan, with the subscriber caps above. Sequences, automations and newsletters are part of the product.\n\n- CourseLit also includes [broadcasts and email sequences](/docs/marketing), so you do not have to buy a separate email tool. There is no cap on contacts. Pro includes 25,000 marketing emails a month, which start with your first payment."
+      }
+    },
+    {
+      "name": "pricing",
+      "settings": {
+        "cssId": "pricing",
+        "verticalPadding": "py-12",
+        "maxWidth": "max-w-6xl",
+        "layout": "grid",
+        "title": "Pricing at a glance",
+        "titleLevel": "h2",
+        "description": "Regular list prices as of 1 December 2026 (Asia/Calcutta). No promotional discount was applied.",
+        "pricingSwitcher": true,
+        "monthlyPriceCaption": "Monthly billing",
+        "yearlyPriceCaption": "Yearly billing",
+        "defaultPeriod": "yearly",
+        "tiers": [
+          {
+            "name": "CourseLit Pro",
+            "price": "$29/mo",
+            "priceYearly": "$24.17/mo ($290/yr)",
+            "description": "Flat plan, no CourseLit transaction fees",
+            "features": [
+              "Platform transaction fee: None",
+              "Products: Unlimited",
+              "Email: no contact cap, 25,000 marketing emails a month",
+              "Customers / students: Unlimited",
+              "Trial: 14 days, card needed, charged when it ends"
+            ],
+            "buttonCaption": "Try CourseLit",
+            "buttonAction": "https://app.courselit.cluster.clqa.site",
+            "highlighted": true
+          },
+          {
+            "name": "Podia Mover",
+            "price": "$49/mo",
+            "priceYearly": "$42/mo ($504/yr)",
+            "features": [
+              "Platform transaction fee: 5%",
+              "Products: 50",
+              "Email subscribers included: 100",
+              "Customers / students: Unlimited",
+              "Trial: 14 days, no credit card"
+            ]
+          },
+          {
+            "name": "Podia Shaker",
+            "price": "$99/mo",
+            "priceYearly": "$84/mo ($1,008/yr)",
+            "features": [
+              "Platform transaction fee: None",
+              "Products: 150",
+              "Email subscribers included: 500",
+              "Customers / students: Unlimited",
+              "Trial: 14 days, no credit card"
+            ]
+          },
+          {
+            "name": "Podia Earthquaker",
+            "price": "$179/mo",
+            "priceYearly": "$150/mo ($1,800/yr)",
+            "features": [
+              "Platform transaction fee: None",
+              "Products: Unlimited",
+              "Email subscribers included: 1,000",
+              "Customers / students: Unlimited",
+              "Trial: 14 days, no credit card"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "CourseLit is also free to [self-host](/docs/self-hosting) with every feature (you run the servers, storage and email), and has a [Business plan](/pricing) at $79 a month or $790 a year, which adds learner single sign-on (SSO), SCORM lessons, an audit log, 100,000 marketing emails a month and priority support.\n\nSources: [Podia pricing](https://www.podia.com/pricing), [Podia llms.txt](https://www.podia.com/llms.txt) (updated 28 November 2026), [Understanding Podia transaction fees](https://help.podia.com/en/articles/11371138-understanding-podia-transaction-fees), [Migrating your products to Podia](https://help.podia.com/en/articles/11370439-migrating-your-products-to-podia), [CourseLit pricing](/pricing)."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## What you pay at $1,000, $5,000 and $10,000 a month in course revenue\n\nThe figures below are **monthly platform subscription (yearly billing) plus Podia or CourseLit transaction fees only**. They exclude Stripe or PayPal processing (typically 2.9% + 30¢), which you pay on every platform.\n\n- **$1,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Podia Mover (5%): $42 + $50 = **$92**; Podia Shaker (0%): $84 + $0 = **$84**; Podia Earthquaker (0%): $150 + $0 = **$150**\n\n- **$5,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Podia Mover (5%): $42 + $250 = **$292**; Podia Shaker (0%): $84 + $0 = **$84**; Podia Earthquaker (0%): $150 + $0 = **$150**\n\n- **$10,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Podia Mover (5%): $42 + $500 = **$542**; Podia Shaker (0%): $84 + $0 = **$84**; Podia Earthquaker (0%): $150 + $0 = **$150**\n\nOn yearly billing, Mover's 5% fee catches up with Shaker's higher subscription at $840 a month in revenue: $42 + (0.05 × $840) = $84. At all three revenue levels in this table, Shaker is the cheaper Podia plan if you have no other reason to stay on Mover.\n\nCompared with Shaker, CourseLit Pro costs $59.83 a month less on yearly billing, or $718 a year, before processing fees. Compared with Mover at $10,000 a month in sales, the gap is $517.83 a month ($42 + $500 − $24.17).\n\nOn monthly billing instead of yearly, add $4.83 for CourseLit Pro ($29 vs $24.17), $7 for Mover ($49 vs $42), $15 for Shaker ($99 vs $84) and $29 for Earthquaker ($179 vs $150). Mover at $1,000 a month in sales would then cost $49 + $50 = $99, the same as Shaker's monthly subscription."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## When Podia is the better fit\n\nCourseLit is the cheaper way to sell courses if you want a flat fee, no product caps and the option to self-host. Podia is the better fit when you want a more finished all-in-one creator platform, and you are willing to pay more for it.\n\nChoose Podia if:\n\n- You want courses, community, email, events and coaching under one login, with one checkout and one customer list. CourseLit has communities with [live events](/docs/communities/live-events), but no built-in 1:1 booking.\n\n- You want Podia's team to migrate your courses, downloads and customer emails for you (up to 50 products on Mover and 150 on Shaker or Earthquaker; Earthquaker's plan itself allows unlimited products, but the included migration is still capped at 150).\n\n- You need built-in sales tax collection in many jurisdictions, 20+ currencies, or PayPal (Shaker and Earthquaker).\n\n- You want affiliates, upsells or Zapier, which Podia includes from Shaker up.\n\n- You prefer a widely used, proprietary creator platform and do not need to self-host.\n\nCourseLit 1.0 is in pre-release, so Podia is the more established product, though each plan caps how many email subscribers are included."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## Frequently asked questions\n\n### Does Podia charge transaction fees?\n\nYes, on Mover only: 5% of each sale, on both monthly and yearly billing. Shaker and Earthquaker have no Podia transaction fee. Your payment processor (Stripe, or PayPal on Shaker and Earthquaker) still charges its fee, typically 2.9% + 30¢. CourseLit does not add a platform transaction fee.\n\n### How much is CourseLit compared with Podia?\n\n[CourseLit Pro](/pricing) is $29 a month, or $290 a year ($24.17 a month). Podia is $42/mo billed yearly ($49 monthly) for Mover, $84/mo ($99 monthly) for Shaker and $150/mo ($179 monthly) for Earthquaker, as of 1 December 2026. Above about $840 a month in sales, Shaker is cheaper than Mover because of Mover's 5% fee.\n\n### Is CourseLit a good Podia alternative?\n\nYes, if you want a flat fee with no CourseLit transaction fee, no product or subscriber caps on Pro, and the option to [self-host](/docs/self-hosting). Podia is the better fit if you want a more finished all-in-one — including events, coaching, tax collection and a hands-on migration — and you are willing to pay more for it.\n\n### Can I self-host Podia or CourseLit?\n\nPodia is a hosted, proprietary product. Creators can export their content and customer list, but they cannot run Podia on their own server. CourseLit is open source. You can [run it on your own server](/docs/self-hosting) with every feature at no license cost. CourseLit 1.0 is in pre-release, so self-hosting suits experienced operators.\n\n### Do both platforms include email and community?\n\nYes. Podia includes community and Podia Email on every plan, with subscriber and space limits that rise as you upgrade. CourseLit includes [email marketing](/docs/marketing) and a community on every plan. Pro sends up to 25,000 marketing emails a month and Business up to 100,000.\n\n### Is there a free trial?\n\nYes, both offer 14 days. Podia's trial needs no credit card. CourseLit asks for a card at checkout and takes the first payment when the trial ends."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## Also compare\n\nAlso compare CourseLit with [Teachable](/courselit-vs-teachable), [Thinkific](/courselit-vs-thinkific) and [Kajabi](/courselit-vs-kajabi). See [CourseLit pricing](/pricing) and the [documentation](/docs), including the [self-hosting guide](/docs/self-hosting).\n\n> \"I no longer have to duct tape a lot of software together to run my online school\"\n>\n> Rajat Saxena — Founder, CodeLit.dev"
+      }
+    },
+    {
+      "name": "banner",
+      "settings": {
+        "layout": "stacked",
+        "title": "Start earning with what you already know",
+        "titleLevel": "h2",
+        "description": "Join hundreds of creators who are monetizing their knowledge to make a living.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://app.courselit.cluster.clqa.site",
+        "secondaryButtonCaption": ""
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-4",
+        "maxWidth": "max-w-3xl",
+        "text": "*Prices checked on 1 December 2026 (Asia/Calcutta) against official pages.*"
+      }
+    }
+  ]
+}

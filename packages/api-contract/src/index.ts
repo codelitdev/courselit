@@ -8623,7 +8623,14 @@ export const contract = c.router({
     method: "GET",
     path: "/v1/schools",
     responses: {
-      200: z.object({ items: z.array(schoolSchema) }),
+      200: z.object({
+        items: z.array(schoolSchema),
+        /**
+         * Whether this account may create a school. False on a self-hosted
+         * installation that has its school, or for anyone but its super admin.
+         */
+        canCreateSchool: z.boolean(),
+      }),
       401: platformErrorSchema,
       403: platformErrorSchema,
     },
@@ -9362,6 +9369,7 @@ export const contract = c.router({
       409: platformErrorSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
+      403: platformErrorSchema,
       429: platformErrorSchema,
     },
   },

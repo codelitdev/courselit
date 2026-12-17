@@ -25,7 +25,7 @@ function startClassicApp(status?: number) {
 async function setup() {
   process.env.PLATFORM_SITE_DOMAIN = "courselit.app";
   const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
-  const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });
+  const runtime = await createPgliteRuntime({ clock, billingMode: "cloud" });
   const world = await seedWorld(runtime, clock);
   const headers = { cookie: world.owner.sessionCookie };
   const check = async (subdomain: string) =>

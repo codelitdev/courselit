@@ -157,9 +157,12 @@ function filterNav(
 export function AppSidebar({
   schools,
   account,
+  canCreateSchool = false,
 }: {
   schools: School[];
   account: CurrentAccount | null;
+  /** False on a self-hosted installation that already has its one school. */
+  canCreateSchool?: boolean;
 }) {
   const currentSchoolId =
     schools.find((school) => school.selected)?.id ?? schools[0]?.id ?? null;
@@ -175,7 +178,11 @@ export function AppSidebar({
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <TeamSwitcher schools={schools} currentSchoolId={currentSchoolId} />
+        <TeamSwitcher
+          schools={schools}
+          currentSchoolId={currentSchoolId}
+          canCreateSchool={canCreateSchool}
+        />
       </SidebarHeader>
 
       <SidebarContent>

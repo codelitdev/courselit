@@ -11,7 +11,7 @@ Everything runs through `keycloak-sso.sh` in this folder. Run it from the reposi
 
 ## Requirements
 
-- Docker, and the local stack running: API, worker, admin and storefront, with `SEED=1` and `BILLING_MODE=oss` in `apps/api/.env`.
+- Docker, and the local stack running: API, worker, admin and storefront, with `SEED=1`, `BILLING_MODE=oss` and `SUPER_ADMIN_EMAIL` in `apps/api/.env` (the API won't start in `oss` mode without it).
 - **Keycloak must be served over HTTPS with a certificate the browser trusts.** The API only accepts `https` IdP URLs, and the browser refuses self-signed certificates. By default the script serves Keycloak with `tailscale serve` (tailnet-only) on port 9443 under this machine's Tailscale name. Choose another port with `KC_TS_PORT` if 9443 is taken, and never use `tailscale funnel`. Without Tailscale, put Keycloak behind any trusted HTTPS proxy and set `KC_PUBLIC_URL`.
 - A browser tool. Use a separate (incognito) profile for the learner, so admin and learner cookies stay apart.
 

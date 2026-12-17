@@ -118,7 +118,7 @@
       "settings": {
         "layout": "boxed",
         "title": "Run it yourself, or let us run it",
-        "description": "Read the self-hosting guide, or start a free trial on the cloud. No card needed.",
+        "description": "Read the self-hosting guide, or start a free trial on the cloud.",
         "buttonCaption": "Read the self-hosting guide",
         "buttonAction": "/docs/self-hosting",
         "secondaryButtonCaption": "Start free trial",

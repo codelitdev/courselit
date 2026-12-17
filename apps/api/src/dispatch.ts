@@ -508,6 +508,7 @@ import {
 } from "./school-hosts.js";
 import {
   checkoutMarketingBoxOf,
+  canCreateSchool,
   createSchool,
   getSchoolCodeInjection,
   getSchoolPaymentSettings,
@@ -3390,8 +3391,11 @@ export async function dispatch(
       return { status: 204, body: undefined };
     }
     if (request.method === "GET" && path === "/v1/schools") {
-      const items = await listSchoolsForUser(deps.db, auth.principalId);
-      return { status: 200, body: { items } };
+      const [items, canCreate] = await Promise.all([
+        listSchoolsForUser(deps.db, auth.principalId),
+        canCreateSchool(deps.db, auth.principalId, deps.billingMode),
+      ]);
+      return { status: 200, body: { items, canCreateSchool: canCreate } };
     }
     if (request.method === "GET" && path === "/v1/billing/catalog") {
       if (deps.billingMode === "cloud") {

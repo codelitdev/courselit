@@ -23,6 +23,8 @@ type SchoolItem = {
 export default function SchoolsPage() {
   const [schools, setSchools] = useState<SchoolItem[]>([]);
   const [loading, setLoading] = useState(true);
+  // Hidden until the API says so: a self-hosted installation runs one school.
+  const [canCreate, setCanCreate] = useState(false);
   const [switching, setSwitching] = useState<string | null>(null);
 
   function loadSchools() {
@@ -32,11 +34,15 @@ export default function SchoolsPage() {
     })
       .then(async (res) => {
         if (!res.ok) throw new Error("Failed to load schools");
-        return (await res.json()) as { items?: SchoolItem[] };
+        return (await res.json()) as {
+          items?: SchoolItem[];
+          canCreateSchool?: boolean;
+        };
       })
       .then((body) => {
         const items = body.items ?? [];
         setSchools(items);
+        setCanCreate(body.canCreateSchool === true);
       })
       .catch(() => {
         // If request failed (e.g. rate-limit or network), don't falsely open create dialog
@@ -76,12 +82,14 @@ export default function SchoolsPage() {
               Manage your schools and switch between them.
             </p>
           </div>
-          <Button asChild className="flex items-center gap-1.5">
-            <Link href="/onboarding/setup?new=1">
-              <Plus className="size-4" />
-              New school
-            </Link>
-          </Button>
+          {canCreate ? (
+            <Button asChild className="flex items-center gap-1.5">
+              <Link href="/onboarding/setup?new=1">
+                <Plus className="size-4" />
+                New school
+              </Link>
+            </Button>
+          ) : null}
         </div>
 
         {loading ? (
@@ -92,16 +100,25 @@ export default function SchoolsPage() {
               <Building2 className="size-6" />
             </div>
             <h2 className="text-base font-semibold">No schools found</h2>
-            <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-              You haven&apos;t created or joined any schools yet. Create your first
-              school to get started.
-            </p>
-            <Button asChild className="mt-2">
-              <Link href="/onboarding/setup">
-                <Plus className="size-4 mr-1.5" />
-                New school
-              </Link>
-            </Button>
+            {canCreate ? (
+              <>
+                <p className="text-sm text-muted-foreground max-w-sm mx-auto">
+                  You haven&apos;t created or joined any schools yet. Create your
+                  first school to get started.
+                </p>
+                <Button asChild className="mt-2">
+                  <Link href="/onboarding/setup">
+                    <Plus className="size-4 mr-1.5" />
+                    New school
+                  </Link>
+                </Button>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground max-w-sm mx-auto">
+                You aren&apos;t a member of any school yet. Ask a school owner to
+                invite you to their team.
+              </p>
+            )}
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">

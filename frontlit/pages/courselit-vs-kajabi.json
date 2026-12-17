@@ -1,0 +1,228 @@
+{
+  "$schema": "https://frontlit.app/schema/page.v1.json",
+  "title": "CourseLit vs Kajabi: Which is best for creators?",
+  "description": "Compare CourseLit and Kajabi on price, fees and limits. CourseLit is a Kajabi alternative at $29/mo or $290/yr with no platform cut.",
+  "robotsAllowed": false,
+  "published": false,
+  "layout": [
+    {
+      "name": "hero",
+      "settings": {
+        "verticalPadding": "py-16",
+        "maxWidth": "max-w-4xl",
+        "background": {
+          "type": "gradient",
+          "backgroundImage": "linear-gradient(135deg, #eef2ff 0%, #f5f3ff 50%, #fdf2f8 100%)",
+          "backgroundImageDark": "linear-gradient(135deg, #1e1b4b 0%, #2e1065 50%, #500724 100%)"
+        },
+        "layout": "centered",
+        "preTitle": "Open-source alternative",
+        "title": "CourseLit vs Kajabi: Which is best for creators?",
+        "titleLevel": "h1",
+        "titleSize": {
+          "mobile": 30,
+          "tablet": 40,
+          "desktop": 48
+        },
+        "description": "*We are open-source.* If you need data privacy and control over your data, you can [self-host CourseLit](/docs/self-hosting). Kajabi is hosted-only; you cannot run it on your own server.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://app.courselit.cluster.clqa.site",
+        "secondaryButtonCaption": "See CourseLit pricing",
+        "secondaryButtonAction": "/pricing",
+        "contentAlignment": "center"
+      }
+    },
+    {
+      "name": "marquee",
+      "settings": {
+        "verticalPadding": "py-6",
+        "items": [
+          {
+            "text": "CourseLit vs Teachable",
+            "href": "/courselit-vs-teachable"
+          },
+          {
+            "text": "CourseLit vs Thinkific",
+            "href": "/courselit-vs-thinkific"
+          },
+          {
+            "text": "CourseLit vs Podia",
+            "href": "/courselit-vs-podia"
+          }
+        ],
+        "direction": "left",
+        "speed": 40
+      }
+    },
+    {
+      "name": "featured",
+      "settings": {
+        "verticalPadding": "py-12",
+        "maxWidth": "max-w-5xl",
+        "layout": "grid",
+        "title": "Why creators look at CourseLit",
+        "titleLevel": "h2",
+        "items": [
+          {
+            "title": "Open source",
+            "description": "Run it on your own server with the self-hosting guide, or use the hosted plan.",
+            "icon": "Code"
+          },
+          {
+            "title": "Flat Pro plan",
+            "description": "$29 a month, or $290 a year.",
+            "icon": "Wallet"
+          },
+          {
+            "title": "No CourseLit transaction fees",
+            "description": "Your payment processor still charges its own fee.",
+            "icon": "Percent"
+          },
+          {
+            "title": "Unlimited on Pro",
+            "description": "Courses, downloads, learners, team members and storage.",
+            "icon": "Infinity"
+          }
+        ]
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## CourseLit vs Kajabi at a glance\n\nBoth platforms help you sell courses, memberships and digital products. Kajabi is a mature all-in-one marketing suite with a high monthly subscription. CourseLit is an open-source Kajabi alternative that puts the core tools — courses, a website, email automations, blogs and communities — in a [flat Pro plan](/pricing) so you can focus on running your business instead of calculating which plan is right for you.\n\n### A flat fee, and no CourseLit transaction fees\n\n- Kajabi does not take a revenue share when you use Kajabi Payments. Card processing still applies, and the US rates on Kajabi Payments are 2.9% + 30¢ on Basic, 2.8% + 30¢ on Growth and 2.7% + 30¢ on Pro. If Kajabi Payments is offered in your country and you connect your own Stripe account instead, Kajabi adds a platform fee of 2% on Basic, 1% on Growth or 0.5% on Pro, on top of Stripe. That extra fee does not apply to PayPal, or in countries where Kajabi Payments is not offered.\n\n- CourseLit charges a flat monthly fee, with no transaction fees and no student-enrollment caps. Stripe (or another processor) still charges its processing fee, as it does on every platform.\n\n### Products, contacts and one plan\n\n- Kajabi uses a tiered plan: Basic includes 5 products and 2,500 contacts, Growth includes 50 products and 25,000 contacts, and Pro includes unlimited products and 100,000 contacts. You can buy more contacts in blocks of 25,000 for $125 a month. Features such as live cohort courses, advanced automations, an affiliate program and Kajabi branding removal start on Growth. A branded App Store app starts on Pro.\n\n- CourseLit Pro includes unlimited courses, downloads, learners, team members and storage in one plan, plus a website with a no-code page builder, a community, a blog, graded quizzes and 25,000 marketing emails a month. The REST API and an MCP server for AI assistants are on every plan. Learner single sign-on (SSO), SCORM lessons, an audit log and priority support are on the [Business plan](/pricing).\n\n### Freedom to migrate\n\n- Kajabi does not offer a way to host your school on your own server.\n\n- You can self-host CourseLit with every feature, and your content is reachable through the [REST API](/docs/developers) on the cloud and on your own server. There is no one-click move between the two yet.\n\n### Open-source vs proprietary\n\n- Kajabi is a proprietary platform, so you can't change the product itself.\n\n- CourseLit is open source, so you can extend it on a [self-hosted instance](/docs/self-hosting)."
+      }
+    },
+    {
+      "name": "pricing",
+      "settings": {
+        "cssId": "pricing",
+        "verticalPadding": "py-12",
+        "maxWidth": "max-w-6xl",
+        "layout": "grid",
+        "title": "Pricing at a glance",
+        "titleLevel": "h2",
+        "description": "Regular list prices as of 1 December 2026 (Asia/Calcutta). Kajabi's pricing page was showing a Black Friday / six-month discount banner that day; the figures below are the regular prices, including Kajabi's standard \\~20% annual-billing discount, not the promo.",
+        "pricingSwitcher": true,
+        "monthlyPriceCaption": "Monthly billing",
+        "yearlyPriceCaption": "Yearly billing",
+        "defaultPeriod": "yearly",
+        "tiers": [
+          {
+            "name": "CourseLit Pro",
+            "price": "$29/mo",
+            "priceYearly": "$24.17/mo ($290/yr)",
+            "description": "Flat plan, no CourseLit transaction fees",
+            "features": [
+              "Platform transaction fee (Kajabi Payments / CourseLit): None",
+              "Extra platform fee if you use your own Stripe where Kajabi Payments is available: None",
+              "Products: Unlimited",
+              "Contacts / email list: No cap, 25,000 marketing emails a month",
+              "Trial: 14 days, card needed, charged when it ends"
+            ],
+            "buttonCaption": "Try CourseLit",
+            "buttonAction": "https://app.courselit.cluster.clqa.site",
+            "highlighted": true
+          },
+          {
+            "name": "Kajabi Basic",
+            "price": "$179/mo",
+            "priceYearly": "$143/mo ($1,716/yr)",
+            "features": [
+              "Platform transaction fee (Kajabi Payments / CourseLit): None",
+              "Extra platform fee if you use your own Stripe where Kajabi Payments is available: 2%",
+              "Products: 5",
+              "Contacts / email list: 2,500",
+              "Trial: 14 days, 30-day money-back"
+            ]
+          },
+          {
+            "name": "Kajabi Growth",
+            "price": "$249/mo",
+            "priceYearly": "$199/mo ($2,388/yr)",
+            "features": [
+              "Platform transaction fee (Kajabi Payments / CourseLit): None",
+              "Extra platform fee if you use your own Stripe where Kajabi Payments is available: 1%",
+              "Products: 50",
+              "Contacts / email list: 25,000",
+              "Trial: 14 days, 30-day money-back"
+            ]
+          },
+          {
+            "name": "Kajabi Pro",
+            "price": "$499/mo",
+            "priceYearly": "$399/mo ($4,788/yr)",
+            "features": [
+              "Platform transaction fee (Kajabi Payments / CourseLit): None",
+              "Extra platform fee if you use your own Stripe where Kajabi Payments is available: 0.5%",
+              "Products: Unlimited",
+              "Contacts / email list: 100,000",
+              "Trial: 14 days, 30-day money-back"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "Kajabi's help center also lists a Kickstarter plan at $89/mo or $852/yr and a Parked plan at $29/mo. Those plans were not on Kajabi's public pricing page on the day we checked, so they are not used in the fee tables below.\n\nCourseLit is also free to [self-host](/docs/self-hosting) with every feature (you run the servers, storage and email), and has a [Business plan](/pricing) at $79 a month or $790 a year, which adds learner single sign-on (SSO), SCORM lessons, an audit log, 100,000 marketing emails a month and priority support.\n\nSources: [Kajabi pricing](https://www.kajabi.com/pricing), [Kajabi plans and pricing](https://help.kajabi.com/en/articles/18440112-kajabi-plans-and-pricing), [CourseLit pricing](/pricing)."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## What you pay at $1,000, $5,000 and $10,000 a month in course revenue\n\nThe figures below are **monthly platform subscription (yearly billing) plus platform transaction fees only**. They exclude card processing (Kajabi Payments or Stripe), which you pay on every platform. US Kajabi Payments processing is 2.9% + 30¢, 2.8% + 30¢ or 2.7% + 30¢ depending on the plan; Stripe's standard US card rate is typically 2.9% + 30¢.\n\n### If you use Kajabi Payments (no Kajabi revenue share)\n\nAt every revenue level in this table, the platform cut is $0, so the only platform cost is the subscription.\n\n- **$1,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Kajabi Basic: $143 + $0 = **$143**; Kajabi Growth: $199 + $0 = **$199**; Kajabi Pro: $399 + $0 = **$399**\n\n- **$5,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Kajabi Basic: $143 + $0 = **$143**; Kajabi Growth: $199 + $0 = **$199**; Kajabi Pro: $399 + $0 = **$399**\n\n- **$10,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Kajabi Basic: $143 + $0 = **$143**; Kajabi Growth: $199 + $0 = **$199**; Kajabi Pro: $399 + $0 = **$399**\n\nOn yearly billing, Basic costs $118.83 a month more than CourseLit Pro ($1,426 a year), Growth costs $174.83 a month more ($2,098 a year), and Pro costs $374.83 a month more ($4,498 a year), before processing fees.\n\nKajabi describes Basic as “best for experts making their first $10k a year,” Growth as “perfect for getting to $50k a year and beyond,” and Pro as “built for $200k+ a year businesses that want their own app.” At $5,000 or $10,000 a month in revenue ($60k–$120k a year), that sits in Kajabi’s Growth positioning.\n\n### If you use your own Stripe account where Kajabi Payments is available\n\nThis path adds Kajabi's platform surcharge on top of the subscription (and on top of Stripe's processing, which is still excluded here).\n\n- **$1,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Kajabi Basic (2%): $143 + $20 = **$163**; Kajabi Growth (1%): $199 + $10 = **$209**; Kajabi Pro (0.5%): $399 + $5 = **$404**\n\n- **$5,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Kajabi Basic (2%): $143 + $100 = **$243**; Kajabi Growth (1%): $199 + $50 = **$249**; Kajabi Pro (0.5%): $399 + $25 = **$424**\n\n- **$10,000** — CourseLit Pro: $24.17 + $0 = **$24.17**; Kajabi Basic (2%): $143 + $200 = **$343**; Kajabi Growth (1%): $199 + $100 = **$299**; Kajabi Pro (0.5%): $399 + $50 = **$449**\n\nOn monthly billing instead of yearly, add $4.83 for CourseLit Pro ($29 vs $24.17), $36 for Kajabi Basic ($179 vs $143), $50 for Kajabi Growth ($249 vs $199) and $100 for Kajabi Pro ($499 vs $399)."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## When Kajabi is the better fit\n\nCourseLit is the cheaper way to sell courses if you want a flat fee, no product caps and the option to self-host. Kajabi is the better fit when you want a more mature marketing and operations suite, and you are willing to pay for it.\n\nChoose Kajabi if:\n\n- You want landing pages, multi-step funnels and email in one product, with a contact list measured in the thousands, without wiring tools together.\n\n- You need live cohort courses, advanced automations, an affiliate program, or to remove Kajabi branding (Growth and above).\n\n- You want your own branded app listed in the App Store (Pro).\n\n- You already run your business on Kajabi and the higher subscription is worth not moving.\n\nCourseLit 1.0 is in pre-release, and Kajabi's marketing tools are further along. CourseLit also does not currently advertise a branded mobile app, funnels, or a built-in affiliate program."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## Frequently asked questions\n\n### Does Kajabi take a cut of sales?\n\nNot as a platform revenue share when you use Kajabi Payments. You still pay card processing, and the US Kajabi Payments rate depends on your plan (2.9%, 2.8% or 2.7% + 30¢). If Kajabi Payments is available in your country and you use your own Stripe account, Kajabi adds 2%, 1% or 0.5% depending on the plan. CourseLit does not add a platform transaction fee; you only pay the processor.\n\n### How much is CourseLit compared with Kajabi?\n\n[CourseLit Pro](/pricing) is $29 a month, or $290 a year ($24.17 a month). Kajabi's public plans start at $143/mo billed yearly ($179 monthly) for Basic, then $199/mo ($249 monthly) for Growth and $399/mo ($499 monthly) for Pro, as of 1 December 2026. Even when both platforms take $0 as a platform cut, the subscription difference is the main cost gap.\n\n### Is CourseLit a good Kajabi alternative?\n\nYes, if you want to sell courses, memberships and digital downloads at a flat fee, with no CourseLit transaction fee, and the option to [self-host](/docs/self-hosting). Kajabi is the better fit if you need its more mature marketing suite — funnels, advanced automations, or a branded app — and you are willing to pay the higher subscription.\n\n### Can I self-host Kajabi or CourseLit?\n\nKajabi is a hosted, proprietary product. CourseLit is open source. You can [run it on your own server](/docs/self-hosting) with every feature at no license cost. CourseLit 1.0 is in pre-release, so self-hosting suits experienced operators.\n\n### Does CourseLit include email, a website and community, like Kajabi?\n\nYes. CourseLit includes a no-code page builder, a blog, [email marketing](/docs/marketing) and a community on every plan. Pro sends up to 25,000 marketing emails a month and Business up to 100,000. Kajabi includes website, community, unlimited emails and funnels on every public plan, with higher contact caps as you move up.\n\n### Is there a free trial?\n\nYes. CourseLit offers a 14-day trial. You add a card at checkout, and the first payment is taken when the trial ends. Kajabi offers a 14-day trial and a 30-day money-back guarantee."
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-6",
+        "maxWidth": "max-w-3xl",
+        "text": "## Also compare\n\nAlso compare CourseLit with [Teachable](/courselit-vs-teachable), [Thinkific](/courselit-vs-thinkific) and [Podia](/courselit-vs-podia). See [CourseLit pricing](/pricing) and the [documentation](/docs), including the [self-hosting guide](/docs/self-hosting).\n\n> \"I no longer have to duct tape a lot of software together to run my online school\"\n>\n> Rajat Saxena — Founder, CodeLit.dev"
+      }
+    },
+    {
+      "name": "banner",
+      "settings": {
+        "layout": "stacked",
+        "title": "Start earning with what you already know",
+        "titleLevel": "h2",
+        "description": "Join hundreds of creators who are monetizing their knowledge to make a living.",
+        "buttonCaption": "Start free trial",
+        "buttonAction": "https://app.courselit.cluster.clqa.site",
+        "secondaryButtonCaption": ""
+      }
+    },
+    {
+      "name": "rich-text",
+      "settings": {
+        "verticalPadding": "py-4",
+        "maxWidth": "max-w-3xl",
+        "text": "*Prices checked on 1 December 2026 (Asia/Calcutta) against official pages.*"
+      }
+    }
+  ]
+}
