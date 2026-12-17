@@ -23,7 +23,7 @@
         "buttonAction": "",
         "secondaryButtonCaption": "",
         "secondaryButtonAction": "",
-        "smallPrint": "14-day free trial. Cancel before it ends and you won't be charged. Prices in US dollars."
+        "smallPrint": "Prices in US dollars."
       }
     },
     {
@@ -106,7 +106,7 @@
         "items": [
           {
             "question": "How does the free trial work?",
-            "answer": "Pick Pro or Business and add a card at checkout. You pay nothing for 14 days, and your first payment is taken when the trial ends. Cancel before then and you won't be charged. The trial has your plan's features, except removing CourseLit branding, running your own code for visitors and priority support. It includes 500 MB of storage and files up to 100 MB, and marketing emails start with your first payment. You get one trial per account."
+            "answer": "Pick Pro or Business and add a card at checkout. You pay nothing for 14 days, and your first payment is taken when the trial ends. The trial has your plan's features, except removing CourseLit branding, running your own code for visitors and priority support. It includes 500 MB of storage and files up to 100 MB, and marketing emails start with your first payment. You get one trial per account."
           },
           {
             "question": "What happens if I don't pick a plan after the trial?",

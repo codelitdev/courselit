@@ -23,7 +23,7 @@
         "buttonAction": "https://app.courselit.cluster.clqa.site",
         "secondaryButtonCaption": "See how it works",
         "secondaryButtonAction": "/#journey",
-        "smallPrint": "14-day free trial. Cancel before it ends and you won't be charged."
+        "smallPrint": "14-day free trial."
       }
     },
     {
@@ -171,7 +171,7 @@
           },
           {
             "question": "What happens after the free trial?",
-            "answer": "Your plan continues and your card is charged for the first time. If you cancel before the 14 days are up, you pay nothing, and when the trial ends your school becomes read-only for 15 days and is then deleted."
+            "answer": "Your first payment is taken and your plan continues, with its full limits. If you decide not to keep your plan, your school becomes read-only for 15 days when it ends, and is then deleted."
           },
           {
             "question": "Is CourseLit open source?",
