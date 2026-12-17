@@ -30,7 +30,7 @@ Words used here:
 - The npm package is `courselit`. The name is reserved with a placeholder release, `0.0.1`.
 - The code lives in **`packages/cli`**. Unlike the other workspace packages, which stay at `0.0.0`, it is published, so it carries the product version.
 - It runs on **Node 24 LTS or later**, so `npx courselit …` works without Bun.
-- It is published together with the `codelit/courselit-*` images, at the same version. `npx courselit@0.80.0-alpha.N install` installs exactly that release.
+- It is published together with the `codelit/courselit-*` images, at the same version. `npx courselit@0.80.0-alpha.N install` installs exactly that release. Until the rewrite is released, the `0.80.0-alpha.N` images are built and pushed by hand (see the Releases section of `AGENTS.md`).
 - Each CLI release pins the image versions it installs: CourseLit, MediaLit, SendLit, RustFS, Postgres, Redis and Caddy. The MediaLit and SendLit versions are a set known to work with that CourseLit release.
 
 Pins for development:
@@ -39,7 +39,7 @@ Pins for development:
 | --- | --- |
 | `codelit/medialit` | `v0.10.1` |
 | `codelit/sendlit` | `v0.0.0` |
-| `codelit/courselit-api`, `-admin`, `-storefront` | `0.80.0-alpha.0`, the first release with one school per self-hosted installation |
+| `codelit/courselit-api`, `-admin`, `-storefront` | `0.80.0-alpha.0`, pushed by hand: the first build with one school per self-hosted installation |
 
 ### Publishing
 
@@ -83,7 +83,7 @@ A self-hosted installation (`BILLING_MODE=oss`) serves **exactly one school**, a
 - Signup itself stays open, so invited teammates sign up the normal way. Strangers can create an account but get nothing with it.
 - In `cloud` mode `SUPER_ADMIN_EMAIL` is ignored, and nothing changes.
 
-The installer writes the wizard's admin email to `SUPER_ADMIN_EMAIL`. This rule ships in `0.80.0-alpha.0`; earlier builds let anyone sign up and create schools with no limits, so the CLI never installs them.
+The installer writes the wizard's admin email to `SUPER_ADMIN_EMAIL`. This rule ships in the `0.80.0-alpha.0` images; earlier builds let anyone sign up and create schools with no limits, so the CLI never installs them.
 
 Running `install` again with the same name reconfigures that installation in place. It keeps the existing secrets and any variables added to `.env` by hand. Upgrading is also done this way: run `install` again with a newer CLI.
 
@@ -225,7 +225,7 @@ Video encoding in the MediaLit worker is the largest load.
 | Item | Where |
 | --- | --- |
 | ~~One school per self-hosted installation, created only by `SUPER_ADMIN_EMAIL`~~ ([one school per installation](#one-school-per-self-hosted-installation)). Done in `0.80.0-alpha.0`. | CourseLit API and admin |
-| ~~A first versioned release.~~ `0.80.0-alpha.0`, via a `Release-As` footer. | release-please |
+| A fixed image tag to pin: `0.80.0-alpha.0`, built and pushed by hand from the commit that sets that version (no release until the rewrite is done). | Maintainers |
 | A tested set of compatible MediaLit and SendLit versions. Development starts from MediaLit `v0.10.1` and SendLit `v0.0.0` ([section 2](#2-package-and-versioning)). | All three repositories |
 | MediaLit's integration tests passing against RustFS, and MediaLit's own self-host compose switched from MinIO to RustFS. | MediaLit repository |
 | The trusted publisher for `courselit` on npmjs.com, and a check that each of the five named providers offers SMTP credentials. | Package owner; release checklist |
@@ -389,7 +389,7 @@ They share the ledger tables `migration_runs`, `migration_mappings` and `migrati
 
 1. **API and admin:** one school per self-hosted installation, created only by `SUPER_ADMIN_EMAIL`.
 2. **API image:** `courselit-internal` with schema migrations; MediaLit and SendLit image pins; RustFS validated.
-3. **CLI:** `install`, released with the next `0.80.x` pre-release after `0.80.0-alpha.0`.
+3. **CLI:** `install`, pinned to the hand-pushed `0.80.0-alpha.0` images.
 4. **Migration:** the bundle format, the export, and one-pass orchestration over the existing importers.
 5. **Migration:** the missing importers, most valuable first: memberships and progress, admin team, invoices and subscriptions, certificates, then the rest. Each one is its own pull request.
 6. **CLI:** `migrate`.

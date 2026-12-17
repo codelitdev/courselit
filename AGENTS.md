@@ -35,8 +35,9 @@
 ## Releases
 - The whole product has one version, kept in the root `package.json` and mirrored in `apps/api`, `apps/admin` and `apps/storefront` (the API reports it at `/health`; the admin's hidden `/about` page shows it). Internal packages stay at `0.0.0`.
 - release-please (`.github/workflows/release.yml`) keeps a release PR open on the branch it runs on (`platform-based-rewrite` now, `main` once merged, with no changes needed) that bumps the version from Conventional Commits and updates `CHANGELOG.md`. Merging it tags `vX.Y.Z` and publishes `codelit/courselit-api`, `-admin` and `-storefront` images with that version.
-- The rewrite continues main's version history (last `v0.74.5`) as `0.80.x` pre-releases, starting at `0.80.0-alpha.0`: alpha while features land, then beta, then rc. Move to the next stage by changing `prerelease-type` in `release-please-config.json`. Pre-releases never tag `latest`. To jump to a version release-please wouldn't pick on its own, add a `Release-As: X.Y.Z` footer to a commit instead of editing files.
-- Don't edit versions by hand.
+- The rewrite continues main's version history (last `v0.74.5`). There is no release until the rewrite is done, so don't merge the release PR; move between pre-release stages by changing `prerelease-type` in `release-please-config.json`, and pre-releases never tag `latest`. A merged commit (#1220) carries `Release-As: 0.80.0-alpha.0`, so release-please proposes that version until a newer commit has its own footer: give the first real release a commit with `Release-As: X.Y.Z` instead of editing files.
+- Until then, images that need a fixed tag (the self-hosting CLI pins one) are built and pushed by hand as `0.80.0-alpha.N`. First land a `chore: bump version to 0.80.0-alpha.N` commit that sets that version in the four `package.json` files, `.release-please-manifest.json` and `bun.lock`, so `/health` and `/about` report the tag. Then build from that commit on `platform-based-rewrite`, for `linux/amd64` and `linux/arm64`, with `COURSELIT_BUILD_SHA=<commit>`. The first release must use a version above every hand-pushed tag, so it never overwrites one.
+- After the first release, release-please owns the version: don't edit it by hand.
 
 ## PR instructions
 
