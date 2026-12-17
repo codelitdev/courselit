@@ -1488,7 +1488,9 @@ export function PlanStep({
             );
           })}
         </div>
-        {trialLimits ? <Hint>{courseLitTrialLimitsNote(trialLimits)}</Hint> : null}
+        {trialLimits ? (
+          <Hint className="font-bold">{courseLitTrialLimitsNote(trialLimits)}</Hint>
+        ) : null}
         {checkoutError ? (
           <Note
             tone="bad"

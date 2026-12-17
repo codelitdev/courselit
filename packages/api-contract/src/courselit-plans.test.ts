@@ -77,7 +77,7 @@ describe("courseLitTrialLimitsNote", () => {
         max_upload_bytes: 100 * MB,
       }),
     ).toBe(
-      "During the trial: 500 MB of storage, files up to 100 MB and no marketing emails.",
+      "During the trial: 500 MB of storage, files up to 100 MB and no marketing emails. Removing CourseLit branding, your own code and priority support start with your first payment.",
     );
   });
 
@@ -89,7 +89,7 @@ describe("courseLitTrialLimitsNote", () => {
         max_upload_bytes: null,
       }),
     ).toBe(
-      "During the trial: unlimited storage, files of any size and 1,000 marketing emails a month.",
+      "During the trial: unlimited storage, files of any size and 1,000 marketing emails a month. Removing CourseLit branding, your own code and priority support start with your first payment.",
     );
   });
 });

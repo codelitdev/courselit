@@ -46,7 +46,8 @@ function allowanceLines(limits: CourseLitPlanLimits): string[] {
 
 /**
  * The line under plans that start with a free trial. A trial has its own,
- * smaller limits, not those on the plan's card.
+ * smaller limits, not those on the plan's card, and leaves out the features
+ * in `TRIAL_EXCLUDED_FEATURES` (apps/api/src/school-plan.ts).
  */
 export function courseLitTrialLimitsNote(limits: CourseLitPlanLimits): string {
   const storageText =
@@ -64,7 +65,7 @@ export function courseLitTrialLimitsNote(limits: CourseLitPlanLimits): string {
       : count === 0
         ? "no marketing emails"
         : `${count.toLocaleString("en-US")} marketing emails a month`;
-  return `During the trial: ${storageText}, ${uploadText} and ${emailText}.`;
+  return `During the trial: ${storageText}, ${uploadText} and ${emailText}. Removing CourseLit branding, your own code and priority support start with your first payment.`;
 }
 
 /**

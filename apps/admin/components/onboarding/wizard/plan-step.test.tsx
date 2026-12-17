@@ -78,7 +78,7 @@ describe("onboarding Plan step", () => {
 
   test("says what the trial allows only when checkout starts one", () => {
     const note =
-      "During the trial: 500 MB of storage, files up to 100 MB and no marketing emails.";
+      "During the trial: 500 MB of storage, files up to 100 MB and no marketing emails. Removing CourseLit branding, your own code and priority support start with your first payment.";
     expect(render(free, catalog(14))).toContain(note);
     expect(render(free, catalog(0))).not.toContain("During the trial");
   });
