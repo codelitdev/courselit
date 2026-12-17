@@ -11,18 +11,50 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run for the commit it replaces.
+concurrency:
+  group: code-quality-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The pull request's merge commit and its parents, to list what changed.
+          fetch-depth: 2
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-      - run: bun run test
+      # Skipping happens per step, not with `paths` filters: this job is a
+      # required check, and a filtered-out workflow would leave it pending.
+      - id: scope
+        name: Decide what to run
+        env:
+          IS_PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
+        run: |
+          scope=full
+          if [ "$IS_PULL_REQUEST" = true ]; then
+            scope=$(git diff --name-only --no-renames -z HEAD^1 HEAD | bun scripts/ci-scope.mjs)
+          fi
+          echo "Scope: $scope"
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+      - run: bun test ./scripts
+      - run: bun run --filter '!@courselit/api' test
+      - name: API tests
+        if: steps.scope.outputs.scope == 'full'
+        run: bun run --filter @courselit/api test
+      # The API tests that read the admin's and storefront's source.
+      - name: API tests that cover the other apps
+        if: steps.scope.outputs.scope == 'no-api'
+        working-directory: apps/api
+        run: bun test --timeout 60000 src/ui-surface.test.ts src/commerce-receipts.test.ts
       - run: bun run typecheck
+        if: steps.scope.outputs.scope != 'docs'
       - run: bun run build
+        if: steps.scope.outputs.scope != 'docs'
 
   commit-messages:
     # Every commit in a pull request must follow Conventional Commits; see

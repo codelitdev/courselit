@@ -1,4 +1,4 @@
-# Releases the rewrite. release-please keeps a release PR open that bumps the
+# Releases the product. release-please keeps a release PR open that bumps the
 # product version (root and the api, admin and storefront package.json files)
 # from Conventional Commits and updates CHANGELOG.md. Merging it tags
 # vX.Y.Z and publishes the three images with that version.
@@ -8,11 +8,13 @@
 # `latest` keeps pointing at main's 0.74.x images.
 name: Release
 
-# Listing main too means nothing changes when this branch is merged into it;
-# until then main doesn't have this file, so only the rewrite branch runs it.
+# There is no release until the rewrite is done, so pushes to the rewrite branch
+# don't run this: start it by hand to refresh the release PR. Once this file is
+# on main, every push to main runs it.
 on:
   push:
-    branches: [main, platform-based-rewrite]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
