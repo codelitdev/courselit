@@ -48,7 +48,7 @@ Selling what you know online usually means stitching together a course host, a w
 
 ## Quick start
 
-**The fastest way:** create a school on [courselit.app](https://courselit.app). It takes a few minutes, and the trial needs no card. Then follow the [quick start](https://courselit.app/docs/getting-started/quickstart) to publish your first course.
+**The fastest way:** create a school on [courselit.app](https://courselit.app). It takes a few minutes, and your first 14 days are free. You add a card at checkout and pay nothing if you cancel before the trial ends. Then follow the [quick start](https://courselit.app/docs/getting-started/quickstart) to publish your first course.
 
 **Set it up with an AI assistant:** add `https://api.courselit.app/mcp` as a remote MCP server in Claude, ChatGPT or Cursor and sign in. Then ask it, for example, to "create a course on watercolor basics with three sections". See [MCP server](https://courselit.app/docs/developers/mcp-server).
 
