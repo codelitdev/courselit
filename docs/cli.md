@@ -1,6 +1,6 @@
 # CourseLit CLI: `install` and `migrate`
 
-Status: plan, not built yet. Last updated 2026-12-16.
+Status: `install` is being built in `packages/cli` (build order step 3): it writes the installation's files; starting the services, SendLit's provider setup and the checks come next. `migrate` is not built yet. Last updated 2026-12-18.
 
 This document plans the `courselit` command-line tool for self-hosted CourseLit 1.0. It has two jobs:
 
@@ -154,7 +154,7 @@ SendLit is always installed, as a bundled service. There is no hosted SendLit op
 **The wizard asks for one set of SMTP credentials and uses it for both.** SendLit's email provider settings are SMTP settings for every provider it supports: host, port, TLS, username, password, From name and address (`upsertEspConfigBodySchema` in SendLit's `packages/api-contract/src/schemas/esp.ts`). So the wizard asks:
 
 1. The provider: Amazon SES, Postmark, Resend, SendGrid, Mailgun, or another SMTP server. This only tells SendLit which sending-rate defaults and bounce-report format to use.
-2. SMTP host, port, TLS, username and password.
+2. SMTP host, port, username and password. The port must offer STARTTLS (usually 587 or 2525): CourseLit and SendLit don't use implicit TLS, so the wizard refuses 465.
 3. From name and From address.
 
 The CLI writes them to CourseLit's `EMAIL_*` and creates the same provider in SendLit. The user enters their credentials once.
@@ -200,7 +200,9 @@ Putting everything on one hostname would need path prefixes in three apps and a 
 
 A school can still use `example.com` itself later, as its custom domain from the admin. That needs the verification TXT record and `CUSTOM_DOMAIN_A_RECORDS` set to the server's IP; the installer sets the variable, but the user adds the record after onboarding, and the redirect is then removed by running `install` again.
 
-**TLS:** Caddy uses on-demand certificates. Before it gets a certificate for a hostname, it asks the API through the existing `GET /v1/public/resolve-host?host=…` (200 or 404). This covers school subdomains and verified custom domains without a wildcard certificate or DNS provider keys. Fixed hostnames such as `admin.` and `api.` get certificates directly.
+**TLS:** Caddy uses on-demand certificates. Before it gets a certificate for a hostname, it asks the API through the existing `GET /v1/public/resolve-host?host=…` (200 or 404). Caddy's `ask` sends the hostname as `?domain=`, so the Caddyfile has a small route on `localhost:5555`, reachable only inside the Caddy container, that renames the parameter and forwards to the API; the API needs no change. This covers school subdomains and verified custom domains without a wildcard certificate or DNS provider keys. Fixed hostnames such as `admin.` and `api.` get certificates directly.
+
+Containers reach the public hostnames (`media.`, `files.`, …) through network aliases on the Caddy service, over HTTPS with the real certificates. MediaLit needs this because it signs download URLs with the public storage address.
 
 The proxy also keeps the original `Host` header for the storefront, and sets `X-Forwarded-For` (see [domains-and-proxy.md](../frontlit/docs/self-hosting/domains-and-proxy.md)).
 
@@ -214,7 +216,12 @@ The proxy also keeps the original `Host` header for the storefront, and sets `X-
   courselit.json    # CLI version, pinned image versions, choices made
 ```
 
-Secrets can be passed as environment variables instead of flags, so they don't end up in shell history.
+- `docker-compose.yml` holds every setting that isn't a credential, including the hostnames and pinned images, and reads the rest from `.env`. It is rewritten on each run; local changes go in a `docker-compose.override.yml`.
+- `.env` (mode `600`) holds the generated secrets and the credentials the user entered. A re-run keeps the secrets and any variable added by hand.
+- `courselit.json` holds the answers without credentials; a re-run offers them as defaults, and `--ci` re-runs need only the flags that change.
+- Each product gets its own database and login role in the one Postgres container, created by a `db-init` step that is safe to run again.
+
+Credentials are passed as environment variables instead of flags, so they don't end up in shell history: `COURSELIT_SMTP_PASSWORD`, `COURSELIT_MEDIALIT_APIKEY` (option 1), and `COURSELIT_S3_ACCESS_KEY` and `COURSELIT_S3_SECRET_KEY` (option 3).
 
 ### 3.7 Server size
 

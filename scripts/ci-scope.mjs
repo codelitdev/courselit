@@ -18,6 +18,7 @@ export const API_INDEPENDENT_WORKSPACES = [
   "apps/storefront",
   "packages/page-blocks",
   "packages/components-library",
+  "packages/cli",
 ];
 
 const isDocs = (file) => DOCS.some((pattern) => pattern.test(file));

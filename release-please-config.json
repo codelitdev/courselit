@@ -17,7 +17,8 @@
           "type": "json",
           "path": "apps/storefront/package.json",
           "jsonpath": "$.version"
-        }
+        },
+        { "type": "json", "path": "packages/cli/package.json", "jsonpath": "$.version" }
       ]
     }
   }
