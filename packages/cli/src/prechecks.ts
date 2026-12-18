@@ -3,6 +3,7 @@ import { statfs } from "node:fs/promises";
 import { createServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { SETUP_SCRIPT } from "./pins.ts";
 
 export type Run = (
   cmd: string,
@@ -43,18 +44,18 @@ export async function checkDocker(exec: Run = run): Promise<CheckResult> {
     errors.push(
       installed.ok
         ? "Docker is installed, but its daemon isn't running or this user can't reach it. Start Docker, or add this user to the docker group."
-        : "Docker isn't installed. Install Docker Engine: https://docs.docker.com/engine/install/",
+        : `Docker isn't installed. This sets it up and runs the installer again:\n  ${SETUP_SCRIPT}\nOr install Docker Engine yourself: https://docs.docker.com/engine/install/`,
     );
     return { errors, warnings: [] };
   }
   const compose = await exec("docker", ["compose", "version", "--short"]);
   if (!compose.ok) {
     errors.push(
-      "Docker Compose v2 isn't installed. Install the docker-compose-plugin package: https://docs.docker.com/compose/install/linux/",
+      `Docker Compose v2 isn't installed. This sets it up and runs the installer again:\n  ${SETUP_SCRIPT}\nOr install the docker-compose-plugin package: https://docs.docker.com/compose/install/linux/`,
     );
   } else if (compareVersions(compose.stdout.trim(), MIN_COMPOSE) < 0) {
     errors.push(
-      `Docker Compose ${compose.stdout.trim()} is too old. Update it to ${MIN_COMPOSE.join(".")} or later.`,
+      `Docker Compose ${compose.stdout.trim()} is too old. Update it to ${MIN_COMPOSE.join(".")} or later, or run this, which does it and runs the installer again:\n  ${SETUP_SCRIPT}`,
     );
   }
   return { errors, warnings: [] };

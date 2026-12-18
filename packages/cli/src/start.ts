@@ -1,6 +1,7 @@
 import https from "node:https";
 import { type Compose, tail } from "./compose.ts";
 import { ConfigError, hostnames, type InstallConfig } from "./config.ts";
+import { NPX } from "./pins.ts";
 import {
   organizationIdFromLogs,
   type SendlitRequest,
@@ -88,7 +89,7 @@ export async function start(
     }
     spin.error(`${admin} doesn't answer yet`);
     ui.warn(
-      "The services are running, but the address doesn't answer from this server. Check that the DNS records point at this server and that ports 80 and 443 are open to the internet; the certificate arrives on the first visit after that.",
+      `The services are running, but the address doesn't answer from this server. Check that the DNS records point at this server and that ports 80 and 443 are open to the internet; the certificate arrives on the first visit after that.\nOn a computer behind a home or office router, such as a laptop, the internet can't reach it. To try CourseLit there, run: ${NPX} install --local-certs --domain 127.0.0.1`,
     );
   });
   return result;
