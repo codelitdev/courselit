@@ -228,9 +228,10 @@ export async function askConfig(
       { value: "existing", label: "Managed MediaLit" },
       {
         value: "s3",
-        label: "On this server (but store files on AWS S3, Cloudflare R2)",
+        label:
+          "On this server, storing files in AWS S3, Cloudflare R2 or another S3 service",
       },
-      { value: "rustfs", label: "On this server (store files on this server)" },
+      { value: "rustfs", label: "On this server, storing files on its disk" },
     ],
     (flags.media as MediaKind | undefined) ?? meta?.media.kind ?? "rustfs",
   );
