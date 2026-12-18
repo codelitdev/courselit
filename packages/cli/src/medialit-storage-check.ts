@@ -1,5 +1,4 @@
-import { spawn } from "node:child_process";
-import { tail } from "./compose.ts";
+import { type ComposeResult, runDocker, tail } from "./compose.ts";
 import { ConfigError, type MediaChoice } from "./config.ts";
 
 type S3Media = Extract<MediaChoice, { kind: "s3" }>;
@@ -14,25 +13,9 @@ export interface S3CheckResult {
 export type DockerRun = (
   args: string[],
   env: Record<string, string>,
-) => Promise<{ code: number; stdout: string; stderr: string }>;
+) => Promise<ComposeResult>;
 
-export const dockerRun: DockerRun = (args, env) =>
-  new Promise((resolve, reject) => {
-    const child = spawn("docker", args, {
-      env: { ...process.env, ...env },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (chunk) => {
-      stdout += chunk;
-    });
-    child.stderr.on("data", (chunk) => {
-      stderr += chunk;
-    });
-    child.on("error", reject);
-    child.on("close", (code) => resolve({ code: code ?? 1, stdout, stderr }));
-  });
+export const dockerRun: DockerRun = (args, env) => runDocker(args, { env });
 
 /** What MediaLit's `scripts/check-storage.ts --json` prints. */
 interface MedialitResult {

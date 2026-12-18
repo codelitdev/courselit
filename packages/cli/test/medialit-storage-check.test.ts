@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { MediaChoice } from "../src/config.ts";
 import { ConfigError } from "../src/config.ts";
-import { checkS3, type DockerRun, medialitStorageEnv } from "../src/s3-check.ts";
+import {
+  checkS3,
+  type DockerRun,
+  medialitStorageEnv,
+} from "../src/medialit-storage-check.ts";
 import { MEDIA } from "./fixtures.ts";
 
 const media = MEDIA.s3 as Extract<MediaChoice, { kind: "s3" }>;

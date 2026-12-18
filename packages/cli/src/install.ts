@@ -24,6 +24,7 @@ import {
   sslipIp,
 } from "./config.ts";
 import { type EnvMap, parseEnvFile } from "./env-file.ts";
+import { checkS3 } from "./medialit-storage-check.ts";
 import { CLI_VERSION, IMAGES } from "./pins.ts";
 import {
   type CheckResult,
@@ -41,7 +42,6 @@ import {
   type InstallMetadata,
   renderMetadata,
 } from "./render/metadata.ts";
-import { checkS3 } from "./s3-check.ts";
 import { ensureSecrets } from "./secrets.ts";
 import { start } from "./start.ts";
 import { ClackUi, canAsk, PlainUi, type Ui } from "./ui.ts";
