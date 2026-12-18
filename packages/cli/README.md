@@ -48,7 +48,7 @@ You need:
    | Installation name | Any short name. Keep `courselit` if you only have one. |
    | Domain | Your domain, such as `example.com`, without `https://`. Leave it empty if you don't have one. |
    | Admin email | Your email. Only this account can create the school. |
-   | Where should uploaded files live? | **Managed MediaLit** if you have a MediaLit API key. **On this server, storing files on its disk** is the simplest choice otherwise. Pick the S3 option to keep files in AWS S3 or Cloudflare R2: create two buckets first, a private one and a public one that anyone can read, and an access key that can read, write and delete in both. The installer tries them with a small test file and says what to fix if something doesn't work. |
+   | Where should uploaded files live? | **Managed MediaLit** if you have a MediaLit API key. **On this server, storing files on its disk** is the simplest choice otherwise. Pick the S3 option to keep files in AWS S3 or Cloudflare R2: create two buckets first, a private one and a public one that anyone can read, and an access key that can read, write and delete in both. The installer has MediaLit try them with a small test file and says what to fix if something doesn't work. The storage must be reachable from Docker containers, so don't use `localhost` or `127.0.0.1` as its address. |
    | SMTP host, port, username, password | From your email provider's SMTP settings. |
    | From name and address | How your emails are signed, such as `My School` and `no-reply@example.com`. |
 
@@ -157,10 +157,14 @@ expected.
   can't reach it. Check that the DNS records point at this server and that
   ports 80 and 443 are open in your firewall. HTTPS certificates are fetched
   on the first visit, so the first page can take a few seconds.
-- **"The S3 check couldn't …":** the message names the step that failed
-  and what to fix, such as the keys, a bucket name, or a public URL that
-  doesn't serve the public bucket. Fix it with your storage provider, then
-  answer the questions again.
+- **"Couldn't upload to …" or "Couldn't download a test file …":** MediaLit
+  tried your S3 buckets with a test file. The message names the step that
+  failed and what to fix, such as the keys, a bucket name, or a public URL
+  that doesn't serve the public bucket. Fix it with your storage provider,
+  then answer the questions again.
+- **"Couldn't run MediaLit's storage check":** Docker couldn't download or
+  start the MediaLit image. Check your internet connection and run the
+  installer again.
 - **"Couldn't back up the databases before updating":** nothing was changed.
   Fix what the message says and run the installer again. If you have a
   backup of your own, `--no-backup` updates without one.

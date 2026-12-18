@@ -215,10 +215,10 @@ type S3Media = Extract<MediaChoice, { kind: "s3" }>;
 /** Runs the S3 check behind a spinner. Returns the settings with its findings. */
 async function verifyS3(ui: Ui, media: S3Media): Promise<S3Media> {
   const spin = ui.spinner();
-  spin.start("Checking the S3 buckets with a test file");
+  spin.start("Checking the S3 buckets with MediaLit and a test file");
   let result: Awaited<ReturnType<typeof checkS3>>;
   try {
-    result = await checkS3(media);
+    result = await checkS3(media, IMAGES.medialit);
   } catch (error) {
     spin.error("The S3 check failed");
     throw error;

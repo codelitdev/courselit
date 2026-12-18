@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { AwsClient } from "aws4fetch";
+import { spawn } from "node:child_process";
+import { tail } from "./compose.ts";
 import { ConfigError, type MediaChoice } from "./config.ts";
 
 type S3Media = Extract<MediaChoice, { kind: "s3" }>;
@@ -10,177 +10,109 @@ export interface S3CheckResult {
   warnings: string[];
 }
 
+/** Runs `docker <args>` with extra environment variables. */
+export type DockerRun = (
+  args: string[],
+  env: Record<string, string>,
+) => Promise<{ code: number; stdout: string; stderr: string }>;
+
+export const dockerRun: DockerRun = (args, env) =>
+  new Promise((resolve, reject) => {
+    const child = spawn("docker", args, {
+      env: { ...process.env, ...env },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (code) => resolve({ code: code ?? 1, stdout, stderr }));
+  });
+
+/** What MediaLit's `scripts/check-storage.ts --json` prints. */
+interface MedialitResult {
+  ok: boolean;
+  tagging: "supported" | "unsupported" | "disabled";
+  warnings: string[];
+  problem?: { code: string; message: string };
+}
+
 /**
- * Tries what MediaLit will do with the buckets, with a small test object:
- * upload (with a tag, as MediaLit sends one), a signed download from the
- * private bucket, an anonymous download through the public URL, and delete.
+ * The settings MediaLit gets in docker-compose.yml (see render/compose.ts),
+ * minus DISABLE_TAGGING: the check tries tags afresh every time.
+ */
+export function medialitStorageEnv(media: S3Media): Record<string, string> {
+  return {
+    CLOUD_ENDPOINT: media.endpoint,
+    CLOUD_ENDPOINT_PUBLIC: media.endpoint,
+    CLOUD_REGION: media.region,
+    CLOUD_KEY: media.accessKey,
+    CLOUD_SECRET: media.secretKey,
+    CLOUD_BUCKET_NAME: media.privateBucket,
+    CLOUD_PUBLIC_BUCKET_NAME: media.publicBucket,
+    CDN_ENDPOINT: media.publicUrl,
+  };
+}
+
+/**
+ * Runs MediaLit's own storage check, in a one-off container of the MediaLit
+ * image this CLI installs, so it tests the buckets exactly as MediaLit will
+ * use them. It uploads a test file to each bucket and deletes it again.
  * Throws a ConfigError that says what to fix.
  */
 export async function checkS3(
   media: S3Media,
-  fetchImpl: typeof fetch = fetch,
+  image: string,
+  docker: DockerRun = dockerRun,
 ): Promise<S3CheckResult> {
-  const aws = new AwsClient({
-    accessKeyId: media.accessKey,
-    secretAccessKey: media.secretKey,
-    region: media.region,
-    service: "s3",
-  });
-  const signed = (url: string, init: RequestInit) =>
-    aws.sign(url, init).then((request) => fetchImpl(request));
-  const key = `courselit-install-check/${randomUUID()}.txt`;
-  const body = `Written by courselit install to check the bucket. Safe to delete.`;
-  const privateUrl = objectUrl(media, media.privateBucket, key);
-  const publicUrl = objectUrl(media, media.publicBucket, key);
-  const warnings: string[] = [];
-
-  // 1. Upload, tagged as MediaLit does.
-  let disableTagging = false;
-  let put = await send(() =>
-    signed(privateUrl, {
-      method: "PUT",
-      body,
-      headers: { "x-amz-tagging": "courselit=install-check" },
-    }),
-  );
-  if (!put.ok && refusesTags(put)) {
-    disableTagging = true;
-    put = await send(() => signed(privateUrl, { method: "PUT", body }));
-  }
-  if (!put.ok)
-    throw problem(`upload to the private bucket "${media.privateBucket}"`, put);
-
-  // Test files are deleted whatever happens; a failure to delete is reported
-  // only when nothing failed before it.
-  const uploaded = [
-    { url: privateUrl, where: `private bucket "${media.privateBucket}"` },
+  const env = medialitStorageEnv(media);
+  // `-e NAME` passes the value from this process, so secrets stay out of
+  // the command line.
+  const args = [
+    "run",
+    "--rm",
+    "--pull",
+    "missing",
+    ...Object.keys(env).flatMap((name) => ["-e", name]),
+    image,
+    "bun",
+    "apps/api/scripts/check-storage.ts",
+    "--json",
   ];
-  let failure: unknown;
-  try {
-    // 2. A signed download, as MediaLit gives browsers for private files.
-    const presigned = await aws.sign(privateUrl, {
-      method: "GET",
-      aws: { signQuery: true },
-    });
-    const download = await send(() => fetchImpl(presigned.url));
-    if (!download.ok || download.text !== body) {
-      throw problem(
-        `download from the private bucket "${media.privateBucket}" with a signed URL`,
-        download,
-      );
-    }
-
-    // Private files must need a signature.
-    const anonymous = await send(() => fetchImpl(privateUrl));
-    if (anonymous.ok) {
-      warnings.push(
-        `Anyone can download files from the private bucket "${media.privateBucket}" without a signed URL. Make it private in your provider's settings.`,
-      );
-    }
-
-    // 3. The public bucket, read through the public URL.
-    const putPublic = await send(() =>
-      signed(publicUrl, {
-        method: "PUT",
-        body,
-        ...(disableTagging
-          ? {}
-          : { headers: { "x-amz-tagging": "courselit=install-check" } }),
-      }),
+  let ran = await docker(args, env);
+  let result = parse(ran.stdout);
+  // Pulling the image fails now and then on a flaky registry or
+  // credential helper; once more usually works.
+  if (!result) {
+    ran = await docker(args, env);
+    result = parse(ran.stdout);
+  }
+  if (!result) {
+    throw new ConfigError(
+      `Couldn't run MediaLit's storage check (${image}):\n${tail(ran.stderr || ran.stdout, 8)}`,
     );
-    if (!putPublic.ok) {
-      throw problem(`upload to the public bucket "${media.publicBucket}"`, putPublic);
-    }
-    uploaded.push({ url: publicUrl, where: `public bucket "${media.publicBucket}"` });
-    const viaPublicUrl = `${media.publicUrl.replace(/\/$/, "")}/${encodeKey(key)}`;
-    const read = await send(() => fetchImpl(viaPublicUrl));
-    if (!read.ok || read.text !== body) {
-      throw new ConfigError(
-        `Couldn't download a test file from ${viaPublicUrl} (${describe(read)}). The public URL must serve the public bucket "${media.publicBucket}" to anyone: allow public reads on the bucket, or point the URL at a CDN in front of it.`,
-      );
-    }
-  } catch (error) {
-    failure = error;
   }
-
-  for (const { url, where } of uploaded) {
-    const deleted = await send(() => signed(url, { method: "DELETE" }));
-    if (!deleted.ok && !failure) {
-      failure = new ConfigError(
-        `The S3 check couldn't delete its test file from the ${where} (${describe(deleted)}). MediaLit deletes files, so the access key needs that permission.`,
-      );
-    }
+  if (!result.ok) {
+    throw new ConfigError(
+      result.problem?.message ?? "MediaLit's storage check failed.",
+    );
   }
-  if (failure) throw failure;
-  return { disableTagging, warnings };
-}
-
-/** Path-style URLs, as MediaLit uses for providers other than AWS. */
-export function objectUrl(media: S3Media, bucket: string, key: string): string {
-  const endpoint = media.endpoint.replace(/\/$/, "");
-  if (new URL(endpoint).hostname.endsWith("amazonaws.com")) {
-    return `https://${bucket}.s3.${media.region}.amazonaws.com/${encodeKey(key)}`;
-  }
-  return `${endpoint}/${bucket}/${encodeKey(key)}`;
-}
-
-const encodeKey = (key: string) => key.split("/").map(encodeURIComponent).join("/");
-
-interface Sent {
-  ok: boolean;
-  status: number;
-  text: string;
-  error?: string;
-}
-
-async function send(request: () => Promise<Response>): Promise<Sent> {
-  try {
-    const response = await request();
-    return { ok: response.ok, status: response.status, text: await response.text() };
-  } catch (error) {
-    const cause = (error as { cause?: { message?: string } }).cause?.message;
-    return { ok: false, status: 0, text: "", error: cause ?? String(error) };
-  }
-}
-
-/** The code and message in an S3 error response. */
-export function s3Error(text: string): { code?: string; message?: string } {
   return {
-    code: /<Code>([^<]*)<\/Code>/.exec(text)?.[1],
-    message: /<Message>([^<]*)<\/Message>/.exec(text)?.[1],
+    disableTagging: result.tagging === "unsupported",
+    warnings: result.warnings,
   };
 }
 
-function refusesTags(sent: Sent): boolean {
-  const { code, message } = s3Error(sent.text);
-  return (
-    sent.status === 501 ||
-    code === "NotImplemented" ||
-    /tag/i.test(`${code ?? ""} ${message ?? ""}`)
-  );
-}
-
-function describe(sent: Sent): string {
-  if (sent.status === 0) return sent.error ?? "no answer";
-  const { code, message } = s3Error(sent.text);
-  return [String(sent.status), code, message].filter(Boolean).join(" ");
-}
-
-function problem(action: string, sent: Sent): ConfigError {
-  const { code } = s3Error(sent.text);
-  const hint =
-    sent.status === 0
-      ? "Check the endpoint URL."
-      : code === "NoSuchBucket"
-        ? "Create the bucket, or fix its name."
-        : code === "InvalidAccessKeyId" || code === "SignatureDoesNotMatch"
-          ? "Check the access key and secret key."
-          : code === "AuthorizationHeaderMalformed" || code === "PermanentRedirect"
-            ? "Check the region."
-            : sent.status === 403
-              ? "Give the access key permission to read, write and delete objects in both buckets."
-              : "";
-  return new ConfigError(
-    `The S3 check couldn't ${action} (${describe(sent)}). ${hint}`.trim(),
-  );
+function parse(stdout: string): MedialitResult | undefined {
+  try {
+    const value = JSON.parse(stdout.trim()) as MedialitResult;
+    return typeof value?.ok === "boolean" ? value : undefined;
+  } catch {
+    return undefined;
+  }
 }
