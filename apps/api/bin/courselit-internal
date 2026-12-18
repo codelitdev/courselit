@@ -1,0 +1,3 @@
+#!/bin/sh
+# Installed on the API image's PATH. See apps/api/src/internal-cli.ts.
+exec bun /app/apps/api/src/internal-cli.ts "$@"

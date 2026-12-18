@@ -52,10 +52,10 @@ The API does not create or update its tables when it starts. If the tables are m
 docker run --rm \
   -e DATABASE_URL="postgres://courselit:password@db-host:5432/courselit" \
   codelit/courselit-api:0.80.0-alpha.0 \
-  bun apps/api/scripts/migrate.mjs
+  courselit-internal migrate
 ```
 
-It prints a JSON line with `migrated` set to `true` and the list of tables. Run the same command again on every upgrade, before you start the new version.
+It prints a JSON line with `ok` set to `true`, the number of migrations it `applied` (`0` when the database is already current) and the `total`. If it fails, it prints `ok` set to `false` with an `error` and exits with a non-zero status. Run the same command again on every upgrade, before you start the new version. Two runs at the same time wait for each other instead of clashing.
 
 </Step>
 
@@ -176,7 +176,7 @@ This sketch shows how the containers refer to each other on one Docker network. 
 services:
   migrate:
     image: codelit/courselit-api:0.80.0-alpha.0
-    command: ["bun", "apps/api/scripts/migrate.mjs"]
+    command: ["courselit-internal", "migrate"]
     environment:
       DATABASE_URL: postgres://courselit:password@db:5432/courselit
     depends_on:

@@ -61,7 +61,12 @@ The npm package and the database schema can be at different versions: `npx cours
 
 The CLI calls the image with `docker compose run --rm api courselit-internal <command>`, so imports always run with the code of the deployed version. The image refuses a bundle format it doesn't know.
 
-`courselit-internal` is a new entry point in the API image. Today the image ships only `scripts/migrate.mjs`, and none of the importers.
+`courselit-internal` is on the API image's `PATH` (`apps/api/src/internal-cli.ts`). Every command prints one JSON object (`{"ok": true, …}` or `{"ok": false, "error": …}` with a non-zero exit):
+
+- `migrate` applies the schema migrations under a Postgres advisory lock and reports how many it `applied`.
+- `version` prints the image version and the bundle formats `import` accepts (none until the importers ship), so the CLI can check what it talks to.
+
+The image doesn't ship the importers yet; `import`, its dry run and `verify` come with the bundle format ([section 6](#6-build-order), step 4). `scripts/migrate.mjs` stays for deployments that call it directly.
 
 ## 3. `courselit install`
 
@@ -363,7 +368,7 @@ They share the ledger tables `migration_runs`, `migration_mappings` and `migrati
 
 | Item | Notes |
 | --- | --- |
-| Bundle export, bundle reader, `courselit-internal` | Importers read whole-collection JSON files today, and they aren't in the image |
+| Bundle export, bundle reader, `courselit-internal import` | Importers read whole-collection JSON files today, and they aren't in the image. `courselit-internal` itself ships with `migrate` and `version`. |
 | One-pass, per-school orchestration | Order as in [4.4](#44-import-order), with discard on failure |
 | Admin team and permissions | The learner importer refuses admin-like users; they need their own importer |
 | Product memberships and progress (`User.purchases`) | Including drip, SCORM state, downloads and certificate links |
