@@ -54,8 +54,37 @@ function dumpIn(dir: string): Dump {
   return { stdout: child.stdout, done };
 }
 
+/**
+ * Lists the installation's PostgreSQL data volume, which outlives its
+ * container (`docker compose down` removes only the container).
+ */
+function databaseVolume(project: string): Promise<{ code: number; stdout: string }> {
+  return new Promise((resolve) => {
+    const child = spawn(
+      "docker",
+      [
+        "volume",
+        "ls",
+        "--quiet",
+        "--filter",
+        `label=com.docker.compose.project=${project}`,
+        "--filter",
+        "label=com.docker.compose.volume=postgres-data",
+      ],
+      { stdio: ["ignore", "pipe", "ignore"] },
+    );
+    let stdout = "";
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.on("error", () => resolve({ code: 1, stdout }));
+    child.on("close", (code) => resolve({ code: code ?? 1, stdout }));
+  });
+}
+
 export interface BackupDeps {
   compose?: Compose;
+  volume?: (project: string) => Promise<{ code: number; stdout: string }>;
   dump?: (dir: string) => Dump;
   now?: Date;
 }
@@ -71,7 +100,8 @@ export interface Backup {
  * Backs up an installation before its images change: every PostgreSQL
  * database, dumped with `pg_dumpall` into `backups/` and gzipped, plus the
  * `.env` it was made with. Runs against the old `docker-compose.yml`, so call
- * it before writing the new files. Returns null when no database exists yet.
+ * it before writing the new files. Returns null when no database exists yet:
+ * neither PostgreSQL's container nor its data volume.
  */
 export async function backup(
   dir: string,
@@ -80,8 +110,17 @@ export async function backup(
 ): Promise<Backup | null> {
   const compose = deps.compose ?? composeIn(dir);
   const dump = deps.dump ?? dumpIn;
-  const exists = await compose(["ps", "--all", "--quiet", "postgres"]);
-  if (exists.code !== 0 || !exists.stdout.trim()) return null;
+  // The database is absent only when neither its container nor its volume
+  // exists; when Docker can't tell, back up anyway or fail.
+  const container = await compose(["ps", "--all", "--quiet", "postgres"]);
+  if (container.code !== 0) {
+    throw backupError(`Docker couldn't list the services:\n${tail(container.stderr)}`);
+  }
+  if (!container.stdout.trim()) {
+    const volume = await (deps.volume ?? databaseVolume)(`courselit-${previous.name}`);
+    if (volume.code !== 0) throw backupError("Docker couldn't list the volumes.");
+    if (!volume.stdout.trim()) return null;
+  }
 
   const started = await compose(["up", "-d", "--wait", "postgres"]);
   if (started.code !== 0) {

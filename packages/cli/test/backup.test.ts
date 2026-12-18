@@ -73,8 +73,46 @@ describe("backup", () => {
   test("skips an installation that never started", async () => {
     const dir = await installation();
     const { compose, calls } = fakeCompose("");
-    expect(await backup(dir, old, { compose, dump: dumpOf("") })).toBeNull();
+    const projects: string[] = [];
+    const volume = async (project: string) => {
+      projects.push(project);
+      return { code: 0, stdout: "" };
+    };
+    expect(await backup(dir, old, { compose, volume, dump: dumpOf("") })).toBeNull();
     expect(calls).toEqual(["ps --all --quiet postgres"]);
+    expect(projects).toEqual([`courselit-${old.name}`]);
+  });
+
+  test("backs up a stopped installation whose database volume remains", async () => {
+    const dir = await installation();
+    const { compose, calls } = fakeCompose("");
+    const saved = await backup(dir, old, {
+      compose,
+      volume: async () => ({ code: 0, stdout: "courselit-test_postgres-data\n" }),
+      dump: dumpOf("SELECT 1;\n"),
+      now: NOW,
+    });
+    expect(saved?.dump).toEndWith(".sql.gz");
+    expect(calls).toEqual(["ps --all --quiet postgres", "up -d --wait postgres"]);
+  });
+
+  test("fails rather than skips when Docker can't say whether a database exists", async () => {
+    const dir = await installation();
+    const failing: Compose = async () => ({
+      code: 1,
+      stdout: "",
+      stderr: "daemon down",
+    });
+    await expect(
+      backup(dir, old, { compose: failing, dump: dumpOf("") }),
+    ).rejects.toThrow("Docker couldn't list the services:\ndaemon down");
+    await expect(
+      backup(dir, old, {
+        compose: fakeCompose("").compose,
+        volume: async () => ({ code: 1, stdout: "" }),
+        dump: dumpOf(""),
+      }),
+    ).rejects.toThrow("Docker couldn't list the volumes.");
   });
 
   test("stops the update when the dump fails, leaving no partial file", async () => {
