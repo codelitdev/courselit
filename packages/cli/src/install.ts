@@ -23,7 +23,7 @@ import {
   sslipIp,
 } from "./config.ts";
 import { type EnvMap, parseEnvFile } from "./env-file.ts";
-import { IMAGES } from "./pins.ts";
+import { CLI_VERSION, IMAGES } from "./pins.ts";
 import {
   type CheckResult,
   checkDocker,
@@ -32,7 +32,6 @@ import {
   findPublicIp,
   readResources,
 } from "./prechecks.ts";
-import { Prompter } from "./prompt.ts";
 import { renderCaddyfile } from "./render/caddyfile.ts";
 import { renderCompose } from "./render/compose.ts";
 import { renderEnv } from "./render/env.ts";
@@ -42,6 +41,7 @@ import {
   renderMetadata,
 } from "./render/metadata.ts";
 import { ensureSecrets } from "./secrets.ts";
+import { createUi, PlainUi, type Ui } from "./ui.ts";
 
 /** `install` flags. Credentials come from environment variables instead. */
 export interface InstallFlags {
@@ -192,51 +192,45 @@ export function configFromFlags(
 
 /** Asks every question, offering flags and the previous answers as defaults. */
 export async function askConfig(
-  p: Prompter,
+  ui: Ui,
   name: string,
   flags: InstallFlags,
   previous: Previous,
 ): Promise<InstallConfig> {
   const meta = previous.metadata;
-  let domain = await p.text(
-    "Domain, without https:// (for example example.com). Leave empty if you don't have one",
-    {
-      default: flags.domain ?? meta?.domain,
-      check: (v) => (v ? checkDomain(v) : ""),
-    },
-  );
+  let domain = await ui.text("Domain", {
+    default: flags.domain ?? meta?.domain,
+    placeholder: "example.com, or leave empty if you don't have one",
+    check: (v) => (v ? checkDomain(v) : ""),
+  });
   if (!domain) {
-    p.say(
-      "  CourseLit can use a free sslip.io name that points at this server's IP. It's fine for",
-    );
-    p.say(
-      "  trying CourseLit, but links in emails and pages use it, so moving to a real domain later",
-    );
-    p.say("  breaks the links already sent.");
-    domain = await p.text("This server's public IPv4 address", {
+    domain = await ui.text("This server's public IPv4 address", {
       default: flags.serverIp ?? (await findPublicIp()),
       check: sslipDomain,
     });
-    p.say(`  Using ${domain}`);
+    ui.warn(
+      `Using ${domain}, a free sslip.io name for this server's IP.\nIt's fine for trying CourseLit. Moving to a real domain later breaks links already sent.`,
+    );
   }
-  const adminEmail = await p.text(
-    "Admin email. Only this account can create the school",
-    { default: flags.adminEmail ?? meta?.adminEmail, check: (v) => checkEmail(v) },
-  );
+  const adminEmail = await ui.text("Admin email", {
+    default: flags.adminEmail ?? meta?.adminEmail,
+    placeholder: "only this account can create the school",
+    check: (v) => checkEmail(v),
+  });
 
-  p.say();
-  const kind = await p.choose<MediaKind>(
+  const kind = await ui.choose<MediaKind>(
     "Where should uploaded files live?",
     [
       {
         value: "existing",
-        label:
-          "An existing MediaLit server: hosted MediaLit, or your own (choose this when moving a v0 school)",
+        label: "An existing MediaLit server",
+        hint: "hosted MediaLit or your own; use this when moving a v0 school",
       },
-      { value: "rustfs", label: "On this server: MediaLit with RustFS storage" },
+      { value: "rustfs", label: "On this server", hint: "MediaLit with RustFS" },
       {
         value: "s3",
-        label: "A hosted S3 service, such as AWS S3 or Cloudflare R2, with MediaLit",
+        label: "An S3 service",
+        hint: "such as AWS S3 or Cloudflare R2, with MediaLit",
       },
     ],
     (flags.media as MediaKind | undefined) ?? meta?.media.kind ?? "rustfs",
@@ -244,11 +238,11 @@ export async function askConfig(
   const prevMedia = meta?.media.kind === kind ? meta.media : undefined;
   let media: MediaChoice;
   if (kind === "existing") {
-    const server = await p.text("MediaLit server URL", {
+    const server = await ui.text("MediaLit server URL", {
       default: flags.medialitServer ?? prevMedia?.server ?? HOSTED_MEDIALIT_SERVER,
       check: (v) => checkUrl(v, "MediaLit server URL", { allowHttp: true }),
     });
-    const apiKey = await p.secret("MediaLit API key", {
+    const apiKey = await ui.secret("MediaLit API key", {
       keep:
         process.env[SECRET_ENV.medialitApiKey] || previous.env.get("MEDIALIT_APIKEY"),
     });
@@ -256,30 +250,33 @@ export async function askConfig(
   } else if (kind === "s3") {
     media = {
       kind,
-      endpoint: await p.text("S3 endpoint URL", {
+      endpoint: await ui.text("S3 endpoint URL", {
         default: flags.s3Endpoint ?? prevMedia?.endpoint,
+        placeholder: "https://…",
         check: (v) => checkUrl(v, "S3 endpoint"),
       }),
-      region: await p.text("Region", {
+      region: await ui.text("Region", {
         default: flags.s3Region ?? prevMedia?.region ?? "auto",
         check: (v) => checkLine(v, "region"),
       }),
-      accessKey: await p.secret("Access key", {
+      accessKey: await ui.secret("Access key", {
         keep: process.env[SECRET_ENV.s3AccessKey] || previous.env.get("S3_ACCESS_KEY"),
       }),
-      secretKey: await p.secret("Secret key", {
+      secretKey: await ui.secret("Secret key", {
         keep: process.env[SECRET_ENV.s3SecretKey] || previous.env.get("S3_SECRET_KEY"),
       }),
-      privateBucket: await p.text("Private bucket", {
+      privateBucket: await ui.text("Private bucket", {
         default: flags.s3PrivateBucket ?? prevMedia?.privateBucket,
         check: checkBucket,
       }),
-      publicBucket: await p.text("Public bucket, readable by anyone", {
+      publicBucket: await ui.text("Public bucket", {
         default: flags.s3PublicBucket ?? prevMedia?.publicBucket,
+        placeholder: "readable by anyone",
         check: checkBucket,
       }),
-      publicUrl: await p.text("Public URL of the public bucket, or of its CDN", {
+      publicUrl: await ui.text("Public bucket's URL", {
         default: flags.s3PublicUrl ?? prevMedia?.publicUrl,
+        placeholder: "or its CDN's",
         check: (v) => checkUrl(v, "public files URL"),
       }),
     };
@@ -287,10 +284,10 @@ export async function askConfig(
     media = { kind };
   }
 
-  p.say();
-  p.say("Email. One SMTP account sends sign-in codes and receipts, and the schools'");
-  p.say("marketing email.");
-  const provider = await p.choose<EmailProvider>(
+  ui.info(
+    "One SMTP account sends everything: sign-in codes, receipts and the schools' marketing email.",
+  );
+  const provider = await ui.choose<EmailProvider>(
     "Email provider",
     (Object.keys(EMAIL_PROVIDERS) as EmailProvider[]).map((value) => ({
       value,
@@ -302,28 +299,30 @@ export async function askConfig(
   );
   const smtp = {
     provider,
-    host: await p.text("SMTP host", {
+    host: await ui.text("SMTP host", {
       default: flags.smtpHost ?? meta?.email.host,
       check: (v) => checkLine(v, "SMTP host"),
     }),
-    port: await p.text("SMTP port (STARTTLS)", {
+    port: await ui.text("SMTP port (STARTTLS)", {
       default: flags.smtpPort ?? String(meta?.email.port ?? 587),
       check: checkPort,
     }),
-    user: await p.text("SMTP username", {
+    user: await ui.text("SMTP username", {
       default: flags.smtpUser ?? meta?.email.user,
+      placeholder: "optional",
       check: (v) => checkLine(v, "SMTP username", { optional: true }),
     }),
-    pass: await p.secret("SMTP password", {
+    pass: await ui.secret("SMTP password", {
       keep: process.env[SECRET_ENV.smtpPassword] || previous.env.get("EMAIL_PASS"),
       optional: true,
     }),
-    fromName: await p.text("From name", {
+    fromName: await ui.text("From name", {
       default: flags.emailFromName ?? meta?.email.fromName ?? "CourseLit",
       check: (v) => checkLine(v, "From name"),
     }),
-    fromAddress: await p.text("From address", {
+    fromAddress: await ui.text("From address", {
       default: flags.emailFromAddress ?? meta?.email.fromAddress,
+      placeholder: "no-reply@example.com",
       check: (v) => checkEmail(v, "From address"),
     }),
   };
@@ -370,37 +369,29 @@ export async function writeFiles(dir: string, files: InstallFiles) {
   }
 }
 
-function report(result: CheckResult, out: (line: string) => void) {
-  for (const warning of result.warnings) out(`! ${warning}`);
-  for (const error of result.errors) out(`✗ ${error}`);
+function report(result: CheckResult, ui: Ui) {
+  for (const warning of result.warnings) ui.warn(warning);
+  for (const error of result.errors) ui.error(error);
   return result.errors.length === 0;
 }
 
 export async function install(
   flags: InstallFlags,
-  out = (line: string) => console.log(line),
+  ui: Ui = flags.ci ? new PlainUi() : createUi(),
 ) {
   const baseDir = path.resolve(flags.dir ?? defaultBaseDir());
-  const prompter = flags.ci ? null : new Prompter();
   try {
-    if (!flags.ci) {
-      out(
-        "CourseLit installer. Press Ctrl+C to stop at any time; nothing is written until the end.",
-      );
-      out("");
-    }
-    const name = prompter
-      ? await prompter.text("Installation name", {
+    if (!flags.ci) ui.intro(`CourseLit installer ${CLI_VERSION}`);
+    const name = flags.ci
+      ? checkName(flags.name ?? DEFAULT_NAME)
+      : await ui.text("Installation name", {
           default: flags.name ?? DEFAULT_NAME,
           check: checkName,
-        })
-      : checkName(flags.name ?? DEFAULT_NAME);
+        });
     const dir = path.join(baseDir, name);
     const previous = await loadPrevious(dir);
     if (previous.metadata) {
-      out(
-        `Updating the installation in ${dir}. Secrets and variables you added are kept.`,
-      );
+      ui.info(`Updating ${dir}. Its secrets and the variables you added are kept.`);
     }
 
     if (!flags.skipChecks) {
@@ -409,53 +400,47 @@ export async function install(
       const ports = previous.metadata
         ? { errors: [], warnings: [] }
         : await checkPorts();
-      if (!report(docker, out) || !report(ports, out)) {
+      if (!report(docker, ui) || !report(ports, ui)) {
         throw new ConfigError("Fix the problems above, then run the installer again.");
       }
     }
 
-    const config = prompter
-      ? await askConfig(prompter, name, flags, previous)
-      : configFromFlags(name, flags, process.env, previous);
+    const config = flags.ci
+      ? configFromFlags(name, flags, process.env, previous)
+      : await askConfig(ui, name, flags, previous);
 
     if (!flags.skipChecks) {
       report(
         checkSize(await readResources(baseDir), config.media.kind !== "existing"),
-        out,
+        ui,
       );
     }
 
     await writeFiles(dir, renderFiles(config, previous));
-    printNextSteps(config, dir, out);
+    ui.success(
+      `Wrote docker-compose.yml, .env, Caddyfile and courselit.json to ${dir}`,
+    );
+    printNextSteps(config, dir, ui);
     return { dir, config };
+  } catch (error) {
+    if (error instanceof ConfigError && ui.fail(error.message)) error.shown = true;
+    throw error;
   } finally {
-    prompter?.close();
+    ui.close();
   }
 }
 
-function printNextSteps(
-  config: InstallConfig,
-  dir: string,
-  out: (line: string) => void,
-) {
+function printNextSteps(config: InstallConfig, dir: string, ui: Ui) {
   const host = hostnames(config);
-  out("");
-  out(`Wrote docker-compose.yml, .env, Caddyfile and courselit.json to ${dir}.`);
-  out("");
-  if (sslipIp(config.domain)) {
-    out(
-      `${config.domain} and the names under it already point at ${sslipIp(config.domain)}, so there's no DNS to set up.`,
-    );
-  } else {
-    out("Point two DNS A records at this server:");
-    out(`  ${config.domain}`);
-    out(`  *.${config.domain}`);
-  }
-  out("");
-  out("Start CourseLit:");
-  out(`  cd ${dir} && docker compose up -d --wait`);
-  out("");
-  out(
+  const ip = sslipIp(config.domain);
+  ui.note(
+    ip
+      ? `${config.domain} and the names under it already point at ${ip}.`
+      : `Point two A records at this server:\n  ${config.domain}\n  *.${config.domain}`,
+    "DNS",
+  );
+  ui.note(`cd ${dir} && docker compose up -d --wait`, "Start CourseLit");
+  ui.outro(
     `Then sign in at https://${host.admin} with ${config.adminEmail} and create your school.`,
   );
 }

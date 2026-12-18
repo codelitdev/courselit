@@ -108,7 +108,7 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   } catch (error) {
     if (error instanceof ConfigError) {
-      console.error(error.message);
+      if (!error.shown) console.error(error.message);
       return 1;
     }
     if (

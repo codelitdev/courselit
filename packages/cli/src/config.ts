@@ -60,7 +60,10 @@ export interface InstallConfig {
 /** The default for media option 1. */
 export const HOSTED_MEDIALIT_SERVER = "https://api.medialit.cloud";
 
-export class ConfigError extends Error {}
+export class ConfigError extends Error {
+  /** Set once the message has been shown to the user. */
+  shown = false;
+}
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;

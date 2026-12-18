@@ -1,8 +1,11 @@
 import { createInterface, type Interface } from "node:readline";
 import { ConfigError } from "./config.ts";
 
-/** Questions on a terminal, or answers piped in one per line, with Node's readline only. */
-export class Prompter {
+/**
+ * Answers piped in one per line, for scripts and tests. On a terminal the
+ * installer uses clack instead (see ui.ts).
+ */
+export class LinePrompter {
   private rl: Interface & { _writeToOutput?: (text: string) => void };
   private muted = false;
   private output: NodeJS.WritableStream;
@@ -110,12 +113,12 @@ export class Prompter {
 
   async choose<T extends string>(
     question: string,
-    choices: { value: T; label: string }[],
+    choices: { value: T; label: string; hint?: string }[],
     defaultValue?: T,
   ): Promise<T> {
     this.say(question);
     for (const [i, choice] of choices.entries())
-      this.say(`  ${i + 1}. ${choice.label}`);
+      this.say(`  ${i + 1}. ${choice.label}${choice.hint ? ` (${choice.hint})` : ""}`);
     const defaultIndex = Math.max(
       0,
       choices.findIndex((c) => c.value === defaultValue),
