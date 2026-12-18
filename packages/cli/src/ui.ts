@@ -14,8 +14,18 @@ export interface TextOptions<T> {
   default?: string;
   /** Shown dim in an empty field when there's no default. */
   placeholder?: string;
+  /** Shown dim after the question. */
+  hint?: string;
   /** Throws a ConfigError to ask again. */
   check?: (value: string) => T;
+}
+
+export interface SecretOptions {
+  /** An empty answer keeps this value. */
+  keep?: string;
+  optional?: boolean;
+  /** Shown dim after the question. */
+  hint?: string;
 }
 
 export interface Spinner {
@@ -38,10 +48,7 @@ export interface Ui {
   spinner(): Spinner;
   text<T = string>(question: string, opts?: TextOptions<T>): Promise<T>;
   /** Doesn't echo. With `keep`, an empty answer keeps the current value. */
-  secret(
-    question: string,
-    opts?: { keep?: string; optional?: boolean },
-  ): Promise<string>;
+  secret(question: string, opts?: SecretOptions): Promise<string>;
   choose<T extends string>(
     question: string,
     choices: Choice<T>[],
@@ -64,6 +71,10 @@ function stopped(): never {
 function answer<T>(value: T): Exclude<T, symbol> {
   if (clack.isCancel(value)) stopped();
   return value as Exclude<T, symbol>;
+}
+
+function withHint(question: string, hint?: string) {
+  return hint ? `${question} ${pc.dim(`(${hint})`)}` : question;
 }
 
 function problem(check: () => unknown): string | undefined {
@@ -113,7 +124,7 @@ export class ClackUi implements Ui {
     const check = opts.check ?? ((value: string) => value as T);
     const value = answer(
       await clack.text({
-        message: question,
+        message: withHint(question, opts.hint),
         placeholder: opts.default ?? opts.placeholder,
         defaultValue: opts.default,
         validate: (value) => problem(() => check(resolve(value))),
@@ -122,12 +133,13 @@ export class ClackUi implements Ui {
     return check(resolve(value));
   }
 
-  async secret(question: string, opts: { keep?: string; optional?: boolean } = {}) {
+  async secret(question: string, opts: SecretOptions = {}) {
     const value = answer(
       await clack.password({
-        message: opts.keep
-          ? `${question} ${pc.dim("(Enter keeps the current one)")}`
-          : question,
+        message: withHint(
+          question,
+          opts.keep ? "Enter keeps the current one" : opts.hint,
+        ),
         validate: (value) =>
           value?.trim() || opts.keep || opts.optional ? undefined : "This is required.",
       }),
@@ -216,7 +228,7 @@ export class PlainUi implements Ui {
   text<T = string>(question: string, opts: TextOptions<T> = {}) {
     return this.p.text<T>(question, opts);
   }
-  secret(question: string, opts: { keep?: string; optional?: boolean } = {}) {
+  secret(question: string, opts: SecretOptions = {}) {
     return this.p.secret(question, opts);
   }
   choose<T extends string>(question: string, choices: Choice<T>[], defaultValue?: T) {

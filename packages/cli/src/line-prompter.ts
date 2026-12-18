@@ -79,10 +79,15 @@ export class LinePrompter {
   /** Asks again until `check` accepts the answer. */
   async text<T = string>(
     question: string,
-    opts: { default?: string; check?: (value: string) => T } = {},
+    opts: { default?: string; hint?: string; check?: (value: string) => T } = {},
   ): Promise<T> {
     for (;;) {
-      const suffix = opts.default ? ` (${opts.default})` : "";
+      const hint = opts.hint ? `, ${opts.hint}` : "";
+      const suffix = opts.default
+        ? ` (${opts.default}${hint})`
+        : opts.hint
+          ? ` (${opts.hint})`
+          : "";
       const answer = (await this.ask(`${question}${suffix}: `)).trim();
       const value = answer || opts.default || "";
       try {
@@ -95,9 +100,13 @@ export class LinePrompter {
   }
 
   /** Doesn't echo. With `keep`, an empty answer keeps the current value. */
-  async secret(question: string, opts: { keep?: string; optional?: boolean } = {}) {
+  async secret(
+    question: string,
+    opts: { keep?: string; optional?: boolean; hint?: string } = {},
+  ) {
     for (;;) {
-      const hint = opts.keep ? " (Enter keeps the current one)" : "";
+      const note = opts.keep ? "Enter keeps the current one" : opts.hint;
+      const hint = note ? ` (${note})` : "";
       this.muted = true;
       let answer: string;
       try {

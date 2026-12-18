@@ -34,6 +34,43 @@ export const EMAIL_PROVIDERS = {
 
 export type EmailProvider = keyof typeof EMAIL_PROVIDERS;
 
+/** What each provider's SMTP settings look like, to prefill and explain the questions. */
+export const SMTP_PRESETS: Record<
+  EmailProvider,
+  {
+    host?: string;
+    hostHint?: string;
+    user?: string;
+    userHint?: string;
+    passHint?: string;
+  }
+> = {
+  ses: {
+    host: "email-smtp.us-east-1.amazonaws.com",
+    hostHint: "use your SES region",
+    userHint: "from the SMTP settings in the SES console, not your AWS keys",
+    passHint: "from the SMTP settings in the SES console",
+  },
+  postmark: {
+    host: "smtp.postmarkapp.com",
+    userHint: "your server API token",
+    passHint: "your server API token again",
+  },
+  resend: { host: "smtp.resend.com", user: "resend", passHint: "a Resend API key" },
+  sendgrid: {
+    host: "smtp.sendgrid.net",
+    user: "apikey",
+    passHint: "a SendGrid API key",
+  },
+  mailgun: {
+    host: "smtp.mailgun.org",
+    hostHint: "smtp.eu.mailgun.org for EU domains",
+    userHint: "such as postmaster@mg.example.com",
+    passHint: "that SMTP user's password",
+  },
+  smtp: { hostHint: "such as smtp.example.com" },
+};
+
 export interface SmtpSettings {
   provider: EmailProvider;
   host: string;
@@ -71,6 +108,7 @@ const EMAIL = /^[^\s@<>"'`$\\]+@[^\s@<>"'`$\\]+\.[^\s@<>"'`$\\]+$/;
 const IPV4 =
   /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
 const BUCKET = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
+const HOST = /^(?=.{1,253}$)(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))*$/;
 
 export function checkName(value: string): string {
   const name = value.trim();
@@ -115,10 +153,16 @@ export function checkDomain(value: string): string {
   return domain;
 }
 
-export function checkEmail(value: string, what = "email address"): string {
+export function checkEmail(
+  value: string,
+  what = "email address",
+  example = "you@example.com",
+): string {
   const email = value.trim();
   if (email.length > 254 || !EMAIL.test(email)) {
-    throw new ConfigError(`"${email}" is not a valid ${what}.`);
+    throw new ConfigError(
+      `The ${what} must be a single email address, such as ${example}.`,
+    );
   }
   return email;
 }
@@ -149,7 +193,7 @@ export function checkUrl(
 export function checkPort(value: string | number): number {
   const port = typeof value === "number" ? value : Number(value.trim());
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new ConfigError(`"${value}" is not a port number.`);
+    throw new ConfigError("The port must be a number, such as 587.");
   }
   // CourseLit and SendLit connect with STARTTLS, which port 465 doesn't offer.
   if (port === 465) {
@@ -162,13 +206,19 @@ export function checkPort(value: string | number): number {
 
 export function checkIp(value: string): string {
   const ip = value.trim();
-  if (!IPV4.test(ip)) throw new ConfigError(`"${ip}" is not an IPv4 address.`);
+  if (!IPV4.test(ip)) {
+    throw new ConfigError("Enter an IPv4 address, such as 203.0.113.5.");
+  }
   return ip;
 }
 
 export function checkBucket(value: string): string {
   const bucket = value.trim();
-  if (!BUCKET.test(bucket)) throw new ConfigError(`"${bucket}" is not a bucket name.`);
+  if (!BUCKET.test(bucket)) {
+    throw new ConfigError(
+      "A bucket name has 3 to 63 lowercase letters, digits, dots or hyphens, such as my-school-files.",
+    );
+  }
   return bucket;
 }
 
@@ -182,6 +232,17 @@ export function checkLine(
   if (!text && !opts.optional) throw new ConfigError(`The ${what} is required.`);
   if (/[\r\n\0]/.test(text)) throw new ConfigError(`The ${what} must be on one line.`);
   return text;
+}
+
+/** A host name only: no scheme, port or path. */
+export function checkHost(value: string, what = "SMTP host"): string {
+  const host = value.trim().toLowerCase().replace(/\.$/, "");
+  if (!HOST.test(host)) {
+    throw new ConfigError(
+      `Enter only the ${what}'s name, such as smtp.example.com, without smtp:// or a port.`,
+    );
+  }
+  return host;
 }
 
 export function checkProvider(value: string): EmailProvider {
@@ -212,12 +273,16 @@ export function checkConfig(config: InstallConfig): InstallConfig {
   const media = checkMedia(config.media);
   const smtp: SmtpSettings = {
     provider: checkProvider(config.smtp.provider),
-    host: checkLine(config.smtp.host, "SMTP host"),
+    host: checkHost(config.smtp.host),
     port: checkPort(config.smtp.port),
     user: checkLine(config.smtp.user, "SMTP username", { optional: true }),
     pass: checkLine(config.smtp.pass, "SMTP password", { optional: true }),
     fromName: checkLine(config.smtp.fromName, "From name"),
-    fromAddress: checkEmail(config.smtp.fromAddress, "From address"),
+    fromAddress: checkEmail(
+      config.smtp.fromAddress,
+      "From address",
+      "no-reply@example.com",
+    ),
   };
   if (/[<>"]/.test(smtp.fromName)) {
     throw new ConfigError("The From name can't contain <, > or \".");

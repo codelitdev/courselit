@@ -6,10 +6,12 @@ import {
   checkConfig,
   checkDomain,
   checkEmail,
+  checkHost,
   checkLine,
   checkMediaKind,
   checkName,
   checkPort,
+  checkProvider,
   checkUrl,
   ConfigError,
   EMAIL_PROVIDERS,
@@ -20,6 +22,7 @@ import {
   type MediaChoice,
   type MediaKind,
   sslipDomain,
+  SMTP_PRESETS,
   sslipIp,
 } from "./config.ts";
 import { type EnvMap, parseEnvFile } from "./env-file.ts";
@@ -161,6 +164,9 @@ export function configFromFlags(
     media = { kind };
   }
 
+  const provider = checkProvider(flags.emailProvider ?? meta?.email.provider ?? "smtp");
+  const preset = SMTP_PRESETS[provider];
+  const prevEmail = meta?.email.provider === provider ? meta.email : undefined;
   const config: InstallConfig = {
     name,
     domain: need(flags.domain ?? meta?.domain, "--domain"),
@@ -170,12 +176,10 @@ export function configFromFlags(
       : {}),
     media,
     smtp: {
-      provider: (flags.emailProvider ??
-        meta?.email.provider ??
-        "smtp") as EmailProvider,
-      host: need(flags.smtpHost ?? meta?.email.host, "--smtp-host"),
+      provider,
+      host: need(flags.smtpHost ?? prevEmail?.host ?? preset.host, "--smtp-host"),
       port: Number(flags.smtpPort ?? meta?.email.port ?? 587),
-      user: flags.smtpUser ?? meta?.email.user ?? "",
+      user: flags.smtpUser ?? prevEmail?.user ?? preset.user ?? "",
       pass: fromEnv(SECRET_ENV.smtpPassword, "EMAIL_PASS") ?? "",
       fromName: flags.emailFromName ?? meta?.email.fromName ?? "CourseLit",
       fromAddress: need(
@@ -297,23 +301,29 @@ export async function askConfig(
       meta?.email.provider ??
       "smtp",
   );
+  const preset = SMTP_PRESETS[provider];
+  // A previous answer only applies to the same provider.
+  const prevEmail = meta?.email.provider === provider ? meta.email : undefined;
   const smtp = {
     provider,
     host: await ui.text("SMTP host", {
-      default: flags.smtpHost ?? meta?.email.host,
-      check: (v) => checkLine(v, "SMTP host"),
+      default: flags.smtpHost ?? prevEmail?.host ?? preset.host,
+      hint: preset.hostHint,
+      check: (v) => checkHost(v),
     }),
     port: await ui.text("SMTP port (STARTTLS)", {
       default: flags.smtpPort ?? String(meta?.email.port ?? 587),
       check: checkPort,
     }),
     user: await ui.text("SMTP username", {
-      default: flags.smtpUser ?? meta?.email.user,
-      placeholder: "optional",
+      default: flags.smtpUser ?? prevEmail?.user ?? preset.user,
+      hint: preset.userHint,
+      placeholder: "leave empty if the server needs no sign-in",
       check: (v) => checkLine(v, "SMTP username", { optional: true }),
     }),
     pass: await ui.secret("SMTP password", {
       keep: process.env[SECRET_ENV.smtpPassword] || previous.env.get("EMAIL_PASS"),
+      hint: preset.passHint,
       optional: true,
     }),
     fromName: await ui.text("From name", {
@@ -322,8 +332,9 @@ export async function askConfig(
     }),
     fromAddress: await ui.text("From address", {
       default: flags.emailFromAddress ?? meta?.email.fromAddress,
+      hint: "an address your provider lets you send from",
       placeholder: "no-reply@example.com",
-      check: (v) => checkEmail(v, "From address"),
+      check: (v) => checkEmail(v, "From address", "no-reply@example.com"),
     }),
   };
 
