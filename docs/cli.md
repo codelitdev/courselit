@@ -1,6 +1,6 @@
 # CourseLit CLI: `install` and `migrate`
 
-Status: `install` is being built in `packages/cli` (build order step 3): it writes the installation's files; starting the services, SendLit's provider setup and the checks come next. `migrate` is not built yet. Last updated 2026-12-18.
+Status: `install` is being built in `packages/cli` (build order step 3): it writes the installation's files, starts the services, sets up email in SendLit and checks the admin address; checking S3 providers, backups before upgrades and publishing to npm come next. `migrate` is not built yet. Last updated 2026-12-18.
 
 This document plans the `courselit` command-line tool for self-hosted CourseLit 1.0. It has two jobs:
 
@@ -74,6 +74,8 @@ The image doesn't ship the importers yet; `import`, its dry run and `verify` com
 npx courselit install                       # interactive wizard
 npx courselit install --ci --name prod \
   --domain example.com --admin-email … …    # no prompts; secrets come from environment variables
+npx courselit install --no-start             # write the files only
+npx courselit install --local-certs          # certificates from Caddy's own authority, for a machine the internet can't reach
 ```
 
 `courselit install` replaces v0's `deployment/install.sh` on `main`, a bash script that asks for the domain and the super admin email, writes `.env` and a Caddyfile, and leaves the rest to the user.
@@ -106,8 +108,9 @@ When a re-run changes any image version, the CLI first dumps all three databases
 3. **Write files:** `docker-compose.yml`, `.env` with generated secrets, a `Caddyfile`, and `courselit.json` (CLI metadata: version, choices).
 4. **Start Postgres, create the databases, and run the schema migrations** of CourseLit, MediaLit and SendLit from their images.
 5. **Start everything.** One-off `init` steps create the storage buckets and register the bootstrap API keys.
-6. **Post-checks:** the API's health URL answers over HTTPS. A test email is sent to the admin email.
-7. **Print the admin URL.** The admin signs up there with the admin email and creates the school through the normal onboarding. The installer doesn't create a school. To move a v0 school instead, skip onboarding and run `migrate`.
+6. **Email:** the installer registers the SMTP server with SendLit and sends a test email to the admin email (see [3.4](#34-email)). A refused test email is a warning: the services stay up, and running `install` again after fixing the settings retries.
+7. **Post-check:** the admin address answers over HTTPS from the server, retried for a minute. If it doesn't, the installer warns about DNS and ports 80 and 443, and still finishes.
+8. **Print the admin URL.** The admin signs up there with the admin email and creates the school through the normal onboarding. The installer doesn't create a school. To move a v0 school instead, skip onboarding and run `migrate`.
 
 ### 3.2 Services
 
@@ -163,10 +166,10 @@ The CLI writes them to CourseLit's `EMAIL_*` and creates the same SMTP server in
 SendLit setup, without its dashboard:
 
 1. The installer generates `BOOTSTRAP_ORGANIZATION_OWNER_EMAIL`, `BOOTSTRAP_DELIVERY_SETUP_API_KEY` and `BOOTSTRAP_TEAM_PROVISIONING_API_KEY`. SendLit's `init` step registers them.
-2. With the delivery setup key (`esps:manage`, `delivery:manage`), the CLI:
-   - creates the provider: `POST /organizations/:organizationId/esps`;
+2. With the delivery setup key (`esps:manage`, `delivery:manage`), the CLI calls SendLit's API from inside the SendLit container (`docker compose exec sendlit bun -e …`, with the request and key on stdin), so the API needs no public route for it. SendLit has no endpoint that tells an organization key its organization, so the CLI reads the organization ID from the line `sendlit-init` logs on every run. Then it:
+   - creates the SMTP server, named `CourseLit SMTP`, as SendLit's `smtp` provider: `POST /organizations/:organizationId/esps`. On a re-run it updates that server instead (`PATCH …/esps/:espId`);
    - tests it by sending to the admin email: `POST /organizations/:organizationId/esps/:espId/test`;
-   - activates it: `POST …/esps/:espId/activate`;
+   - activates it, unless it already is: `POST …/esps/:espId/activate`;
    - makes it the organisation's default and turns on `autoGrantDefaultEsp`, so every school's team uses it.
 3. The team provisioning key has exactly the scopes CourseLit needs (`organization:read`, `teams:*`, `usage:read`), so it becomes CourseLit's `SENDLIT_ORGANIZATION_API_KEY`. CourseLit then provisions a SendLit team for each school, as it does on Cloud.
 4. SendLit's own settings: `API_PUBLIC_URL` and `DOMAIN` point at `mail.example.com`, and its media settings point at the media service chosen in [3.3](#33-media-storage). `SENDLIT_DEPLOYMENT_MODE` stays unset (self-hosted).

@@ -1,7 +1,9 @@
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { composeIn } from "./compose.ts";
 import {
+  ConfigError,
   checkBucket,
   checkConfig,
   checkDomain,
@@ -12,7 +14,6 @@ import {
   checkName,
   checkPort,
   checkUrl,
-  ConfigError,
   HOSTED_MEDIALIT_SERVER,
   hostnames,
   type InstallConfig,
@@ -40,6 +41,7 @@ import {
   renderMetadata,
 } from "./render/metadata.ts";
 import { ensureSecrets } from "./secrets.ts";
+import { start } from "./start.ts";
 import { createUi, PlainUi, type Ui } from "./ui.ts";
 
 /** `install` flags. Credentials come from environment variables instead. */
@@ -63,6 +65,8 @@ export interface InstallFlags {
   emailFromName?: string;
   emailFromAddress?: string;
   skipChecks?: boolean;
+  noStart?: boolean;
+  localCerts?: boolean;
 }
 
 /** The credentials `install` reads from the environment, so they stay out of shell history. */
@@ -167,6 +171,7 @@ export function configFromFlags(
     ...((flags.serverIp ?? meta?.serverIp)
       ? { serverIp: flags.serverIp ?? meta?.serverIp }
       : {}),
+    ...((flags.localCerts ?? meta?.localCerts) ? { localCerts: true } : {}),
     media,
     smtp: {
       host: need(flags.smtpHost ?? prevEmail?.host, "--smtp-host"),
@@ -320,6 +325,7 @@ export async function askConfig(
     ...((flags.serverIp ?? meta?.serverIp)
       ? { serverIp: flags.serverIp ?? meta?.serverIp }
       : {}),
+    ...((flags.localCerts ?? meta?.localCerts) ? { localCerts: true } : {}),
   });
 }
 
@@ -400,11 +406,27 @@ export async function install(
       );
     }
 
-    await writeFiles(dir, renderFiles(config, previous));
+    const files = renderFiles(config, previous);
+    await writeFiles(dir, files);
     ui.success(
       `Wrote docker-compose.yml, .env, Caddyfile and courselit.json to ${dir}`,
     );
-    printNextSteps(config, dir, ui);
+    showDns(config, ui);
+    const signIn = `sign in at https://${hostnames(config).admin} with ${config.adminEmail} and create your school.`;
+    if (flags.noStart) {
+      ui.note(`cd ${dir} && docker compose up -d --wait`, "Start CourseLit");
+      ui.outro(`Then ${signIn}`);
+    } else {
+      const started = await start(composeIn(dir), config, ui, {
+        deliverySetupKey:
+          parseEnvFile(files[".env"]).get("SENDLIT_DELIVERY_SETUP_API_KEY") ?? "",
+      });
+      ui.outro(
+        started.reachable && started.emailWorks
+          ? `CourseLit is running. ${signIn[0]!.toUpperCase()}${signIn.slice(1)}`
+          : `CourseLit is running, with the problems above. Once they're fixed, ${signIn}`,
+      );
+    }
     return { dir, config };
   } catch (error) {
     if (error instanceof ConfigError && ui.fail(error.message)) error.shown = true;
@@ -414,17 +436,12 @@ export async function install(
   }
 }
 
-function printNextSteps(config: InstallConfig, dir: string, ui: Ui) {
-  const host = hostnames(config);
+function showDns(config: InstallConfig, ui: Ui) {
   const ip = sslipIp(config.domain);
   ui.note(
     ip
       ? `${config.domain} and the names under it already point at ${ip}.`
       : `Point two A records at this server:\n  ${config.domain}\n  *.${config.domain}`,
     "DNS",
-  );
-  ui.note(`cd ${dir} && docker compose up -d --wait`, "Start CourseLit");
-  ui.outro(
-    `Then sign in at https://${host.admin} with ${config.adminEmail} and create your school.`,
   );
 }

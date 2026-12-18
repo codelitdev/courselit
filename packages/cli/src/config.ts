@@ -42,6 +42,12 @@ export interface InstallConfig {
   smtp: SmtpSettings;
   /** The server's public IPv4 address, shown to schools as the A record for apex domains. */
   serverIp?: string;
+  /**
+   * Caddy signs certificates with its own local authority instead of getting
+   * them from Let's Encrypt: for trying CourseLit on a machine the internet
+   * can't reach. Browsers warn until they trust Caddy's root certificate.
+   */
+  localCerts?: boolean;
 }
 
 /** The default for media option 1. */
@@ -233,6 +239,7 @@ export function checkConfig(config: InstallConfig): InstallConfig {
     media,
     smtp,
     ...(serverIp ? { serverIp: checkIp(serverIp) } : {}),
+    ...(config.localCerts ? { localCerts: true } : {}),
   };
 }
 

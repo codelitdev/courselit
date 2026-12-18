@@ -32,6 +32,10 @@ install asks its questions, or takes them as flags with --ci:
   --email-from-name <name>    (default: CourseLit)
   --email-from-address <email>
   --skip-checks               Skip the Docker, port and server size checks
+  --no-start                  Write the files without starting CourseLit
+  --local-certs               Use certificates from Caddy's own authority instead
+                              of Let's Encrypt, to try CourseLit on a machine
+                              the internet can't reach
 
 Credentials are read from environment variables, so they stay out of your
 shell history:
@@ -64,6 +68,8 @@ const INSTALL_OPTIONS = {
   "email-from-name": { type: "string" },
   "email-from-address": { type: "string" },
   "skip-checks": { type: "boolean" },
+  "no-start": { type: "boolean" },
+  "local-certs": { type: "boolean" },
 } as const;
 
 const camel = (flag: string) =>

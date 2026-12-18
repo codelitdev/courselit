@@ -1,4 +1,4 @@
-import { type InstallConfig, type MediaKind, hostnames } from "../config.ts";
+import { hostnames, type InstallConfig, type MediaKind } from "../config.ts";
 import { CLI_VERSION, type ImageSet } from "../pins.ts";
 
 /**
@@ -13,6 +13,7 @@ export interface InstallMetadata {
   domain: string;
   adminEmail: string;
   serverIp?: string;
+  localCerts?: boolean;
   media: {
     kind: MediaKind;
     server?: string;
@@ -47,6 +48,7 @@ export function buildMetadata(
     domain: config.domain,
     adminEmail: config.adminEmail,
     ...(config.serverIp ? { serverIp: config.serverIp } : {}),
+    ...(config.localCerts ? { localCerts: true } : {}),
     media:
       media.kind === "existing"
         ? { kind: media.kind, server: media.server }
