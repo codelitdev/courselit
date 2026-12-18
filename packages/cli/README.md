@@ -2,6 +2,15 @@
 
 Install [CourseLit](https://courselit.app) on your own server with one command.
 
+On a fresh Linux server, this installs what's missing (Docker, Docker Compose
+and Node.js), then starts the installer:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/codelitdev/courselit/platform-based-rewrite/packages/cli/install.sh | bash
+```
+
+If Docker and Node.js 24 are already there:
+
 ```sh
 npx courselit@next install
 ```
@@ -22,9 +31,13 @@ You need:
     security settings);
   - at least **2 CPUs, 4 GB of memory and 20 GB of disk**. If you keep
     uploaded files on the server itself, use at least 4 CPUs, 8 GB and 40 GB.
-- **Docker**, with Docker Compose 2.20 or later. The
-  [official install guide](https://docs.docker.com/engine/install/) covers both.
-- **Node.js 24 or later**, for `npx`. See [nodejs.org](https://nodejs.org).
+- **Docker** with Docker Compose 2.20 or later, and **Node.js 24** or later.
+  The setup script above installs them, with `sudo`, on Ubuntu, Debian,
+  Amazon Linux, Fedora, CentOS, RHEL, Rocky Linux, AlmaLinux, Oracle Linux
+  and Alpine.
+  Elsewhere, see Docker's
+  [install guide](https://docs.docker.com/engine/install/) and
+  [nodejs.org](https://nodejs.org).
 - **An email account that can send over SMTP**, such as from Amazon SES,
   Postmark, Resend, SendGrid, Mailgun or your email host. CourseLit uses it
   for sign-in codes, receipts and your school's newsletters. You'll need its
@@ -39,8 +52,12 @@ You need:
 1. Connect to your server and run:
 
    ```sh
-   npx courselit@next install
+   curl -fsSL https://raw.githubusercontent.com/codelitdev/courselit/platform-based-rewrite/packages/cli/install.sh | bash
    ```
+
+   It installs Docker, Docker Compose and Node.js if they're missing, adds
+   your user to the `docker` group, and starts the installer. Pass options
+   to the installer after `bash -s --`, such as `bash -s -- --local-certs`.
 
 2. Answer the questions. Press Enter to accept the suggested answer shown in
    grey.
@@ -149,9 +166,17 @@ expected.
 
 ## Something went wrong?
 
-- **"Docker isn't installed" or "its daemon isn't running":** install
-  Docker, or start it with `sudo systemctl start docker`. If your user can't
+- **"Docker isn't installed" or "its daemon isn't running":** run the
+  setup script from [Install](#install), which installs and starts Docker.
+  Or start it yourself with `sudo systemctl start docker`. If your user can't
   use Docker, add it to the `docker` group, then sign out and back in.
+- **The address doesn't answer, on a laptop or a computer at home:** the
+  internet can't reach a computer behind a home or office router. To try
+  CourseLit on it, run
+  `npx courselit@next install --local-certs --domain 127.0.0.1` and open
+  `https://admin.127-0-0-1.sslip.io`. Browsers warn about the certificate
+  until you trust Caddy's root certificate, which is in the `caddy` container
+  at `/data/caddy/pki/authorities/local/root.crt`.
 - **"Port 80 (or 443) is in use":** another web server is running. Stop it,
   or use a server that doesn't run one.
 - **"The SMTP server didn't accept a test email":** check the SMTP settings

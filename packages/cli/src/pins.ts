@@ -9,6 +9,10 @@ export const CLI_VERSION: string = pkg.version;
  */
 export const NPX = CLI_VERSION.includes("-") ? "npx courselit@next" : "npx courselit";
 
+/** Gets a fresh Linux server ready (Docker, Compose, Node.js), then runs `install`. */
+export const SETUP_SCRIPT =
+  "curl -fsSL https://raw.githubusercontent.com/codelitdev/courselit/platform-based-rewrite/packages/cli/install.sh | bash";
+
 /**
  * The images this CLI release installs. MediaLit and SendLit are a set known
  * to work with this CourseLit version; RustFS is the exact version MediaLit's

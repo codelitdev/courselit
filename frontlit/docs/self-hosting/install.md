@@ -6,6 +6,14 @@ nav_order: 15
 
 The `courselit` installer sets up everything CourseLit needs on one Linux server: the database, the API, the admin, the storefront, media storage, email and HTTPS certificates. It asks a few questions, starts the services and prints the address where you create your school.
 
+On a fresh server, this one command installs what's missing (Docker, Docker Compose and Node.js), then starts the installer:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/codelitdev/courselit/platform-based-rewrite/packages/cli/install.sh | bash
+```
+
+If Docker and Node.js 24 are already there, run the installer directly:
+
 ```bash
 npx courselit@next install
 ```
@@ -22,8 +30,8 @@ You need:
 
 - **A Linux server** that the internet can reach, with ports **80** and **443** free and open in your firewall or your cloud provider's security settings.
 - **Enough room to run it.** At least 2 CPUs, 4 GB of memory and 20 GB of disk. If you keep uploaded files on the server itself, at least 4 CPUs, 8 GB of memory and 40 GB of disk. Video processing is the largest load.
-- **Docker**, with Docker Compose 2.20 or later. The [official install guide](https://docs.docker.com/engine/install/) covers both.
-- **Node.js 24 or later**, for `npx`. See [nodejs.org](https://nodejs.org).
+- **Docker** with Docker Compose 2.20 or later, and **Node.js 24** or later. The setup script installs them if they're missing, on Ubuntu, Debian, Amazon Linux, Fedora, CentOS, RHEL, Rocky Linux, AlmaLinux, Oracle Linux and Alpine. Elsewhere, install them yourself: see Docker's [install guide](https://docs.docker.com/engine/install/) and [nodejs.org](https://nodejs.org).
+- **A user that can use `sudo`**, or root, if the script has something to install.
 - **An email account that can send over SMTP**, such as from Amazon SES, Postmark, Resend, SendGrid, Mailgun or your email host. CourseLit uses it for sign-in codes, receipts and your school's newsletters. You need its host, username and password, and an address you're allowed to send from. The port must support STARTTLS, usually **587** or **2525**. Port 465 doesn't work.
 - **A domain name**, optional. Without one, the installer gives you a free address based on your server's IP address, such as `203-0-113-5.sslip.io`. That's fine for trying CourseLit, but links in sent emails and uploaded files keep that address, so pick your real domain before you invite learners.
 
@@ -44,8 +52,12 @@ A self-hosted installation runs one school. Only the admin email you give the in
 Connect to your server and run:
 
 ```bash
-npx courselit@next install
+curl -fsSL https://raw.githubusercontent.com/codelitdev/courselit/platform-based-rewrite/packages/cli/install.sh | bash
 ```
+
+The script checks for Docker, Docker Compose and Node.js, and installs what's missing with `sudo`: Docker from Docker's own packages or your distribution's, and Node.js from nodejs.org, checked against its published checksums. It adds your user to the `docker` group, so that you can use Docker without `sudo`; that group can control Docker, which amounts to root access on the server. Then it starts the installer.
+
+Pass options to the installer after `bash -s --`, such as `curl -fsSL … | bash -s -- --local-certs`. If Docker and Node.js are already there, `npx courselit@next install` does the same.
 
 </Step>
 
@@ -187,7 +199,8 @@ Every problem can be fixed and the installer run again. It picks up where things
 
 | Message | What to do |
 | --- | --- |
-| Docker isn't installed, or its daemon isn't running | Install Docker, or start it with `sudo systemctl start docker`. If your user can't use Docker, add it to the `docker` group, then sign out and back in. |
+| Docker isn't installed, or its daemon isn't running | Run the setup script from [Install](#install), which installs and starts Docker. Or start it yourself with `sudo systemctl start docker`. If your user can't use Docker, add it to the `docker` group, then sign out and back in. |
+| The address doesn't answer, on a laptop or a computer at home | The internet can't reach a computer behind a home or office router. To try CourseLit on it, run `npx courselit@next install --local-certs --domain 127.0.0.1` and open `https://admin.127-0-0-1.sslip.io`. Browsers warn about the certificate until you trust Caddy's root certificate, which the installation keeps in the `caddy` container at `/data/caddy/pki/authorities/local/root.crt`. |
 | Port 80 (or 443) is in use | Another web server is running. Stop it, or use a server that doesn't run one. |
 | The SMTP server didn't accept a test email | Check the SMTP settings with your email provider, then run the installer again and fix them. Use port 587 or 2525, not 465. |
 | The address doesn't answer yet | CourseLit is running, but it can't be reached from outside. Check that the DNS records point at this server and that ports 80 and 443 are open. HTTPS certificates are fetched on the first visit, so the first page can take a few seconds. |
