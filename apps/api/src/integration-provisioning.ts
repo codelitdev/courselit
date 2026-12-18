@@ -560,6 +560,16 @@ async function trackSendLitEventJob(
     if (now.getTime() - job.createdAt.getTime() > EVENT_CONTACT_WAIT_MS) return;
     throw new SendLitApiError("Contact has not synced yet", undefined, true);
   }
+  // A queued contact sync can carry what the event depends on, such as the
+  // marketing opt-in ticked at the checkout that granted the access. SendLit
+  // enrolls only subscribed contacts, so the event waits for that sync;
+  // otherwise it can overtake it and the learner misses the sequence.
+  if (
+    now.getTime() - job.createdAt.getTime() <= EVENT_CONTACT_WAIT_MS &&
+    (await hasQueuedContactSync(db, job.schoolId, payload.schoolAccountId))
+  ) {
+    throw new SendLitApiError("Contact sync is still queued", undefined, true);
+  }
 
   const integration = await getIntegration(db, job.schoolId, "sendlit");
   if (!integration || !integration.encryptedTeamKey || integration.status !== "ready") {
@@ -590,6 +600,28 @@ async function trackSendLitEventJob(
     }
     throw error;
   }
+}
+
+/** Whether a contact sync for this learner is waiting or running. */
+async function hasQueuedContactSync(
+  db: AppDb,
+  schoolId: string,
+  schoolAccountId: string,
+): Promise<boolean> {
+  const [queued] = await db
+    .select({ id: schema.integrationOutboxJobs.id })
+    .from(schema.integrationOutboxJobs)
+    .where(
+      and(
+        eq(schema.integrationOutboxJobs.schoolId, schoolId),
+        eq(schema.integrationOutboxJobs.provider, "sendlit"),
+        eq(schema.integrationOutboxJobs.type, "sync_sendlit_contact"),
+        inArray(schema.integrationOutboxJobs.status, ["pending", "processing"]),
+        sql`(${schema.integrationOutboxJobs.payload}->>'schoolAccountId') = ${schoolAccountId}`,
+      ),
+    )
+    .limit(1);
+  return queued !== undefined;
 }
 
 async function eraseSendLitContactJob(
