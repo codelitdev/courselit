@@ -69,6 +69,12 @@ detect_platform() {
   if [ "$(id -u)" -ne 0 ] && ! has sudo; then
     fail "Run this as root, or install sudo first."
   fi
+
+  # Alpine's packages have Node.js 24 from 3.23 on, and nodejs.org's builds
+  # need glibc, which Alpine doesn't have.
+  if [ "$DISTRO" = alpine ] && ! version_at_least "${VERSION_ID:-0}" "3.23.0"; then
+    fail "On Alpine, CourseLit needs 3.23 or later, whose packages have Node.js $NODE_MIN_MAJOR. This server runs ${VERSION_ID:-an unknown version}."
+  fi
 }
 
 # Package managers' progress goes to /dev/null; their errors still show.

@@ -11,7 +11,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 script="$here/../../install.sh"
 images=("$@")
-[ ${#images[@]} -gt 0 ] || images=(ubuntu:24.04 debian:12 amazonlinux:2023 fedora:41 rockylinux:9)
+[ ${#images[@]} -gt 0 ] || images=(ubuntu:24.04 debian:12 amazonlinux:2023 fedora:41 rockylinux:9 alpine:3.23)
 
 # Expanded inside the container.
 # shellcheck disable=SC2016
@@ -30,7 +30,7 @@ for image in "${images[@]}"; do
     -v /var/run/docker.sock:/var/run/docker.sock \
     -v "$script:/install.sh:ro" \
     -e COURSELIT_INSTALL_SKIP_LAUNCH=1 \
-    "$image" bash -c "bash /install.sh && $check" </dev/null; then
+    "$image" sh -c "command -v bash >/dev/null || apk add -q --no-cache bash curl >/dev/null; bash -c 'bash /install.sh' && bash -c '$check'" </dev/null; then
     echo "=== $image: passed"
   else
     echo "=== $image: FAILED"

@@ -34,7 +34,7 @@ You need:
 - **Docker** with Docker Compose 2.20 or later, and **Node.js 24** or later.
   The setup script above installs them, with `sudo`, on Ubuntu, Debian,
   Amazon Linux, Fedora, CentOS, RHEL, Rocky Linux, AlmaLinux, Oracle Linux
-  and Alpine.
+  and Alpine 3.23 or later (run `apk add bash curl` there first).
   Elsewhere, see Docker's
   [install guide](https://docs.docker.com/engine/install/) and
   [nodejs.org](https://nodejs.org).
