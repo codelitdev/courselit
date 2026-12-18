@@ -54,6 +54,17 @@ export function courseLitBadgeUrl(subdomain: string): string {
   return url.toString();
 }
 
+/**
+ * Where "Report this site" goes: a fixed CourseLit page, never the school's
+ * (S12). Only CourseLit's cloud links it; a self-hosted server's operator
+ * handles abuse on their own server, so there it is null.
+ */
+export const REPORT_ABUSE_URL = "https://courselit.app/docs/policies/report-abuse";
+
+export function reportAbuseUrl(billingMode: "cloud" | "oss"): string | null {
+  return billingMode === "cloud" ? REPORT_ABUSE_URL : null;
+}
+
 /** Whether a school account is the school's owner. */
 export async function isSchoolOwnerAccount(
   db: AppDb,

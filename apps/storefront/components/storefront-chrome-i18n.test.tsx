@@ -5,12 +5,13 @@ import type { WidgetProps } from "@frontlit/page-builder/models";
 import type { ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { resolveSchoolTheme } from "@/lib/site-theme";
+import { CourseLitLoading } from "./course-lit-loader";
 import {
   CourseLitBadge,
   CourseLitBadgeProvider,
+  CourseLitBadgeStrip,
   ReportSiteLink,
 } from "./courselit-badge";
-import { CourseLitLoading } from "./course-lit-loader";
 import { LearnerIntlTestProvider } from "./learner-intl-test-provider";
 import { ProductCurriculumBlock, ProductPurchaseBlock } from "./product-page-blocks";
 
@@ -21,7 +22,10 @@ describe("storefront chrome in the school's language", () => {
   test("the badge strip and loader speak Spanish", () => {
     const html = renderToStaticMarkup(
       <LearnerIntlTestProvider locale="es">
-        <CourseLitBadgeProvider url="https://courselit.app">
+        <CourseLitBadgeProvider
+          url="https://courselit.app"
+          reportUrl="https://courselit.app/docs/policies/report-abuse"
+        >
           <CourseLitBadge />
           <ReportSiteLink />
           <CourseLitLoading />
@@ -36,7 +40,10 @@ describe("storefront chrome in the school's language", () => {
   test("English stays as it was", () => {
     const html = renderToStaticMarkup(
       <LearnerIntlTestProvider>
-        <CourseLitBadgeProvider url="https://courselit.app">
+        <CourseLitBadgeProvider
+          url="https://courselit.app"
+          reportUrl="https://courselit.app/docs/policies/report-abuse"
+        >
           <CourseLitBadge />
           <ReportSiteLink />
         </CourseLitBadgeProvider>
@@ -44,6 +51,17 @@ describe("storefront chrome in the school's language", () => {
     );
     expect(html).toContain("Powered by <strong>CourseLit</strong>");
     expect(html).toContain("Report this site");
+  });
+
+  test('a self-hosted server shows no "Report this site"', () => {
+    const html = renderToStaticMarkup(
+      <LearnerIntlTestProvider>
+        <CourseLitBadgeProvider url={null} reportUrl={null}>
+          <CourseLitBadgeStrip />
+        </CourseLitBadgeProvider>
+      </LearnerIntlTestProvider>,
+    );
+    expect(html).toBe("");
   });
 
   test("the product page's curriculum and purchase blocks speak French", () => {

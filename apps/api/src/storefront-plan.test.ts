@@ -7,12 +7,12 @@ import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { emailShowsCourseLitBadge, withCourseLitBadge } from "./school-emails.js";
 import { seedWorld } from "./seed.js";
-import { courseLitBadgeUrl } from "./storefront-plan.js";
+import { courseLitBadgeUrl, REPORT_ABUSE_URL } from "./storefront-plan.js";
 import { signInLearner } from "./test-learner-auth.js";
 
-async function setup() {
+async function setup(billingMode: "cloud" | "oss" = "cloud") {
   const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
-  const runtime = await createPgliteRuntime({ clock, billingMode: "cloud" });
+  const runtime = await createPgliteRuntime({ clock, billingMode });
   const world = await seedWorld(runtime, clock);
   return { clock, runtime, world };
 }
@@ -30,6 +30,7 @@ const settingsOf = async (t: Setup, publicId: string) =>
     codeSnippets: CodeSnippet[];
     ownerOnlyCodeInjection: boolean;
     courseLitBadgeUrl: string | null;
+    reportAbuseUrl: string | null;
   };
 
 const ownerOf = (t: Setup, publicId: string) => ({
@@ -140,6 +141,28 @@ describe("the CourseLit badge", () => {
       expect(
         (await settingsOf(t, t.world.schoolB.publicId)).courseLitBadgeUrl,
       ).not.toBeNull();
+    } finally {
+      await t.runtime.close();
+    }
+  });
+});
+
+describe('"Report this site" (S12)', () => {
+  it("links CourseLit's abuse page on the cloud", async () => {
+    const t = await setup("cloud");
+    try {
+      expect((await settingsOf(t, t.world.schoolA.publicId)).reportAbuseUrl).toBe(
+        REPORT_ABUSE_URL,
+      );
+    } finally {
+      await t.runtime.close();
+    }
+  });
+
+  it("is hidden on a self-hosted server", async () => {
+    const t = await setup("oss");
+    try {
+      expect((await settingsOf(t, t.world.schoolA.publicId)).reportAbuseUrl).toBeNull();
     } finally {
       await t.runtime.close();
     }

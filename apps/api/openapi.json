@@ -59697,6 +59697,10 @@
                       "type": "string",
                       "nullable": true
                     },
+                    "reportAbuseUrl": {
+                      "type": "string",
+                      "nullable": true
+                    },
                     "canonicalHost": {
                       "type": "string",
                       "nullable": true
@@ -59744,6 +59748,7 @@
                     "ownerOnlyCodeInjection",
                     "cookieConsent",
                     "courseLitBadgeUrl",
+                    "reportAbuseUrl",
                     "canonicalHost",
                     "siteOrigin",
                     "hasPublishedOffers",

@@ -31,6 +31,8 @@ export interface PublicSettings {
   cookieConsent?: PublicCookieConsent;
   /** Where the "Powered by CourseLit" badge links; null hides it. */
   courseLitBadgeUrl?: string | null;
+  /** Where "Report this site" links; null hides it (self-hosted servers). */
+  reportAbuseUrl?: string | null;
   /** Pre-launch: robots.txt keeps every crawler out. */
   hideFromSearch?: boolean;
   /** robots.txt blocks AI training crawlers. */
