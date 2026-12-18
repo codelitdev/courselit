@@ -4,7 +4,7 @@ description: Run the database migration, the API, the worker, the admin and the 
 nav_order: 20
 ---
 
-This page lists, in order, what you need to start a CourseLit deployment from the published images. Read [Self-hosting](/docs/self-hosting) first for what each part does, and keep [Configuration](/docs/self-hosting/configuration) open for the environment variables.
+This page lists, in order, what you need to start a CourseLit deployment from the published images with your own tools. To set up everything on one server with one command instead, use the [installer](/docs/self-hosting/install). Read [Self-hosting](/docs/self-hosting) first for what each part does, and keep [Configuration](/docs/self-hosting/configuration) open for the environment variables.
 
 ## Before you start
 
