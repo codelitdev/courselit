@@ -72,7 +72,7 @@ The image doesn't ship the importers yet; `import`, its dry run and `verify` com
 
 ```
 npx courselit install                       # interactive wizard
-npx courselit install --ci --name prod \
+npx courselit install --no-input --name prod \
   --domain example.com --admin-email … …    # no prompts; secrets come from environment variables
 npx courselit install --no-start             # write the files only
 npx courselit install --local-certs          # certificates from Caddy's own authority, for a machine the internet can't reach
@@ -222,7 +222,7 @@ The proxy also keeps the original `Host` header for the storefront, and sets `X-
 
 - `docker-compose.yml` holds every setting that isn't a credential, including the hostnames and pinned images, and reads the rest from `.env`. It is rewritten on each run; local changes go in a `docker-compose.override.yml`.
 - `.env` (mode `600`) holds the generated secrets and the credentials the user entered. A re-run keeps the secrets and any variable added by hand.
-- `courselit.json` holds the answers without credentials; a re-run offers them as defaults, and `--ci` re-runs need only the flags that change.
+- `courselit.json` holds the answers without credentials; a re-run offers them as defaults, and re-runs without questions need only the flags that change.
 - Each product gets its own database and login role in the one Postgres container, created by a `db-init` step that is safe to run again.
 
 Credentials are passed as environment variables instead of flags, so they don't end up in shell history: `COURSELIT_SMTP_PASSWORD`, `COURSELIT_MEDIALIT_APIKEY` (option 1), and `COURSELIT_S3_ACCESS_KEY` and `COURSELIT_S3_SECRET_KEY` (option 3).
@@ -390,7 +390,7 @@ They share the ledger tables `migration_runs`, `migration_mappings` and `migrati
 
 **`install`**
 
-- **During development:** an end-to-end test that runs a real `courselit install --ci` inside Docker-in-Docker. It then checks the whole path: sign up as the admin, create a school through onboarding, upload a file, sign in as a learner with an emailed code (caught by a local mail catcher), and send a marketing email. It runs once for each media option. Option 1 is tested against a separately started MediaLit server, and against hosted MediaLit only when a key is available.
+- **During development:** an end-to-end test that runs a real `courselit install --no-input` inside Docker-in-Docker. It then checks the whole path: sign up as the admin, create a school through onboarding, upload a file, sign in as a learner with an emailed code (caught by a local mail catcher), and send a marketing email. It runs once for each media option. Option 1 is tested against a separately started MediaLit server, and against hosted MediaLit only when a key is available.
 - **Before each release:** the same test on a throwaway VM with a real domain and real certificates, which Docker-in-Docker can't check.
 - Re-running `install` is tested too: no changes, a changed setting, and a version change (the dump is taken and the installation is still working afterwards).
 - The one-school rule: only the admin email can create the school; no one can create a second one; `migrate` refuses when a school exists; Cloud mode is unchanged.

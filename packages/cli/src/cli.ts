@@ -9,8 +9,14 @@ Usage:
   npx courselit install            Set up or update a self-hosted CourseLit
   npx courselit --version
 
-install asks its questions, or takes them as flags with --ci:
-  --ci                        Don't ask; fail when something is missing
+install asks its questions at a terminal. Each question has a flag, and
+answers given as flags aren't asked. Without a terminal (a script, CI or an
+AI agent) it never asks: every answer must be a flag, and it stops with a
+list of the missing ones.
+
+  --no-input                  Don't ask even at a terminal
+  --json                      Print the result as JSON on stdout. Everything
+                              else goes to stderr
   --name <name>               Installation name (default: courselit). Files go
                               in ~/.courselit/<name>/
   --dir <path>                Use <path> instead of ~/.courselit
@@ -45,11 +51,26 @@ shell history:
   ${SECRET_ENV.s3SecretKey}       With --media s3
 
 Running install again with the same name updates that installation. It keeps
-its secrets, and the previous answers are the defaults.
+its secrets, and the previous answers are the defaults, so a re-run needs only
+the flags that change.
+
+Exit codes:
+  0    Done
+  1    Failed. The message says why; fix it and run install again
+  2    CourseLit is running, but the test email or the admin address failed.
+       The warnings say what to fix
+  130  Stopped with Ctrl+C
+
+Example, without questions:
+  ${SECRET_ENV.smtpPassword}=… npx courselit install --no-input --json \\
+    --domain example.com --admin-email owner@example.com --media rustfs \\
+    --smtp-host smtp.example.com --smtp-user apikey \\
+    --email-from-address no-reply@example.com
 `;
 
 const INSTALL_OPTIONS = {
-  ci: { type: "boolean" },
+  "no-input": { type: "boolean" },
+  json: { type: "boolean" },
   dir: { type: "string" },
   name: { type: "string" },
   domain: { type: "string" },
@@ -107,20 +128,32 @@ export async function main(argv: string[]): Promise<number> {
     );
     return 1;
   }
+  let flags: InstallFlags;
   try {
-    await install(parseInstallFlags(rest));
-    return 0;
+    flags = parseInstallFlags(rest);
   } catch (error) {
-    if (error instanceof ConfigError) {
-      if (!error.shown) console.error(error.message);
-      return 1;
-    }
     if (
       error instanceof Error &&
       "code" in error &&
       String(error.code).startsWith("ERR_PARSE_ARGS")
     ) {
       console.error(`${error.message}. Run \`npx courselit --help\`.`);
+      return 1;
+    }
+    throw error;
+  }
+  try {
+    const result = await install(flags);
+    if (flags.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return result.status === "warnings" ? 2 : 0;
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      if (!error.shown) console.error(error.message);
+      if (flags.json) {
+        process.stdout.write(
+          `${JSON.stringify({ status: "failed", error: error.message }, null, 2)}\n`,
+        );
+      }
       return 1;
     }
     throw error;

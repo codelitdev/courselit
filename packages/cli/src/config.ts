@@ -211,7 +211,7 @@ export function checkMediaKind(value: string): MediaKind {
   return kind as MediaKind;
 }
 
-/** Checks a whole configuration, as the wizard and `--ci` both build it. */
+/** Checks a whole configuration, as the wizard and the flags both build it. */
 export function checkConfig(config: InstallConfig): InstallConfig {
   const domain = checkDomain(config.domain);
   // Schools' apex domains point at the same IP, so it is the A record to show.

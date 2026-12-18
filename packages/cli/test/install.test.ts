@@ -12,7 +12,7 @@ import {
 } from "../src/install.ts";
 
 const flags = parseInstallFlags([
-  "--ci",
+  "--no-input",
   "--domain",
   "example.com",
   "--admin-email",
@@ -25,10 +25,10 @@ const flags = parseInstallFlags([
   "hello@example.com",
 ]);
 
-describe("install --ci", () => {
+describe("install without questions", () => {
   test("parses flags", () => {
     expect(flags).toMatchObject({
-      ci: true,
+      noInput: true,
       domain: "example.com",
       adminEmail: "owner@example.com",
     });
@@ -40,7 +40,7 @@ describe("install --ci", () => {
       configFromFlags("x", { media: "s3" }, {}, { metadata: null, env: new Map() }),
     ).toThrow(
       new ConfigError(
-        "--ci needs: --s3-endpoint, --s3-region, COURSELIT_S3_ACCESS_KEY, COURSELIT_S3_SECRET_KEY, --s3-private-bucket, --s3-public-bucket, --s3-public-url, --domain, --admin-email, --smtp-host, --email-from-address",
+        "Missing answers: --s3-endpoint, --s3-region, COURSELIT_S3_ACCESS_KEY, COURSELIT_S3_SECRET_KEY, --s3-private-bucket, --s3-public-bucket, --s3-public-url, --domain, --admin-email, --smtp-host, --email-from-address. Without a terminal to ask on, every answer is a flag and every credential an environment variable; see `npx courselit install --help`.",
       ),
     );
   });
@@ -60,7 +60,12 @@ describe("install --ci", () => {
       const envPath = path.join(dir, ".env");
       await Bun.write(envPath, `${readFileSync(envPath, "utf8")}EXTRA=1\n`);
       const previous = await loadPrevious(dir);
-      const again = configFromFlags("x", { ci: true, smtpPort: "2525" }, {}, previous);
+      const again = configFromFlags(
+        "x",
+        { noInput: true, smtpPort: "2525" },
+        {},
+        previous,
+      );
       expect(again).toMatchObject({ domain: "example.com", media: { kind: "rustfs" } });
       expect(again.smtp).toMatchObject({ port: 2525, pass: "first" });
       await writeFiles(dir, renderFiles(again, previous));

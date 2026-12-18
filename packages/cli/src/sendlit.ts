@@ -44,7 +44,7 @@ export function sendlitThroughCompose(compose: Compose, key: string): SendlitReq
     try {
       return JSON.parse(line);
     } catch {
-      throw new Error(
+      throw new ConfigError(
         `Couldn't reach SendLit's API: ${(result.stderr || result.stdout).trim()}`,
       );
     }

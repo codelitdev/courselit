@@ -1,7 +1,6 @@
 import * as clack from "@clack/prompts";
 import pc from "picocolors";
 import { ConfigError } from "./config.ts";
-import { LinePrompter } from "./line-prompter.ts";
 
 export interface Choice<T extends string> {
   value: T;
@@ -34,8 +33,13 @@ export interface Spinner {
   error(message: string): void;
 }
 
-/** What the installer shows and asks. */
+/**
+ * What the installer shows and asks. Everything goes to stderr, so stdout
+ * carries only `--json`'s result.
+ */
 export interface Ui {
+  /** The warnings shown so far, for `--json`. */
+  readonly warnings: string[];
   intro(title: string): void;
   outro(message: string): void;
   info(message: string): void;
@@ -58,13 +62,19 @@ export interface Ui {
   close(): void;
 }
 
-/** clack on a terminal; plain lines when input or output is piped. */
-export function createUi(): Ui {
-  return process.stdin.isTTY && process.stdout.isTTY ? new ClackUi() : new PlainUi();
+/**
+ * Questions need a person at a terminal. Without one (a script, CI, an AI
+ * agent), the installer never asks: every answer must come as a flag, so it
+ * can't hang waiting for input that never comes.
+ */
+export function canAsk(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(process.stdin.isTTY && process.stderr.isTTY && !env.CI);
 }
 
+const output = process.stderr;
+
 function stopped(): never {
-  clack.cancel("Stopped. Nothing was written.");
+  clack.cancel("Stopped. Nothing was written.", { output });
   process.exit(130);
 }
 
@@ -87,34 +97,38 @@ function problem(check: () => unknown): string | undefined {
   }
 }
 
+/** Questions and output for a person at a terminal. */
 export class ClackUi implements Ui {
+  readonly warnings: string[] = [];
+
   intro(title: string) {
-    clack.intro(pc.inverse(` ${title} `));
+    clack.intro(pc.inverse(` ${title} `), { output });
   }
   outro(message: string) {
-    clack.outro(message);
+    clack.outro(message, { output });
   }
   info(message: string) {
-    clack.log.info(message);
+    clack.log.info(message, { output });
   }
   success(message: string) {
-    clack.log.success(message);
+    clack.log.success(message, { output });
   }
   warn(message: string) {
-    clack.log.warn(message);
+    this.warnings.push(message);
+    clack.log.warn(message, { output });
   }
   error(message: string) {
-    clack.log.error(message);
+    clack.log.error(message, { output });
   }
   note(message: string, title?: string) {
-    clack.note(message, title);
+    clack.note(message, title, { output });
   }
   fail(message: string) {
-    clack.cancel(message);
+    clack.cancel(message, { output });
     return true;
   }
   spinner(): Spinner {
-    return clack.spinner();
+    return clack.spinner({ output });
   }
 
   async text<T = string>(question: string, opts: TextOptions<T> = {}): Promise<T> {
@@ -124,6 +138,7 @@ export class ClackUi implements Ui {
     const check = opts.check ?? ((value: string) => value as T);
     const value = answer(
       await clack.text({
+        output,
         message: withHint(question, opts.hint),
         placeholder: opts.default ?? opts.placeholder,
         defaultValue: opts.default,
@@ -136,6 +151,7 @@ export class ClackUi implements Ui {
   async secret(question: string, opts: SecretOptions = {}) {
     const value = answer(
       await clack.password({
+        output,
         message: withHint(
           question,
           opts.keep ? "Enter keeps the current one" : opts.hint,
@@ -154,6 +170,7 @@ export class ClackUi implements Ui {
   ): Promise<T> {
     return answer(
       await clack.select<T>({
+        output,
         message: question,
         options: choices.map((choice) => ({
           value: choice.value,
@@ -166,28 +183,23 @@ export class ClackUi implements Ui {
   }
 
   async confirm(question: string, defaultYes = true) {
-    return answer(await clack.confirm({ message: question, initialValue: defaultYes }));
+    return answer(
+      await clack.confirm({ output, message: question, initialValue: defaultYes }),
+    );
   }
 
   close() {}
 }
 
-/**
- * Plain lines for scripts, CI and piped answers. Questions are read only when
- * asked, so `--ci` never touches stdin.
- */
+/** Plain lines on stderr for scripts, CI and AI agents. It never asks. */
 export class PlainUi implements Ui {
-  private prompter: LinePrompter | null = null;
-
+  readonly warnings: string[] = [];
   private readonly write: (line: string) => void;
 
-  constructor(write: (line: string) => void = (line) => console.log(line)) {
+  constructor(
+    write: (line: string) => void = (line) => process.stderr.write(`${line}\n`),
+  ) {
     this.write = write;
-  }
-
-  private get p() {
-    this.prompter ??= new LinePrompter();
-    return this.prompter;
   }
 
   intro(title: string) {
@@ -205,6 +217,7 @@ export class PlainUi implements Ui {
     this.write(`✓ ${message}`);
   }
   warn(message: string) {
+    this.warnings.push(message);
     this.write(`! ${message}`);
   }
   error(message: string) {
@@ -225,19 +238,20 @@ export class PlainUi implements Ui {
       error: (message) => this.error(message),
     };
   }
-  text<T = string>(question: string, opts: TextOptions<T> = {}) {
-    return this.p.text<T>(question, opts);
+  private noQuestions(): never {
+    throw new Error("PlainUi can't ask questions; the answers come from flags.");
   }
-  secret(question: string, opts: SecretOptions = {}) {
-    return this.p.secret(question, opts);
+  text<T = string>(): Promise<T> {
+    this.noQuestions();
   }
-  choose<T extends string>(question: string, choices: Choice<T>[], defaultValue?: T) {
-    return this.p.choose(question, choices, defaultValue);
+  secret(): Promise<string> {
+    this.noQuestions();
   }
-  confirm(question: string, defaultYes = true) {
-    return this.p.confirm(question, defaultYes);
+  choose<T extends string>(): Promise<T> {
+    this.noQuestions();
   }
-  close() {
-    this.prompter?.close();
+  confirm(): Promise<boolean> {
+    this.noQuestions();
   }
+  close() {}
 }

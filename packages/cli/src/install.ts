@@ -42,11 +42,13 @@ import {
 } from "./render/metadata.ts";
 import { ensureSecrets } from "./secrets.ts";
 import { start } from "./start.ts";
-import { createUi, PlainUi, type Ui } from "./ui.ts";
+import { canAsk, ClackUi, PlainUi, type Ui } from "./ui.ts";
 
 /** `install` flags. Credentials come from environment variables instead. */
 export interface InstallFlags {
-  ci?: boolean;
+  /** Never ask, even at a terminal. */
+  noInput?: boolean;
+  json?: boolean;
   dir?: string;
   name?: string;
   domain?: string;
@@ -106,7 +108,7 @@ export async function loadPrevious(dir: string): Promise<Previous> {
 }
 
 /**
- * The configuration for `--ci`: each value from its flag, or else from the
+ * The configuration without questions: each value from its flag, or else from the
  * previous install, so a re-run needs only the flags that change.
  */
 export function configFromFlags(
@@ -124,7 +126,9 @@ export function configFromFlags(
   const fromEnv = (key: string, previousKey: string) =>
     env[key] || previous.env.get(previousKey);
 
-  const kind = checkMediaKind(need(flags.media ?? meta?.media.kind, "--media"));
+  const givenKind = need(flags.media ?? meta?.media.kind, "--media");
+  // A missing --media is listed with the rest; RustFS needs no other flags.
+  const kind = givenKind ? checkMediaKind(givenKind) : "rustfs";
   const prevMedia = meta?.media.kind === kind ? meta.media : undefined;
   let media: MediaChoice;
   if (kind === "existing") {
@@ -186,7 +190,9 @@ export function configFromFlags(
     },
   };
   if (missing.length > 0) {
-    throw new ConfigError(`--ci needs: ${missing.join(", ")}`);
+    throw new ConfigError(
+      `Missing answers: ${missing.join(", ")}. Without a terminal to ask on, every answer is a flag and every credential an environment variable; see \`npx courselit install --help\`.`,
+    );
   }
   return checkConfig(config);
 }
@@ -365,14 +371,29 @@ function report(result: CheckResult, ui: Ui) {
   return result.errors.length === 0;
 }
 
+/** What `--json` prints. */
+export interface InstallResult {
+  /** `warnings`: CourseLit runs, but a check after starting it failed. */
+  status: "done" | "warnings";
+  dir: string;
+  urls: { admin: string; api: string };
+  started: boolean;
+  /** Whether SendLit sent the test email. Null without starting. */
+  emailWorks: boolean | null;
+  /** Whether the admin answered on its public address. Null without starting. */
+  reachable: boolean | null;
+  warnings: string[];
+}
+
 export async function install(
   flags: InstallFlags,
-  ui: Ui = flags.ci ? new PlainUi() : createUi(),
-) {
+  ask = !flags.noInput && canAsk(),
+  ui: Ui = ask ? new ClackUi() : new PlainUi(),
+): Promise<InstallResult> {
   const baseDir = path.resolve(flags.dir ?? defaultBaseDir());
   try {
-    if (!flags.ci) ui.intro(`CourseLit installer ${CLI_VERSION}`);
-    const name = flags.ci
+    if (ask) ui.intro(`CourseLit installer ${CLI_VERSION}`);
+    const name = !ask
       ? checkName(flags.name ?? DEFAULT_NAME)
       : await ui.text("Installation name", {
           default: flags.name ?? DEFAULT_NAME,
@@ -395,9 +416,9 @@ export async function install(
       }
     }
 
-    const config = flags.ci
-      ? configFromFlags(name, flags, process.env, previous)
-      : await askConfig(ui, name, flags, previous);
+    const config = ask
+      ? await askConfig(ui, name, flags, previous)
+      : configFromFlags(name, flags, process.env, previous);
 
     if (!flags.skipChecks) {
       report(
@@ -412,7 +433,17 @@ export async function install(
       `Wrote docker-compose.yml, .env, Caddyfile and courselit.json to ${dir}`,
     );
     showDns(config, ui);
-    const signIn = `sign in at https://${hostnames(config).admin} with ${config.adminEmail} and create your school.`;
+    const host = hostnames(config);
+    const result: InstallResult = {
+      status: "done",
+      dir,
+      urls: { admin: `https://${host.admin}`, api: `https://${host.api}` },
+      started: false,
+      emailWorks: null,
+      reachable: null,
+      warnings: ui.warnings,
+    };
+    const signIn = `sign in at https://${host.admin} with ${config.adminEmail} and create your school.`;
     if (flags.noStart) {
       ui.note(`cd ${dir} && docker compose up -d --wait`, "Start CourseLit");
       ui.outro(`Then ${signIn}`);
@@ -421,13 +452,15 @@ export async function install(
         deliverySetupKey:
           parseEnvFile(files[".env"]).get("SENDLIT_DELIVERY_SETUP_API_KEY") ?? "",
       });
+      Object.assign(result, { started: true, ...started });
+      if (!started.reachable || !started.emailWorks) result.status = "warnings";
       ui.outro(
         started.reachable && started.emailWorks
           ? `CourseLit is running. ${signIn[0]!.toUpperCase()}${signIn.slice(1)}`
           : `CourseLit is running, with the problems above. Once they're fixed, ${signIn}`,
       );
     }
-    return { dir, config };
+    return result;
   } catch (error) {
     if (error instanceof ConfigError && ui.fail(error.message)) error.shown = true;
     throw error;
