@@ -22,20 +22,7 @@ export type MediaKind = MediaChoice["kind"];
 
 export const MEDIA_KINDS: readonly MediaKind[] = ["existing", "rustfs", "s3"];
 
-/** Only tells SendLit which sending-rate defaults and bounce-report format to use. */
-export const EMAIL_PROVIDERS = {
-  ses: "Amazon SES",
-  postmark: "Postmark",
-  resend: "Resend",
-  sendgrid: "SendGrid",
-  mailgun: "Mailgun",
-  smtp: "Another SMTP server",
-} as const;
-
-export type EmailProvider = keyof typeof EMAIL_PROVIDERS;
-
 export interface SmtpSettings {
-  provider: EmailProvider;
   host: string;
   port: number;
   user: string;
@@ -55,12 +42,21 @@ export interface InstallConfig {
   smtp: SmtpSettings;
   /** The server's public IPv4 address, shown to schools as the A record for apex domains. */
   serverIp?: string;
+  /**
+   * Caddy signs certificates with its own local authority instead of getting
+   * them from Let's Encrypt: for trying CourseLit on a machine the internet
+   * can't reach. Browsers warn until they trust Caddy's root certificate.
+   */
+  localCerts?: boolean;
 }
 
 /** The default for media option 1. */
 export const HOSTED_MEDIALIT_SERVER = "https://api.medialit.cloud";
 
-export class ConfigError extends Error {}
+export class ConfigError extends Error {
+  /** Set once the message has been shown to the user. */
+  shown = false;
+}
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
@@ -68,6 +64,7 @@ const EMAIL = /^[^\s@<>"'`$\\]+@[^\s@<>"'`$\\]+\.[^\s@<>"'`$\\]+$/;
 const IPV4 =
   /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
 const BUCKET = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
+const HOST = /^(?=.{1,253}$)(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))*$/;
 
 export function checkName(value: string): string {
   const name = value.trim();
@@ -79,7 +76,24 @@ export function checkName(value: string): string {
   return name;
 }
 
+/**
+ * A free hostname for a server without a domain: `<ip>.sslip.io` and every
+ * name under it resolve to that IP, so the usual hostnames work.
+ */
+export function sslipDomain(ip: string): string {
+  return `${checkIp(ip).replaceAll(".", "-")}.sslip.io`;
+}
+
+/** The IP an sslip.io domain resolves to, or undefined for other domains. */
+export function sslipIp(domain: string): string | undefined {
+  const match = /^(\d{1,3}-\d{1,3}-\d{1,3}-\d{1,3})\.sslip\.io$/.exec(domain);
+  const ip = match?.[1]?.replaceAll("-", ".");
+  return ip && IPV4.test(ip) ? ip : undefined;
+}
+
+/** An IPv4 address becomes its sslip.io domain. */
 export function checkDomain(value: string): string {
+  if (IPV4.test(value.trim())) return sslipDomain(value);
   const domain = value.trim().toLowerCase().replace(/\.$/, "");
   const labels = domain.split(".");
   if (
@@ -95,10 +109,16 @@ export function checkDomain(value: string): string {
   return domain;
 }
 
-export function checkEmail(value: string, what = "email address"): string {
+export function checkEmail(
+  value: string,
+  what = "email address",
+  example = "you@example.com",
+): string {
   const email = value.trim();
   if (email.length > 254 || !EMAIL.test(email)) {
-    throw new ConfigError(`"${email}" is not a valid ${what}.`);
+    throw new ConfigError(
+      `The ${what} must be a single email address, such as ${example}.`,
+    );
   }
   return email;
 }
@@ -129,7 +149,7 @@ export function checkUrl(
 export function checkPort(value: string | number): number {
   const port = typeof value === "number" ? value : Number(value.trim());
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new ConfigError(`"${value}" is not a port number.`);
+    throw new ConfigError("The port must be a number, such as 587.");
   }
   // CourseLit and SendLit connect with STARTTLS, which port 465 doesn't offer.
   if (port === 465) {
@@ -142,13 +162,19 @@ export function checkPort(value: string | number): number {
 
 export function checkIp(value: string): string {
   const ip = value.trim();
-  if (!IPV4.test(ip)) throw new ConfigError(`"${ip}" is not an IPv4 address.`);
+  if (!IPV4.test(ip)) {
+    throw new ConfigError("Enter an IPv4 address, such as 203.0.113.5.");
+  }
   return ip;
 }
 
 export function checkBucket(value: string): string {
   const bucket = value.trim();
-  if (!BUCKET.test(bucket)) throw new ConfigError(`"${bucket}" is not a bucket name.`);
+  if (!BUCKET.test(bucket)) {
+    throw new ConfigError(
+      "A bucket name has 3 to 63 lowercase letters, digits, dots or hyphens, such as my-school-files.",
+    );
+  }
   return bucket;
 }
 
@@ -164,14 +190,15 @@ export function checkLine(
   return text;
 }
 
-export function checkProvider(value: string): EmailProvider {
-  const provider = value.trim().toLowerCase();
-  if (!(provider in EMAIL_PROVIDERS)) {
+/** A host name only: no scheme, port or path. */
+export function checkHost(value: string, what = "SMTP host"): string {
+  const host = value.trim().toLowerCase().replace(/\.$/, "");
+  if (!HOST.test(host)) {
     throw new ConfigError(
-      `Unknown email provider "${value}". Use one of: ${Object.keys(EMAIL_PROVIDERS).join(", ")}.`,
+      `Enter only the ${what}'s name, such as smtp.example.com, without smtp:// or a port.`,
     );
   }
-  return provider as EmailProvider;
+  return host;
 }
 
 export function checkMediaKind(value: string): MediaKind {
@@ -184,28 +211,35 @@ export function checkMediaKind(value: string): MediaKind {
   return kind as MediaKind;
 }
 
-/** Checks a whole configuration, as the wizard and `--ci` both build it. */
+/** Checks a whole configuration, as the wizard and the flags both build it. */
 export function checkConfig(config: InstallConfig): InstallConfig {
+  const domain = checkDomain(config.domain);
+  // Schools' apex domains point at the same IP, so it is the A record to show.
+  const serverIp = config.serverIp || sslipIp(domain);
   const media = checkMedia(config.media);
   const smtp: SmtpSettings = {
-    provider: checkProvider(config.smtp.provider),
-    host: checkLine(config.smtp.host, "SMTP host"),
+    host: checkHost(config.smtp.host),
     port: checkPort(config.smtp.port),
     user: checkLine(config.smtp.user, "SMTP username", { optional: true }),
     pass: checkLine(config.smtp.pass, "SMTP password", { optional: true }),
     fromName: checkLine(config.smtp.fromName, "From name"),
-    fromAddress: checkEmail(config.smtp.fromAddress, "From address"),
+    fromAddress: checkEmail(
+      config.smtp.fromAddress,
+      "From address",
+      "no-reply@example.com",
+    ),
   };
   if (/[<>"]/.test(smtp.fromName)) {
     throw new ConfigError("The From name can't contain <, > or \".");
   }
   return {
     name: checkName(config.name),
-    domain: checkDomain(config.domain),
+    domain,
     adminEmail: checkEmail(config.adminEmail, "admin email"),
     media,
     smtp,
-    ...(config.serverIp ? { serverIp: checkIp(config.serverIp) } : {}),
+    ...(serverIp ? { serverIp: checkIp(serverIp) } : {}),
+    ...(config.localCerts ? { localCerts: true } : {}),
   };
 }
 

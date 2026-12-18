@@ -1,13 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import {
+  ConfigError,
   checkConfig,
   checkDomain,
   checkEmail,
+  checkHost,
   checkName,
   checkPort,
   checkUrl,
-  ConfigError,
   hostnames,
+  sslipIp,
 } from "../src/config.ts";
 import { configWith, MEDIA } from "./fixtures.ts";
 
@@ -19,12 +21,47 @@ describe("answers", () => {
       "localhost",
       "https://example.com",
       "example.com/x",
-      "1.2.3.4",
+      "1.2.3",
+      "300.1.1.1",
       "-a.com",
       "a_b.com",
     ]) {
       expect(() => checkDomain(bad)).toThrow(ConfigError);
     }
+  });
+
+  test("SMTP hosts are bare host names", () => {
+    expect(checkHost(" SMTP.Example.com. ")).toBe("smtp.example.com");
+    // A container on the same network, such as a local mail catcher.
+    expect(checkHost("mailpit")).toBe("mailpit");
+    for (const bad of [
+      "smtp://lol.com",
+      "smtp.example.com:587",
+      "https://x.com/",
+      "a b.com",
+    ]) {
+      expect(() => checkHost(bad)).toThrow(/without smtp:\/\/ or a port/);
+    }
+  });
+
+  test("a wrong email address says what one looks like", () => {
+    expect(() =>
+      checkEmail("Earth, mars", "From address", "no-reply@example.com"),
+    ).toThrow(
+      "The From address must be a single email address, such as no-reply@example.com.",
+    );
+  });
+
+  test("an IP address becomes its sslip.io domain", () => {
+    expect(checkDomain(" 203.0.113.5 ")).toBe("203-0-113-5.sslip.io");
+    expect(sslipIp("203-0-113-5.sslip.io")).toBe("203.0.113.5");
+    expect(sslipIp("example.com")).toBeUndefined();
+    expect(sslipIp("999-0-113-5.sslip.io")).toBeUndefined();
+    const config = checkConfig(configWith(MEDIA.rustfs, { domain: "203.0.113.5" }));
+    expect(config.domain).toBe("203-0-113-5.sslip.io");
+    // Schools' apex domains are told to point at the same server.
+    expect(config.serverIp).toBe("203.0.113.5");
+    expect(hostnames(config).admin).toBe("admin.203-0-113-5.sslip.io");
   });
 
   test("installation names are safe as directory and Compose project names", () => {

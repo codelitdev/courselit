@@ -4,8 +4,9 @@ import {
   checkPorts,
   checkSize,
   compareVersions,
-  readResources,
+  findPublicIp,
   type Run,
+  readResources,
 } from "../src/prechecks.ts";
 
 const GB = 1024 ** 3;
@@ -64,5 +65,23 @@ describe("server size", () => {
   test("reads free disk space for a directory that doesn't exist yet", async () => {
     const resources = await readResources("/tmp/courselit-cli-not-here/a/b");
     expect(resources.freeDiskBytes).toBeGreaterThan(0);
+  });
+});
+
+describe("public IP", () => {
+  const reply = (body: string, status = 200) =>
+    (async () => new Response(body, { status })) as unknown as typeof fetch;
+
+  test("uses the address the lookup returns", async () => {
+    expect(await findPublicIp(reply("203.0.113.5\n"))).toBe("203.0.113.5");
+  });
+
+  test("stays quiet when the lookup fails", async () => {
+    expect(await findPublicIp(reply("nope"))).toBeUndefined();
+    expect(await findPublicIp(reply("203.0.113.5", 500))).toBeUndefined();
+    const offline = (async () => {
+      throw new TypeError("fetch failed");
+    }) as unknown as typeof fetch;
+    expect(await findPublicIp(offline)).toBeUndefined();
   });
 });

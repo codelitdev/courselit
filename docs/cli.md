@@ -1,6 +1,6 @@
 # CourseLit CLI: `install` and `migrate`
 
-Status: `install` is being built in `packages/cli` (build order step 3): it writes the installation's files; starting the services, SendLit's provider setup and the checks come next. `migrate` is not built yet. Last updated 2026-12-18.
+Status: `install` is being built in `packages/cli` (build order step 3): it writes the installation's files, starts the services, sets up email in SendLit and checks the admin address; checking S3 providers, backups before upgrades and publishing to npm come next. `migrate` is not built yet. Last updated 2026-12-18.
 
 This document plans the `courselit` command-line tool for self-hosted CourseLit 1.0. It has two jobs:
 
@@ -37,7 +37,7 @@ Pins for development:
 
 | Image | Tag |
 | --- | --- |
-| `codelit/medialit` | `v0.10.1` |
+| `codelit/medialit` | `v0.10.2` |
 | `codelit/sendlit` | `v0.0.0` |
 | `codelit/courselit-api`, `-admin`, `-storefront` | `0.80.0-alpha.0`, pushed by hand: the first build with one school per self-hosted installation |
 
@@ -72,8 +72,10 @@ The image doesn't ship the importers yet; `import`, its dry run and `verify` com
 
 ```
 npx courselit install                       # interactive wizard
-npx courselit install --ci --name prod \
+npx courselit install --no-input --name prod \
   --domain example.com --admin-email … …    # no prompts; secrets come from environment variables
+npx courselit install --no-start             # write the files only
+npx courselit install --local-certs          # certificates from Caddy's own authority, for a machine the internet can't reach; re-runs keep it until --no-local-certs
 ```
 
 `courselit install` replaces v0's `deployment/install.sh` on `main`, a bash script that asks for the domain and the super admin email, writes `.env` and a Caddyfile, and leaves the rest to the user.
@@ -99,15 +101,16 @@ When a re-run changes any image version, the CLI first dumps all three databases
 1. **Pre-checks:** Docker and Compose v2 are installed and the daemon is running, ports 80 and 443 are free, and the server meets the sizing in [3.7](#37-server-size). Problems below the sizing are warnings; the others stop the install.
 2. **Questions:**
    1. Installation name. Files go in `~/.courselit/<name>/`.
-   2. Domain, for example `example.com`.
+   2. Domain, for example `example.com`. Without one, the installer uses `<ip>.sslip.io` (for example `203-0-113-5.sslip.io`): sslip.io resolves that name and every name under it to the IP in it, so the usual hostnames and real certificates work with no DNS setup. Leaving the domain empty asks for the server's public IP, offering the one `api.ipify.org` reports; giving an IP as `--domain` does the same. It is meant for trying CourseLit: links in sent emails and stored media URLs keep the sslip.io name, so a move to a real domain later breaks them. sslip.io isn't on the Public Suffix List, so Let's Encrypt counts all sslip.io names against one shared weekly limit; when it refuses, Caddy falls back to ZeroSSL.
    3. Admin email. It becomes `SUPER_ADMIN_EMAIL`.
    4. Media storage: one of three options, see [3.3](#33-media-storage).
-   5. Email provider and its credentials, see [3.4](#34-email).
+   5. SMTP settings, see [3.4](#34-email).
 3. **Write files:** `docker-compose.yml`, `.env` with generated secrets, a `Caddyfile`, and `courselit.json` (CLI metadata: version, choices).
 4. **Start Postgres, create the databases, and run the schema migrations** of CourseLit, MediaLit and SendLit from their images.
 5. **Start everything.** One-off `init` steps create the storage buckets and register the bootstrap API keys.
-6. **Post-checks:** the API's health URL answers over HTTPS. A test email is sent to the admin email.
-7. **Print the admin URL.** The admin signs up there with the admin email and creates the school through the normal onboarding. The installer doesn't create a school. To move a v0 school instead, skip onboarding and run `migrate`.
+6. **Email:** the installer registers the SMTP server with SendLit and sends a test email to the admin email (see [3.4](#34-email)). A refused test email is a warning: the services stay up, and running `install` again after fixing the settings retries.
+7. **Post-check:** the admin address answers over HTTPS from the server, retried for a minute. If it doesn't, the installer warns about DNS and ports 80 and 443, and still finishes.
+8. **Print the admin URL.** The admin signs up there with the admin email and creates the school through the normal onboarding. The installer doesn't create a school. To move a v0 school instead, skip onboarding and run `migrate`.
 
 ### 3.2 Services
 
@@ -153,24 +156,25 @@ SendLit is always installed, as a bundled service. There is no hosted SendLit op
 
 **The wizard asks for one set of SMTP credentials and uses it for both.** SendLit's email provider settings are SMTP settings for every provider it supports: host, port, TLS, username, password, From name and address (`upsertEspConfigBodySchema` in SendLit's `packages/api-contract/src/schemas/esp.ts`). So the wizard asks:
 
-1. The provider: Amazon SES, Postmark, Resend, SendGrid, Mailgun, or another SMTP server. This only tells SendLit which sending-rate defaults and bounce-report format to use.
-2. SMTP host, port, username and password. The port must offer STARTTLS (usually 587 or 2525): CourseLit and SendLit don't use implicit TLS, so the wizard refuses 465.
-3. From name and From address.
+1. SMTP host, port, username and password. The port must offer STARTTLS (usually 587 or 2525): CourseLit and SendLit don't use implicit TLS, so the wizard refuses 465.
+2. From name and From address.
 
-The CLI writes them to CourseLit's `EMAIL_*` and creates the same provider in SendLit. The user enters their credentials once.
+The server is treated as a plain SMTP server whoever runs it: the wizard doesn't ask for the provider, and SendLit gets it as its `smtp` provider. SendLit then learns nothing about bounces and complaints, and the provider's own open and click tracking stays as the provider sets it. Naming the provider (SES, Postmark, Resend, SendGrid, Mailgun) would turn on SendLit's bounce reports and switch off double tracking, but Postmark and Resend then need their webhooks connected before SendLit sends, so it's left for later.
+
+The CLI writes them to CourseLit's `EMAIL_*` and creates the same SMTP server in SendLit. The user enters their credentials once.
 
 SendLit setup, without its dashboard:
 
 1. The installer generates `BOOTSTRAP_ORGANIZATION_OWNER_EMAIL`, `BOOTSTRAP_DELIVERY_SETUP_API_KEY` and `BOOTSTRAP_TEAM_PROVISIONING_API_KEY`. SendLit's `init` step registers them.
-2. With the delivery setup key (`esps:manage`, `delivery:manage`), the CLI:
-   - creates the provider: `POST /organizations/:organizationId/esps`;
+2. With the delivery setup key (`esps:manage`, `delivery:manage`), the CLI calls SendLit's API from inside the SendLit container (`docker compose exec sendlit bun -e …`, with the request and key on stdin), so the API needs no public route for it. SendLit has no endpoint that tells an organization key its organization, so the CLI reads the organization ID from the line `sendlit-init` logs on every run. Then it:
+   - creates the SMTP server, named `CourseLit SMTP`, as SendLit's `smtp` provider: `POST /organizations/:organizationId/esps`. On a re-run it updates that server instead (`PATCH …/esps/:espId`);
    - tests it by sending to the admin email: `POST /organizations/:organizationId/esps/:espId/test`;
-   - activates it: `POST …/esps/:espId/activate`;
+   - activates it, unless it already is: `POST …/esps/:espId/activate`;
    - makes it the organisation's default and turns on `autoGrantDefaultEsp`, so every school's team uses it.
 3. The team provisioning key has exactly the scopes CourseLit needs (`organization:read`, `teams:*`, `usage:read`), so it becomes CourseLit's `SENDLIT_ORGANIZATION_API_KEY`. CourseLit then provisions a SendLit team for each school, as it does on Cloud.
 4. SendLit's own settings: `API_PUBLIC_URL` and `DOMAIN` point at `mail.example.com`, and its media settings point at the media service chosen in [3.3](#33-media-storage). `SENDLIT_DEPLOYMENT_MODE` stays unset (self-hosted).
 
-**Bounce and complaint reports** are optional on a self-hosted install (SendLit requires them only in its Cloud mode). The CLI prints the provider's webhook address, `https://mail.example.com/webhooks/esp/<provider>/<connectionId>`, for the user to add in the provider's console. Without it, SendLit still sends, but doesn't learn about bounces.
+**Bounce and complaint reports** aren't set up: a plain SMTP server can't report them to SendLit, so SendLit still sends, but doesn't learn about bounces.
 
 **Sending domain:** CourseLit has no sending domain per school. Every school's marketing email goes out from the installation's one sending address, with the school's name as the sender name and replies going to the school's owner (see `apps/api/src/sendlit-sender.ts`). Domain verification is therefore done once per installation: the installer prints the DKIM, SPF and DMARC records for the From domain.
 
@@ -218,7 +222,7 @@ The proxy also keeps the original `Host` header for the storefront, and sets `X-
 
 - `docker-compose.yml` holds every setting that isn't a credential, including the hostnames and pinned images, and reads the rest from `.env`. It is rewritten on each run; local changes go in a `docker-compose.override.yml`.
 - `.env` (mode `600`) holds the generated secrets and the credentials the user entered. A re-run keeps the secrets and any variable added by hand.
-- `courselit.json` holds the answers without credentials; a re-run offers them as defaults, and `--ci` re-runs need only the flags that change.
+- `courselit.json` holds the answers without credentials; a re-run offers them as defaults, and re-runs without questions need only the flags that change.
 - Each product gets its own database and login role in the one Postgres container, created by a `db-init` step that is safe to run again.
 
 Credentials are passed as environment variables instead of flags, so they don't end up in shell history: `COURSELIT_SMTP_PASSWORD`, `COURSELIT_MEDIALIT_APIKEY` (option 1), and `COURSELIT_S3_ACCESS_KEY` and `COURSELIT_S3_SECRET_KEY` (option 3).
@@ -238,9 +242,9 @@ Video encoding in the MediaLit worker is the largest load.
 | --- | --- |
 | ~~One school per self-hosted installation, created only by `SUPER_ADMIN_EMAIL`~~ ([one school per installation](#one-school-per-self-hosted-installation)). Done in `0.80.0-alpha.0`. | CourseLit API and admin |
 | A fixed image tag to pin: `0.80.0-alpha.0`, built and pushed by hand from the commit that sets that version (no release until the rewrite is done). | Maintainers |
-| A tested set of compatible MediaLit and SendLit versions. Development starts from MediaLit `v0.10.1` and SendLit `v0.0.0` ([section 2](#2-package-and-versioning)). | All three repositories |
+| A tested set of compatible MediaLit and SendLit versions. Development started from MediaLit `v0.10.1` and SendLit `v0.0.0`; MediaLit is now at `v0.10.2`, the first release that works with RustFS ([section 2](#2-package-and-versioning)). | All three repositories |
 | MediaLit's integration tests passing against RustFS, and MediaLit's own self-host compose switched from MinIO to RustFS. | MediaLit repository |
-| The trusted publisher for `courselit` on npmjs.com, and a check that each of the five named providers offers SMTP credentials. | Package owner; release checklist |
+| The trusted publisher for `courselit` on npmjs.com. | Package owner; release checklist |
 
 Generic parts of the CLI (compose and Caddy templates, secret generation, the wizard framework) may later move into a `@codelitdev` Platform package, so MediaLit and SendLit can ship their own installers. The first version lives in this repository.
 
@@ -386,7 +390,7 @@ They share the ledger tables `migration_runs`, `migration_mappings` and `migrati
 
 **`install`**
 
-- **During development:** an end-to-end test that runs a real `courselit install --ci` inside Docker-in-Docker. It then checks the whole path: sign up as the admin, create a school through onboarding, upload a file, sign in as a learner with an emailed code (caught by a local mail catcher), and send a marketing email. It runs once for each media option. Option 1 is tested against a separately started MediaLit server, and against hosted MediaLit only when a key is available.
+- **During development:** an end-to-end test that runs a real `courselit install --no-input` inside Docker-in-Docker. It then checks the whole path: sign up as the admin, create a school through onboarding, upload a file, sign in as a learner with an emailed code (caught by a local mail catcher), and send a marketing email. It runs once for each media option. Option 1 is tested against a separately started MediaLit server, and against hosted MediaLit only when a key is available.
 - **Before each release:** the same test on a throwaway VM with a real domain and real certificates, which Docker-in-Docker can't check.
 - Re-running `install` is tested too: no changes, a changed setting, and a version change (the dump is taken and the installation is still working afterwards).
 - The one-school rule: only the admin email can create the school; no one can create a second one; `migrate` refuses when a school exists; Cloud mode is unchanged.

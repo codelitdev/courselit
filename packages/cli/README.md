@@ -1,0 +1,184 @@
+# courselit
+
+Install [CourseLit](https://courselit.app) on your own server with one command.
+
+```sh
+npx courselit install
+```
+
+The installer asks a few questions, then sets everything up and starts it. When
+it finishes, you open the address it prints, sign in, and create your school.
+
+> This is a pre-release of CourseLit 1.0. Expect rough edges, and keep backups.
+
+## Before you start
+
+You need:
+
+- **A Linux server** that the internet can reach, with these free:
+  - ports **80** and **443** (open them in your firewall or cloud provider's
+    security settings);
+  - at least **2 CPUs, 4 GB of memory and 20 GB of disk**. If you keep
+    uploaded files on the server itself, use at least 4 CPUs, 8 GB and 40 GB.
+- **Docker**, with Docker Compose 2.20 or later. The
+  [official install guide](https://docs.docker.com/engine/install/) covers both.
+- **Node.js 24 or later**, for `npx`. See [nodejs.org](https://nodejs.org).
+- **An email account that can send over SMTP**, such as from Amazon SES,
+  Postmark, Resend, SendGrid, Mailgun or your email host. CourseLit uses it
+  for sign-in codes, receipts and your school's newsletters. You'll need its
+  host, username and password, and an address you're allowed to send from.
+  The port must support STARTTLS (usually **587** or **2525**). Port 465
+  doesn't work.
+- **A domain name** (optional). Without one, the installer gives you a free
+  address based on your server's IP, which is fine for trying CourseLit.
+
+## Install
+
+1. Connect to your server and run:
+
+   ```sh
+   npx courselit install
+   ```
+
+2. Answer the questions. Press Enter to accept the suggested answer shown in
+   grey.
+
+   | Question | What to enter |
+   | --- | --- |
+   | Installation name | Any short name. Keep `courselit` if you only have one. |
+   | Domain | Your domain, such as `example.com`, without `https://`. Leave it empty if you don't have one. |
+   | Admin email | Your email. Only this account can create the school. |
+   | Where should uploaded files live? | **Managed MediaLit** if you have a MediaLit API key. **On this server, storing files on its disk** is the simplest choice otherwise. Pick the S3 option to keep files in AWS S3 or Cloudflare R2. |
+   | SMTP host, port, username, password | From your email provider's SMTP settings. |
+   | From name and address | How your emails are signed, such as `My School` and `no-reply@example.com`. |
+
+3. **If you entered a domain,** add two DNS records at your domain registrar,
+   both pointing at your server's IP address:
+
+   | Type | Name | Value |
+   | --- | --- | --- |
+   | A | `example.com` (often written `@`) | your server's IP |
+   | A | `*.example.com` (often written `*`) | your server's IP |
+
+   The installer prints these too. DNS changes can take a few minutes to
+   work.
+
+4. Wait while the installer downloads CourseLit and starts it. The first
+   start takes a few minutes. It also sends a test email to your admin
+   email.
+
+5. Open the admin address it prints, such as `https://admin.example.com`.
+   Sign in with your admin email, and create your school.
+
+You can press **Ctrl+C** at any time before the files are written. Nothing is
+changed until then.
+
+## Where things are
+
+Everything for an installation lives in `~/.courselit/<name>/`:
+
+| File | What it is |
+| --- | --- |
+| `docker-compose.yml` | The services that make up CourseLit |
+| `.env` | Passwords and keys. Only your user can read it. **Keep it safe and back it up.** |
+| `Caddyfile` | The web server's settings, which get HTTPS certificates for you |
+| `courselit.json` | Your answers, so a re-run can offer them again |
+
+The installer rewrites these files each time it runs. If you add your own
+settings to `.env`, they're kept.
+
+## Everyday tasks
+
+Run these from the installation's folder: `cd ~/.courselit/courselit`
+(change `courselit` if you chose another name).
+
+| To | Run |
+| --- | --- |
+| See what's running | `docker compose ps` |
+| See the logs | `docker compose logs -f` (Ctrl+C to stop watching) |
+| Stop CourseLit | `docker compose down` |
+| Start it again | `docker compose up -d --wait` |
+| Change an answer, such as the SMTP password | `npx courselit install`, then change that answer |
+
+## Back up
+
+Copy these somewhere off the server, regularly:
+
+```sh
+cd ~/.courselit/courselit
+docker compose exec -T postgres pg_dumpall -U postgres > courselit-backup.sql
+cp .env courselit-backup.env
+```
+
+The database holds your school, and `.env` holds the keys that unlock parts
+of it, so you need both to restore. If you keep uploaded files on the server,
+they're in the Docker volume `courselit-<name>_storage-data`; back that up as
+well.
+
+## Update
+
+Back up first. Then run the installer again with the latest version:
+
+```sh
+npx courselit@latest install
+```
+
+It keeps your passwords and answers, and moves CourseLit to the version of
+the installer.
+
+## Something went wrong?
+
+- **"Docker isn't installed" or "its daemon isn't running":** install
+  Docker, or start it with `sudo systemctl start docker`. If your user can't
+  use Docker, add it to the `docker` group, then sign out and back in.
+- **"Port 80 (or 443) is in use":** another web server is running. Stop it,
+  or use a server that doesn't run one.
+- **"The SMTP server didn't accept a test email":** check the SMTP settings
+  with your email provider, then run `npx courselit install` again and fix
+  them. Use port 587 or 2525, not 465.
+- **"The address doesn't answer yet":** CourseLit is running, but your browser
+  can't reach it. Check that the DNS records point at this server and that
+  ports 80 and 443 are open in your firewall. HTTPS certificates are fetched
+  on the first visit, so the first page can take a few seconds.
+- **"These services didn't start":** the message shows the end of their logs.
+  See more with `docker compose logs <service>` in the installation's folder.
+
+Every problem can be fixed and the installer run again: it picks up where
+things stand.
+
+## For scripts, CI and AI agents
+
+The installer only asks questions when a person is at a terminal. Otherwise,
+or with `--no-input`, it never asks: every answer must be a flag, and it stops
+with a list of any that are missing. Passwords and keys come from environment
+variables, so they stay out of your shell history:
+
+```sh
+COURSELIT_SMTP_PASSWORD='…' npx courselit install --no-input --json \
+  --domain example.com --admin-email owner@example.com --media rustfs \
+  --smtp-host smtp.example.com --smtp-user apikey \
+  --email-from-address no-reply@example.com
+```
+
+| Environment variable | When |
+| --- | --- |
+| `COURSELIT_SMTP_PASSWORD` | Always, if your SMTP server needs a password |
+| `COURSELIT_MEDIALIT_APIKEY` | With `--media existing` |
+| `COURSELIT_S3_ACCESS_KEY`, `COURSELIT_S3_SECRET_KEY` | With `--media s3` |
+
+`--json` prints the result as JSON on stdout. Everything else goes to stderr.
+
+Exit codes:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Done |
+| 1 | Failed. The message says why |
+| 2 | CourseLit is running, but the test email or the admin address check failed |
+| 130 | Stopped with Ctrl+C |
+
+Run `npx courselit install --help` for every flag.
+
+## License
+
+AGPL-3.0-only

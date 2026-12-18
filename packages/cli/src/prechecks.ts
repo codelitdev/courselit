@@ -136,3 +136,22 @@ export function checkSize(resources: Resources, bundledMedia: boolean): CheckRes
   }
   return { errors: [], warnings };
 }
+
+/**
+ * This server's public IPv4 address as the internet sees it, or undefined when
+ * it can't be found quickly. Only offered as a default, so failures are quiet.
+ */
+export async function findPublicIp(
+  fetchImpl: typeof fetch = fetch,
+): Promise<string | undefined> {
+  try {
+    const response = await fetchImpl("https://api.ipify.org", {
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!response.ok) return undefined;
+    const ip = (await response.text()).trim();
+    return /^(\d{1,3}\.){3}\d{1,3}$/.test(ip) ? ip : undefined;
+  } catch {
+    return undefined;
+  }
+}

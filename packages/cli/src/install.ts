@@ -1,35 +1,37 @@
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { composeIn } from "./compose.ts";
 import {
+  ConfigError,
   checkBucket,
   checkConfig,
   checkDomain,
   checkEmail,
+  checkHost,
   checkLine,
   checkMediaKind,
   checkName,
   checkPort,
   checkUrl,
-  ConfigError,
-  EMAIL_PROVIDERS,
-  type EmailProvider,
   HOSTED_MEDIALIT_SERVER,
   hostnames,
   type InstallConfig,
   type MediaChoice,
   type MediaKind,
+  sslipDomain,
+  sslipIp,
 } from "./config.ts";
 import { type EnvMap, parseEnvFile } from "./env-file.ts";
-import { IMAGES } from "./pins.ts";
+import { CLI_VERSION, IMAGES } from "./pins.ts";
 import {
   type CheckResult,
   checkDocker,
   checkPorts,
   checkSize,
+  findPublicIp,
   readResources,
 } from "./prechecks.ts";
-import { Prompter } from "./prompt.ts";
 import { renderCaddyfile } from "./render/caddyfile.ts";
 import { renderCompose } from "./render/compose.ts";
 import { renderEnv } from "./render/env.ts";
@@ -39,10 +41,14 @@ import {
   renderMetadata,
 } from "./render/metadata.ts";
 import { ensureSecrets } from "./secrets.ts";
+import { start } from "./start.ts";
+import { ClackUi, canAsk, PlainUi, type Ui } from "./ui.ts";
 
 /** `install` flags. Credentials come from environment variables instead. */
 export interface InstallFlags {
-  ci?: boolean;
+  /** Never ask, even at a terminal. */
+  noInput?: boolean;
+  json?: boolean;
   dir?: string;
   name?: string;
   domain?: string;
@@ -55,13 +61,22 @@ export interface InstallFlags {
   s3PrivateBucket?: string;
   s3PublicBucket?: string;
   s3PublicUrl?: string;
-  emailProvider?: string;
   smtpHost?: string;
   smtpPort?: string;
   smtpUser?: string;
   emailFromName?: string;
   emailFromAddress?: string;
   skipChecks?: boolean;
+  noStart?: boolean;
+  localCerts?: boolean;
+  /** Back to Let's Encrypt after an install with `--local-certs`. */
+  noLocalCerts?: boolean;
+}
+
+/** `--local-certs` sticks to an installation until `--no-local-certs`. */
+function localCerts(flags: InstallFlags, meta: InstallMetadata | null | undefined) {
+  if (flags.noLocalCerts) return false;
+  return Boolean(flags.localCerts ?? meta?.localCerts);
 }
 
 /** The credentials `install` reads from the environment, so they stay out of shell history. */
@@ -101,7 +116,7 @@ export async function loadPrevious(dir: string): Promise<Previous> {
 }
 
 /**
- * The configuration for `--ci`: each value from its flag, or else from the
+ * The configuration without questions: each value from its flag, or else from the
  * previous install, so a re-run needs only the flags that change.
  */
 export function configFromFlags(
@@ -119,7 +134,9 @@ export function configFromFlags(
   const fromEnv = (key: string, previousKey: string) =>
     env[key] || previous.env.get(previousKey);
 
-  const kind = checkMediaKind(need(flags.media ?? meta?.media.kind, "--media"));
+  const givenKind = need(flags.media ?? meta?.media.kind, "--media");
+  // A missing --media is listed with the rest; RustFS needs no other flags.
+  const kind = givenKind ? checkMediaKind(givenKind) : "rustfs";
   const prevMedia = meta?.media.kind === kind ? meta.media : undefined;
   let media: MediaChoice;
   if (kind === "existing") {
@@ -158,6 +175,7 @@ export function configFromFlags(
     media = { kind };
   }
 
+  const prevEmail = meta?.email;
   const config: InstallConfig = {
     name,
     domain: need(flags.domain ?? meta?.domain, "--domain"),
@@ -165,14 +183,12 @@ export function configFromFlags(
     ...((flags.serverIp ?? meta?.serverIp)
       ? { serverIp: flags.serverIp ?? meta?.serverIp }
       : {}),
+    ...(localCerts(flags, meta) ? { localCerts: true } : {}),
     media,
     smtp: {
-      provider: (flags.emailProvider ??
-        meta?.email.provider ??
-        "smtp") as EmailProvider,
-      host: need(flags.smtpHost ?? meta?.email.host, "--smtp-host"),
+      host: need(flags.smtpHost ?? prevEmail?.host, "--smtp-host"),
       port: Number(flags.smtpPort ?? meta?.email.port ?? 587),
-      user: flags.smtpUser ?? meta?.email.user ?? "",
+      user: flags.smtpUser ?? prevEmail?.user ?? "",
       pass: fromEnv(SECRET_ENV.smtpPassword, "EMAIL_PASS") ?? "",
       fromName: flags.emailFromName ?? meta?.email.fromName ?? "CourseLit",
       fromAddress: need(
@@ -182,53 +198,62 @@ export function configFromFlags(
     },
   };
   if (missing.length > 0) {
-    throw new ConfigError(`--ci needs: ${missing.join(", ")}`);
+    throw new ConfigError(
+      `Missing answers: ${missing.join(", ")}. Without a terminal to ask on, every answer is a flag and every credential an environment variable; see \`npx courselit install --help\`.`,
+    );
   }
   return checkConfig(config);
 }
 
 /** Asks every question, offering flags and the previous answers as defaults. */
 export async function askConfig(
-  p: Prompter,
+  ui: Ui,
   name: string,
   flags: InstallFlags,
   previous: Previous,
 ): Promise<InstallConfig> {
   const meta = previous.metadata;
-  const domain = await p.text("Domain, without https:// (for example example.com)", {
+  let domain = await ui.text("Domain", {
     default: flags.domain ?? meta?.domain,
-    check: checkDomain,
+    placeholder: "example.com, or leave empty if you don't have one",
+    check: (v) => (v ? checkDomain(v) : ""),
   });
-  const adminEmail = await p.text(
-    "Admin email. Only this account can create the school",
-    { default: flags.adminEmail ?? meta?.adminEmail, check: (v) => checkEmail(v) },
-  );
+  if (!domain) {
+    domain = await ui.text("This server's public IPv4 address", {
+      default: flags.serverIp ?? (await findPublicIp()),
+      check: sslipDomain,
+    });
+    ui.warn(
+      `Using ${domain}, a free sslip.io name for this server's IP.\nIt's fine for trying CourseLit. Moving to a real domain later breaks links already sent.`,
+    );
+  }
+  const adminEmail = await ui.text("Admin email", {
+    default: flags.adminEmail ?? meta?.adminEmail,
+    placeholder: "only this account can create the school",
+    check: (v) => checkEmail(v),
+  });
 
-  p.say();
-  const kind = await p.choose<MediaKind>(
+  const kind = await ui.choose<MediaKind>(
     "Where should uploaded files live?",
     [
-      {
-        value: "existing",
-        label:
-          "An existing MediaLit server: hosted MediaLit, or your own (choose this when moving a v0 school)",
-      },
-      { value: "rustfs", label: "On this server: MediaLit with RustFS storage" },
+      { value: "existing", label: "Managed MediaLit" },
       {
         value: "s3",
-        label: "A hosted S3 service, such as AWS S3 or Cloudflare R2, with MediaLit",
+        label:
+          "On this server, storing files in AWS S3, Cloudflare R2 or another S3 service",
       },
+      { value: "rustfs", label: "On this server, storing files on its disk" },
     ],
     (flags.media as MediaKind | undefined) ?? meta?.media.kind ?? "rustfs",
   );
   const prevMedia = meta?.media.kind === kind ? meta.media : undefined;
   let media: MediaChoice;
   if (kind === "existing") {
-    const server = await p.text("MediaLit server URL", {
+    const server = await ui.text("MediaLit server URL", {
       default: flags.medialitServer ?? prevMedia?.server ?? HOSTED_MEDIALIT_SERVER,
       check: (v) => checkUrl(v, "MediaLit server URL", { allowHttp: true }),
     });
-    const apiKey = await p.secret("MediaLit API key", {
+    const apiKey = await ui.secret("MediaLit API key", {
       keep:
         process.env[SECRET_ENV.medialitApiKey] || previous.env.get("MEDIALIT_APIKEY"),
     });
@@ -236,30 +261,33 @@ export async function askConfig(
   } else if (kind === "s3") {
     media = {
       kind,
-      endpoint: await p.text("S3 endpoint URL", {
+      endpoint: await ui.text("S3 endpoint URL", {
         default: flags.s3Endpoint ?? prevMedia?.endpoint,
+        placeholder: "https://…",
         check: (v) => checkUrl(v, "S3 endpoint"),
       }),
-      region: await p.text("Region", {
+      region: await ui.text("Region", {
         default: flags.s3Region ?? prevMedia?.region ?? "auto",
         check: (v) => checkLine(v, "region"),
       }),
-      accessKey: await p.secret("Access key", {
+      accessKey: await ui.secret("Access key", {
         keep: process.env[SECRET_ENV.s3AccessKey] || previous.env.get("S3_ACCESS_KEY"),
       }),
-      secretKey: await p.secret("Secret key", {
+      secretKey: await ui.secret("Secret key", {
         keep: process.env[SECRET_ENV.s3SecretKey] || previous.env.get("S3_SECRET_KEY"),
       }),
-      privateBucket: await p.text("Private bucket", {
+      privateBucket: await ui.text("Private bucket", {
         default: flags.s3PrivateBucket ?? prevMedia?.privateBucket,
         check: checkBucket,
       }),
-      publicBucket: await p.text("Public bucket, readable by anyone", {
+      publicBucket: await ui.text("Public bucket", {
         default: flags.s3PublicBucket ?? prevMedia?.publicBucket,
+        placeholder: "readable by anyone",
         check: checkBucket,
       }),
-      publicUrl: await p.text("Public URL of the public bucket, or of its CDN", {
+      publicUrl: await ui.text("Public bucket's URL", {
         default: flags.s3PublicUrl ?? prevMedia?.publicUrl,
+        placeholder: "or its CDN's",
         check: (v) => checkUrl(v, "public files URL"),
       }),
     };
@@ -267,44 +295,38 @@ export async function askConfig(
     media = { kind };
   }
 
-  p.say();
-  p.say("Email. One SMTP account sends sign-in codes and receipts, and the schools'");
-  p.say("marketing email.");
-  const provider = await p.choose<EmailProvider>(
-    "Email provider",
-    (Object.keys(EMAIL_PROVIDERS) as EmailProvider[]).map((value) => ({
-      value,
-      label: EMAIL_PROVIDERS[value],
-    })),
-    (flags.emailProvider as EmailProvider | undefined) ??
-      meta?.email.provider ??
-      "smtp",
+  ui.info(
+    "One SMTP account sends everything: sign-in codes, receipts and the schools' marketing email.",
   );
+  const prevEmail = meta?.email;
   const smtp = {
-    provider,
-    host: await p.text("SMTP host", {
-      default: flags.smtpHost ?? meta?.email.host,
-      check: (v) => checkLine(v, "SMTP host"),
+    host: await ui.text("SMTP host", {
+      default: flags.smtpHost ?? prevEmail?.host,
+      placeholder: "smtp.example.com",
+      check: (v) => checkHost(v),
     }),
-    port: await p.text("SMTP port (STARTTLS)", {
+    port: await ui.text("SMTP port (STARTTLS)", {
       default: flags.smtpPort ?? String(meta?.email.port ?? 587),
       check: checkPort,
     }),
-    user: await p.text("SMTP username", {
-      default: flags.smtpUser ?? meta?.email.user,
+    user: await ui.text("SMTP username", {
+      default: flags.smtpUser ?? prevEmail?.user,
+      placeholder: "leave empty if the server needs no sign-in",
       check: (v) => checkLine(v, "SMTP username", { optional: true }),
     }),
-    pass: await p.secret("SMTP password", {
+    pass: await ui.secret("SMTP password", {
       keep: process.env[SECRET_ENV.smtpPassword] || previous.env.get("EMAIL_PASS"),
       optional: true,
     }),
-    fromName: await p.text("From name", {
+    fromName: await ui.text("From name", {
       default: flags.emailFromName ?? meta?.email.fromName ?? "CourseLit",
       check: (v) => checkLine(v, "From name"),
     }),
-    fromAddress: await p.text("From address", {
+    fromAddress: await ui.text("From address", {
       default: flags.emailFromAddress ?? meta?.email.fromAddress,
-      check: (v) => checkEmail(v, "From address"),
+      hint: "an address your SMTP server lets you send from",
+      placeholder: "no-reply@example.com",
+      check: (v) => checkEmail(v, "From address", "no-reply@example.com"),
     }),
   };
 
@@ -317,6 +339,7 @@ export async function askConfig(
     ...((flags.serverIp ?? meta?.serverIp)
       ? { serverIp: flags.serverIp ?? meta?.serverIp }
       : {}),
+    ...(localCerts(flags, meta) ? { localCerts: true } : {}),
   });
 }
 
@@ -350,37 +373,44 @@ export async function writeFiles(dir: string, files: InstallFiles) {
   }
 }
 
-function report(result: CheckResult, out: (line: string) => void) {
-  for (const warning of result.warnings) out(`! ${warning}`);
-  for (const error of result.errors) out(`✗ ${error}`);
+function report(result: CheckResult, ui: Ui) {
+  for (const warning of result.warnings) ui.warn(warning);
+  for (const error of result.errors) ui.error(error);
   return result.errors.length === 0;
+}
+
+/** What `--json` prints. */
+export interface InstallResult {
+  /** `warnings`: CourseLit runs, but a check after starting it failed. */
+  status: "done" | "warnings";
+  dir: string;
+  urls: { admin: string; api: string };
+  started: boolean;
+  /** Whether SendLit sent the test email. Null without starting. */
+  emailWorks: boolean | null;
+  /** Whether the admin answered on its public address. Null without starting. */
+  reachable: boolean | null;
+  warnings: string[];
 }
 
 export async function install(
   flags: InstallFlags,
-  out = (line: string) => console.log(line),
-) {
+  ask = !flags.noInput && canAsk(),
+  ui: Ui = ask ? new ClackUi() : new PlainUi(),
+): Promise<InstallResult> {
   const baseDir = path.resolve(flags.dir ?? defaultBaseDir());
-  const prompter = flags.ci ? null : new Prompter();
   try {
-    if (!flags.ci) {
-      out(
-        "CourseLit installer. Press Ctrl+C to stop at any time; nothing is written until the end.",
-      );
-      out("");
-    }
-    const name = prompter
-      ? await prompter.text("Installation name", {
+    if (ask) ui.intro(`CourseLit installer ${CLI_VERSION}`);
+    const name = !ask
+      ? checkName(flags.name ?? DEFAULT_NAME)
+      : await ui.text("Installation name", {
           default: flags.name ?? DEFAULT_NAME,
           check: checkName,
-        })
-      : checkName(flags.name ?? DEFAULT_NAME);
+        });
     const dir = path.join(baseDir, name);
     const previous = await loadPrevious(dir);
     if (previous.metadata) {
-      out(
-        `Updating the installation in ${dir}. Secrets and variables you added are kept.`,
-      );
+      ui.info(`Updating ${dir}. Its secrets and the variables you added are kept.`);
     }
 
     if (!flags.skipChecks) {
@@ -389,47 +419,70 @@ export async function install(
       const ports = previous.metadata
         ? { errors: [], warnings: [] }
         : await checkPorts();
-      if (!report(docker, out) || !report(ports, out)) {
+      if (!report(docker, ui) || !report(ports, ui)) {
         throw new ConfigError("Fix the problems above, then run the installer again.");
       }
     }
 
-    const config = prompter
-      ? await askConfig(prompter, name, flags, previous)
+    const config = ask
+      ? await askConfig(ui, name, flags, previous)
       : configFromFlags(name, flags, process.env, previous);
 
     if (!flags.skipChecks) {
       report(
         checkSize(await readResources(baseDir), config.media.kind !== "existing"),
-        out,
+        ui,
       );
     }
 
-    await writeFiles(dir, renderFiles(config, previous));
-    printNextSteps(config, dir, out);
-    return { dir, config };
+    const files = renderFiles(config, previous);
+    await writeFiles(dir, files);
+    ui.success(
+      `Wrote docker-compose.yml, .env, Caddyfile and courselit.json to ${dir}`,
+    );
+    showDns(config, ui);
+    const host = hostnames(config);
+    const result: InstallResult = {
+      status: "done",
+      dir,
+      urls: { admin: `https://${host.admin}`, api: `https://${host.api}` },
+      started: false,
+      emailWorks: null,
+      reachable: null,
+      warnings: ui.warnings,
+    };
+    const signIn = `sign in at https://${host.admin} with ${config.adminEmail} and create your school.`;
+    if (flags.noStart) {
+      ui.note(`cd ${dir} && docker compose up -d --wait`, "Start CourseLit");
+      ui.outro(`Then ${signIn}`);
+    } else {
+      const started = await start(composeIn(dir), config, ui, {
+        deliverySetupKey:
+          parseEnvFile(files[".env"]).get("SENDLIT_DELIVERY_SETUP_API_KEY") ?? "",
+      });
+      Object.assign(result, { started: true, ...started });
+      if (!started.reachable || !started.emailWorks) result.status = "warnings";
+      ui.outro(
+        started.reachable && started.emailWorks
+          ? `CourseLit is running. ${signIn[0]!.toUpperCase()}${signIn.slice(1)}`
+          : `CourseLit is running, with the problems above. Once they're fixed, ${signIn}`,
+      );
+    }
+    return result;
+  } catch (error) {
+    if (error instanceof ConfigError && ui.fail(error.message)) error.shown = true;
+    throw error;
   } finally {
-    prompter?.close();
+    ui.close();
   }
 }
 
-function printNextSteps(
-  config: InstallConfig,
-  dir: string,
-  out: (line: string) => void,
-) {
-  const host = hostnames(config);
-  out("");
-  out(`Wrote docker-compose.yml, .env, Caddyfile and courselit.json to ${dir}.`);
-  out("");
-  out("Point two DNS A records at this server:");
-  out(`  ${config.domain}`);
-  out(`  *.${config.domain}`);
-  out("");
-  out("Start CourseLit:");
-  out(`  cd ${dir} && docker compose up -d --wait`);
-  out("");
-  out(
-    `Then sign in at https://${host.admin} with ${config.adminEmail} and create your school.`,
+function showDns(config: InstallConfig, ui: Ui) {
+  const ip = sslipIp(config.domain);
+  ui.note(
+    ip
+      ? `${config.domain} and the names under it already point at ${ip}.`
+      : `Point two A records at this server:\n  ${config.domain}\n  *.${config.domain}`,
+    "DNS",
   );
 }

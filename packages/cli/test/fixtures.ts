@@ -29,7 +29,6 @@ export function configWith(
     adminEmail: "owner@example.com",
     media,
     smtp: {
-      provider: "postmark",
       host: "smtp.example.net",
       port: 587,
       user: "smtp-user",
