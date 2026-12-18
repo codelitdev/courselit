@@ -37,7 +37,7 @@ Pins for development:
 
 | Image | Tag |
 | --- | --- |
-| `codelit/medialit` | `v0.10.1` |
+| `codelit/medialit` | `v0.10.2` |
 | `codelit/sendlit` | `v0.0.0` |
 | `codelit/courselit-api`, `-admin`, `-storefront` | `0.80.0-alpha.0`, pushed by hand: the first build with one school per self-hosted installation |
 
@@ -242,7 +242,7 @@ Video encoding in the MediaLit worker is the largest load.
 | --- | --- |
 | ~~One school per self-hosted installation, created only by `SUPER_ADMIN_EMAIL`~~ ([one school per installation](#one-school-per-self-hosted-installation)). Done in `0.80.0-alpha.0`. | CourseLit API and admin |
 | A fixed image tag to pin: `0.80.0-alpha.0`, built and pushed by hand from the commit that sets that version (no release until the rewrite is done). | Maintainers |
-| A tested set of compatible MediaLit and SendLit versions. Development starts from MediaLit `v0.10.1` and SendLit `v0.0.0` ([section 2](#2-package-and-versioning)). | All three repositories |
+| A tested set of compatible MediaLit and SendLit versions. Development started from MediaLit `v0.10.1` and SendLit `v0.0.0`; MediaLit is now at `v0.10.2`, the first release that works with RustFS ([section 2](#2-package-and-versioning)). | All three repositories |
 | MediaLit's integration tests passing against RustFS, and MediaLit's own self-host compose switched from MinIO to RustFS. | MediaLit repository |
 | The trusted publisher for `courselit` on npmjs.com. | Package owner; release checklist |
 

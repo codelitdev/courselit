@@ -3,10 +3,11 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { MediaKind } from "../src/config.ts";
+import { checkConfig, type MediaKind } from "../src/config.ts";
 import { parseEnvFile } from "../src/env-file.ts";
 import { renderFiles, writeFiles } from "../src/install.ts";
 import { IMAGES } from "../src/pins.ts";
+import { renderCompose } from "../src/render/compose.ts";
 import { configWith, MEDIA } from "./fixtures.ts";
 
 const empty = { metadata: null, env: new Map() };
@@ -121,4 +122,20 @@ describe("generated files", () => {
       }
     },
   );
+});
+
+describe("--local-certs", () => {
+  test("services that call public hostnames trust Caddy's own authority", () => {
+    const local = renderCompose(
+      checkConfig(configWith(MEDIA.rustfs, { localCerts: true })),
+      IMAGES,
+    );
+    expect(local).toContain("  local-ca:\n");
+    expect(local.match(/NODE_EXTRA_CA_CERTS: "\/local-ca\/root.crt"/g)).toHaveLength(3);
+    expect(local.match(/- local-ca:\/local-ca:ro/g)).toHaveLength(5);
+
+    const normal = renderCompose(checkConfig(configWith(MEDIA.rustfs)), IMAGES);
+    expect(normal).not.toContain("local-ca");
+    expect(normal).not.toContain("NODE_EXTRA_CA_CERTS");
+  });
 });
