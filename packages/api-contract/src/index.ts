@@ -1652,6 +1652,8 @@ export const publicSiteSettingsSchema = z.object({
   cookieConsent: publicCookieConsentSchema,
   /** Where the "Powered by CourseLit" badge links; null hides the badge. */
   courseLitBadgeUrl: z.string().nullable(),
+  /** Where "Report this site" links; null hides it (self-hosted servers). */
+  reportAbuseUrl: z.string().nullable(),
   canonicalHost: z.string().nullable(),
   /** Where the storefront is reached, e.g. `https://learn.example.com`: the
    * verified custom domain, else the school's subdomain. For absolute URLs

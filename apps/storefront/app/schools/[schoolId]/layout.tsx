@@ -164,7 +164,10 @@ async function ConfiguredStorefront({
         <CookieSettingsLinkProvider
           active={cookieConsentActive(settings?.cookieConsent)}
         >
-          <CourseLitBadgeProvider url={settings?.courseLitBadgeUrl ?? null}>
+          <CourseLitBadgeProvider
+            url={settings?.courseLitBadgeUrl ?? null}
+            reportUrl={settings?.reportAbuseUrl ?? null}
+          >
             <CheckoutMarketingBoxProvider value={settings?.checkoutMarketingBox}>
               {children}
             </CheckoutMarketingBoxProvider>

@@ -636,6 +636,7 @@ import {
 import {
   courseLitBadgeUrl,
   isSchoolOwnerAccount,
+  reportAbuseUrl,
   storefrontPlanFlags,
 } from "./storefront-plan.js";
 import {
@@ -1170,6 +1171,7 @@ export async function dispatch(
             courseLitBadgeUrl: flags.showCourseLitBranding
               ? courseLitBadgeUrl(school.subdomain)
               : null,
+            reportAbuseUrl: reportAbuseUrl(deps.billingMode),
             canonicalHost: verifiedCustomHost?.hostname ?? null,
             siteOrigin: storefrontOriginForHost(
               verifiedCustomHost?.hostname ?? defaultStorefrontHost(school.subdomain),
