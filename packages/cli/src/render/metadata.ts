@@ -22,6 +22,7 @@ export interface InstallMetadata {
     privateBucket?: string;
     publicBucket?: string;
     publicUrl?: string;
+    disableTagging?: boolean;
   };
   email: {
     host: string;
@@ -60,6 +61,7 @@ export function buildMetadata(
               privateBucket: media.privateBucket,
               publicBucket: media.publicBucket,
               publicUrl: media.publicUrl,
+              ...(media.disableTagging ? { disableTagging: true } : {}),
             }
           : { kind: media.kind },
     email: {

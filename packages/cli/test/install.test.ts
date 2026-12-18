@@ -68,6 +68,41 @@ describe("install without questions", () => {
     ).toBeUndefined();
   });
 
+  test("a re-run keeps what the S3 check found about object tags", () => {
+    const first = configFromFlags(
+      "x",
+      {
+        domain: "example.com",
+        adminEmail: "owner@example.com",
+        media: "s3",
+        s3Endpoint: "https://s3.example.net",
+        s3Region: "auto",
+        s3PrivateBucket: "private",
+        s3PublicBucket: "public",
+        s3PublicUrl: "https://cdn.example.net",
+        smtpHost: "smtp.example.com",
+        emailFromAddress: "no-reply@example.com",
+      },
+      { COURSELIT_S3_ACCESS_KEY: "a", COURSELIT_S3_SECRET_KEY: "b" },
+      { metadata: null, env: new Map() },
+    );
+    const checked = { ...first, media: { ...first.media, disableTagging: true } };
+    const again = configFromFlags(
+      "x",
+      {},
+      {},
+      {
+        metadata: buildMetadata(checked, IMAGES),
+        env: new Map([
+          ["S3_ACCESS_KEY", "a"],
+          ["S3_SECRET_KEY", "b"],
+        ]),
+      },
+    );
+    expect(again.media).toMatchObject({ kind: "s3", disableTagging: true });
+    expect(parseInstallFlags(["--no-backup"]).noBackup).toBe(true);
+  });
+
   test("a re-run needs only what changes, and keeps secrets and hand-added variables", async () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "courselit-cli-"));
     try {

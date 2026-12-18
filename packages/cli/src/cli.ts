@@ -37,12 +37,13 @@ list of the missing ones.
   --smtp-user <user>
   --email-from-name <name>    (default: CourseLit)
   --email-from-address <email>
-  --skip-checks               Skip the Docker, port and server size checks
+  --skip-checks               Skip the Docker, port, server size and S3 checks
   --no-start                  Write the files without starting CourseLit
   --local-certs               Use certificates from Caddy's own authority instead
                               of Let's Encrypt, to try CourseLit on a machine
                               the internet can't reach. Re-runs keep it
   --no-local-certs            Go back to Let's Encrypt certificates
+  --no-backup                 Update without backing up the databases first
 
 Credentials are read from environment variables, so they stay out of your
 shell history:
@@ -53,7 +54,8 @@ shell history:
 
 Running install again with the same name updates that installation. It keeps
 its secrets, and the previous answers are the defaults, so a re-run needs only
-the flags that change.
+the flags that change. When the update changes the versions, every database
+is first backed up into the installation's backups/ folder.
 
 Exit codes:
   0    Done
@@ -91,6 +93,7 @@ const INSTALL_OPTIONS = {
   "email-from-address": { type: "string" },
   "skip-checks": { type: "boolean" },
   "no-start": { type: "boolean" },
+  "no-backup": { type: "boolean" },
   "local-certs": { type: "boolean" },
   "no-local-certs": { type: "boolean" },
 } as const;
