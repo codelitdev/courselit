@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { uuidv7 } from "@codelitdev/platform";
 import { and, eq, inArray } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { queueSendLitContactSync } from "./contacts.js";
 import { dispatch } from "./dispatch.js";
 import { processDripEmails } from "./drip-emails.js";
 import {
@@ -234,6 +235,117 @@ describe("membership events", () => {
       .where(eq(schema.integrationOutboxJobs.id, job!.id));
     expect(done?.status).toBe("done");
     await runtime.close();
+  });
+
+  it("waits for the learner's queued contact sync, so the checkout opt-in lands first", async () => {
+    const { runtime, clock, adminHeaders, productId, world } = await setUp();
+    try {
+      const account = await grantMembership(runtime, adminHeaders, productId);
+      // The learner is already a contact, but a sync carrying their new
+      // subscription is still queued; it isn't due yet, so the worker picks
+      // the event first.
+      await runtime.db
+        .update(schema.schoolAccounts)
+        .set({ sendlitContactId: "cnt_1", contactActivatedAt: clock.now() })
+        .where(eq(schema.schoolAccounts.id, account.id));
+      await runtime.db
+        .update(schema.integrationOutboxJobs)
+        .set({ status: "done" })
+        .where(
+          and(
+            eq(schema.integrationOutboxJobs.schoolId, world.schoolA.id),
+            eq(schema.integrationOutboxJobs.type, "send_school_email"),
+          ),
+        );
+      await queueSendLitContactSync(runtime.db, {
+        schoolId: world.schoolA.id,
+        schoolAccountId: account.id,
+        subscribed: true,
+        reason: "checkout_opt_in",
+        clock,
+      });
+      const later = new Date(clock.now().getTime() + 60 * 60 * 1000);
+      await runtime.db
+        .update(schema.integrationOutboxJobs)
+        .set({ status: "pending", nextAttemptAt: later })
+        .where(
+          and(
+            eq(schema.integrationOutboxJobs.schoolId, world.schoolA.id),
+            eq(schema.integrationOutboxJobs.type, "sync_sendlit_contact"),
+          ),
+        );
+      const [syncJob] = await runtime.db
+        .select()
+        .from(schema.integrationOutboxJobs)
+        .where(
+          and(
+            eq(schema.integrationOutboxJobs.schoolId, world.schoolA.id),
+            eq(schema.integrationOutboxJobs.type, "sync_sendlit_contact"),
+          ),
+        );
+      expect(syncJob).toBeDefined();
+      const [job] = await runtime.db
+        .select()
+        .from(schema.integrationOutboxJobs)
+        .where(
+          and(
+            eq(schema.integrationOutboxJobs.schoolId, world.schoolA.id),
+            eq(schema.integrationOutboxJobs.type, "track_sendlit_event"),
+          ),
+        );
+
+      const tracked: unknown[] = [];
+      const operations: SendLitOperations = {
+        provisionTeam: async () => {
+          throw new Error("unexpected");
+        },
+        rotateKey: async () => {
+          throw new Error("unexpected");
+        },
+        trackEvent: async (_key, input) => {
+          tracked.push(input);
+          return {
+            eventId: "evt_1",
+            contactId: "cnt_1",
+            duplicate: false,
+            contactCreated: false,
+          };
+        },
+      };
+      const run = () =>
+        processNextIntegrationJob(
+          runtime.db,
+          clock,
+          runtime.logger,
+          operations,
+          sendLitConfig,
+        );
+
+      await run();
+      expect(tracked).toHaveLength(0);
+      const [waiting] = await runtime.db
+        .select()
+        .from(schema.integrationOutboxJobs)
+        .where(eq(schema.integrationOutboxJobs.id, job!.id));
+      expect(waiting?.status).toBe("pending");
+      expect(waiting?.lastError).toContain("Contact sync is still queued");
+
+      // Once the sync has run, the event goes out.
+      await runtime.db
+        .update(schema.integrationOutboxJobs)
+        .set({ status: "done" })
+        .where(eq(schema.integrationOutboxJobs.id, syncJob!.id));
+      await runtime.db
+        .update(schema.integrationOutboxJobs)
+        .set({ nextAttemptAt: clock.now() })
+        .where(eq(schema.integrationOutboxJobs.id, job!.id));
+      await run();
+      expect(tracked).toEqual([
+        expect.objectContaining({ contactId: "cnt_1", eventName: "product purchased" }),
+      ]);
+    } finally {
+      await runtime.close();
+    }
   });
 
   it("drops an event after a week if the learner never becomes a contact", async () => {
