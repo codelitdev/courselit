@@ -1,6 +1,6 @@
 # CourseLit CLI: `install` and `migrate`
 
-Status: `install` is being built in `packages/cli` (build order step 3): it writes the installation's files, starts the services, sets up email in SendLit and checks the admin address; checking S3 providers, backups before upgrades and publishing to npm come next. `migrate` is not built yet. Last updated 2026-12-18.
+Status: `install` is being built in `packages/cli` (build order step 3): it writes the installation's files, starts the services, sets up email in SendLit and checks the admin address; checks S3 providers before saving them, and backs up the databases before an upgrade; publishing to npm comes next. `migrate` is not built yet. Last updated 2026-12-18.
 
 This document plans the `courselit` command-line tool for self-hosted CourseLit 1.0. It has two jobs:
 
@@ -37,7 +37,7 @@ Pins for development:
 
 | Image | Tag |
 | --- | --- |
-| `codelit/medialit` | `v0.10.2` |
+| `codelit/medialit` | `v0.10.3` |
 | `codelit/sendlit` | `v0.0.0` |
 | `codelit/courselit-api`, `-admin`, `-storefront` | `0.80.0-alpha.0`, pushed by hand: the first build with one school per self-hosted installation |
 
@@ -75,6 +75,7 @@ npx courselit install                       # interactive wizard
 npx courselit install --no-input --name prod \
   --domain example.com --admin-email … …    # no prompts; secrets come from environment variables
 npx courselit install --no-start             # write the files only
+npx courselit install --no-backup            # update without backing up the databases first
 npx courselit install --local-certs          # certificates from Caddy's own authority, for a machine the internet can't reach; re-runs keep it until --no-local-certs
 ```
 
@@ -94,7 +95,7 @@ The installer writes the wizard's admin email to `SUPER_ADMIN_EMAIL`. This rule 
 
 Running `install` again with the same name reconfigures that installation in place. It keeps the existing secrets and any variables added to `.env` by hand. Upgrading is also done this way: run `install` again with a newer CLI.
 
-When a re-run changes any image version, the CLI first dumps all three databases with `pg_dump` into `~/.courselit/<name>/backups/`, and prints the dump's path. If the schema migrations or the start fail, the previous images keep running, and the dump can be restored by hand. This happens inside `install`; there is no separate backup command.
+When a re-run changes any image version, the CLI first backs up, before writing the new files: it starts PostgreSQL with the old `docker-compose.yml`, streams `pg_dumpall --clean --if-exists` (CourseLit's, SendLit's and MediaLit's databases and their roles) through gzip into `~/.courselit/<name>/backups/<time>-<old version>.sql.gz`, and copies the old `.env` beside it (both mode 600, the folder 700). It prints both paths. An installation that never started (no PostgreSQL container and no `postgres-data` volume) has nothing to back up; a stopped one, after `docker compose down`, is still backed up, and when Docker cannot tell, the update stops. If the backup fails, nothing is changed and the CLI says so; `--no-backup` updates without one. Uploaded files in RustFS are not included. The new images then start as usual; if they fail, the dump can be restored by hand (see the package README). This happens inside `install`; there is no separate backup command.
 
 ### 3.1 Steps
 
@@ -139,7 +140,7 @@ The wizard offers three options:
 
 1. **An existing MediaLit server.** Either hosted MediaLit (file storage, HLS and image optimisation, run by us), or a MediaLit server the user already runs, for example the one their v0 school used. The wizard asks for the server URL (hosted MediaLit is the default) and an API key, and checks the key by calling the server. No media containers are added. Choose this when moving a v0 school, so its media IDs stay valid (see [4.5](#45-moving-a-self-hosted-v0-school)).
 2. **Self-hosted S3 storage.** The installer adds the MediaLit API, the MediaLit worker and **RustFS**. RustFS stores the files on the server's disk. A one-off step creates the private and public buckets and makes the public one readable. Nothing is asked; all credentials are generated.
-3. **Hosted S3 storage**, for example AWS S3 or Cloudflare R2. The installer adds the MediaLit API and worker. The wizard asks for the endpoint, region, key, secret, private and public bucket names, and the public URL or CDN base. Before saving, it checks the provider by putting, presigning, getting, tagging and deleting a test object. If the provider doesn't support object tagging, it sets `DISABLE_TAGGING`.
+3. **Hosted S3 storage**, for example AWS S3 or Cloudflare R2. The installer adds the MediaLit API and worker. The wizard asks for the endpoint, region, key, secret, private and public bucket names, and the public URL or CDN base. Before saving, it runs MediaLit's own storage check (`bun apps/api/scripts/check-storage.ts --json`) in a one-off container of the pinned MediaLit image, with the answers as MediaLit's `CLOUD_*` settings. That check lives in MediaLit, so MediaLit self-hosters get it too, and it runs where MediaLit will run, so an address only the host can reach fails it. It puts a tagged test object in each bucket, downloads the private one with a signed URL and the public one from the public URL, warns when the private bucket can be read without a signature, and deletes both. A failed step names what to fix, and the wizard asks the S3 questions again; without a terminal the CLI stops. If the provider refuses object tags, the CLI sets `DISABLE_TAGGING`, and re-runs keep that. `--skip-checks` skips this check too.
 
 For options 2 and 3, MediaLit's owner and API key are created at first start from `EMAIL` and `MEDIALIT_BOOTSTRAP_API_KEY`. The installer generates the key and gives the same value to CourseLit as `MEDIALIT_APIKEY`.
 
@@ -242,7 +243,7 @@ Video encoding in the MediaLit worker is the largest load.
 | --- | --- |
 | ~~One school per self-hosted installation, created only by `SUPER_ADMIN_EMAIL`~~ ([one school per installation](#one-school-per-self-hosted-installation)). Done in `0.80.0-alpha.0`. | CourseLit API and admin |
 | A fixed image tag to pin: `0.80.0-alpha.0`, built and pushed by hand from the commit that sets that version (no release until the rewrite is done). | Maintainers |
-| A tested set of compatible MediaLit and SendLit versions. Development started from MediaLit `v0.10.1` and SendLit `v0.0.0`; MediaLit is now at `v0.10.2`, the first release that works with RustFS ([section 2](#2-package-and-versioning)). | All three repositories |
+| A tested set of compatible MediaLit and SendLit versions. Development started from MediaLit `v0.10.1` and SendLit `v0.0.0`; MediaLit is now at `v0.10.3`, which adds the storage check; `v0.10.2` was the first release that works with RustFS ([section 2](#2-package-and-versioning)). | All three repositories |
 | MediaLit's integration tests passing against RustFS, and MediaLit's own self-host compose switched from MinIO to RustFS. | MediaLit repository |
 | The trusted publisher for `courselit` on npmjs.com. | Package owner; release checklist |
 

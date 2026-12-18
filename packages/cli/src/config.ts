@@ -16,6 +16,8 @@ export type MediaChoice =
       publicBucket: string;
       /** Where browsers download public files: the public bucket's URL or a CDN. */
       publicUrl: string;
+      /** The provider refuses object tags, which MediaLit then doesn't send. */
+      disableTagging?: boolean;
     };
 
 export type MediaKind = MediaChoice["kind"];
@@ -263,6 +265,7 @@ function checkMedia(media: MediaChoice): MediaChoice {
         privateBucket: checkBucket(media.privateBucket),
         publicBucket: checkBucket(media.publicBucket),
         publicUrl: checkUrl(media.publicUrl, "public files URL"),
+        ...(media.disableTagging ? { disableTagging: true } : {}),
       };
   }
 }

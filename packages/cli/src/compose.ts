@@ -14,23 +14,32 @@ export type Compose = (
 
 export function composeIn(dir: string): Compose {
   return (args, opts = {}) =>
-    new Promise((resolve, reject) => {
-      const child = spawn("docker", ["compose", ...args], {
-        cwd: dir,
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-      let stdout = "";
-      let stderr = "";
-      child.stdout.on("data", (chunk) => {
-        stdout += chunk;
-      });
-      child.stderr.on("data", (chunk) => {
-        stderr += chunk;
-      });
-      child.on("error", reject);
-      child.on("close", (code) => resolve({ code: code ?? 1, stdout, stderr }));
-      child.stdin.end(opts.input ?? "");
+    runDocker(["compose", ...args], { cwd: dir, input: opts.input });
+}
+
+/** Runs `docker <args>` and collects its output. */
+export function runDocker(
+  args: string[],
+  opts: { cwd?: string; env?: Record<string, string>; input?: string } = {},
+): Promise<ComposeResult> {
+  return new Promise((resolve, reject) => {
+    const child = spawn("docker", args, {
+      cwd: opts.cwd,
+      env: opts.env ? { ...process.env, ...opts.env } : undefined,
+      stdio: ["pipe", "pipe", "pipe"],
     });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (code) => resolve({ code: code ?? 1, stdout, stderr }));
+    child.stdin.end(opts.input ?? "");
+  });
 }
 
 /** The last lines of some output, for error messages. */
