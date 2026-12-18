@@ -150,14 +150,24 @@ describe("the CourseLit badge", () => {
 describe('"Report this site" (S12)', () => {
   it("links CourseLit's abuse page on the cloud", async () => {
     const t = await setup("cloud");
-    expect((await settingsOf(t, t.world.schoolA.publicId)).reportAbuseUrl).toBe(
-      REPORT_ABUSE_URL,
-    );
+    try {
+      expect((await settingsOf(t, t.world.schoolA.publicId)).reportAbuseUrl).toBe(
+        REPORT_ABUSE_URL,
+      );
+    } finally {
+      await t.runtime.close();
+    }
   });
 
   it("is hidden on a self-hosted server", async () => {
     const t = await setup("oss");
-    expect((await settingsOf(t, t.world.schoolA.publicId)).reportAbuseUrl).toBeNull();
+    try {
+      expect(
+        (await settingsOf(t, t.world.schoolA.publicId)).reportAbuseUrl,
+      ).toBeNull();
+    } finally {
+      await t.runtime.close();
+    }
   });
 });
 
