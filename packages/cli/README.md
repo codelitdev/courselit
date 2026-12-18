@@ -131,13 +131,15 @@ the installer. Before it changes anything, it backs up the databases and
 the backup fails, nothing is changed. Uploaded files kept on the server
 aren't part of it.
 
-To go back to the version before the update, write its files again, then
-restore its backup (use the file names the installer printed):
+To go back to the version before the update, write its files again, stop
+CourseLit, and restore its backup into the database alone before starting
+everything (use the file names the installer printed):
 
 ```sh
 npx courselit@<old version> install --no-start
 cd ~/.courselit/courselit
-docker compose stop api worker admin storefront sendlit medialit medialit-worker
+docker compose down --remove-orphans
+docker compose up -d --wait postgres
 gunzip -c backups/<time>-<old version>.sql.gz | docker compose exec -T postgres psql -U postgres
 docker compose up -d --wait
 ```

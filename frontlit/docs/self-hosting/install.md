@@ -168,12 +168,13 @@ npx courselit@next install
 
 It keeps your passwords and answers, and moves CourseLit to the installer's version. Before it changes anything, it backs up the databases and `.env` into the installation's `backups` folder and prints where. If the backup fails, nothing changes. Uploaded files kept on the server aren't part of this backup.
 
-To go back to the version before an update, write its files again, then restore its backup. Use the file names the installer printed:
+To go back to the version before an update, write its files again, stop CourseLit, and restore its backup into the database alone before starting everything. Use the file names the installer printed:
 
 ```bash
 npx courselit@<old version> install --no-start
 cd ~/.courselit/courselit
-docker compose stop api worker admin storefront sendlit medialit medialit-worker
+docker compose down --remove-orphans
+docker compose up -d --wait postgres
 gunzip -c backups/<time>-<old version>.sql.gz | docker compose exec -T postgres psql -U postgres
 docker compose up -d --wait
 ```
