@@ -41,7 +41,8 @@ list of the missing ones.
   --no-start                  Write the files without starting CourseLit
   --local-certs               Use certificates from Caddy's own authority instead
                               of Let's Encrypt, to try CourseLit on a machine
-                              the internet can't reach
+                              the internet can't reach. Re-runs keep it
+  --no-local-certs            Go back to Let's Encrypt certificates
 
 Credentials are read from environment variables, so they stay out of your
 shell history:
@@ -91,6 +92,7 @@ const INSTALL_OPTIONS = {
   "skip-checks": { type: "boolean" },
   "no-start": { type: "boolean" },
   "local-certs": { type: "boolean" },
+  "no-local-certs": { type: "boolean" },
 } as const;
 
 const camel = (flag: string) =>

@@ -10,6 +10,8 @@ import {
   renderFiles,
   writeFiles,
 } from "../src/install.ts";
+import { IMAGES } from "../src/pins.ts";
+import { buildMetadata } from "../src/render/metadata.ts";
 
 const flags = parseInstallFlags([
   "--no-input",
@@ -43,6 +45,27 @@ describe("install without questions", () => {
         "Missing answers: --s3-endpoint, --s3-region, COURSELIT_S3_ACCESS_KEY, COURSELIT_S3_SECRET_KEY, --s3-private-bucket, --s3-public-bucket, --s3-public-url, --domain, --admin-email, --smtp-host, --email-from-address. Without a terminal to ask on, every answer is a flag and every credential an environment variable; see `npx courselit install --help`.",
       ),
     );
+  });
+
+  test("--local-certs sticks to re-runs until --no-local-certs", () => {
+    const base = {
+      domain: "example.com",
+      adminEmail: "owner@example.com",
+      media: "rustfs",
+      smtpHost: "smtp.example.com",
+      emailFromAddress: "no-reply@example.com",
+    };
+    const none = { metadata: null, env: new Map() };
+    const first = configFromFlags("x", { ...base, localCerts: true }, {}, none);
+    expect(first.localCerts).toBe(true);
+    const previous = {
+      metadata: buildMetadata(first, IMAGES),
+      env: new Map<string, string>(),
+    };
+    expect(configFromFlags("x", {}, {}, previous).localCerts).toBe(true);
+    expect(
+      configFromFlags("x", { noLocalCerts: true }, {}, previous).localCerts,
+    ).toBeUndefined();
   });
 
   test("a re-run needs only what changes, and keeps secrets and hand-added variables", async () => {

@@ -42,7 +42,7 @@ import {
 } from "./render/metadata.ts";
 import { ensureSecrets } from "./secrets.ts";
 import { start } from "./start.ts";
-import { canAsk, ClackUi, PlainUi, type Ui } from "./ui.ts";
+import { ClackUi, canAsk, PlainUi, type Ui } from "./ui.ts";
 
 /** `install` flags. Credentials come from environment variables instead. */
 export interface InstallFlags {
@@ -69,6 +69,14 @@ export interface InstallFlags {
   skipChecks?: boolean;
   noStart?: boolean;
   localCerts?: boolean;
+  /** Back to Let's Encrypt after an install with `--local-certs`. */
+  noLocalCerts?: boolean;
+}
+
+/** `--local-certs` sticks to an installation until `--no-local-certs`. */
+function localCerts(flags: InstallFlags, meta: InstallMetadata | null | undefined) {
+  if (flags.noLocalCerts) return false;
+  return Boolean(flags.localCerts ?? meta?.localCerts);
 }
 
 /** The credentials `install` reads from the environment, so they stay out of shell history. */
@@ -175,7 +183,7 @@ export function configFromFlags(
     ...((flags.serverIp ?? meta?.serverIp)
       ? { serverIp: flags.serverIp ?? meta?.serverIp }
       : {}),
-    ...((flags.localCerts ?? meta?.localCerts) ? { localCerts: true } : {}),
+    ...(localCerts(flags, meta) ? { localCerts: true } : {}),
     media,
     smtp: {
       host: need(flags.smtpHost ?? prevEmail?.host, "--smtp-host"),
@@ -331,7 +339,7 @@ export async function askConfig(
     ...((flags.serverIp ?? meta?.serverIp)
       ? { serverIp: flags.serverIp ?? meta?.serverIp }
       : {}),
-    ...((flags.localCerts ?? meta?.localCerts) ? { localCerts: true } : {}),
+    ...(localCerts(flags, meta) ? { localCerts: true } : {}),
   });
 }
 

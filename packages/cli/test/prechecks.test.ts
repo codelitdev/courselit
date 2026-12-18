@@ -5,8 +5,8 @@ import {
   checkSize,
   compareVersions,
   findPublicIp,
-  readResources,
   type Run,
+  readResources,
 } from "../src/prechecks.ts";
 
 const GB = 1024 ** 3;

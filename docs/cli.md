@@ -75,7 +75,7 @@ npx courselit install                       # interactive wizard
 npx courselit install --no-input --name prod \
   --domain example.com --admin-email … …    # no prompts; secrets come from environment variables
 npx courselit install --no-start             # write the files only
-npx courselit install --local-certs          # certificates from Caddy's own authority, for a machine the internet can't reach
+npx courselit install --local-certs          # certificates from Caddy's own authority, for a machine the internet can't reach; re-runs keep it until --no-local-certs
 ```
 
 `courselit install` replaces v0's `deployment/install.sh` on `main`, a bash script that asks for the domain and the super admin email, writes `.env` and a Caddyfile, and leaves the rest to the user.

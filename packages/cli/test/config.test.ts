@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  ConfigError,
   checkConfig,
   checkDomain,
   checkEmail,
@@ -7,7 +8,6 @@ import {
   checkName,
   checkPort,
   checkUrl,
-  ConfigError,
   hostnames,
   sslipIp,
 } from "../src/config.ts";
