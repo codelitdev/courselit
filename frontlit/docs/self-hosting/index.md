@@ -1,14 +1,22 @@
 ---
 title: Self-hosting
-description: Understand what a self-hosted CourseLit deployment consists of, what it depends on, and how mature the self-hosting path is today.
+description: Install CourseLit on your own server with one command, or understand the pieces to run them with your own tools.
 nav_order: 10
 ---
 
-You can run CourseLit on your own infrastructure. The platform is open source, and each release publishes ready-made container images. This section describes the pieces, the configuration they need and how they fit together, so that you can deploy them with the tools you already use.
+You can run CourseLit on your own infrastructure. The platform is open source, and each release publishes ready-made container images.
 
-<Callout type="warning" title="Self-hosting is for experienced operators today">
+The simplest way is the installer, which sets up everything on one Linux server with one command, including media storage, email and HTTPS certificates. See [Install on one server](/docs/self-hosting/install).
 
-CourseLit 1.0 is in pre-release. The repository does not ship a production Compose file or a reverse-proxy configuration, and a deployment depends on external services for media storage and email. There is no one-command installer. Expect to assemble the services yourself, and expect details to change between pre-releases.
+```bash
+npx courselit@next install
+```
+
+The rest of this section describes the pieces, the configuration they need and how they fit together, so that you can also deploy them with the tools you already use.
+
+<Callout type="warning" title="CourseLit 1.0 is in pre-release">
+
+Expect details to change between pre-releases, and keep backups.
 
 </Callout>
 
@@ -26,11 +34,11 @@ A deployment has five parts.
 
 The admin and the storefront do not talk to the database. They call the API, at the address you set in `API_URL`.
 
-One deployment serves many schools. Each school gets a subdomain of your platform domain, and can attach a custom domain.
+A self-hosted deployment runs one school, created by the account with the admin email (see [one school per installation](/docs/self-hosting/configuration#one-school-per-installation)). The school gets a subdomain of your platform domain, and can attach a custom domain.
 
 ## External services
 
-The API needs two services outside the containers.
+The API needs two services outside the containers. The installer runs both for you on the same server; when you deploy the services yourself, you provide them.
 
 - **Media storage.** Uploaded files, such as videos, PDFs and images, are stored by a separate media service that the API calls with a server address and an API key. The API does not start without `MEDIALIT_SERVER` and `MEDIALIT_APIKEY`. The worker needs them too.
 - **Email delivery.** CourseLit sends sign-in codes, invitations and other system mail either through SMTP or through a team key of an email service. In production the API cannot send mail until you configure one of them, which means nobody can sign in with an emailed code.
@@ -45,9 +53,15 @@ Images are tagged with the release version, such as `0.80.0-alpha.0`, for the th
 
 <Cards>
 
+<Card title="Install on one server" href="/docs/self-hosting/install" icon="Rocket">
+
+Set up and update everything with one command.
+
+</Card>
+
 <Card title="Deploy the services" href="/docs/self-hosting/deploy" icon="Server">
 
-Run the migration, the API, the worker, the admin and the storefront.
+Run the services with your own tools instead of the installer.
 
 </Card>
 

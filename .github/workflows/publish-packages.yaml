@@ -1,0 +1,59 @@
+# Publishes the `courselit` CLI (packages/cli) to npm, at the version in its
+# package.json. A version already on npm is skipped, so a run with nothing new
+# does nothing.
+#
+# The CLI installs the CourseLit images of its own version, so publish it only
+# once those images are on Docker Hub. Until the rewrite has releases, the
+# images are pushed by hand (see "Releases" in AGENTS.md), and so is this:
+#   gh workflow run publish-packages.yaml --ref platform-based-rewrite
+# Once the rewrite is on main, a release bumps the version there and this runs.
+#
+# npm trusted publishing: no token; npmjs.com trusts this workflow file.
+name: Publish npm packages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - packages/cli/package.json
+  workflow_dispatch:
+
+concurrency: ${{ github.workflow }}-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  publish-cli:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: packages/cli
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      # Trusted publishing needs npm 11.5.1 or later, which Node 24 ships.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bun run build
+      - name: Publish
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if npm view "courselit@$version" version >/dev/null 2>&1; then
+            echo "courselit@$version is already on npm."
+            exit 0
+          fi
+          # Pre-releases (a version with a suffix) never become `latest`.
+          tag=latest
+          case "$version" in *-*) tag=next ;; esac
+          npm publish --provenance --access public --tag "$tag"

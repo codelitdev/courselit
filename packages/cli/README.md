@@ -3,13 +3,15 @@
 Install [CourseLit](https://courselit.app) on your own server with one command.
 
 ```sh
-npx courselit install
+npx courselit@next install
 ```
 
 The installer asks a few questions, then sets everything up and starts it. When
 it finishes, you open the address it prints, sign in, and create your school.
 
 > This is a pre-release of CourseLit 1.0. Expect rough edges, and keep backups.
+> Pre-releases are published under npm's `next` tag, so the commands here say
+> `courselit@next`. Without it, `npx` runs an older placeholder package.
 
 ## Before you start
 
@@ -37,7 +39,7 @@ You need:
 1. Connect to your server and run:
 
    ```sh
-   npx courselit install
+   npx courselit@next install
    ```
 
 2. Answer the questions. Press Enter to accept the suggested answer shown in
@@ -98,7 +100,7 @@ Run these from the installation's folder: `cd ~/.courselit/courselit`
 | See the logs | `docker compose logs -f` (Ctrl+C to stop watching) |
 | Stop CourseLit | `docker compose down` |
 | Start it again | `docker compose up -d --wait` |
-| Change an answer, such as the SMTP password | `npx courselit install`, then change that answer |
+| Change an answer, such as the SMTP password | `npx courselit@next install`, then change that answer |
 
 ## Back up
 
@@ -117,10 +119,10 @@ well.
 
 ## Update
 
-Run the installer again with the latest version:
+Run the installer again. `@next` picks the newest pre-release:
 
 ```sh
-npx courselit@latest install
+npx courselit@next install
 ```
 
 It keeps your passwords and answers, and moves CourseLit to the version of
@@ -129,13 +131,15 @@ the installer. Before it changes anything, it backs up the databases and
 the backup fails, nothing is changed. Uploaded files kept on the server
 aren't part of it.
 
-To go back to the version before the update, write its files again, then
-restore its backup (use the file names the installer printed):
+To go back to the version before the update, write its files again, stop
+CourseLit, and restore its backup into the database alone before starting
+everything (use the file names the installer printed):
 
 ```sh
 npx courselit@<old version> install --no-start
 cd ~/.courselit/courselit
-docker compose stop api worker admin storefront sendlit medialit medialit-worker
+docker compose down --remove-orphans
+docker compose up -d --wait postgres
 gunzip -c backups/<time>-<old version>.sql.gz | docker compose exec -T postgres psql -U postgres
 docker compose up -d --wait
 ```
@@ -151,7 +155,7 @@ expected.
 - **"Port 80 (or 443) is in use":** another web server is running. Stop it,
   or use a server that doesn't run one.
 - **"The SMTP server didn't accept a test email":** check the SMTP settings
-  with your email provider, then run `npx courselit install` again and fix
+  with your email provider, then run `npx courselit@next install` again and fix
   them. Use port 587 or 2525, not 465.
 - **"The address doesn't answer yet":** CourseLit is running, but your browser
   can't reach it. Check that the DNS records point at this server and that
@@ -182,7 +186,7 @@ with a list of any that are missing. Passwords and keys come from environment
 variables, so they stay out of your shell history:
 
 ```sh
-COURSELIT_SMTP_PASSWORD='…' npx courselit install --no-input --json \
+COURSELIT_SMTP_PASSWORD='…' npx courselit@next install --no-input --json \
   --domain example.com --admin-email owner@example.com --media rustfs \
   --smtp-host smtp.example.com --smtp-user apikey \
   --email-from-address no-reply@example.com
@@ -205,7 +209,7 @@ Exit codes:
 | 2 | CourseLit is running, but the test email or the admin address check failed |
 | 130 | Stopped with Ctrl+C |
 
-Run `npx courselit install --help` for every flag.
+Run `npx courselit@next install --help` for every flag.
 
 ## License
 

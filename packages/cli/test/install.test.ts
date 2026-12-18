@@ -42,7 +42,7 @@ describe("install without questions", () => {
       configFromFlags("x", { media: "s3" }, {}, { metadata: null, env: new Map() }),
     ).toThrow(
       new ConfigError(
-        "Missing answers: --s3-endpoint, --s3-region, COURSELIT_S3_ACCESS_KEY, COURSELIT_S3_SECRET_KEY, --s3-private-bucket, --s3-public-bucket, --s3-public-url, --domain, --admin-email, --smtp-host, --email-from-address. Without a terminal to ask on, every answer is a flag and every credential an environment variable; see `npx courselit install --help`.",
+        "Missing answers: --s3-endpoint, --s3-region, COURSELIT_S3_ACCESS_KEY, COURSELIT_S3_SECRET_KEY, --s3-private-bucket, --s3-public-bucket, --s3-public-url, --domain, --admin-email, --smtp-host, --email-from-address. Without a terminal to ask on, every answer is a flag and every credential an environment variable; see `npx courselit@next install --help`.",
       ),
     );
   });

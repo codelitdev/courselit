@@ -1,6 +1,6 @@
 # CourseLit CLI: `install` and `migrate`
 
-Status: `install` is being built in `packages/cli` (build order step 3): it writes the installation's files, starts the services, sets up email in SendLit and checks the admin address; checks S3 providers before saving them, and backs up the databases before an upgrade; publishing to npm comes next. `migrate` is not built yet. Last updated 2026-12-18.
+Status: `install` is being built in `packages/cli` (build order step 3): it writes the installation's files, starts the services, sets up email in SendLit and checks the admin address; checks S3 providers before saving them, and backs up the databases before an upgrade. `publish-packages.yaml` publishes it to npm; pre-releases go out by hand under the `next` tag. `migrate` is not built yet. Last updated 2026-12-18.
 
 This document plans the `courselit` command-line tool for self-hosted CourseLit 1.0. It has two jobs:
 
@@ -43,16 +43,17 @@ Pins for development:
 
 ### Publishing
 
-This follows MediaLit's setup (`.github/workflows/publish-packages.yaml` in the MediaLit repository), which publishes `@medialit/cli` with **npm trusted publishing**: the job has `id-token: write` and uses Node 24, with no npm token stored as a secret. CourseLit uses release-please instead of changesets, so:
+Like MediaLit, SendLit and FrontLit, the npm package is published by `.github/workflows/publish-packages.yaml`, with **npm trusted publishing**: the job has `id-token: write` and uses Node 24, with no npm token stored as a secret. CourseLit versions with release-please instead of changesets, so:
 
 - `release-please-config.json` bumps `packages/cli/package.json` together with the root version.
-- `.github/workflows/release.yml` gets a `publish-cli` job next to `publish-images`, run when `release_created` is true. It has `id-token: write`, sets up Node 24, builds the package and runs `npm publish --provenance --access public`.
-- Pre-releases are published under a `next` dist-tag. Like the images, they never become `latest`.
-- One-time setup on npmjs.com (by the package owner): add a trusted publisher for `courselit` with the GitHub repository `codelitdev/courselit` and the workflow `release.yml`.
+- `publish-packages.yaml` publishes the version in `packages/cli/package.json`, after the CLI's typecheck and tests, with `npm publish --provenance`. A version already on npm is skipped.
+- It runs on a push to `main` that changes `packages/cli/package.json`, that is, a merged release PR, and by hand. Until the rewrite has releases, it runs only by hand, after the images of that version are pushed: `gh workflow run publish-packages.yaml --ref platform-based-rewrite`. It never touches release-please.
+- Pre-releases are published under a `next` dist-tag. Like the images, they never become `latest`, so the docs and the CLI's own messages say `npx courselit@next` (`NPX` in `src/pins.ts`). `latest` holds a `0.0.1` placeholder until the first stable release.
+- One-time setup on npmjs.com (by the package owner): add a trusted publisher for `courselit` with the GitHub repository `codelitdev/courselit` and the workflow `publish-packages.yaml`.
 
 ### Where the code runs
 
-The npm package and the database schema can be at different versions: `npx courselit` fetches the newest CLI, while the database belongs to the deployed images. So the CLI never writes to a database itself:
+The npm package and the database schema can be at different versions: `npx courselit@next` fetches the newest CLI, while the database belongs to the deployed images. So the CLI never writes to a database itself:
 
 | Runs in the npm package (host) | Runs inside the deployed API image |
 | --- | --- |

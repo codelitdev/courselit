@@ -4,6 +4,12 @@ import pkg from "../package.json" with { type: "json" };
 export const CLI_VERSION: string = pkg.version;
 
 /**
+ * How users run this CLI. Pre-releases are published under npm's `next`
+ * tag, so `npx courselit` alone would run the `latest` release instead.
+ */
+export const NPX = CLI_VERSION.includes("-") ? "npx courselit@next" : "npx courselit";
+
+/**
  * The images this CLI release installs. MediaLit and SendLit are a set known
  * to work with this CourseLit version; RustFS is the exact version MediaLit's
  * integration tests run against. See docs/cli.md, section 2.
