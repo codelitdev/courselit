@@ -99,7 +99,7 @@ When a re-run changes any image version, the CLI first dumps all three databases
 1. **Pre-checks:** Docker and Compose v2 are installed and the daemon is running, ports 80 and 443 are free, and the server meets the sizing in [3.7](#37-server-size). Problems below the sizing are warnings; the others stop the install.
 2. **Questions:**
    1. Installation name. Files go in `~/.courselit/<name>/`.
-   2. Domain, for example `example.com`.
+   2. Domain, for example `example.com`. Without one, the installer uses `<ip>.sslip.io` (for example `203-0-113-5.sslip.io`): sslip.io resolves that name and every name under it to the IP in it, so the usual hostnames and real certificates work with no DNS setup. Leaving the domain empty asks for the server's public IP, offering the one `api.ipify.org` reports; giving an IP as `--domain` does the same. It is meant for trying CourseLit: links in sent emails and stored media URLs keep the sslip.io name, so a move to a real domain later breaks them. sslip.io isn't on the Public Suffix List, so Let's Encrypt counts all sslip.io names against one shared weekly limit; when it refuses, Caddy falls back to ZeroSSL.
    3. Admin email. It becomes `SUPER_ADMIN_EMAIL`.
    4. Media storage: one of three options, see [3.3](#33-media-storage).
    5. Email provider and its credentials, see [3.4](#34-email).

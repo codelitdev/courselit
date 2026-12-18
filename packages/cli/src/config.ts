@@ -79,7 +79,24 @@ export function checkName(value: string): string {
   return name;
 }
 
+/**
+ * A free hostname for a server without a domain: `<ip>.sslip.io` and every
+ * name under it resolve to that IP, so the usual hostnames work.
+ */
+export function sslipDomain(ip: string): string {
+  return `${checkIp(ip).replaceAll(".", "-")}.sslip.io`;
+}
+
+/** The IP an sslip.io domain resolves to, or undefined for other domains. */
+export function sslipIp(domain: string): string | undefined {
+  const match = /^(\d{1,3}-\d{1,3}-\d{1,3}-\d{1,3})\.sslip\.io$/.exec(domain);
+  const ip = match?.[1]?.replaceAll("-", ".");
+  return ip && IPV4.test(ip) ? ip : undefined;
+}
+
+/** An IPv4 address becomes its sslip.io domain. */
 export function checkDomain(value: string): string {
+  if (IPV4.test(value.trim())) return sslipDomain(value);
   const domain = value.trim().toLowerCase().replace(/\.$/, "");
   const labels = domain.split(".");
   if (
@@ -186,6 +203,9 @@ export function checkMediaKind(value: string): MediaKind {
 
 /** Checks a whole configuration, as the wizard and `--ci` both build it. */
 export function checkConfig(config: InstallConfig): InstallConfig {
+  const domain = checkDomain(config.domain);
+  // Schools' apex domains point at the same IP, so it is the A record to show.
+  const serverIp = config.serverIp || sslipIp(domain);
   const media = checkMedia(config.media);
   const smtp: SmtpSettings = {
     provider: checkProvider(config.smtp.provider),
@@ -201,11 +221,11 @@ export function checkConfig(config: InstallConfig): InstallConfig {
   }
   return {
     name: checkName(config.name),
-    domain: checkDomain(config.domain),
+    domain,
     adminEmail: checkEmail(config.adminEmail, "admin email"),
     media,
     smtp,
-    ...(config.serverIp ? { serverIp: checkIp(config.serverIp) } : {}),
+    ...(serverIp ? { serverIp: checkIp(serverIp) } : {}),
   };
 }
 

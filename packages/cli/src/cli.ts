@@ -14,7 +14,9 @@ install asks its questions, or takes them as flags with --ci:
   --name <name>               Installation name (default: courselit). Files go
                               in ~/.courselit/<name>/
   --dir <path>                Use <path> instead of ~/.courselit
-  --domain <domain>           The platform domain, such as example.com
+  --domain <domain>           The platform domain, such as example.com. Without
+                              a domain, give the server's IPv4 address to use
+                              a free <ip>.sslip.io name
   --admin-email <email>       The only account that can create the school
   --server-ip <ipv4>          Shown to schools as the A record for apex domains
   --media <existing|rustfs|s3>

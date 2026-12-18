@@ -19,6 +19,8 @@ import {
   type InstallConfig,
   type MediaChoice,
   type MediaKind,
+  sslipDomain,
+  sslipIp,
 } from "./config.ts";
 import { type EnvMap, parseEnvFile } from "./env-file.ts";
 import { IMAGES } from "./pins.ts";
@@ -27,6 +29,7 @@ import {
   checkDocker,
   checkPorts,
   checkSize,
+  findPublicIp,
   readResources,
 } from "./prechecks.ts";
 import { Prompter } from "./prompt.ts";
@@ -195,10 +198,27 @@ export async function askConfig(
   previous: Previous,
 ): Promise<InstallConfig> {
   const meta = previous.metadata;
-  const domain = await p.text("Domain, without https:// (for example example.com)", {
-    default: flags.domain ?? meta?.domain,
-    check: checkDomain,
-  });
+  let domain = await p.text(
+    "Domain, without https:// (for example example.com). Leave empty if you don't have one",
+    {
+      default: flags.domain ?? meta?.domain,
+      check: (v) => (v ? checkDomain(v) : ""),
+    },
+  );
+  if (!domain) {
+    p.say(
+      "  CourseLit can use a free sslip.io name that points at this server's IP. It's fine for",
+    );
+    p.say(
+      "  trying CourseLit, but links in emails and pages use it, so moving to a real domain later",
+    );
+    p.say("  breaks the links already sent.");
+    domain = await p.text("This server's public IPv4 address", {
+      default: flags.serverIp ?? (await findPublicIp()),
+      check: sslipDomain,
+    });
+    p.say(`  Using ${domain}`);
+  }
   const adminEmail = await p.text(
     "Admin email. Only this account can create the school",
     { default: flags.adminEmail ?? meta?.adminEmail, check: (v) => checkEmail(v) },
@@ -422,9 +442,15 @@ function printNextSteps(
   out("");
   out(`Wrote docker-compose.yml, .env, Caddyfile and courselit.json to ${dir}.`);
   out("");
-  out("Point two DNS A records at this server:");
-  out(`  ${config.domain}`);
-  out(`  *.${config.domain}`);
+  if (sslipIp(config.domain)) {
+    out(
+      `${config.domain} and the names under it already point at ${sslipIp(config.domain)}, so there's no DNS to set up.`,
+    );
+  } else {
+    out("Point two DNS A records at this server:");
+    out(`  ${config.domain}`);
+    out(`  *.${config.domain}`);
+  }
   out("");
   out("Start CourseLit:");
   out(`  cd ${dir} && docker compose up -d --wait`);

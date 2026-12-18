@@ -8,6 +8,7 @@ import {
   checkUrl,
   ConfigError,
   hostnames,
+  sslipIp,
 } from "../src/config.ts";
 import { configWith, MEDIA } from "./fixtures.ts";
 
@@ -19,12 +20,25 @@ describe("answers", () => {
       "localhost",
       "https://example.com",
       "example.com/x",
-      "1.2.3.4",
+      "1.2.3",
+      "300.1.1.1",
       "-a.com",
       "a_b.com",
     ]) {
       expect(() => checkDomain(bad)).toThrow(ConfigError);
     }
+  });
+
+  test("an IP address becomes its sslip.io domain", () => {
+    expect(checkDomain(" 203.0.113.5 ")).toBe("203-0-113-5.sslip.io");
+    expect(sslipIp("203-0-113-5.sslip.io")).toBe("203.0.113.5");
+    expect(sslipIp("example.com")).toBeUndefined();
+    expect(sslipIp("999-0-113-5.sslip.io")).toBeUndefined();
+    const config = checkConfig(configWith(MEDIA.rustfs, { domain: "203.0.113.5" }));
+    expect(config.domain).toBe("203-0-113-5.sslip.io");
+    // Schools' apex domains are told to point at the same server.
+    expect(config.serverIp).toBe("203.0.113.5");
+    expect(hostnames(config).admin).toBe("admin.203-0-113-5.sslip.io");
   });
 
   test("installation names are safe as directory and Compose project names", () => {
