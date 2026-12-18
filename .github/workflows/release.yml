@@ -1,7 +1,7 @@
 # Releases the product. release-please keeps a release PR open that bumps the
 # product version (root and the api, admin and storefront package.json files)
 # from Conventional Commits and updates CHANGELOG.md. Merging it tags
-# vX.Y.Z and publishes the three images and the `courselit` CLI with that version.
+# vX.Y.Z and publishes the three images with that version.
 #
 # Versions are pre-releases (1.0.0-alpha.N) until the rewrite is declared
 # stable; see "Releases" in AGENTS.md. Pre-releases never move `latest`, so
@@ -15,13 +15,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      publish-cli:
-        description: >-
-          Publish the courselit CLI at the version in packages/cli/package.json,
-          without a release. Skips a version that is already on npm.
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -29,8 +22,6 @@ permissions:
 
 jobs:
   release-please:
-    # A hand-run CLI publish doesn't touch the release PR.
-    if: ${{ !inputs.publish-cli }}
     runs-on: ubuntu-latest
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
@@ -75,49 +66,3 @@ jobs:
           tags: |
             codelit/courselit-${{ matrix.app }}:${{ needs.release-please.outputs.version }}
             ${{ !contains(needs.release-please.outputs.version, '-') && format('codelit/courselit-{0}:latest', matrix.app) || '' }}
-
-  # The `courselit` CLI on npm. It installs the images of its own version, so it
-  # ships with them. Until the rewrite has releases, its pre-releases go out by
-  # hand next to the hand-pushed images (see "Releases" in AGENTS.md):
-  #   gh workflow run release.yml --ref platform-based-rewrite -f publish-cli=true
-  # That run skips release-please: it publishes the version in package.json and
-  # creates no release, tag or release PR.
-  # npm trusted publishing: no token; npmjs.com trusts this workflow file.
-  publish-cli:
-    needs: release-please
-    # `!cancelled()` because release-please is skipped on a hand-run publish.
-    if: ${{ !cancelled() && (inputs.publish-cli || needs.release-please.outputs.release_created == 'true') }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    defaults:
-      run:
-        working-directory: packages/cli
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.release-please.outputs.tag_name || github.sha }}
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-      # Trusted publishing needs npm 11.5.1 or later, which Node 24 ships.
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          registry-url: https://registry.npmjs.org
-      - run: bun install --frozen-lockfile
-      - run: bun run typecheck
-      - run: bun run test
-      - run: bun run build
-      - name: Publish
-        run: |
-          version=$(node -p "require('./package.json').version")
-          if npm view "courselit@$version" version >/dev/null 2>&1; then
-            echo "courselit@$version is already on npm."
-            exit 0
-          fi
-          # Pre-releases (a version with a suffix) never become `latest`.
-          tag=latest
-          case "$version" in *-*) tag=next ;; esac
-          npm publish --provenance --access public --tag "$tag"
