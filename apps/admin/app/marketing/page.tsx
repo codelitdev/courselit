@@ -1035,7 +1035,9 @@ export default function MailsPage() {
                   <TableHead>Title</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Emails</TableHead>
-                  <TableHead title="Contacts currently enrolled in the sequence">Entrants</TableHead>
+                  <TableHead title="Contacts currently enrolled in the sequence">
+                    In sequence now
+                  </TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
