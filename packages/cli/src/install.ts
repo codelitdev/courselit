@@ -225,17 +225,12 @@ export async function askConfig(
   const kind = await ui.choose<MediaKind>(
     "Where should uploaded files live?",
     [
-      {
-        value: "existing",
-        label: "An existing MediaLit server",
-        hint: "hosted MediaLit or your own; use this when moving a v0 school",
-      },
-      { value: "rustfs", label: "On this server", hint: "MediaLit with RustFS" },
+      { value: "existing", label: "Managed MediaLit" },
       {
         value: "s3",
-        label: "An S3 service",
-        hint: "such as AWS S3 or Cloudflare R2, with MediaLit",
+        label: "On this server (but store files on AWS S3, Cloudflare R2)",
       },
+      { value: "rustfs", label: "On this server (store files on this server)" },
     ],
     (flags.media as MediaKind | undefined) ?? meta?.media.kind ?? "rustfs",
   );
