@@ -12,8 +12,9 @@ export const IMAGES = {
   courselitApi: `codelit/courselit-api:${CLI_VERSION}`,
   courselitAdmin: `codelit/courselit-admin:${CLI_VERSION}`,
   courselitStorefront: `codelit/courselit-storefront:${CLI_VERSION}`,
-  // v0.10.2 is the first release that works with RustFS (codelitdev/medialit#381).
-  medialit: "codelit/medialit:v0.10.2",
+  // v0.10.2 is the first release that works with RustFS (codelitdev/medialit#381);
+  // v0.10.3 adds the storage check the installer runs (codelitdev/medialit#384).
+  medialit: "codelit/medialit:v0.10.3",
   sendlit: "codelit/sendlit:v0.0.0",
   rustfs: "rustfs/rustfs:1.0.7",
   postgres: "postgres:17",

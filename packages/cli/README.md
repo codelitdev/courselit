@@ -48,7 +48,7 @@ You need:
    | Installation name | Any short name. Keep `courselit` if you only have one. |
    | Domain | Your domain, such as `example.com`, without `https://`. Leave it empty if you don't have one. |
    | Admin email | Your email. Only this account can create the school. |
-   | Where should uploaded files live? | **Managed MediaLit** if you have a MediaLit API key. **On this server, storing files on its disk** is the simplest choice otherwise. Pick the S3 option to keep files in AWS S3 or Cloudflare R2. |
+   | Where should uploaded files live? | **Managed MediaLit** if you have a MediaLit API key. **On this server, storing files on its disk** is the simplest choice otherwise. Pick the S3 option to keep files in AWS S3 or Cloudflare R2: create two buckets first, a private one and a public one that anyone can read, and an access key that can read, write and delete in both. The installer has MediaLit try them with a small test file and says what to fix if something doesn't work. The storage must be reachable from Docker containers, so don't use `localhost` or `127.0.0.1` as its address. |
    | SMTP host, port, username, password | From your email provider's SMTP settings. |
    | From name and address | How your emails are signed, such as `My School` and `no-reply@example.com`. |
 
@@ -117,14 +117,31 @@ well.
 
 ## Update
 
-Back up first. Then run the installer again with the latest version:
+Run the installer again with the latest version:
 
 ```sh
 npx courselit@latest install
 ```
 
 It keeps your passwords and answers, and moves CourseLit to the version of
-the installer.
+the installer. Before it changes anything, it backs up the databases and
+`.env` into the `backups` folder of the installation, and prints where. If
+the backup fails, nothing is changed. Uploaded files kept on the server
+aren't part of it.
+
+To go back to the version before the update, write its files again, then
+restore its backup (use the file names the installer printed):
+
+```sh
+npx courselit@<old version> install --no-start
+cd ~/.courselit/courselit
+docker compose stop api worker admin storefront sendlit medialit medialit-worker
+gunzip -c backups/<time>-<old version>.sql.gz | docker compose exec -T postgres psql -U postgres
+docker compose up -d --wait
+```
+
+`psql` reports that it can't drop or create the `postgres` role. That's
+expected.
 
 ## Something went wrong?
 
@@ -140,6 +157,17 @@ the installer.
   can't reach it. Check that the DNS records point at this server and that
   ports 80 and 443 are open in your firewall. HTTPS certificates are fetched
   on the first visit, so the first page can take a few seconds.
+- **"Couldn't upload to …" or "Couldn't download a test file …":** MediaLit
+  tried your S3 buckets with a test file. The message names the step that
+  failed and what to fix, such as the keys, a bucket name, or a public URL
+  that doesn't serve the public bucket. Fix it with your storage provider,
+  then answer the questions again.
+- **"Couldn't run MediaLit's storage check":** Docker couldn't download or
+  start the MediaLit image. Check your internet connection and run the
+  installer again.
+- **"Couldn't back up the databases before updating":** nothing was changed.
+  Fix what the message says and run the installer again. If you have a
+  backup of your own, `--no-backup` updates without one.
 - **"These services didn't start":** the message shows the end of their logs.
   See more with `docker compose logs <service>` in the installation's folder.
 

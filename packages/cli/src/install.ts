@@ -1,6 +1,7 @@
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { backup, needsBackup } from "./backup.ts";
 import { composeIn } from "./compose.ts";
 import {
   ConfigError,
@@ -23,6 +24,7 @@ import {
   sslipIp,
 } from "./config.ts";
 import { type EnvMap, parseEnvFile } from "./env-file.ts";
+import { checkS3 } from "./medialit-storage-check.ts";
 import { CLI_VERSION, IMAGES } from "./pins.ts";
 import {
   type CheckResult,
@@ -68,6 +70,7 @@ export interface InstallFlags {
   emailFromAddress?: string;
   skipChecks?: boolean;
   noStart?: boolean;
+  noBackup?: boolean;
   localCerts?: boolean;
   /** Back to Let's Encrypt after an install with `--local-certs`. */
   noLocalCerts?: boolean;
@@ -170,6 +173,8 @@ export function configFromFlags(
         "--s3-public-bucket",
       ),
       publicUrl: need(flags.s3PublicUrl ?? prevMedia?.publicUrl, "--s3-public-url"),
+      // Kept from the last check, for re-runs with --skip-checks.
+      ...(prevMedia?.disableTagging ? { disableTagging: true } : {}),
     };
   } else {
     media = { kind };
@@ -203,6 +208,28 @@ export function configFromFlags(
     );
   }
   return checkConfig(config);
+}
+
+type S3Media = Extract<MediaChoice, { kind: "s3" }>;
+
+/** Runs the S3 check behind a spinner. Returns the settings with its findings. */
+async function verifyS3(ui: Ui, media: S3Media): Promise<S3Media> {
+  const spin = ui.spinner();
+  spin.start("Checking the S3 buckets with MediaLit and a test file");
+  let result: Awaited<ReturnType<typeof checkS3>>;
+  try {
+    result = await checkS3(media, IMAGES.medialit);
+  } catch (error) {
+    spin.error("The S3 check failed");
+    throw error;
+  }
+  spin.stop("The S3 buckets work");
+  for (const warning of result.warnings) ui.warn(warning);
+  if (result.disableTagging) {
+    ui.info("This S3 service doesn't support object tags, so MediaLit won't use them.");
+  }
+  const { disableTagging: _, ...rest } = media;
+  return result.disableTagging ? { ...rest, disableTagging: true } : rest;
 }
 
 /** Asks every question, offering flags and the previous answers as defaults. */
@@ -259,38 +286,63 @@ export async function askConfig(
     });
     media = { kind, server, apiKey };
   } else if (kind === "s3") {
-    media = {
-      kind,
-      endpoint: await ui.text("S3 endpoint URL", {
-        default: flags.s3Endpoint ?? prevMedia?.endpoint,
-        placeholder: "https://…",
-        check: (v) => checkUrl(v, "S3 endpoint"),
-      }),
-      region: await ui.text("Region", {
-        default: flags.s3Region ?? prevMedia?.region ?? "auto",
-        check: (v) => checkLine(v, "region"),
-      }),
-      accessKey: await ui.secret("Access key", {
-        keep: process.env[SECRET_ENV.s3AccessKey] || previous.env.get("S3_ACCESS_KEY"),
-      }),
-      secretKey: await ui.secret("Secret key", {
-        keep: process.env[SECRET_ENV.s3SecretKey] || previous.env.get("S3_SECRET_KEY"),
-      }),
-      privateBucket: await ui.text("Private bucket", {
-        default: flags.s3PrivateBucket ?? prevMedia?.privateBucket,
-        check: checkBucket,
-      }),
-      publicBucket: await ui.text("Public bucket", {
-        default: flags.s3PublicBucket ?? prevMedia?.publicBucket,
-        placeholder: "readable by anyone",
-        check: checkBucket,
-      }),
-      publicUrl: await ui.text("Public bucket's URL", {
-        default: flags.s3PublicUrl ?? prevMedia?.publicUrl,
-        placeholder: "or its CDN's",
-        check: (v) => checkUrl(v, "public files URL"),
-      }),
+    // Asked again with the answers given until the buckets pass the check.
+    let answers: Partial<S3Media> = {
+      endpoint: flags.s3Endpoint ?? prevMedia?.endpoint,
+      region: flags.s3Region ?? prevMedia?.region ?? "auto",
+      accessKey:
+        process.env[SECRET_ENV.s3AccessKey] || previous.env.get("S3_ACCESS_KEY"),
+      secretKey:
+        process.env[SECRET_ENV.s3SecretKey] || previous.env.get("S3_SECRET_KEY"),
+      privateBucket: flags.s3PrivateBucket ?? prevMedia?.privateBucket,
+      publicBucket: flags.s3PublicBucket ?? prevMedia?.publicBucket,
+      publicUrl: flags.s3PublicUrl ?? prevMedia?.publicUrl,
+      disableTagging: prevMedia?.disableTagging,
     };
+    for (;;) {
+      const s3: S3Media = {
+        kind,
+        endpoint: await ui.text("S3 endpoint URL", {
+          default: answers.endpoint,
+          placeholder: "https://…",
+          check: (v) => checkUrl(v, "S3 endpoint"),
+        }),
+        region: await ui.text("Region", {
+          default: answers.region,
+          check: (v) => checkLine(v, "region"),
+        }),
+        accessKey: await ui.secret("Access key", { keep: answers.accessKey }),
+        secretKey: await ui.secret("Secret key", { keep: answers.secretKey }),
+        privateBucket: await ui.text("Private bucket", {
+          default: answers.privateBucket,
+          check: checkBucket,
+        }),
+        publicBucket: await ui.text("Public bucket", {
+          default: answers.publicBucket,
+          placeholder: "readable by anyone",
+          check: checkBucket,
+        }),
+        publicUrl: await ui.text("Public bucket's URL", {
+          default: answers.publicUrl,
+          placeholder: "or its CDN's",
+          check: (v) => checkUrl(v, "public files URL"),
+        }),
+        ...(answers.disableTagging ? { disableTagging: true } : {}),
+      };
+      if (flags.skipChecks) {
+        media = s3;
+        break;
+      }
+      try {
+        media = await verifyS3(ui, s3);
+        break;
+      } catch (error) {
+        if (!(error instanceof ConfigError)) throw error;
+        ui.error(error.message);
+        ui.info("Check the S3 settings and try again.");
+        answers = s3;
+      }
+    }
   } else {
     media = { kind };
   }
@@ -424,15 +476,39 @@ export async function install(
       }
     }
 
-    const config = ask
+    let config = ask
       ? await askConfig(ui, name, flags, previous)
       : configFromFlags(name, flags, process.env, previous);
+    if (!ask && config.media.kind === "s3" && !flags.skipChecks) {
+      config = { ...config, media: await verifyS3(ui, config.media) };
+    }
 
     if (!flags.skipChecks) {
       report(
         checkSize(await readResources(baseDir), config.media.kind !== "existing"),
         ui,
       );
+    }
+
+    if (!flags.noBackup && needsBackup(previous.metadata, IMAGES)) {
+      const spin = ui.spinner();
+      spin.start(`Backing up the databases of CourseLit ${previous.metadata.cli}`);
+      try {
+        const saved = await backup(dir, previous.metadata);
+        spin.stop(
+          saved
+            ? `Backed up the databases to ${saved.dump}, and .env to ${saved.env}`
+            : "No databases to back up yet",
+        );
+        if (saved && config.media.kind === "rustfs") {
+          ui.info(
+            "The backup doesn't include uploaded files; they stay in the storage-data volume.",
+          );
+        }
+      } catch (error) {
+        spin.error("The backup failed");
+        throw error;
+      }
     }
 
     const files = renderFiles(config, previous);

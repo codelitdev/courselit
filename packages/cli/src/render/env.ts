@@ -125,6 +125,8 @@ function mediaSection(
           ["S3_PRIVATE_BUCKET", media.privateBucket],
           ["S3_PUBLIC_BUCKET", media.publicBucket],
           ["S3_PUBLIC_URL", media.publicUrl],
+          // Set when the installer's check found the provider refuses object tags.
+          ["S3_DISABLE_TAGGING", media.disableTagging ? "true" : ""],
         ],
       };
   }
