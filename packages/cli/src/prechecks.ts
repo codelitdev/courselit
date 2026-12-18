@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { statfs } from "node:fs/promises";
 import { createServer } from "node:net";
 import os from "node:os";
+import path from "node:path";
 
 export type Run = (
   cmd: string,
@@ -92,12 +93,20 @@ export interface Resources {
   freeDiskBytes: number | null;
 }
 
-export async function readResources(path: string): Promise<Resources> {
+/** `dir` need not exist yet: the free space is read from its nearest existing parent. */
+export async function readResources(dir: string): Promise<Resources> {
   let freeDiskBytes: number | null = null;
-  try {
-    const fs = await statfs(path);
-    freeDiskBytes = fs.bavail * fs.bsize;
-  } catch {}
+  for (let current = path.resolve(dir); ; ) {
+    try {
+      const fs = await statfs(current);
+      freeDiskBytes = fs.bavail * fs.bsize;
+      break;
+    } catch {
+      const parent = path.dirname(current);
+      if (parent === current) break;
+      current = parent;
+    }
+  }
   return { cpus: os.availableParallelism(), memoryBytes: os.totalmem(), freeDiskBytes };
 }
 

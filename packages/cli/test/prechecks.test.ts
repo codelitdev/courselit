@@ -4,6 +4,7 @@ import {
   checkPorts,
   checkSize,
   compareVersions,
+  readResources,
   type Run,
 } from "../src/prechecks.ts";
 
@@ -56,5 +57,12 @@ describe("pre-checks", () => {
       checkSize({ ...small, memoryBytes: 7.6 * GB, cpus: 4, freeDiskBytes: null }, true)
         .warnings,
     ).toEqual([]);
+  });
+});
+
+describe("server size", () => {
+  test("reads free disk space for a directory that doesn't exist yet", async () => {
+    const resources = await readResources("/tmp/courselit-cli-not-here/a/b");
+    expect(resources.freeDiskBytes).toBeGreaterThan(0);
   });
 });
