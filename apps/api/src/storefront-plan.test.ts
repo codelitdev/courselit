@@ -162,9 +162,7 @@ describe('"Report this site" (S12)', () => {
   it("is hidden on a self-hosted server", async () => {
     const t = await setup("oss");
     try {
-      expect(
-        (await settingsOf(t, t.world.schoolA.publicId)).reportAbuseUrl,
-      ).toBeNull();
+      expect((await settingsOf(t, t.world.schoolA.publicId)).reportAbuseUrl).toBeNull();
     } finally {
       await t.runtime.close();
     }
