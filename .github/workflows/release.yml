@@ -29,6 +29,8 @@ permissions:
 
 jobs:
   release-please:
+    # A hand-run CLI publish doesn't touch the release PR.
+    if: ${{ !inputs.publish-cli }}
     runs-on: ubuntu-latest
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
@@ -78,10 +80,13 @@ jobs:
   # ships with them. Until the rewrite has releases, its pre-releases go out by
   # hand next to the hand-pushed images (see "Releases" in AGENTS.md):
   #   gh workflow run release.yml --ref platform-based-rewrite -f publish-cli=true
+  # That run skips release-please: it publishes the version in package.json and
+  # creates no release, tag or release PR.
   # npm trusted publishing: no token; npmjs.com trusts this workflow file.
   publish-cli:
     needs: release-please
-    if: needs.release-please.outputs.release_created == 'true' || inputs.publish-cli
+    # `!cancelled()` because release-please is skipped on a hand-run publish.
+    if: ${{ !cancelled() && (inputs.publish-cli || needs.release-please.outputs.release_created == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

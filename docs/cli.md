@@ -47,7 +47,7 @@ This follows MediaLit's setup (`.github/workflows/publish-packages.yaml` in the 
 
 - `release-please-config.json` bumps `packages/cli/package.json` together with the root version.
 - `.github/workflows/release.yml` has a `publish-cli` job next to `publish-images`, run when `release_created` is true. It has `id-token: write`, sets up Node 24, runs the CLI's typecheck and tests, builds the package and runs `npm publish --provenance`. It skips a version that is already on npm.
-- Until the rewrite has releases, the same job publishes by hand, after the images of that version are pushed: `gh workflow run release.yml --ref platform-based-rewrite -f publish-cli=true` publishes the version in `packages/cli/package.json`.
+- Until the rewrite has releases, the same job publishes by hand, after the images of that version are pushed: `gh workflow run release.yml --ref platform-based-rewrite -f publish-cli=true` publishes the version in `packages/cli/package.json`. That run skips release-please, so it creates no release, tag or release PR.
 - Pre-releases are published under a `next` dist-tag. Like the images, they never become `latest`, so the docs and the CLI's own messages say `npx courselit@next` (`NPX` in `src/pins.ts`). `latest` holds a `0.0.1` placeholder until the first stable release.
 - One-time setup on npmjs.com (by the package owner): add a trusted publisher for `courselit` with the GitHub repository `codelitdev/courselit` and the workflow `release.yml`.
 
