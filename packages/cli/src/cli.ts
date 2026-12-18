@@ -1,13 +1,13 @@
 import { parseArgs } from "node:util";
 import { ConfigError } from "./config.ts";
 import { type InstallFlags, install, SECRET_ENV } from "./install.ts";
-import { CLI_VERSION } from "./pins.ts";
+import { CLI_VERSION, NPX } from "./pins.ts";
 
 const HELP = `courselit ${CLI_VERSION}
 
 Usage:
-  npx courselit install            Set up or update a self-hosted CourseLit
-  npx courselit --version
+  ${NPX} install       Set up or update a self-hosted CourseLit
+  ${NPX} --version
 
 install asks its questions at a terminal. Each question has a flag, and
 answers given as flags aren't asked. Without a terminal (a script, CI or an
@@ -65,7 +65,7 @@ Exit codes:
   130  Stopped with Ctrl+C
 
 Example, without questions:
-  ${SECRET_ENV.smtpPassword}=… npx courselit install --no-input --json \\
+  ${SECRET_ENV.smtpPassword}=… ${NPX} install --no-input --json \\
     --domain example.com --admin-email owner@example.com --media rustfs \\
     --smtp-host smtp.example.com --smtp-user apikey \\
     --email-from-address no-reply@example.com
@@ -119,7 +119,7 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (command !== "install") {
-    console.error(`Unknown command "${command}". Run \`npx courselit --help\`.`);
+    console.error(`Unknown command "${command}". Run \`${NPX} --help\`.`);
     return 1;
   }
   if (rest.includes("--help") || rest.includes("-h")) {
@@ -142,7 +142,7 @@ export async function main(argv: string[]): Promise<number> {
       "code" in error &&
       String(error.code).startsWith("ERR_PARSE_ARGS")
     ) {
-      console.error(`${error.message}. Run \`npx courselit --help\`.`);
+      console.error(`${error.message}. Run \`${NPX} --help\`.`);
       return 1;
     }
     throw error;

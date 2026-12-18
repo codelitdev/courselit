@@ -25,7 +25,7 @@ import {
 } from "./config.ts";
 import { type EnvMap, parseEnvFile } from "./env-file.ts";
 import { checkS3 } from "./medialit-storage-check.ts";
-import { CLI_VERSION, IMAGES } from "./pins.ts";
+import { CLI_VERSION, IMAGES, NPX } from "./pins.ts";
 import {
   type CheckResult,
   checkDocker,
@@ -204,7 +204,7 @@ export function configFromFlags(
   };
   if (missing.length > 0) {
     throw new ConfigError(
-      `Missing answers: ${missing.join(", ")}. Without a terminal to ask on, every answer is a flag and every credential an environment variable; see \`npx courselit install --help\`.`,
+      `Missing answers: ${missing.join(", ")}. Without a terminal to ask on, every answer is a flag and every credential an environment variable; see \`${NPX} install --help\`.`,
     );
   }
   return checkConfig(config);
