@@ -11,18 +11,14 @@ import {
   checkMediaKind,
   checkName,
   checkPort,
-  checkProvider,
   checkUrl,
   ConfigError,
-  EMAIL_PROVIDERS,
-  type EmailProvider,
   HOSTED_MEDIALIT_SERVER,
   hostnames,
   type InstallConfig,
   type MediaChoice,
   type MediaKind,
   sslipDomain,
-  SMTP_PRESETS,
   sslipIp,
 } from "./config.ts";
 import { type EnvMap, parseEnvFile } from "./env-file.ts";
@@ -61,7 +57,6 @@ export interface InstallFlags {
   s3PrivateBucket?: string;
   s3PublicBucket?: string;
   s3PublicUrl?: string;
-  emailProvider?: string;
   smtpHost?: string;
   smtpPort?: string;
   smtpUser?: string;
@@ -164,9 +159,7 @@ export function configFromFlags(
     media = { kind };
   }
 
-  const provider = checkProvider(flags.emailProvider ?? meta?.email.provider ?? "smtp");
-  const preset = SMTP_PRESETS[provider];
-  const prevEmail = meta?.email.provider === provider ? meta.email : undefined;
+  const prevEmail = meta?.email;
   const config: InstallConfig = {
     name,
     domain: need(flags.domain ?? meta?.domain, "--domain"),
@@ -176,10 +169,9 @@ export function configFromFlags(
       : {}),
     media,
     smtp: {
-      provider,
-      host: need(flags.smtpHost ?? prevEmail?.host ?? preset.host, "--smtp-host"),
+      host: need(flags.smtpHost ?? prevEmail?.host, "--smtp-host"),
       port: Number(flags.smtpPort ?? meta?.email.port ?? 587),
-      user: flags.smtpUser ?? prevEmail?.user ?? preset.user ?? "",
+      user: flags.smtpUser ?? prevEmail?.user ?? "",
       pass: fromEnv(SECRET_ENV.smtpPassword, "EMAIL_PASS") ?? "",
       fromName: flags.emailFromName ?? meta?.email.fromName ?? "CourseLit",
       fromAddress: need(
@@ -287,24 +279,11 @@ export async function askConfig(
   ui.info(
     "One SMTP account sends everything: sign-in codes, receipts and the schools' marketing email.",
   );
-  const provider = await ui.choose<EmailProvider>(
-    "Email provider",
-    (Object.keys(EMAIL_PROVIDERS) as EmailProvider[]).map((value) => ({
-      value,
-      label: EMAIL_PROVIDERS[value],
-    })),
-    (flags.emailProvider as EmailProvider | undefined) ??
-      meta?.email.provider ??
-      "smtp",
-  );
-  const preset = SMTP_PRESETS[provider];
-  // A previous answer only applies to the same provider.
-  const prevEmail = meta?.email.provider === provider ? meta.email : undefined;
+  const prevEmail = meta?.email;
   const smtp = {
-    provider,
     host: await ui.text("SMTP host", {
-      default: flags.smtpHost ?? prevEmail?.host ?? preset.host,
-      hint: preset.hostHint,
+      default: flags.smtpHost ?? prevEmail?.host,
+      placeholder: "smtp.example.com",
       check: (v) => checkHost(v),
     }),
     port: await ui.text("SMTP port (STARTTLS)", {
@@ -312,14 +291,12 @@ export async function askConfig(
       check: checkPort,
     }),
     user: await ui.text("SMTP username", {
-      default: flags.smtpUser ?? prevEmail?.user ?? preset.user,
-      hint: preset.userHint,
+      default: flags.smtpUser ?? prevEmail?.user,
       placeholder: "leave empty if the server needs no sign-in",
       check: (v) => checkLine(v, "SMTP username", { optional: true }),
     }),
     pass: await ui.secret("SMTP password", {
       keep: process.env[SECRET_ENV.smtpPassword] || previous.env.get("EMAIL_PASS"),
-      hint: preset.passHint,
       optional: true,
     }),
     fromName: await ui.text("From name", {
@@ -328,7 +305,7 @@ export async function askConfig(
     }),
     fromAddress: await ui.text("From address", {
       default: flags.emailFromAddress ?? meta?.email.fromAddress,
-      hint: "an address your provider lets you send from",
+      hint: "an address your SMTP server lets you send from",
       placeholder: "no-reply@example.com",
       check: (v) => checkEmail(v, "From address", "no-reply@example.com"),
     }),

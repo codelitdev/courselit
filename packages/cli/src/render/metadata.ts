@@ -1,9 +1,4 @@
-import {
-  type EmailProvider,
-  type InstallConfig,
-  type MediaKind,
-  hostnames,
-} from "../config.ts";
+import { type InstallConfig, type MediaKind, hostnames } from "../config.ts";
 import { CLI_VERSION, type ImageSet } from "../pins.ts";
 
 /**
@@ -28,7 +23,6 @@ export interface InstallMetadata {
     publicUrl?: string;
   };
   email: {
-    provider: EmailProvider;
     host: string;
     port: number;
     user: string;
@@ -67,7 +61,6 @@ export function buildMetadata(
             }
           : { kind: media.kind },
     email: {
-      provider: config.smtp.provider,
       host: config.smtp.host,
       port: config.smtp.port,
       user: config.smtp.user,

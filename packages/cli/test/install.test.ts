@@ -45,23 +45,6 @@ describe("install --ci", () => {
     );
   });
 
-  test("a known email provider fills in its SMTP host and username", () => {
-    const config = configFromFlags(
-      "x",
-      {
-        domain: "example.com",
-        adminEmail: "owner@example.com",
-        media: "rustfs",
-        emailProvider: "resend",
-        emailFromAddress: "no-reply@example.com",
-      },
-      { COURSELIT_SMTP_PASSWORD: "re_key" },
-      { metadata: null, env: new Map() },
-    );
-    expect(config.smtp.host).toBe("smtp.resend.com");
-    expect(config.smtp.user).toBe("resend");
-  });
-
   test("a re-run needs only what changes, and keeps secrets and hand-added variables", async () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "courselit-cli-"));
     try {

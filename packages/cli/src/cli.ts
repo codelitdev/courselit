@@ -26,7 +26,6 @@ install asks its questions, or takes them as flags with --ci:
   --s3-private-bucket <name>
   --s3-public-bucket <name>
   --s3-public-url <url>       The public bucket's URL, or its CDN
-  --email-provider <ses|postmark|resend|sendgrid|mailgun|smtp>
   --smtp-host <host>
   --smtp-port <port>          A STARTTLS port (default: 587)
   --smtp-user <user>
@@ -59,7 +58,6 @@ const INSTALL_OPTIONS = {
   "s3-private-bucket": { type: "string" },
   "s3-public-bucket": { type: "string" },
   "s3-public-url": { type: "string" },
-  "email-provider": { type: "string" },
   "smtp-host": { type: "string" },
   "smtp-port": { type: "string" },
   "smtp-user": { type: "string" },

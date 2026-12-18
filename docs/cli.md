@@ -102,7 +102,7 @@ When a re-run changes any image version, the CLI first dumps all three databases
    2. Domain, for example `example.com`. Without one, the installer uses `<ip>.sslip.io` (for example `203-0-113-5.sslip.io`): sslip.io resolves that name and every name under it to the IP in it, so the usual hostnames and real certificates work with no DNS setup. Leaving the domain empty asks for the server's public IP, offering the one `api.ipify.org` reports; giving an IP as `--domain` does the same. It is meant for trying CourseLit: links in sent emails and stored media URLs keep the sslip.io name, so a move to a real domain later breaks them. sslip.io isn't on the Public Suffix List, so Let's Encrypt counts all sslip.io names against one shared weekly limit; when it refuses, Caddy falls back to ZeroSSL.
    3. Admin email. It becomes `SUPER_ADMIN_EMAIL`.
    4. Media storage: one of three options, see [3.3](#33-media-storage).
-   5. Email provider and its credentials, see [3.4](#34-email).
+   5. SMTP settings, see [3.4](#34-email).
 3. **Write files:** `docker-compose.yml`, `.env` with generated secrets, a `Caddyfile`, and `courselit.json` (CLI metadata: version, choices).
 4. **Start Postgres, create the databases, and run the schema migrations** of CourseLit, MediaLit and SendLit from their images.
 5. **Start everything.** One-off `init` steps create the storage buckets and register the bootstrap API keys.
@@ -153,11 +153,12 @@ SendLit is always installed, as a bundled service. There is no hosted SendLit op
 
 **The wizard asks for one set of SMTP credentials and uses it for both.** SendLit's email provider settings are SMTP settings for every provider it supports: host, port, TLS, username, password, From name and address (`upsertEspConfigBodySchema` in SendLit's `packages/api-contract/src/schemas/esp.ts`). So the wizard asks:
 
-1. The provider: Amazon SES, Postmark, Resend, SendGrid, Mailgun, or another SMTP server. This only tells SendLit which sending-rate defaults and bounce-report format to use.
-2. SMTP host, port, username and password. The port must offer STARTTLS (usually 587 or 2525): CourseLit and SendLit don't use implicit TLS, so the wizard refuses 465.
-3. From name and From address.
+1. SMTP host, port, username and password. The port must offer STARTTLS (usually 587 or 2525): CourseLit and SendLit don't use implicit TLS, so the wizard refuses 465.
+2. From name and From address.
 
-The CLI writes them to CourseLit's `EMAIL_*` and creates the same provider in SendLit. The user enters their credentials once.
+The server is treated as a plain SMTP server whoever runs it: the wizard doesn't ask for the provider, and SendLit gets it as its `smtp` provider. SendLit then learns nothing about bounces and complaints, and the provider's own open and click tracking stays as the provider sets it. Naming the provider (SES, Postmark, Resend, SendGrid, Mailgun) would turn on SendLit's bounce reports and switch off double tracking, but Postmark and Resend then need their webhooks connected before SendLit sends, so it's left for later.
+
+The CLI writes them to CourseLit's `EMAIL_*` and creates the same SMTP server in SendLit. The user enters their credentials once.
 
 SendLit setup, without its dashboard:
 
@@ -170,7 +171,7 @@ SendLit setup, without its dashboard:
 3. The team provisioning key has exactly the scopes CourseLit needs (`organization:read`, `teams:*`, `usage:read`), so it becomes CourseLit's `SENDLIT_ORGANIZATION_API_KEY`. CourseLit then provisions a SendLit team for each school, as it does on Cloud.
 4. SendLit's own settings: `API_PUBLIC_URL` and `DOMAIN` point at `mail.example.com`, and its media settings point at the media service chosen in [3.3](#33-media-storage). `SENDLIT_DEPLOYMENT_MODE` stays unset (self-hosted).
 
-**Bounce and complaint reports** are optional on a self-hosted install (SendLit requires them only in its Cloud mode). The CLI prints the provider's webhook address, `https://mail.example.com/webhooks/esp/<provider>/<connectionId>`, for the user to add in the provider's console. Without it, SendLit still sends, but doesn't learn about bounces.
+**Bounce and complaint reports** aren't set up: a plain SMTP server can't report them to SendLit, so SendLit still sends, but doesn't learn about bounces.
 
 **Sending domain:** CourseLit has no sending domain per school. Every school's marketing email goes out from the installation's one sending address, with the school's name as the sender name and replies going to the school's owner (see `apps/api/src/sendlit-sender.ts`). Domain verification is therefore done once per installation: the installer prints the DKIM, SPF and DMARC records for the From domain.
 
@@ -240,7 +241,7 @@ Video encoding in the MediaLit worker is the largest load.
 | A fixed image tag to pin: `0.80.0-alpha.0`, built and pushed by hand from the commit that sets that version (no release until the rewrite is done). | Maintainers |
 | A tested set of compatible MediaLit and SendLit versions. Development starts from MediaLit `v0.10.1` and SendLit `v0.0.0` ([section 2](#2-package-and-versioning)). | All three repositories |
 | MediaLit's integration tests passing against RustFS, and MediaLit's own self-host compose switched from MinIO to RustFS. | MediaLit repository |
-| The trusted publisher for `courselit` on npmjs.com, and a check that each of the five named providers offers SMTP credentials. | Package owner; release checklist |
+| The trusted publisher for `courselit` on npmjs.com. | Package owner; release checklist |
 
 Generic parts of the CLI (compose and Caddy templates, secret generation, the wizard framework) may later move into a `@codelitdev` Platform package, so MediaLit and SendLit can ship their own installers. The first version lives in this repository.
 

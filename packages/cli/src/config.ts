@@ -22,57 +22,7 @@ export type MediaKind = MediaChoice["kind"];
 
 export const MEDIA_KINDS: readonly MediaKind[] = ["existing", "rustfs", "s3"];
 
-/** Only tells SendLit which sending-rate defaults and bounce-report format to use. */
-export const EMAIL_PROVIDERS = {
-  ses: "Amazon SES",
-  postmark: "Postmark",
-  resend: "Resend",
-  sendgrid: "SendGrid",
-  mailgun: "Mailgun",
-  smtp: "Another SMTP server",
-} as const;
-
-export type EmailProvider = keyof typeof EMAIL_PROVIDERS;
-
-/** What each provider's SMTP settings look like, to prefill and explain the questions. */
-export const SMTP_PRESETS: Record<
-  EmailProvider,
-  {
-    host?: string;
-    hostHint?: string;
-    user?: string;
-    userHint?: string;
-    passHint?: string;
-  }
-> = {
-  ses: {
-    host: "email-smtp.us-east-1.amazonaws.com",
-    hostHint: "use your SES region",
-    userHint: "from the SMTP settings in the SES console, not your AWS keys",
-    passHint: "from the SMTP settings in the SES console",
-  },
-  postmark: {
-    host: "smtp.postmarkapp.com",
-    userHint: "your server API token",
-    passHint: "your server API token again",
-  },
-  resend: { host: "smtp.resend.com", user: "resend", passHint: "a Resend API key" },
-  sendgrid: {
-    host: "smtp.sendgrid.net",
-    user: "apikey",
-    passHint: "a SendGrid API key",
-  },
-  mailgun: {
-    host: "smtp.mailgun.org",
-    hostHint: "smtp.eu.mailgun.org for EU domains",
-    userHint: "such as postmaster@mg.example.com",
-    passHint: "that SMTP user's password",
-  },
-  smtp: { hostHint: "such as smtp.example.com" },
-};
-
 export interface SmtpSettings {
-  provider: EmailProvider;
   host: string;
   port: number;
   user: string;
@@ -245,16 +195,6 @@ export function checkHost(value: string, what = "SMTP host"): string {
   return host;
 }
 
-export function checkProvider(value: string): EmailProvider {
-  const provider = value.trim().toLowerCase();
-  if (!(provider in EMAIL_PROVIDERS)) {
-    throw new ConfigError(
-      `Unknown email provider "${value}". Use one of: ${Object.keys(EMAIL_PROVIDERS).join(", ")}.`,
-    );
-  }
-  return provider as EmailProvider;
-}
-
 export function checkMediaKind(value: string): MediaKind {
   const kind = value.trim().toLowerCase();
   if (!(MEDIA_KINDS as readonly string[]).includes(kind)) {
@@ -272,7 +212,6 @@ export function checkConfig(config: InstallConfig): InstallConfig {
   const serverIp = config.serverIp || sslipIp(domain);
   const media = checkMedia(config.media);
   const smtp: SmtpSettings = {
-    provider: checkProvider(config.smtp.provider),
     host: checkHost(config.smtp.host),
     port: checkPort(config.smtp.port),
     user: checkLine(config.smtp.user, "SMTP username", { optional: true }),

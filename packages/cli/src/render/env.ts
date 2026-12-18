@@ -46,7 +46,6 @@ export function renderEnv(
         "receipts, notifications) and, through SendLit, the schools' marketing mail.",
       ],
       entries: [
-        ["EMAIL_PROVIDER", config.smtp.provider],
         ["EMAIL_HOST", config.smtp.host],
         ["EMAIL_PORT", String(config.smtp.port)],
         ["EMAIL_USER", config.smtp.user],
