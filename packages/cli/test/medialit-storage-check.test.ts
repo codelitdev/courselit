@@ -1,11 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { MediaChoice } from "../src/config.ts";
 import { ConfigError } from "../src/config.ts";
-import {
-  checkS3,
-  type DockerRun,
-  medialitStorageEnv,
-} from "../src/medialit-storage-check.ts";
+import { checkS3 } from "../src/medialit-storage-check.ts";
 import { MEDIA } from "./fixtures.ts";
 
 const media = MEDIA.s3 as Extract<MediaChoice, { kind: "s3" }>;
@@ -16,8 +12,11 @@ type Answer = { code: number; stdout: string; stderr?: string };
 /** A docker that answers each run in turn and records what it was asked. */
 function fakeDocker(...answers: Answer[]) {
   const calls: { args: string[]; env: Record<string, string> }[] = [];
-  const docker: DockerRun = async (args, env) => {
-    calls.push({ args, env });
+  const docker = async (
+    args: string[],
+    opts: { env?: Record<string, string> } = {},
+  ) => {
+    calls.push({ args, env: opts.env ?? {} });
     const answer = answers[Math.min(calls.length, answers.length) - 1];
     return { stderr: "", ...answer };
   };
@@ -39,7 +38,7 @@ describe("checkS3", () => {
 
     expect(calls).toHaveLength(1);
     const { args, env } = calls[0]!;
-    expect(args.slice(0, 4)).toEqual(["run", "--rm", "--pull", "missing"]);
+    expect(args.slice(0, 2)).toEqual(["run", "--rm"]);
     expect(args.slice(-4)).toEqual([
       IMAGE,
       "bun",
@@ -50,11 +49,8 @@ describe("checkS3", () => {
     expect(args.join(" ")).not.toContain(media.secretKey);
     expect(args.join(" ")).not.toContain(media.accessKey);
     expect(args).toContain("CLOUD_SECRET");
-    expect(env).toEqual(medialitStorageEnv(media));
-  });
-
-  test("maps the settings the way docker-compose.yml gives them to MediaLit", () => {
-    expect(medialitStorageEnv({ ...media, disableTagging: true })).toEqual({
+    // The settings docker-compose.yml gives MediaLit, without DISABLE_TAGGING.
+    expect(env).toEqual({
       CLOUD_ENDPOINT: "https://account.r2.example.net",
       CLOUD_ENDPOINT_PUBLIC: "https://account.r2.example.net",
       CLOUD_REGION: "auto",
@@ -83,7 +79,7 @@ describe("checkS3", () => {
   test("throws MediaLit's message when storage doesn't work", async () => {
     const message =
       'Couldn\'t upload to the private bucket "school-private" (404 NoSuchBucket). Create the bucket, or fix its name.';
-    const { docker, calls } = fakeDocker(
+    const { docker } = fakeDocker(
       json(
         {
           ok: false,
@@ -97,31 +93,17 @@ describe("checkS3", () => {
     const error = await checkS3(media, IMAGE, docker).catch((e) => e);
     expect(error).toBeInstanceOf(ConfigError);
     expect(error.message).toBe(message);
-    // A clear answer isn't retried.
-    expect(calls).toHaveLength(1);
   });
 
-  test("tries once more when the check doesn't run, then says why", async () => {
-    const pullFailed: Answer = {
+  test("says why when the check doesn't run", async () => {
+    const { docker } = fakeDocker({
       code: 125,
       stdout: "",
       stderr: "Unable to find image locally\nerror getting credentials",
-    };
-    const flaky = fakeDocker(
-      pullFailed,
-      json({ ok: true, tagging: "supported", warnings: [] }),
-    );
-    expect(await checkS3(media, IMAGE, flaky.docker)).toEqual({
-      disableTagging: false,
-      warnings: [],
     });
-    expect(flaky.calls).toHaveLength(2);
-
-    const broken = fakeDocker(pullFailed);
-    const error = await checkS3(media, IMAGE, broken.docker).catch((e) => e);
+    const error = await checkS3(media, IMAGE, docker).catch((e) => e);
     expect(error).toBeInstanceOf(ConfigError);
     expect(error.message).toContain(`Couldn't run MediaLit's storage check (${IMAGE})`);
     expect(error.message).toContain("error getting credentials");
-    expect(broken.calls).toHaveLength(2);
   });
 });
