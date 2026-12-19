@@ -18,6 +18,8 @@ const GENERATORS = {
   AUTH_SECRET: () => base64url(48),
   API_KEY_PEPPER: () => base64url(48),
   INTEGRATIONS_ENCRYPTION_KEY: () => base64url(48),
+  // Lets the API tell the storefront to drop a school's cached pages.
+  STOREFRONT_REVALIDATE_SECRET: () => base64url(32),
   // MediaLit: at least 43 URL-safe characters.
   MEDIALIT_AUTH_SECRET: () => base64url(48),
   MEDIALIT_BOOTSTRAP_API_KEY: () => `ml_live_${hex(32)}`,

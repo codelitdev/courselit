@@ -47,3 +47,18 @@ export function shareInFlight<T>(
   inFlight.set(key, started);
   return started;
 }
+
+/**
+ * Drops the school's in-flight reads from {@link shareInFlight}, so callers
+ * after a change start a fresh read instead of joining one that began before
+ * it. The reads themselves finish for whoever already waits on them.
+ */
+export function forgetSchoolReadsInFlight(
+  schoolId: string,
+  inFlight: Map<string, Promise<unknown>> = publicReadsInFlight,
+): void {
+  const marker = `/v1/public/${encodeURIComponent(schoolId)}/`;
+  for (const key of inFlight.keys()) {
+    if (key.includes(marker)) inFlight.delete(key);
+  }
+}

@@ -36,6 +36,10 @@ import {
 } from "./permissions.js";
 import { superAdminEmail } from "./schools.js";
 import { sendLitConfig } from "./sendlit-client.js";
+import {
+  createStorefrontCacheFromEnv,
+  type StorefrontCache,
+} from "./storefront-cache.js";
 import type { AppDb } from "./types.js";
 import { createUnsplashClientFromEnv, type UnsplashClient } from "./unsplash.js";
 import {
@@ -122,6 +126,7 @@ export async function createPgliteRuntime(options: {
   unsplash?: UnsplashClient;
   gifs?: GifClient;
   paymentProvider?: PaymentProvider;
+  storefrontCache?: StorefrontCache;
 }): Promise<Runtime> {
   const { PGlite } = await import("@electric-sql/pglite");
   const client = new PGlite({ loadDataDir: await migratedPgliteDataDir() });
@@ -225,6 +230,7 @@ export async function createPgliteRuntime(options: {
     observability,
     paymentProvider: options.paymentProvider,
     sendLit: sendLitConfig(),
+    storefrontCache: options.storefrontCache,
     auth,
     authServer,
     async close() {
@@ -268,6 +274,7 @@ export async function createPostgresRuntime(options: {
   unsplash?: UnsplashClient;
   gifs?: GifClient;
   paymentProvider?: PaymentProvider;
+  storefrontCache?: StorefrontCache;
 }): Promise<Runtime> {
   assertSelfHostedConfig(process.env);
   const client = new Pool({ connectionString: options.databaseUrl });
@@ -338,6 +345,14 @@ export async function createPostgresRuntime(options: {
     observability,
     paymentProvider: options.paymentProvider,
     sendLit: sendLitConfig(),
+    storefrontCache:
+      options.storefrontCache ??
+      createStorefrontCacheFromEnv(process.env, (error, schoolId) =>
+        (options.logger ?? observability.logger).warn(
+          { event: "storefront.revalidate_failed", schoolId, error: String(error) },
+          "Failed to clear the storefront cache",
+        ),
+      ),
     auth,
     authServer: null,
     async close() {

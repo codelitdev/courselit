@@ -76,6 +76,13 @@ function createHostCache(ttlMs = CACHE_TTL_MS) {
     delete(host: string): void {
       cache.delete(host);
     },
+    /** Forgets every host that resolved to this school, so a change to it
+     * (going live, a new domain) shows on the next request. */
+    deleteSchool(schoolId: string): void {
+      for (const [host, entry] of cache) {
+        if (entry.value?.schoolId === schoolId) cache.delete(host);
+      }
+    },
     clear(): void {
       cache.clear();
     },

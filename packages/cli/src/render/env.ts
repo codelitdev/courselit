@@ -29,6 +29,7 @@ export function renderEnv(
         s("AUTH_SECRET"),
         s("API_KEY_PEPPER"),
         s("INTEGRATIONS_ENCRYPTION_KEY"),
+        s("STOREFRONT_REVALIDATE_SECRET"),
       ],
     },
     {
