@@ -11,7 +11,13 @@ import type { AppDb } from "../types.js";
 import { importMainLesson, type LessonImportWarning, type MainLessonType } from "./lesson-pages.js";
 import { LESSON_MEDIA_ACCEPT, mediaMatchesAcceptedTypes } from "@courselit/lesson-content";
 import { mediaRefFromCatalog } from "../media.js";
-import { catalogV0Media, parseV0Media, type V0Media } from "./v0-media.js";
+import {
+  catalogV0Media,
+  parseV0Image,
+  parseV0Media,
+  type V0Media,
+  v0ScormPackage,
+} from "./v0-media.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
 const COURSE_COLLECTION = "courses";
@@ -102,7 +108,8 @@ export type ProductMediaWarning =
   | "featured_image_invalid"
   | "lesson_media_invalid"
   | "lesson_media_type_mismatch"
-  | "lesson_media_unused";
+  | "lesson_media_unused"
+  | "scorm_launch_missing";
 
 /** Something the import changed in a product or lesson it still imported
  * (section 8). `lessonId` is absent for the product itself. */
@@ -437,11 +444,8 @@ function normalizeProduct(
   const mediaWarnings: NormalizedProduct["mediaWarnings"] = [];
   let featuredImage: V0Media | null = null;
   if (object.featuredImage) {
-    featuredImage = parseV0Media(object.featuredImage);
-    if (!featuredImage || !featuredImage.mimeType.startsWith("image/")) {
-      featuredImage = null;
-      mediaWarnings.push({ code: "featured_image_invalid" });
-    }
+    featuredImage = parseV0Image(object.featuredImage);
+    if (!featuredImage) mediaWarnings.push({ code: "featured_image_invalid" });
   }
   const groupsResult = normalizeGroups(object.groups, sourceId);
   if (!groupsResult.ok) return groupsResult;
@@ -533,7 +537,14 @@ function normalizeProduct(
       return { ok: false, error: rejection(sourceId, "lesson_group_missing", { lessonId }) };
     }
     let media: V0Media | null = null;
-    if (lesson.media) {
+    const content = imported.content as Record<string, unknown>;
+    if (imported.type === "scorm" && !lesson.media && stringValue(content.mediaId)) {
+      // v0 keeps a SCORM package's ID only in the lesson's content.
+      media = v0ScormPackage(stringValue(content.mediaId)!, stringValue(lesson.title) ?? "");
+      if (!stringValue(content.launchUrl)) {
+        mediaWarnings.push({ lessonId, code: "scorm_launch_missing" });
+      }
+    } else if (lesson.media) {
       media = parseV0Media(lesson.media);
       const problem = media
         ? placeLessonMedia(imported.type, imported.content as Record<string, unknown>, media)
@@ -965,6 +976,9 @@ export async function importLegacyProducts(
           if (lessonMedia && lesson.type === "page") {
             content = structuredClone(lesson.content);
             for (const slot of mediaSlots(content)) slot.attrs.media = lessonMedia.publicId;
+          } else if (lessonMedia && lesson.type === "scorm") {
+            // 1.0 names the package by its catalog ID, not its MediaLit ID.
+            content = { ...(lesson.content as Record<string, unknown>), mediaId: lessonMedia.publicId };
           }
           await tx.insert(schema.lessons).values({
             id: lessonInternalId,

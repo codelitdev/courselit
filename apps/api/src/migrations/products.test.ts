@@ -295,13 +295,19 @@ describe("v0 media import", () => {
       mode: "apply",
       records: [{ _id: "legacy-domain-media", name: "media-school", email: world.owner.email }],
     });
-    const lesson = (lessonId: string, courseId: string, type: string, media: unknown) => ({
+    const lesson = (
+      lessonId: string,
+      courseId: string,
+      type: string,
+      media: unknown,
+      content: Record<string, unknown> = {},
+    ) => ({
       lessonId,
       courseId,
       groupId: `${courseId}-section`,
       title: lessonId,
       type,
-      content: {},
+      content,
       media,
       published: true,
     });
@@ -325,19 +331,29 @@ describe("v0 media import", () => {
         course("video-course", "course", cover),
         // The same cover again: one catalog entry, two products.
         course("pdf-download", "download", cover),
+        // A private cover has no URL the storefront could show.
+        course("scorm-course", "course", v0Media("cover-2", "image/png", "private")),
       ],
       lessons: [
         lesson("video-lesson", "video-course", "video", v0Media("video-1", "video/mp4")),
         lesson("wrong-pdf", "video-course", "pdf", v0Media("image-1", "image/png")),
         lesson("text-lesson", "video-course", "text", v0Media("stray-1", "image/png")),
         lesson("the-file", "pdf-download", "file", v0Media("file-1", "application/pdf", "private")),
+        // v0 keeps a SCORM package's ID only in the lesson's content.
+        lesson("scorm-a", "scorm-course", "scorm", undefined, {
+          mediaId: "pkg-1",
+          launchUrl: "story.html",
+        }),
+        lesson("scorm-b", "scorm-course", "scorm", undefined, { mediaId: "pkg-2" }),
       ],
       mode: "apply",
     });
 
-    expect(result.counts).toMatchObject({ imported: 2, rejected: 0, lessonsImported: 4 });
+    expect(result.counts).toMatchObject({ imported: 3, rejected: 0, lessonsImported: 6 });
     expect(result.warnings).toEqual(
       expect.arrayContaining([
+        { sourceId: "scorm-course", code: "featured_image_invalid" },
+        { sourceId: "scorm-course", lessonId: "scorm-b", code: "scorm_launch_missing" },
         { sourceId: "video-course", lessonId: "wrong-pdf", code: "lesson_media_type_mismatch" },
         { sourceId: "video-course", lessonId: "text-lesson", code: "lesson_media_unused" },
       ]),
@@ -350,7 +366,13 @@ describe("v0 media import", () => {
       .select()
       .from(schema.media)
       .where(eq(schema.media.schoolId, school!.id));
-    expect(media.map((row) => row.mediaLitId).sort()).toEqual(["cover-1", "file-1", "video-1"]);
+    expect(media.map((row) => row.mediaLitId).sort()).toEqual([
+      "cover-1",
+      "file-1",
+      "pkg-1",
+      "pkg-2",
+      "video-1",
+    ]);
     expect(new Set(media.map((row) => row.mediaLitGroup))).toEqual(new Set(["media-school"]));
     const byLitId = new Map(media.map((row) => [row.mediaLitId, row]));
     expect(byLitId.get("file-1")).toMatchObject({ accessPolicy: "private", kind: "document" });
@@ -377,6 +399,15 @@ describe("v0 media import", () => {
     const videoBlock = (lessons.get("video-lesson")!.content as { content: Array<{ type: string; attrs: Record<string, unknown> }> }).content.find((block) => block.type === "video");
     expect(videoBlock?.attrs.media).toBe(byLitId.get("video-1")!.publicId);
     expect(lessons.get("the-file")!.type).toBe("file");
+    expect(byLitId.get("pkg-1")).toMatchObject({
+      accessPolicy: "private",
+      mimeType: "application/zip",
+      fileName: "scorm-a.zip",
+    });
+    expect(lessons.get("scorm-a")!.content).toEqual({
+      mediaId: byLitId.get("pkg-1")!.publicId,
+      launchUrl: "story.html",
+    });
 
     const references = await runtime.db
       .select()
@@ -385,6 +416,8 @@ describe("v0 media import", () => {
     const uses = references.map((row) => `${row.resourceType}:${row.resourcePublicId}`).sort();
     expect(uses).toEqual([
       "lesson_content:video-lesson",
+      "lesson_media:scorm-a",
+      "lesson_media:scorm-b",
       "lesson_media:the-file",
       "product_artwork:pdf-download",
       "product_artwork:video-course",

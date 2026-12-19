@@ -339,7 +339,7 @@ function mediaLitHolding(files: Record<string, string>, failWith?: number) {
       return {
         mediaLitId,
         group,
-        canonicalUrl: `https://media.example/${mediaLitId}`,
+        canonicalUrl: `https://cdn.medialit.example/${mediaLitId}`,
         thumbnailUrl: null,
         fileName: "file",
         mimeType: "image/png",
@@ -390,31 +390,41 @@ describe.serial("school import's media check", () => {
     const media = report.steps.find((step) => step.name === "media")!;
     expect(media.counts).toEqual({ checked: 2, found: 2, missing: 0 });
     expect(media.warningByCode).toBeUndefined();
+    // The URL is MediaLit's, not the bundle's: the server fetches it for downloads.
     const rows = await db
-      .select({ id: schema.media.mediaLitId, group: schema.media.mediaLitGroup })
+      .select({
+        id: schema.media.mediaLitId,
+        group: schema.media.mediaLitGroup,
+        url: schema.media.canonicalUrl,
+      })
       .from(schema.media);
     expect(rows.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
-      { id: "cover-1", group: "moved-school" },
-      { id: "logo-1", group: "older-group" },
+      { id: "cover-1", group: "moved-school", url: "https://cdn.medialit.example/cover-1" },
+      { id: "logo-1", group: "older-group", url: "https://cdn.medialit.example/logo-1" },
     ]);
   });
 
   it("warns about a few missing files and imports the rest", async () => {
-    const { clock, db, schools } = await setup();
+    const { clock, db } = await setup();
     const report = await importSchoolBundle(db, {
       bundle: bundle({ courses: [COVERED_COURSE] }),
       clock,
-      mode: "dry_run",
+      mode: "apply",
       oneSchool: true,
       mediaLit: mediaLitHolding({ "logo-1": "moved-school" }),
     });
-    expect(report.status).toBe("checked");
+    expect(report.status).toBe("imported");
     expect(report.steps.find((step) => step.name === "media")).toMatchObject({
       counts: { checked: 2, found: 1, missing: 1 },
       warningByCode: { media_missing: 1 },
     });
     expect(report.warnings.map((item) => item.code)).toEqual(["media_missing"]);
-    expect(await schools()).toEqual([]);
+    // Nothing reads the bundle's URL for a file MediaLit doesn't have.
+    const [cover] = await db
+      .select({ url: schema.media.canonicalUrl })
+      .from(schema.media)
+      .where(eq(schema.media.mediaLitId, "cover-1"));
+    expect(cover?.url).toBe("https://medialit.invalid/cover-1");
   });
 
   it("blocks when the files aren't there or the server can't tell", async () => {

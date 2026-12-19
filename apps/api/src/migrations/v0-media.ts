@@ -33,6 +33,11 @@ function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+/** Stands in for a URL the import can't vouch for; it never resolves. */
+function placeholderUrl(mediaLitId: string): string {
+  return `https://medialit.invalid/${encodeURIComponent(mediaLitId)}`;
+}
+
 /** Null when the value isn't a usable v0 media record. */
 export function parseV0Media(value: unknown): V0Media | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -54,6 +59,33 @@ export function parseV0Media(value: unknown): V0Media | null {
     byteSize: Number.isSafeInteger(size) && size >= 0 ? size : 0,
     caption: text(record.caption),
     accessPolicy,
+  };
+}
+
+/**
+ * A v0 image shown as is (a logo or a cover): public only, since those
+ * surfaces use the stored URL and a private file has none.
+ */
+export function parseV0Image(value: unknown): V0Media | null {
+  const media = parseV0Media(value);
+  return media?.accessPolicy === "public" && media.mimeType.startsWith("image/") ? media : null;
+}
+
+/**
+ * A v0 SCORM lesson's package. v0 keeps only its MediaLit ID, in the
+ * lesson's content; the rest comes from MediaLit when the import checks it.
+ * It's read live like a private file, so no URL is needed.
+ */
+export function v0ScormPackage(mediaLitId: string, title: string): V0Media {
+  return {
+    mediaLitId,
+    url: null,
+    thumbnailUrl: null,
+    fileName: `${title.trim() || mediaLitId}.zip`,
+    mimeType: "application/zip",
+    byteSize: 0,
+    caption: "",
+    accessPolicy: "private",
   };
 }
 
@@ -96,7 +128,7 @@ export async function catalogV0Media(
       mediaLitGroup: input.group,
       // Private files are always read live from MediaLit, which signs a
       // fresh URL; the stored one is only a stand-in.
-      canonicalUrl: media.url ?? `https://medialit.invalid/${encodeURIComponent(media.mediaLitId)}`,
+      canonicalUrl: media.url ?? placeholderUrl(media.mediaLitId),
       thumbnailUrl: media.thumbnailUrl,
       fileName: media.fileName,
       mimeType: media.mimeType,
@@ -149,6 +181,7 @@ export async function checkV0MediaOnServer(
       id: schema.media.id,
       mediaLitId: schema.media.mediaLitId,
       mediaLitGroup: schema.media.mediaLitGroup,
+      accessPolicy: schema.media.accessPolicy,
     })
     .from(schema.media)
     .where(and(eq(schema.media.schoolId, input.schoolId), isNotNull(schema.media.mediaLitGroup)));
@@ -156,7 +189,7 @@ export async function checkV0MediaOnServer(
     counts: { checked: rows.length, found: 0, missing: 0 },
     failure: null,
   };
-  const regrouped: Array<{ id: string; group: string }> = [];
+  const updates: Array<{ id: string; set: Partial<typeof schema.media.$inferInsert> }> = [];
   let next = 0;
   const worker = async () => {
     while (!check.failure && next < rows.length) {
@@ -167,10 +200,25 @@ export async function checkV0MediaOnServer(
           mediaLitId: row.mediaLitId,
         });
         check.counts.found += 1;
-        if (asset.group !== row.mediaLitGroup) regrouped.push({ id: row.id, group: asset.group });
+        updates.push({
+          id: row.id,
+          set: {
+            mediaLitGroup: asset.group,
+            byteSize: asset.byteSize,
+            // A public file is fetched by its stored URL, also by the server
+            // (downloads), so it's the one MediaLit gives, not the bundle's.
+            ...(row.accessPolicy === "public"
+              ? { canonicalUrl: asset.canonicalUrl, thumbnailUrl: asset.thumbnailUrl }
+              : {}),
+          },
+        });
       } catch (error) {
         const status = httpStatus(error);
-        if (status === 404) check.counts.missing += 1;
+        if (status === 404) {
+          check.counts.missing += 1;
+          // Nothing reads a URL that only the bundle vouches for.
+          updates.push({ id: row.id, set: { canonicalUrl: placeholderUrl(row.mediaLitId) } });
+        }
         else if (status === 401 || status === 403) check.failure = "medialit_key_rejected";
         // The file is there, but MediaLit's answer lacks a field this reads.
         else if (error instanceof Error && error.message.startsWith("medialit_invalid_")) {
@@ -183,10 +231,10 @@ export async function checkV0MediaOnServer(
     Array.from({ length: Math.min(input.concurrency ?? 8, rows.length) }, worker),
   );
   if (check.failure) return check;
-  for (const { id, group } of regrouped) {
+  for (const { id, set } of updates) {
     await db
       .update(schema.media)
-      .set({ mediaLitGroup: group, updatedAt: input.clock.now() })
+      .set({ ...set, updatedAt: input.clock.now() })
       .where(eq(schema.media.id, id));
   }
   return check;

@@ -16,7 +16,7 @@ import { customDomainConfig } from "../school-hosts.js";
 import type { AppDb } from "../types.js";
 import { provisionWebsite } from "../website.js";
 import { mediaRefFromCatalog } from "../media.js";
-import { catalogV0Media, parseV0Media, type V0Media } from "./v0-media.js";
+import { catalogV0Media, parseV0Image, type V0Media } from "./v0-media.js";
 
 const SOURCE_COLLECTION = "domains";
 const TARGET_TABLE = "schools";
@@ -139,11 +139,6 @@ function rejection(
   return { sourceId, code, details };
 }
 
-function v0Logo(value: unknown): V0Media | null {
-  const media = parseV0Media(value);
-  return media?.mimeType.startsWith("image/") ? media : null;
-}
-
 function normalizeDomain(
   raw: unknown,
   now: Date,
@@ -211,7 +206,7 @@ function normalizeDomain(
       name: normalizeSubdomain(name)!,
       title: stringValue(settings?.title) || null,
       subtitle: stringValue(settings?.subtitle) || null,
-      logo: v0Logo(settings?.logo),
+      logo: parseV0Image(settings?.logo),
       email: normalizeEmail(email),
       customDomain,
       customDomainVerified: object.customDomainVerified === true,
