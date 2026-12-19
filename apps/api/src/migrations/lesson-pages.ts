@@ -23,6 +23,7 @@ import {
   parseVideoUrl,
   validateContent,
 } from "@frontlit/text-editor/blocks";
+import { defaultProfile } from "@frontlit/text-editor/profiles";
 
 type Json = Record<string, unknown>;
 type Node = { type: string; attrs?: Json; content?: Node[]; marks?: Json[]; text?: string };
@@ -181,6 +182,142 @@ export function normalizeMainDocument(
     .flatMap((text) => text.split("\n"))
     .filter((line) => line.trim())
     .map((line) => paragraph(line));
+}
+
+/** v0's older editor named nodes in snake_case. */
+const V0_NODE_NAMES: Record<string, string> = {
+  code_block: "codeBlock",
+  hard_break: "hardBreak",
+  bullet_list: "bulletList",
+  ordered_list: "orderedList",
+  list_item: "listItem",
+  horizontal_rule: "horizontalRule",
+  // v0's code block held its code as text; 1.0's `codeMirror` wraps blocks.
+  codeMirror: "codeBlock",
+};
+
+/** The attributes 1.0's editor reads; v0's editor added others (text
+ * direction, list state, link targets) that it doesn't. */
+const V0_NODE_ATTRS: Record<string, readonly string[]> = {
+  heading: ["level"],
+  codeBlock: ["language"],
+  orderedList: ["start"],
+  image: ["src", "alt", "title"],
+};
+
+function pick(attrs: unknown, keys: readonly string[] | undefined): Json | undefined {
+  if (!keys || !isRecord(attrs)) return undefined;
+  const kept = Object.fromEntries(
+    keys.filter((key) => attrs[key] !== undefined && attrs[key] !== null && attrs[key] !== "").map((key) => [key, attrs[key]]),
+  );
+  return Object.keys(kept).length ? kept : undefined;
+}
+
+/** A v0 document with v0's node names and attributes made 1.0's. */
+export function cleanMainNode(value: unknown): unknown {
+  if (!isRecord(value) || typeof value.type !== "string") return value;
+  const type = V0_NODE_NAMES[value.type] ?? value.type;
+  let attrs = pick(value.attrs, V0_NODE_ATTRS[type]);
+  if (type === "codeBlock") {
+    // Code is plain text: line breaks become newlines, marks go.
+    const code = codeText(value);
+    return {
+      type,
+      ...(attrs ? { attrs } : {}),
+      ...(code ? { content: [{ type: "text", text: code }] } : {}),
+    };
+  }
+  if (type === "heading") {
+    // Some v0 headings lost their level; they read as section headings.
+    const level = Number(attrs?.level);
+    attrs = { level: Number.isInteger(level) && level >= 1 && level <= 6 ? level : 2 };
+  }
+  const marks = Array.isArray(value.marks)
+    ? value.marks.filter(isRecord).flatMap((mark) => {
+        if (mark.type !== "link") return [{ type: mark.type }];
+        // A link the editor wouldn't open stays as plain text.
+        const href = isRecord(mark.attrs) ? mark.attrs.href : undefined;
+        return typeof href === "string" && /^(https?:\/\/|mailto:)/i.test(href.trim())
+          ? [{ type: "link", attrs: { href: href.trim() } }]
+          : [];
+      })
+    : undefined;
+  return {
+    type,
+    ...(attrs ? { attrs } : {}),
+    ...(typeof value.text === "string" ? { text: value.text } : {}),
+    ...(marks?.length ? { marks } : {}),
+    ...(Array.isArray(value.content) ? { content: value.content.map(cleanMainNode) } : {}),
+  };
+}
+
+/** A code block's code: line breaks become newlines, marks go. */
+function codeText(node: Json): string {
+  return (Array.isArray(node.content) ? node.content : [])
+    .map((child) =>
+      isRecord(child) && typeof child.text === "string"
+        ? child.text
+        : isRecord(child) && /^hard_?[bB]reak$/.test(String(child.type))
+          ? "\n"
+          : textOf(child),
+    )
+    .join("");
+}
+
+/** v0's older editor (snake_case nodes) kept each line of code as a
+ * `code_block` of its own; adjacent ones become one, empty ones blank lines. */
+function mergeOldCodeBlocks(doc: unknown): unknown {
+  if (!isRecord(doc) || !Array.isArray(doc.content)) return doc;
+  const content: unknown[] = [];
+  for (const block of doc.content) {
+    const previous = content.at(-1);
+    if (isRecord(block) && block.type === "code_block" && isRecord(previous) && previous.type === "code_block") {
+      const code = `${codeText(previous)}\n${codeText(block)}`;
+      content[content.length - 1] = { type: "code_block", content: [{ type: "text", text: code }] };
+      continue;
+    }
+    content.push(block);
+  }
+  return { ...doc, content };
+}
+
+/**
+ * A v0 blog post's body (a course's `description`: a Tiptap document as a
+ * JSON string, or plain text from older posts) for the blog editor, which
+ * uses the editor's default profile. That profile holds v0's documents as
+ * they are, images included; one it can't is normalized like a lesson.
+ */
+export function importMainBlogDocument(description: string): {
+  content: Json;
+  warnings: LessonImportWarning[];
+} {
+  const warnings: LessonImportWarning[] = [];
+  const empty = { type: "doc", content: [] };
+  if (!description.trim()) return { content: empty, warnings };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(description);
+  } catch {
+    const lines = description.split("\n").filter((line) => line.trim());
+    return { content: { type: "doc", content: lines.map((line) => paragraph(line)) }, warnings };
+  }
+  parsed = cleanMainNode(mergeOldCodeBlocks(parsed));
+  const valid = validateContent(defaultProfile, parsed as never);
+  if (valid.content && !valid.diagnostics.some((item) => item.blocksSave)) {
+    return { content: valid.content as Json, warnings };
+  }
+  const blocks = normalizeMainDocument(parsed, (code) => warnings.push(code));
+  return { content: { type: "doc", content: blocks }, warnings: [...new Set(warnings)] };
+}
+
+/** Plain text of a document's first non-empty block, for an excerpt. */
+export function firstText(content: Json): string {
+  const blocks = Array.isArray(content.content) ? content.content : [];
+  for (const block of blocks) {
+    const text = textOf(block).replace(/\s+/g, " ").trim();
+    if (text) return text;
+  }
+  return "";
 }
 
 /** A page, in canonical form; null when the lesson profile can't hold it. */

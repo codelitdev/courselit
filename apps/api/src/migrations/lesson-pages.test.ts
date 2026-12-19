@@ -1,7 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { containsQuizAnswers } from "@courselit/api-contract/quiz";
 import { prepareLessonContent, readLessonQuiz } from "@courselit/lesson-content";
-import { importMainLesson, type LessonImportWarning, normalizeMainDocument } from "./lesson-pages.js";
+import {
+  firstText,
+  importMainBlogDocument,
+  importMainLesson,
+  normalizeMainDocument,
+  type LessonImportWarning,
+} from "./lesson-pages.js";
 
 const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
 const doc = (...content: unknown[]) => ({ type: "doc", content });
@@ -179,5 +185,86 @@ describe("normalizeMainDocument", () => {
 
   it("returns nothing for something that isn't a document", () => {
     expect(normalize("text").content).toEqual([]);
+  });
+});
+
+describe("main blog document import", () => {
+  it("keeps an empty body empty", () => {
+    expect(importMainBlogDocument("  ")).toEqual({
+      content: { type: "doc", content: [] },
+      warnings: [],
+    });
+  });
+
+  it("keeps v0's formatting, made the editor's", () => {
+    const result = importMainBlogDocument(
+      JSON.stringify({
+        type: "doc",
+        content: [
+          { type: "heading", attrs: { dir: null, ignoreBidiAutoUpdate: null }, content: [{ type: "text", text: "Title" }] },
+          {
+            type: "paragraph",
+            attrs: { dir: null, ignoreBidiAutoUpdate: null },
+            content: [
+              { type: "text", text: "Safe", marks: [{ type: "link", attrs: { href: "https://example.com", target: "_blank", auto: false } }] },
+              { type: "hard_break" },
+              { type: "text", text: "unsafe", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }, { type: "bold" }] },
+            ],
+          },
+          { type: "codeMirror", attrs: { language: "" }, content: [{ type: "text", text: "let a = 1;" }] },
+          { type: "code_block", content: [{ type: "text", text: "one" }, { type: "hard_break" }, { type: "text", text: "two" }] },
+          // v0's older editor kept each line of code as its own block.
+          { type: "paragraph", content: [{ type: "text", text: "Lines" }] },
+          { type: "code_block", content: [{ type: "text", text: "a();" }] },
+          { type: "code_block" },
+          { type: "code_block", content: [{ type: "text", text: "b();" }] },
+          {
+            type: "orderedList",
+            attrs: { order: 1, start: 1, type: null, dir: null },
+            content: [{ type: "listItem", attrs: { closed: false, nested: false }, content: [{ type: "paragraph", content: [{ type: "text", text: "Item" }] }] }],
+          },
+        ],
+      }),
+    );
+    expect(result.warnings).toEqual([]);
+    // The editor's canonical form also fills in its attribute defaults.
+    expect(result.content).toMatchObject({
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Title" }] },
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Safe", marks: [{ type: "link", attrs: { href: "https://example.com" } }] },
+            { type: "hardBreak" },
+            { type: "text", text: "unsafe", marks: [{ type: "bold" }] },
+          ],
+        },
+        { type: "codeBlock", content: [{ type: "text", text: "let a = 1;" }] },
+        { type: "codeBlock", content: [{ type: "text", text: "one\ntwo" }] },
+        { type: "paragraph", content: [{ type: "text", text: "Lines" }] },
+        { type: "codeBlock", content: [{ type: "text", text: "a();\n\nb();" }] },
+        {
+          type: "orderedList",
+          attrs: { start: 1 },
+          content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Item" }] }] }],
+        },
+      ],
+    });
+  });
+
+  it("normalizes a document the editor can't hold, keeping its text", () => {
+    const result = importMainBlogDocument(
+      JSON.stringify({
+        type: "doc",
+        content: [
+          { type: "mysteryWidget", content: [{ type: "text", text: "Kept text" }] },
+          { type: "paragraph", content: [{ type: "text", text: "After" }] },
+        ],
+      }),
+    );
+    expect(result.warnings).toContain("unknown_node_converted");
+    expect(JSON.stringify(result.content)).toContain("Kept text");
+    expect(firstText(result.content)).toBe("Kept text");
   });
 });
