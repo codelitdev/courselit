@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { Bundle } from "@courselit/migration-bundle";
 import { eq } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
+import type { MediaLitAsset } from "../media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "../runtime.js";
 import { importSchoolBundle } from "./school-import.js";
 
@@ -322,5 +323,132 @@ describe.serial("school import from a bundle", () => {
     });
     expect(report.status).toBe("checked");
     expect(report.warnings.map((item) => item.code)).toEqual(["owner_not_super_admin"]);
+  });
+});
+
+/** A MediaLit server that holds `files` (media ID → group) and answers like the HTTP client. */
+function mediaLitHolding(files: Record<string, string>, failWith?: number) {
+  const asked: string[] = [];
+  return {
+    asked,
+    getAsset: async ({ mediaLitId }: { schoolId: string; mediaLitId: string }) => {
+      asked.push(mediaLitId);
+      if (failWith) throw new Error(`medialit_request_failed_${failWith}`);
+      const group = files[mediaLitId];
+      if (!group) throw new Error("medialit_request_failed_404");
+      return {
+        mediaLitId,
+        group,
+        canonicalUrl: `https://media.example/${mediaLitId}`,
+        thumbnailUrl: null,
+        fileName: "file",
+        mimeType: "image/png",
+        byteSize: 1024,
+        width: null,
+        height: null,
+      } satisfies MediaLitAsset;
+    },
+  };
+}
+
+const COVERED_COURSE = {
+  _id: { $oid: "65a000000000000000000041" },
+  courseId: "covered-course",
+  domain: { $oid: DOMAIN_ID },
+  title: "A covered course",
+  slug: "covered-course",
+  type: "course",
+  creatorId: "owner-user",
+  published: true,
+  privacy: "public",
+  groups: [],
+  lessons: [],
+  featuredImage: {
+    mediaId: "cover-1",
+    file: "https://media.example/cover-1",
+    mimeType: "image/png",
+    originalFileName: "cover.png",
+    size: 2048,
+    access: "public",
+  },
+};
+
+describe.serial("school import's media check", () => {
+  it("checks each file on the installation's MediaLit and keeps the group it reports", async () => {
+    const { clock, db } = await setup();
+    // v0 may have uploaded the logo under another group than the subdomain.
+    const mediaLit = mediaLitHolding({ "logo-1": "older-group", "cover-1": "moved-school" });
+    const report = await importSchoolBundle(db, {
+      bundle: bundle({ courses: [COVERED_COURSE] }),
+      clock,
+      mode: "apply",
+      oneSchool: true,
+      mediaLit,
+    });
+    expect(report.status).toBe("imported");
+    expect(mediaLit.asked.sort()).toEqual(["cover-1", "logo-1"]);
+    const media = report.steps.find((step) => step.name === "media")!;
+    expect(media.counts).toEqual({ checked: 2, found: 2, missing: 0 });
+    expect(media.warningByCode).toBeUndefined();
+    const rows = await db
+      .select({ id: schema.media.mediaLitId, group: schema.media.mediaLitGroup })
+      .from(schema.media);
+    expect(rows.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { id: "cover-1", group: "moved-school" },
+      { id: "logo-1", group: "older-group" },
+    ]);
+  });
+
+  it("warns about a few missing files and imports the rest", async () => {
+    const { clock, db, schools } = await setup();
+    const report = await importSchoolBundle(db, {
+      bundle: bundle({ courses: [COVERED_COURSE] }),
+      clock,
+      mode: "dry_run",
+      oneSchool: true,
+      mediaLit: mediaLitHolding({ "logo-1": "moved-school" }),
+    });
+    expect(report.status).toBe("checked");
+    expect(report.steps.find((step) => step.name === "media")).toMatchObject({
+      counts: { checked: 2, found: 1, missing: 1 },
+      warningByCode: { media_missing: 1 },
+    });
+    expect(report.warnings.map((item) => item.code)).toEqual(["media_missing"]);
+    expect(await schools()).toEqual([]);
+  });
+
+  it("blocks when the files aren't there or the server can't tell", async () => {
+    const { clock, db, schools } = await setup();
+    const run = (mediaLit: Parameters<typeof importSchoolBundle>[1]["mediaLit"]) =>
+      importSchoolBundle(db, { bundle: bundle(), clock, mode: "apply", oneSchool: true, mediaLit });
+
+    const elsewhere = await run(mediaLitHolding({}));
+    expect(elsewhere.status).toBe("blocked");
+    expect(elsewhere.blocking.map((item) => item.code)).toEqual(["media_not_found"]);
+    expect((await run(mediaLitHolding({}, 401))).blocking.map((item) => item.code)).toEqual([
+      "medialit_key_rejected",
+    ]);
+    expect((await run(mediaLitHolding({}, 502))).blocking.map((item) => item.code)).toEqual([
+      "medialit_unreachable",
+    ]);
+    expect((await run(null)).blocking.map((item) => item.code)).toEqual([
+      "medialit_not_configured",
+    ]);
+    expect(await schools()).toEqual([]);
+  });
+
+  it("needs no MediaLit server for a school without files", async () => {
+    const { clock, db } = await setup();
+    const report = await importSchoolBundle(db, {
+      bundle: bundle({
+        domains: [{ _id: { $oid: DOMAIN_ID }, name: "moved-school", email: "owner@example.com" }],
+      }),
+      clock,
+      mode: "dry_run",
+      oneSchool: true,
+      mediaLit: null,
+    });
+    expect(report.status).toBe("checked");
+    expect(report.steps.map((step) => step.name)).not.toContain("media");
   });
 });

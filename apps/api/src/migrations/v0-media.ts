@@ -1,7 +1,7 @@
 import { type Clock, createPublicId, uuidv7 } from "@codelitdev/platform";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
-import { kindForMime } from "../media.js";
+import { kindForMime, type MediaLitClient } from "../media.js";
 import type { AppDb } from "../types.js";
 
 /**
@@ -116,4 +116,78 @@ export async function catalogV0Media(
     })
     .returning();
   return row!;
+}
+
+export type V0MediaCheck = {
+  counts: { checked: number; found: number; missing: number };
+  /** Set when the check couldn't run, so the files' presence is unknown. */
+  failure: "medialit_unreachable" | "medialit_key_rejected" | null;
+};
+
+type MediaLitLookup = Pick<MediaLitClient, "getAsset">;
+
+function httpStatus(error: unknown): number | null {
+  const match = /^medialit_request_failed_(\d{3})$/.exec(
+    error instanceof Error ? error.message : "",
+  );
+  return match ? Number(match[1]) : null;
+}
+
+/**
+ * Asks the installation's MediaLit server for each file the moved school's
+ * catalog records. They are only found there when the installation uses the
+ * MediaLit server and API key the v0 school used. A file that is found
+ * under another group than the one recorded gets the group MediaLit reports,
+ * so reads that check the group accept it.
+ */
+export async function checkV0MediaOnServer(
+  db: AppDb,
+  input: { schoolId: string; mediaLit: MediaLitLookup; clock: Clock; concurrency?: number },
+): Promise<V0MediaCheck> {
+  const rows = await db
+    .select({
+      id: schema.media.id,
+      mediaLitId: schema.media.mediaLitId,
+      mediaLitGroup: schema.media.mediaLitGroup,
+    })
+    .from(schema.media)
+    .where(and(eq(schema.media.schoolId, input.schoolId), isNotNull(schema.media.mediaLitGroup)));
+  const check: V0MediaCheck = {
+    counts: { checked: rows.length, found: 0, missing: 0 },
+    failure: null,
+  };
+  const regrouped: Array<{ id: string; group: string }> = [];
+  let next = 0;
+  const worker = async () => {
+    while (!check.failure && next < rows.length) {
+      const row = rows[next++]!;
+      try {
+        const asset = await input.mediaLit.getAsset({
+          schoolId: input.schoolId,
+          mediaLitId: row.mediaLitId,
+        });
+        check.counts.found += 1;
+        if (asset.group !== row.mediaLitGroup) regrouped.push({ id: row.id, group: asset.group });
+      } catch (error) {
+        const status = httpStatus(error);
+        if (status === 404) check.counts.missing += 1;
+        else if (status === 401 || status === 403) check.failure = "medialit_key_rejected";
+        // The file is there, but MediaLit's answer lacks a field this reads.
+        else if (error instanceof Error && error.message.startsWith("medialit_invalid_")) {
+          check.counts.found += 1;
+        } else check.failure = "medialit_unreachable";
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(input.concurrency ?? 8, rows.length) }, worker),
+  );
+  if (check.failure) return check;
+  for (const { id, group } of regrouped) {
+    await db
+      .update(schema.media)
+      .set({ mediaLitGroup: group, updatedAt: input.clock.now() })
+      .where(eq(schema.media.id, id));
+  }
+  return check;
 }
