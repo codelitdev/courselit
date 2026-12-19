@@ -376,6 +376,7 @@ Cloud-only items, outside the CLI:
 - payment plans
 - communities, with their plans, memberships, posts, comments, reactions and files. v0 never recorded who made a community, so the owner is named as its creator. Plans are priced from the amount field their type uses, and the plan the community named as default stays the default. Members keep their v0 role (`comment`, `post` or `moderate`). Staff memberships on v0's internal free plan come in without a plan, like a creator's own membership in 1.0. Whether learners could use the community (`enabled`) moves too
 - several communities in one school: 1.0 has one per school, so they merge into the oldest enabled one, each becoming a space named after it with its posts (its categories don't split it further). Someone in several is one member, active if they were active in any, with their highest role. All plans move to the one community, and only the base community's stay offered; members keep the plan they were on. The report warns with `communities_merged`. Communities with paid plans aren't merged, since that would open paid discussions to every member: the import stops with `community_merge_paid`
+- enrolments and progress: v0's course memberships become product memberships with their status and plan. Access a community plan gave to a course comes in under the learner's community membership, as 1.0 gives it; when the learner has no such membership, it comes in expired with an `included_without_community` warning. Completed lessons (`User.purchases`) keep their per-lesson record, dated by the purchase's last update since v0 didn't date each lesson; lessons deleted in v0 are skipped with `lesson_not_found`. SCORM state, quiz attempts (counted against the lesson's current quiz) and issued certificates (their v0 ID stays the verification ID) move too. Gateway subscriptions are not recreated: a membership that had one keeps its status and plan, with a `subscription_not_moved` warning. Past drip unlocks don't email again, since drip email only goes out for unlocks after the import
 - notifications
 
 They share the ledger tables `migration_runs`, `migration_mappings` and `migration_rejections`.
@@ -387,9 +388,8 @@ They share the ledger tables `migration_runs`, `migration_mappings` and `migrati
 | Item | Notes |
 | --- | --- |
 | Verify step | Counts and checksums between the bundle and the imported rows ([4.1](#41-flow)) |
-| Product memberships and progress (`User.purchases`) | Including drip, SCORM state, downloads and certificate links |
-| Invoices and subscriptions | Provider subscription IDs are kept, so active subscriptions continue on the school's own provider account |
-| Certificates and templates | Verification IDs are kept |
+| Invoices | As history; gateway subscriptions are not recreated |
+| Certificate templates | Issued certificates move; their templates don't yet |
 | Pages, themes, menus | Unsupported blocks become `Unsupported` placeholders |
 | More media | Communities, pages and inline images in lesson text still need their media moved |
 | Product discussions | The parity ledger names `migrations/product-discussions.ts`, but the file doesn't exist |

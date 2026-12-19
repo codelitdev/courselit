@@ -18,6 +18,7 @@ import type { AppDb } from "../types.js";
 import { importLegacyBlogPosts, isV0BlogPost } from "./blog-posts.js";
 import { importLegacyCommunities } from "./communities.js";
 import { importLegacyDomains } from "./domains.js";
+import { importLegacyEnrolments } from "./enrolments.js";
 import { importLegacyLearners } from "./learners.js";
 import { importLegacyNotifications } from "./notifications.js";
 import { importLegacyPaymentPlans } from "./payment-plans.js";
@@ -77,6 +78,8 @@ const IMPORTED_COLLECTIONS = new Set([
   "lessons",
   "notifications",
   "notificationpreferences",
+  "lessonevaluations",
+  "certificates",
   ...Object.values(COMMUNITY_COLLECTIONS),
 ]);
 
@@ -301,6 +304,22 @@ export async function importSchoolBundle(
           message: `This version has one community per school, so the school's ${communities.counts.communitiesMerged + 1} communities became one, with a space for each. Members of several are one member, and only the first community's plans are offered.`,
         });
       }
+      // Enrolments come after communities: access a community plan gave
+      // belongs to the learner's community membership.
+      report.steps.push(
+        step(
+          "enrolments",
+          await importLegacyEnrolments(tx, {
+            ...options,
+            memberships: all("memberships").filter(
+              (membership) => entityType(membership) === "course",
+            ),
+            users: all("users"),
+            evaluations: all("lessonevaluations"),
+            certificates: all("certificates"),
+          }),
+        ),
+      );
       report.steps.push(
         step(
           "notifications",
@@ -437,7 +456,9 @@ function notImported(bundle: Bundle): Record<string, number> {
             (plan) => !["course", "community"].includes(entityType(plan)) && !isInternalPlan(plan),
           ).length
         : name === "memberships"
-          ? documents.filter((membership) => entityType(membership) !== "community").length
+          ? documents.filter(
+              (membership) => !["community", "course"].includes(entityType(membership)),
+            ).length
           : documents.length;
     if (count > 0) left[name] = count;
   }
