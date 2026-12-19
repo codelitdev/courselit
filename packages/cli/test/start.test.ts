@@ -85,5 +85,28 @@ describe("starting", () => {
     });
     expect(result).toEqual({ emailWorks: true, reachable: false });
     expect(lines.some((l) => l.startsWith("! The services are running"))).toBe(true);
+    expect(lines.some((l) => l.includes("--local-certs"))).toBe(true);
+  });
+
+  test("names port 443 when plain HTTP answers but HTTPS doesn't", async () => {
+    const lines: string[] = [];
+    const probed: string[] = [];
+    const { compose } = fakeCompose({
+      "logs --no-log-prefix sendlit-init": { stdout: BOOTSTRAP_LOG },
+    });
+    const result = await start(compose, config, new PlainUi((l) => lines.push(l)), {
+      deliverySetupKey: "key",
+      sendlit: okSendlit,
+      probe: async (url) => {
+        probed.push(url);
+        return url.startsWith("http:");
+      },
+      publicWaitMs: 0,
+    });
+    expect(result.reachable).toBe(false);
+    expect(probed.at(-1)).toBe(`http://admin.${config.domain}/`);
+    const warning = lines.find((l) => l.startsWith("! The services are running"));
+    expect(warning).toContain("HTTPS on port 443 doesn't");
+    expect(lines.some((l) => l.includes("--local-certs"))).toBe(false);
   });
 });
