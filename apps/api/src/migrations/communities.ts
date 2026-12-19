@@ -9,6 +9,7 @@ import { ensureCommunitySpace } from "../spaces.js";
 import { majorToMinor } from "@courselit/api-contract/money";
 import type { AppDb } from "../types.js";
 import { v0PlanPrice } from "./payment-plans.js";
+import { catalogV0Media, parseV0Media } from "./v0-media.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
 
@@ -36,6 +37,10 @@ export type CommunityImportCounts = {
   plansImported: number;
   /** v0's internal plans: the free one it put the school's staff on. */
   internalPlansSkipped: number;
+  /** v0 communities that became a space of the school's one community. */
+  communitiesMerged: number;
+  /** v0 memberships of someone already a member of the merged community. */
+  membershipsMerged: number;
   membershipsImported: number;
   postsImported: number;
   commentsImported: number;
@@ -65,6 +70,7 @@ export type CommunityImportRejection = {
     | "invalid_slug"
     | "invalid_status"
     | "invalid_role"
+    | "community_merge_paid"
     | "invalid_type"
     | "invalid_amount"
     | "invalid_timestamps"
@@ -83,6 +89,7 @@ export type CommunityImportResult = {
   counts: CommunityImportCounts;
   rejectionByCode: Record<string, number>;
   rejections: CommunityImportRejection[];
+  warnings: Array<{ sourceId: string; code: "communities_merged" }>;
 };
 
 type Mapping = typeof schema.migrationMappings.$inferSelect;
@@ -462,6 +469,57 @@ function normalizeRole(value: unknown): "comment" | "post" | "moderate" | "membe
   return null;
 }
 
+const ROLE_RANK: Record<"comment" | "post" | "moderate", number> = { comment: 0, post: 1, moderate: 2 };
+
+/**
+ * 1.0 has one live community per school; v0 could have several. A school's
+ * live communities merge into its oldest enabled one: each becomes a space of it, named
+ * after the v0 community. Merging free communities only shares what anyone
+ * could join; paid ones would give their content away, so they aren't merged
+ * (`paid`) and the import stops for them.
+ */
+function planCommunityMerge(data: LegacyCommunityExport): {
+  into: Map<string, string>;
+  spaceName: Map<string, string>;
+  paid: Set<string>;
+} {
+  const into = new Map<string, string>();
+  const spaceName = new Map<string, string>();
+  const paid = new Set<string>();
+  const bySchool = new Map<string, Array<{ id: string; name: string; enabled: boolean; createdAt: number }>>();
+  for (const raw of data.communities) {
+    const record = asRecord(raw);
+    const id = sourceIdFor(record, "communityId", "_id", "id");
+    const domain = sourceIdFor(record, "domain", "domainId");
+    if (!record || !id || !domain || record.deleted === true) continue;
+    const created = normalizeTimestamps(record, new Date(8.64e15))?.createdAt.getTime() ?? 8.64e15;
+    const list = bySchool.get(domain) ?? [];
+    list.push({ id, name: stringValue(record.name) ?? "General", enabled: record.enabled !== false, createdAt: created });
+    bySchool.set(domain, list);
+  }
+  for (const list of bySchool.values()) {
+    if (list.length < 2) continue;
+    // The base is the oldest one learners could use.
+    list.sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+    const ids = new Set(list.map(({ id }) => id));
+    const charges = data.plans.some((raw) => {
+      const plan = asRecord(raw);
+      const entity = sourceIdFor(plan, "communityId", "entityId", "community");
+      return (
+        !!plan && !!entity && ids.has(entity) && plan.archived !== true && plan.internal !== true &&
+        normalizePlanKind(plan.kind ?? plan.type) !== "free"
+      );
+    });
+    const [base, ...rest] = list;
+    for (const community of rest) {
+      if (charges) paid.add(community.id);
+      else into.set(community.id, base!.id);
+    }
+    if (!charges) for (const { id, name } of list) spaceName.set(id, name);
+  }
+  return { into, spaceName, paid };
+}
+
 function normalizePlanKind(value: unknown): "free" | "one_time" | "subscription" | "installment" | null {
   const kind = stringValue(value)?.toLowerCase();
   if (!kind || kind === "free") return "free";
@@ -542,6 +600,8 @@ export async function importLegacyCommunities(
     communitiesImported: 0,
     plansImported: 0,
     internalPlansSkipped: 0,
+    communitiesMerged: 0,
+    membershipsMerged: 0,
     membershipsImported: 0,
     postsImported: 0,
     commentsImported: 0,
@@ -598,11 +658,22 @@ export async function importLegacyCommunities(
     return true;
   };
 
+  const warnings: CommunityImportResult["warnings"] = [];
+  const merge = planCommunityMerge(data);
   const addReady = () => {
     counts.ready += 1;
     return mode === "apply";
   };
 
+  const schoolGroups = new Map<string, string>();
+  /** A v0 school's files are in the MediaLit group named after its subdomain. */
+  const mediaLitGroupOf = async (schoolId: string) => {
+    if (!schoolGroups.has(schoolId)) {
+      const [school] = await db.select({ subdomain: schema.schools.subdomain }).from(schema.schools).where(eq(schema.schools.id, schoolId)).limit(1);
+      schoolGroups.set(schoolId, school?.subdomain ?? "");
+    }
+    return schoolGroups.get(schoolId)!;
+  };
   const communityMedia = async (
     record: JsonRecord,
     resourcePublicId: string,
@@ -619,6 +690,18 @@ export async function importLegacyCommunities(
       // `legacyGifUrls` and `legacyVideoUrls`), not media.
       const linkType = asRecord(item)?.type;
       if (linkType === "gif" || linkType === "youtube") continue;
+      // v0 keeps a post's file as `{ type, title, media: <the file> }`. The
+      // file joins the school's catalog like a course's files do.
+      const file = parseV0Media(asRecord(item)?.media);
+      if (file) {
+        if (mode !== "apply") {
+          refs.push({ mediaId: "", sourceId: file.mediaLitId });
+          continue;
+        }
+        const row = await catalogV0Media(db, { schoolId, group: await mediaLitGroupOf(schoolId), media: file, createdBy: null, clock: input.clock });
+        refs.push({ mediaId: row.id, sourceId: file.mediaLitId });
+        continue;
+      }
       const sourceId = idValue(item) ?? sourceIdFor(asRecord(item), "mediaId", "_id", "id");
       if (!sourceId) {
         addRejection(rejection("media", resourcePublicId, "media_requires_medialit", { reason: "media_id_missing" }));
@@ -689,7 +772,13 @@ export async function importLegacyCommunities(
   };
 
   try {
-    for (const raw of data.communities) {
+    // A merged community needs its base imported first.
+    const orderedCommunities = [...data.communities].sort(
+      (a, b) =>
+        Number(merge.into.has(sourceIdFor(asRecord(a), "communityId", "_id", "id") ?? "")) -
+        Number(merge.into.has(sourceIdFor(asRecord(b), "communityId", "_id", "id") ?? "")),
+    );
+    for (const raw of orderedCommunities) {
       const record = asRecord(raw);
       const sourceId = sourceIdFor(record, "communityId", "_id", "id");
       if (!record || !sourceId) {
@@ -708,6 +797,26 @@ export async function importLegacyCommunities(
       const schoolId = await schoolFor(db, sourceSystem, sourceIdFor(record, "domain", "domainId"));
       if (!schoolId) {
         addRejection(rejection(COLLECTIONS.communities, sourceId, "school_mapping_missing"));
+        continue;
+      }
+      if (merge.paid.has(sourceId)) {
+        addRejection(rejection(COLLECTIONS.communities, sourceId, "community_merge_paid"));
+        continue;
+      }
+      const baseSourceId = merge.into.get(sourceId);
+      if (baseSourceId) {
+        // 1.0 has one community per school: this one becomes a space of it.
+        if (!addReady()) continue;
+        const base = await findMapping(db, sourceSystem, COLLECTIONS.communities, baseSourceId, "communities");
+        if (!base) {
+          addRejection(rejection(COLLECTIONS.communities, sourceId, "community_mapping_missing"));
+          continue;
+        }
+        await addMapping(db, { clock: input.clock, runId, sourceSystem, sourceCollection: COLLECTIONS.communities, sourceId, targetTable: "communities", targetId: base.targetId, schoolId });
+        await ensureCommunitySpace(db, schoolId, baseSourceId, merge.spaceName.get(sourceId)!, input.clock);
+        warnings.push({ sourceId, code: "communities_merged" });
+        counts.imported += 1;
+        counts.communitiesMerged += 1;
         continue;
       }
       if (!name) {
@@ -747,15 +856,19 @@ export async function importLegacyCommunities(
         banner: contentValue(record.banner),
         autoAcceptMembers: booleanValue(record.autoAcceptMembers, true),
         joiningReasonText: stringValue(record.joiningReasonText) ?? "",
+        // Whether learners could use it on v0.
+        enabled: booleanValue(record.enabled, false),
         deletedAt: deleted ? timestamps.updatedAt : null,
         createdBy: creatorId,
         createdAt: timestamps.createdAt,
         updatedAt: timestamps.updatedAt,
       });
       await addMapping(db, { clock: input.clock, runId, sourceSystem, sourceCollection: COLLECTIONS.communities, sourceId, targetTable: "communities", targetId, schoolId });
-      // Main's discussion categories become spaces open to the community's members.
+      // Main's discussion categories become spaces open to the community's
+      // members. When communities merge, each becomes one space instead.
       const categories = stringArray(record.categories);
-      for (const category of deleted ? [] : categories.length > 0 ? categories : ["General"]) {
+      const mergedName = merge.spaceName.get(sourceId);
+      for (const category of deleted ? [] : mergedName ? [mergedName] : categories.length > 0 ? categories : ["General"]) {
         await ensureCommunitySpace(db, schoolId, sourceId, category, input.clock);
       }
       counts.imported += 1;
@@ -798,7 +911,7 @@ export async function importLegacyCommunities(
       }
       const communityId = await mappedOrReject(COLLECTIONS.communities, communitySourceId, "communities");
       if (!communityId) continue;
-      const community = await db.select({ schoolId: schema.communities.schoolId }).from(schema.communities).where(eq(schema.communities.id, communityId)).limit(1);
+      const community = await db.select({ schoolId: schema.communities.schoolId, publicId: schema.communities.publicId }).from(schema.communities).where(eq(schema.communities.id, communityId)).limit(1);
       const communityRow = community[0];
       if (!communityRow) {
         addRejection(rejection(COLLECTIONS.plans, sourceId, "community_mapping_missing"));
@@ -850,29 +963,34 @@ export async function importLegacyCommunities(
       const includedProducts: string[] = [];
       let includeFailure = false;
       for (const includedSourceId of includedSourceIds) {
-        const productMapping = await findMapping(db, sourceSystem, "courses", includedSourceId, "products");
-        if (!productMapping) {
+        // v0 lists included courses by courseId, which is the product's
+        // public ID here.
+        const [product] = await db
+          .select({ publicId: schema.products.publicId })
+          .from(schema.products)
+          .where(and(eq(schema.products.publicId, includedSourceId), eq(schema.products.schoolId, communityRow.schoolId)))
+          .limit(1);
+        if (!product) {
           addRejection(rejection(COLLECTIONS.plans, sourceId, "product_mapping_missing", { productId: includedSourceId }));
           includeFailure = true;
           break;
         }
-        const product = await db.select({ publicId: schema.products.publicId }).from(schema.products).where(and(eq(schema.products.id, productMapping.targetId), eq(schema.products.schoolId, communityRow.schoolId))).limit(1);
-        if (!product[0]) {
-          addRejection(rejection(COLLECTIONS.plans, sourceId, "product_mapping_missing", { productId: includedSourceId }));
-          includeFailure = true;
-          break;
-        }
-        includedProducts.push(product[0].publicId);
+        includedProducts.push(product.publicId);
       }
       if (includeFailure) continue;
-      const archived = record.archived === true || stringValue(record.status)?.toLowerCase() === "archived";
+      // A merged community's plans move with its members, and only the base
+      // community's are still offered.
+      const archived =
+        record.archived === true ||
+        stringValue(record.status)?.toLowerCase() === "archived" ||
+        merge.into.has(communitySourceId);
       // v0 names a community's default plan on the community.
       const activeDefault =
         !archived &&
         (booleanValue(record.isDefault ?? record.default, false) ||
           stringValue(communityDefaultPlans.get(communitySourceId)) === sourceId);
       if (activeDefault) {
-        const existingDefault = await db.select({ id: schema.storefrontPlans.id }).from(schema.storefrontPlans).where(and(eq(schema.storefrontPlans.entityType, "community"), eq(schema.storefrontPlans.entityId, communitySourceId), eq(schema.storefrontPlans.status, "active"), eq(schema.storefrontPlans.isDefault, true))).limit(1);
+        const existingDefault = await db.select({ id: schema.storefrontPlans.id }).from(schema.storefrontPlans).where(and(eq(schema.storefrontPlans.entityType, "community"), eq(schema.storefrontPlans.entityId, communityRow.publicId), eq(schema.storefrontPlans.status, "active"), eq(schema.storefrontPlans.isDefault, true))).limit(1);
         if (existingDefault[0]) {
           addRejection(rejection(COLLECTIONS.plans, sourceId, "duplicate_active_plan"));
           continue;
@@ -885,7 +1003,7 @@ export async function importLegacyCommunities(
         publicId: sourceId,
         schoolId: communityRow.schoolId,
         entityType: "community",
-        entityId: communitySourceId,
+        entityId: communityRow.publicId,
         name,
         description: stringValue(record.description) ?? "",
         includedProducts,
@@ -981,6 +1099,47 @@ export async function importLegacyCommunities(
             .limit(1)
         : [];
       if (!addReady()) continue;
+      // A role v0 recorded is kept. Without one, an active member posts.
+      const memberRole = role !== "member" ? role : status === "active" ? "post" : "comment";
+      // In merged communities, one person can have several v0 memberships:
+      // they become one, active if any was, with the highest role.
+      const [existingMembership] = await db
+        .select({ id: schema.learnerMemberships.id, status: schema.learnerMemberships.status, role: schema.learnerMemberships.role })
+        .from(schema.learnerMemberships)
+        .where(
+          and(
+            eq(schema.learnerMemberships.schoolId, communityRow.schoolId),
+            eq(schema.learnerMemberships.schoolAccountId, identity.schoolAccountId!),
+            eq(schema.learnerMemberships.entityType, "community"),
+            eq(schema.learnerMemberships.entityId, communityRow.publicId),
+            eq(schema.learnerMemberships.isIncludedInPlan, false),
+          ),
+        )
+        .limit(1);
+      if (existingMembership) {
+        const becomesActive = status === "active" && existingMembership.status !== "active";
+        const higherRole = ROLE_RANK[memberRole] > ROLE_RANK[existingMembership.role ?? "comment"];
+        if (becomesActive || higherRole) {
+          await db
+            .update(schema.learnerMemberships)
+            .set({
+              ...(becomesActive ? { status, paymentPlanId: paymentPlan[0]?.publicId ?? null } : {}),
+              ...(higherRole ? { role: memberRole } : {}),
+              updatedAt: timestamps.updatedAt,
+            })
+            .where(eq(schema.learnerMemberships.id, existingMembership.id));
+        }
+        await addMapping(db, { clock: input.clock, runId, sourceSystem, sourceCollection: COLLECTIONS.memberships, sourceId, targetTable: "learnerMemberships", targetId: existingMembership.id, schoolId: communityRow.schoolId });
+        counts.imported += 1;
+        counts.membershipsMerged += 1;
+        if (becomesActive) {
+          const key = `${communityRow.schoolId}:${communityRow.publicId}`;
+          const group = importedActive.get(key) ?? { schoolId: communityRow.schoolId, communityPublicId: communityRow.publicId, members: [] };
+          group.members.push({ schoolAccountId: identity.schoolAccountId!, paymentPlanId: paymentPlan[0]?.publicId ?? null });
+          importedActive.set(key, group);
+        }
+        continue;
+      }
       const targetId = uuidv7(input.clock);
       await db.insert(schema.learnerMemberships).values({
         id: targetId,
@@ -993,13 +1152,7 @@ export async function importLegacyCommunities(
         isIncludedInPlan: false,
         parentMembershipId: null,
         status,
-        // A role v0 recorded is kept. Without one, an active member posts.
-        role:
-          role !== "member"
-            ? role
-            : status === "active"
-              ? "post"
-              : "comment",
+        role: memberRole,
         joiningReason: stringValue(record.joiningReason) ?? "",
         rejectionReason: stringValue(record.rejectionReason),
         createdAt: timestamps.createdAt,
@@ -1057,8 +1210,11 @@ export async function importLegacyCommunities(
       const mediaRefs = await communityMedia(record, sourceId, communityRow.schoolId);
       if (mediaRefs === null) continue;
       if (!addReady()) continue;
-      // A post goes in the space named after its category on main.
-      const spaceId = await ensureCommunitySpace(db, communityRow.schoolId, communityRow.publicId, stringValue(record.category) ?? "General", input.clock);
+      // A post goes in the space named after its category on main, or after
+      // its community when communities merged.
+      const postCommunity = sourceIdFor(record, "communityId", "community", "entityId");
+      const spaceName = (postCommunity && merge.spaceName.get(postCommunity)) ?? stringValue(record.category) ?? "General";
+      const spaceId = await ensureCommunitySpace(db, communityRow.schoolId, communityRow.publicId, spaceName, input.clock);
       await db.insert(schema.communityPosts).values({
         id: targetId,
         publicId: sourceId,
@@ -1280,5 +1436,5 @@ export async function importLegacyCommunities(
     throw error;
   }
 
-  return { runId, sourceSystem, mode, status: "succeeded", counts, rejectionByCode, rejections };
+  return { runId, sourceSystem, mode, status: "succeeded", counts, rejectionByCode, rejections, warnings };
 }
