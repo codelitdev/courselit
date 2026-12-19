@@ -9,7 +9,14 @@ const DOMAIN_ID = "65a000000000000000000001";
 
 function bundle(overrides: Record<string, unknown[]> = {}, domainId = DOMAIN_ID): Bundle {
   const collections: Record<string, unknown[]> = {
-    domains: [{ _id: { $oid: DOMAIN_ID }, name: "moved-school", email: "Owner@Example.com" }],
+    domains: [
+      {
+        _id: { $oid: DOMAIN_ID },
+        name: "moved-school",
+        email: "Owner@Example.com",
+        settings: { title: "Moved School", subtitle: "Learn with us", currencyISOCode: "inr" },
+      },
+    ],
     users: [
       {
         _id: { $oid: "65a000000000000000000010" },
@@ -110,7 +117,17 @@ describe.serial("school import from a bundle", () => {
 
     expect(report.status).toBe("imported");
     const [school] = await schools();
-    expect(school).toMatchObject({ subdomain: "moved-school", publicId: report.schoolPublicId });
+    expect(school).toMatchObject({
+      subdomain: "moved-school",
+      publicId: report.schoolPublicId,
+      name: "Moved School",
+      currency: "INR",
+    });
+    const [website] = await db
+      .select()
+      .from(schema.websiteSettings)
+      .where(eq(schema.websiteSettings.schoolId, school!.id));
+    expect(website).toMatchObject({ title: "Moved School", subtitle: "Learn with us" });
     const [owner] = await users("owner@example.com");
     expect(owner).toMatchObject({ name: "School Owner", emailVerified: true });
     const [membership] = await db
