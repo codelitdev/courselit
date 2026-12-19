@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
+import { queueSendLitContactSync } from "../contacts.js";
 import * as schema from "../db/schema/index.js";
+import { MarketingConsentSource } from "../marketing-consent.js";
 import type { AppDb } from "../types.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
@@ -313,6 +315,26 @@ export async function importLegacyLearners(
         status: deactivated ? "deactivated" : "active",
         createdAt,
         updatedAt,
+      });
+      // The learner's newsletter choice moves exactly: someone who
+      // unsubscribed on v0 must not be emailed here.
+      await queueSendLitContactSync(db, {
+        schoolId,
+        schoolAccountId,
+        ...(typeof record.subscribedToUpdates === "boolean"
+          ? {
+              subscribed: record.subscribedToUpdates,
+              consent: {
+                source: MarketingConsentSource.V0_MIGRATION,
+                actor: "app" as const,
+                wording: record.subscribedToUpdates
+                  ? "Subscribed to updates on the school's previous CourseLit version."
+                  : "Unsubscribed from updates on the school's previous CourseLit version.",
+              },
+            }
+          : {}),
+        reason: "v0_migration",
+        clock: input.clock,
       });
       await db.insert(schema.migrationMappings).values({
         id: uuidv7(input.clock),

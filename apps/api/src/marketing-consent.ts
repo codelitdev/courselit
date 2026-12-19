@@ -35,6 +35,9 @@ export const MarketingConsentSource = {
   ADMIN_IMPORT: "admin_contact_import",
   /** An admin changing a contact's subscription. */
   ADMIN_EDIT: "admin_contact_edit",
+  /** The choice the person had made on CourseLit v0, carried over when the
+   * school moved to this version. */
+  V0_MIGRATION: "courselit_v0_migration",
 } as const;
 
 const MAX_WORDING_LENGTH = 2_000;

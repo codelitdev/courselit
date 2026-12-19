@@ -26,8 +26,18 @@ function bundle(overrides: Record<string, unknown[]> = {}, domainId = DOMAIN_ID)
         email: "learner@example.com",
         name: "A Learner",
         permissions: ["course:enroll", "media:manage"],
+        subscribedToUpdates: true,
         createdAt: { $date: "2025-01-01T00:00:00.000Z" },
         updatedAt: { $date: "2025-02-01T00:00:00.000Z" },
+      },
+      {
+        _id: { $oid: "65a000000000000000000012" },
+        userId: "unsubscribed-user",
+        domain: { $oid: DOMAIN_ID },
+        email: "unsubscribed@example.com",
+        name: "Opted Out",
+        permissions: ["course:enroll", "media:manage"],
+        subscribedToUpdates: false,
       },
     ],
     sequences: [{ _id: { $oid: "65a000000000000000000020" }, domain: { $oid: DOMAIN_ID } }],
@@ -82,7 +92,7 @@ describe.serial("school import from a bundle", () => {
     ]);
     // The learner step sees the school the dry run would create.
     const learners = report.steps.find((step) => step.name === "learners")!;
-    expect(learners.counts).toMatchObject({ seen: 2, imported: 1 });
+    expect(learners.counts).toMatchObject({ seen: 3, imported: 2 });
     expect(learners.rejectionByCode).toEqual({ admin_record_requires_admin_import: 1 });
     expect(report.notImported).toEqual({ sequences: 1, memberships: 1 });
     expect(await schools()).toEqual([]);
@@ -109,6 +119,44 @@ describe.serial("school import from a bundle", () => {
       .where(eq(schema.memberships.schoolId, school!.id));
     expect(membership?.isOwner).toBe(true);
     expect(await users("learner@example.com")).toHaveLength(1);
+
+    // Set up already: no setup wizard, checklist or resume prompt.
+    const [onboarding] = await db
+      .select()
+      .from(schema.schoolOnboarding)
+      .where(eq(schema.schoolOnboarding.schoolId, school!.id));
+    expect(onboarding).toMatchObject({
+      status: "complete",
+      checklistHidden: true,
+      resumePromptHidden: true,
+    });
+
+    // Its SendLit team is queued, and each learner's v0 choice goes to it.
+    const jobs = await db
+      .select()
+      .from(schema.integrationOutboxJobs)
+      .where(eq(schema.integrationOutboxJobs.schoolId, school!.id));
+    expect(jobs.filter((job) => job.type === "provision_sendlit")).toHaveLength(1);
+    const accounts = await db
+      .select({ id: schema.schoolAccounts.id, email: schema.schoolAccounts.email })
+      .from(schema.schoolAccounts)
+      .where(eq(schema.schoolAccounts.schoolId, school!.id));
+    const syncFor = (email: string) => {
+      const id = accounts.find((account) => account.email === email)?.id;
+      return jobs.find(
+        (job) =>
+          job.type === "sync_sendlit_contact" &&
+          (job.payload as { schoolAccountId?: string }).schoolAccountId === id,
+      )?.payload;
+    };
+    expect(syncFor("learner@example.com")).toMatchObject({
+      subscribed: true,
+      consent: { source: "courselit_v0_migration", actor: "app" },
+    });
+    expect(syncFor("unsubscribed@example.com")).toMatchObject({
+      subscribed: false,
+      consent: { source: "courselit_v0_migration" },
+    });
 
     const again = await importSchoolBundle(db, {
       bundle: bundle(),

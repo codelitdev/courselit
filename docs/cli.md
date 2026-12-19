@@ -367,8 +367,8 @@ Cloud-only items, outside the CLI:
 
 **Exists** in `apps/api/src/migrations/`, with dry-run and apply modes and safe re-runs:
 
-- domains → schools
-- learners (v0 users with any permission beyond `course:enroll` and `media:manage`, which every v0 learner has, are left for the admin team importer)
+- domains → schools, marked as set up (no setup wizard or checklist), with their SendLit team queued
+- learners, with their newsletter choice (`subscribedToUpdates`) sent to the school's SendLit team exactly, unsubscribes included, and a consent record saying it came from v0 (v0 users with any permission beyond `course:enroll` and `media:manage`, which every v0 learner has, are left for the admin team importer)
 - products and lessons (including lesson pages)
 - payment plans
 - communities, with their memberships

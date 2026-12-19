@@ -11,6 +11,7 @@ import * as schema from "../db/schema/index.js";
 import { OWNER_PERMISSIONS, serializePermissions } from "../permissions.js";
 import { CONTACT_PUBLIC_ID_PREFIX, SCHOOL_PUBLIC_ID_PREFIX } from "../public-id-prefixes.js";
 import { normalizeCustomHostname } from "../school-host.js";
+import { queueSendLitProvisioning } from "../schools.js";
 import { customDomainConfig } from "../school-hosts.js";
 import type { AppDb } from "../types.js";
 import { provisionWebsite } from "../website.js";
@@ -441,6 +442,24 @@ export async function importLegacyDomains(
             : []),
         ]);
         await provisionWebsite(tx as AppDb, { schoolId }, input.clock);
+        // A moved school is already set up: no setup wizard or checklist.
+        await tx.insert(schema.schoolOnboarding).values({
+          schoolId,
+          status: "complete",
+          step: "live",
+          draft: {},
+          checklistHidden: true,
+          resumePromptHidden: true,
+          manualDone: [],
+          createdAt: now,
+          updatedAt: now,
+        });
+        // Its contacts' subscriptions go to its own SendLit team.
+        await queueSendLitProvisioning(
+          tx as AppDb,
+          { schoolId, publicId, name: domain.name },
+          input.clock,
+        );
         const [ownerUser] = await tx
           .select({ email: schema.user.email, name: schema.user.name, image: schema.user.image })
           .from(schema.user)
