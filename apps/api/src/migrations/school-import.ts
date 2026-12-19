@@ -296,17 +296,22 @@ export async function importSchoolBundle(
         },
       });
       report.steps.push(step("communities", communities));
-      if (communities.rejectionByCode.community_merge_paid) {
-        block(
-          "community_merge_paid",
-          "This school has several communities with paid plans. This version has one community per school, and merging them would open paid discussions to every member, so they can't be moved yet.",
-        );
-        throw new Rollback();
-      }
       if (communities.counts.communitiesMerged > 0) {
+        const locked = communities.counts.spacesLocked;
         report.warnings.push({
           code: "communities_merged",
-          message: `This version has one community per school, so the school's ${communities.counts.communitiesMerged + 1} communities became one, with a space for each. Members of several are one member, and only the first community's plans are offered.`,
+          message: `This version has one community per school, so the school's ${communities.counts.communitiesMerged + 1} communities became one, with a space for each. Members of several are one member.${
+            locked > 0
+              ? ` ${locked === 1 ? "A community" : `${locked} communities`} that couldn't be joined for free ${locked === 1 ? "keeps its space" : "keep their spaces"} for the members of ${locked === 1 ? "its" : "their"} plans, and every community's plans are still on sale.`
+              : " Only the first community's plans are offered."
+          }`,
+        });
+      }
+      const accessLost = communities.warnings.filter(({ code }) => code === "space_access_lost").length;
+      if (accessLost > 0) {
+        report.warnings.push({
+          code: "space_access_lost",
+          message: `${accessLost} community ${accessLost === 1 ? "membership doesn't" : "memberships don't"} open a space ${accessLost === 1 ? "its member" : "their members"} had: a member holds one plan, or ${accessLost === 1 ? "it" : "they"} had none. Give them access from the community's members.`,
         });
       }
       // Enrolments come after communities: access a community plan gave

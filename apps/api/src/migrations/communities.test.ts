@@ -8,6 +8,7 @@ import { importLegacyDomains } from "./domains.js";
 import { importLegacyCommunities } from "./communities.js";
 import { importLegacyLearners } from "./learners.js";
 import { importLegacyProducts } from "./products.js";
+import { accessibleSpaceIds } from "../space-access.js";
 
 describe.serial("legacy community migration", () => {
   it("imports community-owned data, flattens replies, and is idempotent", async () => {
@@ -605,7 +606,7 @@ describe.serial("legacy community migration", () => {
     await runtime.close();
   });
 
-  it("doesn't merge communities that charge, which would give their content away", async () => {
+  it("merges communities that charge, keeping a paid one's space behind its plans", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });
     const world = await seedWorld(runtime, clock);
@@ -614,16 +615,42 @@ describe.serial("legacy community migration", () => {
       mode: "apply",
       records: [{ _id: "legacy-domain-paid", name: "paid-school", email: world.owner.email }],
     });
+    await importLegacyLearners(runtime.db, {
+      clock,
+      mode: "apply",
+      records: ["buyer", "free-joiner", "both-paid", "unplanned"].map((id) => ({ _id: id, domain: "legacy-domain-paid", email: `${id}@example.com` })),
+    });
+    const community = (communityId: string, name: string, createdAt: string) => ({
+      communityId,
+      domain: "legacy-domain-paid",
+      name,
+      slug: communityId,
+      defaultPaymentPlan: `${communityId}-plan`,
+      enabled: true,
+      createdAt,
+      updatedAt: createdAt,
+    });
+    const plan = (communityId: string, type: "free" | "onetime") => ({ planId: `${communityId}-plan`, entityId: communityId, entityType: "community", name: type, type, oneTimeAmount: type === "onetime" ? 10 : undefined, archived: false, internal: false });
+    const membership = (membershipId: string, communityId: string, userId: string, paymentPlanId: string | null = `${communityId}-plan`) => ({ membershipId, entityId: communityId, entityType: "community", userId, paymentPlanId, status: "active", role: "post" });
     const result = await importLegacyCommunities(runtime.db, {
       clock,
       mode: "apply",
       exportData: {
         communities: [
-          { communityId: "free-one", domain: "legacy-domain-paid", name: "Free", createdAt: "2025-01-01T00:00:00.000Z" },
-          { communityId: "paid-one", domain: "legacy-domain-paid", name: "Paid", createdAt: "2025-02-01T00:00:00.000Z" },
+          community("free-one", "Free", "2025-01-01T00:00:00.000Z"),
+          community("paid-one", "Paid", "2025-02-01T00:00:00.000Z"),
+          community("paid-two", "Paid two", "2025-03-01T00:00:00.000Z"),
         ],
-        plans: [{ planId: "paid-plan", entityId: "paid-one", entityType: "community", name: "Paid", type: "onetime", oneTimeAmount: 10 }],
-        memberships: [],
+        plans: [plan("free-one", "free"), plan("paid-one", "onetime"), plan("paid-two", "onetime")],
+        memberships: [
+          // Free first, then paid: the paid plan is the one kept.
+          membership("m-both-free", "free-one", "buyer"),
+          membership("m-buyer", "paid-one", "buyer"),
+          membership("m-free", "free-one", "free-joiner"),
+          membership("m-both-1", "paid-one", "both-paid"),
+          membership("m-both-2", "paid-two", "both-paid"),
+          membership("m-unplanned", "paid-two", "unplanned", null),
+        ],
         posts: [],
         comments: [],
         reactions: [],
@@ -631,7 +658,32 @@ describe.serial("legacy community migration", () => {
         reports: [],
       },
     });
-    expect(result.rejectionByCode).toMatchObject({ community_merge_paid: 1 });
+    expect(result.rejectionByCode).toEqual({});
+    expect(result.counts).toMatchObject({ communitiesImported: 1, communitiesMerged: 2, spacesLocked: 2, plansImported: 3 });
+    expect(result.warnings.filter(({ code }) => code === "space_access_lost").map(({ sourceId }) => sourceId).sort()).toEqual(["m-both-2", "m-unplanned"]);
+
+    const [school] = await runtime.db.select({ id: schema.schools.id }).from(schema.schools).where(eq(schema.schools.subdomain, "paid-school"));
+    // Every community's plans are still on sale; the base's is the default.
+    const plans = await runtime.db
+      .select({ id: schema.storefrontPlans.publicId, status: schema.storefrontPlans.status, isDefault: schema.storefrontPlans.isDefault, entityId: schema.storefrontPlans.entityId })
+      .from(schema.storefrontPlans)
+      .where(eq(schema.storefrontPlans.schoolId, school!.id));
+    expect(plans.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { id: "free-one-plan", status: "active", isDefault: true, entityId: "free-one" },
+      { id: "paid-one-plan", status: "active", isDefault: false, entityId: "free-one" },
+      { id: "paid-two-plan", status: "active", isDefault: false, entityId: "free-one" },
+    ]);
+    const spaces = await runtime.db.select({ id: schema.spaces.id, name: schema.spaces.name }).from(schema.spaces).where(eq(schema.spaces.schoolId, school!.id));
+    const spaceNames = new Map(spaces.map(({ id, name }) => [id, name]));
+    const reach = async (userId: string) => {
+      const [account] = await runtime.db.select({ id: schema.schoolAccounts.id }).from(schema.schoolAccounts).where(eq(schema.schoolAccounts.publicId, userId));
+      const ids = await accessibleSpaceIds(runtime.db, school!.id, account!.id, "email");
+      return [...ids].map((id) => spaceNames.get(id)).sort();
+    };
+    expect(await reach("buyer")).toEqual(["Free", "Paid"]);
+    expect(await reach("free-joiner")).toEqual(["Free"]);
+    expect(await reach("both-paid")).toEqual(["Free", "Paid"]);
+    expect(await reach("unplanned")).toEqual(["Free"]);
     await runtime.close();
   });
   it("prices v0 plans in the school's currency's minor unit", async () => {

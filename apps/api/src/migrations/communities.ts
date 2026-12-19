@@ -40,6 +40,8 @@ export type CommunityImportCounts = {
   internalPlansSkipped: number;
   /** v0 communities that became a space of the school's one community. */
   communitiesMerged: number;
+  /** Merged communities' spaces opened only by their own plans. */
+  spacesLocked: number;
   /** v0 memberships of someone already a member of the merged community. */
   membershipsMerged: number;
   membershipsImported: number;
@@ -71,7 +73,6 @@ export type CommunityImportRejection = {
     | "invalid_slug"
     | "invalid_status"
     | "invalid_role"
-    | "community_merge_paid"
     | "invalid_type"
     | "invalid_amount"
     | "invalid_timestamps"
@@ -90,7 +91,7 @@ export type CommunityImportResult = {
   counts: CommunityImportCounts;
   rejectionByCode: Record<string, number>;
   rejections: CommunityImportRejection[];
-  warnings: Array<{ sourceId: string; code: "communities_merged" }>;
+  warnings: Array<{ sourceId: string; code: "communities_merged" | "space_access_lost" }>;
 };
 
 type Mapping = typeof schema.migrationMappings.$inferSelect;
@@ -474,19 +475,23 @@ const ROLE_RANK: Record<"comment" | "post" | "moderate", number> = { comment: 0,
 
 /**
  * 1.0 has one live community per school; v0 could have several. A school's
- * live communities merge into its oldest enabled one: each becomes a space of it, named
- * after the v0 community. Merging free communities only shares what anyone
- * could join; paid ones would give their content away, so they aren't merged
- * (`paid`) and the import stops for them.
+ * live communities merge into its oldest enabled one: each becomes a space of
+ * it, named after the v0 community. In v0, joining one community didn't open
+ * another, which only matters when one charges: a community that couldn't be
+ * joined for free (`locked`) has its space opened only by its own plans, and
+ * every merged community's plans stay on sale (`onSale`) so its space can
+ * still be bought. Without paid plans, the spaces are open to every member.
  */
 function planCommunityMerge(data: LegacyCommunityExport): {
   into: Map<string, string>;
   spaceName: Map<string, string>;
-  paid: Set<string>;
+  locked: Set<string>;
+  onSale: Set<string>;
 } {
   const into = new Map<string, string>();
   const spaceName = new Map<string, string>();
-  const paid = new Set<string>();
+  const locked = new Set<string>();
+  const onSale = new Set<string>();
   const bySchool = new Map<string, Array<{ id: string; name: string; enabled: boolean; createdAt: number }>>();
   for (const raw of data.communities) {
     const record = asRecord(raw);
@@ -498,27 +503,31 @@ function planCommunityMerge(data: LegacyCommunityExport): {
     list.push({ id, name: stringValue(record.name) ?? "General", enabled: record.enabled !== false, createdAt: created });
     bySchool.set(domain, list);
   }
+  // The plans on sale in each community, free or not.
+  const offered = new Map<string, Array<"free" | "paid">>();
+  for (const raw of data.plans) {
+    const plan = asRecord(raw);
+    const entity = sourceIdFor(plan, "communityId", "entityId", "community");
+    if (!plan || !entity || plan.archived === true || plan.internal === true) continue;
+    const list = offered.get(entity) ?? [];
+    list.push(normalizePlanKind(plan.kind ?? plan.type) === "free" ? "free" : "paid");
+    offered.set(entity, list);
+  }
   for (const list of bySchool.values()) {
     if (list.length < 2) continue;
     // The base is the oldest one learners could use.
     list.sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.createdAt - b.createdAt || a.id.localeCompare(b.id));
-    const ids = new Set(list.map(({ id }) => id));
-    const charges = data.plans.some((raw) => {
-      const plan = asRecord(raw);
-      const entity = sourceIdFor(plan, "communityId", "entityId", "community");
-      return (
-        !!plan && !!entity && ids.has(entity) && plan.archived !== true && plan.internal !== true &&
-        normalizePlanKind(plan.kind ?? plan.type) !== "free"
-      );
-    });
     const [base, ...rest] = list;
-    for (const community of rest) {
-      if (charges) paid.add(community.id);
-      else into.set(community.id, base!.id);
+    for (const community of rest) into.set(community.id, base!.id);
+    for (const { id, name } of list) spaceName.set(id, name);
+    if (!list.some(({ id }) => offered.get(id)?.includes("paid"))) continue;
+    for (const { id } of list) {
+      onSale.add(id);
+      const plans = offered.get(id) ?? [];
+      if (plans.length > 0 && !plans.includes("free")) locked.add(id);
     }
-    if (!charges) for (const { id, name } of list) spaceName.set(id, name);
   }
-  return { into, spaceName, paid };
+  return { into, spaceName, locked, onSale };
 }
 
 function normalizePlanKind(value: unknown): "free" | "one_time" | "subscription" | "installment" | null {
@@ -602,6 +611,7 @@ export async function importLegacyCommunities(
     plansImported: 0,
     internalPlansSkipped: 0,
     communitiesMerged: 0,
+    spacesLocked: 0,
     membershipsMerged: 0,
     membershipsImported: 0,
     postsImported: 0,
@@ -661,6 +671,8 @@ export async function importLegacyCommunities(
 
   const warnings: CommunityImportResult["warnings"] = [];
   const merge = planCommunityMerge(data);
+  /** The space each merged v0 community became. */
+  const mergedSpaces = new Map<string, string>();
   const addReady = () => {
     counts.ready += 1;
     return mode === "apply";
@@ -800,10 +812,6 @@ export async function importLegacyCommunities(
         addRejection(rejection(COLLECTIONS.communities, sourceId, "school_mapping_missing"));
         continue;
       }
-      if (merge.paid.has(sourceId)) {
-        addRejection(rejection(COLLECTIONS.communities, sourceId, "community_merge_paid"));
-        continue;
-      }
       const baseSourceId = merge.into.get(sourceId);
       if (baseSourceId) {
         // 1.0 has one community per school: this one becomes a space of it.
@@ -814,7 +822,7 @@ export async function importLegacyCommunities(
           continue;
         }
         await addMapping(db, { clock: input.clock, runId, sourceSystem, sourceCollection: COLLECTIONS.communities, sourceId, targetTable: "communities", targetId: base.targetId, schoolId });
-        await ensureCommunitySpace(db, schoolId, baseSourceId, merge.spaceName.get(sourceId)!, input.clock);
+        mergedSpaces.set(sourceId, await ensureCommunitySpace(db, schoolId, baseSourceId, merge.spaceName.get(sourceId)!, input.clock));
         warnings.push({ sourceId, code: "communities_merged" });
         counts.imported += 1;
         counts.communitiesMerged += 1;
@@ -870,7 +878,8 @@ export async function importLegacyCommunities(
       const categories = stringArray(record.categories);
       const mergedName = merge.spaceName.get(sourceId);
       for (const category of deleted ? [] : mergedName ? [mergedName] : categories.length > 0 ? categories : ["General"]) {
-        await ensureCommunitySpace(db, schoolId, sourceId, category, input.clock);
+        const spaceId = await ensureCommunitySpace(db, schoolId, sourceId, category, input.clock);
+        if (mergedName) mergedSpaces.set(sourceId, spaceId);
       }
       counts.imported += 1;
       counts.communitiesImported += 1;
@@ -884,6 +893,8 @@ export async function importLegacyCommunities(
       }),
     );
     const internalPlans = new Set<string>();
+    /** The v0 community each imported plan belongs to. */
+    const planCommunities = new Map<string, { communitySourceId: string; targetId: string }>();
     for (const raw of data.plans) {
       const record = asRecord(raw);
       const sourceId = sourceIdFor(record, "planId", "_id", "id");
@@ -983,15 +994,18 @@ export async function importLegacyCommunities(
         includedProducts.push(product.publicId);
       }
       if (includeFailure) continue;
-      // A merged community's plans move with its members, and only the base
-      // community's are still offered.
+      // A merged community's plans move with its members. Only the base
+      // community's are still offered, unless the merge has paid plans: then
+      // each community's plans still sell its space.
       const archived =
         record.archived === true ||
         stringValue(record.status)?.toLowerCase() === "archived" ||
-        merge.into.has(communitySourceId);
-      // v0 names a community's default plan on the community.
+        (merge.into.has(communitySourceId) && !merge.onSale.has(communitySourceId));
+      // v0 names a community's default plan on the community. The merged
+      // community's default is the base community's.
       const activeDefault =
         !archived &&
+        !merge.into.has(communitySourceId) &&
         (booleanValue(record.isDefault ?? record.default, false) ||
           stringValue(communityDefaultPlans.get(communitySourceId)) === sourceId);
       if (activeDefault) {
@@ -1035,9 +1049,58 @@ export async function importLegacyCommunities(
         updatedAt: timestamps.updatedAt,
       });
       await addMapping(db, { clock: input.clock, runId, sourceSystem, sourceCollection: COLLECTIONS.plans, sourceId, targetTable: "storefrontPlans", targetId, schoolId: communityRow.schoolId });
+      planCommunities.set(sourceId, { communitySourceId, targetId });
       counts.imported += 1;
       counts.plansImported += 1;
     }
+
+    // A merged community that couldn't be joined for free keeps its space
+    // behind its own plans, archived ones included, so its members keep it.
+    // A space two v0 communities share (same name) stays open.
+    const spaceUsers = new Map<string, number>();
+    for (const spaceId of mergedSpaces.values()) spaceUsers.set(spaceId, (spaceUsers.get(spaceId) ?? 0) + 1);
+    const lockedSpaces = new Set<string>();
+    for (const communitySourceId of merge.locked) {
+      const spaceId = mergedSpaces.get(communitySourceId);
+      const baseSourceId = merge.into.get(communitySourceId) ?? communitySourceId;
+      if (!spaceId || spaceUsers.get(spaceId) !== 1) continue;
+      const planIds = [...planCommunities.values()]
+        .filter((plan) => plan.communitySourceId === communitySourceId)
+        .map((plan) => plan.targetId);
+      if (planIds.length === 0) continue;
+      const [unlock] = await db
+        .select({ id: schema.spaceUnlocks.id, schoolId: schema.spaceUnlocks.schoolId })
+        .from(schema.spaceUnlocks)
+        .where(
+          and(
+            eq(schema.spaceUnlocks.spaceId, spaceId),
+            eq(schema.spaceUnlocks.entityType, "community"),
+            eq(schema.spaceUnlocks.entityId, baseSourceId),
+          ),
+        )
+        .limit(1);
+      if (!unlock) continue;
+      for (const paymentPlanId of planIds) {
+        await db
+          .insert(schema.spaceUnlockPlans)
+          .values({ id: uuidv7(input.clock), schoolId: unlock.schoolId, unlockId: unlock.id, paymentPlanId })
+          .onConflictDoNothing();
+      }
+      lockedSpaces.add(communitySourceId);
+      counts.spacesLocked += 1;
+    }
+    /**
+     * The locked v0 community whose space each merged membership's plan
+     * opens, or null: one 1.0 membership holds one plan.
+     */
+    const membershipLocks = new Map<string, string | null>();
+    const lockOf = (communitySourceId: string | null, planSourceId: string | null) =>
+      communitySourceId &&
+      lockedSpaces.has(communitySourceId) &&
+      planSourceId &&
+      planCommunities.get(planSourceId)?.communitySourceId === communitySourceId
+        ? communitySourceId
+        : null;
 
     const communityTarget = async (record: JsonRecord, collection: string, sourceId: string) => {
       const communitySourceId = sourceIdFor(record, "communityId", "community", "entityId");
@@ -1106,6 +1169,14 @@ export async function importLegacyCommunities(
       if (!addReady()) continue;
       // A role v0 recorded is kept. Without one, an active member posts.
       const memberRole = role !== "member" ? role : status === "active" ? "post" : "comment";
+      const memberCommunity = sourceIdFor(record, "communityId", "community", "entityId");
+      const lock = status === "active" ? lockOf(memberCommunity, planSourceId) : null;
+      // An active member of a locked community needs its plan to open the
+      // space. v0's staff, on its internal plan, reach it as the team.
+      const internalMember = !!recordedPlanId && internalPlans.has(recordedPlanId);
+      if (status === "active" && memberCommunity && lockedSpaces.has(memberCommunity) && !lock && !internalMember) {
+        warnings.push({ sourceId, code: "space_access_lost" });
+      }
       // In merged communities, one person can have several v0 memberships:
       // they become one, active if any was, with the highest role.
       const [existingMembership] = await db
@@ -1124,11 +1195,17 @@ export async function importLegacyCommunities(
       if (existingMembership) {
         const becomesActive = status === "active" && existingMembership.status !== "active";
         const higherRole = ROLE_RANK[memberRole] > ROLE_RANK[existingMembership.role ?? "comment"];
-        if (becomesActive || higherRole) {
+        // One membership holds one plan: keep the one that opens a locked
+        // space. With two such plans, the second community's space is lost.
+        const keptLock = membershipLocks.get(existingMembership.id) ?? null;
+        const takesPlan = becomesActive || (!!lock && !keptLock);
+        if (lock && keptLock && keptLock !== lock) warnings.push({ sourceId, code: "space_access_lost" });
+        if (takesPlan) membershipLocks.set(existingMembership.id, lock);
+        if (takesPlan || higherRole) {
           await db
             .update(schema.learnerMemberships)
             .set({
-              ...(becomesActive ? { status, paymentPlanId: paymentPlan[0]?.publicId ?? null } : {}),
+              ...(takesPlan ? { status, paymentPlanId: paymentPlan[0]?.publicId ?? null } : {}),
               ...(higherRole ? { role: memberRole } : {}),
               updatedAt: timestamps.updatedAt,
             })
@@ -1137,7 +1214,7 @@ export async function importLegacyCommunities(
         await addMapping(db, { clock: input.clock, runId, sourceSystem, sourceCollection: COLLECTIONS.memberships, sourceId, targetTable: "learnerMemberships", targetId: existingMembership.id, schoolId: communityRow.schoolId });
         counts.imported += 1;
         counts.membershipsMerged += 1;
-        if (becomesActive) {
+        if (takesPlan) {
           const key = `${communityRow.schoolId}:${communityRow.publicId}`;
           const group = importedActive.get(key) ?? { schoolId: communityRow.schoolId, communityPublicId: communityRow.publicId, members: [] };
           group.members.push({ schoolAccountId: identity.schoolAccountId!, paymentPlanId: paymentPlan[0]?.publicId ?? null });
@@ -1164,6 +1241,7 @@ export async function importLegacyCommunities(
         updatedAt: timestamps.updatedAt,
       });
       await addMapping(db, { clock: input.clock, runId, sourceSystem, sourceCollection: COLLECTIONS.memberships, sourceId, targetTable: "learnerMemberships", targetId, schoolId: communityRow.schoolId });
+      membershipLocks.set(targetId, lock);
       counts.imported += 1;
       counts.membershipsImported += 1;
       if (status === "active") {
