@@ -17,7 +17,7 @@ export type LearnerImportCounts = {
   ready: number;
   imported: number;
   alreadyMapped: number;
-  /** v0 users whose email already had an account here (the owner's). */
+  /** The owner's v0 user, linked to the account made with the school. */
   linked: number;
   rejected: number;
 };
@@ -275,8 +275,19 @@ export async function importLegacyLearners(
         .where(and(eq(schema.schoolAccounts.schoolId, schoolId), eq(schema.schoolAccounts.email, normalized)))
         .limit(1);
       if (conflict[0]) {
-        // An account no other v0 user owns (the owner's, made with the
-        // school) is this user's; one that is taken is a real conflict.
+        // Only the owner's account, made with the school, is linked to its
+        // v0 user, and only once. Any other account is a real conflict.
+        const [owner] = await db
+          .select({ id: schema.memberships.id })
+          .from(schema.memberships)
+          .where(
+            and(
+              eq(schema.memberships.schoolId, schoolId),
+              eq(schema.memberships.schoolAccountId, conflict[0].id),
+              eq(schema.memberships.isOwner, true),
+            ),
+          )
+          .limit(1);
         const [taken] = await db
           .select({ id: schema.migrationMappings.id })
           .from(schema.migrationMappings)
@@ -289,7 +300,7 @@ export async function importLegacyLearners(
             ),
           )
           .limit(1);
-        if (taken) {
+        if (!owner || taken) {
           addRejection(rejection(sourceId, "learner_conflict", { email: normalized }));
           continue;
         }

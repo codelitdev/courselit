@@ -78,6 +78,30 @@ describe.serial("legacy learner migration", () => {
       mode: "apply",
       records: [{ _id: "legacy-domain-learner-rejections", name: "learner-rejections", email: world.owner.email }],
     });
+    const [school] = await runtime.db
+      .select({ id: schema.schools.id })
+      .from(schema.schools)
+      .where(eq(schema.schools.subdomain, "learner-rejections"));
+    const existingUserId = crypto.randomUUID();
+    await runtime.db.insert(schema.user).values({
+      id: existingUserId,
+      name: "Existing",
+      email: "existing@example.com",
+      emailVerified: true,
+      createdAt: clock.now(),
+      updatedAt: clock.now(),
+    });
+    await runtime.db.insert(schema.schoolAccounts).values({
+      id: crypto.randomUUID(),
+      publicId: "existing-account",
+      schoolId: school!.id,
+      userId: existingUserId,
+      email: "existing@example.com",
+      displayName: "Existing",
+      status: "active",
+      createdAt: clock.now(),
+      updatedAt: clock.now(),
+    });
     const result = await importLegacyLearners(runtime.db, {
       clock,
       records: [
@@ -91,12 +115,14 @@ describe.serial("legacy learner migration", () => {
         // The owner's account came with the school; their v0 user links to it.
         { _id: "legacy-owner", domain: "legacy-domain-learner-rejections", email: world.owner.email, permissions: ["site:manage"] },
         { _id: "legacy-owner-twin", domain: "legacy-domain-learner-rejections", email: world.owner.email.toUpperCase() },
+        // An account that isn't the owner's is never taken over.
+        { _id: "legacy-existing", domain: "legacy-domain-learner-rejections", email: "existing@example.com" },
       ],
       mode: "apply",
     });
     expect(result.rejectionByCode).toEqual({
       school_mapping_missing: 1,
-      learner_conflict: 2,
+      learner_conflict: 3,
     });
     expect(result.counts).toMatchObject({ imported: 4, linked: 1 });
     const schools = await runtime.db
