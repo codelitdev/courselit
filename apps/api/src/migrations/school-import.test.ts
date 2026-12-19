@@ -106,6 +106,7 @@ describe.serial("school import from a bundle", () => {
       "school",
       "learners",
       "products",
+      "blog_posts",
       "payment_plans",
       "communities",
       "notifications",
@@ -460,5 +461,151 @@ describe.serial("school import's media check", () => {
     });
     expect(report.status).toBe("checked");
     expect(report.steps.map((step) => step.name)).not.toContain("media");
+  });
+});
+
+describe.serial("school import's blog posts", () => {
+  const doc = JSON.stringify({
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Welcome to the " },
+          { type: "text", text: "new", marks: [{ type: "bold" }] },
+          { type: "text", text: " blog." },
+        ],
+      },
+      { type: "image", attrs: { src: "https://media.example/inline.png", alt: "Inline" } },
+    ],
+  });
+  const post = (courseId: string, fields: Record<string, unknown>) => ({
+    _id: { $oid: `65a0000000000000000005${courseId.slice(-2)}` },
+    courseId,
+    domain: { $oid: DOMAIN_ID },
+    title: `Post ${courseId}`,
+    slug: "hello-world",
+    type: "blog",
+    creatorId: "owner-user",
+    cost: 0,
+    costType: "free",
+    privacy: "public",
+    published: true,
+    tags: [],
+    lessons: [],
+    groups: [],
+    createdAt: "2025-01-01T00:00:00.000Z",
+    updatedAt: "2025-02-01T00:00:00.000Z",
+    ...fields,
+  });
+
+  it("imports v0's blog-type courses as blog posts", async () => {
+    const { clock, db } = await setup();
+    const report = await importSchoolBundle(db, {
+      bundle: bundle({
+        courses: [
+          post("post-01", {
+            description: doc,
+            tags: ["news", "news", " "],
+            featuredImage: {
+              mediaId: "post-cover",
+              file: "https://media.example/post-cover",
+              mimeType: "image/png",
+              originalFileName: "cover.png",
+              size: 2048,
+              access: "public",
+            },
+          }),
+          // Published but unlisted, with v0's older plain-text body.
+          post("post-02", { privacy: "unlisted", description: "Line one\nLine two" }),
+          post("post-03", {
+            slug: "draft-post",
+            published: false,
+            creatorId: "gone-user",
+            featuredImage: { mediaId: "private-cover", mimeType: "image/png", access: "private" },
+          }),
+        ],
+        paymentplans: [
+          {
+            planId: "post-plan",
+            domain: { $oid: DOMAIN_ID },
+            entityId: "post-01",
+            entityType: "course",
+            userId: "owner-user",
+            name: "Free",
+            type: "free",
+          },
+        ],
+      }),
+      clock,
+      mode: "apply",
+      oneSchool: true,
+    });
+
+    expect(report.status).toBe("imported");
+    const products = report.steps.find((step) => step.name === "products")!;
+    expect(products.counts).toMatchObject({ seen: 0, rejected: 0 });
+    const plans = report.steps.find((step) => step.name === "payment_plans")!;
+    expect(plans.counts).toMatchObject({ rejected: 0 });
+    const blog = report.steps.find((step) => step.name === "blog_posts")!;
+    expect(blog.counts).toMatchObject({
+      seen: 3,
+      imported: 3,
+      rejected: 0,
+      published: 1,
+      drafts: 2,
+      plansNotImported: 1,
+    });
+    expect(blog.warningByCode).toEqual({
+      blog_unlisted_as_draft: 1,
+      slug_changed: 1,
+      featured_image_invalid: 1,
+      author_not_found: 1,
+    });
+
+    const rows = new Map(
+      (await db.select().from(schema.blogPosts)).map((row) => [row.publicId, row]),
+    );
+    const [owner] = await db
+      .select({ id: schema.schoolAccounts.id })
+      .from(schema.schoolAccounts)
+      .innerJoin(schema.user, eq(schema.user.id, schema.schoolAccounts.userId))
+      .where(eq(schema.user.email, "owner@example.com"));
+
+    const published = rows.get("post-01")!;
+    expect(published).toMatchObject({
+      slug: "hello-world",
+      title: "Post post-01",
+      draftTitle: "Post post-01",
+      excerpt: "Welcome to the new blog.",
+      meta: { tags: ["news"] },
+      authorSchoolAccountId: owner!.id,
+      featuredImage: { url: "https://media.example/post-cover" },
+    });
+    expect(published.publishedAt?.toISOString()).toBe("2025-02-01T00:00:00.000Z");
+    expect(published.content).toEqual(published.draftContent);
+    // The editor's default profile keeps v0's inline images.
+    expect(JSON.stringify(published.content)).toContain("https://media.example/inline.png");
+
+    const unlisted = rows.get("post-02")!;
+    expect(unlisted).toMatchObject({ slug: "hello-world-2", publishedAt: null, content: null });
+    expect(unlisted.draftContent).toEqual({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Line one" }] },
+        { type: "paragraph", content: [{ type: "text", text: "Line two" }] },
+      ],
+    });
+    expect(rows.get("post-03")).toMatchObject({
+      slug: "draft-post",
+      authorSchoolAccountId: null,
+      draftFeaturedImage: null,
+    });
+
+    const references = await db
+      .select({ type: schema.mediaReferences.resourceType, id: schema.mediaReferences.resourcePublicId })
+      .from(schema.mediaReferences)
+      .where(eq(schema.mediaReferences.resourceType, "blog_artwork"));
+    expect(references).toEqual([{ type: "blog_artwork", id: "post-01" }]);
   });
 });

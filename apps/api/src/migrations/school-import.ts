@@ -15,6 +15,7 @@ import type { Bundle } from "@courselit/migration-bundle";
 import { eq, ne } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import type { AppDb } from "../types.js";
+import { importLegacyBlogPosts, isV0BlogPost } from "./blog-posts.js";
 import { importLegacyCommunities } from "./communities.js";
 import { importLegacyDomains } from "./domains.js";
 import { importLegacyLearners } from "./learners.js";
@@ -223,13 +224,30 @@ export async function importSchoolBundle(
       report.steps.push(
         step("learners", await importLegacyLearners(tx, { ...options, records: all("users") })),
       );
+      // v0 keeps blog posts as courses of type `blog`.
+      const courses = all("courses");
+      const postIds = new Set(
+        courses.filter(isV0BlogPost).map((post) => asRecord(post)?.courseId),
+      );
+      const coursePlans = all("paymentplans").filter((plan) => entityType(plan) === "course");
+      const isPostPlan = (plan: unknown) => postIds.has(asRecord(plan)?.entityId);
       report.steps.push(
         step(
           "products",
           await importLegacyProducts(tx, {
             ...options,
-            courses: all("courses"),
+            courses: courses.filter((course) => !isV0BlogPost(course)),
             lessons: all("lessons"),
+          }),
+        ),
+      );
+      report.steps.push(
+        step(
+          "blog_posts",
+          await importLegacyBlogPosts(tx, {
+            ...options,
+            courses,
+            plans: coursePlans.filter(isPostPlan),
           }),
         ),
       );
@@ -238,8 +256,8 @@ export async function importSchoolBundle(
           "payment_plans",
           await importLegacyPaymentPlans(tx, {
             ...options,
-            plans: all("paymentplans").filter((plan) => entityType(plan) === "course"),
-            courses: all("courses"),
+            plans: coursePlans.filter((plan) => !isPostPlan(plan)),
+            courses,
           }),
         ),
       );

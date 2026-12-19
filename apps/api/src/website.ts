@@ -409,7 +409,7 @@ async function pageSlugTaken(
   return page.length > 0 || product.length > 0 || community.length > 0;
 }
 
-async function blogSlugTaken(
+export async function blogSlugTaken(
   db: AppDb,
   schoolId: string,
   slug: string,
@@ -429,7 +429,7 @@ async function blogSlugTaken(
   return rows.length > 0;
 }
 
-async function uniqueSlug(
+export async function uniqueSlug(
   base: string,
   isTaken: (candidate: string) => Promise<boolean>,
 ): Promise<string> {
