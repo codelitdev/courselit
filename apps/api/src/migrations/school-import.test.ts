@@ -135,6 +135,11 @@ describe.serial("school import from a bundle", () => {
       .from(schema.memberships)
       .where(eq(schema.memberships.schoolId, school!.id));
     expect(membership?.isOwner).toBe(true);
+    const [selected] = await db
+      .select()
+      .from(schema.selectedSchools)
+      .where(eq(schema.selectedSchools.userId, owner!.id));
+    expect(selected?.schoolId).toBe(school!.id);
     expect(await users("learner@example.com")).toHaveLength(1);
 
     // Set up already: no setup wizard, checklist or resume prompt.

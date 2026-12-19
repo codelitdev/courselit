@@ -508,6 +508,12 @@ export async function importLegacyDomains(
           createdAt: domain.createdAt,
           updatedAt: domain.updatedAt,
         });
+        // The admin works on the owner's selected school. Keep an existing
+        // choice; an owner without one lands on the moved school.
+        await tx
+          .insert(schema.selectedSchools)
+          .values({ userId: ownerId, schoolId })
+          .onConflictDoNothing();
         await tx.insert(schema.migrationMappings).values({
           id: uuidv7(input.clock),
           sourceSystem,
