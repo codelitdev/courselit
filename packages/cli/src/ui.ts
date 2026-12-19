@@ -100,21 +100,18 @@ function problem(check: () => unknown): string | undefined {
   }
 }
 
-/** CourseLit's petal mark (`apps/admin/app/icon.svg`) in its colour. */
+/** CourseLit's petal mark (`apps/admin/app/icon.svg`), outlined in braille dots, in its colour. */
 const MARK = [
-  "              ██",
-  "             ▓██▓",
-  "             ████",
-  "            ██████",
-  "           ▓██████▓",
-  "     ▓▓████████████████▓▓",
-  " ▓▓████████████████████████▓▓",
-  "     ▓▓████████████████▓▓",
-  "           ▓██████▓",
-  "            ██████",
-  "             ████",
-  "             ▓██▓",
-  "              ██",
+  "         ⣼⣧",
+  "        ⢰⡟⢻⡆",
+  "       ⢀⣿⠁⠈⣿⡀",
+  "     ⢀⣀⣼⣧⡀⢀⣼⣧⣀⡀",
+  "⣀⣤⣴⠶⠟⠛⠉⠻⣮⣿⣿⣵⠟⠉⠛⠻⠶⣦⣤⣀",
+  "⠉⠛⠻⠶⣦⣤⣀⣴⢟⣿⣿⡻⣦⣀⣤⣴⠶⠟⠛⠉",
+  "     ⠈⠉⢻⡟⠁⠈⢻⡟⠉⠁",
+  "       ⠈⣿⡀⢀⣿⠁",
+  "        ⠸⣧⣼⠇",
+  "         ⢻⡟",
 ];
 const brand = (text: string) =>
   pc.isColorSupported ? `\x1b[38;2;213;89;72m${text}\x1b[39m` : text;
