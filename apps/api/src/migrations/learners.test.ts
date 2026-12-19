@@ -82,6 +82,9 @@ describe.serial("legacy learner migration", () => {
       clock,
       records: [
         { _id: "legacy-admin", domain: "legacy-domain-learner-rejections", email: "admin@example.com", role: "admin" },
+        // v0's own permission strings. Every v0 learner has these two.
+        { _id: "legacy-v0-admin", domain: "legacy-domain-learner-rejections", email: "editor@example.com", permissions: ["course:enroll", "media:manage", "course:publish"] },
+        { _id: "legacy-v0-learner", domain: "legacy-domain-learner-rejections", email: "student@example.com", permissions: ["course:enroll", "media:manage"] },
         { _id: "legacy-missing-school", domain: "missing-domain", email: "missing@example.com" },
         { _id: "legacy-valid", domain: "legacy-domain-learner-rejections", email: "duplicate@example.com" },
         { _id: "legacy-duplicate", domain: "legacy-domain-learner-rejections", email: "DUPLICATE@example.com" },
@@ -89,11 +92,11 @@ describe.serial("legacy learner migration", () => {
       mode: "apply",
     });
     expect(result.rejectionByCode).toMatchObject({
-      admin_record_requires_admin_import: 1,
+      admin_record_requires_admin_import: 2,
       school_mapping_missing: 1,
       learner_conflict: 1,
     });
-    expect(result.counts.imported).toBe(1);
+    expect(result.counts.imported).toBe(2);
     const schools = await runtime.db
       .select({ id: schema.schools.id })
       .from(schema.schools)

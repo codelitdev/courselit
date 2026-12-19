@@ -98,8 +98,31 @@ function normalizedEmail(value: string): string {
   return value.trim().toLowerCase();
 }
 
+/**
+ * v0's permissions (`permissions` in common-models on `main`) beyond a
+ * learner's. v0 gives every learner `course:enroll` and `media:manage` (for
+ * their avatar), so neither makes an admin.
+ */
+const V0_ADMIN_PERMISSIONS = new Set([
+  "course:manage",
+  "course:manage_any",
+  "course:publish",
+  "site:manage",
+  "setting:manage",
+  "user:manage",
+  "community:manage",
+]);
+
 function hasAdminIdentity(record: JsonRecord): boolean {
   if (record.isAdmin === true || record.isOwner === true) return true;
+  if (
+    Array.isArray(record.permissions) &&
+    record.permissions.some(
+      (permission) => typeof permission === "string" && V0_ADMIN_PERMISSIONS.has(permission),
+    )
+  ) {
+    return true;
+  }
   const role = stringValue(record.role)?.toLowerCase();
   if (role && ["admin", "owner", "instructor", "teacher"].includes(role)) return true;
   const permissions = JSON.stringify(record.permissions ?? "").toLowerCase();

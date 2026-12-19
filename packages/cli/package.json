@@ -27,8 +27,10 @@
   "homepage": "https://courselit.app/docs/self-hosting",
   "devDependencies": {
     "@clack/prompts": "1.9.0",
+    "@courselit/migration-bundle": "workspace:*",
     "@types/bun": "1.4.4",
     "@types/node": "22.20.1",
+    "mongodb": "6.22.0",
     "picocolors": "1.1.1",
     "typescript": "5.9.3"
   }

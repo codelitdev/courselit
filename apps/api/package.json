@@ -47,6 +47,7 @@
     "@courselit/api-contract": "workspace:*",
     "@courselit/learner-i18n": "workspace:*",
     "@courselit/lesson-content": "workspace:*",
+    "@courselit/migration-bundle": "workspace:*",
     "@frontlit/page-builder": "0.6.1",
     "@frontlit/text-editor": "0.3.2",
     "@node-saml/node-saml": "5.2.0",

@@ -1,6 +1,6 @@
 # CourseLit CLI: `install` and `migrate`
 
-Status: `install` is being built in `packages/cli` (build order step 3): it writes the installation's files, starts the services, sets up email in SendLit and checks the admin address; checks S3 providers before saving them, and backs up the databases before an upgrade. `publish-packages.yaml` publishes it to npm; pre-releases go out by hand under the `next` tag. `migrate` is not built yet. Last updated 2026-12-18.
+Status: `install` is being built in `packages/cli` (build order step 3): it writes the installation's files, starts the services, sets up email in SendLit and checks the admin address; checks S3 providers before saving them, and backs up the databases before an upgrade. `publish-packages.yaml` publishes it to npm; pre-releases go out by hand under the `next` tag. For `migrate`, the bundle format, the export and `courselit-internal import` exist (step 4); the `migrate` command itself doesn't yet. Last updated 2026-12-19.
 
 This document plans the `courselit` command-line tool for self-hosted CourseLit 1.0. It has two jobs:
 
@@ -284,8 +284,8 @@ A self-hosted installation holds one school, so `migrate` refuses when the insta
 
 ### 4.2 Bundle
 
-- A compressed archive of the school's raw v0 documents per collection, plus a manifest: bundle format version, the v0 version it came from, the source domain, counts and checksums.
-- The importers already parse raw v0 documents. They change from reading whole-collection JSON files to reading the bundle.
+- The format lives in `packages/migration-bundle`, shared by the export (in the CLI) and the import (in the API image). Format 1 is gzip-compressed JSON lines: a header (format, version, the CLI version that wrote it, the v0 school's ID and subdomain), one line per v0 document (`{"c":"<collection>","d":<document>}`, in relaxed Extended JSON, the shape the importers read), and a trailer with each collection's count and SHA-256. A bundle with no trailer, or one whose documents don't match it, is refused.
+- The export (`packages/cli/src/migrate/export.ts`) takes every collection whose documents carry the school's `domain`, including ones no importer reads yet, so nothing is lost on the way. Sign-in state, tokens, API keys, rate limits and logs stay behind. It reads MongoDB only, writes the file with mode `600` under a `.partial` name and renames it once complete, and never overwrites a file. It uses MongoDB driver 6, which supports the MongoDB versions v0 ran on.
 - A bundle is a frozen snapshot. It can be rehearsed against more than once, and a self-hoster can send a redacted one for support.
 - A bundle holds the school's personal data and secrets (payment provider keys, webhook secrets, SSO settings). The CLI writes it readable by the current user only (mode `600`), says so when it finishes, and deletes the bundles it made itself after a successful `--apply`. On import, the secrets are encrypted with the installation's secrets. They never appear in a report.
 
@@ -368,7 +368,7 @@ Cloud-only items, outside the CLI:
 **Exists** in `apps/api/src/migrations/`, with dry-run and apply modes and safe re-runs:
 
 - domains → schools
-- learners
+- learners (v0 users with any permission beyond `course:enroll` and `media:manage`, which every v0 learner has, are left for the admin team importer)
 - products and lessons (including lesson pages)
 - payment plans
 - communities, with their memberships
@@ -376,12 +376,13 @@ Cloud-only items, outside the CLI:
 
 They share the ledger tables `migration_runs`, `migration_mappings` and `migration_rejections`.
 
+**One pass over a bundle** (`school-import.ts`): `courselit-internal import` reads a bundle from stdin and runs the importers above in order, in one transaction. Without `--apply` it rolls back at the end, so the dry run's report is the one an apply would give. An apply that's blocked (the installation already has a school, the school's address is taken, the bundle names another school, or the school has no owner) rolls back too. It creates the owner's account from v0's user when the installation doesn't have it yet. The report lists each step's counts and rejection codes, and the documents per collection that no importer reads yet (`notImported`).
+
 **Missing:**
 
 | Item | Notes |
 | --- | --- |
-| Bundle export, bundle reader, `courselit-internal import` | Importers read whole-collection JSON files today, and they aren't in the image. `courselit-internal` itself ships with `migrate` and `version`. |
-| One-pass, per-school orchestration | Order as in [4.4](#44-import-order), with discard on failure |
+| Verify step | Counts and checksums between the bundle and the imported rows ([4.1](#41-flow)) |
 | Admin team and permissions | The learner importer refuses admin-like users; they need their own importer |
 | Product memberships and progress (`User.purchases`) | Including drip, SCORM state, downloads and certificate links |
 | Invoices and subscriptions | Provider subscription IDs are kept, so active subscriptions continue on the school's own provider account |
