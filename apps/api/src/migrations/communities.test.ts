@@ -634,4 +634,36 @@ describe.serial("legacy community migration", () => {
     expect(result.rejectionByCode).toMatchObject({ community_merge_paid: 1 });
     await runtime.close();
   });
+  it("prices v0 plans in the school's currency's minor unit", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    await importLegacyDomains(runtime.db, {
+      clock,
+      mode: "apply",
+      records: [{ _id: "legacy-domain-yen", name: "yen-school", email: world.owner.email, settings: { currencyISOCode: "jpy" } }],
+    });
+    const result = await importLegacyCommunities(runtime.db, {
+      clock,
+      mode: "apply",
+      exportData: {
+        communities: [{ communityId: "yen-community", domain: "legacy-domain-yen", name: "Yen", enabled: true }],
+        plans: [{ planId: "yen-plan", entityId: "yen-community", entityType: "community", name: "Lifetime", type: "onetime", oneTimeAmount: 1000, subscriptionMonthlyAmount: 0, archived: false, internal: false }],
+        memberships: [],
+        posts: [],
+        comments: [],
+        reactions: [],
+        subscribers: [],
+        reports: [],
+      },
+    });
+    expect(result.rejectionByCode).toEqual({});
+    const [plan] = await runtime.db
+      .select({ amountMinor: schema.storefrontPlans.amountMinor })
+      .from(schema.storefrontPlans)
+      .where(eq(schema.storefrontPlans.publicId, "yen-plan"));
+    // JPY has no minor unit: ¥1,000 is 1000, not 100000.
+    expect(plan?.amountMinor).toBe(1000);
+    await runtime.close();
+  });
 });

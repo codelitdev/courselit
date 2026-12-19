@@ -8,6 +8,7 @@ import { type AutoFollowMember, autoFollowCommunitySpaces } from "../space-auto-
 import { ensureCommunitySpace } from "../spaces.js";
 import { majorToMinor } from "@courselit/api-contract/money";
 import type { AppDb } from "../types.js";
+import { amountMinorForPlan } from "../storefront.js";
 import { v0PlanPrice } from "./payment-plans.js";
 import { catalogV0Media, parseV0Media } from "./v0-media.js";
 
@@ -952,8 +953,12 @@ export async function importLegacyCommunities(
         addRejection(rejection(COLLECTIONS.plans, sourceId, v0Price.code === "invalid_installments" ? "invalid_amount" : v0Price.code));
         continue;
       }
-      const amount = v0Price?.ok
-        ? v0Price.amountMinor
+      // The minor unit depends on the school's currency (JPY has none).
+      const amount = v0Price?.ok && kind
+        ? amountMinorForPlan(
+            { kind, amountMinor: v0Price.amountMinor, ...v0Price.amounts, billingInterval: v0Price.billingInterval, installmentCount: v0Price.installmentCount },
+            await schoolCurrency(db, communityRow.schoolId),
+          )
         : record.amountMinor !== undefined ? numberValue(record.amountMinor) : amountMinor(record.amount ?? record.price, await schoolCurrency(db, communityRow.schoolId));
       if (amount === null && kind !== "free") {
         addRejection(rejection(COLLECTIONS.plans, sourceId, "invalid_amount"));
