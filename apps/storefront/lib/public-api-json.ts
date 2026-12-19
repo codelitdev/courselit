@@ -48,17 +48,47 @@ export function shareInFlight<T>(
   return started;
 }
 
+/** How many times each school's cache was cleared in this process. */
+export const schoolCacheGenerations: Map<string, number> = ((
+  globalThis as { __courselitSchoolCacheGenerations?: Map<string, number> }
+).__courselitSchoolCacheGenerations ??= new Map());
+
 /**
  * Drops the school's in-flight reads from {@link shareInFlight}, so callers
  * after a change start a fresh read instead of joining one that began before
- * it. The reads themselves finish for whoever already waits on them.
+ * it, and counts the change for {@link readUnchangedBySave}. The reads
+ * themselves finish for whoever already waits on them.
  */
 export function forgetSchoolReadsInFlight(
   schoolId: string,
   inFlight: Map<string, Promise<unknown>> = publicReadsInFlight,
+  generations: Map<string, number> = schoolCacheGenerations,
 ): void {
+  generations.set(schoolId, (generations.get(schoolId) ?? 0) + 1);
   const marker = `/v1/public/${encodeURIComponent(schoolId)}/`;
   for (const key of inFlight.keys()) {
     if (key.includes(marker)) inFlight.delete(key);
+  }
+}
+
+/**
+ * Runs `read` for a cache fill, again if the school's cache was cleared while
+ * it ran. Next stamps an entry with the time it is written, not the time its
+ * read began, so a read that started before a save and finished after it
+ * would put the old data back as fresh. After `attempts` tries the last
+ * answer is used anyway: that takes several saves inside one API round trip.
+ */
+export async function readUnchangedBySave<T>(
+  schoolId: string,
+  read: () => Promise<T>,
+  generations: Map<string, number> = schoolCacheGenerations,
+  attempts = 3,
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    const before = generations.get(schoolId) ?? 0;
+    const value = await read();
+    if ((generations.get(schoolId) ?? 0) === before || attempt >= attempts) {
+      return value;
+    }
   }
 }

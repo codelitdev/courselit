@@ -95,7 +95,7 @@ describe("in-flight reads after a change", () => {
       () => gate.then(() => "b"),
       inFlight,
     );
-    forgetSchoolReadsInFlight("sch_a", inFlight);
+    forgetSchoolReadsInFlight("sch_a", inFlight, new Map());
     const after = shareInFlight(
       "http://api/v1/public/sch_a/site/settings",
       async () => "new",
@@ -105,5 +105,67 @@ describe("in-flight reads after a change", () => {
     expect(inFlight.has("http://api/v1/public/sch_b/site/settings")).toBe(true);
     release();
     expect(await before).toBe("old");
+  });
+});
+
+describe("a cache fill that a save overtakes", () => {
+  it("reads again, so the old answer is not cached as fresh", async () => {
+    const { forgetSchoolReadsInFlight, readUnchangedBySave } = await import(
+      "./public-api-json"
+    );
+    const generations = new Map<string, number>();
+    const answers = ["old", "new"];
+    let reads = 0;
+    const value = await readUnchangedBySave(
+      "sch_a",
+      async () => {
+        const answer = answers[reads++];
+        // The save lands while the first read is still out.
+        if (reads === 1) forgetSchoolReadsInFlight("sch_a", new Map(), generations);
+        return answer;
+      },
+      generations,
+    );
+    expect(value).toBe("new");
+    expect(reads).toBe(2);
+  });
+
+  it("reads once when no save lands, and ignores other schools' saves", async () => {
+    const { forgetSchoolReadsInFlight, readUnchangedBySave } = await import(
+      "./public-api-json"
+    );
+    const generations = new Map<string, number>();
+    let reads = 0;
+    const value = await readUnchangedBySave(
+      "sch_a",
+      async () => {
+        reads++;
+        forgetSchoolReadsInFlight("sch_b", new Map(), generations);
+        return "a";
+      },
+      generations,
+    );
+    expect(value).toBe("a");
+    expect(reads).toBe(1);
+  });
+
+  it("gives up after the last attempt and uses that answer", async () => {
+    const { forgetSchoolReadsInFlight, readUnchangedBySave } = await import(
+      "./public-api-json"
+    );
+    const generations = new Map<string, number>();
+    let reads = 0;
+    const value = await readUnchangedBySave(
+      "sch_a",
+      async () => {
+        reads++;
+        forgetSchoolReadsInFlight("sch_a", new Map(), generations);
+        return reads;
+      },
+      generations,
+      3,
+    );
+    expect(value).toBe(3);
+    expect(reads).toBe(3);
   });
 });

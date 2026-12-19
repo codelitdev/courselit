@@ -11,7 +11,11 @@ import { headers } from "next/headers";
 import type { LearnerEvent } from "./events";
 import { forwardedForHeaders } from "./forwarded-for";
 import { communityHomeOffer } from "./home-community-offer";
-import { loadPublicJson, shareInFlight } from "./public-api-json";
+import {
+  loadPublicJson,
+  readUnchangedBySave,
+  shareInFlight,
+} from "./public-api-json";
 import { schoolCacheTag } from "./school-cache-tag";
 
 const API_URL = (process.env.API_URL ?? "http://127.0.0.1:4000").replace(/\/$/, "");
@@ -106,7 +110,10 @@ async function getFromApi<T>(
     // so the visitor's headers on the read underneath don't split the cache.
     const tags = options.tags ?? [schoolCacheTag(schoolId)];
     return await unstable_cache(
-      () => shareInFlight(url, () => loadPublicJson<T>(url, visitor)),
+      () =>
+        readUnchangedBySave(schoolId, () =>
+          shareInFlight(url, () => loadPublicJson<T>(url, visitor)),
+        ),
       ["public-api", url],
       { revalidate: 60, tags },
     )();
