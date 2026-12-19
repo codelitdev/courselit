@@ -582,7 +582,7 @@ describe.serial("school import's blog posts", () => {
       authorSchoolAccountId: owner!.id,
       featuredImage: { url: "https://media.example/post-cover" },
     });
-    expect(published.publishedAt?.toISOString()).toBe("2025-02-01T00:00:00.000Z");
+    expect(published.publishedAt?.toISOString()).toBe("2025-01-01T00:00:00.000Z");
     expect(published.content).toEqual(published.draftContent);
     // The editor's default profile keeps v0's inline images.
     expect(JSON.stringify(published.content)).toContain("https://media.example/inline.png");

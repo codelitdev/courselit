@@ -220,15 +220,7 @@ export function cleanMainNode(value: unknown): unknown {
   let attrs = pick(value.attrs, V0_NODE_ATTRS[type]);
   if (type === "codeBlock") {
     // Code is plain text: line breaks become newlines, marks go.
-    const code = (Array.isArray(value.content) ? value.content : [])
-      .map((child) =>
-        isRecord(child) && typeof child.text === "string"
-          ? child.text
-          : isRecord(child) && /^hard_?[bB]reak$/.test(String(child.type))
-            ? "\n"
-            : textOf(child),
-      )
-      .join("");
+    const code = codeText(value);
     return {
       type,
       ...(attrs ? { attrs } : {}),
@@ -259,6 +251,36 @@ export function cleanMainNode(value: unknown): unknown {
   };
 }
 
+/** A code block's code: line breaks become newlines, marks go. */
+function codeText(node: Json): string {
+  return (Array.isArray(node.content) ? node.content : [])
+    .map((child) =>
+      isRecord(child) && typeof child.text === "string"
+        ? child.text
+        : isRecord(child) && /^hard_?[bB]reak$/.test(String(child.type))
+          ? "\n"
+          : textOf(child),
+    )
+    .join("");
+}
+
+/** v0's older editor (snake_case nodes) kept each line of code as a
+ * `code_block` of its own; adjacent ones become one, empty ones blank lines. */
+function mergeOldCodeBlocks(doc: unknown): unknown {
+  if (!isRecord(doc) || !Array.isArray(doc.content)) return doc;
+  const content: unknown[] = [];
+  for (const block of doc.content) {
+    const previous = content.at(-1);
+    if (isRecord(block) && block.type === "code_block" && isRecord(previous) && previous.type === "code_block") {
+      const code = `${codeText(previous)}\n${codeText(block)}`;
+      content[content.length - 1] = { type: "code_block", content: [{ type: "text", text: code }] };
+      continue;
+    }
+    content.push(block);
+  }
+  return { ...doc, content };
+}
+
 /**
  * A v0 blog post's body (a course's `description`: a Tiptap document as a
  * JSON string, or plain text from older posts) for the blog editor, which
@@ -279,7 +301,7 @@ export function importMainBlogDocument(description: string): {
     const lines = description.split("\n").filter((line) => line.trim());
     return { content: { type: "doc", content: lines.map((line) => paragraph(line)) }, warnings };
   }
-  parsed = cleanMainNode(parsed);
+  parsed = cleanMainNode(mergeOldCodeBlocks(parsed));
   const valid = validateContent(defaultProfile, parsed as never);
   if (valid.content && !valid.diagnostics.some((item) => item.blocksSave)) {
     return { content: valid.content as Json, warnings };

@@ -5,9 +5,10 @@
  *
  * - A post keeps its courseId as its public ID, and its slug unless another
  *   post already has it.
- * - A published, public post is published. v0 could also publish a post as
- *   unlisted (reachable by link, left off the blog list); 1.0 has no such
- *   state, so it comes in as a draft, with a warning, for the owner to decide.
+ * - A published, public post is published, dated when it was created. v0
+ *   could also publish a post as unlisted (reachable by link, left off the
+ *   blog list); 1.0 has no such state, so it comes in as a draft, with a
+ *   warning, for the owner to decide.
  * - v0 gave every product a payment plan, posts included. Posts have no
  *   price in 1.0, so those plans are counted and not imported.
  */
@@ -374,7 +375,9 @@ export async function importLegacyBlogPosts(
               excerpt: post.excerpt,
               featuredImage,
               meta,
-              publishedAt: post.updatedAt,
+              // v0 has no publish date, and its data migrations touched
+              // `updatedAt`; a post's creation is the closest to it.
+              publishedAt: post.createdAt,
             }
           : {}),
         createdAt: post.createdAt,

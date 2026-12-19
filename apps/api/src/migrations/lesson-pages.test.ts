@@ -213,6 +213,11 @@ describe("main blog document import", () => {
           },
           { type: "codeMirror", attrs: { language: "" }, content: [{ type: "text", text: "let a = 1;" }] },
           { type: "code_block", content: [{ type: "text", text: "one" }, { type: "hard_break" }, { type: "text", text: "two" }] },
+          // v0's older editor kept each line of code as its own block.
+          { type: "paragraph", content: [{ type: "text", text: "Lines" }] },
+          { type: "code_block", content: [{ type: "text", text: "a();" }] },
+          { type: "code_block" },
+          { type: "code_block", content: [{ type: "text", text: "b();" }] },
           {
             type: "orderedList",
             attrs: { order: 1, start: 1, type: null, dir: null },
@@ -237,6 +242,8 @@ describe("main blog document import", () => {
         },
         { type: "codeBlock", content: [{ type: "text", text: "let a = 1;" }] },
         { type: "codeBlock", content: [{ type: "text", text: "one\ntwo" }] },
+        { type: "paragraph", content: [{ type: "text", text: "Lines" }] },
+        { type: "codeBlock", content: [{ type: "text", text: "a();\n\nb();" }] },
         {
           type: "orderedList",
           attrs: { start: 1 },
