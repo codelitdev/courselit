@@ -14,6 +14,7 @@ set -euo pipefail
 CLI_PACKAGE="${COURSELIT_CLI_PACKAGE:-courselit@next}"
 NODE_MIN_MAJOR=24
 COMPOSE_MIN="2.20.0"
+MEM_MIN_GB=2
 
 if [ -t 2 ]; then
   BOLD=$'\033[1m' DIM=$'\033[2m' CYAN=$'\033[36m' GREEN=$'\033[32m' YELLOW=$'\033[33m' RED=$'\033[31m' RESET=$'\033[0m'
@@ -74,6 +75,15 @@ detect_platform() {
   # need glibc, which Alpine doesn't have.
   if [ "$DISTRO" = alpine ] && ! version_at_least "${VERSION_ID:-0}" "3.23.0"; then
     fail "On Alpine, CourseLit needs 3.23 or later, whose packages have Node.js $NODE_MIN_MAJOR. This server runs ${VERSION_ID:-an unknown version}."
+  fi
+
+  # On smaller servers the package manager itself gets killed for lack of
+  # memory, and CourseLit wouldn't run anyway. Servers sold as 2 GB report a
+  # little less.
+  local mem_kb
+  mem_kb="$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo 2>/dev/null || true)"
+  if [ -n "$mem_kb" ] && [ "$mem_kb" -lt $((MEM_MIN_GB * 1024 * 1024 * 9 / 10)) ]; then
+    fail "This server has $((mem_kb / 1024)) MB of memory, too little to set it up. CourseLit needs at least 4 GB; use a bigger server."
   fi
 }
 
