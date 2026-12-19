@@ -28,6 +28,7 @@ import {
   isLeadMagnetOffer,
   isPaidOffer,
   offerDescription,
+  offerIsLive,
   offerPriceLabel,
   offerSharePath,
   offerTitle,
@@ -136,9 +137,11 @@ function SiteHeader({
           {nav}
         </Text2>
       ) : null}
-      <Text2 theme={theme} className="ml-auto font-semibold">
-        {right ?? t("join")}
-      </Text2>
+      {right === "" ? null : (
+        <Text2 theme={theme} className="ml-auto font-semibold">
+          {right ?? t("join")}
+        </Text2>
+      )}
     </div>
   );
 }
@@ -168,33 +171,41 @@ function HomeBody({ data, schoolName: name }: { data: WizardData; schoolName: st
   const theme = useTheme();
   const t = useSiteText();
   const schoolName = name.trim() || t("yourSchool");
-  const title = offerTitle(data);
-  const desc = offerDescription(data);
-  const cover = data.offer === "course" ? data.course.cover : null;
+  // The real homepage, header and Join button show only published offers: a
+  // paid offer saved without a price stays off the site until it has one.
+  const offer = offerIsLive(data) ? data.offer : null;
+  const title = offer ? offerTitle(data) : "";
+  const desc = offer ? offerDescription(data) : "";
+  const cover = offer === "course" ? data.course.cover : null;
   // The real Home hero: the tagline, else the name once there is an offer.
-  const headline = homeHeadline(data.brand.tagline, schoolName, Boolean(data.offer));
+  const headline = homeHeadline(data.brand.tagline, schoolName, Boolean(offer));
   const cta =
-    data.offer === "course"
+    offer === "course"
       ? t("startLearning")
-      : data.offer === "community"
+      : offer === "community"
         ? t("joinCommunity")
-        : data.offer === "download"
+        : offer === "download"
           ? t("getDownload")
           : "";
-  const nav = !data.offer
+  const nav = !offer
     ? ""
-    : data.offer === "community"
+    : offer === "community"
       ? t("navCommunity")
       : t("navProducts");
   const section =
-    data.offer === "course"
+    offer === "course"
       ? t("sectionCourses")
-      : data.offer === "community"
+      : offer === "community"
         ? t("sectionCommunity")
         : t("sectionDownloads");
   return (
     <>
-      <SiteHeader data={data} schoolName={schoolName} nav={nav} />
+      <SiteHeader
+        data={data}
+        schoolName={schoolName}
+        nav={nav}
+        right={!offer ? "" : offer === "community" ? undefined : t("signIn")}
+      />
       {headline ? (
         <div className="flex flex-col items-start gap-4 px-6 py-10">
           <Header1 theme={theme}>{headline}</Header1>
