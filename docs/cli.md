@@ -45,7 +45,7 @@ Pins for development:
 | --- | --- |
 | `codelit/medialit` | `v0.10.3` |
 | `codelit/sendlit` | `v0.0.0` |
-| `codelit/courselit-api`, `-admin`, `-storefront` | `0.80.0-alpha.0`, pushed by hand: the first build with one school per self-hosted installation |
+| `codelit/courselit-api`, `-admin`, `-storefront` | `0.80.0-alpha.1`, pushed by hand. `0.80.0-alpha.0` was the first build with one school per self-hosted installation |
 
 ### Publishing
 
@@ -413,7 +413,7 @@ They share the ledger tables `migration_runs`, `migration_mappings` and `migrati
 
 1. **API and admin:** one school per self-hosted installation, created only by `SUPER_ADMIN_EMAIL`.
 2. **API image:** `courselit-internal` with schema migrations; MediaLit and SendLit image pins; RustFS validated.
-3. **CLI:** `install`, pinned to the hand-pushed `0.80.0-alpha.0` images.
+3. **CLI:** `install`, pinned to the hand-pushed `0.80.0-alpha.N` images of its own version.
 4. **Migration:** the bundle format, the export, and one-pass orchestration over the existing importers.
 5. **Migration:** the missing importers, most valuable first: memberships and progress, admin team, invoices and subscriptions, certificates, then the rest. Each one is its own pull request.
 6. **CLI:** `migrate`.
