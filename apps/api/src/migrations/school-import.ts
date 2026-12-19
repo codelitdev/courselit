@@ -97,6 +97,11 @@ function entityType(document: unknown): string {
   return typeof value === "string" ? value.toLowerCase() : "";
 }
 
+/** v0's internal free plan, which staff memberships use. */
+function isInternalPlan(plan: unknown): boolean {
+  return asRecord(plan)?.internal === true;
+}
+
 function normalizeEmail(value: string): string {
   return value.trim().toLowerCase();
 }
@@ -265,26 +270,37 @@ export async function importSchoolBundle(
           }),
         ),
       );
-      report.steps.push(
-        step(
-          "communities",
-          await importLegacyCommunities(tx, {
-            ...options,
-            exportData: {
-              communities: all(COMMUNITY_COLLECTIONS.communities),
-              plans: all("paymentplans").filter((plan) => entityType(plan) === "community"),
-              memberships: all("memberships").filter(
-                (membership) => entityType(membership) === "community",
-              ),
-              posts: all(COMMUNITY_COLLECTIONS.posts),
-              comments: all(COMMUNITY_COLLECTIONS.comments),
-              reactions: all(COMMUNITY_COLLECTIONS.reactions),
-              subscribers: all(COMMUNITY_COLLECTIONS.subscribers),
-              reports: all(COMMUNITY_COLLECTIONS.reports),
-            },
-          }),
-        ),
-      );
+      const communities = await importLegacyCommunities(tx, {
+        ...options,
+        exportData: {
+          communities: all(COMMUNITY_COLLECTIONS.communities),
+          plans: all("paymentplans").filter(
+            (plan) => entityType(plan) === "community" || isInternalPlan(plan),
+          ),
+          memberships: all("memberships").filter(
+            (membership) => entityType(membership) === "community",
+          ),
+          posts: all(COMMUNITY_COLLECTIONS.posts),
+          comments: all(COMMUNITY_COLLECTIONS.comments),
+          reactions: all(COMMUNITY_COLLECTIONS.reactions),
+          subscribers: all(COMMUNITY_COLLECTIONS.subscribers),
+          reports: all(COMMUNITY_COLLECTIONS.reports),
+        },
+      });
+      report.steps.push(step("communities", communities));
+      if (communities.rejectionByCode.community_merge_paid) {
+        block(
+          "community_merge_paid",
+          "This school has several communities with paid plans. This version has one community per school, and merging them would open paid discussions to every member, so they can't be moved yet.",
+        );
+        throw new Rollback();
+      }
+      if (communities.counts.communitiesMerged > 0) {
+        report.warnings.push({
+          code: "communities_merged",
+          message: `This version has one community per school, so the school's ${communities.counts.communitiesMerged + 1} communities became one, with a space for each. Members of several are one member, and only the first community's plans are offered.`,
+        });
+      }
       report.steps.push(
         step(
           "notifications",
@@ -417,7 +433,9 @@ function notImported(bundle: Bundle): Record<string, number> {
     if (IMPORTED_COLLECTIONS.has(name)) continue;
     const count =
       name === "paymentplans"
-        ? documents.filter((plan) => !["course", "community"].includes(entityType(plan))).length
+        ? documents.filter(
+            (plan) => !["course", "community"].includes(entityType(plan)) && !isInternalPlan(plan),
+          ).length
         : name === "memberships"
           ? documents.filter((membership) => entityType(membership) !== "community").length
           : documents.length;

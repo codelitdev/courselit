@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { uuidv7 } from "@codelitdev/platform";
 import * as schema from "../db/schema/index.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "../runtime.js";
@@ -7,6 +7,7 @@ import { seedWorld } from "../seed.js";
 import { importLegacyDomains } from "./domains.js";
 import { importLegacyCommunities } from "./communities.js";
 import { importLegacyLearners } from "./learners.js";
+import { importLegacyProducts } from "./products.js";
 
 describe.serial("legacy community migration", () => {
   it("imports community-owned data, flattens replies, and is idempotent", async () => {
@@ -350,6 +351,319 @@ describe.serial("legacy community migration", () => {
         .from(schema.communityPosts)
         .where(eq(schema.communityPosts.publicId, "legacy-post-media")),
     ).toHaveLength(0);
+    await runtime.close();
+  });
+  it("imports a v0 community: owner as creator, v0 plans and roles", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    await importLegacyDomains(runtime.db, {
+      clock,
+      mode: "apply",
+      records: [{ _id: "legacy-domain-v0-community", name: "v0-community", email: world.owner.email }],
+    });
+    await importLegacyLearners(runtime.db, {
+      clock,
+      mode: "apply",
+      records: [
+        { _id: "v0-moderator", domain: "legacy-domain-v0-community", email: "moderator@example.com" },
+        { _id: "v0-commenter", domain: "legacy-domain-v0-community", email: "commenter@example.com" },
+      ],
+    });
+    // v0's own shapes: no creator on the community, which names its default
+    // plan; amounts in the field each plan type uses.
+    const v0Plan = (planId: string, fields: Record<string, unknown>) => ({
+      planId,
+      domain: "legacy-domain-v0-community",
+      entityId: "v0-community",
+      entityType: "community",
+      userId: "v0-owner",
+      name: planId,
+      archived: false,
+      internal: false,
+      oneTimeAmount: 0,
+      emiAmount: 0,
+      emiTotalInstallments: 0,
+      subscriptionMonthlyAmount: 0,
+      subscriptionYearlyAmount: 0,
+      ...fields,
+    });
+    const result = await importLegacyCommunities(runtime.db, {
+      clock,
+      mode: "apply",
+      exportData: {
+        communities: [
+          {
+            communityId: "v0-community",
+            domain: "legacy-domain-v0-community",
+            name: "Makers",
+            slug: "makers",
+            defaultPaymentPlan: "v0-monthly",
+          },
+        ],
+        plans: [
+          v0Plan("v0-monthly", { type: "subscription", subscriptionMonthlyAmount: 9.5 }),
+          v0Plan("v0-lifetime", { type: "onetime", oneTimeAmount: 99 }),
+          v0Plan("v0-old", { type: "subscription", subscriptionYearlyAmount: 50, archived: true }),
+          // The internal free plan v0 put staff on; it names no community.
+          { planId: "v0-internal", domain: "legacy-domain-v0-community", userId: "v0-owner", name: "Internal", type: "free", internal: true, archived: false },
+        ],
+        memberships: [
+          { membershipId: "v0-m1", entityId: "v0-community", entityType: "community", userId: "v0-moderator", paymentPlanId: "v0-internal", role: "moderate", status: "active" },
+          { membershipId: "v0-m2", entityId: "v0-community", entityType: "community", userId: "v0-commenter", paymentPlanId: "v0-lifetime", role: "comment", status: "pending" },
+        ],
+        posts: [],
+        comments: [],
+        reactions: [],
+        subscribers: [],
+        reports: [],
+      },
+    });
+    expect(result.rejectionByCode).toEqual({});
+    expect(result.counts).toMatchObject({
+      communitiesImported: 1,
+      plansImported: 3,
+      internalPlansSkipped: 1,
+      membershipsImported: 2,
+    });
+    const [community] = await runtime.db
+      .select({ createdBy: schema.communities.createdBy })
+      .from(schema.communities)
+      .where(eq(schema.communities.publicId, "v0-community"));
+    expect(community?.createdBy).toBe(world.owner.id);
+    const plans = await runtime.db
+      .select({
+        publicId: schema.storefrontPlans.publicId,
+        kind: schema.storefrontPlans.kind,
+        amountMinor: schema.storefrontPlans.amountMinor,
+        billingInterval: schema.storefrontPlans.billingInterval,
+        subscriptionMonthlyAmount: schema.storefrontPlans.subscriptionMonthlyAmount,
+        subscriptionYearlyAmount: schema.storefrontPlans.subscriptionYearlyAmount,
+        oneTimeAmount: schema.storefrontPlans.oneTimeAmount,
+        status: schema.storefrontPlans.status,
+        isDefault: schema.storefrontPlans.isDefault,
+      })
+      .from(schema.storefrontPlans)
+      .where(eq(schema.storefrontPlans.entityId, "v0-community"));
+    expect(plans.sort((a, b) => a.publicId.localeCompare(b.publicId))).toEqual([
+      // Only the amount a plan uses is kept; v0's zeros in the rest aren't.
+      { publicId: "v0-lifetime", kind: "one_time", amountMinor: 9900, billingInterval: null, subscriptionMonthlyAmount: null, subscriptionYearlyAmount: null, oneTimeAmount: 99, status: "active", isDefault: false },
+      { publicId: "v0-monthly", kind: "subscription", amountMinor: 950, billingInterval: "month", subscriptionMonthlyAmount: 9.5, subscriptionYearlyAmount: null, oneTimeAmount: null, status: "active", isDefault: true },
+      { publicId: "v0-old", kind: "subscription", amountMinor: 5000, billingInterval: "year", subscriptionMonthlyAmount: null, subscriptionYearlyAmount: 50, oneTimeAmount: null, status: "archived", isDefault: false },
+    ]);
+    const roles = await runtime.db
+      .select({
+        publicId: schema.learnerMemberships.publicId,
+        role: schema.learnerMemberships.role,
+        paymentPlanId: schema.learnerMemberships.paymentPlanId,
+      })
+      .from(schema.learnerMemberships)
+      .where(eq(schema.learnerMemberships.entityId, "v0-community"));
+    // v0's roles are kept as they were, whatever the status.
+    expect(roles.filter(({ publicId }) => publicId.startsWith("v0-m")).sort((a, b) => a.publicId.localeCompare(b.publicId))).toEqual([
+      { publicId: "v0-m1", role: "moderate", paymentPlanId: null },
+      { publicId: "v0-m2", role: "comment", paymentPlanId: "v0-lifetime" },
+    ]);
+    await runtime.close();
+  });
+  it("merges a school's several v0 communities into one, as spaces", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    await importLegacyDomains(runtime.db, {
+      clock,
+      mode: "apply",
+      records: [{ _id: "legacy-domain-merge", name: "merge-school", email: world.owner.email }],
+    });
+    await importLegacyLearners(runtime.db, {
+      clock,
+      mode: "apply",
+      records: [
+        { _id: "both-groups", domain: "legacy-domain-merge", email: "both@example.com" },
+        { _id: "second-only", domain: "legacy-domain-merge", email: "second@example.com" },
+      ],
+    });
+    await importLegacyProducts(runtime.db, {
+      clock,
+      mode: "apply",
+      courses: [
+        {
+          _id: "65a000000000000000000099",
+          courseId: "included-course",
+          domain: "legacy-domain-merge",
+          title: "Included course",
+          slug: "included-course",
+          type: "course",
+          creatorId: world.owner.id,
+          published: true,
+          privacy: "public",
+          groups: [],
+          lessons: [],
+          createdAt: "2025-01-01T00:00:00.000Z",
+          updatedAt: "2025-01-01T00:00:00.000Z",
+        },
+      ],
+      lessons: [],
+    });
+    const community = (communityId: string, name: string, createdAt: string) => ({
+      communityId,
+      domain: "legacy-domain-merge",
+      name,
+      slug: communityId,
+      categories: ["General", "Wins"],
+      defaultPaymentPlan: `${communityId}-free`,
+      enabled: true,
+      createdAt,
+      updatedAt: createdAt,
+    });
+    const freePlan = (communityId: string) => ({ planId: `${communityId}-free`, entityId: communityId, entityType: "community", name: "Free", type: "free", archived: false, internal: false });
+    const membership = (membershipId: string, communityId: string, userId: string, fields: Record<string, unknown>) => ({ membershipId, entityId: communityId, entityType: "community", userId, paymentPlanId: `${communityId}-free`, ...fields });
+    const post = (postId: string, communityId: string) => ({ postId, communityId, userId: "both-groups", title: postId, content: "Hello", category: "Wins" });
+    // How v0 keeps a post's file.
+    const picture = {
+      type: "image",
+      title: "photo.png",
+      media: { mediaId: "v0-photo", file: "https://media.example/v0-photo.png", mimeType: "image/png", originalFileName: "photo.png", size: 10, access: "public" },
+    };
+    const result = await importLegacyCommunities(runtime.db, {
+      clock,
+      mode: "apply",
+      exportData: {
+        // The newer one comes first, so order doesn't decide the base.
+        communities: [
+          community("cohort-two", "Cohort two", "2025-06-01T00:00:00.000Z"),
+          community("cohort-one", "Cohort one", "2025-01-01T00:00:00.000Z"),
+          // Older, but learners couldn't use it, so it isn't the base.
+          { ...community("cohort-zero", "Cohort zero", "2024-01-01T00:00:00.000Z"), enabled: false },
+        ],
+        plans: [freePlan("cohort-one"), { ...freePlan("cohort-two"), includedProducts: ["included-course"] }, freePlan("cohort-zero")],
+        memberships: [
+          membership("m-1", "cohort-one", "both-groups", { status: "pending", role: "comment" }),
+          membership("m-2", "cohort-two", "both-groups", { status: "active", role: "moderate" }),
+          membership("m-3", "cohort-two", "second-only", { status: "active", role: "post" }),
+        ],
+        posts: [post("p-1", "cohort-one"), { ...post("p-2", "cohort-two"), media: [picture] }],
+        comments: [],
+        reactions: [],
+        subscribers: [],
+        reports: [],
+      },
+    });
+    expect(result.rejectionByCode).toEqual({});
+    expect(result.counts).toMatchObject({
+      communitiesImported: 1,
+      communitiesMerged: 2,
+      plansImported: 3,
+      membershipsImported: 2,
+      membershipsMerged: 1,
+      postsImported: 2,
+    });
+    expect(result.warnings.map(({ sourceId }) => sourceId).sort()).toEqual(["cohort-two", "cohort-zero"]);
+
+    const communities = await runtime.db
+      .select({ publicId: schema.communities.publicId, name: schema.communities.name, enabled: schema.communities.enabled })
+      .from(schema.communities)
+      .innerJoin(schema.schools, eq(schema.schools.id, schema.communities.schoolId))
+      .where(eq(schema.schools.subdomain, "merge-school"));
+    expect(communities).toEqual([{ publicId: "cohort-one", name: "Cohort one", enabled: true }]);
+    // Each v0 community is one space, its posts in it; categories don't split them.
+    const posts = await runtime.db
+      .select({ publicId: schema.communityPosts.publicId, space: schema.spaces.name })
+      .from(schema.communityPosts)
+      .innerJoin(schema.spaces, eq(schema.spaces.id, schema.communityPosts.spaceId))
+      .where(inArray(schema.communityPosts.publicId, ["p-1", "p-2"]));
+    expect(posts.sort((a, b) => a.publicId.localeCompare(b.publicId))).toEqual([
+      { publicId: "p-1", space: "Cohort one" },
+      { publicId: "p-2", space: "Cohort two" },
+    ]);
+    // Someone in both is one member: active, with the higher role.
+    const members = await runtime.db
+      .select({ email: schema.schoolAccounts.email, status: schema.learnerMemberships.status, role: schema.learnerMemberships.role, plan: schema.learnerMemberships.paymentPlanId })
+      .from(schema.learnerMemberships)
+      .innerJoin(schema.schoolAccounts, eq(schema.schoolAccounts.id, schema.learnerMemberships.schoolAccountId))
+      .where(and(eq(schema.learnerMemberships.entityType, "community"), eq(schema.learnerMemberships.entityId, "cohort-one")));
+    expect(members.filter(({ email }) => email !== world.owner.email).sort((a, b) => a.email.localeCompare(b.email))).toEqual([
+      { email: "both@example.com", status: "active", role: "moderate", plan: "cohort-two-free" },
+      { email: "second@example.com", status: "active", role: "post", plan: "cohort-two-free" },
+    ]);
+    // Both plans belong to the one community; only the base's is offered.
+    const plans = await runtime.db
+      .select({ publicId: schema.storefrontPlans.publicId, entityId: schema.storefrontPlans.entityId, status: schema.storefrontPlans.status, isDefault: schema.storefrontPlans.isDefault, includedProducts: schema.storefrontPlans.includedProducts })
+      .from(schema.storefrontPlans)
+      .where(inArray(schema.storefrontPlans.publicId, ["cohort-one-free", "cohort-two-free"]));
+    expect(plans.sort((a, b) => a.publicId.localeCompare(b.publicId))).toEqual([
+      { publicId: "cohort-one-free", entityId: "cohort-one", status: "active", isDefault: true, includedProducts: [] },
+      { publicId: "cohort-two-free", entityId: "cohort-one", status: "archived", isDefault: false, includedProducts: ["included-course"] },
+    ]);
+    // The post's file joins the school's catalog, in v0's MediaLit group.
+    const files = await runtime.db
+      .select({ mediaLitId: schema.media.mediaLitId, group: schema.media.mediaLitGroup })
+      .from(schema.media)
+      .innerJoin(schema.mediaReferences, eq(schema.mediaReferences.mediaId, schema.media.id))
+      .where(and(eq(schema.mediaReferences.resourceType, "community_content"), eq(schema.mediaReferences.resourcePublicId, "p-2")));
+    expect(files).toEqual([{ mediaLitId: "v0-photo", group: "merge-school" }]);
+    await runtime.close();
+  });
+
+  it("doesn't merge communities that charge, which would give their content away", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    await importLegacyDomains(runtime.db, {
+      clock,
+      mode: "apply",
+      records: [{ _id: "legacy-domain-paid", name: "paid-school", email: world.owner.email }],
+    });
+    const result = await importLegacyCommunities(runtime.db, {
+      clock,
+      mode: "apply",
+      exportData: {
+        communities: [
+          { communityId: "free-one", domain: "legacy-domain-paid", name: "Free", createdAt: "2025-01-01T00:00:00.000Z" },
+          { communityId: "paid-one", domain: "legacy-domain-paid", name: "Paid", createdAt: "2025-02-01T00:00:00.000Z" },
+        ],
+        plans: [{ planId: "paid-plan", entityId: "paid-one", entityType: "community", name: "Paid", type: "onetime", oneTimeAmount: 10 }],
+        memberships: [],
+        posts: [],
+        comments: [],
+        reactions: [],
+        subscribers: [],
+        reports: [],
+      },
+    });
+    expect(result.rejectionByCode).toMatchObject({ community_merge_paid: 1 });
+    await runtime.close();
+  });
+  it("prices v0 plans in the school's currency's minor unit", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    await importLegacyDomains(runtime.db, {
+      clock,
+      mode: "apply",
+      records: [{ _id: "legacy-domain-yen", name: "yen-school", email: world.owner.email, settings: { currencyISOCode: "jpy" } }],
+    });
+    const result = await importLegacyCommunities(runtime.db, {
+      clock,
+      mode: "apply",
+      exportData: {
+        communities: [{ communityId: "yen-community", domain: "legacy-domain-yen", name: "Yen", enabled: true }],
+        plans: [{ planId: "yen-plan", entityId: "yen-community", entityType: "community", name: "Lifetime", type: "onetime", oneTimeAmount: 1000, subscriptionMonthlyAmount: 0, archived: false, internal: false }],
+        memberships: [],
+        posts: [],
+        comments: [],
+        reactions: [],
+        subscribers: [],
+        reports: [],
+      },
+    });
+    expect(result.rejectionByCode).toEqual({});
+    const [plan] = await runtime.db
+      .select({ amountMinor: schema.storefrontPlans.amountMinor })
+      .from(schema.storefrontPlans)
+      .where(eq(schema.storefrontPlans.publicId, "yen-plan"));
+    // JPY has no minor unit: ¥1,000 is 1000, not 100000.
+    expect(plan?.amountMinor).toBe(1000);
     await runtime.close();
   });
 });

@@ -103,6 +103,9 @@ describe.serial("legacy payment-plan migration", () => {
         userId: world.owner.id,
         name: "Yearly",
         type: "subscription",
+        // v0 stores 0 in the amounts a plan doesn't use.
+        oneTimeAmount: 0,
+        subscriptionMonthlyAmount: 0,
         subscriptionYearlyAmount: 100,
         archived: false,
         internal: false,
@@ -157,6 +160,12 @@ describe.serial("legacy payment-plan migration", () => {
       billingInterval: "month",
       isDefault: true,
       includesAllProducts: false,
+    });
+    expect(rows.find((row) => row.publicId === "legacy-plan-yearly")).toMatchObject({
+      billingInterval: "year",
+      oneTimeAmount: null,
+      subscriptionMonthlyAmount: null,
+      subscriptionYearlyAmount: 100,
     });
     expect(rows.every((row) => row.includesAllProducts === false)).toBe(true);
     expect(rows.find((row) => row.publicId === "legacy-plan-emi")).toMatchObject({
