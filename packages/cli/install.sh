@@ -79,9 +79,17 @@ detect_platform() {
 
   # On smaller servers the package manager itself gets killed for lack of
   # memory, and CourseLit wouldn't run anyway. Servers sold as 2 GB report a
-  # little less.
-  local mem_kb
+  # little less. In a container (some VPSes are), /proc/meminfo can show the
+  # host's memory, so a lower cgroup limit wins ("max" means none).
+  local mem_kb limit
   mem_kb="$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo 2>/dev/null || true)"
+  for limit in /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_bytes; do
+    limit="$(cat "$limit" 2>/dev/null || true)"
+    case "$limit" in
+      '' | max | *[!0-9]*) ;;
+      *) if [ -z "$mem_kb" ] || [ $((limit / 1024)) -lt "$mem_kb" ]; then mem_kb=$((limit / 1024)); fi ;;
+    esac
+  done
   if [ -n "$mem_kb" ] && [ "$mem_kb" -lt $((MEM_MIN_GB * 1024 * 1024 * 9 / 10)) ]; then
     fail "This server has $((mem_kb / 1024)) MB of memory, too little to set it up. CourseLit needs at least 4 GB; use a bigger server."
   fi
