@@ -112,6 +112,7 @@ describe.serial("school import from a bundle", () => {
       "payment_plans",
       "communities",
       "enrolments",
+      "invoices",
       "notifications",
     ]);
     // The learner step sees the school the dry run would create.
@@ -891,5 +892,92 @@ describe.serial("school import's enrolments", () => {
       issuedAt: new Date("2025-05-01T00:00:00.000Z"),
       revokedAt: null,
     });
+  });
+
+  it("moves paid invoices as payment history", async () => {
+    const { clock, db } = await setup();
+    const invoice = (invoiceId: string, fields: Record<string, unknown>) => ({
+      invoiceId,
+      domain: { $oid: DOMAIN_ID },
+      membershipSessionId: "session",
+      status: "paid",
+      paymentProcessor: "stripe",
+      currencyISOCode: "usd",
+      createdAt: "2025-03-01T00:00:00.000Z",
+      updatedAt: "2025-03-01T00:05:00.000Z",
+      ...fields,
+    });
+    const report = await importSchoolBundle(db, {
+      bundle: bundle({
+        courses: [course],
+        lessons: [lesson("lesson-text", { type: "text", content: { type: "doc", content: [] } })],
+        paymentplans: [
+          plan("course-plan", { entityId: "course-1", entityType: "course", type: "onetime", oneTimeAmount: 19.99 }),
+          plan("community-plan", { entityId: "community-1", entityType: "community", type: "subscription", subscriptionMonthlyAmount: 5 }),
+        ],
+        communities: [{ communityId: "community-1", domain: { $oid: DOMAIN_ID }, name: "Club", enabled: true, defaultPaymentPlan: "community-plan" }],
+        memberships: [
+          membership("enrolment-1", { entityType: "course", entityId: "course-1", paymentPlanId: "course-plan" }),
+          membership("club-1", { entityType: "community", entityId: "community-1", paymentPlanId: "community-plan", userId: "unsubscribed-user" }),
+        ],
+        invoices: [
+          invoice("inv-course", { membershipId: "enrolment-1", amount: 19.99, paymentProcessorTransactionId: "pi_123" }),
+          invoice("inv-club", { membershipId: "club-1", amount: 5, paymentProcessor: "razorpay", currencyISOCode: "USD" }),
+          // A checkout that was started and never paid.
+          invoice("inv-abandoned", { membershipId: "enrolment-1", amount: 19.99, status: "pending" }),
+          invoice("inv-lemon", { membershipId: "enrolment-1", amount: 19.99, paymentProcessor: "lemonsqueezy" }),
+          invoice("inv-orphan", { membershipId: "no-such-membership", amount: 1 }),
+        ],
+      }),
+      clock,
+      mode: "apply",
+      oneSchool: true,
+    });
+
+    expect(report.status).toBe("imported");
+    const invoices = report.steps.find((step) => step.name === "invoices")!;
+    expect(invoices.counts).toMatchObject({ imported: 2, notPaid: 1, productInvoices: 1, communityInvoices: 1 });
+    expect(invoices.rejectionByCode).toEqual({ provider_unsupported: 1, membership_mapping_missing: 1 });
+    expect(report.notImported).not.toHaveProperty("invoices");
+
+    const [enrolment] = await db
+      .select({ id: schema.learnerMemberships.id, accountId: schema.learnerMemberships.schoolAccountId })
+      .from(schema.learnerMemberships)
+      .where(eq(schema.learnerMemberships.publicId, "enrolment-1"));
+    const [sale] = await db
+      .select({
+        checkout: schema.storefrontCheckoutAttempts,
+        payment: schema.storefrontPayments,
+        invoice: schema.storefrontInvoices,
+      })
+      .from(schema.storefrontInvoices)
+      .innerJoin(schema.storefrontPayments, eq(schema.storefrontPayments.id, schema.storefrontInvoices.paymentId))
+      .innerJoin(schema.storefrontCheckoutAttempts, eq(schema.storefrontCheckoutAttempts.id, schema.storefrontInvoices.checkoutId));
+    expect(sale!.checkout).toMatchObject({
+      schoolAccountId: enrolment!.accountId,
+      membershipId: enrolment!.id,
+      provider: "stripe",
+      status: "paid",
+      currency: "USD",
+      amountMinor: 1999,
+    });
+    expect(sale!.payment).toMatchObject({
+      providerPaymentId: "pi_123",
+      kind: "one_time",
+      status: "succeeded",
+      amountMinor: 1999,
+      occurredAt: new Date("2025-03-01T00:05:00.000Z"),
+    });
+    expect(sale!.invoice).toMatchObject({ status: "paid", amountMinor: 1999, issuedAt: new Date("2025-03-01T00:00:00.000Z") });
+
+    const [clubPayment] = await db.select().from(schema.communityPayments);
+    expect(clubPayment).toMatchObject({
+      providerPaymentId: "v0-invoice:inv-club",
+      kind: "subscription",
+      currency: "USD",
+      amountMinor: 500,
+    });
+    const [clubInvoice] = await db.select().from(schema.communityInvoices);
+    expect(clubInvoice).toMatchObject({ paymentId: clubPayment!.id, status: "paid", amountMinor: 500 });
   });
 });
