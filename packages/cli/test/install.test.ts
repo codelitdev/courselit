@@ -4,8 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { parseInstallFlags } from "../src/cli.ts";
 import { ConfigError } from "../src/config.ts";
+import { parseEnvFile } from "../src/env-file.ts";
 import {
   configFromFlags,
+  install,
   loadPrevious,
   renderFiles,
   summarize,
@@ -13,6 +15,13 @@ import {
 } from "../src/install.ts";
 import { IMAGES } from "../src/pins.ts";
 import { buildMetadata } from "../src/render/metadata.ts";
+import {
+  type Choice,
+  PlainUi,
+  type SecretOptions,
+  type TextOptions,
+  type Ui,
+} from "../src/ui.ts";
 import { configWith, MEDIA } from "./fixtures.ts";
 
 const flags = parseInstallFlags([
@@ -173,5 +182,67 @@ describe("review step", () => {
     expect(summarize(configWith(MEDIA.rustfs, { localCerts: true }), "/d")).toContain(
       "Local certificates",
     );
+  });
+});
+
+/** Answers like a person pressing Enter, except for the secrets and review choices given. */
+function scriptedUi(secrets: string[], reviews: string[]): Ui {
+  return Object.assign(new PlainUi(() => {}), {
+    async text<T = string>(_question: string, opts: TextOptions<T> = {}) {
+      const value = opts.default ?? "";
+      return opts.check ? opts.check(value) : (value as T);
+    },
+    async secret(_question: string, opts: SecretOptions = {}) {
+      return secrets.shift() || opts.keep || "";
+    },
+    async choose<T extends string>(
+      question: string,
+      _choices: Choice<T>[],
+      defaultValue?: T,
+    ) {
+      const review = question.startsWith("Install CourseLit") && reviews.shift();
+      return (review || defaultValue) as T;
+    },
+  });
+}
+
+describe("changing answers", () => {
+  test("keeps the reviewed password over the environment's", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "courselit-review-"));
+    const saved = process.env.COURSELIT_SMTP_PASSWORD;
+    process.env.COURSELIT_SMTP_PASSWORD = "env-pass";
+    try {
+      await install(
+        parseInstallFlags([
+          "--dir",
+          dir,
+          "--domain",
+          "example.com",
+          "--admin-email",
+          "owner@example.com",
+          "--media",
+          "rustfs",
+          "--smtp-host",
+          "smtp.example.net",
+          "--smtp-user",
+          "mailer",
+          "--email-from-address",
+          "hello@example.com",
+          "--skip-checks",
+          "--no-start",
+        ]),
+        true,
+        // Types a new password, changes answers, then presses Enter to keep it.
+        scriptedUi(["typed-pass", ""], ["change", "install"]),
+      );
+      const env = parseEnvFile(
+        readFileSync(path.join(dir, "courselit", ".env"), "utf8"),
+      );
+      expect(env.get("EMAIL_PASS")).toBe("typed-pass");
+    } finally {
+      if (saved === undefined) delete process.env.COURSELIT_SMTP_PASSWORD;
+      else process.env.COURSELIT_SMTP_PASSWORD = saved;
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

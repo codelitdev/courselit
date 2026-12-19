@@ -235,12 +235,16 @@ async function verifyS3(ui: Ui, media: S3Media): Promise<S3Media> {
 /** The wizard's steps: installation, domain, files, email, review. */
 const STEPS = 5;
 
-/** Asks every question, offering flags and the previous answers as defaults. */
+/**
+ * Asks every question, offering flags and the previous answers as defaults.
+ * Credentials in `env` win over the previous ones.
+ */
 export async function askConfig(
   ui: Ui,
   name: string,
   flags: InstallFlags,
   previous: Previous,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<InstallConfig> {
   const meta = previous.metadata;
   ui.step(2, STEPS, "Domain and admin");
@@ -286,8 +290,7 @@ export async function askConfig(
       check: (v) => checkUrl(v, "MediaLit server URL", { allowHttp: true }),
     });
     const apiKey = await ui.secret("MediaLit API key", {
-      keep:
-        process.env[SECRET_ENV.medialitApiKey] || previous.env.get("MEDIALIT_APIKEY"),
+      keep: env[SECRET_ENV.medialitApiKey] || previous.env.get("MEDIALIT_APIKEY"),
     });
     media = { kind, server, apiKey };
   } else if (kind === "s3") {
@@ -295,10 +298,8 @@ export async function askConfig(
     let answers: Partial<S3Media> = {
       endpoint: flags.s3Endpoint ?? prevMedia?.endpoint,
       region: flags.s3Region ?? prevMedia?.region ?? "auto",
-      accessKey:
-        process.env[SECRET_ENV.s3AccessKey] || previous.env.get("S3_ACCESS_KEY"),
-      secretKey:
-        process.env[SECRET_ENV.s3SecretKey] || previous.env.get("S3_SECRET_KEY"),
+      accessKey: env[SECRET_ENV.s3AccessKey] || previous.env.get("S3_ACCESS_KEY"),
+      secretKey: env[SECRET_ENV.s3SecretKey] || previous.env.get("S3_SECRET_KEY"),
       privateBucket: flags.s3PrivateBucket ?? prevMedia?.privateBucket,
       publicBucket: flags.s3PublicBucket ?? prevMedia?.publicBucket,
       publicUrl: flags.s3PublicUrl ?? prevMedia?.publicUrl,
@@ -373,7 +374,7 @@ export async function askConfig(
       check: (v) => checkLine(v, "SMTP username", { optional: true }),
     }),
     pass: await ui.secret("SMTP password", {
-      keep: process.env[SECRET_ENV.smtpPassword] || previous.env.get("EMAIL_PASS"),
+      keep: env[SECRET_ENV.smtpPassword] || previous.env.get("EMAIL_PASS"),
       optional: true,
     }),
     fromName: await ui.text("From name", {
@@ -500,9 +501,15 @@ export async function install(
     let config: InstallConfig;
     if (ask) {
       // Asked again with the answers given until they're accepted.
-      let answers = { flags, previous };
+      let answers = { flags, previous, env: process.env };
       for (;;) {
-        config = await askConfig(ui, name, answers.flags, answers.previous);
+        config = await askConfig(
+          ui,
+          name,
+          answers.flags,
+          answers.previous,
+          answers.env,
+        );
         ui.step(5, STEPS, "Review");
         await checkServerSize(config);
         ui.note(summarize(config, dir), "Your answers");
@@ -526,6 +533,8 @@ export async function install(
             noLocalCerts: flags.noLocalCerts,
           },
           previous: answersAsPrevious(config, previous),
+          // The credentials just reviewed, not the environment's.
+          env: {},
         };
       }
     } else {
