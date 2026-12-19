@@ -7,6 +7,7 @@ import type { MediaLitClient } from "./media.js";
 import type { PaymentProvider } from "./payments.js";
 import type { DnsResolver } from "./school-hosts.js";
 import type { SendLitConfig } from "./sendlit-client.js";
+import type { StorefrontCache } from "./storefront-cache.js";
 import type { UnsplashClient } from "./unsplash.js";
 
 export type DispatchDeps = AuthRuntime & {
@@ -24,4 +25,7 @@ export type DispatchDeps = AuthRuntime & {
   sendLit: SendLitConfig;
   /** Optional DNS stub used by API tests for custom domain verification. */
   dnsResolver?: DnsResolver;
+  /** Clears a school's cached public data on the storefront after staff
+   * change it. Absent (tests, or not configured): nothing is sent. */
+  storefrontCache?: StorefrontCache;
 };

@@ -46,6 +46,10 @@ function courselitEnv(config: InstallConfig): Env {
     ["AUTH_SECRET", req("AUTH_SECRET")],
     ["API_KEY_PEPPER", req("API_KEY_PEPPER")],
     ["INTEGRATIONS_ENCRYPTION_KEY", req("INTEGRATIONS_ENCRYPTION_KEY")],
+    // After staff change a school, the API has the storefront drop its cached
+    // copy of the school's public data.
+    ["STOREFRONT_INTERNAL_URL", "http://storefront:3001"],
+    ["STOREFRONT_REVALIDATE_SECRET", req("STOREFRONT_REVALIDATE_SECRET")],
     ["PUBLIC_API_URL", `https://${host.api}`],
     ["WEB_ORIGIN", `https://${host.admin}`],
     ["PLATFORM_SITE_DOMAIN", config.domain],
@@ -307,6 +311,7 @@ ${healthy("api")}
     restart: unless-stopped
     environment:
       API_URL: "http://api:4000"
+      STOREFRONT_REVALIDATE_SECRET: ${q(req("STOREFRONT_REVALIDATE_SECRET"))}
     depends_on:
 ${healthy("api")}
 

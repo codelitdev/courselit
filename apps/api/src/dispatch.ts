@@ -639,6 +639,7 @@ import {
   reportAbuseUrl,
   storefrontPlanFlags,
 } from "./storefront-plan.js";
+import { changesPublicSite } from "./storefront-cache.js";
 import {
   createCoupon,
   deleteCoupon,
@@ -810,6 +811,28 @@ export async function dispatch(
   deps: DispatchDeps,
   request: IncomingRequest,
   options: DispatchOptions = {},
+): Promise<DispatchResponse> {
+  const staffSchool: { publicId?: string } = {};
+  const response = await dispatchRequest(deps, request, options, staffSchool);
+  // A successful staff write can change the school's public site: have the
+  // storefront drop its cached copy. Sent after the response is decided and
+  // never awaited, so it can't slow down or fail the change.
+  if (
+    staffSchool.publicId &&
+    deps.storefrontCache &&
+    changesPublicSite(request.method, response.status)
+  ) {
+    deps.storefrontCache.invalidateSchool(staffSchool.publicId);
+  }
+  return response;
+}
+
+async function dispatchRequest(
+  deps: DispatchDeps,
+  request: IncomingRequest,
+  options: DispatchOptions,
+  /** Filled in once the request is known to be a staff request for a school. */
+  staffSchool: { publicId?: string },
 ): Promise<DispatchResponse> {
   try {
     const [pathPart, queryString] = request.path.split("?", 2);
@@ -3589,6 +3612,7 @@ export async function dispatch(
       requestedPublicSchoolId: headerSchoolId(request.headers),
     });
     if (!school.ok) return errorResponse(school.error);
+    staffSchool.publicId = school.value.publicId;
 
     const context: PlatformRequestContext<string, string, CourseLitPermission> = {
       requestId: requestIdFrom(request, deps),
