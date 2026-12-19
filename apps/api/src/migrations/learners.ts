@@ -17,6 +17,8 @@ export type LearnerImportCounts = {
   ready: number;
   imported: number;
   alreadyMapped: number;
+  /** The owner's v0 user, linked to the account made with the school. */
+  linked: number;
   rejected: number;
 };
 
@@ -29,7 +31,6 @@ export type LearnerImportRejection = {
     | "invalid_name"
     | "invalid_timestamps"
     | "school_mapping_missing"
-    | "admin_record_requires_admin_import"
     | "duplicate_source_id"
     | "learner_conflict"
     | "mapping_target_missing";
@@ -71,7 +72,7 @@ function dateValue(value: unknown): Date | null {
   return Number.isFinite(date.getTime()) ? date : null;
 }
 
-function sourceIdFor(record: JsonRecord | null): string | null {
+export function v0UserSourceId(record: JsonRecord | null): string | null {
   if (!record) return null;
   return idValue(record.userId ?? record._id ?? record.id);
 }
@@ -115,7 +116,8 @@ const V0_ADMIN_PERMISSIONS = new Set([
   "community:manage",
 ]);
 
-function hasAdminIdentity(record: JsonRecord): boolean {
+/** A v0 user who was on the school's team. The team step makes them a member. */
+export function hasAdminIdentity(record: JsonRecord): boolean {
   if (record.isAdmin === true || record.isOwner === true) return true;
   if (
     Array.isArray(record.permissions) &&
@@ -159,6 +161,7 @@ export async function importLegacyLearners(
     ready: 0,
     imported: 0,
     alreadyMapped: 0,
+    linked: 0,
     rejected: 0,
   };
   const rejectionByCode: Record<string, number> = {};
@@ -184,7 +187,7 @@ export async function importLegacyLearners(
   try {
     for (const raw of input.records) {
       const record = asRecord(raw);
-      const sourceId = sourceIdFor(record);
+      const sourceId = v0UserSourceId(record);
       if (!record) {
         addRejection(rejection(null, "invalid_record"));
         continue;
@@ -229,10 +232,6 @@ export async function importLegacyLearners(
         continue;
       }
 
-      if (hasAdminIdentity(record)) {
-        addRejection(rejection(sourceId, "admin_record_requires_admin_import"));
-        continue;
-      }
       const domainId = idValue(record.domain ?? record.domainId);
       const schoolMapping = domainId
         ? await db
@@ -276,7 +275,49 @@ export async function importLegacyLearners(
         .where(and(eq(schema.schoolAccounts.schoolId, schoolId), eq(schema.schoolAccounts.email, normalized)))
         .limit(1);
       if (conflict[0]) {
-        addRejection(rejection(sourceId, "learner_conflict", { email: normalized }));
+        // Only the owner's account, made with the school, is linked to its
+        // v0 user, and only once. Any other account is a real conflict.
+        const [owner] = await db
+          .select({ id: schema.memberships.id })
+          .from(schema.memberships)
+          .where(
+            and(
+              eq(schema.memberships.schoolId, schoolId),
+              eq(schema.memberships.schoolAccountId, conflict[0].id),
+              eq(schema.memberships.isOwner, true),
+            ),
+          )
+          .limit(1);
+        const [taken] = await db
+          .select({ id: schema.migrationMappings.id })
+          .from(schema.migrationMappings)
+          .where(
+            and(
+              eq(schema.migrationMappings.sourceSystem, sourceSystem),
+              eq(schema.migrationMappings.sourceCollection, SOURCE_COLLECTION),
+              eq(schema.migrationMappings.targetTable, TARGET_TABLE),
+              eq(schema.migrationMappings.targetId, conflict[0].id),
+            ),
+          )
+          .limit(1);
+        if (!owner || taken) {
+          addRejection(rejection(sourceId, "learner_conflict", { email: normalized }));
+          continue;
+        }
+        counts.ready += 1;
+        if (mode === "dry_run") continue;
+        await db.insert(schema.migrationMappings).values({
+          id: uuidv7(input.clock),
+          sourceSystem,
+          sourceCollection: SOURCE_COLLECTION,
+          sourceId,
+          targetTable: TARGET_TABLE,
+          targetId: conflict[0].id,
+          schoolId,
+          runId,
+          createdAt: now,
+        });
+        counts.linked += 1;
         continue;
       }
       counts.ready += 1;

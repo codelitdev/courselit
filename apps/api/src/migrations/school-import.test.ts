@@ -105,6 +105,7 @@ describe.serial("school import from a bundle", () => {
     expect(report.steps.map((step) => step.name)).toEqual([
       "school",
       "learners",
+      "team",
       "products",
       "blog_posts",
       "payment_plans",
@@ -113,8 +114,10 @@ describe.serial("school import from a bundle", () => {
     ]);
     // The learner step sees the school the dry run would create.
     const learners = report.steps.find((step) => step.name === "learners")!;
-    expect(learners.counts).toMatchObject({ seen: 3, imported: 2 });
-    expect(learners.rejectionByCode).toEqual({ admin_record_requires_admin_import: 1 });
+    expect(learners.counts).toMatchObject({ seen: 3, imported: 2, linked: 1 });
+    expect(learners.rejectionByCode).toEqual({});
+    const team = report.steps.find((step) => step.name === "team")!;
+    expect(team.counts).toMatchObject({ seen: 1, owner: 1, imported: 0 });
     expect(report.notImported).toEqual({ sequences: 1, memberships: 1 });
     expect(await schools()).toEqual([]);
     expect(await users("owner@example.com")).toEqual([]);
@@ -607,5 +610,103 @@ describe.serial("school import's blog posts", () => {
       .from(schema.mediaReferences)
       .where(eq(schema.mediaReferences.resourceType, "blog_artwork"));
     expect(references).toEqual([{ type: "blog_artwork", id: "post-01" }]);
+  });
+});
+
+describe.serial("school import's team", () => {
+  const user = (userId: string, fields: Record<string, unknown>) => ({
+    _id: { $oid: `65a0000000000000000006${userId.length.toString().padStart(2, "0")}` },
+    userId,
+    domain: { $oid: DOMAIN_ID },
+    email: `${userId}@example.com`,
+    name: userId,
+    ...fields,
+  });
+
+  it("makes v0's admins members with the permissions they had", async () => {
+    const { clock, db } = await setup();
+    const base = bundle();
+    const report = await importSchoolBundle(db, {
+      bundle: bundle({
+        users: [
+          ...(base.collections.get("users") ?? []),
+          user("editor", {
+            permissions: ["course:enroll", "media:manage", "course:manage", "course:publish"],
+            createdAt: "2024-05-01T00:00:00.000Z",
+          }),
+          user("gone-admin", { permissions: ["site:manage"], deleted: true }),
+          user("titled-admin", { role: "admin", permissions: ["course:enroll"] }),
+        ],
+        courses: [
+          {
+            _id: { $oid: "65a000000000000000000041" },
+            courseId: "editor-course",
+            domain: { $oid: DOMAIN_ID },
+            title: "The editor's course",
+            slug: "editors-course",
+            type: "course",
+            creatorId: "editor",
+            published: false,
+            privacy: "unlisted",
+            groups: [],
+            lessons: [],
+            createdAt: "2025-01-01T00:00:00.000Z",
+            updatedAt: "2025-01-01T00:00:00.000Z",
+          },
+        ],
+      }),
+      clock,
+      mode: "apply",
+      oneSchool: true,
+    });
+
+    expect(report.status).toBe("imported");
+    const team = report.steps.find((step) => step.name === "team")!;
+    expect(team.counts).toMatchObject({ seen: 4, owner: 1, imported: 1, rejected: 2 });
+    expect(team.rejectionByCode).toEqual({ member_deactivated: 1, no_team_permissions: 1 });
+
+    const members = await db
+      .select({
+        email: schema.schoolAccounts.email,
+        userId: schema.schoolAccounts.userId,
+        isOwner: schema.memberships.isOwner,
+        permissions: schema.memberships.permissions,
+        presetId: schema.memberships.presetId,
+        createdAt: schema.memberships.createdAt,
+      })
+      .from(schema.memberships)
+      .innerJoin(
+        schema.schoolAccounts,
+        eq(schema.schoolAccounts.id, schema.memberships.schoolAccountId),
+      );
+    expect(members.map((member) => member.email).sort()).toEqual([
+      "editor@example.com",
+      "owner@example.com",
+    ]);
+    const editor = members.find((member) => member.email === "editor@example.com")!;
+    expect(editor).toMatchObject({
+      isOwner: false,
+      presetId: "custom",
+      createdAt: new Date("2024-05-01T00:00:00.000Z"),
+    });
+    expect(editor.permissions).toEqual([
+      "products:read",
+      "products:write",
+      "products:publish",
+      "media:read",
+      "media:write",
+      "certificates:read",
+      "certificates:write",
+    ]);
+    // Contacts all the same.
+    const accounts = await db
+      .select({ email: schema.schoolAccounts.email })
+      .from(schema.schoolAccounts);
+    expect(accounts.map((account) => account.email)).toEqual(
+      expect.arrayContaining(["gone-admin@example.com", "titled-admin@example.com"]),
+    );
+    // What a member made names them.
+    const [product] = await db.select().from(schema.products);
+    expect(product?.createdBy).toBe(editor.userId);
   });
 });

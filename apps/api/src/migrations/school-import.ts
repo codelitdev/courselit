@@ -22,6 +22,7 @@ import { importLegacyLearners } from "./learners.js";
 import { importLegacyNotifications } from "./notifications.js";
 import { importLegacyPaymentPlans } from "./payment-plans.js";
 import { importLegacyProducts } from "./products.js";
+import { importLegacyTeam } from "./team.js";
 import { checkV0MediaOnServer, type V0MediaCheck } from "./v0-media.js";
 
 export type SchoolImportMode = "dry_run" | "apply";
@@ -223,6 +224,9 @@ export async function importSchoolBundle(
 
       report.steps.push(
         step("learners", await importLegacyLearners(tx, { ...options, records: all("users") })),
+      );
+      report.steps.push(
+        step("team", await importLegacyTeam(tx, { ...options, records: all("users") })),
       );
       // v0 keeps blog posts as courses of type `blog`.
       const courses = all("courses");

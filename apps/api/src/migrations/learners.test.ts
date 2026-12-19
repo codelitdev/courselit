@@ -69,7 +69,7 @@ describe.serial("legacy learner migration", () => {
     await runtime.close();
   });
 
-  it("quarantines admin identities, invalid owners, and duplicate school emails", async () => {
+  it("imports admins as contacts, links the owner, and rejects duplicate school emails", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });
     const world = await seedWorld(runtime, clock);
@@ -77,6 +77,30 @@ describe.serial("legacy learner migration", () => {
       clock,
       mode: "apply",
       records: [{ _id: "legacy-domain-learner-rejections", name: "learner-rejections", email: world.owner.email }],
+    });
+    const [school] = await runtime.db
+      .select({ id: schema.schools.id })
+      .from(schema.schools)
+      .where(eq(schema.schools.subdomain, "learner-rejections"));
+    const existingUserId = crypto.randomUUID();
+    await runtime.db.insert(schema.user).values({
+      id: existingUserId,
+      name: "Existing",
+      email: "existing@example.com",
+      emailVerified: true,
+      createdAt: clock.now(),
+      updatedAt: clock.now(),
+    });
+    await runtime.db.insert(schema.schoolAccounts).values({
+      id: crypto.randomUUID(),
+      publicId: "existing-account",
+      schoolId: school!.id,
+      userId: existingUserId,
+      email: "existing@example.com",
+      displayName: "Existing",
+      status: "active",
+      createdAt: clock.now(),
+      updatedAt: clock.now(),
     });
     const result = await importLegacyLearners(runtime.db, {
       clock,
@@ -88,15 +112,19 @@ describe.serial("legacy learner migration", () => {
         { _id: "legacy-missing-school", domain: "missing-domain", email: "missing@example.com" },
         { _id: "legacy-valid", domain: "legacy-domain-learner-rejections", email: "duplicate@example.com" },
         { _id: "legacy-duplicate", domain: "legacy-domain-learner-rejections", email: "DUPLICATE@example.com" },
+        // The owner's account came with the school; their v0 user links to it.
+        { _id: "legacy-owner", domain: "legacy-domain-learner-rejections", email: world.owner.email, permissions: ["site:manage"] },
+        { _id: "legacy-owner-twin", domain: "legacy-domain-learner-rejections", email: world.owner.email.toUpperCase() },
+        // An account that isn't the owner's is never taken over.
+        { _id: "legacy-existing", domain: "legacy-domain-learner-rejections", email: "existing@example.com" },
       ],
       mode: "apply",
     });
-    expect(result.rejectionByCode).toMatchObject({
-      admin_record_requires_admin_import: 2,
+    expect(result.rejectionByCode).toEqual({
       school_mapping_missing: 1,
-      learner_conflict: 1,
+      learner_conflict: 3,
     });
-    expect(result.counts.imported).toBe(2);
+    expect(result.counts).toMatchObject({ imported: 4, linked: 1 });
     const schools = await runtime.db
       .select({ id: schema.schools.id })
       .from(schema.schools)
