@@ -232,6 +232,9 @@ async function verifyS3(ui: Ui, media: S3Media): Promise<S3Media> {
   return result.disableTagging ? { ...rest, disableTagging: true } : rest;
 }
 
+/** The wizard's steps: installation, domain, files, email, review. */
+const STEPS = 5;
+
 /** Asks every question, offering flags and the previous answers as defaults. */
 export async function askConfig(
   ui: Ui,
@@ -240,6 +243,7 @@ export async function askConfig(
   previous: Previous,
 ): Promise<InstallConfig> {
   const meta = previous.metadata;
+  ui.step(2, STEPS, "Domain and admin");
   let domain = await ui.text("Domain", {
     default: flags.domain ?? meta?.domain,
     placeholder: "example.com, or leave empty if you don't have one",
@@ -260,6 +264,7 @@ export async function askConfig(
     check: (v) => checkEmail(v),
   });
 
+  ui.step(3, STEPS, "Uploaded files");
   const kind = await ui.choose<MediaKind>(
     "Where should uploaded files live?",
     [
@@ -347,6 +352,7 @@ export async function askConfig(
     media = { kind };
   }
 
+  ui.step(4, STEPS, "Email");
   ui.info(
     "One SMTP account sends everything: sign-in codes, receipts and the schools' marketing email.",
   );
@@ -452,7 +458,10 @@ export async function install(
 ): Promise<InstallResult> {
   const baseDir = path.resolve(flags.dir ?? defaultBaseDir());
   try {
-    if (ask) ui.intro(`CourseLit installer ${CLI_VERSION}`);
+    if (ask) {
+      ui.intro(`CourseLit installer ${CLI_VERSION}`);
+      ui.step(1, STEPS, "Installation");
+    }
     const name = !ask
       ? checkName(flags.name ?? DEFAULT_NAME)
       : await ui.text("Installation name", {
@@ -474,20 +483,57 @@ export async function install(
       if (!report(docker, ui) || !report(ports, ui)) {
         throw new ConfigError("Fix the problems above, then run the installer again.");
       }
+      ui.success(
+        previous.metadata
+          ? "Docker and Docker Compose are ready"
+          : "Docker and Docker Compose are ready, and ports 80 and 443 are free",
+      );
     }
 
-    let config = ask
-      ? await askConfig(ui, name, flags, previous)
-      : configFromFlags(name, flags, process.env, previous);
-    if (!ask && config.media.kind === "s3" && !flags.skipChecks) {
-      config = { ...config, media: await verifyS3(ui, config.media) };
-    }
-
-    if (!flags.skipChecks) {
+    const checkServerSize = async (config: InstallConfig) => {
+      if (flags.skipChecks) return;
       report(
         checkSize(await readResources(baseDir), config.media.kind !== "existing"),
         ui,
       );
+    };
+    let config: InstallConfig;
+    if (ask) {
+      // Asked again with the answers given until they're accepted.
+      let answers = { flags, previous };
+      for (;;) {
+        config = await askConfig(ui, name, answers.flags, answers.previous);
+        ui.step(5, STEPS, "Review");
+        await checkServerSize(config);
+        ui.note(summarize(config, dir), "Your answers");
+        const next = await ui.choose(
+          "Install CourseLit with these answers?",
+          [
+            { value: "install", label: "Install" },
+            {
+              value: "change",
+              label: "Change answers",
+              hint: "asks again, with these filled in",
+            },
+          ],
+          "install",
+        );
+        if (next === "install") break;
+        answers = {
+          flags: {
+            skipChecks: flags.skipChecks,
+            localCerts: flags.localCerts,
+            noLocalCerts: flags.noLocalCerts,
+          },
+          previous: answersAsPrevious(config, previous),
+        };
+      }
+    } else {
+      config = configFromFlags(name, flags, process.env, previous);
+      if (config.media.kind === "s3" && !flags.skipChecks) {
+        config = { ...config, media: await verifyS3(ui, config.media) };
+      }
+      await checkServerSize(config);
     }
 
     if (!flags.noBackup && needsBackup(previous.metadata, IMAGES)) {
@@ -551,6 +597,50 @@ export async function install(
   } finally {
     ui.close();
   }
+}
+
+/** The answers, for the review step. Secrets stay out. */
+export function summarize(config: InstallConfig, dir: string): string {
+  const media = config.media;
+  const smtp = config.smtp;
+  const rows: [string, string][] = [
+    ["Directory", dir],
+    ["Admin", `https://${hostnames(config).admin}`],
+    ["Admin email", config.adminEmail],
+    [
+      "Files",
+      media.kind === "existing"
+        ? `MediaLit at ${media.server}`
+        : media.kind === "s3"
+          ? `S3 buckets ${media.privateBucket} and ${media.publicBucket} at ${media.endpoint}`
+          : "On this server's disk",
+    ],
+    ["Email", `${smtp.host}:${smtp.port}${smtp.user ? ` as ${smtp.user}` : ""}`],
+    ["Sent from", `${smtp.fromName} <${smtp.fromAddress}>`],
+    [
+      "HTTPS",
+      config.localCerts
+        ? "Local certificates (not trusted by browsers)"
+        : "Let's Encrypt",
+    ],
+  ];
+  return rows.map(([label, value]) => `${label.padEnd(12)}${value}`).join("\n");
+}
+
+/** Offers the answers just given, secrets included, as the defaults to change. */
+function answersAsPrevious(config: InstallConfig, previous: Previous): Previous {
+  const env = new Map(previous.env);
+  const keep = (name: string, value: string | undefined) => {
+    if (value) env.set(name, value);
+  };
+  const media = config.media;
+  if (media.kind === "existing") keep("MEDIALIT_APIKEY", media.apiKey);
+  if (media.kind === "s3") {
+    keep("S3_ACCESS_KEY", media.accessKey);
+    keep("S3_SECRET_KEY", media.secretKey);
+  }
+  keep("EMAIL_PASS", config.smtp.pass);
+  return { metadata: buildMetadata(config, IMAGES), env };
 }
 
 function showDns(config: InstallConfig, ui: Ui) {

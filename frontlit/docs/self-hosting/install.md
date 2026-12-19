@@ -76,7 +76,7 @@ Press Enter to accept the suggested answer shown in grey.
 | SMTP host, port, username, password | From your email provider's SMTP settings. |
 | From name and address | How your emails are signed, such as `My School` and `no-reply@example.com`. |
 
-You can press **Ctrl+C** at any time before the files are written. Nothing changes until then.
+At the end, the installer lists your answers. Choose **Install** to go on, or **Change answers** to go through the questions again with your answers filled in. You can press **Ctrl+C** at any time before you choose **Install**. Nothing changes until then.
 
 </Step>
 
