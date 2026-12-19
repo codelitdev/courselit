@@ -20,6 +20,7 @@ import { importLegacyCommunities } from "./communities.js";
 import { importLegacyDomains } from "./domains.js";
 import { importLegacyEnrolments } from "./enrolments.js";
 import { importLegacyInvoices } from "./invoices.js";
+import { importLegacyPages } from "./pages.js";
 import { importLegacyLearners } from "./learners.js";
 import { importLegacyNotifications } from "./notifications.js";
 import { importLegacyPaymentPlans } from "./payment-plans.js";
@@ -82,6 +83,8 @@ const IMPORTED_COLLECTIONS = new Set([
   "lessonevaluations",
   "certificates",
   "invoices",
+  "pages",
+  "userthemes",
   ...Object.values(COMMUNITY_COLLECTIONS),
 ]);
 
@@ -326,6 +329,24 @@ export async function importSchoolBundle(
       report.steps.push(
         step("invoices", await importLegacyInvoices(tx, { ...options, invoices: all("invoices") })),
       );
+      // Pages last among content: sales pages are for the products and
+      // communities above.
+      if (mapping) {
+        report.steps.push(
+          step(
+            "pages",
+            await importLegacyPages(tx, {
+              ...options,
+              schoolId: mapping.targetId,
+              group: typeof domain.name === "string" ? domain.name : "",
+              createdBy: owner.userId,
+              domain,
+              pages: all("pages"),
+              themes: all("userthemes"),
+            }),
+          ),
+        );
+      }
       report.steps.push(
         step(
           "notifications",
