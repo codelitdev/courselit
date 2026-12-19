@@ -9,6 +9,9 @@ import { and, eq } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import type { AppDb } from "../types.js";
 import { importMainLesson, type LessonImportWarning, type MainLessonType } from "./lesson-pages.js";
+import { LESSON_MEDIA_ACCEPT, mediaMatchesAcceptedTypes } from "@courselit/lesson-content";
+import { mediaRefFromCatalog } from "../media.js";
+import { catalogV0Media, parseV0Media, type V0Media } from "./v0-media.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
 const COURSE_COLLECTION = "courses";
@@ -50,15 +53,13 @@ export type ProductImportRejection = {
     | "duplicate_source_id"
     | "mapping_target_missing"
     | "invalid_lessons"
-    | "missing_lesson"
     | "lesson_course_mismatch"
     | "duplicate_lesson_id"
     | "invalid_lesson"
     | "invalid_lesson_type"
     | "invalid_lesson_content"
     | "invalid_quiz_content"
-    | "lesson_group_missing"
-    | "media_requires_medialit";
+    | "lesson_group_missing";
   details: Record<string, string | number | boolean | null>;
 };
 
@@ -95,11 +96,20 @@ export function quizFromMainContent(content: JsonRecord) {
   });
 }
 
-/** Something the import changed in a lesson it still imported (section 8). */
+/** What the import left out of a product or lesson it still imported. */
+export type ProductMediaWarning =
+  | "missing_lesson"
+  | "featured_image_invalid"
+  | "lesson_media_invalid"
+  | "lesson_media_type_mismatch"
+  | "lesson_media_unused";
+
+/** Something the import changed in a product or lesson it still imported
+ * (section 8). `lessonId` is absent for the product itself. */
 export type ProductImportWarning = {
   sourceId: string;
-  lessonId: string;
-  code: LessonImportWarning;
+  lessonId?: string;
+  code: LessonImportWarning | ProductMediaWarning;
 };
 
 export type ProductImportResult = {
@@ -145,7 +155,45 @@ type NormalizedLesson = {
   status: "draft" | "published";
   groupId: string;
   position: number;
+  /** The lesson's v0 file, for its `lesson_media` (file and SCORM lessons)
+   * or the empty media slots of its page blocks. */
+  media: V0Media | null;
 };
+
+/** Page blocks the lesson converter leaves for the v0 lesson's file. */
+const MEDIA_SLOT_BLOCKS = ["video", "audio", "pdf", "file"] as const;
+
+function mediaSlots(content: Record<string, unknown>): Array<{ type: string; attrs: JsonRecord }> {
+  const blocks = Array.isArray(content.content) ? content.content : [];
+  return blocks.filter(
+    (block): block is { type: string; attrs: JsonRecord } =>
+      !!block &&
+      typeof block === "object" &&
+      (MEDIA_SLOT_BLOCKS as readonly string[]).includes((block as JsonRecord).type as string) &&
+      !!asRecord((block as JsonRecord).attrs) &&
+      ((block as { attrs: JsonRecord }).attrs.media ?? null) === null,
+  );
+}
+
+const SCORM_ACCEPT = [".zip", "application/zip", "application/x-zip-compressed", "application/octet-stream"];
+
+/** Where a lesson's v0 file goes, or why it can't. */
+function placeLessonMedia(
+  type: NormalizedLesson["type"],
+  content: Record<string, unknown>,
+  media: V0Media,
+): ProductMediaWarning | null {
+  const file = { fileName: media.fileName, mimeType: media.mimeType };
+  if (type === "file") return null;
+  if (type === "scorm") {
+    return mediaMatchesAcceptedTypes(file, SCORM_ACCEPT) ? null : "lesson_media_type_mismatch";
+  }
+  const slots = mediaSlots(content);
+  if (slots.length === 0) return "lesson_media_unused";
+  return slots.every((slot) => mediaMatchesAcceptedTypes(file, LESSON_MEDIA_ACCEPT[slot.type] ?? []))
+    ? null
+    : "lesson_media_type_mismatch";
+}
 
 type NormalizedProduct = {
   sourceId: string;
@@ -165,6 +213,8 @@ type NormalizedProduct = {
   updatedAt: Date;
   groups: NormalizedGroup[];
   lessons: NormalizedLesson[];
+  featuredImage: V0Media | null;
+  mediaWarnings: Array<{ lessonId?: string; code: ProductMediaWarning }>;
 };
 
 function asRecord(value: unknown): JsonRecord | null {
@@ -384,8 +434,14 @@ function normalizeProduct(
   if (!createdAt || !updatedAt) {
     return { ok: false, error: rejection(sourceId, "invalid_timestamp") };
   }
+  const mediaWarnings: NormalizedProduct["mediaWarnings"] = [];
+  let featuredImage: V0Media | null = null;
   if (object.featuredImage) {
-    return { ok: false, error: rejection(sourceId, "media_requires_medialit") };
+    featuredImage = parseV0Media(object.featuredImage);
+    if (!featuredImage || !featuredImage.mimeType.startsWith("image/")) {
+      featuredImage = null;
+      mediaWarnings.push({ code: "featured_image_invalid" });
+    }
   }
   const groupsResult = normalizeGroups(object.groups, sourceId);
   if (!groupsResult.ok) return groupsResult;
@@ -459,9 +515,6 @@ function normalizeProduct(
       }
       quiz = result.value;
     }
-    if (lesson.media) {
-      return { ok: false, error: rejection(sourceId, "media_requires_medialit", { lessonId }) };
-    }
     const imported = importMainLesson({
       type: type as MainLessonType,
       content: sourceContent,
@@ -479,6 +532,17 @@ function normalizeProduct(
     if (!groupId || (groups.length > 0 && !groupIds.has(groupId))) {
       return { ok: false, error: rejection(sourceId, "lesson_group_missing", { lessonId }) };
     }
+    let media: V0Media | null = null;
+    if (lesson.media) {
+      media = parseV0Media(lesson.media);
+      const problem = media
+        ? placeLessonMedia(imported.type, imported.content as Record<string, unknown>, media)
+        : "lesson_media_invalid";
+      if (problem) {
+        media = null;
+        mediaWarnings.push({ lessonId, code: problem });
+      }
+    }
     normalizedLessons.push({
       sourceId: lessonId,
       title: stringValue(lesson.title) ?? "",
@@ -489,6 +553,7 @@ function normalizeProduct(
       status: booleanOrDefault(lesson.published, false) ? "published" : "draft",
       groupId,
       position: sourceIndex + 1,
+      media,
       sourceIndex,
     });
   }
@@ -507,27 +572,17 @@ function normalizeProduct(
       lessonOrder: [],
     });
   }
-  const refs = (sourceLessonRefs as string[] | undefined)?.map((item) => item.trim()) ?? [];
-  for (const lessonId of refs) {
-    if (!lessonRecords.has(lessonId)) {
-      return {
-        ok: false,
-        error: rejection(sourceId, "missing_lesson", { lessonId }),
-      };
+  // v0 can list a lesson it has since deleted: skip it, keep the course.
+  const listed = (lessonId: string) => {
+    if (lessonRecords.has(lessonId)) return true;
+    if (!mediaWarnings.some((item) => item.lessonId === lessonId)) {
+      mediaWarnings.push({ lessonId, code: "missing_lesson" });
     }
-  }
+    return false;
+  };
+  const refs = ((sourceLessonRefs as string[] | undefined)?.map((item) => item.trim()) ?? []).filter(listed);
   for (const group of groups) {
-    for (const lessonId of group.lessonOrder) {
-      if (!lessonRecords.has(lessonId)) {
-        return {
-          ok: false,
-          error: rejection(sourceId, "missing_lesson", {
-            lessonId,
-            groupId: group.sourceId,
-          }),
-        };
-      }
-    }
+    group.lessonOrder = group.lessonOrder.filter(listed);
   }
   const orderedLessons: NormalizedLesson[] = [];
   const added = new Set<string>();
@@ -571,6 +626,8 @@ function normalizeProduct(
         ...lesson,
         position: position + 1,
       })),
+      featuredImage,
+      mediaWarnings,
     },
   };
 }
@@ -608,7 +665,9 @@ export function readLegacyProductExport(path: string): LegacyProductExport {
  * The creator's account: `creatorId` is either an account ID, or the v0 user
  * ID of someone the import has mapped to an account.
  */
-async function resolveCreator(
+/** A v0 author's account: a user ID that already exists here, or the v0
+ * user ID the import mapped (the school's owner, for example). */
+export async function resolveCreator(
   db: AppDb,
   sourceSystem: string,
   creatorId: string,
@@ -795,10 +854,46 @@ export async function importLegacyProducts(
           warnings.push({ sourceId: product.sourceId, lessonId: lesson.sourceId, code });
         }
       }
+      for (const warning of product.mediaWarnings) {
+        warnings.push({ sourceId: product.sourceId, ...warning });
+      }
       if (mode === "dry_run") continue;
 
       await db.transaction(async (tx) => {
         const productId = uuidv7(input.clock);
+        // v0 uploaded under the school's subdomain, its MediaLit group.
+        const [school] = await tx
+          .select({ subdomain: schema.schools.subdomain })
+          .from(schema.schools)
+          .where(eq(schema.schools.id, schoolId))
+          .limit(1);
+        const catalog = (media: V0Media) =>
+          catalogV0Media(tx, {
+            schoolId,
+            group: school?.subdomain ?? "",
+            media,
+            createdBy: creatorUserId,
+            clock: input.clock,
+          });
+        const reference = (
+          mediaId: string,
+          resourceType: "product_artwork" | "lesson_media" | "lesson_content",
+          resource: { id: string; publicId: string },
+          parent?: { id: string; publicId: string },
+        ) =>
+          tx.insert(schema.mediaReferences).values({
+            id: uuidv7(input.clock),
+            schoolId,
+            mediaId,
+            resourceType,
+            resourceInternalId: resource.id,
+            resourcePublicId: resource.publicId,
+            parentResourceInternalId: parent?.id ?? null,
+            parentResourcePublicId: parent?.publicId ?? null,
+            createdAt: now,
+            updatedAt: now,
+          });
+        const artwork = product.featuredImage ? await catalog(product.featuredImage) : null;
         const productRow = {
           id: productId,
           publicId: product.courseId,
@@ -813,11 +908,15 @@ export async function importLegacyProducts(
           certificate: product.certificate,
           discussions: product.kind === "course" ? product.discussions : false,
           createdBy: creatorUserId,
+          featuredImage: artwork ? mediaRefFromCatalog(artwork) : null,
           publishedAt: product.published ? product.updatedAt : null,
           createdAt: product.createdAt,
           updatedAt: product.updatedAt,
         };
         await tx.insert(schema.products).values(productRow);
+        if (artwork) {
+          await reference(artwork.id, "product_artwork", { id: productId, publicId: product.courseId });
+        }
         for (const group of product.groups) {
           const sectionId = uuidv7(input.clock);
           await tx.insert(schema.productSections).values({
@@ -861,6 +960,12 @@ export async function importLegacyProducts(
             throw new Error("lesson_group_missing");
           }
           const lessonInternalId = uuidv7(input.clock);
+          const lessonMedia = lesson.media ? await catalog(lesson.media) : null;
+          let content = lesson.content;
+          if (lessonMedia && lesson.type === "page") {
+            content = structuredClone(lesson.content);
+            for (const slot of mediaSlots(content)) slot.attrs.media = lessonMedia.publicId;
+          }
           await tx.insert(schema.lessons).values({
             id: lessonInternalId,
             publicId: lesson.sourceId,
@@ -870,7 +975,7 @@ export async function importLegacyProducts(
             title: lesson.title,
             type: lesson.type,
             // Imported content is what learners read on main: published, no draft.
-            content: lesson.content,
+            content,
             contentPublishedAt: product.updatedAt,
             requiresEnrollment: lesson.requiresEnrollment,
             status: lesson.status,
@@ -881,6 +986,13 @@ export async function importLegacyProducts(
             createdAt: product.createdAt,
             updatedAt: product.updatedAt,
           });
+          if (lessonMedia) {
+            await reference(
+              lessonMedia.id,
+              lesson.type === "page" ? "lesson_content" : "lesson_media",
+              { id: lessonInternalId, publicId: lesson.sourceId },
+            );
+          }
           await tx.insert(schema.migrationMappings).values({
             id: uuidv7(input.clock),
             sourceSystem,

@@ -367,16 +367,17 @@ Cloud-only items, outside the CLI:
 
 **Exists** in `apps/api/src/migrations/`, with dry-run and apply modes and safe re-runs:
 
-- domains → schools, marked as set up (no setup wizard or checklist), with their SendLit team queued
+- domains → schools, marked as set up (no setup wizard or checklist), with their SendLit team queued, the owner's selected school set, and v0's title, subtitle, currency and logo
 - learners, with their newsletter choice (`subscribedToUpdates`) sent to the school's SendLit team exactly, unsubscribes included, and a consent record saying it came from v0 (v0 users with any permission beyond `course:enroll` and `media:manage`, which every v0 learner has, are left for the admin team importer)
-- products and lessons (including lesson pages)
+- products and lessons (including lesson pages), with their cover images and lesson files; a lesson v0 lists but no longer has is skipped with a warning
+- media: each v0 file a product, lesson or the logo uses becomes a media catalog entry under its v0 MediaLit ID. Nothing is uploaded again. v0 uploaded under the school's subdomain as the MediaLit group, which the entry records (`media.media_lit_group`), so 1.0's group checks accept it. Media that is missing or doesn't fit its block is left out with a warning, not the whole product
 - payment plans
 - communities, with their memberships
 - notifications
 
 They share the ledger tables `migration_runs`, `migration_mappings` and `migration_rejections`.
 
-**One pass over a bundle** (`school-import.ts`): `courselit-internal import` reads a bundle from stdin and runs the importers above in order, in one transaction. Without `--apply` it rolls back at the end, so the dry run's report is the one an apply would give. An apply that's blocked (the installation already has a school, the school's address is taken, the bundle names another school, or the school has no owner) rolls back too. It creates the owner's account from v0's user when the installation doesn't have it yet. The report lists each step's counts and rejection codes, and the documents per collection that no importer reads yet (`notImported`).
+**One pass over a bundle** (`school-import.ts`): `courselit-internal import` reads a bundle from stdin and runs the importers above in order, in one transaction. Without `--apply` it rolls back at the end, so the dry run's report is the one an apply would give. An apply that's blocked (the installation already has a school, the school's address is taken, the bundle names another school, or the school has no owner) rolls back too. It creates the owner's account from v0's user when the installation doesn't have it yet. The report lists each step's counts, rejection codes and warning codes, and the documents per collection that no importer reads yet (`notImported`).
 
 **Missing:**
 
@@ -388,7 +389,7 @@ They share the ledger tables `migration_runs`, `migration_mappings` and `migrati
 | Invoices and subscriptions | Provider subscription IDs are kept, so active subscriptions continue on the school's own provider account |
 | Certificates and templates | Verification IDs are kept |
 | Pages, themes, menus, blogs | Unsupported blocks become `Unsupported` placeholders |
-| Media catalog | Reference rows only; nothing is uploaded again. Missing files are reported |
+| Media checks against MediaLit | The import trusts v0's media records and doesn't ask MediaLit whether each file exists. Communities, pages and inline images in lesson text still need their media moved |
 | Product discussions | The parity ledger names `migrations/product-discussions.ts`, but the file doesn't exist |
 | Email data into the school's SendLit team | See [4.4](#44-import-order) |
 | Salvage pass over existing rejection codes | For example, `drip_precision_loss` still rejects a whole course |

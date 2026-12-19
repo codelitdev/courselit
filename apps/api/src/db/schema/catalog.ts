@@ -28,6 +28,9 @@ export const media = pgTable(
       .notNull()
       .references(() => schools.id, { onDelete: "cascade" }),
     mediaLitId: text("media_lit_id").notNull(),
+    /** The MediaLit group the file was uploaded under. Null means the
+     * school's own id; a school moved from v0 keeps its subdomain. */
+    mediaLitGroup: text("media_lit_group"),
     canonicalUrl: text("canonical_url").notNull(),
     thumbnailUrl: text("thumbnail_url"),
     fileName: text("file_name").notNull(),

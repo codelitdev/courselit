@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "../runtime.js";
 import { seedWorld } from "../seed.js";
@@ -217,7 +217,7 @@ describe.serial("legacy product migration", () => {
     await runtime.close();
   });
 
-  it("rejects unsupported or lossy source records instead of dropping content", async () => {
+  it("rejects unsupported records and imports the rest with what it left out", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });
     const world = await seedWorld(runtime, clock);
@@ -253,18 +253,142 @@ describe.serial("legacy product migration", () => {
       lessons: [],
       mode: "dry_run",
     });
-    expect(result.counts).toMatchObject({ seen: 3, ready: 0, rejected: 3 });
-    expect(result.rejectionByCode).toMatchObject({
-      invalid_product_type: 1,
-      media_requires_medialit: 1,
-      missing_lesson: 1,
-    });
+    // An unusable cover or a deleted lesson leaves that out, not the course.
+    expect(result.counts).toMatchObject({ seen: 3, ready: 2, rejected: 1 });
+    expect(result.rejectionByCode).toEqual({ invalid_product_type: 1 });
+    expect(result.warnings).toEqual([
+      { sourceId: "legacy-course-media", code: "featured_image_invalid" },
+      { sourceId: "legacy-course-missing", lessonId: "missing-lesson", code: "missing_lesson" },
+    ]);
     expect(
       await runtime.db
         .select()
         .from(schema.migrationRejections)
-        .where(and(eq(schema.migrationRejections.runId, result.runId), eq(schema.migrationRejections.code, "missing_lesson"))),
+        .where(and(eq(schema.migrationRejections.runId, result.runId), eq(schema.migrationRejections.code, "invalid_product_type"))),
     ).toHaveLength(1);
+    await runtime.close();
+  });
+});
+
+describe("v0 media import", () => {
+  const v0Media = (mediaId: string, mimeType: string, access = "public") => ({
+    mediaId,
+    originalFileName: `${mediaId}.${mimeType.split("/")[1]}`,
+    mimeType,
+    size: 2048,
+    access,
+    caption: "",
+    ...(access === "public"
+      ? {
+          file: `https://media.example/${mediaId}`,
+          thumbnail: `https://media.example/${mediaId}/thumb`,
+        }
+      : {}),
+  });
+
+  it("keeps covers and lesson files in MediaLit and catalogs them", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    await importLegacyDomains(runtime.db, {
+      clock,
+      mode: "apply",
+      records: [{ _id: "legacy-domain-media", name: "media-school", email: world.owner.email }],
+    });
+    const lesson = (lessonId: string, courseId: string, type: string, media: unknown) => ({
+      lessonId,
+      courseId,
+      groupId: `${courseId}-section`,
+      title: lessonId,
+      type,
+      content: {},
+      media,
+      published: true,
+    });
+    const course = (courseId: string, type: string, featuredImage: unknown) => ({
+      _id: courseId,
+      courseId,
+      domain: "legacy-domain-media",
+      title: courseId,
+      slug: courseId,
+      type,
+      creatorId: world.owner.id,
+      published: true,
+      privacy: "public",
+      groups: [{ _id: `${courseId}-section`, name: "Section", rank: 1, lessonsOrder: [] }],
+      featuredImage,
+    });
+    const cover = v0Media("cover-1", "image/png");
+    const result = await importLegacyProducts(runtime.db, {
+      clock,
+      courses: [
+        course("video-course", "course", cover),
+        // The same cover again: one catalog entry, two products.
+        course("pdf-download", "download", cover),
+      ],
+      lessons: [
+        lesson("video-lesson", "video-course", "video", v0Media("video-1", "video/mp4")),
+        lesson("wrong-pdf", "video-course", "pdf", v0Media("image-1", "image/png")),
+        lesson("text-lesson", "video-course", "text", v0Media("stray-1", "image/png")),
+        lesson("the-file", "pdf-download", "file", v0Media("file-1", "application/pdf", "private")),
+      ],
+      mode: "apply",
+    });
+
+    expect(result.counts).toMatchObject({ imported: 2, rejected: 0, lessonsImported: 4 });
+    expect(result.warnings).toEqual(
+      expect.arrayContaining([
+        { sourceId: "video-course", lessonId: "wrong-pdf", code: "lesson_media_type_mismatch" },
+        { sourceId: "video-course", lessonId: "text-lesson", code: "lesson_media_unused" },
+      ]),
+    );
+    const [school] = await runtime.db
+      .select({ id: schema.schools.id })
+      .from(schema.schools)
+      .where(eq(schema.schools.subdomain, "media-school"));
+    const media = await runtime.db
+      .select()
+      .from(schema.media)
+      .where(eq(schema.media.schoolId, school!.id));
+    expect(media.map((row) => row.mediaLitId).sort()).toEqual(["cover-1", "file-1", "video-1"]);
+    expect(new Set(media.map((row) => row.mediaLitGroup))).toEqual(new Set(["media-school"]));
+    const byLitId = new Map(media.map((row) => [row.mediaLitId, row]));
+    expect(byLitId.get("file-1")).toMatchObject({ accessPolicy: "private", kind: "document" });
+    expect(byLitId.get("cover-1")).toMatchObject({
+      accessPolicy: "public",
+      canonicalUrl: "https://media.example/cover-1",
+      kind: "image",
+    });
+
+    const products = await runtime.db
+      .select()
+      .from(schema.products)
+      .where(inArray(schema.products.publicId, ["video-course", "pdf-download"]));
+    expect(products).toHaveLength(2);
+    for (const product of products) {
+      expect(product.featuredImage).toMatchObject({
+        mediaId: byLitId.get("cover-1")!.publicId,
+        url: "https://media.example/cover-1",
+      });
+    }
+    const lessons = new Map(
+      (await runtime.db.select().from(schema.lessons)).map((row) => [row.publicId, row]),
+    );
+    const videoBlock = (lessons.get("video-lesson")!.content as { content: Array<{ type: string; attrs: Record<string, unknown> }> }).content.find((block) => block.type === "video");
+    expect(videoBlock?.attrs.media).toBe(byLitId.get("video-1")!.publicId);
+    expect(lessons.get("the-file")!.type).toBe("file");
+
+    const references = await runtime.db
+      .select()
+      .from(schema.mediaReferences)
+      .where(eq(schema.mediaReferences.schoolId, school!.id));
+    const uses = references.map((row) => `${row.resourceType}:${row.resourcePublicId}`).sort();
+    expect(uses).toEqual([
+      "lesson_content:video-lesson",
+      "lesson_media:the-file",
+      "product_artwork:pdf-download",
+      "product_artwork:video-course",
+    ]);
     await runtime.close();
   });
 });

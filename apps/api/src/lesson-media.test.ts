@@ -343,6 +343,17 @@ describe.serial("per-media lesson reads (L5)", () => {
       },
     });
 
+    // A file moved from a v0 school sits in MediaLit under the v0 group,
+    // which its catalog entry records; any other group is refused.
+    const live = mediaLit.getAsset.bind(mediaLit);
+    mediaLit.getAsset = async (input) => ({ ...(await live(input)), group: "v0-school" });
+    expect((await read()).status).not.toBe(200);
+    await runtime.db
+      .update(schema.media)
+      .set({ mediaLitGroup: "v0-school" })
+      .where(eq(schema.media.publicId, video.id));
+    expect((await read()).status).toBe(200);
+
     // When MediaLit can't be reached, a public video still plays its original.
     mediaLit.getAsset = async () => {
       throw new Error("medialit_request_failed_503");

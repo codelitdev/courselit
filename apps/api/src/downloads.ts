@@ -247,7 +247,7 @@ export async function serveLearnerDownload(
             })
           : {
               mediaLitId: media.mediaLitId,
-              group: input.schoolId,
+              group: media.mediaLitGroup ?? input.schoolId,
               canonicalUrl: media.canonicalUrl,
               thumbnailUrl: media.thumbnailUrl,
               fileName: media.fileName,
@@ -256,7 +256,7 @@ export async function serveLearnerDownload(
               width: media.width,
               height: media.height,
             };
-      if (asset.group !== input.schoolId) continue;
+      if (asset.group !== (media.mediaLitGroup ?? input.schoolId)) continue;
       const content = await readAsset(asset.canonicalUrl);
       totalBytes += content.byteLength;
       if (totalBytes > MAX_DOWNLOAD_BYTES) {

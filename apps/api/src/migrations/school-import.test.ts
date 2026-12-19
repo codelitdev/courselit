@@ -14,7 +14,19 @@ function bundle(overrides: Record<string, unknown[]> = {}, domainId = DOMAIN_ID)
         _id: { $oid: DOMAIN_ID },
         name: "moved-school",
         email: "Owner@Example.com",
-        settings: { title: "Moved School", subtitle: "Learn with us", currencyISOCode: "inr" },
+        settings: {
+          title: "Moved School",
+          subtitle: "Learn with us",
+          currencyISOCode: "inr",
+          logo: {
+            mediaId: "logo-1",
+            file: "https://media.example/logo-1",
+            mimeType: "image/png",
+            originalFileName: "logo.png",
+            size: 1024,
+            access: "public",
+          },
+        },
       },
     ],
     users: [
@@ -127,7 +139,17 @@ describe.serial("school import from a bundle", () => {
       .select()
       .from(schema.websiteSettings)
       .where(eq(schema.websiteSettings.schoolId, school!.id));
-    expect(website).toMatchObject({ title: "Moved School", subtitle: "Learn with us" });
+    expect(website).toMatchObject({
+      title: "Moved School",
+      subtitle: "Learn with us",
+      logo: { url: "https://media.example/logo-1", fileName: "logo.png" },
+    });
+    // The logo stays in MediaLit under the v0 school's subdomain.
+    const [logo] = await db
+      .select()
+      .from(schema.media)
+      .where(eq(schema.media.schoolId, school!.id));
+    expect(logo).toMatchObject({ mediaLitId: "logo-1", mediaLitGroup: "moved-school" });
     const [owner] = await users("owner@example.com");
     expect(owner).toMatchObject({ name: "School Owner", emailVerified: true });
     const [membership] = await db
@@ -191,7 +213,7 @@ describe.serial("school import from a bundle", () => {
     expect(await schools()).toHaveLength(1);
   });
 
-  it("finds the v0 owner as the author of their courses", async () => {
+  it("finds the v0 owner as the author of their courses and plans", async () => {
     const { clock, db } = await setup();
     const report = await importSchoolBundle(db, {
       bundle: bundle({
@@ -208,8 +230,22 @@ describe.serial("school import from a bundle", () => {
             privacy: "public",
             groups: [],
             lessons: [],
+            defaultPaymentPlan: "owner-plan",
             createdAt: "2025-01-01T00:00:00.000Z",
             updatedAt: "2025-01-01T00:00:00.000Z",
+          },
+        ],
+        paymentplans: [
+          {
+            planId: "owner-plan",
+            domain: { $oid: DOMAIN_ID },
+            entityId: "owner-course",
+            entityType: "course",
+            userId: "owner-user",
+            name: "Free",
+            type: "free",
+            archived: false,
+            internal: false,
           },
         ],
       }),
@@ -226,6 +262,9 @@ describe.serial("school import from a bundle", () => {
       .where(eq(schema.user.email, "owner@example.com"));
     const [product] = await db.select().from(schema.products);
     expect(product?.createdBy).toBe(owner!.id);
+    const plans = report.steps.find((step) => step.name === "payment_plans")!;
+    expect(plans.rejections).toEqual([]);
+    expect(plans.counts).toMatchObject({ imported: 1 });
   });
 
   it("rolls everything back when the school is blocked", async () => {

@@ -28,6 +28,8 @@ export type SchoolImportStep = {
   name: string;
   counts: Record<string, number>;
   rejectionByCode: Record<string, number>;
+  /** What was imported with something left out, by code (media, for example). */
+  warningByCode?: Record<string, number>;
   rejections: ReadonlyArray<{
     sourceId: string | null;
     code: string;
@@ -284,12 +286,18 @@ function step(
     counts: object;
     rejectionByCode: Record<string, number>;
     rejections: SchoolImportStep["rejections"];
+    warnings?: ReadonlyArray<{ code: string }>;
   },
 ): SchoolImportStep {
+  const warningByCode: Record<string, number> = {};
+  for (const { code } of result.warnings ?? []) {
+    warningByCode[code] = (warningByCode[code] ?? 0) + 1;
+  }
   return {
     name,
     counts: { ...(result.counts as Record<string, number>) },
     rejectionByCode: result.rejectionByCode,
+    ...(result.warnings?.length ? { warningByCode } : {}),
     rejections: result.rejections,
   };
 }
