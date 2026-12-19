@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
+import { forwardedForHeaders } from "@/lib/forwarded-for";
 import { resolveSchoolForRequest } from "@/lib/school-resolution";
 
 const API_URL = (process.env.API_URL ?? "http://127.0.0.1:4000").replace(/\/$/, "");
@@ -139,7 +140,7 @@ async function getMediaUrl(
   productId: string,
   lessonId: string,
 ) {
-  const headers = new Headers();
+  const headers = new Headers(forwardedForHeaders(request.headers));
   const cookieName = request.cookies.get(SECURE_LEARNER_SESSION_COOKIE)?.value
     ? SECURE_LEARNER_SESSION_COOKIE
     : LEARNER_SESSION_COOKIE;

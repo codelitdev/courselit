@@ -6,8 +6,12 @@ import type {
 } from "@courselit/api-contract";
 import type { WidgetInstance } from "@frontlit/page-builder/models";
 import type { TextEditorContent } from "@frontlit/text-editor";
+import { unstable_cache } from "next/cache";
+import { headers } from "next/headers";
 import type { LearnerEvent } from "./events";
+import { forwardedForHeaders } from "./forwarded-for";
 import { communityHomeOffer } from "./home-community-offer";
+import { loadPublicJson, shareInFlight } from "./public-api-json";
 
 const API_URL = (process.env.API_URL ?? "http://127.0.0.1:4000").replace(/\/$/, "");
 
@@ -74,22 +78,37 @@ function publicPath(schoolId: string, suffix: string): string {
   return `/v1/public/${encodeURIComponent(schoolId)}${suffix}`;
 }
 
+/** The visitor's forwarded chain, so a read their visit causes counts against
+ * them at the API rather than against the storefront. Empty outside a request. */
+async function visitorForwardedFor(): Promise<Record<string, string>> {
+  try {
+    return forwardedForHeaders(await headers());
+  } catch {
+    return {};
+  }
+}
+
 async function getFromApi<T>(
   schoolId: string,
   suffix: string,
   options: { noStore?: boolean; tags?: string[] } = {},
 ): Promise<T | null> {
   if (!schoolId) return null;
+  const url = `${API_URL}${publicPath(schoolId, suffix)}`;
   try {
+    const visitor = await visitorForwardedFor();
+    if (options.noStore || process.env.NODE_ENV === "development") {
+      return await loadPublicJson<T>(url, visitor);
+    }
+    // Cached as parsed JSON rather than through the fetch cache, so a 404
+    // ("this school has no such page") is kept too. The key is the URL alone,
+    // so the visitor's headers on the read underneath don't split the cache.
     const tags = options.tags ?? [`school-${schoolId}`];
-    const response = await fetch(`${API_URL}${publicPath(schoolId, suffix)}`, {
-      headers: { accept: "application/json" },
-      ...(options.noStore || process.env.NODE_ENV === "development"
-        ? { cache: "no-store" as const }
-        : { next: { revalidate: 60, tags } }),
-    });
-    if (!response.ok) return null;
-    return (await response.json()) as T;
+    return await unstable_cache(
+      () => shareInFlight(url, () => loadPublicJson<T>(url, visitor)),
+      ["public-api", url],
+      { revalidate: 60, tags },
+    )();
   } catch {
     return null;
   }
