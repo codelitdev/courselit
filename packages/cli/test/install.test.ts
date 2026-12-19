@@ -8,10 +8,12 @@ import {
   configFromFlags,
   loadPrevious,
   renderFiles,
+  summarize,
   writeFiles,
 } from "../src/install.ts";
 import { IMAGES } from "../src/pins.ts";
 import { buildMetadata } from "../src/render/metadata.ts";
+import { configWith, MEDIA } from "./fixtures.ts";
 
 const flags = parseInstallFlags([
   "--no-input",
@@ -139,5 +141,37 @@ describe("install without questions", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("review step", () => {
+  test("lists the answers without secrets", () => {
+    const summary = summarize(configWith(MEDIA.s3), "/srv/courselit/test");
+    expect(summary).toBe(
+      [
+        "Directory   /srv/courselit/test",
+        "Admin       https://admin.example.com",
+        "Admin email owner@example.com",
+        "Files       S3 buckets school-private and school-public at https://account.r2.example.net",
+        "Email       smtp.example.net:587 as smtp-user",
+        "Sent from   Example Academy <hello@example.com>",
+        "HTTPS       Let's Encrypt",
+      ].join("\n"),
+    );
+    for (const secret of ["access-key", "secret/key+1", "p'a$s"]) {
+      expect(summary).not.toContain(secret);
+    }
+  });
+
+  test("names the files option and local certificates", () => {
+    expect(summarize(configWith(MEDIA.rustfs), "/d")).toContain(
+      "On this server's disk",
+    );
+    expect(summarize(configWith(MEDIA.existing), "/d")).toContain(
+      "MediaLit at https://media.example.net",
+    );
+    expect(summarize(configWith(MEDIA.rustfs, { localCerts: true }), "/d")).toContain(
+      "Local certificates",
+    );
   });
 });

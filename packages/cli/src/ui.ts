@@ -40,7 +40,10 @@ export interface Spinner {
 export interface Ui {
   /** The warnings shown so far, for `--json`. */
   readonly warnings: string[];
+  /** Opens the session; at a terminal, under the CourseLit mark. */
   intro(title: string): void;
+  /** Heads a group of questions. Only shown to a person at a terminal. */
+  step(n: number, total: number, title: string): void;
   outro(message: string): void;
   info(message: string): void;
   success(message: string): void;
@@ -97,12 +100,32 @@ function problem(check: () => unknown): string | undefined {
   }
 }
 
+/** CourseLit's petal mark (`apps/admin/app/icon.svg`), outlined in braille dots, in its colour. */
+const MARK = [
+  "         ⣼⣧",
+  "        ⢰⡟⢻⡆",
+  "       ⢀⣿⠁⠈⣿⡀",
+  "     ⢀⣀⣼⣧⡀⢀⣼⣧⣀⡀",
+  "⣀⣤⣴⠶⠟⠛⠉⠻⣮⣿⣿⣵⠟⠉⠛⠻⠶⣦⣤⣀",
+  "⠉⠛⠻⠶⣦⣤⣀⣴⢟⣿⣿⡻⣦⣀⣤⣴⠶⠟⠛⠉",
+  "     ⠈⠉⢻⡟⠁⠈⢻⡟⠉⠁",
+  "       ⠈⣿⡀⢀⣿⠁",
+  "        ⠸⣧⣼⠇",
+  "         ⢻⡟",
+];
+const brand = (text: string) =>
+  pc.isColorSupported ? `\x1b[38;2;213;89;72m${text}\x1b[39m` : text;
+
 /** Questions and output for a person at a terminal. */
 export class ClackUi implements Ui {
   readonly warnings: string[] = [];
 
   intro(title: string) {
+    output.write(`\n${MARK.map(brand).join("\n")}\n\n`);
     clack.intro(pc.inverse(` ${title} `), { output });
+  }
+  step(n: number, total: number, title: string) {
+    clack.log.step(`${pc.dim(`Step ${n}/${total}`)}  ${pc.bold(title)}`, { output });
   }
   outro(message: string) {
     clack.outro(message, { output });
@@ -206,6 +229,7 @@ export class PlainUi implements Ui {
     this.write(title);
     this.write("");
   }
+  step() {}
   outro(message: string) {
     this.write("");
     this.write(message);
