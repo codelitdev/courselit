@@ -296,7 +296,7 @@ A self-hosted installation holds one school, so `migrate` refuses when the insta
 | Group | Meaning | Examples |
 | --- | --- | --- |
 | **Moved** | Same meaning in 1.0 | Products, lessons, learners, memberships, progress, plans, invoices, community posts, media references |
-| **Adapted** | Moved and changed, with a warning in the report | Drip delay rounded to whole seconds; deleted creator → school owner; missing slug made from the title; community categories → spaces; drip email → the standard translated unlock notification; v0 page widgets → the nearest page-builder block, or an `Unsupported` placeholder; v0 theme → the nearest 1.0 theme; blog-type courses → blog posts; a published but unlisted post → a draft (1.0 has no unlisted posts) |
+| **Adapted** | Moved and changed, with a warning in the report | Drip delay rounded to whole seconds; deleted creator → school owner; missing slug made from the title; community categories → spaces; drip email → the standard translated unlock notification; v0 page widgets → the nearest page-builder block, or an `Unsupported` placeholder; v0 theme → the nearest 1.0 theme; blog-type courses → blog posts; a published but unlisted post → a draft (1.0 has no unlisted posts); v0's `course:manage`, limited to a person's own courses → all products (1.0 has no per-product ownership) |
 | **Left behind** | No place in 1.0 yet | The raw document is kept in an archive and listed in the report, and the owner can download it |
 | **Blocking** | Can't be moved without a decision | Host already taken; no identifiable owner; two different people who would merge under one email; a paid membership or subscription whose product or plan can't be imported; a payment provider 1.0 can't receive events from (Lemon Squeezy) |
 
@@ -368,7 +368,8 @@ Cloud-only items, outside the CLI:
 **Exists** in `apps/api/src/migrations/`, with dry-run and apply modes and safe re-runs:
 
 - domains → schools, marked as set up (no setup wizard or checklist), with their SendLit team queued, the owner's selected school set, and v0's title, subtitle, currency and logo
-- learners, with their newsletter choice (`subscribedToUpdates`) sent to the school's SendLit team exactly, unsubscribes included, and a consent record saying it came from v0 (v0 users with any permission beyond `course:enroll` and `media:manage`, which every v0 learner has, are left for the admin team importer)
+- learners, with their newsletter choice (`subscribedToUpdates`) sent to the school's SendLit team exactly, unsubscribes included, and a consent record saying it came from v0. Every v0 user comes in as a contact, admins included; the owner's v0 user is linked to the account made with the school
+- the admin team: v0 users with any permission beyond `course:enroll` and `media:manage` (which every v0 learner has) become members with the `custom` preset and the 1.0 permissions that match theirs (`V0_PERMISSION_GRANTS` in `apps/api/src/migrations/team.ts`). A deactivated admin, or one whose permissions match nothing in 1.0, stays a contact, with a rejection in the report. Members are then found as the authors of what they made
 - products and lessons (including lesson pages), with their cover images, lesson files and SCORM packages; a lesson v0 lists but no longer has is skipped with a warning
 - media: each v0 file a product, lesson or the logo uses becomes a media catalog entry under its v0 MediaLit ID. Nothing is uploaded again. v0 uploaded under the school's subdomain as the MediaLit group, which the entry records (`media.media_lit_group`), so 1.0's group checks accept it. Media that is missing or doesn't fit its block is left out with a warning, not the whole product. When the installation's MediaLit server is given, the import then asks it for each file: none found, a rejected key, an unreachable server, or no MediaLit server configured blocks the import; a few missing files are a `media_missing` warning. A file MediaLit reports under another group keeps that group, and a public file keeps the URL MediaLit gives, never the bundle's
 - blog posts, from v0's blog-type courses: body, excerpt (its first paragraph), tags, cover image and author. A published, public post is published; a published but unlisted one becomes a draft with a warning, since 1.0 has no unlisted posts. A post whose slug is taken gets a suffix. v0's payment plans for posts are counted and not imported, since posts have no price
@@ -385,7 +386,6 @@ They share the ledger tables `migration_runs`, `migration_mappings` and `migrati
 | Item | Notes |
 | --- | --- |
 | Verify step | Counts and checksums between the bundle and the imported rows ([4.1](#41-flow)) |
-| Admin team and permissions | The learner importer refuses admin-like users; they need their own importer |
 | Product memberships and progress (`User.purchases`) | Including drip, SCORM state, downloads and certificate links |
 | Invoices and subscriptions | Provider subscription IDs are kept, so active subscriptions continue on the school's own provider account |
 | Certificates and templates | Verification IDs are kept |
