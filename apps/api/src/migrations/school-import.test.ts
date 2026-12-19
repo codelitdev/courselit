@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import type { MediaLitAsset } from "../media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "../runtime.js";
+import { readLessonQuiz } from "@courselit/lesson-content";
 import { importSchoolBundle } from "./school-import.js";
 
 const DOMAIN_ID = "65a000000000000000000001";
@@ -110,6 +111,7 @@ describe.serial("school import from a bundle", () => {
       "blog_posts",
       "payment_plans",
       "communities",
+      "enrolments",
       "notifications",
     ]);
     // The learner step sees the school the dry run would create.
@@ -118,7 +120,7 @@ describe.serial("school import from a bundle", () => {
     expect(learners.rejectionByCode).toEqual({});
     const team = report.steps.find((step) => step.name === "team")!;
     expect(team.counts).toMatchObject({ seen: 1, owner: 1, imported: 0 });
-    expect(report.notImported).toEqual({ sequences: 1, memberships: 1 });
+    expect(report.notImported).toEqual({ sequences: 1 });
     expect(await schools()).toEqual([]);
     expect(await users("owner@example.com")).toEqual([]);
   });
@@ -708,5 +710,186 @@ describe.serial("school import's team", () => {
     // What a member made names them.
     const [product] = await db.select().from(schema.products);
     expect(product?.createdBy).toBe(editor.userId);
+  });
+});
+
+describe.serial("school import's enrolments", () => {
+  const course = {
+    _id: { $oid: "65a000000000000000000070" },
+    courseId: "course-1",
+    domain: { $oid: DOMAIN_ID },
+    title: "Course one",
+    slug: "course-one",
+    type: "course",
+    creatorId: "owner-user",
+    published: true,
+    privacy: "public",
+    groups: [{ _id: "group-1", name: "Start", rank: 1, lessonsOrder: ["lesson-text", "lesson-quiz"] }],
+    lessons: ["lesson-text", "lesson-quiz"],
+    defaultPaymentPlan: "course-plan",
+    createdAt: "2025-01-01T00:00:00.000Z",
+    updatedAt: "2025-01-01T00:00:00.000Z",
+  };
+  const lesson = (lessonId: string, fields: Record<string, unknown>) => ({
+    lessonId,
+    courseId: "course-1",
+    groupId: "group-1",
+    domain: { $oid: DOMAIN_ID },
+    title: lessonId,
+    published: true,
+    requiresEnrollment: true,
+    ...fields,
+  });
+  const plan = (planId: string, fields: Record<string, unknown>) => ({
+    planId,
+    domain: { $oid: DOMAIN_ID },
+    userId: "owner-user",
+    name: planId,
+    type: "free",
+    archived: false,
+    internal: false,
+    ...fields,
+  });
+  const membership = (membershipId: string, fields: Record<string, unknown>) => ({
+    membershipId,
+    domain: { $oid: DOMAIN_ID },
+    userId: "learner-user",
+    status: "active",
+    createdAt: "2025-03-01T00:00:00.000Z",
+    updatedAt: "2025-03-01T00:00:00.000Z",
+    ...fields,
+  });
+
+  it("moves enrolments with their progress, quiz attempts and certificates", async () => {
+    const { clock, db } = await setup();
+    const base = bundle();
+    const users = (base.collections.get("users") ?? []).map((user) =>
+      (user as { userId: string }).userId === "learner-user"
+        ? {
+            ...(user as object),
+            purchases: [
+              {
+                courseId: "course-1",
+                completedLessons: ["lesson-text", "lesson-gone"],
+                updatedAt: "2025-04-01T00:00:00.000Z",
+              },
+            ],
+          }
+        : user,
+    );
+    const report = await importSchoolBundle(db, {
+      bundle: bundle({
+        users,
+        courses: [course],
+        lessons: [
+          lesson("lesson-text", { type: "text", content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }] } }),
+          lesson("lesson-quiz", {
+            type: "quiz",
+            content: { questions: [{ text: "Yes?", options: [{ text: "Yes", correctAnswer: true }, { text: "No" }] }], requiresPassingGrade: true, passingGrade: 50 },
+          }),
+        ],
+        paymentplans: [
+          plan("course-plan", { entityId: "course-1", entityType: "course" }),
+          plan("community-plan", { entityId: "community-1", entityType: "community", includedProducts: ["course-1"] }),
+        ],
+        communities: [{ communityId: "community-1", domain: { $oid: DOMAIN_ID }, name: "Club", enabled: true, defaultPaymentPlan: "community-plan" }],
+        memberships: [
+          membership("enrolment-1", { entityType: "course", entityId: "course-1", paymentPlanId: "course-plan", subscriptionId: "sub_123" }),
+          membership("club-1", { entityType: "community", entityId: "community-1", paymentPlanId: "community-plan", userId: "unsubscribed-user" }),
+          // Access the club's plan gave the second learner.
+          membership("included-1", { entityType: "course", entityId: "course-1", paymentPlanId: "community-plan", userId: "unsubscribed-user", isIncludedInPlan: true }),
+          // A plan-given course with no community membership behind it.
+          membership("included-2", { entityType: "course", entityId: "course-1", paymentPlanId: "community-plan", userId: "owner-user", isIncludedInPlan: true }),
+        ],
+        lessonevaluations: [
+          { _id: { $oid: "65a1b2c30000000000000001" }, domain: { $oid: DOMAIN_ID }, lessonId: "lesson-quiz", userId: "learner-user", pass: true, requiresPassingGrade: true, score: 100, passingGrade: 50 },
+        ],
+        certificates: [
+          { _id: { $oid: "65a000000000000000000080" }, domain: { $oid: DOMAIN_ID }, certificateId: "v0-cert-1", userId: "learner-user", courseId: "course-1", createdAt: "2025-05-01T00:00:00.000Z" },
+        ],
+      }),
+      clock,
+      mode: "apply",
+      oneSchool: true,
+    });
+
+    expect(report.status).toBe("imported");
+    const enrolments = report.steps.find((step) => step.name === "enrolments")!;
+    expect(enrolments.rejectionByCode).toEqual({});
+    expect(enrolments.counts).toMatchObject({
+      enrolments: 3,
+      includedEnrolments: 1,
+      lessonsCompleted: 1,
+      quizAttempts: 1,
+      certificates: 1,
+    });
+    expect(enrolments.warningByCode).toEqual({
+      subscription_not_moved: 1,
+      included_without_community: 1,
+      lesson_not_found: 1,
+    });
+    expect(report.notImported).not.toHaveProperty("memberships");
+
+    const rows = await db
+      .select({
+        publicId: schema.learnerMemberships.publicId,
+        status: schema.learnerMemberships.status,
+        plan: schema.learnerMemberships.paymentPlanId,
+        included: schema.learnerMemberships.isIncludedInPlan,
+        parent: schema.learnerMemberships.parentMembershipId,
+        subscriptionId: schema.learnerMemberships.subscriptionId,
+        createdAt: schema.learnerMemberships.createdAt,
+      })
+      .from(schema.learnerMemberships)
+      .where(eq(schema.learnerMemberships.entityType, "product"));
+    const byId = new Map(rows.map((row) => [row.publicId, row]));
+    expect(byId.get("enrolment-1")).toMatchObject({
+      status: "active",
+      plan: "course-plan",
+      included: false,
+      subscriptionId: null,
+      createdAt: new Date("2025-03-01T00:00:00.000Z"),
+    });
+    const [club] = await db
+      .select({ id: schema.learnerMemberships.id })
+      .from(schema.learnerMemberships)
+      .where(eq(schema.learnerMemberships.publicId, "club-1"));
+    expect(byId.get("included-1")).toMatchObject({ status: "active", plan: "community-plan", included: true, parent: club!.id });
+    // Without the community it came with, the access has ended.
+    expect(byId.get("included-2")).toMatchObject({ status: "expired", included: false });
+
+    const [enrolment] = await db
+      .select({ id: schema.learnerMemberships.id })
+      .from(schema.learnerMemberships)
+      .where(eq(schema.learnerMemberships.publicId, "enrolment-1"));
+    const progress = await db
+      .select({ lesson: schema.lessons.publicId, completedAt: schema.lessonProgress.completedAt })
+      .from(schema.lessonProgress)
+      .innerJoin(schema.lessons, eq(schema.lessons.id, schema.lessonProgress.lessonId))
+      .where(eq(schema.lessonProgress.membershipId, enrolment!.id));
+    expect(progress).toEqual([{ lesson: "lesson-text", completedAt: new Date("2025-04-01T00:00:00.000Z") }]);
+
+    // The attempt counts toward the imported quiz, dated by its v0 ID.
+    const [quizLesson] = await db
+      .select({ content: schema.lessons.content })
+      .from(schema.lessons)
+      .where(eq(schema.lessons.publicId, "lesson-quiz"));
+    const [attempt] = await db.select().from(schema.lessonEvaluations);
+    expect(attempt).toMatchObject({
+      membershipId: enrolment!.id,
+      quizId: readLessonQuiz(quizLesson!.content)!.id,
+      pass: true,
+      score: 100,
+      passingGrade: 50,
+      createdAt: new Date(Number.parseInt("65a1b2c3", 16) * 1000),
+    });
+
+    // The certificate keeps v0's ID, so its link keeps working.
+    const [certificate] = await db.select().from(schema.certificates);
+    expect(certificate).toMatchObject({
+      verificationId: "v0-cert-1",
+      issuedAt: new Date("2025-05-01T00:00:00.000Z"),
+      revokedAt: null,
+    });
   });
 });
