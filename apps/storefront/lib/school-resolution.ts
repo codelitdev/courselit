@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { forwardedForHeaders } from "./forwarded-for";
 
 /**
  * Host -> school resolution for the storefront.
@@ -92,12 +93,20 @@ export const schoolHostCache: HostCache = ((
 /**
  * Ask the API which school serves `host`. Returns null for an unknown host
  * (404) and throws on an API outage so callers do not cache it as unknown.
+ * `visitorHeaders` are the request's, so the API counts the call against the
+ * visitor rather than the storefront.
  */
-export async function fetchResolvedHost(host: string): Promise<ResolvedSchool | null> {
+export async function fetchResolvedHost(
+  host: string,
+  visitorHeaders?: Pick<Headers, "get">,
+): Promise<ResolvedSchool | null> {
   const url = new URL(`${API_URL}/v1/public/resolve-host`);
   url.searchParams.set("host", host);
   const response = await fetch(url.toString(), {
-    headers: { accept: "application/json" },
+    headers: {
+      accept: "application/json",
+      ...(visitorHeaders ? forwardedForHeaders(visitorHeaders) : {}),
+    },
     cache: "no-store",
   });
   if (response.status === 404) return null;
@@ -114,10 +123,13 @@ export async function fetchResolvedHost(host: string): Promise<ResolvedSchool | 
 }
 
 /** Cached host lookup. Throws on API outages (which are never cached). */
-export async function resolveHost(host: string): Promise<ResolvedSchool | null> {
+export async function resolveHost(
+  host: string,
+  visitorHeaders?: Pick<Headers, "get">,
+): Promise<ResolvedSchool | null> {
   const cached = schoolHostCache.get(host);
   if (cached !== undefined) return cached;
-  const resolved = await fetchResolvedHost(host);
+  const resolved = await fetchResolvedHost(host, visitorHeaders);
   schoolHostCache.set(host, resolved);
   return resolved;
 }
@@ -146,7 +158,7 @@ export async function resolveSchoolForRequest(
 
   let resolved: ResolvedSchool | null;
   try {
-    resolved = await resolveHost(host);
+    resolved = await resolveHost(host, request.headers);
   } catch {
     return { status: "unavailable" };
   }

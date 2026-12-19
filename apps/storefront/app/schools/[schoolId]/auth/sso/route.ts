@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
+import { forwardedForHeaders } from "@/lib/forwarded-for";
 
 const API_URL = (process.env.API_URL ?? "http://127.0.0.1:4000").replace(/\/$/, "");
 const LOGIN_NONCE_COOKIE = "courselit.login.nonce";
@@ -29,7 +30,12 @@ export async function GET(
 
   const response = await fetch(`${API_URL}/v1/learner/auth/sso`, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-school-id": schoolId },
+    headers: {
+      "content-type": "application/json",
+      "x-school-id": schoolId,
+      // Sign-in is limited per visitor, not per storefront.
+      ...forwardedForHeaders(request.headers),
+    },
     body: JSON.stringify({ host, nonce, next }),
     cache: "no-store",
   }).catch(() => null);
