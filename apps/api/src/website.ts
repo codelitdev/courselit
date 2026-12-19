@@ -374,7 +374,7 @@ function notFound(): { ok: false; error: PlatformError } {
 
 /** Pages, products, and communities share the storefront's top-level URL
  * space, so a page slug must not be used by any of them. */
-async function pageSlugTaken(
+export async function pageSlugTaken(
   db: AppDb,
   schoolId: string,
   slug: string,

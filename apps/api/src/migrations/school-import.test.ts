@@ -113,6 +113,7 @@ describe.serial("school import from a bundle", () => {
       "communities",
       "enrolments",
       "invoices",
+      "pages",
       "notifications",
     ]);
     // The learner step sees the school the dry run would create.
@@ -892,6 +893,156 @@ describe.serial("school import's enrolments", () => {
       issuedAt: new Date("2025-05-01T00:00:00.000Z"),
       revokedAt: null,
     });
+  });
+
+  it("moves the website: pages, sales pages, theme and menus", async () => {
+    const { clock, db } = await setup();
+    const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+    const shared = { header: { widgetId: "h", name: "header" }, footer: { widgetId: "f", name: "footer" } };
+    let pageCount = 0;
+    const page = (pageId: string, type: string, layout: unknown[], fields: Record<string, unknown> = {}) => ({
+      _id: { $oid: `65a0000000000000000009${String((pageCount += 1)).padStart(2, "0")}` },
+      pageId,
+      domain: { $oid: DOMAIN_ID },
+      type,
+      name: pageId,
+      creatorId: "owner-user",
+      layout: [shared.header, ...layout, shared.footer],
+      deleteable: true,
+      ...fields,
+    });
+    const [baseDomain] = bundle().collections.get("domains")!;
+    const report = await importSchoolBundle(db, {
+      bundle: bundle({
+        domains: [
+          {
+            ...(baseDomain as object),
+            themeId: "my-theme",
+            sharedWidgets: {
+              header: {
+                name: "header",
+                settings: {
+                  links: [
+                    { id: "l1", label: "Courses", href: "/products" },
+                    { id: "l2", label: "Start", href: "/join", isButton: true },
+                    { id: "l3", label: "All", href: "/p/products" },
+                  ],
+                  showLoginControl: false,
+                },
+              },
+              footer: {
+                name: "footer",
+                settings: {
+                  sections: [{ id: "s1", name: "Help", links: [{ id: "f1", label: "Contact", href: "/contact" }, { id: "f2", label: "Terms", href: "/p/terms" }] }],
+                  socials: { youtube: "https://youtube.example/school", twitter: "" },
+                },
+              },
+            },
+          },
+        ],
+        courses: [course],
+        lessons: [lesson("lesson-text", { type: "text", content: doc("Hi") })],
+        paymentplans: [plan("course-plan", { entityId: "course-1", entityType: "course" })],
+        communities: [{ communityId: "community-1", domain: { $oid: DOMAIN_ID }, name: "Club", enabled: true }],
+        userthemes: [
+          {
+            _id: { $oid: "65a000000000000000000a01" },
+            domain: { $oid: DOMAIN_ID },
+            themeId: "my-theme",
+            name: "Mine",
+            theme: { _id: "x", colors: { light: { primary: "#111" }, dark: { primary: "#eee" } }, typography: {}, interactives: {}, structure: {} },
+          },
+        ],
+        pages: [
+          page("homepage", "site", [
+            {
+              widgetId: "hero-1",
+              name: "hero",
+              settings: {
+                title: "Welcome",
+                description: doc("Learn here"),
+                buttonAction: "/p/about-us",
+                secondaryButtonAction: "https://moved-school.courselit.app/p/about-us#team",
+                titleFontSize: 6,
+                media: { mediaId: "hero-img", file: "https://media.example/hero", mimeType: "image/png", access: "public" },
+              },
+            },
+            {
+              widgetId: "faq-1",
+              name: "faq",
+              settings: { title: "FAQ", description: doc("Read first"), items: [{ title: "Why?", description: doc("Because") }] },
+            },
+            { widgetId: "old-1", name: "legacy-thing", settings: {} },
+          ]),
+          page("about-us", "site", [
+            { widgetId: "rt-1", name: "rich-text", settings: { text: doc("About"), alignment: "left", fontSize: 3 } },
+            { widgetId: "ft-1", name: "featured", settings: { title: "Our courses", products: ["course-1", "gone-course"] } },
+          ]),
+          // 1.0 lists products at /products, so this page moves aside.
+          page("products", "site", [{ widgetId: "rt-2", name: "rich-text", settings: { text: doc("All"), alignment: "left" } }]),
+          page("course-1", "product", [
+            { widgetId: "b-1", name: "banner", settings: { alignment: "right", buttonCaption: "Enroll" } },
+            { widgetId: "c-1", name: "content", settings: { title: "What's inside", openByDefault: true } },
+          ], { entityId: "course-1" }),
+          page("blog", "blog", []),
+        ],
+      }),
+      clock,
+      mode: "apply",
+      oneSchool: true,
+    });
+
+    expect(report.status).toBe("imported");
+    const pages = report.steps.find((step) => step.name === "pages")!;
+    expect(pages.rejectionByCode).toEqual({});
+    expect(pages.counts).toMatchObject({ pages: 3, salesPages: 1, standardSalesPages: 1, pagesSkipped: 1, themes: 1, blocksDropped: 1 });
+    expect(pages.warningByCode).toEqual({ block_dropped: 1, page_slug_changed: 1, featured_products_adapted: 1 });
+    expect(report.notImported).not.toHaveProperty("pages");
+
+    const [theme] = await db.select().from(schema.websiteThemes);
+    expect(theme).toMatchObject({ name: "Mine", style: { colors: { light: { primary: "#111" }, dark: { primary: "#eee" } } } });
+    expect(theme!.style).not.toHaveProperty("_id");
+    const [settings] = await db.select().from(schema.websiteSettings);
+    expect(settings!.themeId).toBe(theme!.publicId);
+    expect(settings!.sharedWidgets.header.settings).toMatchObject({
+      links: [
+        { id: "l1", label: "Courses", href: "/products" },
+        { id: "l2", label: "Start", href: "/join", isButton: true },
+        // v0 served site pages at /p/<id>; 1.0 serves them at /<slug>.
+        { id: "l3", label: "All", href: "/products-2" },
+      ],
+    });
+    expect(settings!.sharedWidgets.header.settings).not.toHaveProperty("ctaLabel");
+    expect(settings!.sharedWidgets.footer.settings).toMatchObject({
+      columns: [{ id: "s1", title: "Help", links: [{ id: "f1", label: "Contact", href: "/contact" }, { id: "f2", label: "Terms", href: "/terms" }] }],
+      socials: { youtube: "https://youtube.example/school" },
+    });
+
+    const rows = await db.select().from(schema.websitePages);
+    const bySlug = new Map(rows.map((row) => [row.slug, row]));
+    const home = bySlug.get("")!;
+    expect(home.layout.map((widget) => widget.name)).toEqual(["header", "hero", "rich-text", "faq", "footer"]);
+    expect(home.draftLayout).toEqual(home.layout);
+    expect(home.publishedAt).not.toBeNull();
+    const hero = home.layout[1]!.settings!;
+    expect(hero).toMatchObject({ title: "Welcome", description: doc("Learn here"), buttonAction: "/about-us", secondaryButtonAction: "/about-us#team", media: { mediaId: expect.stringMatching(/^med_/), url: "https://media.example/hero" } });
+    expect(hero).not.toHaveProperty("titleFontSize");
+    expect(home.layout[3]!.settings).toMatchObject({ items: [{ question: "Why?", answer: "Because" }] });
+    expect(bySlug.get("about-us")?.layout.map((widget) => widget.name)).toEqual(["header", "rich-text", "grid", "footer"]);
+    // The products v0's featured block named, as cards linking to them.
+    expect(bySlug.get("about-us")?.layout[2]?.settings).toMatchObject({
+      title: "Our courses",
+      items: [{ title: "Course one", buttonAction: "/p/course-one" }],
+    });
+    expect(bySlug.has("products-2")).toBe(true);
+
+    const [product] = await db.select().from(schema.products);
+    const sales = rows.find((row) => row.productId === product!.id)!;
+    expect(sales.layout.map((widget) => widget.name)).toEqual(["header", "courselit-product", "courselit-product-curriculum", "footer"]);
+    expect(sales.layout[1]!.settings).toMatchObject({ buttonCaption: "Enroll", textPosition: "right" });
+    expect(sales.layout[2]!.settings).toMatchObject({ title: "What's inside", openByDefault: true });
+    // The community had no v0 page: it gets 1.0's standard one.
+    expect(rows.find((row) => row.communityId !== null)?.layout.map((widget) => widget.name)).toEqual(["header", "courselit-community", "footer"]);
   });
 
   it("moves paid invoices as payment history", async () => {
