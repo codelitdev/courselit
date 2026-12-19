@@ -59,6 +59,19 @@ else
   failed+=("ubuntu:24.04 (sudo user)")
 fi
 
+# Too little memory: stops before installing anything.
+echo "=== ubuntu:24.04 with 512 MB"
+if out="$(docker run --rm --memory 512m -v "$script:/install.sh:ro" ubuntu:24.04 bash /install.sh 2>&1 </dev/null)"; then
+  echo "=== 512 MB: FAILED (the script went on)"
+  failed+=("ubuntu:24.04 (512 MB)")
+elif grep -q "too little to set it up" <<<"$out" && ! grep -q "Installing" <<<"$out"; then
+  echo "=== 512 MB: passed"
+else
+  echo "$out"
+  echo "=== 512 MB: FAILED"
+  failed+=("ubuntu:24.04 (512 MB)")
+fi
+
 if [ ${#failed[@]} -gt 0 ]; then
   echo "Failed: ${failed[*]}"
   exit 1
