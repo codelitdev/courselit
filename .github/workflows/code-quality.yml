@@ -37,7 +37,7 @@ jobs:
         run: |
           scope=full
           if [ "$IS_PULL_REQUEST" = true ]; then
-            scope=$(git diff --name-only --no-renames -z HEAD^1 HEAD | bun scripts/ci-scope.mjs)
+            scope=$(bun scripts/ci-scope.mjs HEAD^1 HEAD)
           fi
           echo "Scope: $scope"
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
@@ -51,10 +51,12 @@ jobs:
         if: steps.scope.outputs.scope == 'no-api'
         working-directory: apps/api
         run: bun test --timeout 60000 src/ui-surface.test.ts src/commerce-receipts.test.ts
+      # `docs` and `release` runs need only the fast tests above (and, for a
+      # release, the frozen-lockfile install that checks the edited bun.lock).
       - run: bun run typecheck
-        if: steps.scope.outputs.scope != 'docs'
+        if: steps.scope.outputs.scope == 'full' || steps.scope.outputs.scope == 'no-api'
       - run: bun run build
-        if: steps.scope.outputs.scope != 'docs'
+        if: steps.scope.outputs.scope == 'full' || steps.scope.outputs.scope == 'no-api'
 
   commit-messages:
     # Every commit in a pull request must follow Conventional Commits; see
