@@ -145,7 +145,7 @@ Left out:
 
 The wizard offers three options:
 
-1. **An existing MediaLit server.** Either hosted MediaLit (file storage, HLS and image optimisation, run by us), or a MediaLit server the user already runs, for example the one their v0 school used. The wizard asks for the server URL (hosted MediaLit is the default) and an API key, and checks the key by calling the server. No media containers are added. Choose this when moving a v0 school, so its media IDs stay valid (see [4.5](#45-moving-a-self-hosted-v0-school)).
+1. **An existing MediaLit server.** Either hosted MediaLit (file storage, HLS and image optimisation, run by us), or a MediaLit server the user already runs, for example the one their v0 school used. The wizard asks for the server URL (hosted MediaLit is the default) and an API key, and checks the key by calling the server. No media containers are added. Moving a v0 school requires this option, with the server and API key v0 used, so its media IDs stay valid (see [4.5](#45-moving-a-self-hosted-v0-school)).
 2. **Self-hosted S3 storage.** The installer adds the MediaLit API, the MediaLit worker and **RustFS**. RustFS stores the files on the server's disk. A one-off step creates the private and public buckets and makes the public one readable. Nothing is asked; all credentials are generated.
 3. **Hosted S3 storage**, for example AWS S3 or Cloudflare R2. The installer adds the MediaLit API and worker. The wizard asks for the endpoint, region, key, secret, private and public bucket names, and the public URL or CDN base. Before saving, it runs MediaLit's own storage check (`bun apps/api/scripts/check-storage.ts --json`) in a one-off container of the pinned MediaLit image, with the answers as MediaLit's `CLOUD_*` settings. That check lives in MediaLit, so MediaLit self-hosters get it too, and it runs where MediaLit will run, so an address only the host can reach fails it. It puts a tagged test object in each bucket, downloads the private one with a signed URL and the public one from the public URL, warns when the private bucket can be read without a signature, and deletes both. A failed step names what to fix, and the wizard asks the S3 questions again; without a terminal the CLI stops. If the provider refuses object tags, the CLI sets `DISABLE_TAGGING`, and re-runs keep that. `--skip-checks` skips this check too.
 
@@ -267,7 +267,7 @@ npx courselit migrate --in school.bundle [--apply]                          # im
 
 **Goal: the move should be as seamless as possible, and move as much data as possible.** A school owner should find their school working on 1.0 the way they left it on v0, with a short report of what changed. Two things don't need copying:
 
-- **Media files stay where they are, in MediaLit.** v0 already stores them there, so only the references move ([4.7](#47-current-state), media catalog). This requires the 1.0 installation to use the same MediaLit as v0.
+- **Media files stay where they are, in MediaLit.** v0 already stores them there, so only the references move ([4.7](#47-current-state), media catalog). This requires the 1.0 installation to use the MediaLit server and API key v0 used (media option 1). Files aren't copied between MediaLit servers; that may come later if self-hosters ask for it.
 - **Email data moves into the school's own SendLit team,** the one CourseLit provisions for each school. See [4.4](#44-import-order) for what is included.
 
 Run it in the directory of a 1.0 installation made by `install`, or pass `--dir`. `--school` picks the v0 domain record. A single-tenant v0 server has only one. `--hostname` sets the 1.0 address when the v0 school has no usable subdomain.
@@ -336,7 +336,7 @@ To check in SendLit before building: an import path for consent history, sequenc
 This becomes the guide in [`frontlit/docs/migrate/from-courselit-v0.md`](../frontlit/docs/migrate/from-courselit-v0.md):
 
 1. Upgrade v0 to its latest 0.x release and apply its migrations. The CLI checks for the v0 data shapes it supports and refuses otherwise, naming the v0 migration to run.
-2. Install 1.0 with `courselit install`. Choose media option 1 with the MediaLit server v0 used (hosted MediaLit, or your own) and its API key, so the media IDs stay valid without uploading anything again. **Don't create a school in onboarding:** `migrate` creates the school, with v0's owner as its owner, and refuses if a school already exists. Use v0's owner email as the admin email, so the owner is also `SUPER_ADMIN_EMAIL`.
+2. Install 1.0 with `courselit install`. Choose media option 1 with the MediaLit server v0 used (hosted MediaLit, or your own) and its API key, so the media IDs stay valid without uploading anything again. This is required: the dry run asks that server for each file the school uses and refuses when none are there. Any MediaLit that works with the latest v0 works with 1.0, whether it stores its data in MongoDB or Postgres. A self-hosted MediaLit can keep running where it is. To move it as well, keep its database and storage bucket, and follow MediaLit's self-hosting and upgrade guides. **Don't create a school in onboarding:** `migrate` creates the school, with v0's owner as its owner, and refuses if a school already exists. Use v0's owner email as the admin email, so the owner is also `SUPER_ADMIN_EMAIL`.
 3. Run `courselit migrate` (dry run) while v0 is still running, and fix what the report says.
 4. Stop v0, or block writes at its proxy. Run `courselit migrate --apply`. The school keeps its v0 subdomain on the new domain, or takes `--hostname`.
 5. Point the domain at the 1.0 server.
@@ -367,16 +367,17 @@ Cloud-only items, outside the CLI:
 
 **Exists** in `apps/api/src/migrations/`, with dry-run and apply modes and safe re-runs:
 
-- domains → schools, marked as set up (no setup wizard or checklist), with their SendLit team queued
+- domains → schools, marked as set up (no setup wizard or checklist), with their SendLit team queued, the owner's selected school set, and v0's title, subtitle, currency and logo
 - learners, with their newsletter choice (`subscribedToUpdates`) sent to the school's SendLit team exactly, unsubscribes included, and a consent record saying it came from v0 (v0 users with any permission beyond `course:enroll` and `media:manage`, which every v0 learner has, are left for the admin team importer)
-- products and lessons (including lesson pages)
+- products and lessons (including lesson pages), with their cover images, lesson files and SCORM packages; a lesson v0 lists but no longer has is skipped with a warning
+- media: each v0 file a product, lesson or the logo uses becomes a media catalog entry under its v0 MediaLit ID. Nothing is uploaded again. v0 uploaded under the school's subdomain as the MediaLit group, which the entry records (`media.media_lit_group`), so 1.0's group checks accept it. Media that is missing or doesn't fit its block is left out with a warning, not the whole product. When the installation's MediaLit server is given, the import then asks it for each file: none found, a rejected key, an unreachable server, or no MediaLit server configured blocks the import; a few missing files are a `media_missing` warning. A file MediaLit reports under another group keeps that group, and a public file keeps the URL MediaLit gives, never the bundle's
 - payment plans
 - communities, with their memberships
 - notifications
 
 They share the ledger tables `migration_runs`, `migration_mappings` and `migration_rejections`.
 
-**One pass over a bundle** (`school-import.ts`): `courselit-internal import` reads a bundle from stdin and runs the importers above in order, in one transaction. Without `--apply` it rolls back at the end, so the dry run's report is the one an apply would give. An apply that's blocked (the installation already has a school, the school's address is taken, the bundle names another school, or the school has no owner) rolls back too. It creates the owner's account from v0's user when the installation doesn't have it yet. The report lists each step's counts and rejection codes, and the documents per collection that no importer reads yet (`notImported`).
+**One pass over a bundle** (`school-import.ts`): `courselit-internal import` reads a bundle from stdin and runs the importers above in order, in one transaction. Without `--apply` it rolls back at the end, so the dry run's report is the one an apply would give. An apply that's blocked (the installation already has a school, the school's address is taken, the bundle names another school, or the school has no owner) rolls back too. It creates the owner's account from v0's user when the installation doesn't have it yet. The report lists each step's counts, rejection codes and warning codes, and the documents per collection that no importer reads yet (`notImported`).
 
 **Missing:**
 
@@ -388,7 +389,7 @@ They share the ledger tables `migration_runs`, `migration_mappings` and `migrati
 | Invoices and subscriptions | Provider subscription IDs are kept, so active subscriptions continue on the school's own provider account |
 | Certificates and templates | Verification IDs are kept |
 | Pages, themes, menus, blogs | Unsupported blocks become `Unsupported` placeholders |
-| Media catalog | Reference rows only; nothing is uploaded again. Missing files are reported |
+| More media | Communities, pages and inline images in lesson text still need their media moved |
 | Product discussions | The parity ledger names `migrations/product-discussions.ts`, but the file doesn't exist |
 | Email data into the school's SendLit team | See [4.4](#44-import-order) |
 | Salvage pass over existing rejection codes | For example, `drip_precision_loss` still rejects a whole course |

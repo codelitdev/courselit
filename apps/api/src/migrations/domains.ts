@@ -15,6 +15,8 @@ import { queueSendLitProvisioning } from "../schools.js";
 import { customDomainConfig } from "../school-hosts.js";
 import type { AppDb } from "../types.js";
 import { provisionWebsite } from "../website.js";
+import { mediaRefFromCatalog } from "../media.js";
+import { catalogV0Media, parseV0Image, type V0Media } from "./v0-media.js";
 
 const SOURCE_COLLECTION = "domains";
 const TARGET_TABLE = "schools";
@@ -72,6 +74,8 @@ type NormalizedDomain = {
   /** v0 keeps the school's display name and tagline in `settings`. */
   title: string | null;
   subtitle: string | null;
+  /** The v0 logo, when it is a usable image. */
+  logo: V0Media | null;
   email: string;
   customDomain: string | null;
   customDomainVerified: boolean;
@@ -202,6 +206,7 @@ function normalizeDomain(
       name: normalizeSubdomain(name)!,
       title: stringValue(settings?.title) || null,
       subtitle: stringValue(settings?.subtitle) || null,
+      logo: parseV0Image(settings?.logo),
       email: normalizeEmail(email),
       customDomain,
       customDomainVerified: object.customDomainVerified === true,
@@ -452,11 +457,38 @@ export async function importLegacyDomains(
         ]);
         // The site title starts as the school's name, which is v0's title.
         await provisionWebsite(tx as AppDb, { schoolId }, input.clock);
-        if (domain.subtitle) {
+        // The logo stays in MediaLit under the v0 school's subdomain.
+        const logo = domain.logo
+          ? await catalogV0Media(tx as AppDb, {
+              schoolId,
+              group: domain.name,
+              media: domain.logo,
+              createdBy: ownerId,
+              clock: input.clock,
+            })
+          : null;
+        if (domain.subtitle || logo) {
           await tx
             .update(schema.websiteSettings)
-            .set({ subtitle: domain.subtitle })
+            .set({
+              subtitle: domain.subtitle,
+              logo: logo ? mediaRefFromCatalog(logo) : null,
+            })
             .where(eq(schema.websiteSettings.schoolId, schoolId));
+        }
+        if (logo) {
+          await tx.insert(schema.mediaReferences).values({
+            id: uuidv7(input.clock),
+            schoolId,
+            mediaId: logo.id,
+            resourceType: "school_branding",
+            resourceInternalId: schoolId,
+            resourcePublicId: schoolId,
+            parentResourceInternalId: null,
+            parentResourcePublicId: null,
+            createdAt: now,
+            updatedAt: now,
+          });
         }
         // A moved school is already set up: no setup wizard or checklist.
         await tx.insert(schema.schoolOnboarding).values({

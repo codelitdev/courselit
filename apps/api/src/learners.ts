@@ -359,7 +359,7 @@ export async function getLearnerLessonMedia(
       }
     }
   }
-  if (liveAsset && liveAsset.group !== input.schoolId) {
+  if (liveAsset && liveAsset.group !== (media.mediaLitGroup ?? input.schoolId)) {
     return { ok: false, error: createPlatformError("internal_error") };
   }
   const asset = liveAsset ?? {

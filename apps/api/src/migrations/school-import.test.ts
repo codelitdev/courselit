@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { Bundle } from "@courselit/migration-bundle";
 import { eq } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
+import type { MediaLitAsset } from "../media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "../runtime.js";
 import { importSchoolBundle } from "./school-import.js";
 
@@ -14,7 +15,19 @@ function bundle(overrides: Record<string, unknown[]> = {}, domainId = DOMAIN_ID)
         _id: { $oid: DOMAIN_ID },
         name: "moved-school",
         email: "Owner@Example.com",
-        settings: { title: "Moved School", subtitle: "Learn with us", currencyISOCode: "inr" },
+        settings: {
+          title: "Moved School",
+          subtitle: "Learn with us",
+          currencyISOCode: "inr",
+          logo: {
+            mediaId: "logo-1",
+            file: "https://media.example/logo-1",
+            mimeType: "image/png",
+            originalFileName: "logo.png",
+            size: 1024,
+            access: "public",
+          },
+        },
       },
     ],
     users: [
@@ -127,7 +140,17 @@ describe.serial("school import from a bundle", () => {
       .select()
       .from(schema.websiteSettings)
       .where(eq(schema.websiteSettings.schoolId, school!.id));
-    expect(website).toMatchObject({ title: "Moved School", subtitle: "Learn with us" });
+    expect(website).toMatchObject({
+      title: "Moved School",
+      subtitle: "Learn with us",
+      logo: { url: "https://media.example/logo-1", fileName: "logo.png" },
+    });
+    // The logo stays in MediaLit under the v0 school's subdomain.
+    const [logo] = await db
+      .select()
+      .from(schema.media)
+      .where(eq(schema.media.schoolId, school!.id));
+    expect(logo).toMatchObject({ mediaLitId: "logo-1", mediaLitGroup: "moved-school" });
     const [owner] = await users("owner@example.com");
     expect(owner).toMatchObject({ name: "School Owner", emailVerified: true });
     const [membership] = await db
@@ -191,7 +214,7 @@ describe.serial("school import from a bundle", () => {
     expect(await schools()).toHaveLength(1);
   });
 
-  it("finds the v0 owner as the author of their courses", async () => {
+  it("finds the v0 owner as the author of their courses and plans", async () => {
     const { clock, db } = await setup();
     const report = await importSchoolBundle(db, {
       bundle: bundle({
@@ -208,8 +231,22 @@ describe.serial("school import from a bundle", () => {
             privacy: "public",
             groups: [],
             lessons: [],
+            defaultPaymentPlan: "owner-plan",
             createdAt: "2025-01-01T00:00:00.000Z",
             updatedAt: "2025-01-01T00:00:00.000Z",
+          },
+        ],
+        paymentplans: [
+          {
+            planId: "owner-plan",
+            domain: { $oid: DOMAIN_ID },
+            entityId: "owner-course",
+            entityType: "course",
+            userId: "owner-user",
+            name: "Free",
+            type: "free",
+            archived: false,
+            internal: false,
           },
         ],
       }),
@@ -226,6 +263,9 @@ describe.serial("school import from a bundle", () => {
       .where(eq(schema.user.email, "owner@example.com"));
     const [product] = await db.select().from(schema.products);
     expect(product?.createdBy).toBe(owner!.id);
+    const plans = report.steps.find((step) => step.name === "payment_plans")!;
+    expect(plans.rejections).toEqual([]);
+    expect(plans.counts).toMatchObject({ imported: 1 });
   });
 
   it("rolls everything back when the school is blocked", async () => {
@@ -283,5 +323,142 @@ describe.serial("school import from a bundle", () => {
     });
     expect(report.status).toBe("checked");
     expect(report.warnings.map((item) => item.code)).toEqual(["owner_not_super_admin"]);
+  });
+});
+
+/** A MediaLit server that holds `files` (media ID → group) and answers like the HTTP client. */
+function mediaLitHolding(files: Record<string, string>, failWith?: number) {
+  const asked: string[] = [];
+  return {
+    asked,
+    getAsset: async ({ mediaLitId }: { schoolId: string; mediaLitId: string }) => {
+      asked.push(mediaLitId);
+      if (failWith) throw new Error(`medialit_request_failed_${failWith}`);
+      const group = files[mediaLitId];
+      if (!group) throw new Error("medialit_request_failed_404");
+      return {
+        mediaLitId,
+        group,
+        canonicalUrl: `https://cdn.medialit.example/${mediaLitId}`,
+        thumbnailUrl: null,
+        fileName: "file",
+        mimeType: "image/png",
+        byteSize: 1024,
+        width: null,
+        height: null,
+      } satisfies MediaLitAsset;
+    },
+  };
+}
+
+const COVERED_COURSE = {
+  _id: { $oid: "65a000000000000000000041" },
+  courseId: "covered-course",
+  domain: { $oid: DOMAIN_ID },
+  title: "A covered course",
+  slug: "covered-course",
+  type: "course",
+  creatorId: "owner-user",
+  published: true,
+  privacy: "public",
+  groups: [],
+  lessons: [],
+  featuredImage: {
+    mediaId: "cover-1",
+    file: "https://media.example/cover-1",
+    mimeType: "image/png",
+    originalFileName: "cover.png",
+    size: 2048,
+    access: "public",
+  },
+};
+
+describe.serial("school import's media check", () => {
+  it("checks each file on the installation's MediaLit and keeps the group it reports", async () => {
+    const { clock, db } = await setup();
+    // v0 may have uploaded the logo under another group than the subdomain.
+    const mediaLit = mediaLitHolding({ "logo-1": "older-group", "cover-1": "moved-school" });
+    const report = await importSchoolBundle(db, {
+      bundle: bundle({ courses: [COVERED_COURSE] }),
+      clock,
+      mode: "apply",
+      oneSchool: true,
+      mediaLit,
+    });
+    expect(report.status).toBe("imported");
+    expect(mediaLit.asked.sort()).toEqual(["cover-1", "logo-1"]);
+    const media = report.steps.find((step) => step.name === "media")!;
+    expect(media.counts).toEqual({ checked: 2, found: 2, missing: 0 });
+    expect(media.warningByCode).toBeUndefined();
+    // The URL is MediaLit's, not the bundle's: the server fetches it for downloads.
+    const rows = await db
+      .select({
+        id: schema.media.mediaLitId,
+        group: schema.media.mediaLitGroup,
+        url: schema.media.canonicalUrl,
+      })
+      .from(schema.media);
+    expect(rows.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { id: "cover-1", group: "moved-school", url: "https://cdn.medialit.example/cover-1" },
+      { id: "logo-1", group: "older-group", url: "https://cdn.medialit.example/logo-1" },
+    ]);
+  });
+
+  it("warns about a few missing files and imports the rest", async () => {
+    const { clock, db } = await setup();
+    const report = await importSchoolBundle(db, {
+      bundle: bundle({ courses: [COVERED_COURSE] }),
+      clock,
+      mode: "apply",
+      oneSchool: true,
+      mediaLit: mediaLitHolding({ "logo-1": "moved-school" }),
+    });
+    expect(report.status).toBe("imported");
+    expect(report.steps.find((step) => step.name === "media")).toMatchObject({
+      counts: { checked: 2, found: 1, missing: 1 },
+      warningByCode: { media_missing: 1 },
+    });
+    expect(report.warnings.map((item) => item.code)).toEqual(["media_missing"]);
+    // Nothing reads the bundle's URL for a file MediaLit doesn't have.
+    const [cover] = await db
+      .select({ url: schema.media.canonicalUrl })
+      .from(schema.media)
+      .where(eq(schema.media.mediaLitId, "cover-1"));
+    expect(cover?.url).toBe("https://medialit.invalid/cover-1");
+  });
+
+  it("blocks when the files aren't there or the server can't tell", async () => {
+    const { clock, db, schools } = await setup();
+    const run = (mediaLit: Parameters<typeof importSchoolBundle>[1]["mediaLit"]) =>
+      importSchoolBundle(db, { bundle: bundle(), clock, mode: "apply", oneSchool: true, mediaLit });
+
+    const elsewhere = await run(mediaLitHolding({}));
+    expect(elsewhere.status).toBe("blocked");
+    expect(elsewhere.blocking.map((item) => item.code)).toEqual(["media_not_found"]);
+    expect((await run(mediaLitHolding({}, 401))).blocking.map((item) => item.code)).toEqual([
+      "medialit_key_rejected",
+    ]);
+    expect((await run(mediaLitHolding({}, 502))).blocking.map((item) => item.code)).toEqual([
+      "medialit_unreachable",
+    ]);
+    expect((await run(null)).blocking.map((item) => item.code)).toEqual([
+      "medialit_not_configured",
+    ]);
+    expect(await schools()).toEqual([]);
+  });
+
+  it("needs no MediaLit server for a school without files", async () => {
+    const { clock, db } = await setup();
+    const report = await importSchoolBundle(db, {
+      bundle: bundle({
+        domains: [{ _id: { $oid: DOMAIN_ID }, name: "moved-school", email: "owner@example.com" }],
+      }),
+      clock,
+      mode: "dry_run",
+      oneSchool: true,
+      mediaLit: null,
+    });
+    expect(report.status).toBe("checked");
+    expect(report.steps.map((step) => step.name)).not.toContain("media");
   });
 });

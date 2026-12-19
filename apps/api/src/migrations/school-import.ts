@@ -21,6 +21,7 @@ import { importLegacyLearners } from "./learners.js";
 import { importLegacyNotifications } from "./notifications.js";
 import { importLegacyPaymentPlans } from "./payment-plans.js";
 import { importLegacyProducts } from "./products.js";
+import { checkV0MediaOnServer, type V0MediaCheck } from "./v0-media.js";
 
 export type SchoolImportMode = "dry_run" | "apply";
 
@@ -28,6 +29,8 @@ export type SchoolImportStep = {
   name: string;
   counts: Record<string, number>;
   rejectionByCode: Record<string, number>;
+  /** What was imported with something left out, by code (media, for example). */
+  warningByCode?: Record<string, number>;
   rejections: ReadonlyArray<{
     sourceId: string | null;
     code: string;
@@ -111,6 +114,11 @@ export async function importSchoolBundle(
     oneSchool: boolean;
     /** The installation's `SUPER_ADMIN_EMAIL`, normalized. */
     superAdminEmail?: string | null;
+    /**
+     * The installation's MediaLit server, asked for each file the school
+     * uses; null when none is configured. Omitted, the files aren't checked.
+     */
+    mediaLit?: Parameters<typeof checkV0MediaOnServer>[1]["mediaLit"] | null;
   },
 ): Promise<SchoolImportReport> {
   const { bundle, mode } = input;
@@ -268,6 +276,15 @@ export async function importSchoolBundle(
         ),
       );
 
+      if (input.mediaLit !== undefined && mapping) {
+        const blocked = await checkMedia(tx, report, {
+          schoolId: mapping.targetId,
+          mediaLit: input.mediaLit,
+          clock: input.clock,
+        });
+        if (blocked) throw new Rollback();
+      }
+
       report.status = mode === "apply" ? "imported" : "checked";
       if (mode === "dry_run") throw new Rollback();
     });
@@ -278,18 +295,94 @@ export async function importSchoolBundle(
   return report;
 }
 
+const MEDIA_FAILURES: Record<NonNullable<V0MediaCheck["failure"]>, string> = {
+  medialit_unreachable:
+    "This installation's MediaLit server couldn't be reached, so the school's files couldn't be checked.",
+  medialit_key_rejected:
+    "This installation's MediaLit server refused its API key, so the school's files couldn't be checked.",
+};
+
+const SAME_MEDIALIT =
+  "Install with the MediaLit server and API key the v0 school used, so its files stay where they are.";
+
+/**
+ * Checks that the files the school uses are on the installation's MediaLit
+ * server. Blocks when it can't tell, or when none are there (another server
+ * or key); a few missing files are only a warning. True when blocked.
+ */
+async function checkMedia(
+  db: AppDb,
+  report: SchoolImportReport,
+  input: {
+    schoolId: string;
+    mediaLit: Parameters<typeof checkV0MediaOnServer>[1]["mediaLit"] | null;
+    clock: Clock;
+  },
+): Promise<boolean> {
+  if (!input.mediaLit) {
+    const [media] = await db
+      .select({ id: schema.media.id })
+      .from(schema.media)
+      .where(eq(schema.media.schoolId, input.schoolId))
+      .limit(1);
+    if (!media) return false;
+    report.blocking.push({
+      code: "medialit_not_configured",
+      message: `This installation has no MediaLit server, and the school has files. ${SAME_MEDIALIT}`,
+    });
+    return true;
+  }
+  const check = await checkV0MediaOnServer(db, {
+    schoolId: input.schoolId,
+    mediaLit: input.mediaLit,
+    clock: input.clock,
+  });
+  const { checked, found, missing } = check.counts;
+  report.steps.push({
+    name: "media",
+    counts: { ...check.counts },
+    rejectionByCode: {},
+    ...(missing > 0 ? { warningByCode: { media_missing: missing } } : {}),
+    rejections: [],
+  });
+  if (check.failure) {
+    report.blocking.push({ code: check.failure, message: MEDIA_FAILURES[check.failure] });
+    return true;
+  }
+  if (checked > 0 && found === 0) {
+    report.blocking.push({
+      code: "media_not_found",
+      message: `None of the school's ${checked} files are on this installation's MediaLit server. ${SAME_MEDIALIT}`,
+    });
+    return true;
+  }
+  if (missing > 0) {
+    report.warnings.push({
+      code: "media_missing",
+      message: `${missing} of the school's ${checked} files aren't on this installation's MediaLit server. They show as missing where they're used.`,
+    });
+  }
+  return false;
+}
+
 function step(
   name: string,
   result: {
     counts: object;
     rejectionByCode: Record<string, number>;
     rejections: SchoolImportStep["rejections"];
+    warnings?: ReadonlyArray<{ code: string }>;
   },
 ): SchoolImportStep {
+  const warningByCode: Record<string, number> = {};
+  for (const { code } of result.warnings ?? []) {
+    warningByCode[code] = (warningByCode[code] ?? 0) + 1;
+  }
   return {
     name,
     counts: { ...(result.counts as Record<string, number>) },
     rejectionByCode: result.rejectionByCode,
+    ...(result.warnings?.length ? { warningByCode } : {}),
     rejections: result.rejections,
   };
 }

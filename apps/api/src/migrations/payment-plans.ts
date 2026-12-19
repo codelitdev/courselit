@@ -4,6 +4,7 @@ import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import { amountMinorForPlan } from "../storefront.js";
+import { resolveCreator } from "./products.js";
 import type { AppDb } from "../types.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
@@ -509,12 +510,8 @@ export async function importLegacyPaymentPlans(
         continue;
       }
 
-      const creator = await db
-        .select({ id: schema.user.id })
-        .from(schema.user)
-        .where(eq(schema.user.id, plan.creatorId))
-        .limit(1);
-      if (!creator[0]) {
+      const [creator] = await resolveCreator(db, sourceSystem, plan.creatorId);
+      if (!creator) {
         addRejection(
           rejection(plan.sourceId, "creator_not_found", {
             creatorIdHash: digestForLog(plan.creatorId),
@@ -584,6 +581,8 @@ export async function importLegacyPaymentPlans(
 
       candidates.push({
         ...plan,
+        // The account here, not the v0 user ID.
+        creatorId: creator.id,
         schoolId,
         productId: product[0].id,
       });

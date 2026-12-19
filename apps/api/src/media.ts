@@ -398,7 +398,7 @@ export type LearnerMediaViewer = {
   learnerPublicId: string;
 };
 
-function kindForMime(mimeType: string): MediaKind {
+export function kindForMime(mimeType: string): MediaKind {
   if (mimeType.startsWith("image/")) return "image";
   if (mimeType.startsWith("video/")) return "video";
   if (mimeType.startsWith("audio/")) return "audio";
@@ -967,6 +967,7 @@ export async function finalizeMediaUpload(
       publicId: createPublicId("med", clock),
       schoolId: ctx.tenantId!,
       mediaLitId: asset.mediaLitId,
+      mediaLitGroup: null,
       canonicalUrl: asset.canonicalUrl,
       thumbnailUrl: asset.thumbnailUrl,
       fileName: asset.fileName,
@@ -1196,6 +1197,7 @@ export async function finalizeLearnerAvatarUpload(
       publicId: createPublicId("med", clock),
       schoolId: viewer.schoolId,
       mediaLitId: asset.mediaLitId,
+      mediaLitGroup: null,
       canonicalUrl: asset.canonicalUrl,
       thumbnailUrl: asset.thumbnailUrl,
       fileName: asset.fileName,
@@ -1297,6 +1299,7 @@ export async function finalizeLearnerCommunityMediaUpload(
       publicId: createPublicId("med", clock),
       schoolId: viewer.schoolId,
       mediaLitId: asset.mediaLitId,
+      mediaLitGroup: null,
       canonicalUrl: asset.canonicalUrl,
       thumbnailUrl: asset.thumbnailUrl,
       fileName: asset.fileName,
