@@ -11,6 +11,7 @@ import * as schema from "../db/schema/index.js";
 import { OWNER_PERMISSIONS, serializePermissions } from "../permissions.js";
 import { CONTACT_PUBLIC_ID_PREFIX, SCHOOL_PUBLIC_ID_PREFIX } from "../public-id-prefixes.js";
 import { normalizeCustomHostname } from "../school-host.js";
+import { queueSendLitProvisioning } from "../schools.js";
 import { customDomainConfig } from "../school-hosts.js";
 import type { AppDb } from "../types.js";
 import { provisionWebsite } from "../website.js";
@@ -68,6 +69,9 @@ export type DomainImportResult = {
 type NormalizedDomain = {
   sourceId: string;
   name: string;
+  /** v0 keeps the school's display name and tagline in `settings`. */
+  title: string | null;
+  subtitle: string | null;
   email: string;
   customDomain: string | null;
   customDomainVerified: boolean;
@@ -155,7 +159,11 @@ function normalizeDomain(
       error: rejection(sourceId, "invalid_email", { value: email }),
     };
   }
-  const currency = stringOrDefault(object.currency, "USD").toUpperCase();
+  const settings = asRecord(object.settings);
+  const currency = stringOrDefault(
+    object.currency ?? settings?.currencyISOCode,
+    "USD",
+  ).toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) {
     return {
       ok: false,
@@ -192,6 +200,8 @@ function normalizeDomain(
     value: {
       sourceId,
       name: normalizeSubdomain(name)!,
+      title: stringValue(settings?.title) || null,
+      subtitle: stringValue(settings?.subtitle) || null,
       email: normalizeEmail(email),
       customDomain,
       customDomainVerified: object.customDomainVerified === true,
@@ -399,7 +409,7 @@ export async function importLegacyDomains(
         await tx.insert(schema.schools).values({
           id: schoolId,
           publicId,
-          name: domain.name,
+          name: domain.title ?? domain.name,
           subdomain: domain.name,
           status: "active",
           locale: resolveLearnerLocale(domain.locale),
@@ -440,7 +450,32 @@ export async function importLegacyDomains(
               ]
             : []),
         ]);
+        // The site title starts as the school's name, which is v0's title.
         await provisionWebsite(tx as AppDb, { schoolId }, input.clock);
+        if (domain.subtitle) {
+          await tx
+            .update(schema.websiteSettings)
+            .set({ subtitle: domain.subtitle })
+            .where(eq(schema.websiteSettings.schoolId, schoolId));
+        }
+        // A moved school is already set up: no setup wizard or checklist.
+        await tx.insert(schema.schoolOnboarding).values({
+          schoolId,
+          status: "complete",
+          step: "live",
+          draft: {},
+          checklistHidden: true,
+          resumePromptHidden: true,
+          manualDone: [],
+          createdAt: now,
+          updatedAt: now,
+        });
+        // Its contacts' subscriptions go to its own SendLit team.
+        await queueSendLitProvisioning(
+          tx as AppDb,
+          { schoolId, publicId, name: domain.title ?? domain.name },
+          input.clock,
+        );
         const [ownerUser] = await tx
           .select({ email: schema.user.email, name: schema.user.name, image: schema.user.image })
           .from(schema.user)
@@ -473,6 +508,12 @@ export async function importLegacyDomains(
           createdAt: domain.createdAt,
           updatedAt: domain.updatedAt,
         });
+        // The admin works on the owner's selected school. Keep an existing
+        // choice; an owner without one lands on the moved school.
+        await tx
+          .insert(schema.selectedSchools)
+          .values({ userId: ownerId, schoolId })
+          .onConflictDoNothing();
         await tx.insert(schema.migrationMappings).values({
           id: uuidv7(input.clock),
           sourceSystem,

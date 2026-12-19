@@ -1,0 +1,353 @@
+/**
+ * Imports one v0 school from a migration bundle in a single pass
+ * (docs/cli.md, sections 4.1 and 4.4), with the importers in this folder.
+ *
+ * Everything runs in one transaction. A dry run rolls it back at the end, so
+ * its report is the one an apply would give: later steps see the rows the
+ * earlier ones would write. An apply that's blocked rolls back too, leaving
+ * the installation as it was.
+ *
+ * What no importer reads yet is listed in `notImported`, never dropped
+ * silently; a later release can top the school up with it.
+ */
+import { type Clock, uuidv7 } from "@codelitdev/platform";
+import type { Bundle } from "@courselit/migration-bundle";
+import { eq, ne } from "drizzle-orm";
+import * as schema from "../db/schema/index.js";
+import type { AppDb } from "../types.js";
+import { importLegacyCommunities } from "./communities.js";
+import { importLegacyDomains } from "./domains.js";
+import { importLegacyLearners } from "./learners.js";
+import { importLegacyNotifications } from "./notifications.js";
+import { importLegacyPaymentPlans } from "./payment-plans.js";
+import { importLegacyProducts } from "./products.js";
+
+export type SchoolImportMode = "dry_run" | "apply";
+
+export type SchoolImportStep = {
+  name: string;
+  counts: Record<string, number>;
+  rejectionByCode: Record<string, number>;
+  rejections: ReadonlyArray<{
+    sourceId: string | null;
+    code: string;
+    details?: Record<string, unknown>;
+  }>;
+};
+
+export type SchoolImportBlock = { code: string; message: string };
+
+export type SchoolImportReport = {
+  mode: SchoolImportMode;
+  /** `checked`: a dry run that found nothing blocking. */
+  status: "imported" | "checked" | "blocked";
+  source: { domainId: string; name: string };
+  /** The 1.0 school's public ID, once imported. Null in a dry run. */
+  schoolPublicId: string | null;
+  blocking: SchoolImportBlock[];
+  warnings: SchoolImportBlock[];
+  steps: SchoolImportStep[];
+  /** Documents per v0 collection that no importer reads yet. */
+  notImported: Record<string, number>;
+  /** TXT records for custom domains v0 hadn't verified. */
+  verificationChallenges: Array<{ hostname: string; name: string; value: string }>;
+};
+
+type JsonRecord = Record<string, unknown>;
+
+/** Collections the importers read. The rest is reported as not imported. */
+const COMMUNITY_COLLECTIONS = {
+  communities: "communities",
+  posts: "communityposts",
+  comments: "communitycomments",
+  reactions: "communityreactions",
+  subscribers: "communitypostsubscribers",
+  reports: "communityreports",
+} as const;
+
+const IMPORTED_COLLECTIONS = new Set([
+  "domains",
+  "users",
+  "courses",
+  "lessons",
+  "notifications",
+  "notificationpreferences",
+  ...Object.values(COMMUNITY_COLLECTIONS),
+]);
+
+function asRecord(value: unknown): JsonRecord | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as JsonRecord)
+    : null;
+}
+
+function idOf(value: unknown): string | null {
+  const record = asRecord(value);
+  if (record && typeof record.$oid === "string") return record.$oid;
+  return typeof value === "string" ? value : null;
+}
+
+function entityType(document: unknown): string {
+  const value = asRecord(document)?.entityType;
+  return typeof value === "string" ? value.toLowerCase() : "";
+}
+
+function normalizeEmail(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+class Rollback extends Error {}
+
+/**
+ * Imports the bundle's school. With `oneSchool` (a self-hosted installation)
+ * it is blocked when the installation already has a school.
+ */
+export async function importSchoolBundle(
+  db: AppDb,
+  input: {
+    bundle: Bundle;
+    clock: Clock;
+    mode: SchoolImportMode;
+    oneSchool: boolean;
+    /** The installation's `SUPER_ADMIN_EMAIL`, normalized. */
+    superAdminEmail?: string | null;
+  },
+): Promise<SchoolImportReport> {
+  const { bundle, mode } = input;
+  const all = (name: string): readonly unknown[] => bundle.collections.get(name) ?? [];
+  const report: SchoolImportReport = {
+    mode,
+    status: "blocked",
+    source: { domainId: bundle.header.source.domainId, name: bundle.header.source.name },
+    schoolPublicId: null,
+    blocking: [],
+    warnings: [],
+    steps: [],
+    notImported: notImported(bundle),
+    verificationChallenges: [],
+  };
+  const block = (code: string, message: string) => {
+    report.blocking.push({ code, message });
+    return report;
+  };
+
+  const domains = all("domains");
+  const domain = asRecord(domains[0]);
+  if (domains.length !== 1 || !domain || idOf(domain._id) !== report.source.domainId) {
+    return block("bundle_school_mismatch", "The bundle must hold exactly the one school it names.");
+  }
+  const ownerEmail = typeof domain.email === "string" ? normalizeEmail(domain.email) : "";
+  if (!ownerEmail) {
+    return block("owner_unknown", "The v0 school has no owner email, so it has no owner to move.");
+  }
+  if (input.superAdminEmail && input.superAdminEmail !== ownerEmail) {
+    report.warnings.push({
+      code: "owner_not_super_admin",
+      message:
+        "The v0 school's owner isn't this installation's admin email. The owner keeps the school; the admin can't create another one.",
+    });
+  }
+
+  try {
+    await db.transaction(async (txDb) => {
+      const tx = txDb as unknown as AppDb;
+      if (input.oneSchool) {
+        const [existing] = await tx
+          .select({ id: schema.schools.id })
+          .from(schema.schools)
+          .where(ne(schema.schools.status, "deleted"))
+          .limit(1);
+        if (existing) {
+          block(
+            "school_exists",
+            "This installation already has a school, and it holds only one. Move the v0 school into a fresh installation.",
+          );
+          throw new Rollback();
+        }
+      }
+      const owner = await ensureOwnerAccount(tx, input.clock, ownerEmail, all("users"));
+
+      const options = { clock: input.clock, mode: "apply" as const };
+      const school = await importLegacyDomains(tx, { ...options, records: domains });
+      report.steps.push(step("school", school));
+      report.verificationChallenges = school.verificationChallenges.map(
+        ({ hostname, name, value }) => ({ hostname, name, value }),
+      );
+      if (school.counts.imported !== 1) {
+        const code = school.rejections[0]?.code ?? "school_not_imported";
+        block(
+          code,
+          code === "host_taken"
+            ? "Another school here already uses this school's address."
+            : "The school itself couldn't be imported, so nothing else can be.",
+        );
+        throw new Rollback();
+      }
+      const [mapping] = await tx
+        .select({ targetId: schema.migrationMappings.targetId })
+        .from(schema.migrationMappings)
+        .where(eq(schema.migrationMappings.runId, school.runId))
+        .limit(1);
+      const [imported] = mapping
+        ? await tx
+            .select({ publicId: schema.schools.publicId })
+            .from(schema.schools)
+            .where(eq(schema.schools.id, mapping.targetId))
+            .limit(1)
+        : [];
+      report.schoolPublicId = imported?.publicId ?? null;
+      // v0 content names its author by v0 user ID. Map the owner's to their
+      // account here, so courses and communities they made find them.
+      if (owner.v0UserId && mapping) {
+        await tx.insert(schema.migrationMappings).values({
+          id: uuidv7(input.clock),
+          sourceSystem: school.sourceSystem,
+          sourceCollection: "users",
+          sourceId: owner.v0UserId,
+          targetTable: "user",
+          targetId: owner.userId,
+          schoolId: mapping.targetId,
+          runId: school.runId,
+          createdAt: input.clock.now(),
+        });
+      }
+
+      report.steps.push(
+        step("learners", await importLegacyLearners(tx, { ...options, records: all("users") })),
+      );
+      report.steps.push(
+        step(
+          "products",
+          await importLegacyProducts(tx, {
+            ...options,
+            courses: all("courses"),
+            lessons: all("lessons"),
+          }),
+        ),
+      );
+      report.steps.push(
+        step(
+          "payment_plans",
+          await importLegacyPaymentPlans(tx, {
+            ...options,
+            plans: all("paymentplans").filter((plan) => entityType(plan) === "course"),
+            courses: all("courses"),
+          }),
+        ),
+      );
+      report.steps.push(
+        step(
+          "communities",
+          await importLegacyCommunities(tx, {
+            ...options,
+            exportData: {
+              communities: all(COMMUNITY_COLLECTIONS.communities),
+              plans: all("paymentplans").filter((plan) => entityType(plan) === "community"),
+              memberships: all("memberships").filter(
+                (membership) => entityType(membership) === "community",
+              ),
+              posts: all(COMMUNITY_COLLECTIONS.posts),
+              comments: all(COMMUNITY_COLLECTIONS.comments),
+              reactions: all(COMMUNITY_COLLECTIONS.reactions),
+              subscribers: all(COMMUNITY_COLLECTIONS.subscribers),
+              reports: all(COMMUNITY_COLLECTIONS.reports),
+            },
+          }),
+        ),
+      );
+      report.steps.push(
+        step(
+          "notifications",
+          await importLegacyNotifications(tx, {
+            ...options,
+            exportData: {
+              notifications: all("notifications"),
+              preferences: all("notificationpreferences"),
+            },
+          }),
+        ),
+      );
+
+      report.status = mode === "apply" ? "imported" : "checked";
+      if (mode === "dry_run") throw new Rollback();
+    });
+  } catch (error) {
+    if (!(error instanceof Rollback)) throw error;
+  }
+  if (mode === "dry_run") report.schoolPublicId = null;
+  return report;
+}
+
+function step(
+  name: string,
+  result: {
+    counts: object;
+    rejectionByCode: Record<string, number>;
+    rejections: SchoolImportStep["rejections"];
+  },
+): SchoolImportStep {
+  return {
+    name,
+    counts: { ...(result.counts as Record<string, number>) },
+    rejectionByCode: result.rejectionByCode,
+    rejections: result.rejections,
+  };
+}
+
+/** Bundle documents no importer reads: whole collections, and the parts of
+ * shared ones that aren't a community's (product memberships and plans). */
+function notImported(bundle: Bundle): Record<string, number> {
+  const left: Record<string, number> = {};
+  for (const [name, documents] of bundle.collections) {
+    if (IMPORTED_COLLECTIONS.has(name)) continue;
+    const count =
+      name === "paymentplans"
+        ? documents.filter((plan) => !["course", "community"].includes(entityType(plan))).length
+        : name === "memberships"
+          ? documents.filter((membership) => entityType(membership) !== "community").length
+          : documents.length;
+    if (count > 0) left[name] = count;
+  }
+  return left;
+}
+
+/**
+ * The school importer needs its owner's account. A fresh installation has
+ * none unless the owner signed in already, so it's made from v0's user.
+ */
+async function ensureOwnerAccount(
+  db: AppDb,
+  clock: Clock,
+  email: string,
+  users: readonly unknown[],
+): Promise<{ userId: string; v0UserId: string | null }> {
+  const v0User = users
+    .map(asRecord)
+    .find((user) => typeof user?.email === "string" && normalizeEmail(user.email) === email);
+  const v0UserId = v0User
+    ? typeof v0User.userId === "string" && v0User.userId
+      ? v0User.userId
+      : idOf(v0User._id)
+    : null;
+  const [existing] = await db
+    .select({ id: schema.user.id })
+    .from(schema.user)
+    .where(eq(schema.user.email, email))
+    .limit(1);
+  if (existing) return { userId: existing.id, v0UserId };
+  const name =
+    typeof v0User?.name === "string" && v0User.name.trim()
+      ? v0User.name.trim()
+      : email.split("@")[0]!;
+  const now = clock.now();
+  const userId = uuidv7(clock);
+  await db.insert(schema.user).values({
+    id: userId,
+    name,
+    email,
+    emailVerified: true,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return { userId, v0UserId };
+}

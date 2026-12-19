@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
+import { queueSendLitContactSync } from "../contacts.js";
 import * as schema from "../db/schema/index.js";
+import { MarketingConsentSource } from "../marketing-consent.js";
 import type { AppDb } from "../types.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
@@ -98,8 +100,31 @@ function normalizedEmail(value: string): string {
   return value.trim().toLowerCase();
 }
 
+/**
+ * v0's permissions (`permissions` in common-models on `main`) beyond a
+ * learner's. v0 gives every learner `course:enroll` and `media:manage` (for
+ * their avatar), so neither makes an admin.
+ */
+const V0_ADMIN_PERMISSIONS = new Set([
+  "course:manage",
+  "course:manage_any",
+  "course:publish",
+  "site:manage",
+  "setting:manage",
+  "user:manage",
+  "community:manage",
+]);
+
 function hasAdminIdentity(record: JsonRecord): boolean {
   if (record.isAdmin === true || record.isOwner === true) return true;
+  if (
+    Array.isArray(record.permissions) &&
+    record.permissions.some(
+      (permission) => typeof permission === "string" && V0_ADMIN_PERMISSIONS.has(permission),
+    )
+  ) {
+    return true;
+  }
   const role = stringValue(record.role)?.toLowerCase();
   if (role && ["admin", "owner", "instructor", "teacher"].includes(role)) return true;
   const permissions = JSON.stringify(record.permissions ?? "").toLowerCase();
@@ -290,6 +315,26 @@ export async function importLegacyLearners(
         status: deactivated ? "deactivated" : "active",
         createdAt,
         updatedAt,
+      });
+      // The learner's newsletter choice moves exactly: someone who
+      // unsubscribed on v0 must not be emailed here.
+      await queueSendLitContactSync(db, {
+        schoolId,
+        schoolAccountId,
+        ...(typeof record.subscribedToUpdates === "boolean"
+          ? {
+              subscribed: record.subscribedToUpdates,
+              consent: {
+                source: MarketingConsentSource.V0_MIGRATION,
+                actor: "app" as const,
+                wording: record.subscribedToUpdates
+                  ? "Subscribed to updates on the school's previous CourseLit version."
+                  : "Unsubscribed from updates on the school's previous CourseLit version.",
+              },
+            }
+          : {}),
+        reason: "v0_migration",
+        clock: input.clock,
       });
       await db.insert(schema.migrationMappings).values({
         id: uuidv7(input.clock),

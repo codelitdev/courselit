@@ -285,9 +285,6 @@ export async function createSchool(
     updatedAt: now,
   };
 
-  const sendLit = sendLitConfig();
-  const sendLitConfigured = Boolean(sendLit.server && sendLit.provisioningApiKey);
-
   await db.transaction(async (tx) => {
     await tx.insert(schema.schools).values(row);
     await insertSchoolOnboarding(tx as AppDb, schoolId, now);
@@ -381,32 +378,44 @@ export async function createSchool(
       clock,
     );
 
-    await tx.insert(schema.schoolIntegrations).values({
-      id: uuidv7(clock),
-      schoolId,
-      provider: "sendlit",
-      server: sendLit.server ?? "",
-      externalId: publicId,
-      status: sendLitConfigured ? "pending" : "action_required",
-      lastError: sendLitConfigured ? null : "SENDLIT_CONFIGURATION_MISSING",
-      createdAt: now,
-      updatedAt: now,
-    });
-    await tx.insert(schema.integrationOutboxJobs).values({
-      id: uuidv7(clock),
-      schoolId,
-      provider: "sendlit",
-      type: "provision_sendlit",
-      payload: {
-        externalId: publicId,
-        name: input.name,
-      },
-      nextAttemptAt: now,
-      createdAt: now,
-      updatedAt: now,
-    });
+    await queueSendLitProvisioning(tx as AppDb, { schoolId, publicId, name: input.name }, clock);
   });
   return { ok: true, value: toSchoolDto(row, true) };
+}
+
+/**
+ * Records the school's SendLit integration and queues the job that creates
+ * its SendLit team. The worker runs it; contact syncs wait until it's ready.
+ */
+export async function queueSendLitProvisioning(
+  db: AppDb,
+  school: { schoolId: string; publicId: string; name: string },
+  clock: Clock,
+): Promise<void> {
+  const now = clock.now();
+  const sendLit = sendLitConfig();
+  const configured = Boolean(sendLit.server && sendLit.provisioningApiKey);
+  await db.insert(schema.schoolIntegrations).values({
+    id: uuidv7(clock),
+    schoolId: school.schoolId,
+    provider: "sendlit",
+    server: sendLit.server ?? "",
+    externalId: school.publicId,
+    status: configured ? "pending" : "action_required",
+    lastError: configured ? null : "SENDLIT_CONFIGURATION_MISSING",
+    createdAt: now,
+    updatedAt: now,
+  });
+  await db.insert(schema.integrationOutboxJobs).values({
+    id: uuidv7(clock),
+    schoolId: school.schoolId,
+    provider: "sendlit",
+    type: "provision_sendlit",
+    payload: { externalId: school.publicId, name: school.name },
+    nextAttemptAt: now,
+    createdAt: now,
+    updatedAt: now,
+  });
 }
 
 export async function listSchoolsForUser(
