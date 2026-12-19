@@ -8,6 +8,7 @@ import { type AutoFollowMember, autoFollowCommunitySpaces } from "../space-auto-
 import { ensureCommunitySpace } from "../spaces.js";
 import { majorToMinor } from "@courselit/api-contract/money";
 import type { AppDb } from "../types.js";
+import { v0PlanPrice } from "./payment-plans.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
 
@@ -33,6 +34,8 @@ export type CommunityImportCounts = {
   rejected: number;
   communitiesImported: number;
   plansImported: number;
+  /** v0's internal plans: the free one it put the school's staff on. */
+  internalPlansSkipped: number;
   membershipsImported: number;
   postsImported: number;
   commentsImported: number;
@@ -450,13 +453,13 @@ function normalizeStatus(value: unknown): "active" | "payment_failed" | "expired
     : null;
 }
 
-function normalizeRole(value: unknown): "member" | "moderator" | "owner" | null {
+/** v0's community roles, which 1.0 keeps: `comment`, `post` and `moderate`. */
+function normalizeRole(value: unknown): "comment" | "post" | "moderate" | "member" | null {
   const role = stringValue(value)?.toLowerCase();
-  if (!role || role === "user") return "member";
-  if (role === "admin") return "owner";
-  return ["member", "moderator", "owner"].includes(role)
-    ? (role as "member" | "moderator" | "owner")
-    : null;
+  if (role === "comment" || role === "post" || role === "moderate") return role;
+  if (!role || role === "user" || role === "member") return "member";
+  if (role === "admin" || role === "owner" || role === "moderator") return "moderate";
+  return null;
 }
 
 function normalizePlanKind(value: unknown): "free" | "one_time" | "subscription" | "installment" | null {
@@ -538,6 +541,7 @@ export async function importLegacyCommunities(
     rejected: 0,
     communitiesImported: 0,
     plansImported: 0,
+    internalPlansSkipped: 0,
     membershipsImported: 0,
     postsImported: 0,
     commentsImported: 0,
@@ -715,7 +719,8 @@ export async function importLegacyCommunities(
         continue;
       }
       const timestamps = normalizeTimestamps(record, now);
-      const creatorId = await resolveAdminUserId(db, sourceSystem, sourceIdFor(record, "creatorId", "createdBy"), schoolId, false);
+      // v0 never recorded who made a community, so the owner is named.
+      const creatorId = await resolveAdminUserId(db, sourceSystem, sourceIdFor(record, "creatorId", "createdBy"), schoolId, true);
       if (!timestamps) {
         addRejection(rejection(COLLECTIONS.communities, sourceId, "invalid_timestamps"));
         continue;
@@ -757,6 +762,14 @@ export async function importLegacyCommunities(
       counts.communitiesImported += 1;
     }
 
+    const communityDefaultPlans = new Map(
+      data.communities.flatMap((raw) => {
+        const record = asRecord(raw);
+        const id = sourceIdFor(record, "communityId", "_id", "id");
+        return record && id ? [[id, record.defaultPaymentPlan] as const] : [];
+      }),
+    );
+    const internalPlans = new Set<string>();
     for (const raw of data.plans) {
       const record = asRecord(raw);
       const sourceId = sourceIdFor(record, "planId", "_id", "id");
@@ -770,6 +783,13 @@ export async function importLegacyCommunities(
         continue;
       }
       seen.add(duplicateKey);
+      // v0 put the school's staff on an internal free plan, which belongs to
+      // no community. 1.0 has none: such a membership has no plan.
+      if (record.internal === true) {
+        internalPlans.add(sourceId);
+        counts.internalPlansSkipped += 1;
+        continue;
+      }
       if (await mappingStatus(COLLECTIONS.plans, sourceId, "storefrontPlans")) continue;
       const communitySourceId = sourceIdFor(record, "communityId", "entityId", "community");
       if (!communitySourceId) {
@@ -808,7 +828,20 @@ export async function importLegacyCommunities(
       const emiAmount = numberValue(record.emiAmount);
       const subscriptionMonthlyAmount = numberValue(record.subscriptionMonthlyAmount);
       const subscriptionYearlyAmount = numberValue(record.subscriptionYearlyAmount);
-      const amount = record.amountMinor !== undefined ? numberValue(record.amountMinor) : amountMinor(record.amount ?? record.price, await schoolCurrency(db, communityRow.schoolId));
+      // v0 keeps a plan's price in the amount field its type uses.
+      const v0Type = stringValue(record.type)?.toLowerCase();
+      const v0Price =
+        record.amountMinor === undefined && record.amount === undefined && record.price === undefined &&
+        (v0Type === "free" || v0Type === "onetime" || v0Type === "emi" || v0Type === "subscription")
+          ? v0PlanPrice(v0Type, record)
+          : null;
+      if (v0Price && !v0Price.ok) {
+        addRejection(rejection(COLLECTIONS.plans, sourceId, v0Price.code === "invalid_installments" ? "invalid_amount" : v0Price.code));
+        continue;
+      }
+      const amount = v0Price?.ok
+        ? v0Price.amountMinor
+        : record.amountMinor !== undefined ? numberValue(record.amountMinor) : amountMinor(record.amount ?? record.price, await schoolCurrency(db, communityRow.schoolId));
       if (amount === null && kind !== "free") {
         addRejection(rejection(COLLECTIONS.plans, sourceId, "invalid_amount"));
         continue;
@@ -832,7 +865,12 @@ export async function importLegacyCommunities(
         includedProducts.push(product[0].publicId);
       }
       if (includeFailure) continue;
-      const activeDefault = booleanValue(record.isDefault ?? record.default, false);
+      const archived = record.archived === true || stringValue(record.status)?.toLowerCase() === "archived";
+      // v0 names a community's default plan on the community.
+      const activeDefault =
+        !archived &&
+        (booleanValue(record.isDefault ?? record.default, false) ||
+          stringValue(communityDefaultPlans.get(communitySourceId)) === sourceId);
       if (activeDefault) {
         const existingDefault = await db.select({ id: schema.storefrontPlans.id }).from(schema.storefrontPlans).where(and(eq(schema.storefrontPlans.entityType, "community"), eq(schema.storefrontPlans.entityId, communitySourceId), eq(schema.storefrontPlans.status, "active"), eq(schema.storefrontPlans.isDefault, true))).limit(1);
         if (existingDefault[0]) {
@@ -855,15 +893,19 @@ export async function importLegacyCommunities(
         includesAllProducts: false,
         providerProductId: stringValue(record.providerProductId),
         kind,
-        oneTimeAmount,
-        emiAmount,
-        emiTotalInstallments: numberValue(record.emiTotalInstallments),
-        subscriptionMonthlyAmount,
-        subscriptionYearlyAmount,
+        ...(v0Price?.ok
+          ? v0Price.amounts
+          : {
+              oneTimeAmount,
+              emiAmount,
+              emiTotalInstallments: numberValue(record.emiTotalInstallments),
+              subscriptionMonthlyAmount,
+              subscriptionYearlyAmount,
+            }),
         amountMinor: amount ?? 0,
-        billingInterval: stringValue(record.billingInterval) === "year" ? "year" : stringValue(record.billingInterval) === "month" ? "month" : null,
-        installmentCount: numberValue(record.installmentCount),
-        status: stringValue(record.status)?.toLowerCase() === "archived" ? "archived" : "active",
+        billingInterval: v0Price?.ok ? v0Price.billingInterval : stringValue(record.billingInterval) === "year" ? "year" : stringValue(record.billingInterval) === "month" ? "month" : null,
+        installmentCount: v0Price?.ok ? v0Price.installmentCount : numberValue(record.installmentCount),
+        status: archived ? "archived" : "active",
         isDefault: activeDefault,
         createdBy: creatorId,
         createdAt: timestamps.createdAt,
@@ -922,7 +964,8 @@ export async function importLegacyCommunities(
         addRejection(rejection(COLLECTIONS.memberships, sourceId, "actor_not_found"));
         continue;
       }
-      const planSourceId = sourceIdFor(record, "paymentPlanId", "planId");
+      const recordedPlanId = sourceIdFor(record, "paymentPlanId", "planId");
+      const planSourceId = recordedPlanId && !internalPlans.has(recordedPlanId) ? recordedPlanId : null;
       const paymentPlanInternalId = planSourceId
         ? await mappedTarget(db, sourceSystem, COLLECTIONS.plans, planSourceId, "storefrontPlans")
         : null;
@@ -950,9 +993,10 @@ export async function importLegacyCommunities(
         isIncludedInPlan: false,
         parentMembershipId: null,
         status,
+        // A role v0 recorded is kept. Without one, an active member posts.
         role:
-          status === "active" && (role === "moderator" || role === "owner")
-            ? "moderate"
+          role !== "member"
+            ? role
             : status === "active"
               ? "post"
               : "comment",

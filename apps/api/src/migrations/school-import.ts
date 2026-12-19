@@ -97,6 +97,11 @@ function entityType(document: unknown): string {
   return typeof value === "string" ? value.toLowerCase() : "";
 }
 
+/** v0's internal free plan, which staff memberships use. */
+function isInternalPlan(plan: unknown): boolean {
+  return asRecord(plan)?.internal === true;
+}
+
 function normalizeEmail(value: string): string {
   return value.trim().toLowerCase();
 }
@@ -272,7 +277,9 @@ export async function importSchoolBundle(
             ...options,
             exportData: {
               communities: all(COMMUNITY_COLLECTIONS.communities),
-              plans: all("paymentplans").filter((plan) => entityType(plan) === "community"),
+              plans: all("paymentplans").filter(
+                (plan) => entityType(plan) === "community" || isInternalPlan(plan),
+              ),
               memberships: all("memberships").filter(
                 (membership) => entityType(membership) === "community",
               ),
@@ -417,7 +424,9 @@ function notImported(bundle: Bundle): Record<string, number> {
     if (IMPORTED_COLLECTIONS.has(name)) continue;
     const count =
       name === "paymentplans"
-        ? documents.filter((plan) => !["course", "community"].includes(entityType(plan))).length
+        ? documents.filter(
+            (plan) => !["course", "community"].includes(entityType(plan)) && !isInternalPlan(plan),
+          ).length
         : name === "memberships"
           ? documents.filter((membership) => entityType(membership) !== "community").length
           : documents.length;

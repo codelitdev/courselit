@@ -61,7 +61,7 @@ export type PaymentPlanImportResult = {
   rejections: PaymentPlanImportRejection[];
 };
 
-type SourcePlanType = "free" | "onetime" | "emi" | "subscription";
+export type SourcePlanType = "free" | "onetime" | "emi" | "subscription";
 type TargetPlanKind = "free" | "one_time" | "installment" | "subscription";
 
 type NormalizedPaymentPlan = {
@@ -183,6 +183,103 @@ function activePlanKey(plan: Pick<NormalizedPaymentPlan, "type" | "billingInterv
     : plan.type;
 }
 
+export type V0PlanAmounts = {
+  oneTimeAmount: number | null;
+  emiAmount: number | null;
+  emiTotalInstallments: number | null;
+  subscriptionMonthlyAmount: number | null;
+  subscriptionYearlyAmount: number | null;
+};
+
+/**
+ * What a v0 plan charges, from the amount field its type uses (v0 keeps
+ * amounts in major units). Shared with community plans.
+ */
+export function v0PlanPrice(
+  type: SourcePlanType,
+  object: JsonRecord,
+):
+  | {
+      ok: true;
+      amountMinor: number;
+      billingInterval: "month" | "year" | null;
+      installmentCount: number | null;
+      /** v0's amount fields, with only the one the plan uses kept, as 1.0 keeps them. */
+      amounts: V0PlanAmounts;
+    }
+  | { ok: false; code: "invalid_amount" | "invalid_installments" } {
+  const oneTimeAmount = optionalNumber(object.oneTimeAmount);
+  const emiAmount = optionalNumber(object.emiAmount);
+  const emiTotalInstallments = optionalNumber(object.emiTotalInstallments);
+  const subscriptionMonthlyAmount = optionalNumber(object.subscriptionMonthlyAmount);
+  const subscriptionYearlyAmount = optionalNumber(object.subscriptionYearlyAmount);
+  if (
+    !oneTimeAmount.ok ||
+    !emiAmount.ok ||
+    !emiTotalInstallments.ok ||
+    !subscriptionMonthlyAmount.ok ||
+    !subscriptionYearlyAmount.ok
+  ) {
+    return { ok: false, code: "invalid_amount" };
+  }
+  let amountMinor = 0;
+  let billingInterval: "month" | "year" | null = null;
+  let installmentCount: number | null = null;
+  if (type === "onetime") {
+    if (oneTimeAmount.value === null || oneTimeAmount.value <= 0) {
+      return { ok: false, code: "invalid_amount" };
+    }
+    amountMinor = majorAmountToMinor(oneTimeAmount.value) ?? -1;
+    if (amountMinor <= 0) return { ok: false, code: "invalid_amount" };
+  } else if (type === "emi") {
+    if (emiAmount.value === null || emiAmount.value <= 0) {
+      return { ok: false, code: "invalid_amount" };
+    }
+    if (
+      emiTotalInstallments.value === null ||
+      !Number.isInteger(emiTotalInstallments.value) ||
+      emiTotalInstallments.value < 2 ||
+      emiTotalInstallments.value > 60
+    ) {
+      return { ok: false, code: "invalid_installments" };
+    }
+    amountMinor = majorAmountToMinor(emiAmount.value) ?? -1;
+    installmentCount = emiTotalInstallments.value;
+    if (amountMinor <= 0) return { ok: false, code: "invalid_amount" };
+    // main's EMI model has no frequency field; its payment implementations
+    // charge each installment monthly. The target interval is an adapter
+    // projection and is not a source payment-plan field.
+    billingInterval = "month";
+  } else if (type === "subscription") {
+    const monthlyValid =
+      subscriptionMonthlyAmount.value !== null && subscriptionMonthlyAmount.value > 0;
+    const yearlyValid =
+      subscriptionYearlyAmount.value !== null && subscriptionYearlyAmount.value > 0;
+    if (monthlyValid === yearlyValid) {
+      return { ok: false, code: "invalid_amount" };
+    }
+    const amount = monthlyValid
+      ? subscriptionMonthlyAmount.value!
+      : subscriptionYearlyAmount.value!;
+    amountMinor = majorAmountToMinor(amount) ?? -1;
+    billingInterval = monthlyValid ? "month" : "year";
+    if (amountMinor <= 0) return { ok: false, code: "invalid_amount" };
+  }
+
+  // v0 stores 0 in the fields a plan doesn't use; 1.0 leaves them empty,
+  // and reads a yearly amount as a yearly plan.
+  const amounts: V0PlanAmounts = {
+    oneTimeAmount: type === "onetime" ? oneTimeAmount.value : null,
+    emiAmount: type === "emi" ? emiAmount.value : null,
+    emiTotalInstallments: type === "emi" ? emiTotalInstallments.value : null,
+    subscriptionMonthlyAmount:
+      type === "subscription" && billingInterval === "month" ? subscriptionMonthlyAmount.value : null,
+    subscriptionYearlyAmount:
+      type === "subscription" && billingInterval === "year" ? subscriptionYearlyAmount.value : null,
+  };
+  return { ok: true, amountMinor, billingInterval, installmentCount, amounts };
+}
+
 function normalizePlan(
   raw: unknown,
   coursesById: Map<string, JsonRecord>,
@@ -231,21 +328,6 @@ function normalizePlan(
     return { ok: false, error: rejection(sourceId, "invalid_record") };
   }
 
-  const oneTimeAmount = optionalNumber(object.oneTimeAmount);
-  const emiAmount = optionalNumber(object.emiAmount);
-  const emiTotalInstallments = optionalNumber(object.emiTotalInstallments);
-  const subscriptionMonthlyAmount = optionalNumber(object.subscriptionMonthlyAmount);
-  const subscriptionYearlyAmount = optionalNumber(object.subscriptionYearlyAmount);
-  if (
-    !oneTimeAmount.ok ||
-    !emiAmount.ok ||
-    !emiTotalInstallments.ok ||
-    !subscriptionMonthlyAmount.ok ||
-    !subscriptionYearlyAmount.ok
-  ) {
-    return { ok: false, error: rejection(sourceId, "invalid_amount") };
-  }
-
   const includedProducts = object.includedProducts;
   if (
     includedProducts !== undefined &&
@@ -275,49 +357,9 @@ function normalizePlan(
     return { ok: false, error: rejection(sourceId, "invalid_timestamps") };
   }
 
-  let amountMinor = 0;
-  let billingInterval: "month" | "year" | null = null;
-  let installmentCount: number | null = null;
-  if (type === "onetime") {
-    if (oneTimeAmount.value === null || oneTimeAmount.value <= 0) {
-      return { ok: false, error: rejection(sourceId, "invalid_amount") };
-    }
-    amountMinor = majorAmountToMinor(oneTimeAmount.value) ?? -1;
-    if (amountMinor <= 0) return { ok: false, error: rejection(sourceId, "invalid_amount") };
-  } else if (type === "emi") {
-    if (emiAmount.value === null || emiAmount.value <= 0) {
-      return { ok: false, error: rejection(sourceId, "invalid_amount") };
-    }
-    if (
-      emiTotalInstallments.value === null ||
-      !Number.isInteger(emiTotalInstallments.value) ||
-      emiTotalInstallments.value < 2 ||
-      emiTotalInstallments.value > 60
-    ) {
-      return { ok: false, error: rejection(sourceId, "invalid_installments") };
-    }
-    amountMinor = majorAmountToMinor(emiAmount.value) ?? -1;
-    installmentCount = emiTotalInstallments.value;
-    if (amountMinor <= 0) return { ok: false, error: rejection(sourceId, "invalid_amount") };
-    // main's EMI model has no frequency field; its payment implementations
-    // charge each installment monthly. The target interval is an adapter
-    // projection and is not a source payment-plan field.
-    billingInterval = "month";
-  } else if (type === "subscription") {
-    const monthlyValid =
-      subscriptionMonthlyAmount.value !== null && subscriptionMonthlyAmount.value > 0;
-    const yearlyValid =
-      subscriptionYearlyAmount.value !== null && subscriptionYearlyAmount.value > 0;
-    if (monthlyValid === yearlyValid) {
-      return { ok: false, error: rejection(sourceId, "invalid_amount") };
-    }
-    const amount = monthlyValid
-      ? subscriptionMonthlyAmount.value!
-      : subscriptionYearlyAmount.value!;
-    amountMinor = majorAmountToMinor(amount) ?? -1;
-    billingInterval = monthlyValid ? "month" : "year";
-    if (amountMinor <= 0) return { ok: false, error: rejection(sourceId, "invalid_amount") };
-  }
+  const price = v0PlanPrice(type as SourcePlanType, object);
+  if (!price.ok) return { ok: false, error: rejection(sourceId, price.code) };
+  const { amountMinor, billingInterval, installmentCount, amounts } = price;
 
   const course = coursesById.get(entityId);
   if (!course) {
@@ -342,11 +384,7 @@ function normalizePlan(
         : [],
       type: type as SourcePlanType,
       kind: sourceTypeToTargetKind(type as SourcePlanType),
-      oneTimeAmount: oneTimeAmount.value,
-      emiAmount: emiAmount.value,
-      emiTotalInstallments: emiTotalInstallments.value,
-      subscriptionMonthlyAmount: subscriptionMonthlyAmount.value,
-      subscriptionYearlyAmount: subscriptionYearlyAmount.value,
+      ...amounts,
       amountMinor,
       billingInterval,
       installmentCount,

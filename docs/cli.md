@@ -374,7 +374,7 @@ Cloud-only items, outside the CLI:
 - media: each v0 file a product, lesson or the logo uses becomes a media catalog entry under its v0 MediaLit ID. Nothing is uploaded again. v0 uploaded under the school's subdomain as the MediaLit group, which the entry records (`media.media_lit_group`), so 1.0's group checks accept it. Media that is missing or doesn't fit its block is left out with a warning, not the whole product. When the installation's MediaLit server is given, the import then asks it for each file: none found, a rejected key, an unreachable server, or no MediaLit server configured blocks the import; a few missing files are a `media_missing` warning. A file MediaLit reports under another group keeps that group, and a public file keeps the URL MediaLit gives, never the bundle's
 - blog posts, from v0's blog-type courses: body, excerpt (its first paragraph), tags, cover image and author. A published, public post is published; a published but unlisted one becomes a draft with a warning, since 1.0 has no unlisted posts. A post whose slug is taken gets a suffix. v0's payment plans for posts are counted and not imported, since posts have no price
 - payment plans
-- communities, with their memberships
+- communities, with their plans and memberships. v0 never recorded who made a community, so the owner is named as its creator. Plans are priced from the amount field their type uses, and the plan the community named as default stays the default. Members keep their v0 role (`comment`, `post` or `moderate`). Staff memberships on v0's internal free plan come in without a plan, like a creator's own membership in 1.0
 - notifications
 
 They share the ledger tables `migration_runs`, `migration_mappings` and `migration_rejections`.

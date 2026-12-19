@@ -352,4 +352,117 @@ describe.serial("legacy community migration", () => {
     ).toHaveLength(0);
     await runtime.close();
   });
+  it("imports a v0 community: owner as creator, v0 plans and roles", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    await importLegacyDomains(runtime.db, {
+      clock,
+      mode: "apply",
+      records: [{ _id: "legacy-domain-v0-community", name: "v0-community", email: world.owner.email }],
+    });
+    await importLegacyLearners(runtime.db, {
+      clock,
+      mode: "apply",
+      records: [
+        { _id: "v0-moderator", domain: "legacy-domain-v0-community", email: "moderator@example.com" },
+        { _id: "v0-commenter", domain: "legacy-domain-v0-community", email: "commenter@example.com" },
+      ],
+    });
+    // v0's own shapes: no creator on the community, which names its default
+    // plan; amounts in the field each plan type uses.
+    const v0Plan = (planId: string, fields: Record<string, unknown>) => ({
+      planId,
+      domain: "legacy-domain-v0-community",
+      entityId: "v0-community",
+      entityType: "community",
+      userId: "v0-owner",
+      name: planId,
+      archived: false,
+      internal: false,
+      oneTimeAmount: 0,
+      emiAmount: 0,
+      emiTotalInstallments: 0,
+      subscriptionMonthlyAmount: 0,
+      subscriptionYearlyAmount: 0,
+      ...fields,
+    });
+    const result = await importLegacyCommunities(runtime.db, {
+      clock,
+      mode: "apply",
+      exportData: {
+        communities: [
+          {
+            communityId: "v0-community",
+            domain: "legacy-domain-v0-community",
+            name: "Makers",
+            slug: "makers",
+            defaultPaymentPlan: "v0-monthly",
+          },
+        ],
+        plans: [
+          v0Plan("v0-monthly", { type: "subscription", subscriptionMonthlyAmount: 9.5 }),
+          v0Plan("v0-lifetime", { type: "onetime", oneTimeAmount: 99 }),
+          v0Plan("v0-old", { type: "subscription", subscriptionYearlyAmount: 50, archived: true }),
+          // The internal free plan v0 put staff on; it names no community.
+          { planId: "v0-internal", domain: "legacy-domain-v0-community", userId: "v0-owner", name: "Internal", type: "free", internal: true, archived: false },
+        ],
+        memberships: [
+          { membershipId: "v0-m1", entityId: "v0-community", entityType: "community", userId: "v0-moderator", paymentPlanId: "v0-internal", role: "moderate", status: "active" },
+          { membershipId: "v0-m2", entityId: "v0-community", entityType: "community", userId: "v0-commenter", paymentPlanId: "v0-lifetime", role: "comment", status: "pending" },
+        ],
+        posts: [],
+        comments: [],
+        reactions: [],
+        subscribers: [],
+        reports: [],
+      },
+    });
+    expect(result.rejectionByCode).toEqual({});
+    expect(result.counts).toMatchObject({
+      communitiesImported: 1,
+      plansImported: 3,
+      internalPlansSkipped: 1,
+      membershipsImported: 2,
+    });
+    const [community] = await runtime.db
+      .select({ createdBy: schema.communities.createdBy })
+      .from(schema.communities)
+      .where(eq(schema.communities.publicId, "v0-community"));
+    expect(community?.createdBy).toBe(world.owner.id);
+    const plans = await runtime.db
+      .select({
+        publicId: schema.storefrontPlans.publicId,
+        kind: schema.storefrontPlans.kind,
+        amountMinor: schema.storefrontPlans.amountMinor,
+        billingInterval: schema.storefrontPlans.billingInterval,
+        subscriptionMonthlyAmount: schema.storefrontPlans.subscriptionMonthlyAmount,
+        subscriptionYearlyAmount: schema.storefrontPlans.subscriptionYearlyAmount,
+        oneTimeAmount: schema.storefrontPlans.oneTimeAmount,
+        status: schema.storefrontPlans.status,
+        isDefault: schema.storefrontPlans.isDefault,
+      })
+      .from(schema.storefrontPlans)
+      .where(eq(schema.storefrontPlans.entityId, "v0-community"));
+    expect(plans.sort((a, b) => a.publicId.localeCompare(b.publicId))).toEqual([
+      // Only the amount a plan uses is kept; v0's zeros in the rest aren't.
+      { publicId: "v0-lifetime", kind: "one_time", amountMinor: 9900, billingInterval: null, subscriptionMonthlyAmount: null, subscriptionYearlyAmount: null, oneTimeAmount: 99, status: "active", isDefault: false },
+      { publicId: "v0-monthly", kind: "subscription", amountMinor: 950, billingInterval: "month", subscriptionMonthlyAmount: 9.5, subscriptionYearlyAmount: null, oneTimeAmount: null, status: "active", isDefault: true },
+      { publicId: "v0-old", kind: "subscription", amountMinor: 5000, billingInterval: "year", subscriptionMonthlyAmount: null, subscriptionYearlyAmount: 50, oneTimeAmount: null, status: "archived", isDefault: false },
+    ]);
+    const roles = await runtime.db
+      .select({
+        publicId: schema.learnerMemberships.publicId,
+        role: schema.learnerMemberships.role,
+        paymentPlanId: schema.learnerMemberships.paymentPlanId,
+      })
+      .from(schema.learnerMemberships)
+      .where(eq(schema.learnerMemberships.entityId, "v0-community"));
+    // v0's roles are kept as they were, whatever the status.
+    expect(roles.filter(({ publicId }) => publicId.startsWith("v0-m")).sort((a, b) => a.publicId.localeCompare(b.publicId))).toEqual([
+      { publicId: "v0-m1", role: "moderate", paymentPlanId: null },
+      { publicId: "v0-m2", role: "comment", paymentPlanId: "v0-lifetime" },
+    ]);
+    await runtime.close();
+  });
 });
