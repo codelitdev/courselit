@@ -1,3 +1,4 @@
+import http from "node:http";
 import https from "node:https";
 import { type Compose, tail } from "./compose.ts";
 import { ConfigError, hostnames, type InstallConfig } from "./config.ts";
@@ -88,6 +89,14 @@ export async function start(
       return;
     }
     spin.error(`${admin} doesn't answer yet`);
+    // Plain HTTP answering proves the internet reaches this server, so only
+    // port 443 is blocked: cloud firewalls often open just 22 and 80.
+    if (await probe(`http://${hostnames(config).admin}/`)) {
+      ui.warn(
+        "The services are running and port 80 answers, but HTTPS on port 443 doesn't. Open TCP port 443 in the server's firewall or your cloud provider's network settings; Amazon Lightsail, for one, opens only ports 22 and 80 by default. The certificate arrives on the first visit after that.",
+      );
+      return;
+    }
     ui.warn(
       `The services are running, but the address doesn't answer from this server. Check that the DNS records point at this server and that ports 80 and 443 are open to the internet; the certificate arrives on the first visit after that.\nOn a computer behind a home or office router, such as a laptop, the internet can't reach it. To try CourseLit there, run: ${NPX} install --local-certs --domain 127.0.0.1`,
     );
@@ -175,12 +184,14 @@ async function keepTrying(check: () => Promise<boolean>, waitMs = 60_000) {
 }
 
 /**
- * Whether the URL answers below 500. With `--local-certs` Caddy's own
- * authority signs the certificate, which this machine needn't trust.
+ * Whether the URL answers below 500; a redirect to HTTPS counts. With
+ * `--local-certs` Caddy's own authority signs the certificate, which this
+ * machine needn't trust.
  */
 function responds(url: string, verifyCertificate: boolean): Promise<boolean> {
+  const client = url.startsWith("http:") ? http : https;
   return new Promise((resolve) => {
-    const request = https.get(
+    const request = client.get(
       url,
       { rejectUnauthorized: verifyCertificate, timeout: 10_000 },
       (response) => {
