@@ -604,6 +604,41 @@ export function readLegacyProductExport(path: string): LegacyProductExport {
   };
 }
 
+/**
+ * The creator's account: `creatorId` is either an account ID, or the v0 user
+ * ID of someone the import has mapped to an account.
+ */
+async function resolveCreator(
+  db: AppDb,
+  sourceSystem: string,
+  creatorId: string,
+): Promise<Array<{ id: string }>> {
+  const direct = await db
+    .select({ id: schema.user.id })
+    .from(schema.user)
+    .where(eq(schema.user.id, creatorId))
+    .limit(1);
+  if (direct[0]) return direct;
+  const [mapped] = await db
+    .select({ targetId: schema.migrationMappings.targetId })
+    .from(schema.migrationMappings)
+    .where(
+      and(
+        eq(schema.migrationMappings.sourceSystem, sourceSystem),
+        eq(schema.migrationMappings.sourceCollection, "users"),
+        eq(schema.migrationMappings.sourceId, creatorId),
+        eq(schema.migrationMappings.targetTable, "user"),
+      ),
+    )
+    .limit(1);
+  if (!mapped) return [];
+  return db
+    .select({ id: schema.user.id })
+    .from(schema.user)
+    .where(eq(schema.user.id, mapped.targetId))
+    .limit(1);
+}
+
 export async function importLegacyProducts(
   db: AppDb,
   input: {
@@ -720,12 +755,9 @@ export async function importLegacyProducts(
         );
         continue;
       }
-      const creator = await db
-        .select({ id: schema.user.id })
-        .from(schema.user)
-        .where(eq(schema.user.id, product.creatorId))
-        .limit(1);
-      if (!creator[0]) {
+      const creator = await resolveCreator(db, sourceSystem, product.creatorId);
+      const creatorUserId = creator[0]?.id;
+      if (!creatorUserId) {
         addRejection(
           rejection(product.sourceId, "creator_not_found", {
             creatorIdHash: digestForLog(product.creatorId),
@@ -780,7 +812,7 @@ export async function importLegacyProducts(
           leadMagnet: product.leadMagnet,
           certificate: product.certificate,
           discussions: product.kind === "course" ? product.discussions : false,
-          createdBy: product.creatorId,
+          createdBy: creatorUserId,
           publishedAt: product.published ? product.updatedAt : null,
           createdAt: product.createdAt,
           updatedAt: product.updatedAt,
@@ -802,7 +834,7 @@ export async function importLegacyProducts(
             dripEmailEnabled: group.drip.email,
             // Unlocks before the import were emailed by the legacy queue.
             dripEmailEnabledAt: group.drip.email ? input.clock.now() : null,
-            createdBy: product.creatorId,
+            createdBy: creatorUserId,
             createdAt: product.createdAt,
             updatedAt: product.updatedAt,
           });
@@ -876,7 +908,7 @@ export async function importLegacyProducts(
         await tx.insert(schema.auditEvents).values({
           id: uuidv7(input.clock),
           schoolId,
-          actorId: product.creatorId,
+          actorId: creatorUserId,
           action: "migration.product_imported",
           resourceType: "product",
           resourceId: product.courseId,

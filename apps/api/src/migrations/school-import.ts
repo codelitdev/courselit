@@ -165,7 +165,7 @@ export async function importSchoolBundle(
           throw new Rollback();
         }
       }
-      await ensureOwnerAccount(tx, input.clock, ownerEmail, all("users"));
+      const owner = await ensureOwnerAccount(tx, input.clock, ownerEmail, all("users"));
 
       const options = { clock: input.clock, mode: "apply" as const };
       const school = await importLegacyDomains(tx, { ...options, records: domains });
@@ -196,6 +196,21 @@ export async function importSchoolBundle(
             .limit(1)
         : [];
       report.schoolPublicId = imported?.publicId ?? null;
+      // v0 content names its author by v0 user ID. Map the owner's to their
+      // account here, so courses and communities they made find them.
+      if (owner.v0UserId && mapping) {
+        await tx.insert(schema.migrationMappings).values({
+          id: uuidv7(input.clock),
+          sourceSystem: school.sourceSystem,
+          sourceCollection: "users",
+          sourceId: owner.v0UserId,
+          targetTable: "user",
+          targetId: owner.userId,
+          schoolId: mapping.targetId,
+          runId: school.runId,
+          createdAt: input.clock.now(),
+        });
+      }
 
       report.steps.push(
         step("learners", await importLegacyLearners(tx, { ...options, records: all("users") })),
@@ -305,24 +320,34 @@ async function ensureOwnerAccount(
   clock: Clock,
   email: string,
   users: readonly unknown[],
-): Promise<void> {
+): Promise<{ userId: string; v0UserId: string | null }> {
+  const v0User = users
+    .map(asRecord)
+    .find((user) => typeof user?.email === "string" && normalizeEmail(user.email) === email);
+  const v0UserId = v0User
+    ? typeof v0User.userId === "string" && v0User.userId
+      ? v0User.userId
+      : idOf(v0User._id)
+    : null;
   const [existing] = await db
     .select({ id: schema.user.id })
     .from(schema.user)
     .where(eq(schema.user.email, email))
     .limit(1);
-  if (existing) return;
-  const v0User = users
-    .map(asRecord)
-    .find((user) => typeof user?.email === "string" && normalizeEmail(user.email) === email);
-  const name = typeof v0User?.name === "string" && v0User.name.trim() ? v0User.name.trim() : email.split("@")[0]!;
+  if (existing) return { userId: existing.id, v0UserId };
+  const name =
+    typeof v0User?.name === "string" && v0User.name.trim()
+      ? v0User.name.trim()
+      : email.split("@")[0]!;
   const now = clock.now();
+  const userId = uuidv7(clock);
   await db.insert(schema.user).values({
-    id: uuidv7(clock),
+    id: userId,
     name,
     email,
     emailVerified: true,
     createdAt: now,
     updatedAt: now,
   });
+  return { userId, v0UserId };
 }

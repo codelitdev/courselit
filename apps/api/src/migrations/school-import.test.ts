@@ -169,6 +169,43 @@ describe.serial("school import from a bundle", () => {
     expect(await schools()).toHaveLength(1);
   });
 
+  it("finds the v0 owner as the author of their courses", async () => {
+    const { clock, db } = await setup();
+    const report = await importSchoolBundle(db, {
+      bundle: bundle({
+        courses: [
+          {
+            _id: { $oid: "65a000000000000000000040" },
+            courseId: "owner-course",
+            domain: { $oid: DOMAIN_ID },
+            title: "The owner's course",
+            slug: "owners-course",
+            type: "course",
+            creatorId: "owner-user",
+            published: true,
+            privacy: "public",
+            groups: [],
+            lessons: [],
+            createdAt: "2025-01-01T00:00:00.000Z",
+            updatedAt: "2025-01-01T00:00:00.000Z",
+          },
+        ],
+      }),
+      clock,
+      mode: "apply",
+      oneSchool: true,
+    });
+    const products = report.steps.find((step) => step.name === "products")!;
+    expect(products.rejectionByCode).toEqual({});
+    expect(products.counts).toMatchObject({ imported: 1 });
+    const [owner] = await db
+      .select({ id: schema.user.id })
+      .from(schema.user)
+      .where(eq(schema.user.email, "owner@example.com"));
+    const [product] = await db.select().from(schema.products);
+    expect(product?.createdBy).toBe(owner!.id);
+  });
+
   it("rolls everything back when the school is blocked", async () => {
     const { clock, db, schools, users } = await setup();
     // Cloud: other schools may exist, but not one with this address.
