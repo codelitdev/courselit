@@ -206,6 +206,13 @@ export async function importSchoolBundle(
       const options = { clock: input.clock, mode: "apply" as const };
       const school = await importLegacyDomains(tx, { ...options, records: domains, subdomain: input.subdomain });
       report.steps.push(step("school", school));
+      if (school.warnings.length > 0) {
+        report.warnings.push({
+          code: "custom_domain_dropped",
+          message:
+            "The v0 school's custom domain isn't a valid web address, so it was left out. The school moves on its subdomain; add the domain again in its settings.",
+        });
+      }
       report.verificationChallenges = school.verificationChallenges.map(
         ({ hostname, name, value }) => ({ hostname, name, value }),
       );
@@ -271,7 +278,11 @@ export async function importSchoolBundle(
       const postIds = new Set(
         courses.filter(isV0BlogPost).map((post) => asRecord(post)?.courseId),
       );
-      const coursePlans = all("paymentplans").filter((plan) => entityType(plan) === "course");
+      // v0's internal free plan only put staff and hand-added learners on a
+      // course; 1.0 gives that access without a plan, so it has nothing to move.
+      const coursePlans = all("paymentplans").filter(
+        (plan) => entityType(plan) === "course" && !isInternalPlan(plan),
+      );
       const isPostPlan = (plan: unknown) => postIds.has(asRecord(plan)?.entityId);
       report.steps.push(
         step(
