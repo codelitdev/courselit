@@ -105,6 +105,7 @@ describe.serial("school import from a bundle", () => {
     expect(report.schoolPublicId).toBeNull();
     expect(report.steps.map((step) => step.name)).toEqual([
       "school",
+      "payments",
       "learners",
       "team",
       "products",

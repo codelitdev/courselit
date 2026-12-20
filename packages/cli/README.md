@@ -154,7 +154,10 @@ COURSELIT_MONGO_URI='…' npx courselit@next migrate --school <v0 school name> -
 ```
 
 It backs up the databases first, then imports, and saves a report in the
-installation's `migrations` folder. Everyone then signs in with a code sent to
+installation's `migrations` folder. With the school's Stripe or Razorpay keys,
+it registers CourseLit's payment webhook on that account and removes v0's, so
+payments keep being recorded. To rehearse on a test server, add
+`--skip-payment-webhooks` so your payment account isn't touched. Everyone then signs in with a code sent to
 their v0 email. Keep v0 stopped but intact until the school works. Run
 `npx courselit@next --help` for every option.
 

@@ -204,6 +204,15 @@ describe("migrate", () => {
     );
   });
 
+  it("passes --skip-payment-webhooks to the apply only", async () => {
+    await run({ apply: true, skipPaymentWebhooks: true });
+    expect(calls.map((call) => call.args)).toEqual([
+      ["version"],
+      ["import"],
+      ["import", "--apply", "--skip-payment-webhooks"],
+    ]);
+  });
+
   it("skips the backup with --no-backup", async () => {
     let backedUp = false;
     await run(

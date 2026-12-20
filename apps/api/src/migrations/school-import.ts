@@ -24,6 +24,8 @@ import { importLegacyPages } from "./pages.js";
 import { importLegacyLearners } from "./learners.js";
 import { importLegacyNotifications } from "./notifications.js";
 import { importLegacyPaymentPlans } from "./payment-plans.js";
+import { connectImportedPaymentWebhooks, importLegacyPaymentSettings } from "./payment-settings.js";
+import type { PaymentProviderName } from "../payments.js";
 import { importLegacyProducts } from "./products.js";
 import { importLegacyTeam } from "./team.js";
 import { checkV0MediaOnServer, type V0MediaCheck } from "./v0-media.js";
@@ -136,6 +138,12 @@ export async function importSchoolBundle(
     mediaLit?: Parameters<typeof checkV0MediaOnServer>[1]["mediaLit"] | null;
     /** The school's 1.0 subdomain, instead of v0's name (`--subdomain`). */
     subdomain?: string | null;
+    /**
+     * After an apply, register 1.0's payment webhooks on the school's
+     * provider accounts and replace v0's. Off, the keys still move and the
+     * owner registers them by saving the payment settings.
+     */
+    paymentWebhooks?: boolean;
   },
 ): Promise<SchoolImportReport> {
   const { bundle, mode } = input;
@@ -173,6 +181,7 @@ export async function importSchoolBundle(
     });
   }
 
+  let webhooks: { schoolId: string; providers: PaymentProviderName[] } | null = null;
   try {
     await db.transaction(async (txDb) => {
       const tx = txDb as unknown as AppDb;
@@ -224,6 +233,15 @@ export async function importSchoolBundle(
             .limit(1)
         : [];
       report.schoolPublicId = imported?.publicId ?? null;
+      if (mapping) {
+        const payments = await importLegacyPaymentSettings(tx, {
+          schoolId: mapping.targetId,
+          domain,
+        });
+        report.steps.push(step("payments", payments));
+        report.warnings.push(...payments.warnings);
+        webhooks = { schoolId: mapping.targetId, providers: payments.webhookProviders };
+      }
       // v0 content names its author by v0 user ID. Map the owner's to their
       // account here, so courses and communities they made find them.
       if (owner.v0UserId && mapping) {
@@ -386,7 +404,44 @@ export async function importSchoolBundle(
     if (!(error instanceof Rollback)) throw error;
   }
   if (mode === "dry_run") report.schoolPublicId = null;
+  // Assigned in the transaction's callback, which narrowing doesn't see.
+  const job = webhooks as { schoolId: string; providers: PaymentProviderName[] } | null;
+  if (report.status === "imported" && job && report.schoolPublicId) {
+    await connectWebhooks(db, report, {
+      ...job,
+      schoolPublicId: report.schoolPublicId,
+      domain,
+      enabled: input.paymentWebhooks === true,
+    });
+  }
   return report;
+}
+
+/** Registers 1.0's payment webhooks once the school is committed. */
+async function connectWebhooks(
+  db: AppDb,
+  report: SchoolImportReport,
+  input: {
+    schoolId: string;
+    schoolPublicId: string;
+    providers: PaymentProviderName[];
+    domain: JsonRecord;
+    enabled: boolean;
+  },
+) {
+  if (input.providers.length === 0) return;
+  if (!input.enabled) {
+    report.warnings.push({
+      code: "payment_webhooks_skipped",
+      message:
+        "The school's payment keys moved, but no webhook was registered with them, so payments aren't recorded yet. Save the payment settings in the admin to register it.",
+    });
+    return;
+  }
+  const result = await connectImportedPaymentWebhooks(db, input);
+  const payments = report.steps.find((item) => item.name === "payments");
+  if (payments) Object.assign(payments.counts, result.counts);
+  report.warnings.push(...result.warnings);
 }
 
 const MEDIA_FAILURES: Record<NonNullable<V0MediaCheck["failure"]>, string> = {

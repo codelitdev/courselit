@@ -36,8 +36,10 @@ function harness(
       }),
     importBundle:
       importBundle ??
-      (async (url, { apply, subdomain }) => {
-        calls.push(`import ${url} ${apply}${subdomain ? ` ${subdomain}` : ""}`);
+      (async (url, { apply, subdomain, paymentWebhooks }) => {
+        calls.push(
+          `import ${url} ${apply}${subdomain ? ` ${subdomain}` : ""}${paymentWebhooks ? "" : " no-webhooks"}`,
+        );
         return report(apply ? "imported" : "checked");
       }),
     out: (line) => out.push(line),
@@ -103,13 +105,18 @@ describe("courselit-internal", () => {
     expect(
       await runInternalCli(["import", "--apply", "--subdomain=academy"], h.deps),
     ).toBe(0);
+    expect(
+      await runInternalCli(["import", "--apply", "--skip-payment-webhooks"], h.deps),
+    ).toBe(0);
     expect(h.calls).toEqual([
       "import postgres://db/x false",
       "import postgres://db/x true",
       "import postgres://db/x true academy",
+      "import postgres://db/x true no-webhooks",
     ]);
     expect(h.json().map((line) => [line.ok, line.report.status])).toEqual([
       [true, "checked"],
+      [true, "imported"],
       [true, "imported"],
       [true, "imported"],
     ]);
