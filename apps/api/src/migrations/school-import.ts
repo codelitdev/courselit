@@ -134,6 +134,8 @@ export async function importSchoolBundle(
      * uses; null when none is configured. Omitted, the files aren't checked.
      */
     mediaLit?: Parameters<typeof checkV0MediaOnServer>[1]["mediaLit"] | null;
+    /** The school's 1.0 subdomain, instead of v0's name (`--subdomain`). */
+    subdomain?: string | null;
   },
 ): Promise<SchoolImportReport> {
   const { bundle, mode } = input;
@@ -191,19 +193,22 @@ export async function importSchoolBundle(
       const owner = await ensureOwnerAccount(tx, input.clock, ownerEmail, all("users"));
 
       const options = { clock: input.clock, mode: "apply" as const };
-      const school = await importLegacyDomains(tx, { ...options, records: domains });
+      const school = await importLegacyDomains(tx, { ...options, records: domains, subdomain: input.subdomain });
       report.steps.push(step("school", school));
       report.verificationChallenges = school.verificationChallenges.map(
         ({ hostname, name, value }) => ({ hostname, name, value }),
       );
       if (school.counts.imported !== 1) {
         const code = school.rejections[0]?.code ?? "school_not_imported";
-        block(
-          code,
-          code === "host_taken"
-            ? "Another school here already uses this school's address."
-            : "The school itself couldn't be imported, so nothing else can be.",
-        );
+        const messages: Record<string, string> = {
+          host_taken:
+            "Another school here already uses this school's address. Give the school another one with --subdomain.",
+          invalid_name:
+            "The v0 school's name can't be a 1.0 address (3 to 63 letters, digits or dashes). Give it one with --subdomain.",
+          invalid_subdomain:
+            "The --subdomain given isn't a valid address: use 3 to 63 lowercase letters, digits or dashes.",
+        };
+        block(code, messages[code] ?? "The school itself couldn't be imported, so nothing else can be.");
         throw new Rollback();
       }
       const [mapping] = await tx

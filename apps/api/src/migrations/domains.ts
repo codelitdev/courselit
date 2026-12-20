@@ -39,6 +39,7 @@ export type DomainImportRejection = {
     | "invalid_record"
     | "invalid_legacy_id"
     | "invalid_name"
+    | "invalid_subdomain"
     | "invalid_email"
     | "invalid_currency"
     | "invalid_custom_domain"
@@ -252,6 +253,11 @@ export async function importLegacyDomains(
     clock: Clock;
     mode?: "dry_run" | "apply";
     sourceSystem?: string;
+    /**
+     * The 1.0 subdomain, when v0's name shouldn't be the school's address.
+     * v0's name stays the MediaLit group its files were uploaded under.
+     */
+    subdomain?: string | null;
   },
 ): Promise<DomainImportResult> {
   const now = input.clock.now();
@@ -359,6 +365,15 @@ export async function importLegacyDomains(
         continue;
       }
       const domain = normalized.value;
+      let subdomain = domain.name;
+      if (input.subdomain) {
+        const chosen = normalizeSubdomain(input.subdomain);
+        if (!chosen) {
+          addRejection(rejection(domain.sourceId, "invalid_subdomain", { value: input.subdomain }));
+          continue;
+        }
+        subdomain = chosen;
+      }
       if (domain.deleted) {
         counts.skippedDeleted += 1;
         addRejection(
@@ -386,7 +401,7 @@ export async function importLegacyDomains(
         continue;
       }
 
-      const hosts = [domain.name, ...(domain.customDomain ? [domain.customDomain] : [])];
+      const hosts = [subdomain, ...(domain.customDomain ? [domain.customDomain] : [])];
       const duplicateHost = hosts.find((host) => claimedHosts.has(host));
       if (duplicateHost) {
         addRejection(
@@ -415,7 +430,7 @@ export async function importLegacyDomains(
           id: schoolId,
           publicId,
           name: domain.title ?? domain.name,
-          subdomain: domain.name,
+          subdomain,
           status: "active",
           locale: resolveLearnerLocale(domain.locale),
           currency: domain.currency,
@@ -426,7 +441,7 @@ export async function importLegacyDomains(
           {
             id: uuidv7(input.clock),
             schoolId,
-            hostname: domain.name,
+            hostname: subdomain,
             kind: "subdomain",
             verificationStatus: "verified",
             verifiedAt: domain.createdAt,

@@ -134,6 +134,30 @@ of it, so you need both to restore. If you keep uploaded files on the server,
 they're in the Docker volume `courselit-<name>_storage-data`; back that up as
 well.
 
+## Move a school from CourseLit v0
+
+`migrate` moves one school from a CourseLit v0 server into a fresh
+installation. Install first, using the MediaLit server and API key v0 used, and
+v0's owner email as the admin email, and **don't create a school**: `migrate`
+creates it. Then check what would move. This only reads v0's database and
+writes nothing:
+
+```sh
+COURSELIT_MONGO_URI='mongodb://user:password@host:27017/courselit' \
+  npx courselit@next migrate --school <v0 school name>
+```
+
+Fix what the report says, stop v0 (or block writes to it), then import:
+
+```sh
+COURSELIT_MONGO_URI='…' npx courselit@next migrate --school <v0 school name> --apply
+```
+
+It backs up the databases first, then imports, and saves a report in the
+installation's `migrations` folder. Everyone then signs in with a code sent to
+their v0 email. Keep v0 stopped but intact until the school works. Run
+`npx courselit@next --help` for every option.
+
 ## Update
 
 Run the installer again. `@next` picks the newest pre-release:
