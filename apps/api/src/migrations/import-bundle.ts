@@ -16,7 +16,12 @@ import { importSchoolBundle, type SchoolImportReport } from "./school-import.js"
 
 export async function importBundleFrom(
   input: Readable,
-  options: { databaseUrl: string; apply: boolean; env: Record<string, string | undefined> },
+  options: {
+    databaseUrl: string;
+    apply: boolean;
+    subdomain?: string | null;
+    env: Record<string, string | undefined>;
+  },
 ): Promise<SchoolImportReport> {
   // Read and check the whole bundle before touching the database.
   const bundle = await readBundle(input);
@@ -30,6 +35,7 @@ export async function importBundleFrom(
       oneSchool: options.env.BILLING_MODE === "oss",
       superAdminEmail: superAdminEmail(options.env.SUPER_ADMIN_EMAIL),
       mediaLit: mediaLitFrom(options.env),
+      subdomain: options.subdomain ?? null,
     });
   } finally {
     await pool.end();

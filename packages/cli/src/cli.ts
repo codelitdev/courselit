@@ -1,12 +1,14 @@
 import { parseArgs } from "node:util";
 import { ConfigError } from "./config.ts";
 import { type InstallFlags, install, SECRET_ENV } from "./install.ts";
+import { type MigrateFlags, MONGO_URI_ENV, migrate } from "./migrate/command.ts";
 import { CLI_VERSION, NPX } from "./pins.ts";
 
 const HELP = `courselit ${CLI_VERSION}
 
 Usage:
   ${NPX} install       Set up or update a self-hosted CourseLit
+  ${NPX} migrate       Move a school from CourseLit v0 into it
   ${NPX} --version
 
 install asks its questions at a terminal. Each question has a flag, and
@@ -69,6 +71,33 @@ Example, without questions:
     --domain example.com --admin-email owner@example.com --media rustfs \\
     --smtp-host smtp.example.com --smtp-user apikey \\
     --email-from-address no-reply@example.com
+
+migrate reads one school from v0's MongoDB (read only), checks what would
+move, and imports it into this installation with --apply. Without --apply
+nothing is written. 1.0 holds one school per installation.
+
+  --no-input, --json, --name, --dir   As for install
+  --mongo-uri <uri>           v0's MongoDB, with the database name. Better:
+                              set ${MONGO_URI_ENV}, which keeps the password
+                              out of your shell history
+  --school <name>             Which school, when the database has several
+  --subdomain <name>          The school's 1.0 address, when v0's name can't
+                              be one or is taken (default: v0's name)
+  --apply                     Import after the check passes. Back up the
+                              databases first and stop writes to v0
+  --yes                       With --apply, don't ask to confirm
+  --no-backup                 With --apply, don't back up the databases first
+  --out <file>                Only export the school to a bundle file. Needs
+                              no installation
+  --in <file>                 Import a bundle made with --out
+
+Reports go in the installation's migrations/ folder: a readable one for the
+school's owner and the full JSON. Exit codes: 0 done or checked, 1 blocked or
+failed (nothing was imported), 130 stopped.
+
+Example:
+  ${MONGO_URI_ENV}=mongodb://… ${NPX} migrate --school my-school
+  ${MONGO_URI_ENV}=mongodb://… ${NPX} migrate --school my-school --apply
 `;
 
 const INSTALL_OPTIONS = {
@@ -98,6 +127,21 @@ const INSTALL_OPTIONS = {
   "no-local-certs": { type: "boolean" },
 } as const;
 
+const MIGRATE_OPTIONS = {
+  "no-input": { type: "boolean" },
+  json: { type: "boolean" },
+  dir: { type: "string" },
+  name: { type: "string" },
+  "mongo-uri": { type: "string" },
+  school: { type: "string" },
+  subdomain: { type: "string" },
+  apply: { type: "boolean" },
+  yes: { type: "boolean" },
+  "no-backup": { type: "boolean" },
+  out: { type: "string" },
+  in: { type: "string" },
+} as const;
+
 const camel = (flag: string) =>
   flag.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 
@@ -106,6 +150,13 @@ export function parseInstallFlags(args: string[]): InstallFlags {
   const flags: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(values)) flags[camel(key)] = value;
   return flags as InstallFlags;
+}
+
+export function parseMigrateFlags(args: string[]): MigrateFlags {
+  const { values } = parseArgs({ args, options: MIGRATE_OPTIONS, strict: true });
+  const flags: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(values)) flags[camel(key)] = value;
+  return flags as MigrateFlags;
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -118,7 +169,7 @@ export async function main(argv: string[]): Promise<number> {
     console.log(CLI_VERSION);
     return 0;
   }
-  if (command !== "install") {
+  if (command !== "install" && command !== "migrate") {
     console.error(`Unknown command "${command}". Run \`${NPX} --help\`.`);
     return 1;
   }
@@ -133,9 +184,9 @@ export async function main(argv: string[]): Promise<number> {
     );
     return 1;
   }
-  let flags: InstallFlags;
+  let flags: InstallFlags | MigrateFlags;
   try {
-    flags = parseInstallFlags(rest);
+    flags = command === "migrate" ? parseMigrateFlags(rest) : parseInstallFlags(rest);
   } catch (error) {
     if (
       error instanceof Error &&
@@ -148,7 +199,12 @@ export async function main(argv: string[]): Promise<number> {
     throw error;
   }
   try {
-    const result = await install(flags);
+    if (command === "migrate") {
+      const result = await migrate(flags as MigrateFlags);
+      if (flags.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      return result.status === "blocked" ? 1 : 0;
+    }
+    const result = await install(flags as InstallFlags);
     if (flags.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     return result.status === "warnings" ? 2 : 0;
   } catch (error) {

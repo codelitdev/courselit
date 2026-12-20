@@ -259,10 +259,10 @@ Generic parts of the CLI (compose and Caddy templates, secret generation, the wi
 ## 4. `courselit migrate`
 
 ```
-npx courselit migrate --mongo-uri mongodb://… [--school <domain>]           # dry run and report
-npx courselit migrate --mongo-uri mongodb://… [--school <domain>] --apply   # import
-npx courselit migrate --mongo-uri mongodb://… --out school.bundle           # export only
-npx courselit migrate --in school.bundle [--apply]                          # import a bundle made elsewhere
+COURSELIT_MONGO_URI=mongodb://… npx courselit migrate [--school <name>]           # dry run and report
+COURSELIT_MONGO_URI=mongodb://… npx courselit migrate [--school <name>] --apply   # import
+COURSELIT_MONGO_URI=mongodb://… npx courselit migrate --out school.bundle         # export only
+npx courselit migrate --in school.bundle [--apply]                                # import a bundle made elsewhere
 ```
 
 **Goal: the move should be as seamless as possible, and move as much data as possible.** A school owner should find their school working on 1.0 the way they left it on v0, with a short report of what changed. Two things don't need copying:
@@ -270,7 +270,7 @@ npx courselit migrate --in school.bundle [--apply]                          # im
 - **Media files stay where they are, in MediaLit.** v0 already stores them there, so only the references move ([4.7](#47-current-state), media catalog). This requires the 1.0 installation to use the MediaLit server and API key v0 used (media option 1). Files aren't copied between MediaLit servers; that may come later if self-hosters ask for it.
 - **Email data moves into the school's own SendLit team,** the one CourseLit provisions for each school. See [4.4](#44-import-order) for what is included.
 
-Run it in the directory of a 1.0 installation made by `install`, or pass `--dir`. `--school` picks the v0 domain record. A single-tenant v0 server has only one. `--hostname` sets the 1.0 address when the v0 school has no usable subdomain.
+It works on the 1.0 installation made by `install`, picked with `--name` and `--dir` as there. The MongoDB connection string comes from `COURSELIT_MONGO_URI`, so its password stays out of shell history; `--mongo-uri` also works, and at a terminal the CLI asks for it as a secret. `--school` picks the v0 domain record by name; a single-tenant v0 server has only one. `--subdomain` sets the 1.0 address when v0's name can't be one or is taken; v0's name stays the MediaLit group of the school's files.
 
 A self-hosted installation holds one school, so `migrate` refuses when the installation already has one, and says why. A v0 server run with `MULTITENANT=true` needs one 1.0 installation per school, or the schools can move to Cloud.
 
@@ -338,7 +338,7 @@ This becomes the guide in [`frontlit/docs/migrate/from-courselit-v0.md`](../fron
 1. Upgrade v0 to its latest 0.x release and apply its migrations. The CLI checks for the v0 data shapes it supports and refuses otherwise, naming the v0 migration to run.
 2. Install 1.0 with `courselit install`. Choose media option 1 with the MediaLit server v0 used (hosted MediaLit, or your own) and its API key, so the media IDs stay valid without uploading anything again. This is required: the dry run asks that server for each file the school uses and refuses when none are there. Any MediaLit that works with the latest v0 works with 1.0, whether it stores its data in MongoDB or Postgres. A self-hosted MediaLit can keep running where it is. To move it as well, keep its database and storage bucket, and follow MediaLit's self-hosting and upgrade guides. **Don't create a school in onboarding:** `migrate` creates the school, with v0's owner as its owner, and refuses if a school already exists. Use v0's owner email as the admin email, so the owner is also `SUPER_ADMIN_EMAIL`.
 3. Run `courselit migrate` (dry run) while v0 is still running, and fix what the report says.
-4. Stop v0, or block writes at its proxy. Run `courselit migrate --apply`. The school keeps its v0 subdomain on the new domain, or takes `--hostname`.
+4. Stop v0, or block writes at its proxy. Run `courselit migrate --apply`. The school keeps its v0 subdomain on the new domain, or takes `--subdomain`.
 5. Point the domain at the 1.0 server.
 6. Everyone signs in again with an emailed code, the owner included, using their v0 email. Sessions don't move.
 7. Keep v0 and its MongoDB stopped but intact until the school is confirmed working.
@@ -384,6 +384,8 @@ Cloud-only items, outside the CLI:
 They share the ledger tables `migration_runs`, `migration_mappings` and `migration_rejections`.
 
 **One pass over a bundle** (`school-import.ts`): `courselit-internal import` reads a bundle from stdin and runs the importers above in order, in one transaction. Without `--apply` it rolls back at the end, so the dry run's report is the one an apply would give. An apply that's blocked (the installation already has a school, the school's address is taken, the bundle names another school, or the school has no owner) rolls back too. It creates the owner's account from v0's user when the installation doesn't have it yet. The report lists each step's counts, rejection codes and warning codes, and the documents per collection that no importer reads yet (`notImported`).
+
+**The command** (`packages/cli/src/migrate/command.ts`): `courselit migrate` exports the school into the installation's `migrations/` folder (mode `700`), checks that the installed API image reads its bundle format (`courselit-internal version`), and streams the bundle to `courselit-internal import` in the API image for the dry run. With `--apply`, once the check passes, it asks to confirm at a terminal (`--yes` skips that), backs up every database as `install` does (`--no-backup` skips it), then imports. It saves the owner report (`<time>-report.txt`) and the full report (`<time>-report.json`), both mode `600`, and deletes the bundle it made after an import. A blocked check imports nothing and exits 1. DNS TXT records for custom domains are shown only after an import, since a dry run's are made again.
 
 **Missing:**
 

@@ -301,6 +301,41 @@ describe.serial("school import from a bundle", () => {
     expect(await users("learner@example.com")).toEqual([]);
   });
 
+  it("gives the school another address with --subdomain, keeping v0's name as its files' group", async () => {
+    const { clock, db, schools } = await setup();
+    await importSchoolBundle(db, {
+      bundle: bundle({
+        domains: [{ _id: { $oid: "65a0000000000000000000ff" }, name: "moved-school", email: "someone@example.com" }],
+        users: [],
+      }, "65a0000000000000000000ff"),
+      clock,
+      mode: "apply",
+      oneSchool: false,
+    });
+    const invalid = await importSchoolBundle(db, {
+      bundle: bundle(),
+      clock,
+      mode: "dry_run",
+      oneSchool: false,
+      subdomain: "No Good",
+    });
+    expect(invalid.blocking.map((item) => item.code)).toEqual(["invalid_subdomain"]);
+    const report = await importSchoolBundle(db, {
+      bundle: bundle(),
+      clock,
+      mode: "apply",
+      oneSchool: false,
+      subdomain: "Moved-Academy",
+    });
+    expect(report.blocking).toEqual([]);
+    const moved = (await schools()).find((school) => school.subdomain !== "moved-school")!;
+    expect(moved.subdomain).toBe("moved-academy");
+    const hosts = await db.select().from(schema.schoolHosts).where(eq(schema.schoolHosts.schoolId, moved.id));
+    expect(hosts.map((host) => host.hostname)).toEqual(["moved-academy"]);
+    const [logo] = await db.select().from(schema.media).where(eq(schema.media.schoolId, moved.id));
+    expect(logo?.mediaLitGroup).toBe("moved-school");
+  });
+
   it("blocks a bundle whose school isn't the one it names, or has no owner", async () => {
     const { clock, db } = await setup();
     const mismatch = await importSchoolBundle(db, {

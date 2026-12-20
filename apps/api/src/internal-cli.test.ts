@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { BundleError } from "@courselit/migration-bundle";
-import { runInternalCli, type InternalCliDeps } from "./internal-cli.js";
+import { type InternalCliDeps, runInternalCli } from "./internal-cli.js";
 import type { SchoolImportReport } from "./migrations/school-import.js";
 import { API_VERSION } from "./version.js";
 
@@ -36,8 +36,8 @@ function harness(
       }),
     importBundle:
       importBundle ??
-      (async (url, apply) => {
-        calls.push(`import ${url} ${apply}`);
+      (async (url, { apply, subdomain }) => {
+        calls.push(`import ${url} ${apply}${subdomain ? ` ${subdomain}` : ""}`);
         return report(apply ? "imported" : "checked");
       }),
     out: (line) => out.push(line),
@@ -100,12 +100,17 @@ describe("courselit-internal", () => {
     const h = harness({ DATABASE_URL: "postgres://db/x" });
     expect(await runInternalCli(["import"], h.deps)).toBe(0);
     expect(await runInternalCli(["import", "--apply"], h.deps)).toBe(0);
+    expect(
+      await runInternalCli(["import", "--apply", "--subdomain=academy"], h.deps),
+    ).toBe(0);
     expect(h.calls).toEqual([
       "import postgres://db/x false",
       "import postgres://db/x true",
+      "import postgres://db/x true academy",
     ]);
     expect(h.json().map((line) => [line.ok, line.report.status])).toEqual([
       [true, "checked"],
+      [true, "imported"],
       [true, "imported"],
     ]);
   });
