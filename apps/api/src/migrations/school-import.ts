@@ -16,6 +16,7 @@ import { eq, ne } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import type { AppDb } from "../types.js";
 import { importLegacyBlogPosts, isV0BlogPost } from "./blog-posts.js";
+import { importLegacyCertificateTemplates } from "./certificate-templates.js";
 import { importLegacyCommunities } from "./communities.js";
 import { importLegacyDomains } from "./domains.js";
 import { importLegacyEnrolments } from "./enrolments.js";
@@ -84,6 +85,7 @@ const IMPORTED_COLLECTIONS = new Set([
   "notificationpreferences",
   "lessonevaluations",
   "certificates",
+  "certificatetemplates",
   "invoices",
   "pages",
   "userthemes",
@@ -301,6 +303,20 @@ export async function importSchoolBundle(
           }),
         ),
       );
+      // Before enrolments: the certificates they issue use these templates.
+      if (mapping) {
+        report.steps.push(
+          step(
+            "certificate_templates",
+            await importLegacyCertificateTemplates(tx, {
+              ...options,
+              schoolId: mapping.targetId,
+              group: typeof domain.name === "string" ? domain.name : "",
+              templates: all("certificatetemplates"),
+            }),
+          ),
+        );
+      }
       const communities = await importLegacyCommunities(tx, {
         ...options,
         exportData: {

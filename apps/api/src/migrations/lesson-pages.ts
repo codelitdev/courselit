@@ -24,6 +24,7 @@ import {
   validateContent,
 } from "@frontlit/text-editor/blocks";
 import { defaultProfile } from "@frontlit/text-editor/profiles";
+import { parseV0ImageUrl, type V0Media } from "./v0-media.js";
 
 type Json = Record<string, unknown>;
 type Node = { type: string; attrs?: Json; content?: Node[]; marks?: Json[]; text?: string };
@@ -51,7 +52,15 @@ export type ImportedLesson = {
   type: "page" | "scorm" | "file";
   content: Json;
   warnings: LessonImportWarning[];
+  /**
+   * Images uploaded to v0's MediaLit. Their image blocks name each by its
+   * MediaLit ID until the import catalogs it and puts the catalog ID there.
+   */
+  images: V0Media[];
 };
+
+/** Collects the v0 uploads a lesson's image blocks use. */
+type ImageFound = (media: V0Media) => void;
 
 const isRecord = (value: unknown): value is Json =>
   Boolean(value && typeof value === "object" && !Array.isArray(value));
@@ -100,11 +109,15 @@ function normalizeText(node: Json): Node | null {
   return { type: "text", text: node.text, ...(marks.length ? { marks } : {}) };
 }
 
-function normalizeNode(value: unknown, warn: (code: LessonImportWarning) => void): Node[] {
+function normalizeNode(
+  value: unknown,
+  warn: (code: LessonImportWarning) => void,
+  found?: ImageFound,
+): Node[] {
   if (!isRecord(value) || typeof value.type !== "string") return [];
   const type = value.type;
   const children = (Array.isArray(value.content) ? value.content : []).flatMap((child) =>
-    normalizeNode(child, warn),
+    normalizeNode(child, warn, found),
   );
   if (type === "text") {
     const text = normalizeText(value);
@@ -116,6 +129,13 @@ function normalizeNode(value: unknown, warn: (code: LessonImportWarning) => void
     if (isBase64Image(src)) {
       warn("base64_image_dropped");
       return [];
+    }
+    const alt = typeof attrs.alt === "string" ? attrs.alt : "";
+    const title = typeof attrs.title === "string" ? attrs.title : null;
+    const uploaded = found ? parseV0ImageUrl(src, alt || title || "") : null;
+    if (uploaded && found) {
+      found(uploaded);
+      return [{ type: "image", attrs: { media: uploaded.mediaLitId, src: null, alt, title } }];
     }
     if (isAllowedImageUrl(src, LESSON_IMAGE_HOSTS)) {
       return [
@@ -169,11 +189,16 @@ function normalizeNode(value: unknown, warn: (code: LessonImportWarning) => void
 export function normalizeMainDocument(
   input: unknown,
   warn: (code: LessonImportWarning) => void,
+  found?: ImageFound,
 ): Node[] {
   if (!isRecord(input) || input.type !== "doc" || !Array.isArray(input.content)) return [];
-  const blocks = input.content.flatMap((child) => normalizeNode(child, warn));
+  const images: V0Media[] = [];
+  const blocks = input.content.flatMap((child) =>
+    normalizeNode(child, warn, found && ((media) => images.push(media))),
+  );
   const valid = validateContent(lessonProfile, { type: "doc", content: blocks });
   if (valid.content && !valid.diagnostics.some((item) => item.blocksSave)) {
+    for (const media of images) found?.(media);
     return (valid.content.content ?? []) as Node[];
   }
   warn("content_flattened");
@@ -321,10 +346,14 @@ export function firstText(content: Json): string {
 }
 
 /** A page, in canonical form; null when the lesson profile can't hold it. */
-function page(content: Node[], warnings: LessonImportWarning[]): ImportedLesson | null {
+function page(
+  content: Node[],
+  warnings: LessonImportWarning[],
+  images: V0Media[] = [],
+): ImportedLesson | null {
   const valid = validateContent(lessonProfile, { type: "doc", content });
   if (!valid.content || valid.diagnostics.some((item) => item.blocksSave)) return null;
-  return { type: "page", content: valid.content as Json, warnings: [...new Set(warnings)] };
+  return { type: "page", content: valid.content as Json, warnings: [...new Set(warnings)], images };
 }
 
 export function importMainLesson(input: {
@@ -337,15 +366,17 @@ export function importMainLesson(input: {
 }): ImportedLesson | null {
   const warnings: LessonImportWarning[] = [];
   const warn = (code: LessonImportWarning) => warnings.push(code);
-  const text = () => normalizeMainDocument(input.content, warn);
+  const images: V0Media[] = [];
+  const text = () => normalizeMainDocument(input.content, warn, (media) => images.push(media));
   switch (input.type) {
     case "scorm":
-      return { type: "scorm", content: input.content, warnings };
+      return { type: "scorm", content: input.content, warnings, images };
     case "file":
-      if (input.productKind === "download") return { type: "file", content: {}, warnings };
-      return page([{ type: "file", attrs: { media: null, label: null } }, ...text()], warnings);
+      if (input.productKind === "download") return { type: "file", content: {}, warnings, images };
+      return page([{ type: "file", attrs: { media: null, label: null } }, ...text()], warnings, images);
     case "text":
-      return page(text(), warnings);
+      const content = text();
+      return page(content, warnings, images);
     case "quiz":
       return page(input.quiz ? [{ type: "quiz", attrs: input.quiz }] : [], warnings);
     case "embed": {
@@ -366,7 +397,7 @@ export function importMainLesson(input: {
       const download: Node[] = input.downloadable
         ? [{ type: "file", attrs: { media: null, label: null } }]
         : [];
-      return page([block, ...download, ...text()], warnings);
+      return page([block, ...download, ...text()], warnings, images);
     }
   }
 }

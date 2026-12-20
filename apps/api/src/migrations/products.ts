@@ -165,6 +165,8 @@ type NormalizedLesson = {
   /** The lesson's v0 file, for its `lesson_media` (file and SCORM lessons)
    * or the empty media slots of its page blocks. */
   media: V0Media | null;
+  /** Images uploaded to v0's MediaLit, used by the page's image blocks. */
+  images: V0Media[];
 };
 
 /** Page blocks the lesson converter leaves for the v0 lesson's file. */
@@ -565,6 +567,7 @@ function normalizeProduct(
       groupId,
       position: sourceIndex + 1,
       media,
+      images: imported.images,
       sourceIndex,
     });
   }
@@ -892,18 +895,22 @@ export async function importLegacyProducts(
           resource: { id: string; publicId: string },
           parent?: { id: string; publicId: string },
         ) =>
-          tx.insert(schema.mediaReferences).values({
-            id: uuidv7(input.clock),
-            schoolId,
-            mediaId,
-            resourceType,
-            resourceInternalId: resource.id,
-            resourcePublicId: resource.publicId,
-            parentResourceInternalId: parent?.id ?? null,
-            parentResourcePublicId: parent?.publicId ?? null,
-            createdAt: now,
-            updatedAt: now,
-          });
+          tx
+            .insert(schema.mediaReferences)
+            .values({
+              id: uuidv7(input.clock),
+              schoolId,
+              mediaId,
+              resourceType,
+              resourceInternalId: resource.id,
+              resourcePublicId: resource.publicId,
+              parentResourceInternalId: parent?.id ?? null,
+              parentResourcePublicId: parent?.publicId ?? null,
+              createdAt: now,
+              updatedAt: now,
+            })
+            // A lesson may use one file in several blocks.
+            .onConflictDoNothing();
         const artwork = product.featuredImage ? await catalog(product.featuredImage) : null;
         const productRow = {
           id: productId,
@@ -976,6 +983,25 @@ export async function importLegacyProducts(
           if (lessonMedia && lesson.type === "page") {
             content = structuredClone(lesson.content);
             for (const slot of mediaSlots(content)) slot.attrs.media = lessonMedia.publicId;
+          }
+          // Image blocks name v0's uploads by MediaLit ID until cataloged.
+          const images = new Map<string, typeof schema.media.$inferSelect>();
+          for (const image of lesson.images) {
+            if (!images.has(image.mediaLitId)) images.set(image.mediaLitId, await catalog(image));
+          }
+          if (images.size > 0) {
+            if (content === lesson.content) content = structuredClone(lesson.content);
+            const place = (node: unknown) => {
+              const record = asRecord(node);
+              if (!record) return;
+              const attrs = asRecord(record.attrs);
+              if (record.type === "image" && attrs && typeof attrs.media === "string") {
+                const row = images.get(attrs.media);
+                if (row) attrs.media = row.publicId;
+              }
+              if (Array.isArray(record.content)) record.content.forEach(place);
+            };
+            place(content);
           } else if (lessonMedia && lesson.type === "scorm") {
             // 1.0 names the package by its catalog ID, not its MediaLit ID.
             content = { ...(lesson.content as Record<string, unknown>), mediaId: lessonMedia.publicId };
@@ -1006,6 +1032,9 @@ export async function importLegacyProducts(
               lesson.type === "page" ? "lesson_content" : "lesson_media",
               { id: lessonInternalId, publicId: lesson.sourceId },
             );
+          }
+          for (const row of images.values()) {
+            await reference(row.id, "lesson_content", { id: lessonInternalId, publicId: lesson.sourceId });
           }
           await tx.insert(schema.migrationMappings).values({
             id: uuidv7(input.clock),

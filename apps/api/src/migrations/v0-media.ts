@@ -71,6 +71,46 @@ export function parseV0Image(value: unknown): V0Media | null {
   return media?.accessPolicy === "public" && media.mimeType.startsWith("image/") ? media : null;
 }
 
+const IMAGE_TYPES: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  gif: "image/gif",
+  webp: "image/webp",
+  avif: "image/avif",
+  svg: "image/svg+xml",
+};
+
+/**
+ * An image v0's editor placed in lesson text by its URL alone. MediaLit
+ * serves an uploaded file at `…/<MediaLit ID>/main.<extension>`, so the ID
+ * comes from the URL. Null for any other URL.
+ */
+export function parseV0ImageUrl(value: unknown, label = ""): V0Media | null {
+  const url = httpUrl(value);
+  if (!url?.startsWith("https://")) return null;
+  let path: string;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    return null;
+  }
+  const match = /\/([A-Za-z0-9_-]{20,64})\/main\.([A-Za-z0-9]{2,5})$/.exec(path);
+  const mimeType = match ? IMAGE_TYPES[match[2]!.toLowerCase()] : undefined;
+  if (!match || !mimeType) return null;
+  const extension = match[2]!.toLowerCase();
+  return {
+    mediaLitId: match[1]!,
+    url,
+    thumbnailUrl: null,
+    fileName: `${label.trim().slice(0, 100) || "image"}.${extension}`,
+    mimeType,
+    byteSize: 0,
+    caption: "",
+    accessPolicy: "public",
+  };
+}
+
 /**
  * A v0 SCORM lesson's package. v0 keeps only its MediaLit ID, in the
  * lesson's content; the rest comes from MediaLit when the import checks it.

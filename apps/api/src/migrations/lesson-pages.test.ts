@@ -34,11 +34,13 @@ describe("main lesson import", () => {
       type: "scorm",
       content: { packageInfo: { a: 1 } },
       warnings: [],
+      images: [],
     });
     expect(imported({ type: "file", productKind: "download" })).toEqual({
       type: "file",
       content: {},
       warnings: [],
+      images: [],
     });
   });
 
