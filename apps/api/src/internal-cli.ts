@@ -26,6 +26,8 @@ Commands:
             Import it. Nothing is written unless all of it can be
   import --subdomain=<name>
             Give the school this subdomain instead of its v0 name
+  import --apply --skip-payment-webhooks
+            Move the payment keys without registering webhooks with them
   version   Print this image's version and the bundle formats it accepts
   help      Show this help
 `;
@@ -36,7 +38,7 @@ export type InternalCliDeps = {
   /** Reads the bundle from stdin and imports it, or only checks it. */
   importBundle: (
     databaseUrl: string,
-    options: { apply: boolean; subdomain: string | null },
+    options: { apply: boolean; subdomain: string | null; paymentWebhooks: boolean },
   ) => Promise<SchoolImportReport>;
   out: (line: string) => void;
   err: (line: string) => void;
@@ -57,7 +59,10 @@ export async function runInternalCli(
     return command ? 0 : 2;
   }
   const allowed = (arg: string) =>
-    command === "import" && (arg === "--apply" || /^--subdomain=\S+$/.test(arg));
+    command === "import" &&
+    (arg === "--apply" ||
+      arg === "--skip-payment-webhooks" ||
+      /^--subdomain=\S+$/.test(arg));
   const unexpected = rest.filter((arg) => !allowed(arg));
   if (unexpected.length > 0)
     return fail(`unexpected_arguments:${unexpected.join(" ")}`, 2);
@@ -96,6 +101,7 @@ export async function runInternalCli(
         const report = await deps.importBundle(databaseUrl, {
           apply: rest.includes("--apply"),
           subdomain,
+          paymentWebhooks: !rest.includes("--skip-payment-webhooks"),
         });
         print({ ok: report.status !== "blocked", version: API_VERSION, report });
         return report.status === "blocked" ? 1 : 0;
@@ -119,12 +125,13 @@ if (import.meta.main) {
   const code = await runInternalCli(process.argv.slice(2), {
     env: process.env,
     migrate: runMigrations,
-    importBundle: async (databaseUrl, { apply, subdomain }) => {
+    importBundle: async (databaseUrl, { apply, subdomain, paymentWebhooks }) => {
       const { importBundleFrom } = await import("./migrations/import-bundle.js");
       return importBundleFrom(process.stdin, {
         databaseUrl,
         apply,
         subdomain,
+        paymentWebhooks,
         env: process.env,
       });
     },

@@ -87,6 +87,11 @@ nothing is written. 1.0 holds one school per installation.
                               databases first and stop writes to v0
   --yes                       With --apply, don't ask to confirm
   --no-backup                 With --apply, don't back up the databases first
+  --skip-payment-webhooks     With --apply, move the payment keys but don't
+                              register CourseLit's webhook with Stripe or
+                              Razorpay, or replace v0's. Use it to rehearse on
+                              a test server. Saving the payment settings in
+                              the admin registers it later
   --out <file>                Only export the school to a bundle file. Needs
                               no installation
   --in <file>                 Import a bundle made with --out
@@ -138,6 +143,7 @@ const MIGRATE_OPTIONS = {
   apply: { type: "boolean" },
   yes: { type: "boolean" },
   "no-backup": { type: "boolean" },
+  "skip-payment-webhooks": { type: "boolean" },
   out: { type: "string" },
   in: { type: "string" },
 } as const;

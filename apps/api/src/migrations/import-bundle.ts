@@ -20,6 +20,8 @@ export async function importBundleFrom(
     databaseUrl: string;
     apply: boolean;
     subdomain?: string | null;
+    /** Register 1.0's payment webhooks after an apply (default true). */
+    paymentWebhooks?: boolean;
     env: Record<string, string | undefined>;
   },
 ): Promise<SchoolImportReport> {
@@ -36,6 +38,7 @@ export async function importBundleFrom(
       superAdminEmail: superAdminEmail(options.env.SUPER_ADMIN_EMAIL),
       mediaLit: mediaLitFrom(options.env),
       subdomain: options.subdomain ?? null,
+      paymentWebhooks: options.paymentWebhooks ?? true,
     });
   } finally {
     await pool.end();

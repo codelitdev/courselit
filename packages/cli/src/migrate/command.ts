@@ -36,6 +36,8 @@ export interface MigrateFlags {
   /** Apply without asking to confirm. */
   yes?: boolean;
   noBackup?: boolean;
+  /** Move the payment keys without registering webhooks with them. */
+  skipPaymentWebhooks?: boolean;
 }
 
 /** What `courselit-internal import` reports (apps/api/src/migrations/school-import.ts). */
@@ -269,7 +271,12 @@ export async function migrate(
       report = await importInImage(
         runImage,
         dir,
-        ["import", "--apply", ...importArgs],
+        [
+          "import",
+          "--apply",
+          ...importArgs,
+          ...(flags.skipPaymentWebhooks ? ["--skip-payment-webhooks"] : []),
+        ],
         bundle,
       );
       importing.stop(
@@ -361,6 +368,7 @@ async function importInImage(
 
 const STEP_NAMES: Record<string, string> = {
   school: "School",
+  payments: "Payment settings",
   media: "Files",
   learners: "Learners",
   team: "Team",
