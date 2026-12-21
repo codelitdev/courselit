@@ -133,6 +133,7 @@ import {
   updateContactSegmentBodySchema,
   createMailSequenceBodySchema,
   createMailSequenceEmailBodySchema,
+  mailSequenceListQuerySchema,
   mailSequenceSubscribersQuerySchema,
   mailTemplateBodySchema,
   updateMailingSettingsBodySchema,
@@ -4382,13 +4383,22 @@ async function dispatchRequest(
             }),
           );
         }
-        const result = await listSequences(deps.db, context.tenantId!, deps.clock, {
+        const parsed = mailSequenceListQuerySchema.safeParse({
           type,
           status: query.get("status") ?? undefined,
           search: query.get("search") ?? undefined,
-          cursor: query.get("cursor") ?? undefined,
-          limit: query.get("limit") ? Number(query.get("limit")) : undefined,
+          page: query.get("page") ?? undefined,
+          limit: query.get("limit") ?? undefined,
         });
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await listSequences(
+          deps.db,
+          context.tenantId!,
+          deps.clock,
+          parsed.data,
+        );
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
