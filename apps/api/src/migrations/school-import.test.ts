@@ -113,6 +113,7 @@ describe.serial("school import from a bundle", () => {
       "payment_plans",
       "certificate_templates",
       "communities",
+      "product_discussions",
       "enrolments",
       "invoices",
       "pages",
