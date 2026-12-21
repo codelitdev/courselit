@@ -25,6 +25,11 @@ import { importLegacyPages } from "./pages.js";
 import { DISCUSSION_COLLECTIONS, importLegacyProductDiscussions } from "./product-discussions.js";
 import { importLegacyLearners } from "./learners.js";
 import { importLegacyNotifications } from "./notifications.js";
+import {
+  EMAIL_COLLECTIONS,
+  importLegacyEmailData,
+  type EmailDataWarningCode,
+} from "./email-data.js";
 import { importLegacyPaymentPlans } from "./payment-plans.js";
 import { connectImportedPaymentWebhooks, importLegacyPaymentSettings } from "./payment-settings.js";
 import type { PaymentProviderName } from "../payments.js";
@@ -92,6 +97,7 @@ const IMPORTED_COLLECTIONS = new Set([
   "userthemes",
   ...Object.values(COMMUNITY_COLLECTIONS),
   ...Object.values(DISCUSSION_COLLECTIONS),
+  ...Object.values(EMAIL_COLLECTIONS),
 ]);
 
 function asRecord(value: unknown): JsonRecord | null {
@@ -437,6 +443,22 @@ export async function importSchoolBundle(
           }),
         ),
       );
+      // Last: segments and sequences refer to the products, community and
+      // people above.
+      if (mapping) {
+        const email = await importLegacyEmailData(tx, {
+          ...options,
+          schoolId: mapping.targetId,
+          data: {
+            templates: all(EMAIL_COLLECTIONS.templates),
+            segments: all(EMAIL_COLLECTIONS.segments),
+            sequences: all(EMAIL_COLLECTIONS.sequences),
+            users: all("users"),
+          },
+        });
+        report.steps.push(step("email_data", email));
+        reportEmailWarnings(report, email.warnings);
+      }
 
       if (input.mediaLit !== undefined && mapping) {
         const blocked = await checkMedia(tx, report, {
@@ -562,6 +584,30 @@ async function checkMedia(
     });
   }
   return false;
+}
+
+const EMAIL_WARNINGS: Partial<Record<EmailDataWarningCode, (count: number) => string>> = {
+  sequence_not_started: (count) =>
+    `${count} of the school's sequences or broadcasts were live on v0. They moved as drafts: add the school's mailing address in its email settings, check them and start them.`,
+  broadcast_sent_kept_as_draft: (count) =>
+    `${count} broadcasts v0 had already sent moved as drafts, with the date they went out added to their subject. Nothing sends them again; to reuse one, remove the date first.`,
+  trigger_not_moved: (count) =>
+    `${count} sequences start on something that didn't move, such as a product that wasn't imported. They moved as drafts that start on a new subscriber; set their trigger before starting them.`,
+  filter_condition_dropped: (count) =>
+    `${count} segments, sequences or broadcasts had audience conditions 1.0 can't express, which were left out. Check their audience before sending.`,
+};
+
+/** One report warning per kind of adapted email data. */
+function reportEmailWarnings(
+  report: SchoolImportReport,
+  warnings: ReadonlyArray<{ code: EmailDataWarningCode }>,
+) {
+  const counts = new Map<EmailDataWarningCode, number>();
+  for (const { code } of warnings) counts.set(code, (counts.get(code) ?? 0) + 1);
+  for (const [code, count] of counts) {
+    const message = EMAIL_WARNINGS[code];
+    if (message) report.warnings.push({ code, message: message(count) });
+  }
 }
 
 function step(
