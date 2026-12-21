@@ -52,7 +52,6 @@ export type ProductImportRejection = {
     | "duplicate_group_id"
     | "invalid_group_lesson_order"
     | "invalid_drip"
-    | "drip_precision_loss"
     | "creator_not_found"
     | "school_mapping_missing"
     | "product_conflict"
@@ -64,7 +63,6 @@ export type ProductImportRejection = {
     | "invalid_lesson"
     | "invalid_lesson_type"
     | "invalid_lesson_content"
-    | "invalid_quiz_content"
     | "lesson_group_missing";
   details: Record<string, string | number | boolean | null>;
 };
@@ -109,7 +107,11 @@ export type ProductMediaWarning =
   | "lesson_media_invalid"
   | "lesson_media_type_mismatch"
   | "lesson_media_unused"
-  | "scorm_launch_missing";
+  | "scorm_launch_missing"
+  /** A section's drip delay wasn't whole seconds: it unlocks up to a second later. */
+  | "drip_rounded"
+  /** The lesson's content couldn't be read: it moves empty, as a draft. */
+  | "lesson_content_dropped";
 
 /** Something the import changed in a product or lesson it still imported
  * (section 8). `lessonId` is absent for the product itself. */
@@ -288,9 +290,33 @@ function digestForLog(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex").slice(0, 12);
 }
 
+/**
+ * A lesson's content as an object. v0 stored some as a JSON string, and some
+ * older lessons as plain text, which becomes paragraphs. Null when it is
+ * neither.
+ */
+function lessonContentRecord(value: unknown): JsonRecord | null {
+  const record = asRecord(value);
+  if (record) return record;
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  if (!text) return {};
+  try {
+    return asRecord(JSON.parse(text));
+  } catch {
+    const paragraphs = text
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => ({ type: "paragraph", content: [{ type: "text", text: line }] }));
+    return { type: "doc", content: paragraphs };
+  }
+}
+
 function normalizeDrip(
   raw: unknown,
   sourceId: string,
+  warn: (code: ProductMediaWarning) => void,
 ):
   | { ok: true; value: NormalizedDrip }
   | { ok: false; error: ProductImportRejection } {
@@ -320,18 +346,15 @@ function normalizeDrip(
     if (typeof drip.delayInMillis !== "number" || !Number.isFinite(drip.delayInMillis)) {
       return { ok: false, error: rejection(sourceId, "invalid_drip") };
     }
-    if (drip.delayInMillis < 0 || drip.delayInMillis % 1000 !== 0) {
-      return { ok: false, error: rejection(sourceId, "drip_precision_loss") };
-    }
+    // 1.0 counts drip delays in whole seconds: round up, so a section
+    // never unlocks earlier than it did in v0. A negative delay unlocked
+    // right away.
+    const delayInMillis = Math.max(0, drip.delayInMillis);
+    const delaySeconds = Math.ceil(delayInMillis / 1000);
+    if (delaySeconds * 1000 !== drip.delayInMillis) warn("drip_rounded");
     return {
       ok: true,
-      value: {
-        enabled: true,
-        email,
-        type,
-        delaySeconds: drip.delayInMillis / 1000,
-        at: null,
-      },
+      value: { enabled: true, email, type, delaySeconds, at: null },
     };
   }
   if (type === "exact-date") {
@@ -348,6 +371,7 @@ function normalizeDrip(
 function normalizeGroups(
   raw: unknown,
   sourceId: string,
+  warn: (code: ProductMediaWarning) => void,
 ): { ok: true; value: NormalizedGroup[] } | { ok: false; error: ProductImportRejection } {
   if (raw === undefined || raw === null) return { ok: true, value: [] };
   if (!Array.isArray(raw)) {
@@ -381,7 +405,7 @@ function normalizeGroups(
     ) {
       return { ok: false, error: rejection(sourceId, "invalid_group_lesson_order") };
     }
-    const drip = normalizeDrip(group.drip, sourceId);
+    const drip = normalizeDrip(group.drip, sourceId, warn);
     if (!drip.ok) return drip;
     groups.push({
       sourceId: groupId,
@@ -449,7 +473,11 @@ function normalizeProduct(
     featuredImage = parseV0Image(object.featuredImage);
     if (!featuredImage) mediaWarnings.push({ code: "featured_image_invalid" });
   }
-  const groupsResult = normalizeGroups(object.groups, sourceId);
+  const groupsResult = normalizeGroups(object.groups, sourceId, (code) => {
+    if (!mediaWarnings.some((item) => !item.lessonId && item.code === code)) {
+      mediaWarnings.push({ code });
+    }
+  });
   if (!groupsResult.ok) return groupsResult;
   const groups = groupsResult.value;
   const sourceLessonRefs = object.lessons;
@@ -498,42 +526,38 @@ function normalizeProduct(
         error: rejection(sourceId, "invalid_lesson_type", { lessonId, value: type ?? null }),
       };
     }
-    const sourceContent =
-      lesson.content === undefined || lesson.content === null ? {} : asRecord(lesson.content);
+    // A lesson whose content can't be read moves empty, as a draft, so the
+    // rest of the course still moves and the owner can fill it in again.
+    let contentDropped = false;
+    let sourceContent =
+      lesson.content === undefined || lesson.content === null ? {} : lessonContentRecord(lesson.content);
     if (!sourceContent) {
-      return {
-        ok: false,
-        error: rejection(sourceId, "invalid_lesson_content", { lessonId }),
-      };
+      contentDropped = true;
+      sourceContent = {};
     }
     let quiz: Extract<ReturnType<typeof quizFromMainContent>, { ok: true }>["value"] | undefined;
     if (type === "quiz") {
       const result = quizFromMainContent(sourceContent);
-      if (!result.ok) {
-        return {
-          ok: false,
-          error: rejection(sourceId, "invalid_quiz_content", {
-            lessonId,
-            reason: result.reason,
-            path: result.path,
-          }),
-        };
-      }
-      quiz = result.value;
+      if (result.ok) quiz = result.value;
+      else contentDropped = true;
     }
-    const imported = importMainLesson({
+    const lessonInput: Omit<Parameters<typeof importMainLesson>[0], "content" | "quiz"> = {
       type: type as MainLessonType,
-      content: sourceContent,
       downloadable: booleanOrDefault(lesson.downloadable, false),
       productKind: sourceType,
-      quiz,
-    });
+    };
+    let imported = importMainLesson({ ...lessonInput, content: sourceContent, quiz });
+    if (!imported) {
+      contentDropped = true;
+      imported = importMainLesson({ ...lessonInput, content: {} });
+    }
     if (!imported) {
       return {
         ok: false,
         error: rejection(sourceId, "invalid_lesson_content", { lessonId }),
       };
     }
+    if (contentDropped) mediaWarnings.push({ lessonId, code: "lesson_content_dropped" });
     const groupId = stringValue(lesson.groupId);
     if (!groupId || (groups.length > 0 && !groupIds.has(groupId))) {
       return { ok: false, error: rejection(sourceId, "lesson_group_missing", { lessonId }) };
@@ -563,7 +587,8 @@ function normalizeProduct(
       content: imported.content,
       warnings: imported.warnings,
       requiresEnrollment: booleanOrDefault(lesson.requiresEnrollment, true),
-      status: booleanOrDefault(lesson.published, false) ? "published" : "draft",
+      status:
+        !contentDropped && booleanOrDefault(lesson.published, false) ? "published" : "draft",
       groupId,
       position: sourceIndex + 1,
       media,

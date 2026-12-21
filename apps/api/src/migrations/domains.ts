@@ -42,7 +42,6 @@ export type DomainImportRejection = {
     | "invalid_subdomain"
     | "invalid_email"
     | "invalid_currency"
-    | "invalid_custom_domain"
     | "duplicate_source_id"
     | "duplicate_host"
     | "host_taken"
@@ -61,6 +60,8 @@ export type DomainImportResult = {
   counts: DomainImportCounts;
   rejectionByCode: Record<string, number>;
   rejections: DomainImportRejection[];
+  /** What was imported with something left out. */
+  warnings: Array<{ sourceId: string; code: "custom_domain_dropped" }>;
   verificationChallenges: Array<{
     sourceId: string;
     hostname: string;
@@ -79,6 +80,8 @@ type NormalizedDomain = {
   logo: V0Media | null;
   email: string;
   customDomain: string | null;
+  /** v0 had a custom domain that isn't a usable hostname, so it's left out. */
+  customDomainDropped: boolean;
   customDomainVerified: boolean;
   customDomainVerifiedAt: Date | null;
   deleted: boolean;
@@ -179,14 +182,9 @@ function normalizeDomain(
   const customDomain = customDomainValue
     ? normalizeCustomHostname(customDomainValue)
     : null;
-  if (customDomainValue && !customDomain) {
-    return {
-      ok: false,
-      error: rejection(sourceId, "invalid_custom_domain", {
-        value: customDomainValue,
-      }),
-    };
-  }
+  // A custom domain that isn't a hostname (no dot, a URL with a path)
+  // never served the school, so the school moves without it.
+  const customDomainDropped = Boolean(customDomainValue && !customDomain);
   const createdAt = object.createdAt === undefined ? now : dateValue(object.createdAt);
   const updatedAt = object.updatedAt === undefined ? now : dateValue(object.updatedAt);
   if (!createdAt || !updatedAt) {
@@ -210,7 +208,8 @@ function normalizeDomain(
       logo: parseV0Image(settings?.logo),
       email: normalizeEmail(email),
       customDomain,
-      customDomainVerified: object.customDomainVerified === true,
+      customDomainDropped,
+      customDomainVerified: customDomain !== null && object.customDomainVerified === true,
       customDomainVerifiedAt: verifiedAt,
       deleted: object.deleted === true,
       locale: stringOrDefault(object.locale, "en"),
@@ -275,6 +274,7 @@ export async function importLegacyDomains(
   const rejectionByCode: Record<string, number> = {};
   const rejections: DomainImportRejection[] = [];
   const verificationChallenges: DomainImportResult["verificationChallenges"] = [];
+  const warnings: DomainImportResult["warnings"] = [];
 
   await db.insert(schema.migrationRuns).values({
     id: runId,
@@ -413,6 +413,9 @@ export async function importLegacyDomains(
       }
       for (const host of hosts) claimedHosts.add(host);
       counts.ready += 1;
+      if (domain.customDomainDropped) {
+        warnings.push({ sourceId: domain.sourceId, code: "custom_domain_dropped" });
+      }
       if (mode === "dry_run") continue;
 
       const ownerId = ownerIds[0]!;
@@ -636,6 +639,7 @@ export async function importLegacyDomains(
     counts,
     rejectionByCode,
     rejections,
+    warnings,
     verificationChallenges,
   };
 }
