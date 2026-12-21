@@ -62,12 +62,13 @@ Each run saves two reports in the installation's `migrations/` folder, which onl
 | `<time>-report.txt` | You and the school's owner: what moves, what changes on the way, and what's left out |
 | `<time>-report.json` | Whoever runs the server: every count, code and detail |
 
-The report has up to four parts:
+The report has up to five parts:
 
 - **Blocking.** Problems that stop the import, such as the installation already having a school, the school's address being taken, or no owner being found. Fix them and run the check again.
 - **What moves**, step by step: the school, payment settings, files, learners, the team, products, plans, memberships, communities, pages and email. Items left out of a step are counted with the reason, for example `2 invalid email` for learners whose email address isn't one.
 - **Changed on the way.** Things that moved but work a little differently in 0.80. See [What changes](#what-changes).
 - **Not imported by this version.** Data in your 0.74 school that 0.80 doesn't use yet. It isn't lost: 0.74 keeps it, and a later release may import it.
+- **Read back and compared.** After importing, the command reads your school back and compares it with 0.74: that every learner, course, lesson, enrolment, quiz attempt and certificate moved or was left out with a reason, that active learners kept their access and their completed lessons, that each paid invoice kept its amount, and that everyone who unsubscribed on 0.74 stays unsubscribed. Any difference stops the import, so nothing is imported, and the JSON report lists it. Please [report it to us](https://github.com/codelitdev/courselit/issues) if that happens.
 
 ## 4. Import
 

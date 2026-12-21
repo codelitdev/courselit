@@ -301,6 +301,19 @@ describe("ownerReport", () => {
     // A check's DNS challenges change on import.
     expect(text).not.toContain("TXT");
   });
+
+  it("says whether the school read back matched", () => {
+    const checks = [
+      { name: "learners", checked: 9, failed: 0 },
+      { name: "quiz_attempts", checked: 3, failed: 1 },
+    ];
+    expect(ownerReport(report({ verification: { passed: true, checks: checks.slice(0, 1) } }))).toContain(
+      "Read back and compared with CourseLit 0.74: 9 records, no differences.",
+    );
+    expect(ownerReport(report({ verification: { passed: false, checks } }))).toContain(
+      "differences in quiz attempts (1). The JSON report lists them.",
+    );
+  });
 });
 
 describe("parseMigrateFlags", () => {
