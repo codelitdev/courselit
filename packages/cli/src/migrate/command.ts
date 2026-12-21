@@ -194,7 +194,7 @@ export async function migrate(
     const previous = await loadPrevious(dir);
     if (!previous.metadata) {
       fail(
-        `There's no CourseLit installation at ${dir}. Install 1.0 first with \`${NPX} install\`, ` +
+        `There's no CourseLit installation at ${dir}. Install CourseLit first with \`${NPX} install\`, ` +
           "or pick it with --name or --dir.",
       );
     }
@@ -305,7 +305,7 @@ export async function migrate(
     // The bundle holds the school's personal data; the import has it now.
     if (madeBundle) await rm(bundle, { force: true });
     ui.outro(
-      `${report.source.name} is on CourseLit 1.0. Point its domain at this server, and everyone signs in with an emailed code. Report: ${reports.owner}`,
+      `${report.source.name} has moved here. Point its domain at this server, and everyone signs in with an emailed code. Report: ${reports.owner}`,
     );
     return {
       status: "imported",

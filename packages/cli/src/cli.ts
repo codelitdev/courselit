@@ -74,14 +74,14 @@ Example, without questions:
 
 migrate reads one school from v0's MongoDB (read only), checks what would
 move, and imports it into this installation with --apply. Without --apply
-nothing is written. 1.0 holds one school per installation.
+nothing is written. An installation holds one school.
 
   --no-input, --json, --name, --dir   As for install
   --mongo-uri <uri>           v0's MongoDB, with the database name. Better:
                               set ${MONGO_URI_ENV}, which keeps the password
                               out of your shell history
   --school <name>             Which school, when the database has several
-  --subdomain <name>          The school's 1.0 address, when v0's name can't
+  --subdomain <name>          The school's new address, when v0's name can't
                               be one or is taken (default: v0's name)
   --apply                     Import after the check passes. Back up the
                               databases first and stop writes to v0

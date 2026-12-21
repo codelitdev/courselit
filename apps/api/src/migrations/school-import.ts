@@ -230,7 +230,7 @@ export async function importSchoolBundle(
           host_taken:
             "Another school here already uses this school's address. Give the school another one with --subdomain.",
           invalid_name:
-            "The v0 school's name can't be a 1.0 address (3 to 63 letters, digits or dashes). Give it one with --subdomain.",
+            "The v0 school's name can't be its address here (3 to 63 letters, digits or dashes). Give it one with --subdomain.",
           invalid_subdomain:
             "The --subdomain given isn't a valid address: use 3 to 63 lowercase letters, digits or dashes.",
         };
@@ -594,7 +594,7 @@ const EMAIL_WARNINGS: Partial<Record<EmailDataWarningCode, (count: number) => st
   trigger_not_moved: (count) =>
     `${count} sequences start on something that didn't move, such as a product that wasn't imported. They moved as drafts that start on a new subscriber; set their trigger before starting them.`,
   filter_condition_dropped: (count) =>
-    `${count} segments, sequences or broadcasts had audience conditions 1.0 can't express, which were left out. Check their audience before sending.`,
+    `${count} segments, sequences or broadcasts had audience conditions CourseLit can't express any more, which were left out. Check their audience before sending.`,
 };
 
 /** One report warning per kind of adapted email data. */
