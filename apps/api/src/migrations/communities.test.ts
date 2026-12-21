@@ -105,6 +105,15 @@ describe.serial("legacy community migration", () => {
             autoAcceptMembers: false,
             creatorId: world.owner.id,
           },
+          // A deleted one keeps its own address, clear of the live one's.
+          {
+            communityId: "legacy-community-gone",
+            domain: "legacy-domain-community",
+            name: "Community",
+            slug: "community",
+            deleted: true,
+            creatorId: world.owner.id,
+          },
         ],
         plans: [
           {
@@ -211,11 +220,11 @@ describe.serial("legacy community migration", () => {
     });
 
     expect(result.counts).toMatchObject({
-      seen: 9,
-      ready: 10,
-      imported: 10,
+      seen: 10,
+      ready: 11,
+      imported: 11,
       rejected: 0,
-      communitiesImported: 1,
+      communitiesImported: 2,
       plansImported: 1,
       membershipsImported: 1,
       postsImported: 2,
@@ -230,7 +239,14 @@ describe.serial("legacy community migration", () => {
         .from(schema.communities)
         .where(eq(schema.communities.publicId, "legacy-community-1"))
     )[0]!;
-    expect(community).toMatchObject({ schoolId: school.id, slug: "creators" });
+    // 1.0's one community per school is at /join, which looks it up as "community".
+    expect(community).toMatchObject({ schoolId: school.id, slug: "community" });
+    const [gone] = await runtime.db
+      .select({ slug: schema.communities.slug, deletedAt: schema.communities.deletedAt })
+      .from(schema.communities)
+      .where(eq(schema.communities.publicId, "legacy-community-gone"));
+    expect(gone?.slug).toBe("community-deleted-legacy-community-gone");
+    expect(gone?.deletedAt).not.toBeNull();
     // Main's discussion categories become spaces open to the community's members,
     // and each post lands in its category's space.
     const spaces = await runtime.db
