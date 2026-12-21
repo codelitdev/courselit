@@ -10,6 +10,7 @@ import { majorToMinor } from "@courselit/api-contract/money";
 import type { AppDb } from "../types.js";
 import { amountMinorForPlan } from "../storefront.js";
 import { v0PlanPrice } from "./payment-plans.js";
+import { markLearnerRegistered } from "./learners.js";
 import { catalogV0Media, parseV0Media } from "./v0-media.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
@@ -70,7 +71,6 @@ export type CommunityImportRejection = {
     | "plan_mapping_missing"
     | "product_mapping_missing"
     | "invalid_name"
-    | "invalid_slug"
     | "invalid_status"
     | "invalid_role"
     | "invalid_type"
@@ -168,14 +168,21 @@ function amountMinor(value: unknown, currency: string): number | null {
   return majorToMinor(number, currency);
 }
 
-function slugValue(value: unknown, name: string): string | null {
-  const source = stringValue(value) ?? name;
-  const slug = source
+/**
+ * 1.0 has one community per school, at this address: its sales page is
+ * /join and the header's Join button looks it up by it.
+ */
+const SCHOOL_COMMUNITY_SLUG = "community";
+
+/** A deleted community's address: its own, kept clear of the live one's. */
+function deletedCommunitySlug(value: unknown, name: string, sourceId: string): string {
+  const slug = (stringValue(value) ?? name)
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return slug && slug.length <= 200 ? slug : null;
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 150);
+  return `${slug || SCHOOL_COMMUNITY_SLUG}-deleted-${sourceId}`.slice(0, 200);
 }
 
 function rejection(
@@ -806,7 +813,6 @@ export async function importLegacyCommunities(
       seen.add(duplicateKey);
       if (await mappingStatus(COLLECTIONS.communities, sourceId, "communities")) continue;
       const name = stringValue(record.name);
-      const slug = slugValue(record.slug, name ?? "");
       const schoolId = await schoolFor(db, sourceSystem, sourceIdFor(record, "domain", "domainId"));
       if (!schoolId) {
         addRejection(rejection(COLLECTIONS.communities, sourceId, "school_mapping_missing"));
@@ -832,10 +838,6 @@ export async function importLegacyCommunities(
         addRejection(rejection(COLLECTIONS.communities, sourceId, "invalid_name"));
         continue;
       }
-      if (!slug) {
-        addRejection(rejection(COLLECTIONS.communities, sourceId, "invalid_slug"));
-        continue;
-      }
       const timestamps = normalizeTimestamps(record, now);
       // v0 never recorded who made a community, so the owner is named.
       const creatorId = await resolveAdminUserId(db, sourceSystem, sourceIdFor(record, "creatorId", "createdBy"), schoolId, true);
@@ -847,6 +849,8 @@ export async function importLegacyCommunities(
         addRejection(rejection(COLLECTIONS.communities, sourceId, "creator_not_found"));
         continue;
       }
+      const deleted = record.deleted === true;
+      const slug = deleted ? deletedCommunitySlug(record.slug, name, sourceId) : SCHOOL_COMMUNITY_SLUG;
       const existing = await db.select({ id: schema.communities.id }).from(schema.communities).where(and(eq(schema.communities.schoolId, schoolId), eq(schema.communities.slug, slug))).limit(1);
       if (existing[0]) {
         addRejection(rejection(COLLECTIONS.communities, sourceId, "community_conflict", { slug }));
@@ -854,7 +858,6 @@ export async function importLegacyCommunities(
       }
       if (!addReady()) continue;
       const targetId = uuidv7(input.clock);
-      const deleted = record.deleted === true;
       await db.insert(schema.communities).values({
         id: targetId,
         publicId: sourceId,
@@ -1242,6 +1245,7 @@ export async function importLegacyCommunities(
       });
       await addMapping(db, { clock: input.clock, runId, sourceSystem, sourceCollection: COLLECTIONS.memberships, sourceId, targetTable: "learnerMemberships", targetId, schoolId: communityRow.schoolId });
       membershipLocks.set(targetId, lock);
+      await markLearnerRegistered(db, identity.schoolAccountId!, timestamps.createdAt);
       counts.imported += 1;
       counts.membershipsImported += 1;
       if (status === "active") {

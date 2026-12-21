@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { type Clock, uuidv7 } from "@codelitdev/platform";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { queueSendLitContactSync } from "../contacts.js";
 import * as schema from "../db/schema/index.js";
 import { MarketingConsentSource } from "../marketing-consent.js";
@@ -131,6 +131,36 @@ export function hasAdminIdentity(record: JsonRecord): boolean {
   if (role && ["admin", "owner", "instructor", "teacher"].includes(role)) return true;
   const permissions = JSON.stringify(record.permissions ?? "").toLowerCase();
   return permissions.includes("admin") || permissions.includes("manage_");
+}
+
+/**
+ * Whether the person signed up on v0, as opposed to only leaving their
+ * address on a newsletter or free-download form. v0 records where each user
+ * came from as `lead`; older users have none and signed up.
+ */
+function signedUpOnV0(record: JsonRecord): boolean {
+  const lead = stringValue(record.lead)?.toLowerCase();
+  return lead !== "newsletter" && lead !== "download";
+}
+
+/**
+ * Marks a migrated account as a registered learner once it holds access:
+ * someone v0 knew only from a form who then enrolled or joined has signed up.
+ */
+export async function markLearnerRegistered(
+  db: AppDb,
+  schoolAccountId: string,
+  at: Date,
+): Promise<void> {
+  await db
+    .update(schema.schoolAccounts)
+    .set({ learnerRegisteredAt: at })
+    .where(
+      and(
+        eq(schema.schoolAccounts.id, schoolAccountId),
+        isNull(schema.schoolAccounts.learnerRegisteredAt),
+      ),
+    );
 }
 
 export function readLegacyLearnerExport(path: string): readonly unknown[] {
@@ -354,6 +384,7 @@ export async function importLegacyLearners(
         email: normalized,
         displayName: name,
         status: deactivated ? "deactivated" : "active",
+        learnerRegisteredAt: signedUpOnV0(record) ? createdAt : null,
         createdAt,
         updatedAt,
       });

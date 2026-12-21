@@ -25,6 +25,15 @@ describe.serial("legacy learner migration", () => {
         createdAt: "2025-01-01T00:00:00.000Z",
         updatedAt: "2025-02-01T00:00:00.000Z",
       },
+      // Left an address on a newsletter form and never signed up.
+      {
+        _id: "legacy-subscriber-1",
+        domain: "legacy-domain-learners",
+        email: "reader@example.com",
+        lead: "newsletter",
+        createdAt: "2025-01-02T00:00:00.000Z",
+        updatedAt: "2025-01-02T00:00:00.000Z",
+      },
     ];
 
     const dryRun = await importLegacyLearners(runtime.db, {
@@ -32,7 +41,7 @@ describe.serial("legacy learner migration", () => {
       records,
       mode: "dry_run",
     });
-    expect(dryRun.counts).toMatchObject({ seen: 1, ready: 1, imported: 0, rejected: 0 });
+    expect(dryRun.counts).toMatchObject({ seen: 2, ready: 2, imported: 0, rejected: 0 });
     expect(
       await runtime.db
         .select()
@@ -45,7 +54,7 @@ describe.serial("legacy learner migration", () => {
       records,
       mode: "apply",
     });
-    expect(applied.counts).toMatchObject({ seen: 1, ready: 1, imported: 1, rejected: 0 });
+    expect(applied.counts).toMatchObject({ seen: 2, ready: 2, imported: 2, rejected: 0 });
     const learner = (
       await runtime.db
         .select()
@@ -53,6 +62,13 @@ describe.serial("legacy learner migration", () => {
         .where(eq(schema.schoolAccounts.publicId, "legacy-learner-1"))
     )[0]!;
     expect(learner).toMatchObject({ email: "learner@example.com", displayName: "Imported Learner", status: "active" });
+    // A learner who signed up on v0 is registered; a newsletter subscriber isn't.
+    expect(learner.learnerRegisteredAt).toEqual(new Date("2025-01-01T00:00:00.000Z"));
+    const [subscriber] = await runtime.db
+      .select({ learnerRegisteredAt: schema.schoolAccounts.learnerRegisteredAt })
+      .from(schema.schoolAccounts)
+      .where(eq(schema.schoolAccounts.publicId, "legacy-subscriber-1"));
+    expect(subscriber?.learnerRegisteredAt).toBeNull();
     expect(
       await runtime.db
         .select()
@@ -65,7 +81,7 @@ describe.serial("legacy learner migration", () => {
       records,
       mode: "apply",
     });
-    expect(second.counts).toMatchObject({ seen: 1, ready: 0, imported: 0, alreadyMapped: 1, rejected: 0 });
+    expect(second.counts).toMatchObject({ seen: 2, ready: 0, imported: 0, alreadyMapped: 2, rejected: 0 });
     await runtime.close();
   });
 
