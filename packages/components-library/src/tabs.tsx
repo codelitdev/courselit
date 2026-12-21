@@ -39,7 +39,7 @@ type PlatformTabContextValue = {
 
 const PlatformTabContext = createContext<PlatformTabContextValue | null>(null);
 
-function joinClassNames(...values: Array<string | false | null | undefined>) {
+export function joinClassNames(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(" ");
 }
 
@@ -156,7 +156,8 @@ export function platformTabClassName(active: boolean) {
   );
 }
 
-function TabInner({ item }: { item: PlatformTabItem }) {
+/** A tab's icon, label and badge, shared by the tab bars and `PlatformSectionNav`. */
+export function TabInner({ item }: { item: PlatformTabItem }) {
   return (
     <>
       {item.icon ? (
