@@ -61,6 +61,7 @@ function bundle(): Bundle {
     ],
     productdiscussionlikes: [
       { ...target("product", "course-1"), _id: { $oid: "65a000000000000000000120" }, contentType: "comment", contentId: "comment-1", userId: "owner-user", createdAt: at(7) },
+      { ...target("product", "course-1"), _id: { $oid: "65a000000000000000000122" }, contentType: "comment", contentId: "comment-1", userId: "owner-user", createdAt: at(9) },
       { ...target("lesson", "lesson-1"), _id: { $oid: "65a000000000000000000121" }, contentType: "reply", contentId: "reply-1", commentId: "comment-2", userId: "learner-user", createdAt: at(8) },
     ],
     productdiscussionsubscribers: [
@@ -102,7 +103,10 @@ describe.serial("v0 product discussions in an import", () => {
         followers: 1,
         reports: 1,
         rejected: 1,
+        // A turned-off subscription, a repeat follow and a repeat like.
+        skipped: 3,
       });
+      expect(step.counts.seen).toBe(step.counts.ready + step.counts.rejected + step.counts.skipped);
       expect(step.rejectionByCode).toEqual({ product_mapping_missing: 1 });
       const notifications = report.steps.find((item) => item.name === "notifications")!;
       expect(notifications.rejectionByCode).toEqual({});

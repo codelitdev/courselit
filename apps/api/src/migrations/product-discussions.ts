@@ -122,6 +122,8 @@ export async function importLegacyProductDiscussions(
     ready: 0,
     imported: 0,
     rejected: 0,
+    /** Turned-off subscriptions and repeated likes or follows, which 1.0 keeps once. */
+    skipped: 0,
     discussionSpaces: 0,
     communitiesCreated: 0,
     comments: 0,
@@ -394,7 +396,10 @@ export async function importLegacyProductDiscussions(
       continue;
     }
     const key = `${target.id}:${author}`;
-    if (liked.has(key)) continue;
+    if (liked.has(key)) {
+      counts.skipped += 1;
+      continue;
+    }
     liked.add(key);
     counts.ready += 1;
     if (!apply) continue;
@@ -425,7 +430,10 @@ export async function importLegacyProductDiscussions(
       reject(DISCUSSION_COLLECTIONS.subscribers, sourceId, "invalid_record");
       continue;
     }
-    if (record.subscription === false) continue;
+    if (record.subscription === false) {
+      counts.skipped += 1;
+      continue;
+    }
     const course = courseOf(DISCUSSION_COLLECTIONS.subscribers, sourceId, record);
     if (!course) continue;
     const account = accounts.get(text(record.userId));
@@ -434,7 +442,10 @@ export async function importLegacyProductDiscussions(
       continue;
     }
     const key = `${course.spaceId}:${account}`;
-    if (followed.has(key)) continue;
+    if (followed.has(key)) {
+      counts.skipped += 1;
+      continue;
+    }
     followed.add(key);
     counts.ready += 1;
     if (!apply) continue;
