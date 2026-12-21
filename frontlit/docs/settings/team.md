@@ -22,7 +22,7 @@ You need the `members:read` permission to see the team. If you can view the team
 
 ### Click Invite member
 
-On the **Team** tab, click **Invite member**. The button is disabled if you don't have `members:invite` or `members:manage`.
+In the **Team** section, click **Invite member**. The button is disabled if you don't have `members:invite` or `members:manage`.
 
 </Step>
 

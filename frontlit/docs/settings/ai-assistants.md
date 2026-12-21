@@ -49,7 +49,7 @@ The assistant appears under **Connected assistants** as soon as it connects, wit
 
 ## If your app can't sign in through the browser
 
-Some apps ask for a key instead of a browser sign-in. If you are the school owner, use **Create an API key** in the card to go to the API keys tab, create a key for your school and paste it into the app. See [API keys](/docs/settings/api-keys). API keys give the app only the permissions you choose.
+Some apps ask for a key instead of a browser sign-in. If you are the school owner, use **Create an API key** in the card to go to the API keys section, create a key for your school and paste it into the app. See [API keys](/docs/settings/api-keys). API keys give the app only the permissions you choose.
 
 ## Disconnect an assistant
 

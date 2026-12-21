@@ -18,7 +18,7 @@ The server speaks Streamable HTTP and is stateless, so there are no sessions to 
 
 ### Copy the CourseLit address
 
-In the admin, open **Settings** and choose the **AI assistants** tab. Copy the **CourseLit address** shown there.
+In the admin, open **Settings** and choose **AI assistants**. Copy the **CourseLit address** shown there.
 
 </Step>
 
@@ -41,7 +41,7 @@ In the assistant, add a remote or custom MCP server and paste the address.
 
 ### Sign in with CourseLit
 
-The assistant opens a CourseLit sign-in page. Sign in and approve access. The assistant then appears under **Connected assistants** in the same tab.
+The assistant opens a CourseLit sign-in page. Sign in and approve access. The assistant then appears under **Connected assistants** in the same section.
 
 </Step>
 
