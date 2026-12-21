@@ -36,7 +36,7 @@ See [Plans and limits](/docs/getting-started/plans-and-limits) for what each pla
 
 <Callout type="warning" title="Self-hosting is for experienced operators today">
 
-CourseLit 1.0 is in pre-release. There is no one-command installer, and details can change between pre-releases. Read [Self-hosting](/docs/self-hosting) before you start.
+CourseLit 0.80 is in pre-release. There is no one-command installer, and details can change between pre-releases. Read [Self-hosting](/docs/self-hosting) before you start.
 
 </Callout>
 

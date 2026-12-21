@@ -1,17 +1,17 @@
 ---
 title: Move from CourseLit v0
-description: Move a self-hosted CourseLit v0 school to CourseLit 1.0 with the courselit command. Install 1.0, check what would move, import, and switch your domain.
+description: Move a self-hosted CourseLit v0 school to CourseLit 0.80 with the courselit command. Install 0.80, check what would move, import, and switch your domain.
 nav_title: From CourseLit v0
 nav_order: 10
 ---
 
-CourseLit 1.0 is a rewrite. Among other changes, it stores your school in **PostgreSQL** instead of **MongoDB**, so a school can't be upgraded in place from CourseLit v0 (0.x). Instead, the `courselit migrate` command copies your school from v0's database into a new 1.0 installation.
+CourseLit 0.80 is a rewrite. Among other changes, it stores your school in **PostgreSQL** instead of **MongoDB**, so a school can't be upgraded in place from CourseLit v0 (0.74 and earlier). Instead, the `courselit migrate` command copies your school from v0's database into a new 0.80 installation.
 
 The move is safe to try:
 
-- v0's database is **only ever read**. Your v0 school keeps working, and stays your way back until you're happy with 1.0.
+- v0's database is **only ever read**. Your v0 school keeps working, and stays your way back until you're happy with 0.80.
 - Every run first **checks** what would move, writing nothing, and shows you a report.
-- An import either finishes or leaves the 1.0 installation as it was.
+- An import either finishes or leaves the 0.80 installation as it was.
 
 <Callout type="info" title="On CourseLit Cloud?">
 
@@ -21,15 +21,15 @@ If your school runs on CourseLit Cloud, you don't need this guide. Ask us in the
 
 ## What you need
 
-- Your v0 school on its **latest 0.x release**, with its migrations applied.
+- Your v0 school on its **latest release, 0.74.5**, with its migrations applied.
 - The **MongoDB connection string** of v0's database, including the database name, for example `mongodb://user:password@host:27017/courselit`. The server running the command must be able to reach it.
-- The **MediaLit server and API key** your v0 school used, whether that's managed MediaLit or your own. Your files stay where they are, and 1.0 uses the same server, so nothing is uploaded again.
-- A Linux server for 1.0, as described in [Install on one server](/docs/self-hosting/install).
+- The **MediaLit server and API key** your v0 school used, whether that's managed MediaLit or your own. Your files stay where they are, and 0.80 uses the same server, so nothing is uploaded again.
+- A Linux server for 0.80, as described in [Install on one server](/docs/self-hosting/install).
 - A quiet time for the switch. Changes made on v0 after the import don't move.
 
-One 1.0 installation holds **one school**. If your v0 server hosts several schools, install 1.0 once for each school, or ask us about moving them to CourseLit Cloud.
+One 0.80 installation holds **one school**. If your v0 server hosts several schools, install 0.80 once for each school, or ask us about moving them to CourseLit Cloud.
 
-## 1. Install CourseLit 1.0
+## 1. Install CourseLit 0.80
 
 Follow [Install on one server](/docs/self-hosting/install), with two differences:
 
@@ -40,7 +40,7 @@ When the installer finishes, **don't create a school in the admin**. `migrate` c
 
 ## 2. Check what would move
 
-Run the check on the 1.0 server while v0 is still running:
+Run the check on the 0.80 server while v0 is still running:
 
 ```bash
 COURSELIT_MONGO_URI='mongodb://user:password@host:27017/courselit' \
@@ -51,7 +51,7 @@ COURSELIT_MONGO_URI='mongodb://user:password@host:27017/courselit' \
 - Passing the connection string in `COURSELIT_MONGO_URI` keeps the password out of your shell history. Without it, the command asks for it.
 - If the installer used a name other than the default, add `--name` (and `--dir`) as you did for `install`.
 
-The command reads your school from v0, checks every part of it against 1.0, and prints what would move. **Nothing is written.** Run it as often as you like.
+The command reads your school from v0, checks every part of it against 0.80, and prints what would move. **Nothing is written.** Run it as often as you like.
 
 ## 3. Read the report
 
@@ -66,8 +66,8 @@ The report has up to four parts:
 
 - **Blocking.** Problems that stop the import, such as the installation already having a school, the school's address being taken, or no owner being found. Fix them and run the check again.
 - **What moves**, step by step: the school, payment settings, files, learners, the team, products, plans, memberships, communities, pages and email. Items left out of a step are counted with the reason, for example `2 invalid email` for learners whose email address isn't one.
-- **Changed on the way.** Things that moved but work a little differently in 1.0. See [What changes](#what-changes).
-- **Not imported by this version.** Data in your v0 school that 1.0 doesn't use yet. It isn't lost: v0 keeps it, and a later release may import it.
+- **Changed on the way.** Things that moved but work a little differently in 0.80. See [What changes](#what-changes).
+- **Not imported by this version.** Data in your v0 school that 0.80 doesn't use yet. It isn't lost: v0 keeps it, and a later release may import it.
 
 ## 4. Import
 
@@ -81,13 +81,13 @@ When the check is clean:
      npx courselit@next migrate --school my-school --apply
    ```
 
-The command checks once more, asks you to confirm, backs up the 1.0 databases, and imports your school in one go. If anything fails, nothing is imported. Afterwards it deletes the copy of your school it made on the way, since that copy held your learners' personal data.
+The command checks once more, asks you to confirm, backs up the 0.80 databases, and imports your school in one go. If anything fails, nothing is imported. Afterwards it deletes the copy of your school it made on the way, since that copy held your learners' personal data.
 
 | Option | Use |
 | --- | --- |
-| `--subdomain <name>` | Give the school a different address on 1.0, when its v0 name is taken or can't be used as one |
+| `--subdomain <name>` | Give the school a different address on 0.80, when its v0 name is taken or can't be used as one |
 | `--yes` | Don't ask to confirm |
-| `--no-backup` | Don't back up the 1.0 databases first |
+| `--no-backup` | Don't back up the 0.80 databases first |
 | `--skip-payment-webhooks` | Move your payment keys without touching your Stripe or Razorpay account. Use it to rehearse on a test server, never for the real move |
 | `--out <file>`, `--in <file>` | Export the school to a file on one machine, then check or import it on another |
 
@@ -95,12 +95,12 @@ The command exits with `0` when the check passed or the import finished, and `1`
 
 ## 5. Switch over
 
-1. **Point your domain at the 1.0 server**, as in [Domains and reverse proxy](/docs/self-hosting/domains-and-proxy). Your school keeps its v0 address on the new domain.
+1. **Point your domain at the 0.80 server**, as in [Domains and reverse proxy](/docs/self-hosting/domains-and-proxy). Your school keeps its v0 address on the new domain.
 2. **Custom domain:** the report lists a DNS TXT record for it. Add the record, then verify the domain in the admin under **Website** > **Settings**.
-3. **Payments:** the import moves your Stripe or Razorpay keys and connects your provider account to 1.0, replacing v0's webhook. If the provider refused, the report says so: open the payment settings in the admin and save working keys.
+3. **Payments:** the import moves your Stripe or Razorpay keys and connects your provider account to 0.80, replacing v0's webhook. If the provider refused, the report says so: open the payment settings in the admin and save working keys.
 4. **Signing in:** sessions don't move. Everyone, you included, signs in again with a code sent to their v0 email address.
 5. **Email:** add your mailing address in the admin under **Marketing** > **Settings**, then start the broadcasts and sequences you want to send.
-6. Keep v0 and its database stopped but intact until you've confirmed the school works on 1.0.
+6. Keep v0 and its database stopped but intact until you've confirmed the school works on 0.80.
 
 ## What moves
 
@@ -115,12 +115,12 @@ The command exits with `0` when the check passed or the import finished, and `1`
 
 ## What changes
 
-1.0 is a new design, so some things move in a slightly different shape. The report lists each one.
+CourseLit 0.80 is a new design, so some things move in a slightly different shape. The report lists each one.
 
 - **Several communities** become one community, with a space for each. Paid spaces stay open only to their own plans.
 - **Broadcasts and sequences** arrive as drafts. A broadcast v0 already sent keeps its subject, and nothing is sent again until you start it.
-- **Recurring payments** keep their learner's access and plan, but 1.0 doesn't take over the subscription at your provider. The report lists each one so you can check it there.
-- **Pages:** blocks keep their content, but take their colours and font sizes from the theme. A block with no match in 1.0 is left out. A page whose address 1.0 uses itself, such as `/products` or `/blog`, gets a new address, and links to it are updated.
+- **Recurring payments** keep their learner's access and plan, but 0.80 doesn't take over the subscription at your provider. The report lists each one so you can check it there.
+- **Pages:** blocks keep their content, but take their colours and font sizes from the theme. A block with no match in 0.80 is left out. A page whose address 0.80 uses itself, such as `/products` or `/blog`, gets a new address, and links to it are updated.
 - **Blog posts** that were published but unlisted become drafts.
 - **Lesson content** v0 can't read any more becomes an empty draft lesson, so the rest of the course still moves.
 - **A drip delay** is rounded up to whole seconds, so a section never unlocks earlier than on v0.
@@ -130,14 +130,14 @@ The command exits with `0` when the check passed or the import finished, and `1`
 - **Sessions, API keys and sign-in codes.** Everyone signs in again.
 - **Pending and failed invoices**, since they never took money.
 - **Email delivery history**, and subscribers' place in a running sequence.
-- **Payment providers 1.0 doesn't support** (PayPal, Paytm and Lemon Squeezy). Set up Stripe or Razorpay in the admin.
-- **Learners whose email address isn't valid**, and notification settings 1.0 has no match for.
+- **Payment providers 0.80 doesn't support** (PayPal, Paytm and Lemon Squeezy). Set up Stripe or Razorpay in the admin.
+- **Learners whose email address isn't valid**, and notification settings 0.80 has no match for.
 
 ## Troubleshooting
 
 | Problem | What to do |
 | --- | --- |
-| There's no CourseLit installation | Install 1.0 first, or pick the installation with `--name` and `--dir`. |
+| There's no CourseLit installation | Install 0.80 first, or pick the installation with `--name` and `--dir`. |
 | The installed CourseLit can't import v0 schools yet | Update the installation by running `npx courselit@next install` again. |
 | The installation already has a school | `migrate` only imports into an installation with no school. Install again with a new name for a clean one. |
 | Your files can't be found | The installation's MediaLit server or API key isn't the one v0 used. Run `install` again and give v0's. |
