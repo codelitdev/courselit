@@ -8,7 +8,7 @@ const HELP = `courselit ${CLI_VERSION}
 
 Usage:
   ${NPX} install       Set up or update a self-hosted CourseLit
-  ${NPX} migrate       Move a school from CourseLit v0 into it
+  ${NPX} migrate       Move a school from CourseLit 0.74 into it
   ${NPX} --version
 
 install asks its questions at a terminal. Each question has a flag, and
@@ -72,26 +72,26 @@ Example, without questions:
     --smtp-host smtp.example.com --smtp-user apikey \\
     --email-from-address no-reply@example.com
 
-migrate reads one school from v0's MongoDB (read only), checks what would
+migrate reads one school from the 0.74 MongoDB (read only), checks what would
 move, and imports it into this installation with --apply. Without --apply
 nothing is written. An installation holds one school.
 
   --no-input, --json, --name, --dir   As for install
-  --mongo-uri <uri>           v0's MongoDB, with the database name. Better:
+  --mongo-uri <uri>           The 0.74 MongoDB, with the database name. Better:
                               set ${MONGO_URI_ENV}, which keeps the password
                               out of your shell history
   --school <name>             Which school, when the database has several
-  --subdomain <name>          The school's new address, when v0's name can't
-                              be one or is taken (default: v0's name)
+  --subdomain <name>          The school's new address, when its 0.74 name can't
+                              be one or is taken (default: its 0.74 name)
   --apply                     Import after the check passes. Back up the
-                              databases first and stop writes to v0
+                              databases first and stop writes to CourseLit 0.74
   --yes                       With --apply, don't ask to confirm
   --no-backup                 With --apply, don't back up the databases first
   --skip-payment-webhooks     With --apply, move the payment keys but don't
                               register CourseLit's webhook with Stripe or
-                              Razorpay, or replace v0's. Use it to rehearse on
-                              a test server. Saving the payment settings in
-                              the admin registers it later
+                              Razorpay, or replace the 0.74 one. Use it to
+                              rehearse on a test server. Saving the payment
+                              settings in the admin registers it later
   --out <file>                Only export the school to a bundle file. Needs
                               no installation
   --in <file>                 Import a bundle made with --out
