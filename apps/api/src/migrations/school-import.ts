@@ -590,7 +590,7 @@ const EMAIL_WARNINGS: Partial<Record<EmailDataWarningCode, (count: number) => st
   sequence_not_started: (count) =>
     `${count} of the school's sequences or broadcasts were live on v0. They moved as drafts: add the school's mailing address in its email settings, check them and start them.`,
   broadcast_sent_kept_as_draft: (count) =>
-    `${count} broadcasts v0 had already sent moved as drafts, with the date they went out added to their subject. Nothing sends them again; to reuse one, remove the date first.`,
+    `${count} broadcasts v0 had already sent moved as drafts with their subject unchanged. Nothing sends them again unless you do.`,
   trigger_not_moved: (count) =>
     `${count} sequences start on something that didn't move, such as a product that wasn't imported. They moved as drafts that start on a new subscriber; set their trigger before starting them.`,
   filter_condition_dropped: (count) =>
