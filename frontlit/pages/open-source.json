@@ -23,7 +23,7 @@
         "buttonAction": "/docs/self-hosting",
         "secondaryButtonCaption": "View on GitHub",
         "secondaryButtonAction": "https://github.com/codelitdev/courselit",
-        "smallPrint": "CourseLit 1.0 is in pre-release. Self-hosting is for experienced operators."
+        "smallPrint": "CourseLit 0.80 is in pre-release. Self-hosting is for experienced operators."
       }
     },
     {
@@ -65,7 +65,7 @@
       "settings": {
         "cssId": "honest",
         "title": "What to expect today",
-        "body": "CourseLit 1.0 is in pre-release, and self-hosting is for experienced operators. There is **no one-command installer** and **no production Compose file**, so you assemble the services yourself. Details can change between pre-releases, and moving between them may need a fresh database.\n\nIf you only want to teach and sell, the cloud is the easier path.\n\n[Read the self-hosting overview](/docs/self-hosting)",
+        "body": "CourseLit 0.80 is in pre-release, and self-hosting is for experienced operators. There is **no one-command installer** and **no production Compose file**, so you assemble the services yourself. Details can change between pre-releases, and moving between them may need a fresh database.\n\nIf you only want to teach and sell, the cloud is the easier path.\n\n[Read the self-hosting overview](/docs/self-hosting)",
         "alignment": "right"
       }
     },
