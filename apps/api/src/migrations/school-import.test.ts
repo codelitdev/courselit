@@ -808,6 +808,8 @@ describe.serial("school import's enrolments", () => {
       (user as { userId: string }).userId === "learner-user"
         ? {
             ...(user as object),
+            // Came from a newsletter form, then enrolled: a learner after all.
+            lead: "newsletter",
             purchases: [
               {
                 courseId: "course-1",
@@ -870,6 +872,11 @@ describe.serial("school import's enrolments", () => {
       lesson_not_found: 1,
     });
     expect(report.notImported).not.toHaveProperty("memberships");
+    const [learner] = await db
+      .select({ learnerRegisteredAt: schema.schoolAccounts.learnerRegisteredAt })
+      .from(schema.schoolAccounts)
+      .where(eq(schema.schoolAccounts.publicId, "learner-user"));
+    expect(learner?.learnerRegisteredAt).toBeInstanceOf(Date);
 
     const rows = await db
       .select({

@@ -10,6 +10,7 @@ import { majorToMinor } from "@courselit/api-contract/money";
 import type { AppDb } from "../types.js";
 import { amountMinorForPlan } from "../storefront.js";
 import { v0PlanPrice } from "./payment-plans.js";
+import { markLearnerRegistered } from "./learners.js";
 import { catalogV0Media, parseV0Media } from "./v0-media.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
@@ -1244,6 +1245,7 @@ export async function importLegacyCommunities(
       });
       await addMapping(db, { clock: input.clock, runId, sourceSystem, sourceCollection: COLLECTIONS.memberships, sourceId, targetTable: "learnerMemberships", targetId, schoolId: communityRow.schoolId });
       membershipLocks.set(targetId, lock);
+      await markLearnerRegistered(db, identity.schoolAccountId!, timestamps.createdAt);
       counts.imported += 1;
       counts.membershipsImported += 1;
       if (status === "active") {

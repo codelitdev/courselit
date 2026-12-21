@@ -26,6 +26,7 @@ import { type Clock, createPublicId, uuidv7 } from "@codelitdev/platform";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import type { AppDb } from "../types.js";
+import { markLearnerRegistered } from "./learners.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
 const MEMBERSHIPS = "memberships";
@@ -389,6 +390,7 @@ export async function importLegacyEnrolments(
           createdAt,
           updatedAt,
         });
+        await markLearnerRegistered(db, account.id, createdAt);
         counts.enrolments += 1;
         if (parent) counts.includedEnrolments += 1;
       }
