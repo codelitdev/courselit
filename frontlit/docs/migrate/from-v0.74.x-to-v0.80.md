@@ -21,7 +21,7 @@ If your school runs on CourseLit Cloud, you don't need this guide. Ask us in the
 
 ## What you need
 
-- Your v0 school on its **latest release, 0.74.5**, with its migrations applied.
+- Your v0 school on its **latest 0.74.x release**, with its migrations applied.
 - The **MongoDB connection string** of v0's database, including the database name, for example `mongodb://user:password@host:27017/courselit`. The server running the command must be able to reach it.
 - The **MediaLit server and API key** your v0 school used, whether that's managed MediaLit or your own. Your files stay where they are, and 0.80 uses the same server, so nothing is uploaded again.
 - A Linux server for 0.80, as described in [Install on one server](/docs/self-hosting/install).
