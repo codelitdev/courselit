@@ -645,6 +645,15 @@ export async function deleteSegment(
 // Sequences & Broadcasts
 // ---------------------------------------------------------------------------
 
+/** SendLit pages broadcasts and sequences at most 50 at a time. */
+const SENDLIT_SEQUENCE_PAGE_MAX = 50;
+
+/**
+ * Lists one page of broadcasts or sequences, with `total` counting every
+ * match, not just this page. SendLit pages and counts on its own; it can't
+ * filter by status or title, so with either filter every page is read and
+ * the matches are paged here.
+ */
 export async function listSequences(
   db: AppDb,
   schoolId: string,
@@ -653,44 +662,64 @@ export async function listSequences(
     type: "broadcast" | "sequence";
     status?: string;
     search?: string;
-    cursor?: string;
+    page?: number;
     limit?: number;
   },
   config?: SendLitConfig,
-): Promise<Result<{ items: SendLitSequence[]; total: number }, PlatformError>> {
+): Promise<
+  Result<
+    { items: SendLitSequence[]; total: number; page: number; limit: number },
+    PlatformError
+  >
+> {
+  const page = Math.max(1, Math.floor(query.page ?? 1));
+  const limit = Math.min(
+    SENDLIT_SEQUENCE_PAGE_MAX,
+    Math.max(1, Math.floor(query.limit ?? 10)),
+  );
+  const search = query.search?.trim().toLowerCase();
   return withSendLitAuth(
     db,
     schoolId,
     clock,
     async (auth, cfg) => {
-      const res = await listSendLitSequences(
-        auth.teamApiKey,
-        {
-          type: query.type,
-          itemsPerPage: query.limit,
-        },
-        { config: cfg },
-      );
-      let items = res.items;
-      if (query.type === "broadcast" || query.type === "sequence") {
-        const matchingType = query.type.toLowerCase();
-        const hasTypeProperty = items.some((item) => Boolean(item.type));
-        if (hasTypeProperty) {
-          items = items.filter(
-            (item) => !item.type || item.type.toLowerCase() === matchingType,
-          );
+      if (!query.status && !search) {
+        const res = await listSendLitSequences(
+          auth.teamApiKey,
+          { type: query.type, offset: page, itemsPerPage: limit },
+          { config: cfg },
+        );
+        return {
+          items: res.items.map(fromSendLitTrigger),
+          total: res.total,
+          page,
+          limit,
+        };
+      }
+      const matches: SendLitSequence[] = [];
+      for (let offset = 1; ; offset += 1) {
+        const res = await listSendLitSequences(
+          auth.teamApiKey,
+          { type: query.type, offset, itemsPerPage: SENDLIT_SEQUENCE_PAGE_MAX },
+          { config: cfg },
+        );
+        for (const item of res.items) {
+          if (query.status && item.status !== query.status) continue;
+          if (search && !item.title?.toLowerCase().includes(search)) continue;
+          matches.push(item);
+        }
+        if (
+          res.items.length < SENDLIT_SEQUENCE_PAGE_MAX ||
+          offset * SENDLIT_SEQUENCE_PAGE_MAX >= res.total
+        ) {
+          break;
         }
       }
-      if (query.status) {
-        items = items.filter((item) => item.status === query.status);
-      }
-      if (query.search?.trim()) {
-        const searchLower = query.search.trim().toLowerCase();
-        items = items.filter((item) => item.title?.toLowerCase().includes(searchLower));
-      }
       return {
-        items: items.map(fromSendLitTrigger),
-        total: items.length < res.total ? items.length : res.total,
+        items: matches.slice((page - 1) * limit, page * limit).map(fromSendLitTrigger),
+        total: matches.length,
+        page,
+        limit,
       };
     },
     config,

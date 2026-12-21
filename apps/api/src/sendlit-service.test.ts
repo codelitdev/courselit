@@ -602,4 +602,101 @@ describe("SendLit Service", () => {
     }
   });
 
+
+  it("pages broadcasts with a total that counts all of them, not one page", async () => {
+    process.env.AUTH_SECRET = "test-secret-that-is-at-least-thirty-two-characters";
+    process.env.INTEGRATIONS_ENCRYPTION_KEY = "test-secret-that-is-at-least-thirty-two-characters";
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });
+    const world = await seedWorld(runtime, clock);
+    process.env.SENDLIT_SERVER = "http://127.0.0.1:4101";
+    process.env.SENDLIT_ORGANIZATION_API_KEY = "sl_mock_admin_key";
+    await runtime.db.insert(schema.schoolIntegrations).values({
+      id: uuidv7(clock),
+      schoolId: world.schoolA.id,
+      provider: "sendlit",
+      server: "http://127.0.0.1:4101",
+      externalId: world.schoolA.publicId,
+      remoteTeamId: "team_school_a",
+      encryptedTeamKey: encryptIntegrationSecret("sl_mock_team_key"),
+      status: "ready",
+      createdAt: clock.now(),
+      updatedAt: clock.now(),
+    });
+
+    // SendLit holds 60 broadcasts, every third one sent, and pages them.
+    const broadcasts = Array.from({ length: 60 }, (_, index) =>
+      sendLitSequence({
+        sequenceId: `bc_${index + 1}`,
+        type: "broadcast",
+        title: `Broadcast ${index + 1}`,
+        status: index % 3 === 0 ? "completed" : "draft",
+      }),
+    );
+    const listQueries: URLSearchParams[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/sequences")) {
+        listQueries.push(url.searchParams);
+        const offset = Number(url.searchParams.get("offset") ?? 1);
+        const perPage = Number(url.searchParams.get("itemsPerPage") ?? 10);
+        return jsonResponse({
+          items: broadcasts.slice((offset - 1) * perPage, offset * perPage),
+          total: broadcasts.length,
+        });
+      }
+      return jsonResponse({ ok: true });
+    }) as any;
+
+    const list = (search: string) =>
+      dispatch(runtime, {
+        method: "GET",
+        path: `/v1/school/mails/sequences?type=broadcast${search}`,
+        headers: {
+          cookie: world.owner.sessionCookie,
+          "x-school-id": world.schoolA.publicId,
+        },
+      });
+    const titles = (body: unknown) =>
+      (body as { items: { title: string }[] }).items.map((item) => item.title);
+
+    try {
+      const first = await list("");
+      expect(first.status).toBe(200);
+      expect(first.body).toMatchObject({ total: 60, page: 1, limit: 10 });
+      expect(titles(first.body)).toHaveLength(10);
+      expect(listQueries.at(-1)?.get("offset")).toBe("1");
+      expect(listQueries.at(-1)?.get("itemsPerPage")).toBe("10");
+
+      const third = await list("&page=3");
+      expect(third.body).toMatchObject({ total: 60, page: 3 });
+      expect(titles(third.body)[0]).toBe("Broadcast 21");
+
+      // A status filter reads every page and pages the matches itself.
+      listQueries.length = 0;
+      const sent = await list("&status=completed&page=2&limit=5");
+      expect(sent.status).toBe(200);
+      expect(sent.body).toMatchObject({ total: 20, page: 2, limit: 5 });
+      expect(titles(sent.body)).toEqual([
+        "Broadcast 16",
+        "Broadcast 19",
+        "Broadcast 22",
+        "Broadcast 25",
+        "Broadcast 28",
+      ]);
+      expect(listQueries.map((params) => params.get("offset"))).toEqual(["1", "2"]);
+
+      const searched = await list("&search=broadcast%206");
+      expect(searched.body).toMatchObject({ total: 2 });
+      expect(titles(searched.body)).toEqual(["Broadcast 6", "Broadcast 60"]);
+
+      // SendLit pages at most 50.
+      expect((await list("&limit=51")).status).toBe(400);
+      expect((await list("&page=0")).status).toBe(400);
+    } finally {
+      globalThis.fetch = originalFetch;
+      await runtime.close();
+    }
+  });
 });

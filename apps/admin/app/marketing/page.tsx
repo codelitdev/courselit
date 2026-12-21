@@ -151,6 +151,47 @@ async function getResponseError(response: Response, fallback: string): Promise<s
   return body?.details?.reason || body?.message || body?.error || fallback;
 }
 
+/** Broadcasts and sequences are listed this many to a page. */
+const MAIL_LIST_PAGE_SIZE = 10;
+
+function MailListPagination({
+  label,
+  page,
+  total,
+  onPageChange,
+}: {
+  label: string;
+  page: number;
+  total: number;
+  onPageChange: (page: number) => void;
+}) {
+  const pageCount = Math.ceil(total / MAIL_LIST_PAGE_SIZE);
+  if (pageCount <= 1) return null;
+  return (
+    <nav className="flex items-center justify-center gap-4" aria-label={label}>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={page <= 1}
+        onClick={() => onPageChange(page - 1)}
+      >
+        Previous
+      </Button>
+      <span className="text-sm text-muted-foreground">
+        Page {page} of {pageCount}
+      </span>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={page >= pageCount}
+        onClick={() => onPageChange(page + 1)}
+      >
+        Next
+      </Button>
+    </nav>
+  );
+}
+
 export default function MailsPage() {
   const router = useRouter();
   const pathname = usePathname();
@@ -175,6 +216,15 @@ export default function MailsPage() {
   const [school, setSchool] = useState<School | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Each list remembers its own page; `listTotal` counts the shown list's items.
+  const [listPages, setListPages] = useState({ broadcasts: 1, sequences: 1 });
+  const [listTotal, setListTotal] = useState(0);
+  const listPage = selectedTab === "templates" ? 1 : listPages[selectedTab];
+  const changeListPage = (page: number) => {
+    if (selectedTab === "templates") return;
+    setListPages((pages) => ({ ...pages, [selectedTab]: page }));
+  };
 
   // Broadcasts state
   const [broadcasts, setBroadcasts] = useState<BroadcastItem[]>([]);
@@ -218,18 +268,21 @@ export default function MailsPage() {
     }
   }, [pathname, router]);
 
-  const loadTabData = useCallback(async (selectedSchool: School, tab: MailsTab) => {
+  const loadTabData = useCallback(async (selectedSchool: School, tab: MailsTab, page = 1) => {
     setLoading(true);
     setError(null);
     const headers = { "x-school-id": selectedSchool.id };
     try {
       if (tab === "broadcasts") {
         const [res, tmplRes, sysTmplRes] = await Promise.all([
-          fetch("/api/v1/school/mails/sequences?type=broadcast", {
-            credentials: "include",
-            cache: "no-store",
-            headers,
-          }),
+          fetch(
+            `/api/v1/school/mails/sequences?type=broadcast&page=${page}&limit=${MAIL_LIST_PAGE_SIZE}`,
+            {
+              credentials: "include",
+              cache: "no-store",
+              headers,
+            },
+          ),
           fetch("/api/v1/school/mails/templates", {
             credentials: "include",
             cache: "no-store",
@@ -273,6 +326,9 @@ export default function MailsPage() {
                   : 0,
           }));
           setBroadcasts(normalizedBroadcasts);
+          setListTotal(
+            typeof data?.total === "number" ? data.total : normalizedBroadcasts.length,
+          );
         } else {
           const errData = await res.json().catch(() => null);
           setError(
@@ -325,11 +381,14 @@ export default function MailsPage() {
           }
         }
       } else if (tab === "sequences") {
-        const seqRes = await fetch("/api/v1/school/mails/sequences?type=sequence", {
-          credentials: "include",
-          cache: "no-store",
-          headers,
-        });
+        const seqRes = await fetch(
+          `/api/v1/school/mails/sequences?type=sequence&page=${page}&limit=${MAIL_LIST_PAGE_SIZE}`,
+          {
+            credentials: "include",
+            cache: "no-store",
+            headers,
+          },
+        );
         if (seqRes.ok) {
           const data = await seqRes.json();
           const rawItems: any[] = Array.isArray(data)
@@ -355,6 +414,9 @@ export default function MailsPage() {
               typeof item.entrantsCount === "number" ? item.entrantsCount : 0,
           }));
           setSequences(normalizedSequences);
+          setListTotal(
+            typeof data?.total === "number" ? data.total : normalizedSequences.length,
+          );
           return normalizedSequences;
         } else {
           const errData = await seqRes.json().catch(() => null);
@@ -444,12 +506,25 @@ export default function MailsPage() {
           body.items?.find((item) => item.selected) ?? body.items?.[0] ?? null;
         setSchool(selected);
         if (selected) {
-          await loadTabData(selected, selectedTab);
+          await loadTabData(selected, selectedTab, listPage);
         }
       })
       .catch(() => setError("Unable to load school context."))
       .finally(() => setLoading(false));
-  }, [loadTabData, pathname, selectedTab]);
+  }, [loadTabData, listPage, pathname, selectedTab]);
+
+  const shownListLength =
+    selectedTab === "broadcasts"
+      ? broadcasts.length
+      : selectedTab === "sequences"
+        ? sequences.length
+        : 0;
+  useEffect(() => {
+    // Deleting the last item of a later page leaves it empty: show the one before.
+    if (!loading && selectedTab !== "templates" && listPage > 1 && shownListLength === 0) {
+      setListPages((pages) => ({ ...pages, [selectedTab]: listPage - 1 }));
+    }
+  }, [listPage, loading, selectedTab, shownListLength]);
 
   const customChooserTemplates: ChooserEmailTemplate[] = useMemo(() => {
     return templates.map((t) => ({
@@ -551,6 +626,7 @@ export default function MailsPage() {
         newBroadcastItem,
         ...prev.filter((b) => (b.sequenceId || (b as any).id) !== sequenceId),
       ]);
+      setListTotal((total) => total + 1);
 
       // Reset form
       setBroadcastSubject("");
@@ -600,6 +676,7 @@ export default function MailsPage() {
       setBroadcasts((prev) =>
         prev.filter((b) => (b.sequenceId || b.id) !== sequenceId),
       );
+      setListTotal((total) => Math.max(0, total - 1));
       setBroadcastToDelete(null);
     } catch (err) {
       setBroadcastDeleteError(
@@ -640,6 +717,7 @@ export default function MailsPage() {
 
       // Use the refreshed list item as the source of truth for the editor URL,
       // matching the same canonical ID used when opening a row from the table.
+      setListPages((pages) => ({ ...pages, sequences: 1 }));
       const refreshedSequences = await loadTabData(school, "sequences");
       const createdId = created?.sequenceId || created?.id;
       const createdSequenceFromId = refreshedSequences?.find(
@@ -716,6 +794,7 @@ export default function MailsPage() {
         setSequences((prev) =>
           prev.filter((s) => (s.sequenceId || s.id) !== sequenceId),
         );
+        setListTotal((total) => Math.max(0, total - 1));
       }
     } catch {
       /* ignore */
@@ -1009,6 +1088,14 @@ export default function MailsPage() {
             </Table>
           )
         ) : null}
+        {selectedTab === "broadcasts" && broadcasts.length > 0 ? (
+          <MailListPagination
+            label="Broadcast pages"
+            page={listPage}
+            total={listTotal}
+            onPageChange={changeListPage}
+          />
+        ) : null}
 
         {selectedTab === "sequences" ? (
           loading && sequences.length === 0 ? (
@@ -1131,6 +1218,14 @@ export default function MailsPage() {
               </TableBody>
             </Table>
           )
+        ) : null}
+        {selectedTab === "sequences" && sequences.length > 0 ? (
+          <MailListPagination
+            label="Sequence pages"
+            page={listPage}
+            total={listTotal}
+            onPageChange={changeListPage}
+          />
         ) : null}
 
         {selectedTab === "templates" ? (
