@@ -244,7 +244,7 @@ describe.serial("moving a v0 school's email data", () => {
         .where(eq(schema.integrationOutboxJobs.type, EMAIL_IMPORT_JOB));
       const { plan } = job!.payload as unknown as EmailImportPayload;
       expect(plan.sequences.map((item) => item.title)).toEqual([
-        "We launched (sent 3 Nov 2026 on the old platform)",
+        "We launched",
         "Draft idea",
         "Onboarding",
         "Old product",
@@ -322,7 +322,7 @@ describe.serial("moving a v0 school's email data", () => {
       expect(names.filter((name) => name === "addSequenceEmail")).toHaveLength(1);
       expect(sendLit.calls.filter(([name]) => name === "addContactTag").map((call) => call[2]).sort()).toEqual(["early", "vip"]);
       const created = sendLit.calls.filter(([name]) => name === "createSequence").map((call) => call[1]);
-      expect(created[0]).toEqual({ type: "broadcast", templateId: "system:blank", title: "We launched (sent 3 Nov 2026 on the old platform)" });
+      expect(created[0]).toEqual({ type: "broadcast", templateId: "system:blank", title: "We launched" });
       const broadcastEmail = sendLit.calls.find(([name]) => name === "updateSequenceEmail")![3] as Record<string, unknown>;
       expect(broadcastEmail).not.toHaveProperty("published");
       expect(broadcastEmail).not.toHaveProperty("subject");

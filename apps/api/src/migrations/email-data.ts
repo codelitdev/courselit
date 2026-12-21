@@ -11,7 +11,7 @@
  * Nothing sends. SendLit starts a broadcast or sequence only with the team's
  * mailing address set, which a moved school doesn't have yet, and has no way
  * to mark a broadcast as already sent, so everything arrives as a draft:
- * - a broadcast v0 sent is titled with its send date (`broadcast_sent_kept_as_draft`);
+ * - a broadcast v0 sent keeps its subject and is reported (`broadcast_sent_kept_as_draft`);
  * - a sequence or broadcast that was live on v0 waits to be started (`sequence_not_started`).
  *
  * Delivery history, open and click events and v0's own trigger index
@@ -453,13 +453,6 @@ function audienceFilter(
 // The plan
 // ---------------------------------------------------------------------------
 
-const SENT_DATE = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 /** v0's trigger in SendLit's terms, or null to keep SendLit's default. */
 function sequenceTrigger(
   raw: unknown,
@@ -668,14 +661,13 @@ export async function importLegacyEmailData(
 
     // A SendLit broadcast's title is its email's subject, so it takes the
     // subject v0's readers saw.
-    let title =
+    const title =
       (type === "broadcast" ? emails[0]!.subject : "") ||
       text(record.title) ||
       (type === "broadcast" ? "Untitled broadcast" : "Untitled sequence");
     const report = asRecord(asRecord(record.report)?.broadcast);
     const sentAt = type === "broadcast" ? dateOf(report?.sentAt) : null;
     if (sentAt) {
-      title = `${title} (sent ${SENT_DATE.format(sentAt)} on the old platform)`;
       warn(sourceId, "broadcast_sent_kept_as_draft");
     } else if (record.status === "active") {
       warn(sourceId, "sequence_not_started");
