@@ -13,7 +13,7 @@ Related documents:
 
 - [platform-based-rewrite.md](./platform-based-rewrite.md), sections 11 (data architecture and migration) and 16 (rollout)
 - [platform-rewrite-parity-ledger.md](./platform-rewrite-parity-ledger.md)
-- The self-hosting docs in [`frontlit/docs/self-hosting/`](../frontlit/docs/self-hosting/), and the v0 move guide placeholder in [`frontlit/docs/migrate/from-courselit-v0.md`](../frontlit/docs/migrate/from-courselit-v0.md)
+- The self-hosting docs in [`frontlit/docs/self-hosting/`](../frontlit/docs/self-hosting/), and the v0 move guide in [`frontlit/docs/migrate/from-courselit-v0.md`](../frontlit/docs/migrate/from-courselit-v0.md)
 
 ## 1. Scope
 
