@@ -46,15 +46,17 @@ const TYPE_LABELS: Record<string, string> = {
 
 /** Lets a team member choose which activity notifies them in the app and
  * by email. */
-export function NotificationSettings() {
+export function NotificationSettings({ schoolId }: { schoolId: string | null }) {
   const [items, setItems] = useState<Preference[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!schoolId) return;
     let active = true;
     fetch("/api/v1/notification-preferences", {
       credentials: "include",
       cache: "no-store",
+      headers: { "x-school-id": schoolId },
     })
       .then(async (response) => {
         if (!response.ok) throw new Error("Unable to load notification settings.");
@@ -75,11 +77,11 @@ export function NotificationSettings() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [schoolId]);
 
   async function update(type: string, patch: Partial<Omit<Preference, "type">>) {
     const current = items?.find((item) => item.type === type);
-    if (!current) return;
+    if (!current || !schoolId) return;
     const next = { ...current, ...patch };
     setItems((list) => list?.map((item) => (item.type === type ? next : item)) ?? null);
     const response = await fetch(
@@ -87,7 +89,7 @@ export function NotificationSettings() {
       {
         method: "PATCH",
         credentials: "include",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-school-id": schoolId },
         body: JSON.stringify({
           appEnabled: next.appEnabled,
           emailEnabled: next.emailEnabled,
