@@ -134,31 +134,34 @@ of it, so you need both to restore. If you keep uploaded files on the server,
 they're in the Docker volume `courselit-<name>_storage-data`; back that up as
 well.
 
-## Move a school from CourseLit v0
+## Move a school from CourseLit 0.74
 
-`migrate` moves one school from a CourseLit v0 server into a fresh
-installation. Install first, using the MediaLit server and API key v0 used, and
-v0's owner email as the admin email, and **don't create a school**: `migrate`
-creates it. Then check what would move. This only reads v0's database and
-writes nothing:
+`migrate` moves one school from a CourseLit 0.74 server into a fresh
+installation. Install first, using the MediaLit server and API key the 0.74
+school used, and its owner email as the admin email, and **don't create a
+school**: `migrate` creates it. Then check what would move. This only reads the
+0.74 database and writes nothing:
 
 ```sh
 COURSELIT_MONGO_URI='mongodb://user:password@host:27017/courselit' \
-  npx courselit@next migrate --school <v0 school name>
+  npx courselit@next migrate --school <0.74 school name>
 ```
 
-Fix what the report says, stop v0 (or block writes to it), then import:
+Fix what the report says, stop CourseLit 0.74 (or block writes to it), then
+import:
 
 ```sh
-COURSELIT_MONGO_URI='…' npx courselit@next migrate --school <v0 school name> --apply
+COURSELIT_MONGO_URI='…' npx courselit@next migrate --school <0.74 school name> --apply
 ```
 
 It backs up the databases first, then imports, and saves a report in the
 installation's `migrations` folder. With the school's Stripe or Razorpay keys,
-it registers CourseLit's payment webhook on that account and removes v0's, so
-payments keep being recorded. To rehearse on a test server, add
-`--skip-payment-webhooks` so your payment account isn't touched. Everyone then signs in with a code sent to
-their v0 email. Keep v0 stopped but intact until the school works. Run
+it registers CourseLit's payment webhook on that account and removes the 0.74
+one, so payments keep being recorded. To rehearse on a test server, add
+`--skip-payment-webhooks` so your payment account isn't touched. Everyone then
+signs in with a code sent to their 0.74 email. Keep CourseLit 0.74 stopped but
+intact until the school works. The full guide is at
+https://courselit.app/docs/migrate/from-v0.74.x-to-v0.80. Run
 `npx courselit@next --help` for every option.
 
 ## Update

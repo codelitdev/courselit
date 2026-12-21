@@ -94,7 +94,7 @@ export async function importLegacyPaymentSettings(
   if (method && method !== "stripe" && method !== "razorpay") {
     warnings.push({
       code: "payment_provider_unsupported",
-      message: `v0 took the school's payments with ${LABELS[method] ?? method}, which this version doesn't support. Set up Stripe or Razorpay in the admin's payment settings before selling.`,
+      message: `CourseLit 0.74 took the school's payments with ${LABELS[method] ?? method}, which this version doesn't support. Set up Stripe or Razorpay in the admin's payment settings before selling.`,
     });
   }
   const secretKey = settings.stripe?.secretKey;
