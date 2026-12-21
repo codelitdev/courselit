@@ -22,6 +22,7 @@ import { importLegacyDomains } from "./domains.js";
 import { importLegacyEnrolments } from "./enrolments.js";
 import { importLegacyInvoices } from "./invoices.js";
 import { importLegacyPages } from "./pages.js";
+import { DISCUSSION_COLLECTIONS, importLegacyProductDiscussions } from "./product-discussions.js";
 import { importLegacyLearners } from "./learners.js";
 import { importLegacyNotifications } from "./notifications.js";
 import {
@@ -95,6 +96,7 @@ const IMPORTED_COLLECTIONS = new Set([
   "pages",
   "userthemes",
   ...Object.values(COMMUNITY_COLLECTIONS),
+  ...Object.values(DISCUSSION_COLLECTIONS),
   ...Object.values(EMAIL_COLLECTIONS),
 ]);
 
@@ -369,6 +371,27 @@ export async function importSchoolBundle(
           code: "space_access_lost",
           message: `${accessLost} community ${accessLost === 1 ? "membership doesn't" : "memberships don't"} open a space ${accessLost === 1 ? "its member" : "their members"} had: a member holds one plan, or ${accessLost === 1 ? "it" : "they"} had none. Give them access from the community's members.`,
         });
+      }
+      // After communities: a course's discussion is a space of the school's
+      // community, and a school without one gets it, as a new school would.
+      if (mapping) {
+        report.steps.push(
+          step(
+            "product_discussions",
+            await importLegacyProductDiscussions(tx, {
+              ...options,
+              schoolId: mapping.targetId,
+              data: {
+                comments: all(DISCUSSION_COLLECTIONS.comments),
+                replies: all(DISCUSSION_COLLECTIONS.replies),
+                likes: all(DISCUSSION_COLLECTIONS.likes),
+                subscribers: all(DISCUSSION_COLLECTIONS.subscribers),
+                reports: all(DISCUSSION_COLLECTIONS.reports),
+                lessons: all("lessons"),
+              },
+            }),
+          ),
+        );
       }
       // Enrolments come after communities: access a community plan gave
       // belongs to the learner's community membership.

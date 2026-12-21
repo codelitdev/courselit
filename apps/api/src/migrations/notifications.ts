@@ -21,6 +21,8 @@ export type NotificationImportCounts = {
   imported: number;
   alreadyMapped: number;
   skippedArchived: number;
+  /** Course discussion preferences: 1.0 discussions are spaces, followed or not. */
+  discussionPreferencesSkipped: number;
   preferencesImported: number;
   rejected: number;
 };
@@ -111,13 +113,27 @@ function persistableCounts(
   };
 }
 
-function targetType(value: unknown): string | null {
+/**
+ * v0's course discussion notifications, as the community ones 1.0 sends for
+ * a course's discussion space.
+ */
+const DISCUSSION_NOTIFICATIONS: Record<string, string> = {
+  course_discussion_comment_created: "community_comment",
+  course_discussion_reacted: "community_post_liked",
+};
+
+function isDiscussionType(value: unknown): boolean {
+  return stringValue(value)?.toLowerCase().startsWith("course_discussion_") ?? false;
+}
+
+function targetType(value: unknown, extra: Record<string, string> = {}): string | null {
   const type = stringValue(value)?.toLowerCase();
   if (!type) return null;
   const aliases: Record<string, string> = {
     community_comment_created: "community_comment",
     community_comment_replied: "community_reply",
     community_reply_created: "community_reply",
+    ...extra,
   };
   const normalized = aliases[type] ?? type;
   return [
@@ -241,6 +257,7 @@ export async function importLegacyNotifications(
     imported: 0,
     alreadyMapped: 0,
     skippedArchived: 0,
+    discussionPreferencesSkipped: 0,
     preferencesImported: 0,
     rejected: 0,
   };
@@ -317,7 +334,7 @@ export async function importLegacyNotifications(
         counts.skippedArchived += 1;
         continue;
       }
-      const type = targetType(record.activityType ?? record.type);
+      const type = targetType(record.activityType ?? record.type, DISCUSSION_NOTIFICATIONS);
       if (!type) {
         addRejection(rejection(NOTIFICATION_COLLECTION, sourceId, "unsupported_type", { type: stringValue(record.activityType ?? record.type) }));
         continue;
@@ -382,6 +399,10 @@ export async function importLegacyNotifications(
       const learner = await learnerTarget(db, sourceSystem, userId);
       if (!learner) {
         addRejection(rejection(PREFERENCE_COLLECTION, sourceId, "learner_mapping_missing"));
+        continue;
+      }
+      if (!activityType && isDiscussionType(record.activityType ?? record.type)) {
+        counts.discussionPreferencesSkipped += 1;
         continue;
       }
       if (!activityType) {
