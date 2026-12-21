@@ -49,6 +49,9 @@ export const integrationJobTypes = [
   /** Notifies everyone a post, comment or cancelled event concerns
    * (notification-fanout.ts), so the request that caused it never waits. */
   "notification_fanout",
+  /** Creates a moved v0 school's email data in its SendLit team
+   * (migrations/email-data-job.ts). */
+  "import_sendlit_email_data",
 ] as const;
 export type IntegrationJobType = (typeof integrationJobTypes)[number];
 

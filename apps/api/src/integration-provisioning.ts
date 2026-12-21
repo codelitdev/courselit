@@ -45,6 +45,10 @@ import {
   encryptIntegrationSecret,
 } from "./utils/integration-secrets.js";
 import { reportError } from "./telemetry.js";
+import {
+  importSendLitEmailDataJob,
+  type EmailImportOperations,
+} from "./migrations/email-data-job.js";
 
 const MAX_ERROR_LENGTH = 2000;
 
@@ -73,6 +77,8 @@ export type SendLitOperations = {
   addContactTag?: typeof addSendLitContactTag;
   trackEvent?: typeof trackSendLitEvent;
   sendEmail?: typeof sendSendLitTransactionalEmail;
+  /** A moved v0 school's email data (migrations/email-data-job.ts). */
+  emailImport?: Partial<EmailImportOperations>;
 };
 
 const defaultSendLitOperations: SendLitOperations = {
@@ -837,6 +843,17 @@ export async function processNextIntegrationJob(
         await trackSendLitEventJob(db, job, sendLitOperations, sendLitCfg, clock.now());
       } else if (job.type === "send_school_email") {
         await sendSchoolEmailJob(db, job, sendLitOperations, sendLitCfg);
+      } else if (job.type === "import_sendlit_email_data") {
+        const integration = await getIntegration(db, job.schoolId, "sendlit");
+        if (!integration?.encryptedTeamKey || integration.status !== "ready") {
+          throw new SendLitApiError("SendLit is not provisioned or ready yet", undefined, true);
+        }
+        await importSendLitEmailDataJob(db, job, {
+          clock,
+          teamApiKey: decryptIntegrationSecret(integration.encryptedTeamKey),
+          config: sendLitCfg,
+          operations: sendLitOperations.emailImport,
+        });
       } else {
         throw new IntegrationActionRequiredError(
           `Unknown SendLit job type: ${job.type}`,

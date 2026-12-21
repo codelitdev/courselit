@@ -61,7 +61,7 @@ function bundle(overrides: Record<string, unknown[]> = {}, domainId = DOMAIN_ID)
         subscribedToUpdates: false,
       },
     ],
-    sequences: [{ _id: { $oid: "65a000000000000000000020" }, domain: { $oid: DOMAIN_ID } }],
+    emaildeliveries: [{ _id: { $oid: "65a000000000000000000020" }, domain: { $oid: DOMAIN_ID } }],
     memberships: [
       { _id: { $oid: "65a000000000000000000030" }, entityType: "course", entityId: "c1" },
     ],
@@ -117,6 +117,7 @@ describe.serial("school import from a bundle", () => {
       "invoices",
       "pages",
       "notifications",
+      "email_data",
     ]);
     // The learner step sees the school the dry run would create.
     const learners = report.steps.find((step) => step.name === "learners")!;
@@ -124,7 +125,7 @@ describe.serial("school import from a bundle", () => {
     expect(learners.rejectionByCode).toEqual({});
     const team = report.steps.find((step) => step.name === "team")!;
     expect(team.counts).toMatchObject({ seen: 1, owner: 1, imported: 0 });
-    expect(report.notImported).toEqual({ sequences: 1 });
+    expect(report.notImported).toEqual({ emaildeliveries: 1 });
     expect(await schools()).toEqual([]);
     expect(await users("owner@example.com")).toEqual([]);
   });
