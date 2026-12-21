@@ -152,7 +152,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
       : mode === "mails"
         ? "delivery"
         : pathname.split("/")[2] ?? "payment");
-  const selectedTab =
+  const requestedTab =
     isSettingsTab(pathTab, mode)
       ? pathTab
       : mode === "website"
@@ -214,6 +214,9 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
   const [schoolId, setSchoolId] = useState<string | null>(null);
   const [isOwner, setIsOwner] = useState(false);
   const [canManageSchool, setCanManageSchool] = useState(false);
+  // Payment settings need commerce:manage. Until the school's permissions
+  // load, Payments stays the default so owners don't see the page jump.
+  const [canManagePayments, setCanManagePayments] = useState<boolean | null>(null);
 
   const providerSettings = isPaymentProvider(paymentMethod)
     ? paymentSettings?.[paymentMethod]
@@ -227,11 +230,17 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
       .then((body: { items?: SchoolItem[] }) => {
         const items = body.items ?? [];
         const selected = items.find((item) => item.selected) ?? items[0];
-        if (!selected) return;
+        if (!selected) {
+          setCanManagePayments(false);
+          return;
+        }
         setSchoolId(selected.id);
         setIsOwner(selected.isOwner === true);
         setCanManageSchool(selected.permissions?.includes("school:write") === true);
+        const paymentsAllowed = selected.permissions?.includes("commerce:manage") === true;
+        setCanManagePayments(paymentsAllowed);
         setCurrency(selected.currency || "USD");
+        if (!paymentsAllowed) return;
         void fetch("/api/v1/school/payment-settings", {
           credentials: "include",
           cache: "no-store",
@@ -247,7 +256,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
           })
           .catch(() => {});
       })
-      .catch(() => {});
+      .catch(() => setCanManagePayments(false));
   }, []);
 
   function clearPaymentKeyError(field: PaymentKeyField) {
@@ -356,6 +365,14 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
   // opens it. The section routes (/settings/team) name one too.
   const generalSectionNamed =
     searchParams.has("tab") || (pathname.split("/")[2] ?? "") !== "";
+  // Without commerce:manage, Payments is hidden, so open Notifications instead.
+  const selectedTab =
+    mode === "general" &&
+    !generalSectionNamed &&
+    requestedTab === "payment" &&
+    canManagePayments === false
+      ? "notifications"
+      : requestedTab;
 
   function generalSection(
     value: (typeof GENERAL_SETTINGS_TABS)[number],
@@ -370,7 +387,10 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
       key: "general",
       label: "General",
       items: [
-        generalSection("payment", "Payments", <CreditCard />),
+        // Reading payment settings needs commerce:manage.
+        ...(canManagePayments !== false
+          ? [generalSection("payment", "Payments", <CreditCard />)]
+          : []),
         // The school's time zone and storage are school settings (school:write).
         ...(canManageSchool
           ? [generalSection("time-zone", "Time zone", <Clock />)]
@@ -506,7 +526,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
             linkComponent={Link}
             className="mt-6"
           >
-            {mode === "general" && selectedTab === "payment" ? (
+            {mode === "general" && selectedTab === "payment" && canManagePayments === true ? (
               <div className="space-y-6">
               <SettingsCard
                 icon={<CreditCard className="size-4 text-muted-foreground" />}
@@ -766,7 +786,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
             ) : null}
             {mode === "general" && selectedTab === "notifications" ? (
               <div className="w-full">
-                <NotificationSettings />
+                <NotificationSettings schoolId={schoolId} />
               </div>
             ) : null}
             {mode === "general" && selectedTab === "storage" && canManageSchool ? (

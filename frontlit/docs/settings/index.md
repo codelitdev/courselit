@@ -101,6 +101,7 @@ Switch between schools or add a new one.
 
 - Anyone on the team can open **Settings**. What each section lets you do depends on your permissions.
 - Only the school **owner** sees the **API keys** section and the **Billing and plan** page.
+- **Payments** appears only for people with the `commerce:manage` permission.
 - **Notifications**, **AI assistants** and **Account** are personal to you.
 
 See [Permissions](/docs/settings/permissions).
