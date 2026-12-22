@@ -11,7 +11,7 @@ import {
 import { Copy, Key, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CourseLitLoading } from "@/components/loading";
+import { SettingsCardLoading } from "@/components/settings/settings-card";
 import { showPermissionDeniedToast } from "@/components/permission-denied-feedback";
 import {
   PermissionPicker,
@@ -312,7 +312,7 @@ export function ApiKeySettings({ schoolId }: { schoolId: string | null }) {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <CourseLitLoading label="Loading API keys…" className="justify-start" />
+            <SettingsCardLoading label="Loading API keys…" />
           ) : null}
           {!loading && keys.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-sm text-muted-foreground">

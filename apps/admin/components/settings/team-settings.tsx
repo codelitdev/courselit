@@ -12,7 +12,7 @@ import { Copy, Mail, Pencil, Shield, Trash2, UserPlus, Users } from "lucide-reac
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { showPermissionDeniedToast } from "@/components/permission-denied-feedback";
-import { CourseLitLoading } from "@/components/loading";
+import { SettingsCardLoading } from "@/components/settings/settings-card";
 import {
   courseLitPermissionPresetFor,
   PermissionPicker,
@@ -445,7 +445,7 @@ export function TeamSettings({ schoolId }: { schoolId: string | null }) {
         ) : null}
         <CardContent>
           {loading ? (
-            <CourseLitLoading label="Loading team…" className="justify-start" />
+            <SettingsCardLoading label="Loading team…" />
           ) : null}
           {!loading && members.length === 0 && invitations.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">

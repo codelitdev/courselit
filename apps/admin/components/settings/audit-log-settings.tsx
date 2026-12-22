@@ -11,6 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { PLAN_FEATURE_COPY, usePlanFeatures } from "@/lib/plan-features";
+import { SettingsCardLoading } from "@/components/settings/settings-card";
 
 export type AuditLogEvent = {
   id: string;
@@ -103,7 +104,12 @@ export function AuditLogSettings({ schoolId }: { schoolId: string | null }) {
     void load(null);
   }, [features.loading, included, load]);
 
-  if (!features.loading && !included) {
+  // The first page (and the plan check before it) loads in place of the table.
+  if (features.loading || (loading && items.length === 0 && !error)) {
+    return <SettingsCardLoading label="Loading the audit log…" />;
+  }
+
+  if (!included) {
     return (
       <div className="space-y-1">
         <p className="text-sm">{PLAN_FEATURE_COPY.audit_log}</p>

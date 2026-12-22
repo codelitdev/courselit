@@ -51,7 +51,11 @@ import { NewsletterSignupSettings } from "@/components/mails/newsletter-signup-s
 import { MailDeliverySettings } from "@/components/mails/mailing-address-setup";
 import { LoginProviderSettings } from "@/components/settings/login-provider-settings";
 import { NotificationSettings } from "@/components/settings/notification-settings";
-import { SettingsCard } from "@/components/settings/settings-card";
+import {
+  SettingsCard,
+  SettingsCardLoading,
+  SettingsSectionLoading,
+} from "@/components/settings/settings-card";
 import { TeamSettings } from "@/components/settings/team-settings";
 import { CodeInjectionSettings } from "@/components/website/code-injection-settings";
 import { DomainSettings } from "@/components/website/domain-settings";
@@ -221,6 +225,10 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
   // The same goes for the team (members:read) and login providers (school:read).
   const [canReadMembers, setCanReadMembers] = useState<boolean | null>(null);
   const [canReadSchool, setCanReadSchool] = useState<boolean | null>(null);
+  // Sections wait for the school's permissions, and Payments for its saved
+  // settings, behind the same loader so nothing shows default values first.
+  const [schoolLoaded, setSchoolLoaded] = useState(false);
+  const [paymentSettingsLoaded, setPaymentSettingsLoaded] = useState(false);
 
   const providerSettings = isPaymentProvider(paymentMethod)
     ? paymentSettings?.[paymentMethod]
@@ -234,6 +242,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
       .then((body: { items?: SchoolItem[] }) => {
         const items = body.items ?? [];
         const selected = items.find((item) => item.selected) ?? items[0];
+        setSchoolLoaded(true);
         if (!selected) {
           setCanManagePayments(false);
           setCanReadMembers(false);
@@ -262,9 +271,11 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
             setStripeKey(settings.stripe?.publishableKey ?? "");
             setRazorpayKey(settings.razorpay?.keyId ?? "");
           })
-          .catch(() => {});
+          .catch(() => {})
+          .finally(() => setPaymentSettingsLoaded(true));
       })
       .catch(() => {
+        setSchoolLoaded(true);
         setCanManagePayments(false);
         setCanReadMembers(false);
         setCanReadSchool(false);
@@ -543,6 +554,9 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
             linkComponent={ShallowLink}
             className="mt-6"
           >
+            {!schoolLoaded ? <SettingsSectionLoading /> : null}
+            {schoolLoaded ? (
+            <>
             {mode === "general" && selectedTab === "payment" && canManagePayments === true ? (
               <div className="space-y-6">
               <SettingsCard
@@ -550,6 +564,9 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                 title="Payments"
                 description="Your school's currency and the payment provider learners pay through."
               >
+                {!paymentSettingsLoaded ? (
+                  <SettingsCardLoading label="Loading payment settings…" />
+                ) : (
                 <form
                   className="space-y-4"
                   onSubmit={(event) => {
@@ -733,6 +750,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                     ) : null}
                   </div>
                 </form>
+                )}
               </SettingsCard>
               {isPaymentProvider(paymentMethod) && webhook ? (
                 <Card>
@@ -847,6 +865,8 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                   <AuditLogSettings schoolId={schoolId} />
                 </SettingsCard>
               </div>
+            ) : null}
+            </>
             ) : null}
           </PlatformSectionLayout>
         ) : null}

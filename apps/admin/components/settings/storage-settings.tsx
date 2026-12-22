@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/codelit/button";
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
+import { SettingsCardLoading } from "@/components/settings/settings-card";
 
 const MB = 1024 * 1024;
 export const LEARNER_UPLOAD_MIN_MB = 1;
@@ -32,6 +33,7 @@ export function StorageSettings({ schoolId }: { schoolId: string | null }) {
   const [saved, setSaved] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!schoolId) return;
@@ -39,13 +41,18 @@ export function StorageSettings({ schoolId }: { schoolId: string | null }) {
     void fetch("/api/v1/schools", { credentials: "include", cache: "no-store" })
       .then((response) => (response.ok ? response.json() : { items: [] }))
       .then((body: { items?: Array<{ id: string; learnerUploadLimitBytes?: number }> }) => {
+        if (!active) return;
+        setLoaded(true);
         const school = body.items?.find((item) => item.id === schoolId);
-        if (!active || !school?.learnerUploadLimitBytes) return;
+        if (!school?.learnerUploadLimitBytes) return;
         const mb = String(Math.round(school.learnerUploadLimitBytes / MB));
         setValue(mb);
         setSaved(mb);
       })
-      .catch(() => {});
+      .catch(() => {
+        // Show the form anyway; saving still works.
+        if (active) setLoaded(true);
+      });
     return () => {
       active = false;
     };
@@ -77,6 +84,8 @@ export function StorageSettings({ schoolId }: { schoolId: string | null }) {
       setSaving(false);
     }
   }
+
+  if (!loaded) return <SettingsCardLoading label="Loading the upload limit…" />;
 
   return (
     <form className="w-full space-y-4" onSubmit={(event) => void save(event)}>

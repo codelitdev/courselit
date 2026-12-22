@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CourseLitLoading } from "@/components/loading";
+import { SettingsCardLoading } from "@/components/settings/settings-card";
 import { RecentSignInDialog } from "@/components/settings/recent-sign-in-dialog";
 import {
   Card,
@@ -183,7 +183,12 @@ export function LoginProviderSettings() {
 
   if (loading || schoolLoading) {
     return (
-      <CourseLitLoading label="Loading sign-in methods…" className="justify-start" />
+      <Card>
+        <LoginProvidersHeader />
+        <CardContent>
+          <SettingsCardLoading label="Loading sign-in methods…" />
+        </CardContent>
+      </Card>
     );
   }
   if (error || !methods) {
@@ -208,13 +213,7 @@ export function LoginProviderSettings() {
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader>
-          <CardTitle>Login providers</CardTitle>
-          <CardDescription>
-            Choose how learners sign in to your school&apos;s website. At least one has
-            to stay on.
-          </CardDescription>
-        </CardHeader>
+        <LoginProvidersHeader />
         <CardContent className="divide-y p-0">
           <MethodRow
             icon={<Mail className="size-4" />}
@@ -475,5 +474,17 @@ function CreateConnectionDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function LoginProvidersHeader() {
+  return (
+    <CardHeader>
+      <CardTitle>Login providers</CardTitle>
+      <CardDescription>
+        Choose how learners sign in to your school&apos;s website. At least one has to
+        stay on.
+      </CardDescription>
+    </CardHeader>
   );
 }

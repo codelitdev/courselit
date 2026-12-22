@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CourseLitLoading } from "@/components/loading";
+import { SettingsCardLoading } from "@/components/settings/settings-card";
 import {
   Card,
   CardContent,
@@ -104,13 +104,6 @@ export function NotificationSettings({ schoolId }: { schoolId: string | null }) 
     }
   }
 
-  if (error) {
-    return <p className="text-sm text-destructive">{error}</p>;
-  }
-  if (!items) {
-    return <CourseLitLoading label="Loading notification settings…" />;
-  }
-
   return (
     <Card>
       <CardHeader>
@@ -121,43 +114,49 @@ export function NotificationSettings({ schoolId }: { schoolId: string | null }) 
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <Table framed={false}>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Activity</TableHead>
-              <TableHead className="w-24 text-center">In app</TableHead>
-              <TableHead className="w-24 text-center">Email</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map((item) => {
-              const label = TYPE_LABELS[item.type] ?? item.type;
-              return (
-                <TableRow key={item.type}>
-                  <TableCell>{label}</TableCell>
-                  <TableCell className="text-center">
-                    <Switch
-                      aria-label={`${label} in app`}
-                      checked={item.appEnabled}
-                      onCheckedChange={(checked) =>
-                        void update(item.type, { appEnabled: checked })
-                      }
-                    />
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <Switch
-                      aria-label={`${label} by email`}
-                      checked={item.emailEnabled}
-                      onCheckedChange={(checked) =>
-                        void update(item.type, { emailEnabled: checked })
-                      }
-                    />
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {!error && !items ? (
+          <SettingsCardLoading label="Loading notification settings…" />
+        ) : null}
+        {items ? (
+          <Table framed={false}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Activity</TableHead>
+                <TableHead className="w-24 text-center">In app</TableHead>
+                <TableHead className="w-24 text-center">Email</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.map((item) => {
+                const label = TYPE_LABELS[item.type] ?? item.type;
+                return (
+                  <TableRow key={item.type}>
+                    <TableCell>{label}</TableCell>
+                    <TableCell className="text-center">
+                      <Switch
+                        aria-label={`${label} in app`}
+                        checked={item.appEnabled}
+                        onCheckedChange={(checked) =>
+                          void update(item.type, { appEnabled: checked })
+                        }
+                      />
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Switch
+                        aria-label={`${label} by email`}
+                        checked={item.emailEnabled}
+                        onCheckedChange={(checked) =>
+                          void update(item.type, { emailEnabled: checked })
+                        }
+                      />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        ) : null}
       </CardContent>
     </Card>
   );
