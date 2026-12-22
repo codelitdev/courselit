@@ -12,6 +12,7 @@ import {
 } from "@courselit/migration-bundle/fixtures";
 import { eq } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
+import { productSales } from "../checkout-items.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "../runtime.js";
 import type { AppDb } from "../types.js";
 import { importSchoolBundle } from "./school-import.js";
@@ -35,6 +36,16 @@ async function outcome(db: AppDb) {
   const products = await db
     .select({ title: schema.products.title, status: schema.products.status })
     .from(schema.products);
+  // What the product cards and analytics show as sales.
+  const productRows = await db
+    .select({ id: schema.products.id, schoolId: schema.products.schoolId, title: schema.products.title })
+    .from(schema.products);
+  const sales: Record<string, number> = {};
+  for (const product of productRows) {
+    const rows = await productSales(db, { schoolId: product.schoolId, productIds: [product.id], currency: "USD" });
+    const total = rows.reduce((sum, row) => sum + row.amountMinor, 0);
+    if (total > 0) sales[product.title] = total;
+  }
   const lessons = await db
     .select({
       title: schema.lessons.title,
@@ -76,6 +87,7 @@ async function outcome(db: AppDb) {
     access: sorted(access),
     invoices: sorted(invoices),
     reactions: sorted(reactions),
+    sales,
     lessonsCompleted: progress.length,
     accounts: accounts.map((row) => row.email).sort(),
   };
@@ -100,6 +112,8 @@ describe.serial("the made-up 0.74 databases", () => {
     expect(report.verification?.money).toEqual({ USD: { expected: 4900, imported: 4900 } });
 
     const moved = await outcome(db);
+    // The paid course's sale counts in revenue, as it did in 0.74.
+    expect(moved.sales).toEqual({ "Watercolor Basics": 4900 });
     expect(moved.products).toEqual(
       sorted([
         { title: "Watercolor Basics", status: "published" },

@@ -1059,7 +1059,8 @@ describe.serial("school import's enrolments", () => {
         { id: "l3", label: "All", href: "/products-2" },
       ],
     });
-    expect(settings!.sharedWidgets.header.settings).not.toHaveProperty("ctaLabel");
+    // v0's header had no call to action: blank, so the page builder's sample doesn't fill in.
+    expect(settings!.sharedWidgets.header.settings).toMatchObject({ ctaLabel: "", ctaHref: "" });
     expect(settings!.sharedWidgets.footer.settings).toMatchObject({
       columns: [{ id: "s1", title: "Help", links: [{ id: "f1", label: "Contact", href: "/contact" }, { id: "f2", label: "Terms", href: "/terms" }] }],
       socials: { youtube: "https://youtube.example/school" },
@@ -1074,6 +1075,8 @@ describe.serial("school import's enrolments", () => {
     const hero = home.layout[1]!.settings!;
     expect(hero).toMatchObject({ title: "Welcome", description: doc("Learn here"), buttonAction: "/about-us", secondaryButtonAction: "/about-us#team", media: { mediaId: expect.stringMatching(/^med_/), url: "https://media.example/hero" } });
     expect(hero).not.toHaveProperty("titleFontSize");
+    // Buttons v0 didn't label stay unlabelled, not the page builder's sample copy.
+    expect(hero).toMatchObject({ buttonCaption: "", secondaryButtonCaption: "" });
     expect(home.layout[3]!.settings).toMatchObject({ items: [{ question: "Why?", answer: "Because" }] });
     expect(bySlug.get("about-us")?.layout.map((widget) => widget.name)).toEqual(["header", "rich-text", "grid", "footer"]);
     // The products v0's featured block named, as cards linking to them.
@@ -1225,6 +1228,13 @@ describe.serial("school import's enrolments", () => {
     await db.update(schema.storefrontInvoices).set({ amountMinor: 1 });
     expect(await failures()).toEqual({ money: ["invoice_differs", "total_differs"] });
     await db.update(schema.storefrontInvoices).set({ amountMinor: 1999 });
+
+    // Money: a sale without its checkout line, so revenue leaves it out.
+    const lines = await db.select().from(schema.checkoutItems);
+    expect(lines).toHaveLength(1);
+    await db.delete(schema.checkoutItems);
+    expect(await failures()).toEqual({ money: ["sale_not_counted"] });
+    await db.insert(schema.checkoutItems).values(lines);
 
     // Access: an active enrolment that isn't active any more.
     await db
