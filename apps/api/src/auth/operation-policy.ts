@@ -460,6 +460,9 @@ export const OPERATION_POLICIES = {
   updateStaffNotificationPreference: schoolSessionOp([]),
   // A team member's own notifications: every staff member receives them and
   // the list only returns the caller's own, so no permission is needed (#1167).
+  // Any team member can ask CourseLit's team for help from the admin.
+  getSupportChatSettings: schoolSessionOp([]),
+  createSupportSession: schoolSessionOp([]),
   listAdminNotifications: schoolSessionOp([]),
   markAdminNotificationRead: schoolSessionOp([]),
   markAllAdminNotificationsRead: schoolSessionOp([]),

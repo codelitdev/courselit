@@ -464,6 +464,28 @@ const mcpParityOverrides = [
     },
   },
   {
+    capability: "support.chat.get",
+    rest: { operationId: "getSupportChatSettings" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "The support chat is a browser widget for team members talking to CourseLit's team; an agent has nothing to open it in.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
+    capability: "support.sessions.create",
+    rest: { operationId: "createSupportSession" },
+    parity: "exempt",
+    exemption: {
+      reason:
+        "A support session only opens the browser support chat for the signed-in team member.",
+      owner: "courselit",
+      reviewBy: "2027-09-01",
+    },
+  },
+  {
     capability: "health",
     rest: { operationId: "health" },
     parity: "exempt",

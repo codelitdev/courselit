@@ -172,7 +172,8 @@ function tagForPath(path: string | undefined): OpenApiTag {
     isPathOrChild(path, "/v1/invitations") ||
     isPathOrChild(path, "/v1/team-invitations") ||
     isPathOrChild(path, "/v1/school") ||
-    isPathOrChild(path, "/v1/schools")
+    isPathOrChild(path, "/v1/schools") ||
+    isPathOrChild(path, "/v1/support")
   ) {
     return "School & Team";
   }
