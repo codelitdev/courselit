@@ -34,6 +34,7 @@ import {
   PlatformTabs,
   PlatformTabsContent,
 } from "@courselit/components-library";
+import { InlineLoadingScope } from "@/components/loading";
 import { ShallowLink } from "@/components/shallow-link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
@@ -435,6 +436,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
 
   return (
     <AuthGate>
+      <InlineLoadingScope>
       <div className="page-shell">
         <header>
           <h1 className="text-2xl font-semibold tracking-tight">{pageDetails.title}</h1>
@@ -879,6 +881,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
           </DialogContent>
         </Dialog>
       </div>
+      </InlineLoadingScope>
     </AuthGate>
   );
 }
