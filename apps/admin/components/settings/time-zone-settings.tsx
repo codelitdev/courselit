@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/codelit/select";
 import { browserTimeZone, scheduleTimeZone, timeZoneOptions } from "@/lib/events";
+import { SettingsCardLoading } from "@/components/settings/settings-card";
 
 /**
  * What the picker starts on: the saved zone, or (before one is saved) the
@@ -52,7 +53,14 @@ export function TimeZoneSettings({ schoolId }: { schoolId: string | null }) {
         setSuggested(choice.suggested);
         setLoaded(true);
       })
-      .catch(() => {});
+      .catch(() => {
+        // Show the form with the browser's time zone; saving still works.
+        if (!active) return;
+        const choice = initialTimeZoneChoice(null, browserTimeZone());
+        setValue(choice.value);
+        setSuggested(choice.suggested);
+        setLoaded(true);
+      });
     return () => {
       active = false;
     };
@@ -85,13 +93,15 @@ export function TimeZoneSettings({ schoolId }: { schoolId: string | null }) {
     }
   }
 
+  if (!loaded) return <SettingsCardLoading label="Loading the time zone…" />;
+
   return (
     <form className="w-full space-y-4" onSubmit={(event) => void save(event)}>
       <div className="space-y-1.5">
         <Label htmlFor="school-time-zone">Time zone</Label>
-        <Select value={value} onValueChange={setValue} disabled={!loaded}>
+        <Select value={value} onValueChange={setValue}>
           <SelectTrigger id="school-time-zone" aria-describedby="school-time-zone-help">
-            <SelectValue placeholder="Loading…" />
+            <SelectValue />
           </SelectTrigger>
           <SelectContent className="max-h-72">
             {zones.map((zone) => (

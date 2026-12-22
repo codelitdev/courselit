@@ -6,7 +6,7 @@ nav_order: 40
 
 To charge for courses, downloads or community memberships, connect a payment provider and choose your school's currency. Learners pay through your own provider account, so the money goes to you. Free plans work without any setup.
 
-Open **Settings** then **Payments**. You need the `commerce:manage` permission to see and change payment settings. Changing the currency also needs `school:write`.
+Open **Settings** then **Payments**. You need the `commerce:manage` permission to see and change payment settings. Without it, **Payments** doesn't appear in **Settings**. Changing the currency also needs `school:write`.
 
 ## Choose a currency
 

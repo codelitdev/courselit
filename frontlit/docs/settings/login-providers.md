@@ -4,7 +4,7 @@ description: Choose how learners sign in to your school's website, with email co
 nav_order: 55
 ---
 
-Login providers decide how learners sign in to your school's website. Open **Settings** then **Login providers**. Viewing the tab needs the `school:read` permission, and turning a method on or off needs `school:write`.
+Login providers decide how learners sign in to your school's website. Open **Settings** then **Login providers**. Viewing the section needs the `school:read` permission, and turning a method on or off needs `school:write`.
 
 These settings are for learners only. You and your team always sign in to the admin with an email code or Google.
 

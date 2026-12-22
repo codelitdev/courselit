@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CourseLitLoading } from "@/components/loading";
 import {
   Card,
   CardContent,
@@ -39,6 +40,27 @@ export function SettingsCard({
         {action}
       </CardHeader>
       <CardContent>{children}</CardContent>
+    </Card>
+  );
+}
+
+/**
+ * The loading state of a settings section: centred in the body of the
+ * section's card, so every section loads in the same place. Draw the card's
+ * header straight away and put this in its body; while even the header is
+ * unknown, use `SettingsSectionLoading` instead.
+ */
+export function SettingsCardLoading({ label = "Loading" }: { label?: string }) {
+  return <CourseLitLoading label={label} className="py-10" />;
+}
+
+/** A card with only the loading state in it, for a section that can't draw its header yet. */
+export function SettingsSectionLoading({ label = "Loading" }: { label?: string }) {
+  return (
+    <Card>
+      <CardContent className="pt-6">
+        <SettingsCardLoading label={label} />
+      </CardContent>
     </Card>
   );
 }

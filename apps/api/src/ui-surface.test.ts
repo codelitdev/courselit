@@ -198,11 +198,11 @@ describe("admin and learner surfaces", () => {
     expect(settings).toContain(
       '"payment", "time-zone", "team", "notifications", "login-providers", "api-keys", "ai-assistants", "storage", "audit-log"] as const',
     );
-    expect(settings).toContain('value="notifications"');
+    expect(settings).toContain('generalSection("notifications"');
     expect(settings).toContain('"audit-log"] as const');
-    expect(settings).toContain('value="team"');
-    expect(settings).toContain('value="api-keys"');
-    expect(settings).toContain('value="payment"');
+    expect(settings).toContain('generalSection("team"');
+    expect(settings).toContain('generalSection("api-keys"');
+    expect(settings).toContain('generalSection("payment"');
     expect(settings).toContain("Payment");
     expect(settings).toContain("Code Injection");
     expect(settings).not.toContain('label: "Miscellaneous"');

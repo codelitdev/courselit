@@ -6,7 +6,7 @@ nav_order: 70
 
 An API key lets your own scripts and tools use the CourseLit API and MCP server on behalf of your school, without signing in as a person. Each key has only the permissions you give it.
 
-Only the school **owner** can create, see and revoke API keys. The **API keys** tab appears in **Settings** only for owners. To learn how to use a key, see [Developers](/docs/developers).
+Only the school **owner** can create, see and revoke API keys. The **API keys** section appears in **Settings** only for owners. To learn how to use a key, see [Developers](/docs/developers).
 
 ## Create a key
 

@@ -4,7 +4,12 @@ description: Manage your team, payments, notifications, learner sign-in, AI assi
 nav_order: 10
 ---
 
-Settings is where you run the school itself rather than its content. Open **Settings** at the bottom of the sidebar. The screen has tabs for **Payments**, **Time zone**, **Team**, **Notifications**, **Login providers**, **API keys**, **AI assistants**, **Audit log** and **Storage**. Your **Account** and **Billing and plan** pages are in the menu under your name at the bottom of the sidebar.
+Settings is where you run the school itself rather than its content. Open **Settings** at the bottom of the sidebar. Its sections come in two groups:
+
+- **General**: **Payments**, **Time zone**, **Notifications** and **Storage**.
+- **Access & security**: **Team**, **Login providers**, **API keys**, **AI assistants** and **Audit log**.
+
+On a large screen the groups are listed down the left side. On a phone, **Settings** opens the list first; tap a section to open it and **All settings** to go back. Your **Account** and **Billing and plan** pages are in the menu under your name at the bottom of the sidebar.
 
 Settings for your website, such as branding, domain and code injection, live under **Website** then **Settings**. See [Website](/docs/website). Mailing address settings are under **Marketing** then **Settings**. See [Marketing](/docs/marketing).
 
@@ -94,8 +99,9 @@ Switch between schools or add a new one.
 
 ## Who can see what
 
-- Anyone on the team can open **Settings**. What each tab lets you do depends on your permissions.
-- Only the school **owner** sees the **API keys** tab and the **Billing and plan** page.
+- Anyone on the team can open **Settings**. What each section lets you do depends on your permissions.
+- Only the school **owner** sees the **API keys** section and the **Billing and plan** page.
+- **Payments** appears only for people with the `commerce:manage` permission.
 - **Notifications**, **AI assistants** and **Account** are personal to you.
 
 See [Permissions](/docs/settings/permissions).

@@ -63,7 +63,7 @@ The Marketing screens, which cover broadcasts, sequences, templates and mailing 
 
 Some areas belong to the school owner only, no matter what permissions someone has:
 
-- The **API keys** tab. See [API keys](/docs/settings/api-keys).
+- The **API keys** section. See [API keys](/docs/settings/api-keys).
 - The **Billing and plan** page. See [Billing and plan](/docs/settings/billing-and-plan).
 
 ## What you see when you lack a permission

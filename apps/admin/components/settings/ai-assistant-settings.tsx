@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
 import { useAdminShellContext } from "@/components/layout/admin-shell-context";
-import { CourseLitLoading } from "@/components/loading";
+import { SettingsCardLoading } from "@/components/settings/settings-card";
 import {
   Card,
   CardContent,
@@ -153,18 +153,23 @@ export function AiAssistantSettings() {
 
   const current = ASSISTANTS.find((a) => a.key === assistant) ?? ASSISTANTS[0];
 
-  if (loading) return <CourseLitLoading className="p-12" />;
+  if (loading) {
+    return (
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Card>
+          <ConnectAssistantHeader />
+          <CardContent>
+            <SettingsCardLoading label="Loading AI assistants…" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2">
       <Card>
-        <CardHeader>
-          <CardTitle>Connect an AI assistant</CardTitle>
-          <CardDescription>
-            Work on your school from Claude, ChatGPT, Cursor or any app that
-            supports MCP. It acts with the permissions of whoever connects it.
-          </CardDescription>
-        </CardHeader>
+        <ConnectAssistantHeader />
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
             <span className="text-sm font-medium">CourseLit address</span>
@@ -318,5 +323,17 @@ export function AiAssistantSettings() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function ConnectAssistantHeader() {
+  return (
+    <CardHeader>
+      <CardTitle>Connect an AI assistant</CardTitle>
+      <CardDescription>
+        Work on your school from Claude, ChatGPT, Cursor or any app that supports MCP.
+        It acts with the permissions of whoever connects it.
+      </CardDescription>
+    </CardHeader>
   );
 }

@@ -22,7 +22,7 @@ Only the school owner can create, list or revoke keys, and only from the admin. 
 
 ### Open the API keys settings
 
-In the admin, open **Settings** and choose the **API keys** tab. The tab appears only for the school owner.
+In the admin, open **Settings** and choose **API keys**. The section appears only for the school owner.
 
 </Step>
 
