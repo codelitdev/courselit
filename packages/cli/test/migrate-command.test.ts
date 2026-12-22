@@ -273,7 +273,7 @@ describe("migrate", () => {
     await fails(
       {},
       { runImage: image({ formats: [] }) },
-      "can't import v0 schools yet",
+      "can't import 0.74 schools yet",
     );
     await fails({}, { runImage: image({ raw: "" }) }, "couldn't start");
     await fails(

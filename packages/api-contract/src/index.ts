@@ -4878,7 +4878,10 @@ export const mailSequenceListQuerySchema = z.object({
   type: z.enum(["broadcast", "sequence"]),
   status: z.string().optional(),
   search: z.string().optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
+  /** Page number, from 1. `total` in the response counts every match. */
+  page: z.coerce.number().int().min(1).max(100000).optional(),
+  /** Items per page: 10 unless given, at most 50. */
+  limit: z.coerce.number().int().min(1).max(50).optional(),
 });
 export const mailSequenceSubscribersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(100000).optional(),

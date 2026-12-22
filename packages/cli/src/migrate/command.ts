@@ -169,13 +169,13 @@ export async function migrate(
     if (!flags.in && !uri) {
       if (!ask) {
         fail(
-          `Give the v0 MongoDB connection string with ${MONGO_URI_ENV} (or --mongo-uri), or a bundle with --in.`,
+          `Give the 0.74 MongoDB connection string with ${MONGO_URI_ENV} (or --mongo-uri), or a bundle with --in.`,
         );
       }
       uri = (
-        await ui.secret("v0 MongoDB connection string, with the database name")
+        await ui.secret("0.74 MongoDB connection string, with the database name")
       ).trim();
-      if (!uri) fail("A MongoDB connection string is needed to read the v0 school.");
+      if (!uri) fail("A MongoDB connection string is needed to read the 0.74 school.");
     }
 
     // Export only: no installation needed.
@@ -194,7 +194,7 @@ export async function migrate(
     const previous = await loadPrevious(dir);
     if (!previous.metadata) {
       fail(
-        `There's no CourseLit installation at ${dir}. Install 1.0 first with \`${NPX} install\`, ` +
+        `There's no CourseLit installation at ${dir}. Install CourseLit first with \`${NPX} install\`, ` +
           "or pick it with --name or --dir.",
       );
     }
@@ -203,7 +203,7 @@ export async function migrate(
     const formats = Array.isArray(version.bundleFormats) ? version.bundleFormats : [];
     if (!formats.includes(BUNDLE_VERSION)) {
       fail(
-        `The installed CourseLit (${String(version.version ?? "unknown")}) can't import v0 schools yet. ` +
+        `The installed CourseLit (${String(version.version ?? "unknown")}) can't import 0.74 schools yet. ` +
           `Update it by running \`${NPX} install\` again, then migrate.`,
       );
     }
@@ -244,7 +244,7 @@ export async function migrate(
       ui.note(ownerReport(checked), `What would move from ${checked.source.name}`);
       if (ask && !flags.yes) {
         const go = await ui.confirm(
-          "Import the school now? Stop v0, or block writes to it, first: changes made there after the export don't move.",
+          "Import the school now? Stop CourseLit 0.74, or block writes to it, first: changes made there after the export don't move.",
           false,
         );
         if (!go) fail("Nothing was imported.");
@@ -305,7 +305,7 @@ export async function migrate(
     // The bundle holds the school's personal data; the import has it now.
     if (madeBundle) await rm(bundle, { force: true });
     ui.outro(
-      `${report.source.name} is on CourseLit 1.0. Point its domain at this server, and everyone signs in with an emailed code. Report: ${reports.owner}`,
+      `${report.source.name} has moved here. Point its domain at this server, and everyone signs in with an emailed code. Report: ${reports.owner}`,
     );
     return {
       status: "imported",
@@ -337,7 +337,7 @@ async function runExport(
   school?: string,
 ) {
   const spin = ui.spinner();
-  spin.start("Reading the school from v0 (read only)");
+  spin.start("Reading the school from CourseLit 0.74 (read only)");
   try {
     const exported = await exportBundle(uri, file, school);
     spin.stop(`Read ${exported.documents} documents of ${exported.school.name}`);

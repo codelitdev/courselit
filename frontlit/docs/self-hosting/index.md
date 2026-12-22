@@ -14,7 +14,7 @@ npx courselit@next install
 
 The rest of this section describes the pieces, the configuration they need and how they fit together, so that you can also deploy them with the tools you already use.
 
-<Callout type="warning" title="CourseLit 1.0 is in pre-release">
+<Callout type="warning" title="CourseLit 0.80 is in pre-release">
 
 Expect details to change between pre-releases, and keep backups.
 

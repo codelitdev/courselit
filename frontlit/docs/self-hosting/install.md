@@ -20,7 +20,7 @@ npx courselit@next install
 
 <Callout type="warning" title="This is a pre-release">
 
-CourseLit 1.0 is in pre-release, so expect rough edges and keep backups. Pre-releases of the installer are published under npm's `next` tag, which is why the commands on this page say `courselit@next`. Without it, `npx` runs an older placeholder package.
+CourseLit 0.80 is in pre-release, so expect rough edges and keep backups. Pre-releases of the installer are published under npm's `next` tag, which is why the commands on this page say `courselit@next`. Without it, `npx` runs an older placeholder package.
 
 </Callout>
 

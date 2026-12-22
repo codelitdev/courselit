@@ -181,13 +181,13 @@ export async function importSchoolBundle(
   }
   const ownerEmail = typeof domain.email === "string" ? normalizeEmail(domain.email) : "";
   if (!ownerEmail) {
-    return block("owner_unknown", "The v0 school has no owner email, so it has no owner to move.");
+    return block("owner_unknown", "The 0.74 school has no owner email, so it has no owner to move.");
   }
   if (input.superAdminEmail && input.superAdminEmail !== ownerEmail) {
     report.warnings.push({
       code: "owner_not_super_admin",
       message:
-        "The v0 school's owner isn't this installation's admin email. The owner keeps the school; the admin can't create another one.",
+        "The 0.74 school's owner isn't this installation's admin email. The owner keeps the school; the admin can't create another one.",
     });
   }
 
@@ -204,7 +204,7 @@ export async function importSchoolBundle(
         if (existing) {
           block(
             "school_exists",
-            "This installation already has a school, and it holds only one. Move the v0 school into a fresh installation.",
+            "This installation already has a school, and it holds only one. Move the 0.74 school into a fresh installation.",
           );
           throw new Rollback();
         }
@@ -218,7 +218,7 @@ export async function importSchoolBundle(
         report.warnings.push({
           code: "custom_domain_dropped",
           message:
-            "The v0 school's custom domain isn't a valid web address, so it was left out. The school moves on its subdomain; add the domain again in its settings.",
+            "The 0.74 school's custom domain isn't a valid web address, so it was left out. The school moves on its subdomain; add the domain again in its settings.",
         });
       }
       report.verificationChallenges = school.verificationChallenges.map(
@@ -230,7 +230,7 @@ export async function importSchoolBundle(
           host_taken:
             "Another school here already uses this school's address. Give the school another one with --subdomain.",
           invalid_name:
-            "The v0 school's name can't be a 1.0 address (3 to 63 letters, digits or dashes). Give it one with --subdomain.",
+            "The 0.74 school's name can't be its address here (3 to 63 letters, digits or dashes). Give it one with --subdomain.",
           invalid_subdomain:
             "The --subdomain given isn't a valid address: use 3 to 63 lowercase letters, digits or dashes.",
         };
@@ -524,7 +524,7 @@ const MEDIA_FAILURES: Record<NonNullable<V0MediaCheck["failure"]>, string> = {
 };
 
 const SAME_MEDIALIT =
-  "Install with the MediaLit server and API key the v0 school used, so its files stay where they are.";
+  "Install with the MediaLit server and API key the 0.74 school used, so its files stay where they are.";
 
 /**
  * Checks that the files the school uses are on the installation's MediaLit
@@ -588,13 +588,13 @@ async function checkMedia(
 
 const EMAIL_WARNINGS: Partial<Record<EmailDataWarningCode, (count: number) => string>> = {
   sequence_not_started: (count) =>
-    `${count} of the school's sequences or broadcasts were live on v0. They moved as drafts: add the school's mailing address in its email settings, check them and start them.`,
+    `${count} of the school's sequences or broadcasts were live on CourseLit 0.74. They moved as drafts: add the school's mailing address in its email settings, check them and start them.`,
   broadcast_sent_kept_as_draft: (count) =>
-    `${count} broadcasts v0 had already sent moved as drafts with their subject unchanged. Nothing sends them again unless you do.`,
+    `${count} broadcasts CourseLit 0.74 had already sent moved as drafts with their subject unchanged. Nothing sends them again unless you do.`,
   trigger_not_moved: (count) =>
     `${count} sequences start on something that didn't move, such as a product that wasn't imported. They moved as drafts that start on a new subscriber; set their trigger before starting them.`,
   filter_condition_dropped: (count) =>
-    `${count} segments, sequences or broadcasts had audience conditions 1.0 can't express, which were left out. Check their audience before sending.`,
+    `${count} segments, sequences or broadcasts had audience conditions CourseLit can't express any more, which were left out. Check their audience before sending.`,
 };
 
 /** One report warning per kind of adapted email data. */

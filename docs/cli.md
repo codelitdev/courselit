@@ -13,7 +13,7 @@ Related documents:
 
 - [platform-based-rewrite.md](./platform-based-rewrite.md), sections 11 (data architecture and migration) and 16 (rollout)
 - [platform-rewrite-parity-ledger.md](./platform-rewrite-parity-ledger.md)
-- The self-hosting docs in [`frontlit/docs/self-hosting/`](../frontlit/docs/self-hosting/), and the v0 move guide placeholder in [`frontlit/docs/migrate/from-courselit-v0.md`](../frontlit/docs/migrate/from-courselit-v0.md)
+- The self-hosting docs in [`frontlit/docs/self-hosting/`](../frontlit/docs/self-hosting/), and the v0 move guide in [`frontlit/docs/migrate/from-v0.74.x-to-v0.80.md`](../frontlit/docs/migrate/from-v0.74.x-to-v0.80.md)
 
 ## 1. Scope
 
@@ -334,7 +334,7 @@ Nothing is started. SendLit starts a broadcast or sequence only with the team's 
 
 ### 4.5 Moving a self-hosted v0 school
 
-This becomes the guide in [`frontlit/docs/migrate/from-courselit-v0.md`](../frontlit/docs/migrate/from-courselit-v0.md):
+This becomes the guide in [`frontlit/docs/migrate/from-v0.74.x-to-v0.80.md`](../frontlit/docs/migrate/from-v0.74.x-to-v0.80.md):
 
 1. Upgrade v0 to its latest 0.x release and apply its migrations. The CLI checks for the v0 data shapes it supports and refuses otherwise, naming the v0 migration to run.
 2. Install 1.0 with `courselit install`. Choose media option 1 with the MediaLit server v0 used (hosted MediaLit, or your own) and its API key, so the media IDs stay valid without uploading anything again. This is required: the dry run asks that server for each file the school uses and refuses when none are there. Any MediaLit that works with the latest v0 works with 1.0, whether it stores its data in MongoDB or Postgres. A self-hosted MediaLit can keep running where it is. To move it as well, keep its database and storage bucket, and follow MediaLit's self-hosting and upgrade guides. **Don't create a school in onboarding:** `migrate` creates the school, with v0's owner as its owner, and refuses if a school already exists. Use v0's owner email as the admin email, so the owner is also `SUPER_ADMIN_EMAIL`.
@@ -426,7 +426,7 @@ They share the ledger tables `migration_runs`, `migration_mappings` and `migrati
 6. **CLI:** `migrate`.
 7. **Cloud:** the v0 freeze, the school-check endpoint, the edge hostname map and promotion. Our own school is the first rehearsal.
 
-With steps 3 and 6, update the self-hosting docs in `frontlit/docs/self-hosting/` and the v0 move guide in `frontlit/docs/migrate/from-courselit-v0.md`.
+With steps 3 and 6, update the self-hosting docs in `frontlit/docs/self-hosting/` and the v0 move guide in `frontlit/docs/migrate/from-v0.74.x-to-v0.80.md`.
 
 ## 7. Decisions
 
