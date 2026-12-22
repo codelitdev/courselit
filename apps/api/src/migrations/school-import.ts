@@ -25,6 +25,7 @@ import { importLegacyPages } from "./pages.js";
 import { DISCUSSION_COLLECTIONS, importLegacyProductDiscussions } from "./product-discussions.js";
 import { importLegacyLearners } from "./learners.js";
 import { importLegacyNotifications } from "./notifications.js";
+import { upgradeV0Bundle } from "./v0-upgrade.js";
 import {
   EMAIL_COLLECTIONS,
   importLegacyEmailData,
@@ -159,7 +160,11 @@ export async function importSchoolBundle(
     paymentWebhooks?: boolean;
   },
 ): Promise<SchoolImportReport> {
-  const { bundle, mode } = input;
+  const { mode } = input;
+  // A school that skipped some of 0.74's own data migrations is brought up
+  // to the shapes the importers read first (v0-upgrade.ts).
+  const upgrade = upgradeV0Bundle(input.bundle);
+  const bundle = upgrade.bundle;
   const all = (name: string): readonly unknown[] => bundle.collections.get(name) ?? [];
   const report: SchoolImportReport = {
     mode,
@@ -173,6 +178,11 @@ export async function importSchoolBundle(
     verificationChallenges: [],
     verification: null,
   };
+  if (Object.keys(upgrade.counts).length > 0) {
+    report.steps.push(
+      step("older_data", { counts: upgrade.counts, rejectionByCode: {}, rejections: [] }),
+    );
+  }
   const block = (code: string, message: string) => {
     report.blocking.push({ code, message });
     return report;

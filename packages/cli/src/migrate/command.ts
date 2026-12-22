@@ -372,6 +372,7 @@ async function importInImage(
 }
 
 const STEP_NAMES: Record<string, string> = {
+  older_data: "Older 0.74 data brought up to date",
   school: "School",
   payments: "Payment settings",
   media: "Files",
@@ -385,8 +386,9 @@ const STEP_NAMES: Record<string, string> = {
 /** Counts every step keeps; rejections are listed by code instead. */
 const BOOKKEEPING = new Set(["seen", "ready", "rejected", "alreadyMapped"]);
 
-/** `lessonsImported` → `lessons imported`. */
-const words = (key: string) => key.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
+/** `lessonsImported` or `lessons_imported` → `lessons imported`. */
+const words = (key: string) =>
+  key.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`).replace(/_/g, " ");
 const title = (name: string) => {
   const spaced = name.replace(/_/g, " ");
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
