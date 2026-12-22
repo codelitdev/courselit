@@ -13,7 +13,7 @@ Related documents:
 
 - [platform-based-rewrite.md](./platform-based-rewrite.md), sections 11 (data architecture and migration) and 16 (rollout)
 - [platform-rewrite-parity-ledger.md](./platform-rewrite-parity-ledger.md)
-- The self-hosting docs in [`frontlit/docs/self-hosting/`](../frontlit/docs/self-hosting/), and the v0 move guide in [`frontlit/docs/migrate/from-v0.74.x-to-v0.80.md`](../frontlit/docs/migrate/from-v0.74.x-to-v0.80.md)
+- The self-hosting docs in [`frontlit/docs/self-hosting/`](../frontlit/docs/self-hosting/), and the v0 move guide in [`frontlit/docs/migrate/from-v0-74-x-to-v0-80.md`](../frontlit/docs/migrate/from-v0-74-x-to-v0-80.md)
 
 ## 1. Scope
 
@@ -280,7 +280,7 @@ A self-hosted installation holds one school, so `migrate` refuses when the insta
 1. **Export (host).** Read the school's documents from v0 MongoDB, every collection filtered by its domain, and write a bundle. MongoDB is only ever read, so v0 stays untouched and remains the way back until the move is confirmed.
 2. **Check (image, dry run).** Run every importer against the bundle without writing, and print the report.
 3. **Apply (image).** Import in one ordered pass. A failure before the end discards that school's imported rows (they cascade from the school, plus their mapping rows) and leaves the installation as it was.
-4. **Verify (image).** Compare counts and checksums between the bundle and the imported rows, for example money totals per invoice and progress per membership.
+4. **Verify (image).** Read the school back, inside the import's transaction, and compare it with the bundle ([4.7](#47-current-state)). A difference blocks the import, so an apply rolls back and a dry run reports it.
 5. **Report.** Print the owner report and save it with the operator report next to the installation. Exit with code 1 when anything blocks the import.
 
 ### 4.2 Bundle
@@ -334,7 +334,7 @@ Nothing is started. SendLit starts a broadcast or sequence only with the team's 
 
 ### 4.5 Moving a self-hosted v0 school
 
-This becomes the guide in [`frontlit/docs/migrate/from-v0.74.x-to-v0.80.md`](../frontlit/docs/migrate/from-v0.74.x-to-v0.80.md):
+This becomes the guide in [`frontlit/docs/migrate/from-v0-74-x-to-v0-80.md`](../frontlit/docs/migrate/from-v0-74-x-to-v0-80.md):
 
 1. Upgrade v0 to its latest 0.x release and apply its migrations. The CLI checks for the v0 data shapes it supports and refuses otherwise, naming the v0 migration to run.
 2. Install 1.0 with `courselit install`. Choose media option 1 with the MediaLit server v0 used (hosted MediaLit, or your own) and its API key, so the media IDs stay valid without uploading anything again. This is required: the dry run asks that server for each file the school uses and refuses when none are there. Any MediaLit that works with the latest v0 works with 1.0, whether it stores its data in MongoDB or Postgres. A self-hosted MediaLit can keep running where it is. To move it as well, keep its database and storage bucket, and follow MediaLit's self-hosting and upgrade guides. **Don't create a school in onboarding:** `migrate` creates the school, with v0's owner as its owner, and refuses if a school already exists. Use v0's owner email as the admin email, so the owner is also `SUPER_ADMIN_EMAIL`.
@@ -390,6 +390,8 @@ Cloud-only items, outside the CLI:
 
 They share the ledger tables `migration_runs`, `migration_mappings` and `migration_rejections`.
 
+**Verify** (`verify.ts`): after the last step, inside the same transaction, the import reads the school back and compares it with the bundle, so the dry run shows it too. Every mapping must point at a row in the school; every v0 learner, course, lesson, enrolment, community membership, quiz attempt, certificate and paid invoice must be mapped or rejected; an active membership must be active (unless warned `included_without_community`); each learner's completed lessons must be there; each paid invoice and its payment must keep amount and currency, and the totals per currency must match; and everyone with `subscribedToUpdates: false` must be queued as unsubscribed. A failure is reported by check with v0 IDs and codes only (`verification` in the report) and blocks with `verification_failed`. The owner report says how many records were compared.
+
 **One pass over a bundle** (`school-import.ts`): `courselit-internal import` reads a bundle from stdin and runs the importers above in order, in one transaction. Without `--apply` it rolls back at the end, so the dry run's report is the one an apply would give. An apply that's blocked (the installation already has a school, the school's address is taken, the bundle names another school, or the school has no owner) rolls back too. It creates the owner's account from v0's user when the installation doesn't have it yet. The report lists each step's counts, rejection codes and warning codes, and the documents per collection that no importer reads yet (`notImported`).
 
 **The command** (`packages/cli/src/migrate/command.ts`): `courselit migrate` exports the school into the installation's `migrations/` folder (mode `700`), checks that the installed API image reads its bundle format (`courselit-internal version`), and streams the bundle to `courselit-internal import` in the API image for the dry run. With `--apply`, once the check passes, it asks to confirm at a terminal (`--yes` skips that), backs up every database as `install` does (`--no-backup` skips it), then imports. It saves the owner report (`<time>-report.txt`) and the full report (`<time>-report.json`), both mode `600`, and deletes the bundle it made after an import. A blocked check imports nothing and exits 1. DNS TXT records for custom domains are shown only after an import, since a dry run's are made again.
@@ -398,7 +400,6 @@ They share the ledger tables `migration_runs`, `migration_mappings` and `migrati
 
 | Item | Notes |
 | --- | --- |
-| Verify step | Counts and checksums between the bundle and the imported rows ([4.1](#41-flow)) |
 | Fixtures | A single-tenant v0 database, a multi-tenant one, and one with v0 migrations skipped |
 
 ## 5. Testing
@@ -426,7 +427,7 @@ They share the ledger tables `migration_runs`, `migration_mappings` and `migrati
 6. **CLI:** `migrate`.
 7. **Cloud:** the v0 freeze, the school-check endpoint, the edge hostname map and promotion. Our own school is the first rehearsal.
 
-With steps 3 and 6, update the self-hosting docs in `frontlit/docs/self-hosting/` and the v0 move guide in `frontlit/docs/migrate/from-v0.74.x-to-v0.80.md`.
+With steps 3 and 6, update the self-hosting docs in `frontlit/docs/self-hosting/` and the v0 move guide in `frontlit/docs/migrate/from-v0-74-x-to-v0-80.md`.
 
 ## 7. Decisions
 

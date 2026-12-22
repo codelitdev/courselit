@@ -161,7 +161,7 @@ one, so payments keep being recorded. To rehearse on a test server, add
 `--skip-payment-webhooks` so your payment account isn't touched. Everyone then
 signs in with a code sent to their 0.74 email. Keep CourseLit 0.74 stopped but
 intact until the school works. The full guide is at
-https://courselit.app/docs/migrate/from-v0.74.x-to-v0.80. Run
+https://courselit.app/docs/migrate/from-v0-74-x-to-v0-80. Run
 `npx courselit@next --help` for every option.
 
 ## Update

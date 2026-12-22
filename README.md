@@ -31,7 +31,7 @@ through an admin dashboard, a school website, a REST API and an MCP server.
 ---
 
 > [!NOTE]
-> This is **CourseLit 0.80**, a ground-up rewrite that is in pre-release (`0.80.0-alpha`). The code of the previous version (v0.74.x) is available at the [`v0.74.6`](https://github.com/codelitdev/courselit/tree/v0.74.6) tag. Coming from v0.74.x? Read [Move from CourseLit v0](https://courselit.app/docs/migrate/from-v0.74.x-to-v0.80).
+> This is **CourseLit 0.80**, a ground-up rewrite that is in pre-release (`0.80.0-alpha`). The code of the previous version (v0.74.x) is available at the [`v0.74.6`](https://github.com/codelitdev/courselit/tree/v0.74.6) tag. Coming from v0.74.x? Read [Move from CourseLit v0](https://courselit.app/docs/migrate/from-v0-74-x-to-v0-80).
 
 ## Why CourseLit
 
