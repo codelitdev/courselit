@@ -33,9 +33,9 @@ Changing `AUTH_SECRET` signs everybody out. Changing `API_KEY_PEPPER` makes ever
 Use one version for all three images.
 
 ```bash
-docker pull codelit/courselit-api:0.80.0-alpha.2
-docker pull codelit/courselit-admin:0.80.0-alpha.2
-docker pull codelit/courselit-storefront:0.80.0-alpha.2
+docker pull codelit/courselit-api:0.80.0-alpha.3
+docker pull codelit/courselit-admin:0.80.0-alpha.3
+docker pull codelit/courselit-storefront:0.80.0-alpha.3
 ```
 
 Replace the version with the release you want to run.
@@ -51,7 +51,7 @@ The API does not create or update its tables when it starts. If the tables are m
 ```bash
 docker run --rm \
   -e DATABASE_URL="postgres://courselit:password@db-host:5432/courselit" \
-  codelit/courselit-api:0.80.0-alpha.2 \
+  codelit/courselit-api:0.80.0-alpha.3 \
   courselit-internal migrate
 ```
 
@@ -83,7 +83,7 @@ docker run -d --name courselit-api -p 4000:4000 \
   -e EMAIL_USER="..." \
   -e EMAIL_PASS="..." \
   -e EMAIL_FROM="CourseLit <no-reply@example.com>" \
-  codelit/courselit-api:0.80.0-alpha.2
+  codelit/courselit-api:0.80.0-alpha.3
 ```
 
 Check that it is healthy.
@@ -110,7 +110,7 @@ Notifications the worker or another API container creates reach open browsers th
 ```bash
 docker run -d --name courselit-worker \
   --env-file courselit-api.env \
-  codelit/courselit-api:0.80.0-alpha.2 \
+  codelit/courselit-api:0.80.0-alpha.3 \
   bun apps/api/src/worker.ts
 ```
 
@@ -127,7 +127,7 @@ The admin image listens on port 3000. It needs only the address of the API.
 ```bash
 docker run -d --name courselit-admin -p 3000:3000 \
   -e API_URL="http://courselit-api:4000" \
-  codelit/courselit-admin:0.80.0-alpha.2
+  codelit/courselit-admin:0.80.0-alpha.3
 ```
 
 Use an address that the admin container can reach, such as the API container's name on a shared Docker network. The admin forwards the browser's requests under `/api` to the API.
@@ -143,7 +143,7 @@ The storefront image listens on port 3001. It also needs only the address of the
 ```bash
 docker run -d --name courselit-storefront -p 3001:3001 \
   -e API_URL="http://courselit-api:4000" \
-  codelit/courselit-storefront:0.80.0-alpha.2
+  codelit/courselit-storefront:0.80.0-alpha.3
 ```
 
 SCORM lessons are unpacked into a cache directory on the storefront container. Set `SCORM_CACHE_DIR` to a writable path if the default temporary directory is not suitable.
@@ -175,7 +175,7 @@ This sketch shows how the containers refer to each other on one Docker network. 
 ```yaml title="compose.yaml"
 services:
   migrate:
-    image: codelit/courselit-api:0.80.0-alpha.2
+    image: codelit/courselit-api:0.80.0-alpha.3
     command: ["courselit-internal", "migrate"]
     environment:
       DATABASE_URL: postgres://courselit:password@db:5432/courselit
@@ -184,7 +184,7 @@ services:
         condition: service_healthy
 
   api:
-    image: codelit/courselit-api:0.80.0-alpha.2
+    image: codelit/courselit-api:0.80.0-alpha.3
     env_file: courselit-api.env
     ports: ["4000:4000"]
     depends_on:
@@ -192,7 +192,7 @@ services:
         condition: service_completed_successfully
 
   worker:
-    image: codelit/courselit-api:0.80.0-alpha.2
+    image: codelit/courselit-api:0.80.0-alpha.3
     command: ["bun", "apps/api/src/worker.ts"]
     env_file: courselit-api.env
     depends_on:
@@ -200,13 +200,13 @@ services:
         condition: service_completed_successfully
 
   admin:
-    image: codelit/courselit-admin:0.80.0-alpha.2
+    image: codelit/courselit-admin:0.80.0-alpha.3
     environment:
       API_URL: http://api:4000
     ports: ["3000:3000"]
 
   storefront:
-    image: codelit/courselit-storefront:0.80.0-alpha.2
+    image: codelit/courselit-storefront:0.80.0-alpha.3
     environment:
       API_URL: http://api:4000
     ports: ["3001:3001"]

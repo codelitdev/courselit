@@ -32,7 +32,7 @@ curl "$COURSELIT_API_URL/health"
   "status": "ok",
   "service": "courselit-api",
   "time": "2026-11-13T09:30:00.000Z",
-  "version": "0.80.0-alpha.2"
+  "version": "0.80.0-alpha.3"
 }
 ```
 
