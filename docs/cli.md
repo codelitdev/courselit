@@ -45,7 +45,7 @@ Pins for development:
 | --- | --- |
 | `codelit/medialit` | `v0.10.3` |
 | `codelit/sendlit` | `v0.0.0` |
-| `codelit/courselit-api`, `-admin`, `-storefront` | `0.80.0-alpha.1`, pushed by hand. `0.80.0-alpha.0` was the first build with one school per self-hosted installation |
+| `codelit/courselit-api`, `-admin`, `-storefront` | `0.80.0-alpha.2`, pushed by hand. `0.80.0-alpha.0` was the first build with one school per self-hosted installation; `0.80.0-alpha.2` is the first whose `migrate` reads the school back and brings data from skipped 0.74 migrations up to date |
 
 ### Publishing
 
