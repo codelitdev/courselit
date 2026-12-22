@@ -217,6 +217,9 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
   // Payment settings need commerce:manage. Until the school's permissions
   // load, Payments stays the default so owners don't see the page jump.
   const [canManagePayments, setCanManagePayments] = useState<boolean | null>(null);
+  // The same goes for the team (members:read) and login providers (school:read).
+  const [canReadMembers, setCanReadMembers] = useState<boolean | null>(null);
+  const [canReadSchool, setCanReadSchool] = useState<boolean | null>(null);
 
   const providerSettings = isPaymentProvider(paymentMethod)
     ? paymentSettings?.[paymentMethod]
@@ -232,11 +235,15 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
         const selected = items.find((item) => item.selected) ?? items[0];
         if (!selected) {
           setCanManagePayments(false);
+          setCanReadMembers(false);
+          setCanReadSchool(false);
           return;
         }
         setSchoolId(selected.id);
         setIsOwner(selected.isOwner === true);
         setCanManageSchool(selected.permissions?.includes("school:write") === true);
+        setCanReadMembers(selected.permissions?.includes("members:read") === true);
+        setCanReadSchool(selected.permissions?.includes("school:read") === true);
         const paymentsAllowed = selected.permissions?.includes("commerce:manage") === true;
         setCanManagePayments(paymentsAllowed);
         setCurrency(selected.currency || "USD");
@@ -256,7 +263,11 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
           })
           .catch(() => {});
       })
-      .catch(() => setCanManagePayments(false));
+      .catch(() => {
+        setCanManagePayments(false);
+        setCanReadMembers(false);
+        setCanReadSchool(false);
+      });
   }, []);
 
   function clearPaymentKeyError(field: PaymentKeyField) {
@@ -405,8 +416,12 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
       key: "access",
       label: "Access & security",
       items: [
-        generalSection("team", "Team", <Users />),
-        generalSection("login-providers", "Login providers", <LogIn />),
+        ...(canReadMembers !== false
+          ? [generalSection("team", "Team", <Users />)]
+          : []),
+        ...(canReadSchool !== false
+          ? [generalSection("login-providers", "Login providers", <LogIn />)]
+          : []),
         // API keys belong to the school; only its owner manages them.
         ...(isOwner ? [generalSection("api-keys", "API keys", <Key />)] : []),
         generalSection("ai-assistants", "AI assistants", <Sparkles />),
@@ -800,12 +815,12 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
                 </SettingsCard>
               </div>
             ) : null}
-            {mode === "general" && selectedTab === "team" ? (
+            {mode === "general" && selectedTab === "team" && canReadMembers === true ? (
               <div className="w-full">
-                <TeamSettings />
+                <TeamSettings schoolId={schoolId} />
               </div>
             ) : null}
-            {mode === "general" && selectedTab === "login-providers" ? (
+            {mode === "general" && selectedTab === "login-providers" && canReadSchool === true ? (
               <div className="w-full">
                 <LoginProviderSettings />
               </div>

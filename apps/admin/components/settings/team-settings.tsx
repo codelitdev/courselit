@@ -76,7 +76,7 @@ function formatDate(value: string): string {
     : new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
 }
 
-export function TeamSettings() {
+export function TeamSettings({ schoolId }: { schoolId: string | null }) {
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [invitations, setInvitations] = useState<TeamInvitation[]>([]);
   const [viewer, setViewer] = useState<TeamMember | null>(null);
@@ -101,13 +101,21 @@ export function TeamSettings() {
   const [resendingInvitationId, setResendingInvitationId] = useState<string | null>(null);
   const [lastInvite, setLastInvite] = useState<InviteResult | null>(null);
 
+  // The API picks the school from this header. Without it, it falls back to
+  // the session's selected school, and a member may not have one.
+  const schoolHeader: Record<string, string> = schoolId
+    ? { "x-school-id": schoolId }
+    : {};
+
   const loadTeam = useCallback(async () => {
+    if (!schoolId) return;
     setLoading(true);
     setError(null);
     try {
       const response = await fetch("/api/v1/school/team", {
         credentials: "include",
         cache: "no-store",
+        headers: { "x-school-id": schoolId },
       });
       const body = (await response.json().catch(() => null)) as
         | (TeamResponse & { message?: string })
@@ -132,7 +140,7 @@ export function TeamSettings() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [schoolId]);
 
   useEffect(() => {
     void loadTeam();
@@ -178,7 +186,7 @@ export function TeamSettings() {
       const response = await fetch("/api/v1/invitations", {
         method: "POST",
         credentials: "include",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...schoolHeader },
         body: JSON.stringify({
           email,
           permissions: invitePermissions,
@@ -218,7 +226,7 @@ export function TeamSettings() {
     try {
       const response = await fetch(
         `/api/v1/invitations/${encodeURIComponent(invitation.invitationId)}`,
-        { method: "DELETE", credentials: "include" },
+        { method: "DELETE", credentials: "include", headers: schoolHeader },
       );
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as {
@@ -247,7 +255,7 @@ export function TeamSettings() {
     try {
       const response = await fetch(
         `/api/v1/school/team/invitations/${encodeURIComponent(invitation.invitationId)}/resend`,
-        { method: "POST", credentials: "include" },
+        { method: "POST", credentials: "include", headers: schoolHeader },
       );
       const body = (await response.json().catch(() => null)) as {
         id?: string;
@@ -295,7 +303,7 @@ export function TeamSettings() {
         `/api/v1/school/team/members/${encodeURIComponent(memberToEdit.id)}`,
         {
           method: "PATCH",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...schoolHeader },
           credentials: "include",
           body: JSON.stringify({ permissions: editPermissions }),
         },
@@ -341,7 +349,7 @@ export function TeamSettings() {
     try {
       const response = await fetch(
         `/api/v1/school/team/members/${encodeURIComponent(member.id)}`,
-        { method: "DELETE", credentials: "include" },
+        { method: "DELETE", credentials: "include", headers: schoolHeader },
       );
       if (!response.ok) {
         if (response.status === 403) {
