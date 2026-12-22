@@ -314,6 +314,17 @@ describe("ownerReport", () => {
       "differences in quiz attempts (1). The JSON report lists them.",
     );
   });
+
+  it("lists what was brought up from before 0.74's data migrations", () => {
+    const older = {
+      name: "older_data",
+      counts: { memberships_from_purchases: 2, lessons_published: 4 },
+      rejectionByCode: {},
+    };
+    expect(ownerReport(report({ steps: [older] }))).toContain(
+      "Older 0.74 data brought up to date: 2 memberships from purchases, 4 lessons published",
+    );
+  });
 });
 
 describe("parseMigrateFlags", () => {

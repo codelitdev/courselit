@@ -21,7 +21,7 @@ If your school runs on CourseLit Cloud, you don't need this guide. Ask us in the
 
 ## What you need
 
-- Your 0.74 school on its **latest 0.74.x release**, with its migrations applied.
+- Your 0.74 school on its **latest 0.74.x release**. If you skipped some of 0.74's data migrations along the way, you don't need to run them now: the import brings that data up to date itself.
 - The **MongoDB connection string** of the 0.74 database, including the database name, for example `mongodb://user:password@host:27017/courselit`. The server running the command must be able to reach it.
 - The **MediaLit server and API key** your 0.74 school used, whether that's managed MediaLit or your own. Your files stay where they are, and 0.80 uses the same server, so nothing is uploaded again.
 - A Linux server for 0.80, as described in [Install on one server](/docs/self-hosting/install).
@@ -62,8 +62,9 @@ Each run saves two reports in the installation's `migrations/` folder, which onl
 | `<time>-report.txt` | You and the school's owner: what moves, what changes on the way, and what's left out |
 | `<time>-report.json` | Whoever runs the server: every count, code and detail |
 
-The report has up to five parts:
+The report has up to six parts:
 
+- **Older 0.74 data brought up to date.** Shown only when your school skipped some of 0.74's data migrations: what the import converted, as those migrations would have. For example, access from before memberships becomes the learner's membership, purchases become paid invoices, and likes become ❤️ reactions.
 - **Blocking.** Problems that stop the import, such as the installation already having a school, the school's address being taken, or no owner being found. Fix them and run the check again.
 - **What moves**, step by step: the school, payment settings, files, learners, the team, products, plans, memberships, communities, pages and email. Items left out of a step are counted with the reason, for example `2 invalid email` for learners whose email address isn't one.
 - **Changed on the way.** Things that moved but work a little differently in 0.80. See [What changes](#what-changes).
