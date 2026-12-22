@@ -3,9 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SupportChatContext } from "@/components/support-chat";
 import SupportPage from "./page";
 
-function render(enabled: boolean) {
+function render(enabled: boolean, starting = false) {
   return renderToStaticMarkup(
-    <SupportChatContext.Provider value={{ enabled, contactSupport: async () => {} }}>
+    <SupportChatContext.Provider
+      value={{ enabled, starting, contactSupport: async () => {} }}
+    >
       <SupportPage />
     </SupportChatContext.Provider>,
   );
@@ -30,5 +32,12 @@ describe("support page", () => {
     expect(html).toContain("https://github.com/codelitdev/courselit/issues");
     expect(html).toContain("Priority support");
     expect(html).not.toContain("Chat with us");
+  });
+
+  test("shows that the chat is on its way while it opens", () => {
+    const html = render(true, true);
+    expect(html).toContain("Opening the chat…");
+    expect(html).toContain('aria-busy="true"');
+    expect(html).not.toContain("Start a chat");
   });
 });

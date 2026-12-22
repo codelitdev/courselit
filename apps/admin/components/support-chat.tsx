@@ -15,7 +15,10 @@ import { schoolRequest } from "@/lib/school-api";
 export const SUPPORT_CONTACT_BUTTON = "Contact support";
 const SUPPORT_UNAVAILABLE_TITLE = "Couldn't reach support";
 const SUPPORT_UNAVAILABLE_DESCRIPTION = "Please try again in a moment.";
+const SUPPORT_OPENING_TITLE = "Opening the chat…";
 const LOADER_MARKER = "data-support-chat";
+/** The chat shows itself after this long even if it never says it is ready. */
+const CHAT_READY_TIMEOUT_MS = 8_000;
 
 export type SupportChatSettings = {
   enabled: boolean;
@@ -58,6 +61,30 @@ export function loadSupportChat(settings: SupportChatSettings) {
   document.head.appendChild(script);
 }
 
+/**
+ * Resolves once the chat opened with `token` has drawn its first screen, or
+ * after a timeout: the chat takes a few seconds to load, and until then the
+ * page shows that it is on its way.
+ */
+function waitForChatReady(token: string): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+      resolve();
+    };
+    const onMessage = (event: MessageEvent) => {
+      if ((event.data as { type?: unknown } | null)?.type !== "frontlit:ready") return;
+      const frame = [...document.querySelectorAll("iframe")].find(
+        (candidate) => candidate.dataset.token === token,
+      );
+      if (frame && event.source === frame.contentWindow) done();
+    };
+    const timer = setTimeout(done, CHAT_READY_TIMEOUT_MS);
+    window.addEventListener("message", onMessage);
+  });
+}
+
 function asText(value: unknown): string | undefined {
   return typeof value === "string" || typeof value === "number"
     ? String(value).slice(0, 2_000)
@@ -67,12 +94,16 @@ function asText(value: unknown): string | undefined {
 type SupportChatContextValue = {
   /** Whether CourseLit's team can be reached by chat (hosted product only). */
   enabled: boolean;
-  /** Opens the chat, optionally with the error the team member saw attached. */
+  /** The chat is being started and is not on screen yet. */
+  starting: boolean;
+  /** Opens the chat, optionally with the error the team member saw attached.
+   * Resolves once the chat is on screen (or could not be started). */
   contactSupport: (error?: SupportError) => Promise<void>;
 };
 
 export const SupportChatContext = createContext<SupportChatContextValue>({
   enabled: false,
+  starting: false,
   contactSupport: async () => {},
 });
 
@@ -95,6 +126,7 @@ export function SupportChatProvider({
   children: ReactNode;
 }) {
   const [settings, setSettings] = useState<SupportChatSettings | null>(null);
+  const [starting, setStarting] = useState(false);
 
   useEffect(() => {
     setSettings(null);
@@ -121,6 +153,9 @@ export function SupportChatProvider({
   const contactSupport = useCallback(
     async (error?: SupportError) => {
       if (!schoolId) return;
+      setStarting(true);
+      // From an error toast there is no button left to show progress on.
+      const progress = error ? toast.loading(SUPPORT_OPENING_TITLE) : undefined;
       try {
         const result = await schoolRequest<{ token?: string }>(
           schoolId,
@@ -138,11 +173,17 @@ export function SupportChatProvider({
         );
         if (!result.ok || !result.body?.token)
           throw new Error("support_session_failed");
-        chatGlobal().push("open", { token: result.body.token });
+        const token = result.body.token;
+        const ready = waitForChatReady(token);
+        chatGlobal().push("open", { token });
+        await ready;
       } catch {
         toast(SUPPORT_UNAVAILABLE_TITLE, {
           description: SUPPORT_UNAVAILABLE_DESCRIPTION,
         });
+      } finally {
+        if (progress !== undefined) toast.dismiss(progress);
+        setStarting(false);
       }
     },
     [schoolId],
@@ -172,7 +213,10 @@ export function SupportChatProvider({
     };
   }, [contactSupport, enabled]);
 
-  const value = useMemo(() => ({ enabled, contactSupport }), [contactSupport, enabled]);
+  const value = useMemo(
+    () => ({ enabled, starting, contactSupport }),
+    [contactSupport, enabled, starting],
+  );
 
   return (
     <SupportChatContext.Provider value={value}>{children}</SupportChatContext.Provider>

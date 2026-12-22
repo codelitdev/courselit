@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { AuthGate } from "@/components/auth-gate";
 import { PageHeader } from "@/components/layout/page-header";
 import { useSupportChat } from "@/components/support-chat";
@@ -19,7 +20,7 @@ type Channel = {
   title: string;
   body: string;
   action: string;
-} & ({ href: string } | { onClick: () => void });
+} & ({ href: string } | { onClick: () => void; pending?: string });
 
 function ChannelCard({ channel }: { channel: Channel }) {
   return (
@@ -38,8 +39,21 @@ function ChannelCard({ channel }: { channel: Channel }) {
             </a>
           </Button>
         ) : (
-          <Button type="button" variant="secondary" onClick={channel.onClick}>
-            {channel.action}
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={channel.onClick}
+            disabled={!!channel.pending}
+            aria-busy={!!channel.pending}
+          >
+            {channel.pending ? (
+              <>
+                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                {channel.pending}
+              </>
+            ) : (
+              channel.action
+            )}
           </Button>
         )}
       </CardFooter>
@@ -50,7 +64,7 @@ function ChannelCard({ channel }: { channel: Channel }) {
 export default function SupportPage() {
   // The hosted product has CourseLit's team on chat; a self-hosted
   // installation keeps the community channels and paid support.
-  const { enabled: chatEnabled, contactSupport } = useSupportChat();
+  const { enabled: chatEnabled, starting, contactSupport } = useSupportChat();
 
   const documentation: Channel = {
     title: "Documentation",
@@ -66,6 +80,7 @@ export default function SupportPage() {
           body: "Questions, problems or bugs: talk to the CourseLit team right here.",
           action: "Start a chat",
           onClick: () => void contactSupport(),
+          pending: starting ? "Opening the chat…" : undefined,
         },
         {
           title: "Join the community",
