@@ -11,6 +11,7 @@ import type { School } from "@/components/layout/team-switcher";
 import { NotificationsBell } from "@/components/notifications/notifications-bell";
 import { SchoolStateBanner } from "@/components/layout/school-state-banner";
 import { PermissionDeniedFeedback } from "@/components/permission-denied-feedback";
+import { SupportChatProvider } from "@/components/support-chat";
 import { CourseLitLoadingIcon } from "@/components/loading";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -109,6 +110,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     [account, schools, registerPageLoading, clearPageLoading],
   );
 
+  const supportSchoolId = schools.find((school) => school.selected)?.id ?? null;
   const shellAccessReady =
     bypassAuthentication || (ready && checkedScope === accessScope);
   const pageLoadingLabel = [...pageLoaders.values()].at(-1) ?? null;
@@ -291,72 +293,74 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <AdminShellContext.Provider value={shellContext}>
-      <BreadcrumbProvider>
-        <Toaster />
-        <PermissionDeniedFeedback />
-        {isFullScreen ? (
-          <div
-            data-full-screen-editor={isFullScreenTeamInvitation ? undefined : true}
-            data-full-screen-invitation={isFullScreenTeamInvitation ? true : undefined}
-            className="relative flex h-dvh min-h-0 w-full min-w-0 overflow-hidden"
-          >
-            {shellAccessReady ? (
-              <div
-                aria-hidden={showLoadingOverlay || undefined}
-                className={`h-full min-h-0 min-w-0 flex-1 ${showLoadingOverlay ? "invisible" : ""}`}
-              >
-                {children}
-              </div>
-            ) : null}
-            {showLoadingOverlay ? (
-              <ShellLoadingOverlay
-                label={shellLoadingLabel ?? "Loading"}
-                error={shellError}
-              />
-            ) : null}
-          </div>
-        ) : (
-          <SidebarProvider defaultOpen={true}>
-            <AppSidebar
-              schools={schools}
-              account={account}
-              canCreateSchool={canCreateSchool}
-            />
-            <SidebarInset>
-              <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-                <SidebarTrigger className="-ml-1" />
-                <Separator
-                  orientation="vertical"
-                  className="mr-2 data-vertical:h-4 data-vertical:self-auto"
-                />
-                <AdminBreadcrumb />
-                <div className="ml-auto">
-                  <NotificationsBell />
+      <SupportChatProvider schoolId={supportSchoolId}>
+        <BreadcrumbProvider>
+          <Toaster />
+          <PermissionDeniedFeedback />
+          {isFullScreen ? (
+            <div
+              data-full-screen-editor={isFullScreenTeamInvitation ? undefined : true}
+              data-full-screen-invitation={isFullScreenTeamInvitation ? true : undefined}
+              className="relative flex h-dvh min-h-0 w-full min-w-0 overflow-hidden"
+            >
+              {shellAccessReady ? (
+                <div
+                  aria-hidden={showLoadingOverlay || undefined}
+                  className={`h-full min-h-0 min-w-0 flex-1 ${showLoadingOverlay ? "invisible" : ""}`}
+                >
+                  {children}
                 </div>
-              </header>
-              <div className="relative min-h-0 min-w-0 w-full flex-1 overflow-hidden">
-                {shellAccessReady ? (
-                  <div
-                    aria-hidden={showLoadingOverlay || undefined}
-                    className={`h-full overflow-auto p-6 ${showLoadingOverlay ? "invisible" : ""}`}
-                  >
-                    <SchoolStateBanner
-                      school={schools.find((school) => school.selected)}
-                    />
-                    {children}
-                  </div>
-                ) : null}
-                {showLoadingOverlay ? (
-                  <ShellLoadingOverlay
-                    label={shellLoadingLabel ?? "Loading"}
-                    error={shellError}
+              ) : null}
+              {showLoadingOverlay ? (
+                <ShellLoadingOverlay
+                  label={shellLoadingLabel ?? "Loading"}
+                  error={shellError}
+                />
+              ) : null}
+            </div>
+          ) : (
+            <SidebarProvider defaultOpen={true}>
+              <AppSidebar
+                schools={schools}
+                account={account}
+                canCreateSchool={canCreateSchool}
+              />
+              <SidebarInset>
+                <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+                  <SidebarTrigger className="-ml-1" />
+                  <Separator
+                    orientation="vertical"
+                    className="mr-2 data-vertical:h-4 data-vertical:self-auto"
                   />
-                ) : null}
-              </div>
-            </SidebarInset>
-          </SidebarProvider>
-        )}
-      </BreadcrumbProvider>
+                  <AdminBreadcrumb />
+                  <div className="ml-auto">
+                    <NotificationsBell />
+                  </div>
+                </header>
+                <div className="relative min-h-0 min-w-0 w-full flex-1 overflow-hidden">
+                  {shellAccessReady ? (
+                    <div
+                      aria-hidden={showLoadingOverlay || undefined}
+                      className={`h-full overflow-auto p-6 ${showLoadingOverlay ? "invisible" : ""}`}
+                    >
+                      <SchoolStateBanner
+                        school={schools.find((school) => school.selected)}
+                      />
+                      {children}
+                    </div>
+                  ) : null}
+                  {showLoadingOverlay ? (
+                    <ShellLoadingOverlay
+                      label={shellLoadingLabel ?? "Loading"}
+                      error={shellError}
+                    />
+                  ) : null}
+                </div>
+              </SidebarInset>
+            </SidebarProvider>
+          )}
+        </BreadcrumbProvider>
+      </SupportChatProvider>
     </AdminShellContext.Provider>
   );
 }
