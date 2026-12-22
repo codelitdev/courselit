@@ -34,7 +34,7 @@ import {
   PlatformTabs,
   PlatformTabsContent,
 } from "@courselit/components-library";
-import Link from "next/link";
+import { ShallowLink } from "@/components/shallow-link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
@@ -523,7 +523,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
             backHref="/settings"
             backLabel="All settings"
             ariaLabel="School settings"
-            linkComponent={Link}
+            linkComponent={ShallowLink}
             className="mt-6"
           >
             {mode === "general" && selectedTab === "payment" && canManagePayments === true ? (
