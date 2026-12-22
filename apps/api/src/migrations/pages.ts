@@ -24,6 +24,7 @@
  * - Blocks 1.0 doesn't have are left out, with a warning.
  */
 import { type Clock, createPublicId, uuidv7 } from "@codelitdev/platform";
+import { blockDefaults } from "@frontlit/page-builder/schema";
 import { and, eq } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import type { SharedWidgetsRow, WebsiteWidgetRow } from "../db/schema/website.js";
@@ -164,6 +165,39 @@ function sectionSettings(settings: JsonRecord): JsonRecord {
   return out;
 }
 
+/** Defaults that choose a look, which a moved block may keep. */
+const STYLE_SETTINGS = new Set([
+  "alignment",
+  "contentAlignment",
+  "headerAlignment",
+  "linkAlignment",
+  "layout",
+  "aspectRatio",
+  "objectFit",
+  "contentType",
+  "direction",
+  "itemBorderStyle",
+  "verticalPadding",
+]);
+
+/**
+ * The page builder fills a setting a block lacks from its default, and its
+ * defaults are sample copy ("Read the docs", sample cards). A moved block
+ * has an explicit blank for each of those v0 didn't set, so nothing the
+ * school didn't write shows up on its pages.
+ */
+export function blankSampleCopy(blockName: string): JsonRecord {
+  const defaults = (blockDefaults as Record<string, JsonRecord | undefined>)[blockName] ?? {};
+  const out: JsonRecord = {};
+  for (const [key, value] of Object.entries(defaults)) {
+    if (STYLE_SETTINGS.has(key)) continue;
+    if (typeof value === "string" && value) out[key] = "";
+    else if (Array.isArray(value) && value.length > 0) out[key] = [];
+    else if (isDoc(value)) out[key] = { type: "doc", content: [] };
+  }
+  return out;
+}
+
 function pick(settings: JsonRecord, keys: readonly string[]): JsonRecord {
   const out: JsonRecord = {};
   for (const key of keys) {
@@ -199,7 +233,7 @@ async function convertBlock(raw: JsonRecord, context: Context): Promise<WebsiteW
     deletable: true,
     moveable: true,
     shared: false,
-    settings: { ...sectionSettings(settings), ...blockSettings },
+    settings: { ...blankSampleCopy(blockName), ...sectionSettings(settings), ...blockSettings },
   });
   const withMedia = async (out: JsonRecord, key = "media") => {
     const ref = await context.media(settings[key]);
@@ -451,12 +485,14 @@ function convertHeader(raw: unknown): WebsiteWidgetRow {
       : [];
   });
   // v0's header had no call to action (1.0's points at the community), and
-  // the sign-in button is built in.
-  const { ctaLabel: _ctaLabel, ctaHref: _ctaHref, ...base } = fallback.settings ?? {};
+  // the sign-in button is built in. Blank, so the page builder's sample
+  // button doesn't fill in.
   return {
     ...fallback,
     settings: {
-      ...base,
+      ...fallback.settings,
+      ctaLabel: "",
+      ctaHref: "",
       links,
       ...(alignment(settings.linkAlignment) ? { linkAlignment: settings.linkAlignment } : {}),
       ...(settings.layout === "floating" || settings.layout === "fixed" ? { layout: settings.layout } : {}),
