@@ -1895,6 +1895,7 @@ export const createSupportSessionBodySchema = z.object({
     .optional(),
 });
 export const supportSessionSchema = z.object({ token: z.string() });
+export const mediaAccessPolicySchema = z.enum(["public", "private"]);
 export const mediaSchema = z.object({
   id: z.string(),
   schoolId: z.string(),
@@ -8222,6 +8223,9 @@ export const contract = c.router({
       cursor: z.string().max(500).optional(),
       limit: z.coerce.number().int().min(1).max(50).default(25),
       category: mediaCategorySchema.default("library"),
+      // Pickers for places anyone can see (featured images, branding) list
+      // only public files, because private ones are served by expiring URLs.
+      accessPolicy: mediaAccessPolicySchema.optional(),
     }),
     responses: {
       200: z.object({ items: z.array(mediaSchema), nextCursor: z.string().nullable() }),

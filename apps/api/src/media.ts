@@ -1412,6 +1412,7 @@ export async function listMedia(
     cursor?: string;
     limit: number;
     category?: MediaCategory;
+    accessPolicy?: MediaAccessPolicy;
   },
 ): Promise<
   | { ok: true; value: { items: MediaDto[]; nextCursor: string | null } }
@@ -1425,6 +1426,9 @@ export async function listMedia(
     eq(schema.media.status, "active"),
     eq(schema.media.category, input.category ?? "library"),
   ];
+  if (input.accessPolicy) {
+    conditions.push(eq(schema.media.accessPolicy, input.accessPolicy));
+  }
   const search = input.search?.trim();
   if (search) {
     const term = `%${search.replaceAll("%", "\\%").replaceAll("_", "\\_")}%`;

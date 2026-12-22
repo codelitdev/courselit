@@ -200,10 +200,12 @@ export async function listCourseLitMedia(
   schoolId: string,
   query = "",
   category: MediaCategory = "library",
+  accessPolicy?: MediaAccessPolicy,
 ): Promise<CourseLitMedia[]> {
   const params = new URLSearchParams({ limit: "50" });
   if (query.trim()) params.set("search", query.trim());
   params.set("category", category);
+  if (accessPolicy) params.set("accessPolicy", accessPolicy);
   const response = await fetch(`/api/v1/media?${params.toString()}`, {
     credentials: "include",
     cache: "no-store",
@@ -269,9 +271,17 @@ export function useCourseLitMediaUploader(
     },
     [accessPolicy, purpose, schoolId],
   );
+  // A picker for a public place offers only public files: a private file is
+  // served by an expiring signed URL, which breaks once it is shown there.
   const listMedia = useCallback(
-    (query: string) => listCourseLitMedia(schoolId, query),
-    [schoolId],
+    (query: string) =>
+      listCourseLitMedia(
+        schoolId,
+        query,
+        "library",
+        accessPolicy === "public" ? "public" : undefined,
+      ),
+    [accessPolicy, schoolId],
   );
   const searchUnsplash = useCallback(
     (query?: string) => searchCourseLitUnsplash(schoolId, query),

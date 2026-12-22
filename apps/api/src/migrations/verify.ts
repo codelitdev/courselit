@@ -11,7 +11,8 @@
  *   unless the step warned that it couldn't be;
  * - progress: each learner's completed lessons on a course;
  * - money: each paid invoice's amount and currency, on the invoice and its
- *   payment, and the totals per currency;
+ *   payment, its checkout's line (what revenue adds up), and the totals per
+ *   currency;
  * - unsubscribes: someone who unsubscribed on v0 is queued as unsubscribed.
  *
  * A failed check blocks the import, which rolls it back. Failures name v0
@@ -402,6 +403,7 @@ export async function verifySchoolImport(
         paymentCurrency: paymentTable.currency,
         paymentAmountMinor: paymentTable.amountMinor,
         paymentStatus: paymentTable.status,
+        checkoutId: invoiceTable.checkoutId,
       })
       .from(invoiceTable)
       .leftJoin(paymentTable, eq(paymentTable.id, invoiceTable.paymentId))
@@ -426,6 +428,23 @@ export async function verifySchoolImport(
         expected: item.amountMinor,
         found: row.paymentAmountMinor ?? null,
       });
+    } else if (!row.checkoutId) {
+      invoices.fail("sale_not_counted", item.sourceId);
+    } else {
+      const [line] = await db
+        .select({ id: schema.checkoutItems.id })
+        .from(schema.checkoutItems)
+        .where(
+          and(
+            item.table === "storefrontInvoices"
+              ? eq(schema.checkoutItems.storefrontCheckoutId, row.checkoutId)
+              : eq(schema.checkoutItems.communityCheckoutId, row.checkoutId),
+            eq(schema.checkoutItems.role, "main"),
+          ),
+        )
+        .limit(1);
+      // Without its line, the sale is missing from revenue and analytics.
+      if (!line) invoices.fail("sale_not_counted", item.sourceId);
     }
   }
   for (const [currency, totals] of Object.entries(money)) {

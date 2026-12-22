@@ -178,6 +178,26 @@ describe.serial("media library", () => {
     expect(listed.status).toBe(200);
     expect(listed.body).toMatchObject({ items: [{ id: media.id, usageCount: 0 }] });
 
+    // Pickers for public places list only public files.
+    const listIds = async (query: string) => {
+      const response = await dispatch(runtime, {
+        method: "GET",
+        path: `/v1/media?${query}`,
+        headers,
+      });
+      expect(response.status).toBe(200);
+      return (response.body as { items: { id: string }[] }).items.map((item) => item.id);
+    };
+    expect(await listIds("accessPolicy=public")).toEqual([media.id]);
+    expect(await listIds("accessPolicy=private")).toEqual([videoMediaId]);
+    expect(new Set(await listIds(""))).toEqual(new Set([media.id, videoMediaId]));
+    const badAccess = await dispatch(runtime, {
+      method: "GET",
+      path: "/v1/media?accessPolicy=secret",
+      headers,
+    });
+    expect(badAccess.status).toBe(400);
+
     const featured = await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${world.noteA.publicId}`,
