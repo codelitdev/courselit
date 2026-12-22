@@ -27,6 +27,7 @@ describe("support page", () => {
     expect(html).toContain("Documentation");
     expect(html).toContain("Ask in Discord");
     expect(html).toContain("Found a bug?");
+    expect(html).toContain("https://github.com/codelitdev/courselit/issues");
     expect(html).toContain("Priority support");
     expect(html).not.toContain("Chat with us");
   });

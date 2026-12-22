@@ -85,7 +85,7 @@ export default function SupportPage() {
         {
           title: "Found a bug?",
           body: "We encourage you to raise an issue so that we can make the product better for everyone.",
-          href: "https://discord.com/channels/727630561895514212/1244954638747303946",
+          href: "https://github.com/codelitdev/courselit/issues",
           action: "Post an issue",
         },
       ];
