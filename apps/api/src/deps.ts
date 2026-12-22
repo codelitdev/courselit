@@ -8,6 +8,7 @@ import type { PaymentProvider } from "./payments.js";
 import type { DnsResolver } from "./school-hosts.js";
 import type { SendLitConfig } from "./sendlit-client.js";
 import type { StorefrontCache } from "./storefront-cache.js";
+import type { SupportChatClient } from "./support-chat.js";
 import type { UnsplashClient } from "./unsplash.js";
 
 export type DispatchDeps = AuthRuntime & {
@@ -17,6 +18,8 @@ export type DispatchDeps = AuthRuntime & {
   mediaLit: MediaLitClient;
   unsplash: UnsplashClient;
   gifs: GifClient;
+  /** CourseLit's in-app support chat; disabled unless hosted and configured. */
+  supportChat: SupportChatClient;
   serviceName: string;
   databaseReady: boolean;
   observability?: Observability;

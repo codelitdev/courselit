@@ -27,6 +27,11 @@ import * as billingSchema from "./db/schema/billing.generated.js";
 import * as schema from "./db/schema/index.js";
 import type { DispatchDeps } from "./deps.js";
 import { createGifClientFromEnv, DisabledGifClient, type GifClient } from "./gifs.js";
+import {
+  createSupportChatClientFromEnv,
+  DisabledSupportChatClient,
+  type SupportChatClient,
+} from "./support-chat.js";
 import { type MediaLitClient, MemoryMediaLitClient } from "./media.js";
 import { createMediaLitClientFromEnv } from "./media-lit-client.js";
 import type { PaymentProvider } from "./payments.js";
@@ -125,6 +130,7 @@ export async function createPgliteRuntime(options: {
   mediaLit?: MediaLitClient;
   unsplash?: UnsplashClient;
   gifs?: GifClient;
+  supportChat?: SupportChatClient;
   paymentProvider?: PaymentProvider;
   storefrontCache?: StorefrontCache;
 }): Promise<Runtime> {
@@ -224,6 +230,7 @@ export async function createPgliteRuntime(options: {
     mediaLit: options.mediaLit ?? new MemoryMediaLitClient(() => clock.now()),
     unsplash: options.unsplash ?? createUnsplashClientFromEnv(),
     gifs: options.gifs ?? new DisabledGifClient(),
+    supportChat: options.supportChat ?? new DisabledSupportChatClient(),
     serviceName: options.serviceName ?? "courselit-api",
     databaseReady: true,
     logger: options.logger ?? observability.logger,
@@ -273,6 +280,7 @@ export async function createPostgresRuntime(options: {
   mediaLit?: MediaLitClient;
   unsplash?: UnsplashClient;
   gifs?: GifClient;
+  supportChat?: SupportChatClient;
   paymentProvider?: PaymentProvider;
   storefrontCache?: StorefrontCache;
 }): Promise<Runtime> {
@@ -339,6 +347,7 @@ export async function createPostgresRuntime(options: {
     mediaLit: options.mediaLit ?? createMediaLitClientFromEnv(),
     unsplash: options.unsplash ?? createUnsplashClientFromEnv(),
     gifs: options.gifs ?? createGifClientFromEnv(),
+    supportChat: options.supportChat ?? createSupportChatClientFromEnv(billingMode),
     serviceName: options.serviceName ?? "courselit-api",
     databaseReady: true,
     logger: options.logger ?? observability.logger,

@@ -11,6 +11,7 @@ import {
   uuidv7,
 } from "@codelitdev/platform";
 import { retryAfterHeaders } from "./rate-limit-retry.js";
+import { startSupportSession } from "./support-chat.js";
 import {
   activityRangeSchema,
   contract,
@@ -91,6 +92,7 @@ import {
   listContactsQuerySchema,
   listProductsQuerySchema,
   mediaCategorySchema,
+  createSupportSessionBodySchema,
   leadMagnetSignUpBodySchema,
   newsletterConfirmBodySchema,
   notificationEmailResubscribeBodySchema,
@@ -3696,6 +3698,28 @@ async function dispatchRequest(
       );
       return result.ok
         ? { status: 200, body: result.value }
+        : errorResponse(result.error);
+    }
+    if (request.method === "GET" && path === "/v1/support/chat") {
+      return { status: 200, body: deps.supportChat.settings() };
+    }
+    if (request.method === "POST" && path === "/v1/support/sessions") {
+      const parsed = createSupportSessionBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
+      const result = await startSupportSession(deps.db, deps.supportChat, {
+        schoolId: context.tenantId!,
+        userId: context.principalId,
+        page: parsed.data.page,
+        error: parsed.data.error,
+        userAgent:
+          typeof request.headers["user-agent"] === "string"
+            ? request.headers["user-agent"].slice(0, 500)
+            : undefined,
+      });
+      return result.ok
+        ? { status: 201, body: result.value }
         : errorResponse(result.error);
     }
     if (request.method === "GET" && path === "/v1/notifications") {

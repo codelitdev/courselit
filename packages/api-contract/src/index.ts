@@ -1880,6 +1880,21 @@ const mediaResourceTypes = [
 ] as const;
 export const mediaResourceTypeSchema = z.enum(mediaResourceTypes);
 export const mediaCategorySchema = z.enum(["library", "user_uploads"]);
+export const supportChatSettingsSchema = z.object({
+  enabled: z.boolean(),
+  teamId: z.string().nullable(),
+  loaderUrl: z.string().url().nullable(),
+});
+export const createSupportSessionBodySchema = z.object({
+  page: z.string().max(2_000),
+  error: z
+    .object({
+      title: z.string().max(2_000).optional(),
+      message: z.string().max(2_000).optional(),
+    })
+    .optional(),
+});
+export const supportSessionSchema = z.object({ token: z.string() });
 export const mediaSchema = z.object({
   id: z.string(),
   schoolId: z.string(),
@@ -6581,6 +6596,28 @@ export const contract = c.router({
       }),
       401: platformErrorSchema,
       403: platformErrorSchema,
+    },
+  },
+  getSupportChatSettings: {
+    method: "GET",
+    path: "/v1/support/chat",
+    responses: {
+      200: supportChatSettingsSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+    },
+  },
+  createSupportSession: {
+    method: "POST",
+    path: "/v1/support/sessions",
+    body: createSupportSessionBodySchema,
+    responses: {
+      201: supportSessionSchema,
+      400: platformErrorSchema,
+      401: platformErrorSchema,
+      403: platformErrorSchema,
+      404: platformErrorSchema,
+      500: platformErrorSchema,
     },
   },
   listAdminNotifications: {
