@@ -90,6 +90,7 @@ import {
   lessonDraftActionBodySchema,
   listContactsQuerySchema,
   listProductsQuerySchema,
+  mediaAccessPolicySchema,
   mediaCategorySchema,
   leadMagnetSignUpBodySchema,
   newsletterConfirmBodySchema,
@@ -6598,11 +6599,18 @@ async function dispatchRequest(
       if (!category.success) {
         return errorResponse(createPlatformError("validation_failed"));
       }
+      const accessPolicy = mediaAccessPolicySchema.optional().safeParse(
+        query.get("accessPolicy") ?? undefined,
+      );
+      if (!accessPolicy.success) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
       const result = await listMedia(deps.db, context, school.value.publicId, {
         search: query.get("search") ?? undefined,
         cursor: query.get("cursor") ?? undefined,
         limit,
         category: category.data,
+        accessPolicy: accessPolicy.data,
       });
       return result.ok
         ? { status: 200, body: result.value }
