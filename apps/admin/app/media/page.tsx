@@ -7,6 +7,17 @@ import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/codelit/dialog";
+import { Input } from "@/components/ui/codelit/input";
+import { Label } from "@/components/ui/codelit/label";
+import { StatusBadge } from "@/components/ui/codelit/onboarding-ui";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -16,9 +27,7 @@ import {
 import {
   type CourseLitMedia,
   listCourseLitMedia,
-  type MediaAccessPolicy,
   type MediaCategory,
-  type MediaUploadPurpose,
   useCourseLitMediaUploader,
 } from "@/lib/course-media-uploader";
 import { usePlanFeatures } from "@/lib/plan-features";
@@ -30,17 +39,21 @@ export default function MediaPage() {
   const [school, setSchool] = useState<School | null>(null);
   const [items, setItems] = useState<CourseLitMedia[]>([]);
   const [search, setSearch] = useState("");
-  const [purpose, setPurpose] = useState<MediaUploadPurpose>("product_artwork");
   const [category, setCategory] = useState<MediaCategory>("library");
-  const [accessPolicy, setAccessPolicy] = useState<MediaAccessPolicy>("private");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [altTextItem, setAltTextItem] = useState<CourseLitMedia | null>(null);
+  const [altTextDraft, setAltTextDraft] = useState("");
+  const [deleteItem, setDeleteItem] = useState<CourseLitMedia | null>(null);
+  const [busy, setBusy] = useState(false);
   const { maxUploadBytes } = usePlanFeatures(school?.id);
+  // Files uploaded here have no place of use yet, so they stay private: a
+  // private file can't leak, and the pickers for public places skip it.
   const adapters = useCourseLitMediaUploader({
     schoolId: school?.id ?? "",
-    purpose,
-    accessPolicy,
+    purpose: "product_content",
+    accessPolicy: "private",
   });
 
   async function load(selected: School, nextSearch = search, nextCategory = category) {
@@ -89,45 +102,64 @@ export default function MediaPage() {
     setError(null);
   }
 
-  async function update(item: CourseLitMedia) {
-    const altText = window.prompt("Alt text", item.altText);
-    if (altText === null || !school) return;
-    const response = await fetch(`/api/v1/media/${item.id}`, {
-      method: "PATCH",
-      headers: {
-        "content-type": "application/json",
-        "x-school-id": school.id,
-      },
-      credentials: "include",
-      body: JSON.stringify({ altText }),
-    });
-    if (!response.ok) {
-      setError("Unable to update media metadata.");
-      return;
-    }
-    const updated = (await response.json()) as CourseLitMedia;
-    setItems((current) =>
-      current.map((entry) =>
-        entry.id === updated.id
-          ? { ...updated, url: updated.canonicalUrl, alt: updated.altText || null }
-          : entry,
-      ),
-    );
+  function openAltText(item: CourseLitMedia) {
+    setAltTextItem(item);
+    setAltTextDraft(item.altText);
   }
 
-  async function remove(item: CourseLitMedia) {
-    if (!school || item.usageCount > 0 || !window.confirm(`Delete ${item.fileName}?`))
-      return;
-    const response = await fetch(`/api/v1/media/${item.id}`, {
-      method: "DELETE",
-      headers: { "x-school-id": school.id },
-      credentials: "include",
-    });
-    if (!response.ok) {
-      setError("Only unused media can be deleted.");
-      return;
+  async function saveAltText() {
+    const item = altTextItem;
+    if (!item || !school) return;
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/v1/media/${item.id}`, {
+        method: "PATCH",
+        headers: {
+          "content-type": "application/json",
+          "x-school-id": school.id,
+        },
+        credentials: "include",
+        body: JSON.stringify({ altText: altTextDraft }),
+      });
+      if (!response.ok) {
+        setError("Unable to update media metadata.");
+        return;
+      }
+      const updated = (await response.json()) as CourseLitMedia;
+      setItems((current) =>
+        current.map((entry) =>
+          entry.id === updated.id
+            ? { ...updated, url: updated.canonicalUrl, alt: updated.altText || null }
+            : entry,
+        ),
+      );
+      setError(null);
+      setAltTextItem(null);
+    } finally {
+      setBusy(false);
     }
-    setItems((current) => current.filter((entry) => entry.id !== item.id));
+  }
+
+  async function confirmDelete() {
+    const item = deleteItem;
+    if (!item || !school || item.usageCount > 0) return;
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/v1/media/${item.id}`, {
+        method: "DELETE",
+        headers: { "x-school-id": school.id },
+        credentials: "include",
+      });
+      if (!response.ok) {
+        setError("Only unused media can be deleted.");
+        return;
+      }
+      setItems((current) => current.filter((entry) => entry.id !== item.id));
+      setError(null);
+      setDeleteItem(null);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -160,39 +192,24 @@ export default function MediaPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid gap-1 text-sm">
-              <span className="font-medium">Purpose</span>
-              <Select
-                value={purpose}
-                onValueChange={(value) => setPurpose(value as MediaUploadPurpose)}
-              >
-                <SelectTrigger className="w-48">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="product_artwork">Product artwork</SelectItem>
-                  <SelectItem value="blog_artwork">Blog artwork</SelectItem>
-                  <SelectItem value="lesson_media">Lesson media</SelectItem>
-                  <SelectItem value="downloadable_file">Downloadable file</SelectItem>
-                  <SelectItem value="school_branding">School branding</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1 text-sm">
-              <span className="font-medium">Access</span>
-              <Select
-                value={accessPolicy}
-                onValueChange={(value) => setAccessPolicy(value as MediaAccessPolicy)}
-              >
-                <SelectTrigger className="w-36">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="private">Private</SelectItem>
-                  <SelectItem value="public">Public</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            <form
+              className="flex min-w-[16rem] flex-1 gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (school) void load(school);
+              }}
+            >
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search file names or types"
+                aria-label="Search media"
+                className="h-9 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
+              />
+              <Button type="submit" variant="outline">
+                Search
+              </Button>
+            </form>
             {school ? (
               <MediaUploadDialog<CourseLitMedia>
                 {...adapters}
@@ -209,17 +226,6 @@ export default function MediaPage() {
                 </Button>
               </MediaUploadDialog>
             ) : null}
-          </div>
-          <div className="flex gap-2">
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search file names or types"
-              className="h-9 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
-            />
-            <Button variant="outline" onClick={() => school && void load(school)}>
-              Search
-            </Button>
           </div>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
         </section>
@@ -251,19 +257,38 @@ export default function MediaPage() {
                 )}
                 <div className="space-y-3 p-4">
                   <div>
-                    <h2 className="truncate font-medium" title={item.fileName}>
-                      {item.fileName}
-                    </h2>
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="truncate font-medium" title={item.fileName}>
+                        {item.fileName}
+                      </h2>
+                      <StatusBadge
+                        tone={item.accessPolicy === "public" ? "accent" : "muted"}
+                      >
+                        {item.accessPolicy === "public" ? "Public" : "Private"}
+                      </StatusBadge>
+                    </div>
                     <p className="text-xs text-muted-foreground">
                       {item.mimeType} · {item.usageCount} reference
                       {item.usageCount === 1 ? "" : "s"}
                     </p>
+                    {item.altText ? (
+                      <p
+                        className="mt-1 truncate text-xs text-muted-foreground"
+                        title={item.altText}
+                      >
+                        Alt: {item.altText}
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-xs italic text-muted-foreground">
+                        No alt text
+                      </p>
+                    )}
                   </div>
                   <div className="flex gap-2">
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => void update(item)}
+                      onClick={() => openAltText(item)}
                     >
                       Edit alt text
                     </Button>
@@ -271,7 +296,7 @@ export default function MediaPage() {
                       size="sm"
                       variant="ghost"
                       disabled={item.usageCount > 0}
-                      onClick={() => void remove(item)}
+                      onClick={() => setDeleteItem(item)}
                     >
                       Delete
                     </Button>
@@ -281,6 +306,90 @@ export default function MediaPage() {
             ))}
           </div>
         )}
+
+        <Dialog
+          open={altTextItem !== null}
+          onOpenChange={(open) => {
+            if (!open && !busy) setAltTextItem(null);
+          }}
+        >
+          <DialogContent>
+            <form
+              className="space-y-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void saveAltText();
+              }}
+            >
+              <DialogHeader>
+                <DialogTitle>Edit alt text</DialogTitle>
+                <DialogDescription>
+                  Describe {altTextItem?.fileName ?? "this file"} for people using
+                  screen readers.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-1.5">
+                <Label htmlFor="media-alt-text">Alt text</Label>
+                <Input
+                  id="media-alt-text"
+                  value={altTextDraft}
+                  maxLength={1000}
+                  onChange={(event) => setAltTextDraft(event.target.value)}
+                  disabled={busy}
+                  autoFocus
+                />
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setAltTextItem(null)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={busy}>
+                  {busy ? "Saving…" : "Save"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog
+          open={deleteItem !== null}
+          onOpenChange={(open) => {
+            if (!open && !busy) setDeleteItem(null);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Delete media?</DialogTitle>
+              <DialogDescription>
+                {deleteItem?.fileName ?? "This file"} will be removed from your media
+                library. This can't be undone.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setDeleteItem(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={busy}
+                onClick={() => void confirmDelete()}
+              >
+                {busy ? "Deleting…" : "Delete"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </main>
     </AuthGate>
   );
