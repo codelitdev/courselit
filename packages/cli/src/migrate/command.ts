@@ -56,6 +56,11 @@ export interface ImportReport {
   }>;
   notImported: Record<string, number>;
   verificationChallenges: Array<{ hostname: string; name: string; value: string }>;
+  /** The school read back after the import and compared with the bundle. */
+  verification?: {
+    passed: boolean;
+    checks: Array<{ name: string; checked: number; failed: number }>;
+  } | null;
 }
 
 export interface MigrateResult {
@@ -367,6 +372,7 @@ async function importInImage(
 }
 
 const STEP_NAMES: Record<string, string> = {
+  older_data: "Older 0.74 data brought up to date",
   school: "School",
   payments: "Payment settings",
   media: "Files",
@@ -380,8 +386,9 @@ const STEP_NAMES: Record<string, string> = {
 /** Counts every step keeps; rejections are listed by code instead. */
 const BOOKKEEPING = new Set(["seen", "ready", "rejected", "alreadyMapped"]);
 
-/** `lessonsImported` → `lessons imported`. */
-const words = (key: string) => key.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
+/** `lessonsImported` or `lessons_imported` → `lessons imported`. */
+const words = (key: string) =>
+  key.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`).replace(/_/g, " ");
 const title = (name: string) => {
   const spaced = name.replace(/_/g, " ");
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
@@ -405,6 +412,19 @@ export function ownerReport(report: ImportReport): string {
   if (report.warnings.length > 0) {
     lines.push("", "Changed on the way:");
     for (const warning of report.warnings) lines.push(`- ${warning.message}`);
+  }
+  if (report.verification) {
+    const { checks, passed } = report.verification;
+    const compared = checks.reduce((total, check) => total + check.checked, 0);
+    const failed = checks.filter((check) => check.failed > 0);
+    lines.push(
+      "",
+      passed
+        ? `Read back and compared with CourseLit 0.74: ${compared} records, no differences.`
+        : `Read back and compared with CourseLit 0.74: differences in ${failed
+            .map((check) => `${check.name.replace(/_/g, " ")} (${check.failed})`)
+            .join(", ")}. The JSON report lists them.`,
+    );
   }
   const left = Object.entries(report.notImported).filter(([, count]) => count > 0);
   if (left.length > 0) {

@@ -345,14 +345,34 @@ export async function importLegacyInvoices(
         updatedAt: paidAt,
       };
 
+      // The checkout's one line, which revenue and analytics add up.
+      const item = {
+        id: uuidv7(input.clock),
+        publicId: createPublicId("cki", input.clock),
+        schoolId: membership.schoolId,
+        role: "main" as const,
+        planId: plan.id,
+        currency,
+        listAmountMinor: amountMinor,
+        amountMinor,
+        discountAmountMinor: 0,
+        createdAt,
+      };
+
       if (membership.entityType === "community") {
         await db.insert(schema.communityCheckoutAttempts).values({ ...checkout, communityId: entity.id });
+        await db
+          .insert(schema.checkoutItems)
+          .values({ ...item, communityCheckoutId: checkout.id, entityType: "community", communityId: entity.id });
         await db.insert(schema.communityPayments).values(payment);
         await db.insert(schema.communityInvoices).values(invoice);
         await addMapping(sourceId, "communityInvoices", invoice.id, membership.schoolId);
         counts.communityInvoices += 1;
       } else {
         await db.insert(schema.storefrontCheckoutAttempts).values({ ...checkout, productId: entity.id });
+        await db
+          .insert(schema.checkoutItems)
+          .values({ ...item, storefrontCheckoutId: checkout.id, entityType: "product", productId: entity.id });
         await db.insert(schema.storefrontPayments).values(payment);
         await db.insert(schema.storefrontInvoices).values({ ...invoice, createdAt });
         await addMapping(sourceId, "storefrontInvoices", invoice.id, membership.schoolId);

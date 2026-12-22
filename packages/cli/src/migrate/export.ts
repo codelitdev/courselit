@@ -26,6 +26,8 @@ import { CLI_VERSION } from "../pins.ts";
 /** Collections that are never exported: sign-in state, tokens and logs. */
 export const NOT_EXPORTED: ReadonlySet<string> = new Set([
   "sessions",
+  // Sign-in with Google and the like, with the provider's access tokens.
+  "accounts",
   "verifications",
   "verificationtokens",
   "verification_tokens",

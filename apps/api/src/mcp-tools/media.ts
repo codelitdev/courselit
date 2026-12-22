@@ -17,12 +17,14 @@ export const mediaTools: McpToolModule = (deps) => [
       search: z.string().max(200).optional(),
       cursor: z.string().max(500).optional(),
       limit: z.number().int().min(1).max(50).default(25),
+      accessPolicy: z.enum(["public", "private"]).optional(),
     }),
     async handler({ context, args }) {
       const parsed = args as {
         search?: string;
         cursor?: string;
         limit: number;
+        accessPolicy?: "public" | "private";
       };
       const result = await listMedia(deps.db, context, context.publicSchoolId, parsed);
       if (!result.ok) return { error: result.error };

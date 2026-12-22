@@ -6,6 +6,7 @@ import type { MediaLitAsset } from "../media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "../runtime.js";
 import { readLessonQuiz } from "@courselit/lesson-content";
 import { importSchoolBundle } from "./school-import.js";
+import { verifySchoolImport } from "./verify.js";
 
 const DOMAIN_ID = "65a000000000000000000001";
 
@@ -1058,7 +1059,8 @@ describe.serial("school import's enrolments", () => {
         { id: "l3", label: "All", href: "/products-2" },
       ],
     });
-    expect(settings!.sharedWidgets.header.settings).not.toHaveProperty("ctaLabel");
+    // v0's header had no call to action: blank, so the page builder's sample doesn't fill in.
+    expect(settings!.sharedWidgets.header.settings).toMatchObject({ ctaLabel: "", ctaHref: "" });
     expect(settings!.sharedWidgets.footer.settings).toMatchObject({
       columns: [{ id: "s1", title: "Help", links: [{ id: "f1", label: "Contact", href: "/contact" }, { id: "f2", label: "Terms", href: "/terms" }] }],
       socials: { youtube: "https://youtube.example/school" },
@@ -1073,6 +1075,8 @@ describe.serial("school import's enrolments", () => {
     const hero = home.layout[1]!.settings!;
     expect(hero).toMatchObject({ title: "Welcome", description: doc("Learn here"), buttonAction: "/about-us", secondaryButtonAction: "/about-us#team", media: { mediaId: expect.stringMatching(/^med_/), url: "https://media.example/hero" } });
     expect(hero).not.toHaveProperty("titleFontSize");
+    // Buttons v0 didn't label stay unlabelled, not the page builder's sample copy.
+    expect(hero).toMatchObject({ buttonCaption: "", secondaryButtonCaption: "" });
     expect(home.layout[3]!.settings).toMatchObject({ items: [{ question: "Why?", answer: "Because" }] });
     expect(bySlug.get("about-us")?.layout.map((widget) => widget.name)).toEqual(["header", "rich-text", "grid", "footer"]);
     // The products v0's featured block named, as cards linking to them.
@@ -1176,5 +1180,109 @@ describe.serial("school import's enrolments", () => {
     });
     const [clubInvoice] = await db.select().from(schema.communityInvoices);
     expect(clubInvoice).toMatchObject({ paymentId: clubPayment!.id, status: "paid", amountMinor: 500 });
+  });
+
+  it("reads the school back after the import, and finds any difference", async () => {
+    const { clock, db } = await setup();
+    const users = (bundle().collections.get("users") as Array<Record<string, unknown>>).map((user) =>
+      user.userId === "learner-user"
+        ? { ...user, purchases: [{ courseId: "course-1", completedLessons: ["lesson-text", "deleted-lesson"] }] }
+        : user,
+    );
+    const moved = bundle({
+      users,
+      courses: [course],
+      lessons: [lesson("lesson-text", { type: "text", content: { type: "doc", content: [] } })],
+      paymentplans: [plan("course-plan", { entityId: "course-1", entityType: "course", type: "onetime", oneTimeAmount: 19.99 })],
+      memberships: [membership("enrolment-1", { entityType: "course", entityId: "course-1", paymentPlanId: "course-plan" })],
+      invoices: [
+        {
+          invoiceId: "inv-course",
+          domain: { $oid: DOMAIN_ID },
+          membershipId: "enrolment-1",
+          status: "paid",
+          paymentProcessor: "stripe",
+          currencyISOCode: "usd",
+          amount: 19.99,
+        },
+      ],
+    });
+    const report = await importSchoolBundle(db, { bundle: moved, clock, mode: "apply", oneSchool: true });
+    expect(report.status).toBe("imported");
+    expect(report.verification?.passed).toBe(true);
+    expect(report.verification?.money).toEqual({ USD: { expected: 1999, imported: 1999 } });
+    const checked = Object.fromEntries(report.verification!.checks.map((check) => [check.name, check.checked]));
+    expect(checked).toMatchObject({ learners: 3, unsubscribes: 1, courses: 1, lessons: 1, access: 1, progress: 1, money: 1 });
+
+    const [school] = await db.select({ id: schema.schools.id }).from(schema.schools);
+    const verify = () =>
+      verifySchoolImport(db, { bundle: moved, schoolId: school!.id, rejectedIds: new Set(), warnings: [] });
+    const failures = async () =>
+      Object.fromEntries(
+        (await verify()).checks
+          .filter((check) => check.failed > 0)
+          .map((check) => [check.name, check.failures.map((failure) => failure.code)]),
+      );
+
+    // Money: an invoice that changed on the way, and so its currency's total.
+    await db.update(schema.storefrontInvoices).set({ amountMinor: 1 });
+    expect(await failures()).toEqual({ money: ["invoice_differs", "total_differs"] });
+    await db.update(schema.storefrontInvoices).set({ amountMinor: 1999 });
+
+    // Money: a sale without its checkout line, so revenue leaves it out.
+    const lines = await db.select().from(schema.checkoutItems);
+    expect(lines).toHaveLength(1);
+    await db.delete(schema.checkoutItems);
+    expect(await failures()).toEqual({ money: ["sale_not_counted"] });
+    await db.insert(schema.checkoutItems).values(lines);
+
+    // Access: an active enrolment that isn't active any more.
+    await db
+      .update(schema.learnerMemberships)
+      .set({ status: "expired" })
+      .where(eq(schema.learnerMemberships.publicId, "enrolment-1"));
+    expect(await failures()).toEqual({ access: ["access_lost"] });
+    await db
+      .update(schema.learnerMemberships)
+      .set({ status: "active" })
+      .where(eq(schema.learnerMemberships.publicId, "enrolment-1"));
+
+    // Progress: a completed lesson that didn't arrive. The deleted one isn't expected.
+    await db.update(schema.lessonProgress).set({ completedAt: null });
+    expect(await failures()).toEqual({ progress: ["completed_lesson_missing"] });
+    await db.update(schema.lessonProgress).set({ completedAt: new Date() });
+
+    // Unsubscribes: someone who unsubscribed on v0, queued as subscribed.
+    const jobs = await db.select().from(schema.integrationOutboxJobs);
+    const optedOut = jobs.find((job) => (job.payload as { subscribed?: boolean }).subscribed === false)!;
+    await db
+      .update(schema.integrationOutboxJobs)
+      .set({ payload: { ...(optedOut.payload as object), subscribed: true } })
+      .where(eq(schema.integrationOutboxJobs.id, optedOut.id));
+    expect(await failures()).toEqual({ unsubscribes: ["subscribed"] });
+    await db
+      .update(schema.integrationOutboxJobs)
+      .set({ payload: optedOut.payload })
+      .where(eq(schema.integrationOutboxJobs.id, optedOut.id));
+
+    // A record that's neither moved nor rejected, and mappings that lead nowhere.
+    await db.delete(schema.migrationMappings).where(eq(schema.migrationMappings.sourceId, "lesson-text"));
+    const [run] = await db.select({ id: schema.migrationRuns.id }).from(schema.migrationRuns).limit(1);
+    await db.insert(schema.migrationMappings).values([
+      { id: crypto.randomUUID(), sourceSystem: "courselit-mongo", sourceCollection: "courses", sourceId: "ghost", targetTable: "products", targetId: crypto.randomUUID(), schoolId: school!.id, runId: run!.id, createdAt: new Date() },
+      { id: crypto.randomUUID(), sourceSystem: "courselit-mongo", sourceCollection: "courses", sourceId: "odd", targetTable: "no_such_table", targetId: "x", schoolId: school!.id, runId: run!.id, createdAt: new Date() },
+    ]);
+    expect(await failures()).toEqual({
+      mappings_resolve: ["mapping_target_missing", "unknown_target_table"],
+      lessons: ["not_moved_or_rejected"],
+    });
+    // A rejected record is accounted for.
+    const rejected = await verifySchoolImport(db, {
+      bundle: moved,
+      schoolId: school!.id,
+      rejectedIds: new Set(["lesson-text"]),
+      warnings: [],
+    });
+    expect(rejected.checks.find((check) => check.name === "lessons")?.failed).toBe(0);
   });
 });

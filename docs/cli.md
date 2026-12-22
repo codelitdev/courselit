@@ -45,7 +45,7 @@ Pins for development:
 | --- | --- |
 | `codelit/medialit` | `v0.10.3` |
 | `codelit/sendlit` | `v0.0.0` |
-| `codelit/courselit-api`, `-admin`, `-storefront` | `0.80.0-alpha.1`, pushed by hand. `0.80.0-alpha.0` was the first build with one school per self-hosted installation |
+| `codelit/courselit-api`, `-admin`, `-storefront` | `0.80.0-alpha.3`, pushed by hand. `0.80.0-alpha.0` was the first build with one school per self-hosted installation; `0.80.0-alpha.2` is the first whose `migrate` reads the school back and brings data from skipped 0.74 migrations up to date; `0.80.0-alpha.3` counts moved sales in revenue and keeps page builder sample copy off moved pages |
 
 ### Publishing
 
@@ -280,13 +280,13 @@ A self-hosted installation holds one school, so `migrate` refuses when the insta
 1. **Export (host).** Read the school's documents from v0 MongoDB, every collection filtered by its domain, and write a bundle. MongoDB is only ever read, so v0 stays untouched and remains the way back until the move is confirmed.
 2. **Check (image, dry run).** Run every importer against the bundle without writing, and print the report.
 3. **Apply (image).** Import in one ordered pass. A failure before the end discards that school's imported rows (they cascade from the school, plus their mapping rows) and leaves the installation as it was.
-4. **Verify (image).** Compare counts and checksums between the bundle and the imported rows, for example money totals per invoice and progress per membership.
+4. **Verify (image).** Read the school back, inside the import's transaction, and compare it with the bundle ([4.7](#47-current-state)). A difference blocks the import, so an apply rolls back and a dry run reports it.
 5. **Report.** Print the owner report and save it with the operator report next to the installation. Exit with code 1 when anything blocks the import.
 
 ### 4.2 Bundle
 
 - The format lives in `packages/migration-bundle`, shared by the export (in the CLI) and the import (in the API image). Format 1 is gzip-compressed JSON lines: a header (format, version, the CLI version that wrote it, the v0 school's ID and subdomain), one line per v0 document (`{"c":"<collection>","d":<document>}`, in relaxed Extended JSON, the shape the importers read), and a trailer with each collection's count and SHA-256. A bundle with no trailer, or one whose documents don't match it, is refused.
-- The export (`packages/cli/src/migrate/export.ts`) takes every collection whose documents carry the school's `domain`, including ones no importer reads yet, so nothing is lost on the way. Sign-in state, tokens, API keys, rate limits and logs stay behind. It reads MongoDB only, writes the file with mode `600` under a `.partial` name and renames it once complete, and never overwrites a file. It uses MongoDB driver 6, which supports the MongoDB versions v0 ran on.
+- The export (`packages/cli/src/migrate/export.ts`) takes every collection whose documents carry the school's `domain`, including ones no importer reads yet, so nothing is lost on the way. Sign-in state, linked sign-in accounts (`accounts`, with their provider tokens), API keys, rate limits and logs stay behind. It reads MongoDB only, writes the file with mode `600` under a `.partial` name and renames it once complete, and never overwrites a file. It uses MongoDB driver 6, which supports the MongoDB versions v0 ran on.
 - A bundle is a frozen snapshot. It can be rehearsed against more than once, and a self-hoster can send a redacted one for support.
 - A bundle holds the school's personal data and secrets (payment provider keys, webhook secrets, SSO settings). The CLI writes it readable by the current user only (mode `600`), says so when it finishes, and deletes the bundles it made itself after a successful `--apply`. On import, the secrets are encrypted with the installation's secrets. They never appear in a report.
 
@@ -390,16 +390,15 @@ Cloud-only items, outside the CLI:
 
 They share the ledger tables `migration_runs`, `migration_mappings` and `migration_rejections`.
 
+**Verify** (`verify.ts`): after the last step, inside the same transaction, the import reads the school back and compares it with the bundle, so the dry run shows it too. Every mapping must point at a row in the school; every v0 learner, course, lesson, enrolment, community membership, quiz attempt, certificate and paid invoice must be mapped or rejected; an active membership must be active (unless warned `included_without_community`); each learner's completed lessons must be there; each paid invoice and its payment must keep amount and currency, and the totals per currency must match; and everyone with `subscribedToUpdates: false` must be queued as unsubscribed. A failure is reported by check with v0 IDs and codes only (`verification` in the report) and blocks with `verification_failed`. The owner report says how many records were compared.
+
+**Older data** (`v0-upgrade.ts`): before any importer runs, a school that skipped some of v0's own data migrations (`apps/web/.migrations` on `main`) is brought up to the shapes the importers read, in memory, as those scripts would have: plans listed on their course or community get it as their entity; a school with neither course memberships nor course plans (from before memberships) gets a plan per course and an active membership per purchase; purchases become invoices on that membership, paid when the purchase succeeded (v0's script left them all pending) and dropped when v0 already made one; lessons without `published` are published; communities without a slug take their page's; likes become ❤️ reactions; plain-text sequence emails become a text block; header links to `/courses` point at `/products`; a homepage hero's bare YouTube ID becomes its link; a page's shared newsletter block takes the shared settings; and v0's sample homepage video goes. The scripts that change nothing 1.0 reads aren't repeated. What changed is the report's `older_data` step; a school that ran every script gets none.
+
 **One pass over a bundle** (`school-import.ts`): `courselit-internal import` reads a bundle from stdin and runs the importers above in order, in one transaction. Without `--apply` it rolls back at the end, so the dry run's report is the one an apply would give. An apply that's blocked (the installation already has a school, the school's address is taken, the bundle names another school, or the school has no owner) rolls back too. It creates the owner's account from v0's user when the installation doesn't have it yet. The report lists each step's counts, rejection codes and warning codes, and the documents per collection that no importer reads yet (`notImported`).
 
 **The command** (`packages/cli/src/migrate/command.ts`): `courselit migrate` exports the school into the installation's `migrations/` folder (mode `700`), checks that the installed API image reads its bundle format (`courselit-internal version`), and streams the bundle to `courselit-internal import` in the API image for the dry run. With `--apply`, once the check passes, it asks to confirm at a terminal (`--yes` skips that), backs up every database as `install` does (`--no-backup` skips it), then imports. It saves the owner report (`<time>-report.txt`) and the full report (`<time>-report.json`), both mode `600`, and deletes the bundle it made after an import. A blocked check imports nothing and exits 1. DNS TXT records for custom domains are shown only after an import, since a dry run's are made again.
 
-**Missing:**
-
-| Item | Notes |
-| --- | --- |
-| Verify step | Counts and checksums between the bundle and the imported rows ([4.1](#41-flow)) |
-| Fixtures | A single-tenant v0 database, a multi-tenant one, and one with v0 migrations skipped |
+**Fixtures** (`packages/migration-bundle/src/fixtures.ts`): made-up v0 databases, with no real data: a single-tenant one, a multi-tenant one (two live schools, a deleted one, data of no school, and one learner in two schools), and the single-tenant school from before v0's data migrations. `packages/cli/test/migrate-fixtures.test.ts` runs the export over them; `apps/api/src/migrations/fixtures.test.ts` imports their bundles, checks the read-back, and that the school from before the migrations moves to the same school.
 
 ## 5. Testing
 
@@ -412,7 +411,7 @@ They share the ledger tables `migration_runs`, `migration_mappings` and `migrati
 
 **`migrate`**
 
-- Fixtures: a single-tenant v0 database, a multi-tenant one, and one with v0 migrations skipped. They are synthetic and contain no real data.
+- Fixtures: a single-tenant v0 database, a multi-tenant one, and one with v0 migrations skipped. They are synthetic and contain no real data. Each is exported, imported and read back in CI.
 - Rehearsals on production-shaped snapshots: the dry run over every school, then `--apply` and `verify` on a sample. They give the share of data moved, adapted and left behind, and the time taken. Only these totals are recorded, never the data.
 - After a move, a browser check of the moved school: an admin, a learner with progress, a paid product, a community, and a sequence ready to start.
 

@@ -25,6 +25,7 @@ import { importLegacyPages } from "./pages.js";
 import { DISCUSSION_COLLECTIONS, importLegacyProductDiscussions } from "./product-discussions.js";
 import { importLegacyLearners } from "./learners.js";
 import { importLegacyNotifications } from "./notifications.js";
+import { upgradeV0Bundle } from "./v0-upgrade.js";
 import {
   EMAIL_COLLECTIONS,
   importLegacyEmailData,
@@ -36,6 +37,7 @@ import type { PaymentProviderName } from "../payments.js";
 import { importLegacyProducts } from "./products.js";
 import { importLegacyTeam } from "./team.js";
 import { checkV0MediaOnServer, type V0MediaCheck } from "./v0-media.js";
+import { type Verification, verifySchoolImport } from "./verify.js";
 
 export type SchoolImportMode = "dry_run" | "apply";
 
@@ -68,6 +70,8 @@ export type SchoolImportReport = {
   notImported: Record<string, number>;
   /** TXT records for custom domains v0 hadn't verified. */
   verificationChallenges: Array<{ hostname: string; name: string; value: string }>;
+  /** The import read back and compared with the bundle; null when it stopped earlier. */
+  verification: Verification | null;
 };
 
 type JsonRecord = Record<string, unknown>;
@@ -156,7 +160,11 @@ export async function importSchoolBundle(
     paymentWebhooks?: boolean;
   },
 ): Promise<SchoolImportReport> {
-  const { bundle, mode } = input;
+  const { mode } = input;
+  // A school that skipped some of 0.74's own data migrations is brought up
+  // to the shapes the importers read first (v0-upgrade.ts).
+  const upgrade = upgradeV0Bundle(input.bundle);
+  const bundle = upgrade.bundle;
   const all = (name: string): readonly unknown[] => bundle.collections.get(name) ?? [];
   const report: SchoolImportReport = {
     mode,
@@ -168,7 +176,13 @@ export async function importSchoolBundle(
     steps: [],
     notImported: notImported(bundle),
     verificationChallenges: [],
+    verification: null,
   };
+  if (Object.keys(upgrade.counts).length > 0) {
+    report.steps.push(
+      step("older_data", { counts: upgrade.counts, rejectionByCode: {}, rejections: [] }),
+    );
+  }
   const block = (code: string, message: string) => {
     report.blocking.push({ code, message });
     return report;
@@ -192,6 +206,15 @@ export async function importSchoolBundle(
   }
 
   let webhooks: { schoolId: string; providers: PaymentProviderName[] } | null = null;
+  // Each step's warnings by record, for the check after the import.
+  const stepWarnings: Array<{ sourceId: string | null; code: string }> = [];
+  const track = (name: string, result: Parameters<typeof step>[1]) => {
+    for (const warning of result.warnings ?? []) {
+      const sourceId = (warning as { sourceId?: unknown }).sourceId;
+      stepWarnings.push({ code: warning.code, sourceId: typeof sourceId === "string" ? sourceId : null });
+    }
+    return step(name, result);
+  };
   try {
     await db.transaction(async (txDb) => {
       const tx = txDb as unknown as AppDb;
@@ -213,7 +236,7 @@ export async function importSchoolBundle(
 
       const options = { clock: input.clock, mode: "apply" as const };
       const school = await importLegacyDomains(tx, { ...options, records: domains, subdomain: input.subdomain });
-      report.steps.push(step("school", school));
+      report.steps.push(track("school", school));
       if (school.warnings.length > 0) {
         report.warnings.push({
           code: "custom_domain_dropped",
@@ -255,7 +278,7 @@ export async function importSchoolBundle(
           schoolId: mapping.targetId,
           domain,
         });
-        report.steps.push(step("payments", payments));
+        report.steps.push(track("payments", payments));
         report.warnings.push(...payments.warnings);
         webhooks = { schoolId: mapping.targetId, providers: payments.webhookProviders };
       }
@@ -276,10 +299,10 @@ export async function importSchoolBundle(
       }
 
       report.steps.push(
-        step("learners", await importLegacyLearners(tx, { ...options, records: all("users") })),
+        track("learners", await importLegacyLearners(tx, { ...options, records: all("users") })),
       );
       report.steps.push(
-        step("team", await importLegacyTeam(tx, { ...options, records: all("users") })),
+        track("team", await importLegacyTeam(tx, { ...options, records: all("users") })),
       );
       // v0 keeps blog posts as courses of type `blog`.
       const courses = all("courses");
@@ -293,7 +316,7 @@ export async function importSchoolBundle(
       );
       const isPostPlan = (plan: unknown) => postIds.has(asRecord(plan)?.entityId);
       report.steps.push(
-        step(
+        track(
           "products",
           await importLegacyProducts(tx, {
             ...options,
@@ -303,7 +326,7 @@ export async function importSchoolBundle(
         ),
       );
       report.steps.push(
-        step(
+        track(
           "blog_posts",
           await importLegacyBlogPosts(tx, {
             ...options,
@@ -313,7 +336,7 @@ export async function importSchoolBundle(
         ),
       );
       report.steps.push(
-        step(
+        track(
           "payment_plans",
           await importLegacyPaymentPlans(tx, {
             ...options,
@@ -325,7 +348,7 @@ export async function importSchoolBundle(
       // Before enrolments: the certificates they issue use these templates.
       if (mapping) {
         report.steps.push(
-          step(
+          track(
             "certificate_templates",
             await importLegacyCertificateTemplates(tx, {
               ...options,
@@ -353,7 +376,7 @@ export async function importSchoolBundle(
           reports: all(COMMUNITY_COLLECTIONS.reports),
         },
       });
-      report.steps.push(step("communities", communities));
+      report.steps.push(track("communities", communities));
       if (communities.counts.communitiesMerged > 0) {
         const locked = communities.counts.spacesLocked;
         report.warnings.push({
@@ -376,7 +399,7 @@ export async function importSchoolBundle(
       // community, and a school without one gets it, as a new school would.
       if (mapping) {
         report.steps.push(
-          step(
+          track(
             "product_discussions",
             await importLegacyProductDiscussions(tx, {
               ...options,
@@ -396,7 +419,7 @@ export async function importSchoolBundle(
       // Enrolments come after communities: access a community plan gave
       // belongs to the learner's community membership.
       report.steps.push(
-        step(
+        track(
           "enrolments",
           await importLegacyEnrolments(tx, {
             ...options,
@@ -411,13 +434,13 @@ export async function importSchoolBundle(
       );
       // Invoices last among sales: they belong to the memberships above.
       report.steps.push(
-        step("invoices", await importLegacyInvoices(tx, { ...options, invoices: all("invoices") })),
+        track("invoices", await importLegacyInvoices(tx, { ...options, invoices: all("invoices") })),
       );
       // Pages last among content: sales pages are for the products and
       // communities above.
       if (mapping) {
         report.steps.push(
-          step(
+          track(
             "pages",
             await importLegacyPages(tx, {
               ...options,
@@ -432,7 +455,7 @@ export async function importSchoolBundle(
         );
       }
       report.steps.push(
-        step(
+        track(
           "notifications",
           await importLegacyNotifications(tx, {
             ...options,
@@ -456,8 +479,33 @@ export async function importSchoolBundle(
             users: all("users"),
           },
         });
-        report.steps.push(step("email_data", email));
+        report.steps.push(track("email_data", email));
         reportEmailWarnings(report, email.warnings);
+      }
+
+      if (mapping) {
+        const rejectedIds = new Set<string>();
+        for (const item of report.steps) {
+          for (const rejection of item.rejections) {
+            if (rejection.sourceId) rejectedIds.add(rejection.sourceId);
+          }
+        }
+        report.verification = await verifySchoolImport(tx, {
+          bundle,
+          schoolId: mapping.targetId,
+          rejectedIds,
+          warnings: stepWarnings,
+        });
+        if (!report.verification.passed) {
+          const failed = report.verification.checks.filter((check) => check.failed > 0);
+          block(
+            "verification_failed",
+            `Reading the school back after the import found differences from CourseLit 0.74 (${failed
+              .map((check) => `${check.name}: ${check.failed}`)
+              .join(", ")}), so nothing was imported. The full report lists them; please report it as a bug.`,
+          );
+          throw new Rollback();
+        }
       }
 
       if (input.mediaLit !== undefined && mapping) {

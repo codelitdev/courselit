@@ -15,6 +15,7 @@ function report(status: SchoolImportReport["status"]): SchoolImportReport {
     steps: [],
     notImported: {},
     verificationChallenges: [],
+    verification: null,
   };
 }
 
