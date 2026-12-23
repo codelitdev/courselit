@@ -21,7 +21,7 @@
     "@frontlit/page-builder": "0.6.1",
     "@frontlit/site-seo": "0.1.1",
     "@frontlit/text-editor": "0.3.2",
-    "@medialit/react": "0.4.0",
+    "@medialit/react": "0.4.4",
     "@tiptap/core": "3.31.3",
     "@tiptap/pm": "3.31.3",
     "class-variance-authority": "^0.7.1",
