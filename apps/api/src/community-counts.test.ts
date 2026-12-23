@@ -109,4 +109,43 @@ describe.serial("community counts", () => {
       await runtime.close();
     }
   });
+
+  it("reads the school's live community, not a deleted one", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-05T15:30:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const [live] = await runtime.db
+        .select()
+        .from(schema.communities)
+        .where(eq(schema.communities.schoolId, world.schoolA.id));
+      // A deleted community, as a school keeps after deleting one or a moved
+      // school brings from 0.74. Its slug sorts first, so a lookup that
+      // doesn't skip deleted communities finds it.
+      await runtime.db.insert(schema.communities).values({
+        id: uuidv7(clock),
+        publicId: createPublicId("com", clock),
+        schoolId: world.schoolA.id,
+        name: "Old community",
+        slug: "0-old-community",
+        deletedAt: clock.now(),
+        createdBy: live!.createdBy,
+        createdAt: clock.now(),
+        updatedAt: clock.now(),
+      });
+
+      const response = await dispatch(runtime, {
+        method: "GET",
+        path: "/v1/community",
+        headers: {
+          cookie: world.owner.sessionCookie,
+          "x-school-id": world.schoolA.publicId,
+        },
+      });
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({ id: live!.publicId });
+    } finally {
+      await runtime.close();
+    }
+  });
 });
