@@ -47,7 +47,7 @@ Email marketing features such as sequences, broadcasts and segments are powered 
 
 ## Versions and image tags
 
-Images are tagged with the release version, such as `0.80.0-alpha.5`, for the three images `codelit/courselit-api`, `codelit/courselit-admin` and `codelit/courselit-storefront`. Pre-release versions never move the `latest` tag, and `latest` still points at the older 0.x line of CourseLit, which is a different product architecture. Always pin an explicit version tag, and use the same version for all three images.
+Images are tagged with the release version, such as `0.80.0-alpha.6`, for the three images `codelit/courselit-api`, `codelit/courselit-admin` and `codelit/courselit-storefront`. Pre-release versions never move the `latest` tag, and `latest` still points at the older 0.x line of CourseLit, which is a different product architecture. Always pin an explicit version tag, and use the same version for all three images.
 
 ## Where to go next
 
