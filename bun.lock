@@ -15,7 +15,7 @@
     },
     "apps/admin": {
       "name": "@courselit/admin",
-      "version": "0.80.0-alpha.4",
+      "version": "0.80.0-alpha.5",
       "dependencies": {
         "@codelitdev/design-system": "0.20.0",
         "@codelitdev/observability": "0.20.0",
@@ -58,7 +58,7 @@
     },
     "apps/api": {
       "name": "@courselit/api",
-      "version": "0.80.0-alpha.4",
+      "version": "0.80.0-alpha.5",
       "dependencies": {
         "@better-auth/cimd": "1.7.22",
         "@better-auth/core": "1.7.22",
@@ -113,7 +113,7 @@
     },
     "apps/storefront": {
       "name": "@courselit/storefront",
-      "version": "0.80.0-alpha.4",
+      "version": "0.80.0-alpha.5",
       "dependencies": {
         "@codelitdev/design-system": "0.20.0",
         "@codelitdev/observability": "0.20.0",
@@ -168,7 +168,7 @@
     },
     "packages/cli": {
       "name": "courselit",
-      "version": "0.80.0-alpha.4",
+      "version": "0.80.0-alpha.5",
       "bin": {
         "courselit": "dist/index.mjs",
       },
