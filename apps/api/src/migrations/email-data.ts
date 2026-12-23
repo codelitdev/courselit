@@ -19,7 +19,7 @@
  * archive.
  */
 import { uuidv7, type Clock } from "@codelitdev/platform";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { ContactFilter, ContactFilterSet } from "@courselit/api-contract";
 import type { AppDb } from "../types.js";
 import * as schema from "../db/schema/index.js";
@@ -560,7 +560,8 @@ export async function importLegacyEmailData(
   const [community] = await db
     .select({ publicId: schema.communities.publicId })
     .from(schema.communities)
-    .where(eq(schema.communities.schoolId, input.schoolId))
+    // 0.74's deleted communities move as deleted rows; triggers go to the live one.
+    .where(and(eq(schema.communities.schoolId, input.schoolId), isNull(schema.communities.deletedAt)))
     .limit(1);
   const context = { products, communityPublicId: community?.publicId ?? null };
   const plan: EmailImportPlan = { templates: [], segments: [], sequences: [], tags: [] };

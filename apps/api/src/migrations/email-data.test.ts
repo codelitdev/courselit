@@ -346,6 +346,54 @@ describe.serial("moving a v0 school's email data", () => {
     }
   });
 
+  it("points community triggers at the school's live community, not a deleted one", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-12-20T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });
+    try {
+      const source = bundle();
+      // The deleted community's slug sorts before the live one's.
+      source.collections.set("communities", [
+        { _id: oid(140), communityId: "old-club", domain, name: "Old club", slug: "a-old-club", deleted: true, enabled: true, creatorId: "owner-user" },
+        { _id: oid(141), communityId: "club", domain, name: "Club", slug: "club", enabled: true, creatorId: "owner-user" },
+      ]);
+      source.collections.set("sequences", [
+        {
+          _id: oid(142),
+          domain,
+          sequenceId: "seq-142",
+          creatorId: "owner-user",
+          type: "sequence",
+          title: "Welcome to the club",
+          status: "draft",
+          trigger: { type: "community:joined", data: "club" },
+          filter: { aggregator: "or", filters: [] },
+          report: {},
+          emails: [{ emailId: "c1", subject: "Welcome", content: v0Email("welcome"), delayInMillis: 0, published: false }],
+        },
+      ]);
+      source.collections.delete("rules");
+      const report = await importSchoolBundle(runtime.db, { bundle: source, clock, mode: "apply", oneSchool: true });
+      expect(report.status).toBe("imported");
+
+      const communities = await runtime.db
+        .select({ publicId: schema.communities.publicId, deletedAt: schema.communities.deletedAt })
+        .from(schema.communities);
+      const live = communities.find((row) => row.deletedAt === null)!;
+      const deleted = communities.find((row) => row.deletedAt !== null)!;
+      expect(deleted).toBeDefined();
+      const [job] = await runtime.db
+        .select()
+        .from(schema.integrationOutboxJobs)
+        .where(eq(schema.integrationOutboxJobs.type, EMAIL_IMPORT_JOB));
+      const { plan } = job!.payload as unknown as EmailImportPayload;
+      const trigger = JSON.stringify(plan.sequences[0]!.trigger);
+      expect(trigger).toContain(live.publicId);
+      expect(trigger).not.toContain(deleted.publicId);
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("plans nothing and queues nothing in a dry run", async () => {
     const clock = freezeRuntimeClock(new Date("2026-12-20T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });

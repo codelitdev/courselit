@@ -4975,7 +4975,14 @@ async function dispatchRequest(
       const community = await deps.db
         .select({ publicId: schema.communities.publicId })
         .from(schema.communities)
-        .where(eq(schema.communities.schoolId, school.value.schoolId))
+        // A school keeps its deleted communities, and a moved school its old
+        // ones; the school's community is the one that isn't deleted.
+        .where(
+          and(
+            eq(schema.communities.schoolId, school.value.schoolId),
+            isNull(schema.communities.deletedAt),
+          ),
+        )
         .limit(1);
       if (!community[0]) return errorResponse(createPlatformError("not_found"));
       const result = await getCommunity(
