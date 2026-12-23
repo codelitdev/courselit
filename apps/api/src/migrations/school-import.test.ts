@@ -380,7 +380,7 @@ describe.serial("school import from a bundle", () => {
  * the HTTP client. With `failWith`, its first `failures` answers (all, by
  * default) are that status, a 429 asking to wait 30 seconds.
  */
-function mediaLitHolding(files: Record<string, string>, failWith?: number, failures = Number.POSITIVE_INFINITY) {
+function mediaLitHolding(files: Record<string, string | null>, failWith?: number, failures = Number.POSITIVE_INFINITY) {
   const asked: string[] = [];
   let failed = 0;
   return {
@@ -392,7 +392,7 @@ function mediaLitHolding(files: Record<string, string>, failWith?: number, failu
         throw new MediaLitRequestError(failWith, failWith === 429 ? 30 : null);
       }
       const group = files[mediaLitId];
-      if (!group) throw new Error("medialit_request_failed_404");
+      if (group === undefined) throw new Error("medialit_request_failed_404");
       return {
         mediaLitId,
         group,
@@ -458,6 +458,24 @@ describe.serial("school import's media check", () => {
     expect(rows.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
       { id: "cover-1", group: "moved-school", url: "https://cdn.medialit.example/cover-1" },
       { id: "logo-1", group: "older-group", url: "https://cdn.medialit.example/logo-1" },
+    ]);
+  });
+
+  it("keeps the recorded group of a file MediaLit has no group for", async () => {
+    const { clock, db } = await setup();
+    const report = await importSchoolBundle(db, {
+      bundle: bundle(),
+      clock,
+      mode: "apply",
+      oneSchool: true,
+      mediaLit: mediaLitHolding({ "logo-1": null }),
+    });
+    expect(report.status).toBe("imported");
+    const rows = await db
+      .select({ group: schema.media.mediaLitGroup, url: schema.media.canonicalUrl })
+      .from(schema.media);
+    expect(rows).toEqual([
+      { group: "moved-school", url: "https://cdn.medialit.example/logo-1" },
     ]);
   });
 

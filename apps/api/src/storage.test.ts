@@ -270,6 +270,12 @@ describe("storage on courselit.app (S1)", () => {
       const ownerA = { cookie: t.world.owner.sessionCookie, "x-school-id": t.world.schoolA.publicId };
       const stolen = await finalize(t, ownerA, uploadIdOf(upload.body));
       expect(reason(stolen.body)).toBe("media_school_mismatch");
+      // Nor an upload MediaLit names no school for.
+      const inspect = t.mediaLit.inspectUpload.bind(t.mediaLit);
+      t.mediaLit.inspectUpload = async (input) => ({ ...(await inspect(input)), group: null });
+      const unnamed = await finalize(t, t.ownerB, uploadIdOf(upload.body));
+      expect(reason(unnamed.body)).toBe("media_school_mismatch");
+      t.mediaLit.inspectUpload = inspect;
       // Neither sealed nor deleted: the right school still finalizes it.
       expect((await finalize(t, t.ownerB, uploadIdOf(upload.body))).status).toBe(201);
     } finally {

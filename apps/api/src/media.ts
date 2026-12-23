@@ -131,7 +131,8 @@ export type MediaLitDerivatives = {
 
 export type MediaLitAsset = {
   mediaLitId: string;
-  group: string;
+  /** Null when MediaLit has none: some files from older CourseLit schools. */
+  group: string | null;
   canonicalUrl: string;
   thumbnailUrl: string | null;
   fileName: string;
@@ -142,6 +143,20 @@ export type MediaLitAsset = {
   /** What MediaLit made of a video or audio file so far, when it reports it. */
   derivatives?: MediaLitDerivatives;
 };
+
+/**
+ * Whether MediaLit's answer is about the file this media entry records. An
+ * entry moved from a v0 school records its v0 group, and some of those files
+ * have no group in MediaLit; the school's own uploads always have one.
+ */
+export function isAssetOfMedia(
+  asset: Pick<MediaLitAsset, "group">,
+  media: { mediaLitGroup: string | null },
+  schoolId: string,
+): boolean {
+  if (asset.group === null) return media.mediaLitGroup !== null;
+  return asset.group === (media.mediaLitGroup ?? schoolId);
+}
 
 /** What MediaLit makes from a sealed video or audio file, set per seal. */
 export type MediaLitProcessing = {
@@ -261,7 +276,7 @@ export class MemoryMediaLitClient implements MediaLitClient {
     };
   }
 
-  async inspectUpload(input: { schoolId: string; uploadId: string }) {
+  async inspectUpload(input: { schoolId: string; uploadId: string }): Promise<MediaLitAsset> {
     const upload = this.uploads.get(input.uploadId);
     if (!upload || upload.expiresAt <= this.now()) {
       throw new Error("media_upload_invalid_or_expired");

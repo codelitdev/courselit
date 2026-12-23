@@ -4,7 +4,7 @@ import { and, asc, eq, gt } from "drizzle-orm";
 import { zipSync } from "fflate";
 import { ActivityType, recordActivity } from "./activities.js";
 import * as schema from "./db/schema/index.js";
-import type { MediaLitClient } from "./media.js";
+import { isAssetOfMedia, type MediaLitClient } from "./media.js";
 import type { AppDb } from "./types.js";
 
 export const DOWNLOAD_LINK_TTL_MS = 2 * 24 * 60 * 60 * 1000;
@@ -256,7 +256,7 @@ export async function serveLearnerDownload(
               width: media.width,
               height: media.height,
             };
-      if (asset.group !== (media.mediaLitGroup ?? input.schoolId)) continue;
+      if (!isAssetOfMedia(asset, media, input.schoolId)) continue;
       const content = await readAsset(asset.canonicalUrl);
       totalBytes += content.byteLength;
       if (totalBytes > MAX_DOWNLOAD_BYTES) {

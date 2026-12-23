@@ -354,6 +354,19 @@ describe.serial("per-media lesson reads (L5)", () => {
       .where(eq(schema.media.publicId, video.id));
     expect((await read()).status).toBe(200);
 
+    // Some v0 files have no group in MediaLit. Only a moved file may lack one,
+    // and a file with another school's group is still refused.
+    mediaLit.getAsset = async (input) => ({ ...(await live(input)), group: null });
+    expect((await read()).status).toBe(200);
+    mediaLit.getAsset = async (input) => ({ ...(await live(input)), group: "other-school" });
+    expect((await read()).status).not.toBe(200);
+    await runtime.db
+      .update(schema.media)
+      .set({ mediaLitGroup: null })
+      .where(eq(schema.media.publicId, video.id));
+    mediaLit.getAsset = async (input) => ({ ...(await live(input)), group: null });
+    expect((await read()).status).not.toBe(200);
+
     // When MediaLit can't be reached, a public video still plays its original.
     mediaLit.getAsset = async () => {
       throw new Error("medialit_request_failed_503");

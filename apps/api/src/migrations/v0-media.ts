@@ -301,7 +301,8 @@ export async function checkV0MediaOnServer(
         updates.push({
           id: row.id,
           set: {
-            mediaLitGroup: asset.group,
+            // A file without a group in MediaLit keeps the one recorded for it.
+            ...(asset.group === null ? {} : { mediaLitGroup: asset.group }),
             byteSize: asset.byteSize,
             // A public file is fetched by its stored URL, also by the server
             // (downloads), so it's the one MediaLit gives, not the bundle's.
