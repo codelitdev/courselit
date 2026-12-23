@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { MediaLit, MediaLitRequestError as SdkRequestError } from "medialit";
 import type {
   MediaAccessPolicy,
   MediaLitAsset,
@@ -130,41 +131,40 @@ export class MediaLitRequestError extends Error {
   }
 }
 
-function retryAfterSeconds(value: string | null): number | null {
-  if (!value) return null;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds)) return Math.max(0, seconds);
-  const date = Date.parse(value);
-  return Number.isFinite(date) ? Math.max(0, (date - Date.now()) / 1000) : null;
+/** The SDK's message for an ID that isn't a MediaLit ID; it refuses one
+ * before making a request. */
+const SDK_INVALID_MEDIA_ID = "Invalid media ID";
+
+/**
+ * Runs one SDK call and gives its failures the errors CourseLit expects: a
+ * `MediaLitRequestError` for an error response (callers read its status and
+ * Retry-After), and `medialit_invalid_response` for a body that isn't JSON.
+ * An ID the SDK refuses can't name a MediaLit file, so it is a 404.
+ */
+async function call<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof SdkRequestError) {
+      throw new MediaLitRequestError(error.status, error.retryAfterSeconds);
+    }
+    if (error instanceof Error && error.message === SDK_INVALID_MEDIA_ID) {
+      throw new MediaLitRequestError(404);
+    }
+    if (error instanceof SyntaxError) throw new Error("medialit_invalid_response");
+    throw error;
+  }
 }
 
 export class HttpMediaLitClient implements MediaLitClient {
   private readonly endpoint: string;
-  private readonly apiKey: string;
+  private readonly sdk: MediaLit;
 
   constructor(input: { endpoint: string; apiKey: string }) {
     this.endpoint = endpointFromEnv(input.endpoint);
-    this.apiKey = input.apiKey.trim();
-    if (!this.apiKey) throw new Error("MEDIALIT_SERVER_AND_APIKEY_REQUIRED");
-  }
-
-  private async request(path: string, init: RequestInit = {}): Promise<unknown> {
-    const response = await fetch(`${this.endpoint}${path}`, {
-      ...init,
-      headers: {
-        "x-medialit-apikey": this.apiKey,
-        ...(init.headers ?? {}),
-      },
-    });
-    if (!response.ok) {
-      throw new MediaLitRequestError(response.status, retryAfterSeconds(response.headers.get("retry-after")));
-    }
-    if (response.status === 204) return null;
-    try {
-      return await response.json();
-    } catch {
-      throw new Error("medialit_invalid_response");
-    }
+    const apiKey = input.apiKey.trim();
+    if (!apiKey) throw new Error("MEDIALIT_SERVER_AND_APIKEY_REQUIRED");
+    this.sdk = new MediaLit({ apiKey, endpoint: this.endpoint });
   }
 
   async authorizeUpload(input: {
@@ -180,12 +180,10 @@ export class HttpMediaLitClient implements MediaLitClient {
     void input.mimeType;
     void input.byteSize;
     void input.purpose;
-    const result = (await this.request("/media/signature/create", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ group: input.schoolId }),
-    })) as { signature?: unknown };
-    const signature = requiredString(result.signature, "signature");
+    const signature = requiredString(
+      await call(() => this.sdk.getSignature({ group: input.schoolId })),
+      "signature",
+    );
     return {
       // MediaLit allocates its asset ID after the browser upload. The returned
       // ID is retained for the local provider; real clients finalize with the
@@ -215,35 +213,19 @@ export class HttpMediaLitClient implements MediaLitClient {
     processing: MediaLitProcessing;
   }) {
     void input.schoolId;
-    const response = await this.request(
-      `/media/seal/${encodeURIComponent(input.uploadId)}`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ processing: input.processing }),
-      },
+    return assetFromResponse(
+      await call(() => this.sdk.seal(input.uploadId, { processing: input.processing })),
     );
-    return assetFromResponse(response);
   }
 
   async getAsset(input: { schoolId: string; mediaLitId: string }) {
     void input.schoolId;
-    const response = await this.request(
-      `/media/get/${encodeURIComponent(input.mediaLitId)}`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-      },
-    );
-    return assetFromResponse(response);
+    return assetFromResponse(await call(() => this.sdk.get(input.mediaLitId)));
   }
 
   async deleteAsset(input: { schoolId: string; mediaLitId: string }) {
     void input.schoolId;
-    await this.request(`/media/delete/${encodeURIComponent(input.mediaLitId)}`, {
-      method: "DELETE",
-      headers: { "content-type": "application/json" },
-    });
+    await call(() => this.sdk.delete(input.mediaLitId));
   }
 }
 
