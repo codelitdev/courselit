@@ -23,7 +23,12 @@ import { queueAccessGrantedEmail, queueLeadMagnetEmail } from "./school-emails.j
 import { type LearnerProfileFields, readLearnerProfile } from "./learner-profile.js";
 import { type SendLitConfig, sendLitConfig } from "./sendlit-client.js";
 import { type MarketingConsent, MarketingConsentSource } from "./marketing-consent.js";
-import type { MediaLitAsset, MediaLitClient, MediaLitDerivatives } from "./media.js";
+import {
+  isAssetOfMedia,
+  type MediaLitAsset,
+  type MediaLitClient,
+  type MediaLitDerivatives,
+} from "./media.js";
 import { type ProductDto, productFeaturedImageFor } from "./products.js";
 import { productSubscriptionsForMemberships } from "./product-subscriptions.js";
 import { loadSchoolByPublicId } from "./schools.js";
@@ -359,7 +364,7 @@ export async function getLearnerLessonMedia(
       }
     }
   }
-  if (liveAsset && liveAsset.group !== (media.mediaLitGroup ?? input.schoolId)) {
+  if (liveAsset && !isAssetOfMedia(liveAsset, media, input.schoolId)) {
     return { ok: false, error: createPlatformError("internal_error") };
   }
   const asset = liveAsset ?? {

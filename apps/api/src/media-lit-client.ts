@@ -87,7 +87,11 @@ function assetFromResponse(value: unknown): MediaLitAsset {
   const derivatives = derivativesFromResponse(response.derivatives);
   return {
     mediaLitId: requiredString(response.mediaId, "media_id"),
-    group: requiredString(response.group, "group"),
+    // Callers check it: uploads need the school's group, moved files may have none.
+    group:
+      typeof response.group === "string" && response.group.length > 0
+        ? response.group
+        : null,
     canonicalUrl: requiredString(response.file, "file_url"),
     thumbnailUrl:
       typeof response.thumbnail === "string" && response.thumbnail.length > 0

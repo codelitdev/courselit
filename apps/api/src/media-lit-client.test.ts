@@ -267,6 +267,16 @@ describe("MediaLit HTTP client", () => {
     expect(calls).toEqual([]);
   });
 
+  it("reads a file that has no group, as some older files don't", async () => {
+    const { group: _group, ...withoutGroup } = sealedWebp;
+    recordCalls(() => Response.json(withoutGroup));
+    const asset = await client().getAsset({
+      schoolId: "school-internal-id",
+      mediaLitId: mediaId,
+    });
+    expect(asset).toMatchObject({ group: null, canonicalUrl: sealedWebp.file });
+  });
+
   it("keeps the status of an error page that isn't JSON", async () => {
     recordCalls(() => new Response("<html>Bad gateway</html>", { status: 502 }));
     await expect(

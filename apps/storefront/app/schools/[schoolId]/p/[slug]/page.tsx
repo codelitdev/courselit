@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { PublicCommunityDetail } from "@/components/public-community-detail";
 import { PublicProductDetail } from "@/components/public-product-detail";
 import { loadPublicPage, PublicSitePage } from "@/components/public-site-page";
@@ -13,10 +13,12 @@ import {
 } from "@/lib/courselit-public";
 import { getStorefrontTranslator } from "@/lib/i18n";
 import { metadataForPublicPage } from "@/lib/public-page-metadata";
+import { sitePagePath, sitePageSlugForOldPath } from "@/lib/site-page-path";
 import { productJsonLd } from "@/lib/structured-data";
 
 interface Props {
   params: Promise<{ schoolId: string; slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -37,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function PublicSalesPage({ params }: Props) {
+export default async function PublicSalesPage({ params, searchParams }: Props) {
   const { schoolId, slug } = await params;
   const product = await getPublicProductDetail(schoolId, slug);
   if (product) {
@@ -77,6 +79,11 @@ export default async function PublicSalesPage({ params }: Props) {
       />
     );
   }
+
+  // CourseLit 0.74 served a school's own pages here, so links shared before the
+  // school moved still come this way. They now live at `/<slug>`.
+  const { page } = await loadPublicPage(sitePageSlugForOldPath(slug), schoolId);
+  if (page) permanentRedirect(sitePagePath(page.slug, await searchParams));
 
   notFound();
 }
