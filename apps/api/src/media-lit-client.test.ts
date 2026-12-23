@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { createMediaLitClientFromEnv, HttpMediaLitClient } from "./media-lit-client.js";
+import { createMediaLitClientFromEnv, HttpMediaLitClient, MediaLitRequestError } from "./media-lit-client.js";
 import { LEARNER_MEDIA_PROCESSING, STAFF_MEDIA_PROCESSING } from "./media.js";
 
 const originalFetch = globalThis.fetch;
@@ -241,6 +241,20 @@ describe("MediaLit HTTP client", () => {
         body: { processing: STAFF_MEDIA_PROCESSING },
       },
     ]);
+  });
+
+  it("tells the caller how long MediaLit asks it to wait", async () => {
+    recordCalls(() =>
+      Response.json(
+        { error: "too_many_requests" },
+        { status: 429, headers: { "Retry-After": "23" } },
+      ),
+    );
+    const error = await client()
+      .getAsset({ schoolId: "school-internal-id", mediaLitId: mediaId })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(MediaLitRequestError);
+    expect(error).toMatchObject({ message: "medialit_request_failed_429", status: 429, retryAfterSeconds: 23 });
   });
 
   it("seals with the processing CourseLit chose", async () => {

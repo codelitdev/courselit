@@ -193,10 +193,32 @@ export async function catalogV0Media(
 export type V0MediaCheck = {
   counts: { checked: number; found: number; missing: number };
   /** Set when the check couldn't run, so the files' presence is unknown. */
-  failure: "medialit_unreachable" | "medialit_key_rejected" | null;
+  failure: "medialit_unreachable" | "medialit_key_rejected" | "medialit_rate_limited" | null;
 };
 
 type MediaLitLookup = Pick<MediaLitClient, "getAsset">;
+
+/**
+ * MediaLit limits each API key's requests (120 a minute by default), so a
+ * school with more files than that is always told to slow down part way.
+ * The check waits as long as MediaLit asks and carries on; it gives up only
+ * when MediaLit keeps refusing for this long in a row.
+ */
+const RATE_LIMIT_PATIENCE_MS = 10 * 60_000;
+/** Without a usable Retry-After, how long to wait (and the most to wait at once). */
+const RATE_LIMIT_WAIT_MS = { fallback: 10_000, max: 120_000 };
+/** Retries of a lookup that failed briefly (5xx, a dropped connection), with these waits. */
+const BRIEF_FAILURE_WAITS_MS = [1_000, 3_000, 10_000];
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function retryAfterMs(error: unknown): number {
+  const seconds = (error as { retryAfterSeconds?: unknown } | null)?.retryAfterSeconds;
+  const ms = typeof seconds === "number" && Number.isFinite(seconds) ? seconds * 1000 : RATE_LIMIT_WAIT_MS.fallback;
+  return Math.min(Math.max(ms, 1_000), RATE_LIMIT_WAIT_MS.max);
+}
+
+class RateLimited extends Error {}
 
 function httpStatus(error: unknown): number | null {
   const match = /^medialit_request_failed_(\d{3})$/.exec(
@@ -214,8 +236,16 @@ function httpStatus(error: unknown): number | null {
  */
 export async function checkV0MediaOnServer(
   db: AppDb,
-  input: { schoolId: string; mediaLit: MediaLitLookup; clock: Clock; concurrency?: number },
+  input: {
+    schoolId: string;
+    mediaLit: MediaLitLookup;
+    clock: Clock;
+    concurrency?: number;
+    /** Waits between retries; tests pass one that doesn't. */
+    sleep?: (ms: number) => Promise<void>;
+  },
 ): Promise<V0MediaCheck> {
+  const wait = input.sleep ?? sleep;
   const rows = await db
     .select({
       id: schema.media.id,
@@ -231,14 +261,42 @@ export async function checkV0MediaOnServer(
   };
   const updates: Array<{ id: string; set: Partial<typeof schema.media.$inferInsert> }> = [];
   let next = 0;
+  // When MediaLit asks to slow down, every worker waits until then.
+  let pausedUntil = 0;
+  const lookup = async (mediaLitId: string) => {
+    let briefFailures = 0;
+    let waitedForLimit = 0;
+    for (;;) {
+      const pause = pausedUntil - Date.now();
+      if (pause > 0) await wait(pause);
+      try {
+        return await input.mediaLit.getAsset({ schoolId: input.schoolId, mediaLitId });
+      } catch (error) {
+        const status = httpStatus(error);
+        if (status === 429) {
+          const ms = retryAfterMs(error);
+          waitedForLimit += ms;
+          if (waitedForLimit > RATE_LIMIT_PATIENCE_MS) throw new RateLimited();
+          pausedUntil = Math.max(pausedUntil, Date.now() + ms);
+          continue;
+        }
+        const brief =
+          status === null
+            ? !(error instanceof Error && error.message.startsWith("medialit_invalid_"))
+            : status >= 500;
+        if (brief && briefFailures < BRIEF_FAILURE_WAITS_MS.length) {
+          await wait(BRIEF_FAILURE_WAITS_MS[briefFailures++]!);
+          continue;
+        }
+        throw error;
+      }
+    }
+  };
   const worker = async () => {
     while (!check.failure && next < rows.length) {
       const row = rows[next++]!;
       try {
-        const asset = await input.mediaLit.getAsset({
-          schoolId: input.schoolId,
-          mediaLitId: row.mediaLitId,
-        });
+        const asset = await lookup(row.mediaLitId);
         check.counts.found += 1;
         updates.push({
           id: row.id,
@@ -253,6 +311,10 @@ export async function checkV0MediaOnServer(
           },
         });
       } catch (error) {
+        if (error instanceof RateLimited) {
+          check.failure = "medialit_rate_limited";
+          continue;
+        }
         const status = httpStatus(error);
         if (status === 404) {
           check.counts.missing += 1;

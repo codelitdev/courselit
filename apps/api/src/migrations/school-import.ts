@@ -150,6 +150,8 @@ export async function importSchoolBundle(
      * uses; null when none is configured. Omitted, the files aren't checked.
      */
     mediaLit?: Parameters<typeof checkV0MediaOnServer>[1]["mediaLit"] | null;
+    /** Waits between MediaLit retries; tests pass one that returns at once. */
+    sleep?: (ms: number) => Promise<void>;
     /** The school's 1.0 subdomain, instead of v0's name (`--subdomain`). */
     subdomain?: string | null;
     /**
@@ -513,6 +515,7 @@ export async function importSchoolBundle(
           schoolId: mapping.targetId,
           mediaLit: input.mediaLit,
           clock: input.clock,
+          sleep: input.sleep,
         });
         if (blocked) throw new Rollback();
       }
@@ -569,6 +572,8 @@ const MEDIA_FAILURES: Record<NonNullable<V0MediaCheck["failure"]>, string> = {
     "This installation's MediaLit server couldn't be reached, so the school's files couldn't be checked.",
   medialit_key_rejected:
     "This installation's MediaLit server refused its API key, so the school's files couldn't be checked.",
+  medialit_rate_limited:
+    "This installation's MediaLit server kept saying it had too many requests for 10 minutes, so the school's files couldn't all be checked. Run migrate again later.",
 };
 
 const SAME_MEDIALIT =
@@ -586,6 +591,7 @@ async function checkMedia(
     schoolId: string;
     mediaLit: Parameters<typeof checkV0MediaOnServer>[1]["mediaLit"] | null;
     clock: Clock;
+    sleep?: (ms: number) => Promise<void>;
   },
 ): Promise<boolean> {
   if (!input.mediaLit) {
@@ -605,6 +611,7 @@ async function checkMedia(
     schoolId: input.schoolId,
     mediaLit: input.mediaLit,
     clock: input.clock,
+    sleep: input.sleep,
   });
   const { checked, found, missing } = check.counts;
   report.steps.push({
