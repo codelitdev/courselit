@@ -257,6 +257,30 @@ describe("MediaLit HTTP client", () => {
     expect(error).toMatchObject({ message: "medialit_request_failed_429", status: 429, retryAfterSeconds: 23 });
   });
 
+  it("treats an ID that can't name a MediaLit file as missing, without a request", async () => {
+    const calls = recordCalls(() => Response.json(sealedWebp));
+    const error = await client()
+      .getAsset({ schoolId: "school-internal-id", mediaLitId: "../signature/create" })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(MediaLitRequestError);
+    expect(error).toMatchObject({ message: "medialit_request_failed_404", status: 404 });
+    expect(calls).toEqual([]);
+  });
+
+  it("keeps the status of an error page that isn't JSON", async () => {
+    recordCalls(() => new Response("<html>Bad gateway</html>", { status: 502 }));
+    await expect(
+      client().getAsset({ schoolId: "school-internal-id", mediaLitId: mediaId }),
+    ).rejects.toThrow("medialit_request_failed_502");
+  });
+
+  it("rejects a successful response that isn't JSON", async () => {
+    recordCalls(() => new Response("not json", { status: 200 }));
+    await expect(
+      client().getAsset({ schoolId: "school-internal-id", mediaLitId: mediaId }),
+    ).rejects.toThrow("medialit_invalid_response");
+  });
+
   it("seals with the processing CourseLit chose", async () => {
     const calls = recordCalls(() => Response.json(sealedWebp));
     await client().finalizeUpload({
