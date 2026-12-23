@@ -1,6 +1,6 @@
 {
   "name": "courselit",
-  "version": "0.80.0-alpha.4",
+  "version": "0.80.0-alpha.5",
   "description": "Install a self-hosted CourseLit on one server",
   "type": "module",
   "bin": {
