@@ -119,6 +119,25 @@ function endpointFromEnv(value: string | undefined): string {
   return url.toString().replace(/\/$/, "");
 }
 
+/** A request MediaLit answered with an error status (`medialit_request_failed_<status>`). */
+export class MediaLitRequestError extends Error {
+  constructor(
+    readonly status: number,
+    /** From `Retry-After`, when MediaLit sent one (it does with 429). */
+    readonly retryAfterSeconds: number | null = null,
+  ) {
+    super(`medialit_request_failed_${status}`);
+  }
+}
+
+function retryAfterSeconds(value: string | null): number | null {
+  if (!value) return null;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds);
+  const date = Date.parse(value);
+  return Number.isFinite(date) ? Math.max(0, (date - Date.now()) / 1000) : null;
+}
+
 export class HttpMediaLitClient implements MediaLitClient {
   private readonly endpoint: string;
   private readonly apiKey: string;
@@ -137,7 +156,9 @@ export class HttpMediaLitClient implements MediaLitClient {
         ...(init.headers ?? {}),
       },
     });
-    if (!response.ok) throw new Error(`medialit_request_failed_${response.status}`);
+    if (!response.ok) {
+      throw new MediaLitRequestError(response.status, retryAfterSeconds(response.headers.get("retry-after")));
+    }
     if (response.status === 204) return null;
     try {
       return await response.json();

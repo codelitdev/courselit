@@ -3,6 +3,7 @@ import type { Bundle } from "@courselit/migration-bundle";
 import { eq } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import type { MediaLitAsset } from "../media.js";
+import { MediaLitRequestError } from "../media-lit-client.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "../runtime.js";
 import { readLessonQuiz } from "@courselit/lesson-content";
 import { importSchoolBundle } from "./school-import.js";
@@ -374,14 +375,22 @@ describe.serial("school import from a bundle", () => {
   });
 });
 
-/** A MediaLit server that holds `files` (media ID → group) and answers like the HTTP client. */
-function mediaLitHolding(files: Record<string, string>, failWith?: number) {
+/**
+ * A MediaLit server that holds `files` (media ID → group) and answers like
+ * the HTTP client. With `failWith`, its first `failures` answers (all, by
+ * default) are that status, a 429 asking to wait 30 seconds.
+ */
+function mediaLitHolding(files: Record<string, string>, failWith?: number, failures = Number.POSITIVE_INFINITY) {
   const asked: string[] = [];
+  let failed = 0;
   return {
     asked,
     getAsset: async ({ mediaLitId }: { schoolId: string; mediaLitId: string }) => {
       asked.push(mediaLitId);
-      if (failWith) throw new Error(`medialit_request_failed_${failWith}`);
+      if (failWith && failed < failures) {
+        failed += 1;
+        throw new MediaLitRequestError(failWith, failWith === 429 ? 30 : null);
+      }
       const group = files[mediaLitId];
       if (!group) throw new Error("medialit_request_failed_404");
       return {
@@ -478,7 +487,7 @@ describe.serial("school import's media check", () => {
   it("blocks when the files aren't there or the server can't tell", async () => {
     const { clock, db, schools } = await setup();
     const run = (mediaLit: Parameters<typeof importSchoolBundle>[1]["mediaLit"]) =>
-      importSchoolBundle(db, { bundle: bundle(), clock, mode: "apply", oneSchool: true, mediaLit });
+      importSchoolBundle(db, { bundle: bundle(), clock, mode: "apply", oneSchool: true, mediaLit, sleep: async () => {} });
 
     const elsewhere = await run(mediaLitHolding({}));
     expect(elsewhere.status).toBe("blocked");
@@ -489,10 +498,45 @@ describe.serial("school import's media check", () => {
     expect((await run(mediaLitHolding({}, 502))).blocking.map((item) => item.code)).toEqual([
       "medialit_unreachable",
     ]);
+    // Still too many requests after waiting ten minutes.
+    expect((await run(mediaLitHolding({}, 429))).blocking.map((item) => item.code)).toEqual([
+      "medialit_rate_limited",
+    ]);
     expect((await run(null)).blocking.map((item) => item.code)).toEqual([
       "medialit_not_configured",
     ]);
     expect(await schools()).toEqual([]);
+  });
+
+  it("waits when MediaLit asks it to slow down, and retries a brief failure", async () => {
+    const { clock, db } = await setup();
+    const waits: number[] = [];
+    const run = (mediaLit: ReturnType<typeof mediaLitHolding>) =>
+      importSchoolBundle(db, {
+        bundle: bundle(),
+        clock,
+        mode: "dry_run",
+        oneSchool: true,
+        mediaLit,
+        sleep: async (ms) => {
+          waits.push(ms);
+        },
+      });
+
+    // MediaLit limits requests per API key; a school with many files meets it.
+    const limited = mediaLitHolding({ "logo-1": "moved-school" }, 429, 3);
+    const report = await run(limited);
+    expect(report.status).toBe("checked");
+    expect(report.steps.find((step) => step.name === "media")?.counts).toEqual({ checked: 1, found: 1, missing: 0 });
+    expect(limited.asked).toHaveLength(4);
+    // As long as its Retry-After says.
+    expect(waits.length).toBeGreaterThan(0);
+    expect(Math.max(...waits)).toBeGreaterThan(25_000);
+    expect(Math.max(...waits)).toBeLessThanOrEqual(30_000);
+
+    const flaky = mediaLitHolding({ "logo-1": "moved-school" }, 502, 2);
+    expect((await run(flaky)).status).toBe("checked");
+    expect(flaky.asked).toHaveLength(3);
   });
 
   it("needs no MediaLit server for a school without files", async () => {
