@@ -23,6 +23,7 @@ import { getPageBySlug, getSettings } from "../../../lib/courselit-public";
 import { getSchoolLocale } from "../../../lib/i18n";
 import { appleTouchIconPath, pwaColors, pwaShortName } from "../../../lib/pwa";
 import { siteLogoAlt, siteLogoUrl, siteTitle } from "../../../lib/site-branding";
+import { THEME_MODE_SCRIPT } from "../../../lib/theme-mode";
 import { ServiceWorkerRegistrar } from "../../../components/pwa/service-worker-registrar";
 
 // This is the storefront's root layout, so `<html lang>` is the school's
@@ -200,7 +201,13 @@ export default async function SchoolLayout({
       lang={locale}
       data-product="courselit"
       className={`${hankenGrotesk.variable} ${splineSansMono.variable} font-sans`}
+      // The script below may add the `dark` class before React hydrates.
+      suppressHydrationWarning
     >
+      <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a constant script, with no user input. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_MODE_SCRIPT }} />
+      </head>
       <body className="antialiased">
         <SchoolProvider schoolId={schoolId}>
           <LearnerIntlProvider locale={locale} messages={messages}>

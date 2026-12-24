@@ -3,6 +3,7 @@
 import { COURSELIT_CLASSIC_THEME } from "@courselit/page-blocks/theme";
 import type { Theme, ThemeStyle } from "@frontlit/page-builder/models";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { THEME_MODE_KEY } from "@/lib/theme-mode";
 
 const SchoolThemeContext = createContext<Theme | null>(null);
 const SchoolBrandContext = createContext<{
@@ -13,7 +14,6 @@ const SchoolBrandContext = createContext<{
 }>({ title: null, subtitle: null, logoUrl: null, logoAlt: null });
 
 type SchoolThemeMode = "light" | "dark";
-const SCHOOL_THEME_MODE_KEY = "courselit-learner-theme-mode";
 const SchoolThemeModeContext = createContext<{
   mode: SchoolThemeMode;
   mounted: boolean;
@@ -80,7 +80,7 @@ export function SchoolThemeModeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setMounted(true);
     try {
-      const saved = window.localStorage.getItem(SCHOOL_THEME_MODE_KEY);
+      const saved = window.localStorage.getItem(THEME_MODE_KEY);
       if (saved === "light" || saved === "dark") setMode(saved);
     } catch {
       // Keep the light default when storage is unavailable.
@@ -91,7 +91,7 @@ export function SchoolThemeModeProvider({ children }: { children: ReactNode }) {
     if (!mounted) return;
     document.documentElement.classList.toggle("dark", mode === "dark");
     try {
-      window.localStorage.setItem(SCHOOL_THEME_MODE_KEY, mode);
+      window.localStorage.setItem(THEME_MODE_KEY, mode);
     } catch {
       // The preference still applies for this visit when storage is unavailable.
     }
