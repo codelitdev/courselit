@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
@@ -107,6 +107,36 @@ describe.serial("learners enrolling themselves", () => {
     expect(await memberships(id)).toMatchObject([
       { status: "active", paymentPlanId: null },
     ]);
+  });
+
+  it("sends them to checkout for a product only paid community plans include", async () => {
+    const { id } = await course("In the community", []);
+    const [community] = await runtime.db
+      .select()
+      .from(schema.communities)
+      .where(eq(schema.communities.schoolId, world.schoolA.id));
+    const plan = async (body: Record<string, unknown>) => {
+      const added = await dispatch(runtime, {
+        method: "POST",
+        path: `/v1/communities/${community!.publicId}/plans`,
+        headers: staff,
+        body: { ...body, includedProducts: [id] },
+      });
+      expect(added.status).toBe(201);
+      return added.body as { id: string };
+    };
+    const paid = await plan({ ...PAID, name: "Members" });
+    expect(await enrol(id)).toMatchObject({
+      status: 409,
+      body: { details: { reason: "checkout_required" } },
+    });
+    // A free community plan with the product means it can be had for nothing.
+    const free = await plan({ ...FREE, name: "Free members" });
+    expect((await enrol(id)).status).toBe(201);
+    await runtime.db
+      .update(schema.storefrontPlans)
+      .set({ status: "archived" })
+      .where(inArray(schema.storefrontPlans.publicId, [paid.id, free.id]));
   });
 
   it("leaves access they already have as it is", async () => {

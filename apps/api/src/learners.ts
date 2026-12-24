@@ -29,7 +29,11 @@ import {
   type MediaLitClient,
   type MediaLitDerivatives,
 } from "./media.js";
-import { type ProductDto, productFeaturedImageFor } from "./products.js";
+import {
+  includedInActiveCommunityPlan,
+  type ProductDto,
+  productFeaturedImageFor,
+} from "./products.js";
 import { productSubscriptionsForMemberships } from "./product-subscriptions.js";
 import { loadSchoolByPublicId } from "./schools.js";
 import {
@@ -1276,8 +1280,9 @@ export async function ensureLearnerProductMembership(
 
 /**
  * The plan under which a learner can enrol themselves without a checkout: the
- * product's free plan, or null for a product that has no plans at all.
- * `undefined` when every active plan costs money, so access is bought.
+ * product's free plan, or null for a product that isn't sold. `undefined` when
+ * access is bought: every active plan costs money, or the product has none of
+ * its own and only paid community plans include it.
  */
 async function selfEnrolmentPlanId(
   db: AppDb,
@@ -1298,7 +1303,14 @@ async function selfEnrolmentPlanId(
         eq(schema.storefrontPlans.status, "active"),
       ),
     );
-  if (plans.length === 0) return null;
+  if (plans.length === 0) {
+    const sold =
+      (await includedInActiveCommunityPlan(db, schoolId, productPublicId)) &&
+      !(await includedInActiveCommunityPlan(db, schoolId, productPublicId, {
+        freeOnly: true,
+      }));
+    return sold ? undefined : null;
+  }
   return plans.find((plan) => plan.kind === "free")?.publicId;
 }
 
