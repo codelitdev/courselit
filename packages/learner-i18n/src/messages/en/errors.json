@@ -14,6 +14,7 @@
     "already_member": "You already have access.",
     "sign_in_method_disabled": "This sign-in method isn't available here.",
     "sso_required": "Sign in with your organization's account.",
+    "sso_unavailable": "Your school requires single sign-on for this email address, but it isn't available right now. Please contact your school.",
     "captcha_required": "Complete the verification and try again.",
     "captcha_failed": "The verification failed. Try again.",
     "checkout_in_progress": "A checkout is already in progress. Finish it, or try again in a few minutes.",

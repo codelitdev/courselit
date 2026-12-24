@@ -86,7 +86,7 @@ Section **1. Give these to your identity provider** shows the ACS URL, the entit
 
 If you didn't paste the metadata in the first step, fill in **2. Your identity provider's settings**: the provider's sign-in URL (it must start with `https://`) and its signing certificate.
 
-To rotate a certificate, add the new one next to the old one. Saving puts the connection back to draft, like any change to these settings (see [Change or turn off a connection](#change-or-turn-off-a-connection)). Run a test sign-in and turn it on again. Remove the old certificate after the provider has switched to the new one.
+To rotate a certificate, add the new one next to the old one. Saving puts the connection back to draft, like any change to these settings (see [Change or turn off a connection](#change-or-turn-off-a-connection)). Run a test sign-in and turn it on again soon: if SSO is required for a domain, its learners can't sign in until you do. Remove the old certificate after the provider has switched to the new one.
 
 </Step>
 
@@ -164,7 +164,7 @@ When SSO is required for a learner's domain and the learner asks for an email co
 
 ## Change or turn off a connection
 
-- **Changing the sign-in URL, the certificates or the subject attribute** puts the connection back to draft and signs out every learner who signed in with SSO. Test it again, then turn it on.
+- **Changing the sign-in URL, the certificates or the subject attribute** puts the connection back to draft and signs out every learner who signed in with SSO. Test it again, then turn it on. If SSO is required for your verified domains, it stays required while the connection is in draft: learners on those domains can't sign in until you turn the connection on again or turn off **Require SSO for these domains**. The school's owner can still sign in with another method.
 - **Turning a connection off** signs out every learner who signed in with SSO, at once. It can be turned on again without a new test as long as its settings haven't changed.
 - **Deleting a connection** removes its domains and the links between learners and their identity provider accounts. The learners themselves stay in the school, and can sign in with the other methods.
 

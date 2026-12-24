@@ -123411,6 +123411,9 @@
                               "required_for_domains"
                             ]
                           },
+                          "enforcementHeld": {
+                            "type": "boolean"
+                          },
                           "maxSessionMinutes": {
                             "type": "integer",
                             "nullable": true
@@ -123530,6 +123533,7 @@
                           "status",
                           "displayName",
                           "enforcement",
+                          "enforcementHeld",
                           "maxSessionMinutes",
                           "idpEntityId",
                           "idpSsoUrl",
@@ -123788,6 +123792,9 @@
                         "required_for_domains"
                       ]
                     },
+                    "enforcementHeld": {
+                      "type": "boolean"
+                    },
                     "maxSessionMinutes": {
                       "type": "integer",
                       "nullable": true
@@ -123907,6 +123914,7 @@
                     "status",
                     "displayName",
                     "enforcement",
+                    "enforcementHeld",
                     "maxSessionMinutes",
                     "idpEntityId",
                     "idpSsoUrl",
@@ -124208,6 +124216,9 @@
                         "required_for_domains"
                       ]
                     },
+                    "enforcementHeld": {
+                      "type": "boolean"
+                    },
                     "maxSessionMinutes": {
                       "type": "integer",
                       "nullable": true
@@ -124327,6 +124338,7 @@
                     "status",
                     "displayName",
                     "enforcement",
+                    "enforcementHeld",
                     "maxSessionMinutes",
                     "idpEntityId",
                     "idpSsoUrl",
@@ -124637,6 +124649,9 @@
                         "required_for_domains"
                       ]
                     },
+                    "enforcementHeld": {
+                      "type": "boolean"
+                    },
                     "maxSessionMinutes": {
                       "type": "integer",
                       "nullable": true
@@ -124756,6 +124771,7 @@
                     "status",
                     "displayName",
                     "enforcement",
+                    "enforcementHeld",
                     "maxSessionMinutes",
                     "idpEntityId",
                     "idpSsoUrl",
@@ -126795,6 +126811,9 @@
                         "required_for_domains"
                       ]
                     },
+                    "enforcementHeld": {
+                      "type": "boolean"
+                    },
                     "maxSessionMinutes": {
                       "type": "integer",
                       "nullable": true
@@ -126914,6 +126933,7 @@
                     "status",
                     "displayName",
                     "enforcement",
+                    "enforcementHeld",
                     "maxSessionMinutes",
                     "idpEntityId",
                     "idpSsoUrl",
@@ -127283,6 +127303,9 @@
                         "required_for_domains"
                       ]
                     },
+                    "enforcementHeld": {
+                      "type": "boolean"
+                    },
                     "maxSessionMinutes": {
                       "type": "integer",
                       "nullable": true
@@ -127402,6 +127425,7 @@
                     "status",
                     "displayName",
                     "enforcement",
+                    "enforcementHeld",
                     "maxSessionMinutes",
                     "idpEntityId",
                     "idpSsoUrl",

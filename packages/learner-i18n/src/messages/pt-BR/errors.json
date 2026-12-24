@@ -14,6 +14,7 @@
     "already_member": "Você já tem acesso.",
     "sign_in_method_disabled": "Este método de acesso não está disponível aqui.",
     "sso_required": "Entre com a conta da sua organização.",
+    "sso_unavailable": "Sua escola exige login único para este endereço de e-mail, mas ele não está disponível no momento. Entre em contato com a sua escola.",
     "captcha_required": "Conclua a verificação e tente novamente.",
     "captcha_failed": "A verificação falhou. Tente novamente.",
     "checkout_in_progress": "Já há um pagamento em andamento. Conclua-o ou tente novamente em alguns minutos.",

@@ -2009,6 +2009,8 @@ export const ssoConnectionSchema = z.object({
   status: ssoConnectionStatusSchema,
   displayName: z.string(),
   enforcement: ssoEnforcementSchema,
+  /** True while a draft that was changed after being on still requires SSO for its verified domains. */
+  enforcementHeld: z.boolean(),
   maxSessionMinutes: z.number().int().nullable(),
   idpEntityId: z.string().nullable(),
   idpSsoUrl: z.string().nullable(),

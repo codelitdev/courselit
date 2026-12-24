@@ -14,6 +14,7 @@
     "already_member": "Du hast bereits Zugang.",
     "sign_in_method_disabled": "Diese Anmeldemethode ist hier nicht verfügbar.",
     "sso_required": "Melde dich mit dem Konto deiner Organisation an.",
+    "sso_unavailable": "Deine Schule verlangt für diese E-Mail-Adresse Single Sign-on, das im Moment nicht verfügbar ist. Bitte wende dich an deine Schule.",
     "captcha_required": "Schließe die Überprüfung ab und versuche es erneut.",
     "captcha_failed": "Die Überprüfung ist fehlgeschlagen. Versuche es erneut.",
     "checkout_in_progress": "Ein Bezahlvorgang läuft bereits. Schließe ihn ab oder versuche es in ein paar Minuten erneut.",
