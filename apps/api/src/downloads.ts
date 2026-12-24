@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { type Clock, createPlatformError, serializeDate, uuidv7 } from "@codelitdev/platform";
 import { and, asc, eq, gt } from "drizzle-orm";
-import { zipSync } from "fflate";
 import { ActivityType, recordActivity } from "./activities.js";
+import { createKeyedQueue, withArchiveSlot, zipFiles } from "./archive-build.js";
 import * as schema from "./db/schema/index.js";
 import { isAssetOfMedia, type MediaLitClient } from "./media.js";
 import type { AppDb } from "./types.js";
@@ -134,22 +134,44 @@ function assetFileName(value: string, fallback: string): string {
   return safeFileName(value, fallback);
 }
 
-export async function serveLearnerDownload(
+type ServeDownloadInput = {
+  schoolId: string;
+  schoolAccountId?: string;
+  learnerId?: string;
+  token: string;
+  requestId: string;
+  fetchAsset?: (url: string) => Promise<Uint8Array>;
+};
+
+type ServeDownloadResult =
+  | { ok: true; value: LearnerDownloadResult }
+  | { ok: false; error: ReturnType<typeof createPlatformError> };
+
+const learnerDownloads = createKeyedQueue();
+
+/**
+ * Builds and hands out the archive behind a download link. A learner's
+ * downloads are built one after another, so a link requested twice at once is
+ * built once: the second request finds it used.
+ */
+export function serveLearnerDownload(
   db: AppDb,
   mediaLit: MediaLitClient,
-  input: {
-    schoolId: string;
-    schoolAccountId?: string;
-    learnerId?: string;
-    token: string;
-    requestId: string;
-    fetchAsset?: (url: string) => Promise<Uint8Array>;
-  },
+  input: ServeDownloadInput,
   clock: Clock,
-): Promise<
-  | { ok: true; value: LearnerDownloadResult }
-  | { ok: false; error: ReturnType<typeof createPlatformError> }
-> {
+): Promise<ServeDownloadResult> {
+  const accountId = input.schoolAccountId ?? input.learnerId!;
+  return learnerDownloads(`${input.schoolId}:${accountId}`, () =>
+    buildLearnerDownload(db, mediaLit, input, clock),
+  );
+}
+
+async function buildLearnerDownload(
+  db: AppDb,
+  mediaLit: MediaLitClient,
+  input: ServeDownloadInput,
+  clock: Clock,
+): Promise<ServeDownloadResult> {
   const accountId = input.schoolAccountId ?? input.learnerId!;
   if (!/^[a-f0-9]{128}$/i.test(input.token)) {
     return { ok: false, error: createPlatformError("not_found") };
@@ -223,70 +245,74 @@ export async function serveLearnerDownload(
     }
   }
 
-  const files: Record<string, Uint8Array> = {};
-  const usedNames = new Set<string>();
-  let totalBytes = 0;
-  const readAsset = input.fetchAsset ?? fetchBinary;
-  for (const lesson of lessons) {
-    const media = mediaByLesson.get(lesson.id);
-    if (!media) continue;
-    if (totalBytes + media.byteSize > MAX_DOWNLOAD_BYTES) {
-      return {
-        ok: false,
-        error: createPlatformError("validation_failed", {
-          safeDetails: { reason: "download_too_large" },
-        }),
-      };
-    }
-    try {
-      const asset =
-        media.accessPolicy === "private"
-          ? await mediaLit.getAsset({
-              schoolId: input.schoolId,
-              mediaLitId: media.mediaLitId,
-            })
-          : {
-              mediaLitId: media.mediaLitId,
-              group: media.mediaLitGroup ?? input.schoolId,
-              canonicalUrl: media.canonicalUrl,
-              thumbnailUrl: media.thumbnailUrl,
-              fileName: media.fileName,
-              mimeType: media.mimeType,
-              byteSize: media.byteSize,
-              width: media.width,
-              height: media.height,
-            };
-      if (!isAssetOfMedia(asset, media, input.schoolId)) continue;
-      const content = await readAsset(asset.canonicalUrl);
-      totalBytes += content.byteLength;
-      if (totalBytes > MAX_DOWNLOAD_BYTES) {
+  const archive = await withArchiveSlot(async () => {
+    const files: Record<string, Uint8Array> = {};
+    const usedNames = new Set<string>();
+    let totalBytes = 0;
+    const readAsset = input.fetchAsset ?? fetchBinary;
+    for (const lesson of lessons) {
+      const media = mediaByLesson.get(lesson.id);
+      if (!media) continue;
+      if (totalBytes + media.byteSize > MAX_DOWNLOAD_BYTES) {
         return {
-          ok: false,
+          ok: false as const,
           error: createPlatformError("validation_failed", {
             safeDetails: { reason: "download_too_large" },
           }),
         };
       }
-      const baseName = assetFileName(asset.fileName, `file-${lesson.position}`);
-      let fileName = baseName;
-      let suffix = 2;
-      while (usedNames.has(fileName)) {
-        const dot = baseName.lastIndexOf(".");
-        fileName =
-          dot > 0
-            ? `${baseName.slice(0, dot)}-${suffix}${baseName.slice(dot)}`
-            : `${baseName}-${suffix}`;
-        suffix += 1;
+      try {
+        const asset =
+          media.accessPolicy === "private"
+            ? await mediaLit.getAsset({
+                schoolId: input.schoolId,
+                mediaLitId: media.mediaLitId,
+              })
+            : {
+                mediaLitId: media.mediaLitId,
+                group: media.mediaLitGroup ?? input.schoolId,
+                canonicalUrl: media.canonicalUrl,
+                thumbnailUrl: media.thumbnailUrl,
+                fileName: media.fileName,
+                mimeType: media.mimeType,
+                byteSize: media.byteSize,
+                width: media.width,
+                height: media.height,
+              };
+        if (!isAssetOfMedia(asset, media, input.schoolId)) continue;
+        const content = await readAsset(asset.canonicalUrl);
+        totalBytes += content.byteLength;
+        if (totalBytes > MAX_DOWNLOAD_BYTES) {
+          return {
+            ok: false as const,
+            error: createPlatformError("validation_failed", {
+              safeDetails: { reason: "download_too_large" },
+            }),
+          };
+        }
+        const baseName = assetFileName(asset.fileName, `file-${lesson.position}`);
+        let fileName = baseName;
+        let suffix = 2;
+        while (usedNames.has(fileName)) {
+          const dot = baseName.lastIndexOf(".");
+          fileName =
+            dot > 0
+              ? `${baseName.slice(0, dot)}-${suffix}${baseName.slice(dot)}`
+              : `${baseName}-${suffix}`;
+          suffix += 1;
+        }
+        usedNames.add(fileName);
+        files[`files/${fileName}`] = content;
+      } catch {
+        // The legacy route skips an individual unavailable media asset and
+        // still returns the remaining files in the archive.
       }
-      usedNames.add(fileName);
-      files[`files/${fileName}`] = content;
-    } catch {
-      // The legacy route skips an individual unavailable media asset and
-      // still returns the remaining files in the archive.
     }
-  }
 
-  const bytes = zipSync(files, { level: 6 });
+    return { ok: true as const, bytes: await zipFiles(files) };
+  });
+  if (!archive.ok) return archive;
+  const { bytes } = archive;
   const consumed = await db.transaction(async (tx) => {
     const current = await tx
       .select({ id: schema.downloadLinks.id })
