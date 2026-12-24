@@ -62,6 +62,9 @@ async function readError(response: Response): Promise<Error> {
   if (reason === "custom_domain_already_attached") {
     return new Error("Remove the current custom domain before adding another.");
   }
+  if (reason === "platform_domain") {
+    return new Error("This address belongs to the platform. Use a domain of your own.");
+  }
   if (reason === "hostname_taken") {
     return new Error("This domain is already connected to another school.");
   }

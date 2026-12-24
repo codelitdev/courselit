@@ -75,6 +75,17 @@ describe.serial("first vertical slice", () => {
     });
     expect((created.body as { checkoutUrl?: string }).checkoutUrl).toBeUndefined();
 
+    const withoutPermissions = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/invitations",
+      headers: { cookie: world.owner.sessionCookie, "x-school-id": school.id },
+      body: { email: world.outsider.email, permissions: [] },
+    });
+    expect(withoutPermissions.status).toBe(400);
+    expect(withoutPermissions.body).toMatchObject({
+      details: { reason: "permissions_required" },
+    });
+
     const invited = await dispatch(runtime, {
       method: "POST",
       path: "/v1/invitations",

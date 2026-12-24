@@ -60,6 +60,22 @@ export function spacePostNotificationContent(
   };
 }
 
+/** A mention in a post or a comment: who wrote it, when they have a name. */
+export function mentionNotificationBody(
+  { t }: Pick<LearnerTranslator, "t">,
+  input: { inComment: boolean; author: string | null; post: string },
+): string {
+  const { author, post } = input;
+  if (input.inComment) {
+    return author
+      ? t("emails.learnerNotifications.mentionCommentByAuthorBody", { author, post })
+      : t("emails.learnerNotifications.mentionCommentBody", { post });
+  }
+  return author
+    ? t("emails.learnerNotifications.mentionPostByAuthorBody", { author, post })
+    : t("emails.learnerNotifications.mentionPostBody", { post });
+}
+
 /** A new comment or reply on a post: who wrote it, and how it begins. */
 export function commentNotificationContent(
   { t }: Pick<LearnerTranslator, "t">,

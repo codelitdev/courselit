@@ -1598,6 +1598,14 @@ export async function createSection(
       .select({ position: schema.productSections.position })
       .from(schema.productSections)
       .where(eq(schema.productSections.productId, product.id));
+    if (product.kind === "download" && existing.length > 0) {
+      return {
+        ok: false as const,
+        error: createPlatformError("validation_failed", {
+          safeDetails: { reason: "download_single_section" },
+        }),
+      };
+    }
     const position = existing.reduce((max, row) => Math.max(max, row.position), 0) + 1;
     const now = clock.now();
     const row = {
