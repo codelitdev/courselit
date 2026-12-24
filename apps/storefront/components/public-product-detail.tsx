@@ -1,6 +1,6 @@
 "use client";
 
-import { useLearnerErrorMessage } from "@/lib/learner-errors";
+import { checkoutRefusal, useLearnerErrorMessage } from "@/lib/learner-errors";
 import { publicApiPath, useSchoolId } from "@/components/school-context";
 import type { ThemeStyle } from "@frontlit/page-builder/models";
 import type { MediaRef } from "@courselit/api-contract";
@@ -122,7 +122,13 @@ export function PublicProductDetail({ productId }: { productId: string }) {
         }),
         body: JSON.stringify({ productId, planId: plan.id }),
       });
-      if (!response.ok) throw new Error(t("startCheckoutFailed"));
+      if (!response.ok) {
+        throw checkoutRefusal(
+          response.status,
+          await response.json().catch(() => null),
+          t("startCheckoutFailed"),
+        );
+      }
       const body = (await response.json()) as { id?: string };
       if (!body.id) throw new Error(t("createCheckoutFailed"));
       window.location.assign(`/checkout?session=${encodeURIComponent(body.id)}`);

@@ -33,6 +33,7 @@ import {
 import type { BannerSettings } from "./settings";
 import { CAPTCHA_ERROR_MESSAGE, captchaHeaders } from "../../captcha";
 import { useBlocksText } from "../../i18n";
+import { refusedAsReadOnly } from "../../read-only-school";
 import { imageAspectRatioClass } from "../_shared/image-aspect-ratio";
 import { textSide } from "../_shared/text-side";
 import { PRODUCT_IMAGE_ASPECT_RATIO } from "./constants";
@@ -151,7 +152,9 @@ export default function BannerWidget({
         }),
       });
       if (!response.ok) {
-        throw new Error(t("signUpFailed"));
+        throw new Error(
+          t((await refusedAsReadOnly(response)) ? "schoolReadOnly" : "signUpFailed"),
+        );
       }
       setSentTo(email.trim());
     } catch (caught) {
@@ -183,7 +186,11 @@ export default function BannerWidget({
             : { communityId: resource?.community?.id, planId: option.plan.id },
         ),
       });
-      if (!response.ok) throw new Error(t("checkoutFailed"));
+      if (!response.ok) {
+        throw new Error(
+          t((await refusedAsReadOnly(response)) ? "schoolReadOnly" : "checkoutFailed"),
+        );
+      }
       const body = (await response.json()) as { id?: string };
       if (!body.id) throw new Error(t("checkoutSessionFailed"));
       window.location.assign(`/checkout?session=${encodeURIComponent(body.id)}`);

@@ -22,6 +22,7 @@ import { publicApiPath } from "../shared/utils";
 import type { NewsletterSignupSettings } from "./settings";
 import { CAPTCHA_ERROR_MESSAGE, captchaHeaders } from "../../captcha";
 import { useBlocksText } from "../../i18n";
+import { refusedAsReadOnly } from "../../read-only-school";
 
 /**
  * The school's own wording, or ours in the learner's language. New blocks
@@ -100,7 +101,13 @@ export default function NewsletterSignupWidget({
             .join(" — "),
         }),
       });
-      if (!response.ok) throw new Error("newsletter_signup_failed");
+      if (!response.ok) {
+        if (await refusedAsReadOnly(response)) {
+          setMessage(t("schoolReadOnly"));
+          return;
+        }
+        throw new Error("newsletter_signup_failed");
+      }
       const body = (await response.json().catch(() => null)) as {
         status?: string;
       } | null;

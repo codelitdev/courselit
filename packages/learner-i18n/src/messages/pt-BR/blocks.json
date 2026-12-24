@@ -28,6 +28,7 @@
   "signUpUnavailable": "O cadastro não está disponível aqui.",
   "signUpFailed": "Não foi possível fazer seu cadastro. Confira seu e-mail e tente novamente.",
   "checkoutUnavailable": "O pagamento não está disponível aqui.",
+  "schoolReadOnly": "Esta escola não está aceitando novos membros ou compras no momento.",
   "checkoutFailed": "Não foi possível iniciar o pagamento.",
   "checkoutSessionFailed": "Não foi possível criar a sessão de pagamento.",
   "unableToContinue": "Não foi possível continuar.",

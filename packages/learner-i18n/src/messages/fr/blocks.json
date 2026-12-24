@@ -28,6 +28,7 @@
   "signUpUnavailable": "L’inscription n’est pas disponible ici.",
   "signUpFailed": "Impossible de vous inscrire. Vérifiez votre adresse e-mail et réessayez.",
   "checkoutUnavailable": "Le paiement n’est pas disponible ici.",
+  "schoolReadOnly": "Cette école n’accepte pas de nouveaux membres ni de nouveaux achats pour le moment.",
   "checkoutFailed": "Impossible de démarrer le paiement.",
   "checkoutSessionFailed": "Impossible de créer la session de paiement.",
   "unableToContinue": "Impossible de continuer.",

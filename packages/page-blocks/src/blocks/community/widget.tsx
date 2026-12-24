@@ -33,6 +33,7 @@ import { imageAspectRatioClass } from "../_shared/image-aspect-ratio";
 import { textSide } from "../_shared/text-side";
 import { COMMUNITY_IMAGE_ASPECT_RATIO } from "./constants";
 import { useBlocksText } from "../../i18n";
+import { refusedAsReadOnly } from "../../read-only-school";
 
 export default function CommunityWidget({
   settings,
@@ -162,7 +163,11 @@ export default function CommunityWidget({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ communityId: community!.id, planId }),
       });
-      if (!response.ok) throw new Error(t("checkoutFailed"));
+      if (!response.ok) {
+        throw new Error(
+          t((await refusedAsReadOnly(response)) ? "schoolReadOnly" : "checkoutFailed"),
+        );
+      }
       const body = (await response.json()) as { id?: string };
       if (!body.id) throw new Error(t("checkoutSessionFailed"));
       window.location.assign(`/checkout?session=${encodeURIComponent(body.id)}`);

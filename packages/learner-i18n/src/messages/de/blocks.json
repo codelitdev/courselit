@@ -28,6 +28,7 @@
   "signUpUnavailable": "Die Anmeldung ist hier nicht verfügbar.",
   "signUpFailed": "Die Anmeldung hat nicht geklappt. Prüfe deine E-Mail-Adresse und versuche es erneut.",
   "checkoutUnavailable": "Die Kasse ist hier nicht verfügbar.",
+  "schoolReadOnly": "Diese Schule nimmt gerade keine neuen Mitglieder oder Käufe an.",
   "checkoutFailed": "Die Kasse konnte nicht gestartet werden.",
   "checkoutSessionFailed": "Die Kassensitzung konnte nicht erstellt werden.",
   "unableToContinue": "Fortfahren nicht möglich.",

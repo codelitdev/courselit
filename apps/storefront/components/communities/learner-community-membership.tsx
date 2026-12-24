@@ -13,6 +13,7 @@ import {
   membershipEndsNotice,
   withdrawRequestCopy,
 } from "@/lib/community-leave";
+import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import { requestJson } from "@/lib/request-json";
 import { publicApiPath, useSchoolId } from "@/components/school-context";
 import {
@@ -246,6 +247,7 @@ function PendingCommunityRequest({
   onWithdrawn: () => void;
 }) {
   const t = useTranslations("community");
+  const errorText = useLearnerErrorMessage();
   const schoolId = useSchoolId();
   const [confirming, setConfirming] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
@@ -261,8 +263,8 @@ function PendingCommunityRequest({
         { method: "POST", body: JSON.stringify({ communityId: request.id, planId }) },
       );
       window.location.assign(`/checkout?session=${encodeURIComponent(session.id)}`);
-    } catch {
-      toast.error(t("errors.join"));
+    } catch (caught) {
+      toast.error(errorText(caught, t("errors.join")));
       setPaying(false);
     }
   }

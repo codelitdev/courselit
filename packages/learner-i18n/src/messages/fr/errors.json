@@ -12,6 +12,7 @@
   "reasons": {
     "invalid_content": "Ce texte contient une image qui ne peut pas être utilisée ici. Supprimez-la et réessayez.",
     "expired": "Cette demande a expiré. Recommencez.",
+    "school_read_only": "Cette école n’accepte pas de nouvelles publications, de nouveaux membres ni de nouveaux achats pour le moment.",
     "already_member": "Vous avez déjà accès.",
     "sign_in_method_disabled": "Ce mode de connexion n’est pas disponible ici.",
     "sso_required": "Connectez-vous avec le compte de votre organisation.",

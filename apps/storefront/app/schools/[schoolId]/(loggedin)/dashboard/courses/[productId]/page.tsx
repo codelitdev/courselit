@@ -43,6 +43,7 @@ import {
   checkoutMarketingConsentBody,
   marketingConsentLabel,
 } from "@/lib/checkout-marketing-consent";
+import { checkoutRefusal, useLearnerErrorMessage } from "@/lib/learner-errors";
 import { learnerHeaders } from "@/lib/school";
 import { useSchoolBrand, useSchoolThemeStyle } from "@/lib/school-theme-context";
 
@@ -100,6 +101,7 @@ function ProductDescription({ value }: { value: string }) {
 export default function CoursePage() {
   const t = useTranslations("course");
   const tCheckout = useTranslations("checkout");
+  const errorText = useLearnerErrorMessage();
   const marketingConsentText = marketingConsentLabel(tCheckout, useSchoolBrand().title);
   const marketingBox = useCheckoutMarketingBox();
   const [marketingConsent, setMarketingConsent] = useState(marketingBox === "ticked");
@@ -258,7 +260,15 @@ export default function CoursePage() {
         );
         return;
       }
-      setError(t("access.checkoutFailed"));
+      setError(
+        errorText(
+          checkoutRefusal(
+            response.status,
+            await response.json().catch(() => null),
+            t("access.checkoutFailed"),
+          ),
+        ),
+      );
       return;
     }
     const result = (await response.json()) as { id?: string };

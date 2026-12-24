@@ -79,7 +79,7 @@ import {
   startsTrial,
 } from "@/lib/checkout-trial";
 import { asksJoiningReason, checkoutAwaitsApproval } from "@/lib/community-membership";
-import { useLearnerErrorMessage } from "@/lib/learner-errors";
+import { checkoutRefusal, useLearnerErrorMessage } from "@/lib/learner-errors";
 import {
   communityCheckoutAccess,
   upgradeCheckoutPlans,
@@ -833,7 +833,13 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         planId: plan.id,
       }),
     });
-    if (!response.ok) throw new Error(t("errors.selectPlanFailed"));
+    if (!response.ok) {
+      throw checkoutRefusal(
+        response.status,
+        await response.json().catch(() => null),
+        t("errors.selectPlanFailed"),
+      );
+    }
     const nextSession = (await response.json()) as CheckoutSession;
     // The learner's code follows them to the new plan, where it applies.
     setSession(nextSession);
@@ -954,7 +960,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         if (body?.details?.reason === "plan_change_unavailable") {
           throw requestErrorFrom(response.status, body);
         }
-        throw new Error(t("errors.startFailed"));
+        throw checkoutRefusal(response.status, body, t("errors.startFailed"));
       }
       const checkout = (await response.json()) as StartedCheckout;
       if (activeSession.coupon) clearCouponCookie();
