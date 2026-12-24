@@ -208,83 +208,28 @@ export function fromContactFilterSet(
 }
 
 /**
- * The filters broadcasts and sequences store go to SendLit as they are, so
- * CourseLit's own contact attributes travel as the custom fields the contact
- * sync writes (keep these in step with `apps/api/src/contact-filters.ts`).
+ * The builder's filters as the audience of a broadcast or sequence. Throws on
+ * a condition that can't be saved: leaving it out would widen the audience.
  */
-const PRODUCT_IDS_FIELD = "courselit.productIds";
-const PERMISSIONS_FIELD = "courselit.permissions";
-const COMMUNITY_MEMBER_FIELD = "courselit.isCommunityMember";
-const LAST_ACTIVE_FIELD = "courselit.lastActive";
-const SIGNED_UP_FIELD = "courselit.signedUp";
-
-const CUSTOM_FIELD_NAMES: Record<string, string> = {
-  [PRODUCT_IDS_FIELD]: "product",
-  [PERMISSIONS_FIELD]: "permission",
-  [COMMUNITY_MEMBER_FIELD]: "community",
-  [LAST_ACTIVE_FIELD]: "lastActive",
-  [SIGNED_UP_FIELD]: "signedUp",
-};
-
-function toWireCondition(filter: ContactFilterCondition): ContactFilterCondition {
-  const customField = (key: string, value: string | undefined) => ({
-    name: "customField",
-    key,
-    condition: filter.condition,
-    value,
-    ...(filter.valueLabel ? { valueLabel: filter.valueLabel } : {}),
-  });
-  switch (filter.name) {
-    case "product":
-      return customField(PRODUCT_IDS_FIELD, filter.value);
-    case "permission":
-      return customField(PERMISSIONS_FIELD, filter.value);
-    case "community":
-      return customField(COMMUNITY_MEMBER_FIELD, "true");
-    case "lastActive":
-    case "signedUp": {
-      const date = toIsoDate((filter.value ?? "").trim());
-      return customField(
-        filter.name === "lastActive" ? LAST_ACTIVE_FIELD : SIGNED_UP_FIELD,
-        date ?? filter.value,
-      );
-    }
-    default:
-      return filter;
-  }
-}
-
-function fromWireCondition(filter: ContactFilterCondition): ContactFilterCondition {
-  const name = filter.key ? CUSTOM_FIELD_NAMES[filter.key] : undefined;
-  if (filter.name !== "customField" || !name) return filter;
-  if (name === "lastActive" || name === "signedUp") {
-    const time = new Date(filter.value ?? "").getTime();
-    return {
-      name,
-      condition: filter.condition,
-      value: Number.isNaN(time) ? "" : String(time),
-    };
-  }
-  return {
-    name,
-    condition: filter.condition,
-    value: filter.value,
-    ...(filter.valueLabel ? { valueLabel: filter.valueLabel } : {}),
-  };
-}
-
-/** The builder's filters in the form a broadcast or sequence stores. */
-export function toStoredAudienceFilter(
+export function toAudienceFilterSet(
   filter: ContactFilterWithAggregator,
-): ContactFilterWithAggregator {
-  return { ...filter, filters: filter.filters.map(toWireCondition) };
+): ContactFilterSet {
+  const set = toContactFilterSet(filter);
+  if (set.filters.length !== filter.filters.length) {
+    throw new Error("Complete or remove the unfinished audience conditions first.");
+  }
+  return set;
 }
 
-/** A stored broadcast or sequence filter in the builder's vocabulary. */
-export function fromStoredAudienceFilter(
-  filter: ContactFilterWithAggregator,
+/**
+ * A broadcast's or sequence's audience in the builder's vocabulary. The API
+ * returns an audience CourseLit can't represent as it is stored (without a
+ * `version`); it is kept as it is, so none of its conditions disappear.
+ */
+export function fromAudienceFilter(
+  filter: ContactFilterSet | ContactFilterWithAggregator,
 ): ContactFilterWithAggregator {
-  return { ...filter, filters: filter.filters.map(fromWireCondition) };
+  return "version" in filter ? fromContactFilterSet(filter) : filter;
 }
 
 export type FilterProductOption = { id: string; title: string };

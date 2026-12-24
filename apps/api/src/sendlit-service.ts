@@ -4,6 +4,8 @@ import {
   createPlatformError,
   uuidv7,
 } from "@codelitdev/platform";
+import type { ContactFilterSet } from "@courselit/api-contract";
+import { fromSendLitAudience, toSendLitFilter } from "./contact-filters.js";
 import { loadSchoolSender } from "./sendlit-sender.js";
 
 export type Result<T, E = PlatformError> =
@@ -119,6 +121,11 @@ class EmailNotReadyError extends Error {
 
 const MAILING_ADDRESS_REQUIRED =
   "Add your mailing address in Marketing → Settings before sending email.";
+
+/** A SendLit broadcast or sequence in CourseLit's vocabulary. */
+function fromSendLitSequence(sequence: SendLitSequence): SendLitSequence {
+  return fromSendLitAudience(fromSendLitTrigger(sequence));
+}
 
 // Creators see the service's own explanation for request errors, and a
 // neutral message otherwise; the raw error stays in `cause` for logs.
@@ -720,7 +727,7 @@ export async function listSequences(
           { config: cfg },
         );
         return {
-          items: res.items.map(fromSendLitTrigger),
+          items: res.items.map(fromSendLitSequence),
           total: res.total,
           page,
           limit,
@@ -746,7 +753,7 @@ export async function listSequences(
         }
       }
       return {
-        items: matches.slice((page - 1) * limit, page * limit).map(fromSendLitTrigger),
+        items: matches.slice((page - 1) * limit, page * limit).map(fromSendLitSequence),
         total: matches.length,
         page,
         limit,
@@ -814,7 +821,7 @@ export async function createSequence(
           // Non-fatal if SendLit handles emails separately
         }
       }
-      return fromSendLitTrigger(created);
+      return fromSendLitSequence(created);
     },
     config,
   );
@@ -832,7 +839,7 @@ export async function getSequence(
     schoolId,
     clock,
     async (auth, cfg) =>
-      fromSendLitTrigger(
+      fromSendLitSequence(
         await getSendLitSequence(auth.teamApiKey, sequenceId, { config: cfg }),
       ),
     config,
@@ -849,23 +856,43 @@ export async function updateSequence(
     triggerType?: string | null;
     triggerData?: string | null;
     triggerFilter?: unknown;
-    filter?: unknown;
-    excludeFilter?: unknown;
+    filter?: ContactFilterSet;
+    excludeFilter?: ContactFilterSet | null;
     emailsOrder?: string[];
     viewInBrowser?: boolean;
   },
   config?: SendLitConfig,
 ): Promise<Result<SendLitSequence, PlatformError>> {
+  let audience: { filter?: SendLitSegmentFilter; excludeFilter?: SendLitSegmentFilter | null };
+  try {
+    audience = {
+      ...(input.filter ? { filter: toSendLitFilter(input.filter) } : {}),
+      ...(input.excludeFilter !== undefined
+        ? { excludeFilter: input.excludeFilter && toSendLitFilter(input.excludeFilter) }
+        : {}),
+    };
+  } catch (error) {
+    // The contract checks everything but dates, which are plain strings.
+    return {
+      ok: false,
+      error: createPlatformError("validation_failed", {
+        safeDetails: {
+          reason: "Dates in audience filters must be ISO 8601, e.g. 2026-01-31.",
+        },
+        cause: error,
+      }),
+    };
+  }
   return withSendLitAuth(
     db,
     schoolId,
     clock,
     async (auth, cfg) =>
-      fromSendLitTrigger(
+      fromSendLitSequence(
         await updateSendLitSequence(
           auth.teamApiKey,
           sequenceId,
-          toSendLitTrigger(input) as SendLitUpdateSequenceInput,
+          toSendLitTrigger({ ...input, ...audience }) as SendLitUpdateSequenceInput,
           {
             config: cfg,
           },
@@ -1060,7 +1087,7 @@ export async function startSequence(
       assertSequenceEmailsReady(
         await getSendLitSequence(auth.teamApiKey, sequenceId, { config: cfg }),
       );
-      return fromSendLitTrigger(
+      return fromSendLitSequence(
         await startSendLitSequence(auth.teamApiKey, sequenceId, { config: cfg }),
       );
     },
@@ -1080,7 +1107,7 @@ export async function pauseSequence(
     schoolId,
     clock,
     async (auth, cfg) =>
-      fromSendLitTrigger(
+      fromSendLitSequence(
         await pauseSendLitSequence(auth.teamApiKey, sequenceId, { config: cfg }),
       ),
     config,

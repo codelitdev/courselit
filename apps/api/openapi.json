@@ -136137,10 +136137,501 @@
                     "nullable": true
                   },
                   "filter": {
-                    "nullable": true
+                    "type": "object",
+                    "properties": {
+                      "version": {
+                        "default": 1,
+                        "type": "number",
+                        "enum": [
+                          1
+                        ]
+                      },
+                      "aggregator": {
+                        "type": "string",
+                        "enum": [
+                          "and",
+                          "or"
+                        ]
+                      },
+                      "filters": {
+                        "type": "array",
+                        "items": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "enum": [
+                                    "email"
+                                  ]
+                                },
+                                "condition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Is exactly",
+                                    "Contains",
+                                    "Does not contain"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "condition",
+                                "value"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "enum": [
+                                    "product"
+                                  ]
+                                },
+                                "condition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Has",
+                                    "Does not have"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string"
+                                },
+                                "valueLabel": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "condition",
+                                "value"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "enum": [
+                                    "community"
+                                  ]
+                                },
+                                "condition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Is a member",
+                                    "Is not a member"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "condition"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "enum": [
+                                    "lastActive",
+                                    "signedUp"
+                                  ]
+                                },
+                                "condition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Before",
+                                    "After",
+                                    "On"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "condition",
+                                "value"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "enum": [
+                                    "subscription"
+                                  ]
+                                },
+                                "condition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Subscribed",
+                                    "Not subscribed"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "condition"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "enum": [
+                                    "tag"
+                                  ]
+                                },
+                                "condition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Has",
+                                    "Does not have"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "condition",
+                                "value"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "enum": [
+                                    "permission"
+                                  ]
+                                },
+                                "condition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Has",
+                                    "Does not have"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string",
+                                  "enum": [
+                                    "members:read",
+                                    "members:invite",
+                                    "members:manage",
+                                    "school:read",
+                                    "school:write",
+                                    "products:read",
+                                    "products:write",
+                                    "products:publish",
+                                    "products:delete",
+                                    "communities:read",
+                                    "communities:write",
+                                    "communities:moderate",
+                                    "storefront:read",
+                                    "storefront:write",
+                                    "storefront:publish",
+                                    "commerce:read",
+                                    "commerce:manage",
+                                    "commerce:refund",
+                                    "contacts:read",
+                                    "contacts:write",
+                                    "contacts:delete",
+                                    "contacts:export",
+                                    "mails:read",
+                                    "mails:write",
+                                    "mails:send",
+                                    "media:read",
+                                    "media:write",
+                                    "media:delete",
+                                    "certificates:read",
+                                    "certificates:write",
+                                    "analytics:read",
+                                    "billing:read",
+                                    "integrations:read",
+                                    "integrations:manage"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "condition",
+                                "value"
+                              ]
+                            }
+                          ]
+                        },
+                        "maxItems": 500
+                      }
+                    },
+                    "required": [
+                      "aggregator",
+                      "filters"
+                    ],
+                    "description": "Audience: subscribed contacts matching this filter, in the format contact segments use, e.g. {\"aggregator\":\"and\",\"filters\":[{\"name\":\"tag\",\"condition\":\"Has\",\"value\":\"vip\"}]}. An empty filters list means every subscribed contact."
                   },
                   "excludeFilter": {
-                    "nullable": true
+                    "type": "object",
+                    "properties": {
+                      "version": {
+                        "default": 1,
+                        "type": "number",
+                        "enum": [
+                          1
+                        ]
+                      },
+                      "aggregator": {
+                        "type": "string",
+                        "enum": [
+                          "and",
+                          "or"
+                        ]
+                      },
+                      "filters": {
+                        "type": "array",
+                        "items": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "enum": [
+                                    "email"
+                                  ]
+                                },
+                                "condition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Is exactly",
+                                    "Contains",
+                                    "Does not contain"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "condition",
+                                "value"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "enum": [
+                                    "product"
+                                  ]
+                                },
+                                "condition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Has",
+                                    "Does not have"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string"
+                                },
+                                "valueLabel": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "condition",
+                                "value"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "enum": [
+                                    "community"
+                                  ]
+                                },
+                                "condition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Is a member",
+                                    "Is not a member"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "condition"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "enum": [
+                                    "lastActive",
+                                    "signedUp"
+                                  ]
+                                },
+                                "condition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Before",
+                                    "After",
+                                    "On"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "condition",
+                                "value"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "enum": [
+                                    "subscription"
+                                  ]
+                                },
+                                "condition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Subscribed",
+                                    "Not subscribed"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "condition"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "enum": [
+                                    "tag"
+                                  ]
+                                },
+                                "condition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Has",
+                                    "Does not have"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "condition",
+                                "value"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "enum": [
+                                    "permission"
+                                  ]
+                                },
+                                "condition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Has",
+                                    "Does not have"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string",
+                                  "enum": [
+                                    "members:read",
+                                    "members:invite",
+                                    "members:manage",
+                                    "school:read",
+                                    "school:write",
+                                    "products:read",
+                                    "products:write",
+                                    "products:publish",
+                                    "products:delete",
+                                    "communities:read",
+                                    "communities:write",
+                                    "communities:moderate",
+                                    "storefront:read",
+                                    "storefront:write",
+                                    "storefront:publish",
+                                    "commerce:read",
+                                    "commerce:manage",
+                                    "commerce:refund",
+                                    "contacts:read",
+                                    "contacts:write",
+                                    "contacts:delete",
+                                    "contacts:export",
+                                    "mails:read",
+                                    "mails:write",
+                                    "mails:send",
+                                    "media:read",
+                                    "media:write",
+                                    "media:delete",
+                                    "certificates:read",
+                                    "certificates:write",
+                                    "analytics:read",
+                                    "billing:read",
+                                    "integrations:read",
+                                    "integrations:manage"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "condition",
+                                "value"
+                              ]
+                            }
+                          ]
+                        },
+                        "maxItems": 500
+                      }
+                    },
+                    "required": [
+                      "aggregator",
+                      "filters"
+                    ],
+                    "nullable": true,
+                    "description": "Contacts matching this filter are left out, even when they match filter. Same format as filter; null clears it."
                   },
                   "emailsOrder": {
                     "type": "array",

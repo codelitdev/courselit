@@ -346,8 +346,9 @@ describe("SendLit Service", () => {
       expect(createdSeq.ok).toBe(true);
 
       const sequenceFilter = {
-        aggregator: "and",
-        filters: [{ name: "tag", condition: "is", value: "new-student" }],
+        version: 1 as const,
+        aggregator: "and" as const,
+        filters: [{ name: "tag" as const, condition: "Has" as const, value: "new-student" }],
       };
       const updatedSeq = await updateSequence(runtime.db, schoolId, clock, "seq_1", {
         title: "Onboarding Flow",
@@ -368,7 +369,10 @@ describe("SendLit Service", () => {
       ).toMatchObject({
         triggerType: "tag:added",
         triggerData: "new-student",
-        filter: sequenceFilter,
+        filter: {
+          aggregator: "and",
+          filters: [{ name: "tag", condition: "is", value: "new-student" }],
+        },
         excludeFilter: null,
         emailsOrder: ["em_1"],
       });

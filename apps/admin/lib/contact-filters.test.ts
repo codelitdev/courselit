@@ -4,11 +4,11 @@ import type { ContactFilterWithAggregator } from "@sendlit/email-blocks";
 import {
   buildContactFilterDefinitions,
   contactSubscriptionLabel,
+  fromAudienceFilter,
   fromContactFilterSet,
-  fromStoredAudienceFilter,
   permissionFilterOptions,
+  toAudienceFilterSet,
   toContactFilterSet,
-  toStoredAudienceFilter,
 } from "./contact-filters";
 
 const DAY = "2026-03-01T00:00:00.000Z";
@@ -128,96 +128,33 @@ describe("fromContactFilterSet", () => {
   });
 });
 
-describe("stored audience filters (broadcasts and sequences)", () => {
-  const shown = builder(
-    { name: "email", condition: "contains", value: "@x.co" },
-    { name: "product", condition: "has", value: "prd_1", valueLabel: "Intro" },
-    { name: "product", condition: "not_has", value: "prd_2" },
-    { name: "permission", condition: "has", value: "contacts:read" },
-    { name: "community", condition: "is_not", value: "true" },
-    { name: "lastActive", condition: "after", value: DAY_MS },
-    { name: "signedUp", condition: "before", value: DAY_MS },
-  );
-  const stored = builder(
-    { name: "email", condition: "contains", value: "@x.co" },
-    {
-      name: "customField",
-      key: "courselit.productIds",
-      condition: "has",
-      value: "prd_1",
-      valueLabel: "Intro",
-    },
-    {
-      name: "customField",
-      key: "courselit.productIds",
-      condition: "not_has",
-      value: "prd_2",
-    },
-    {
-      name: "customField",
-      key: "courselit.permissions",
-      condition: "has",
-      value: "contacts:read",
-    },
-    {
-      name: "customField",
-      key: "courselit.isCommunityMember",
-      condition: "is_not",
-      value: "true",
-    },
-    {
-      name: "customField",
-      key: "courselit.lastActive",
-      condition: "after",
-      value: DAY,
-    },
-    {
-      name: "customField",
-      key: "courselit.signedUp",
-      condition: "before",
-      value: DAY,
-    },
-  );
-
-  it("stores CourseLit contact attributes as the custom fields the sync writes", () => {
-    expect(toStoredAudienceFilter(shown)).toEqual(stored);
+describe("audience filters (broadcasts and sequences)", () => {
+  it("saves and shows an audience in the contact filter format", () => {
+    const shown = builder(
+      { name: "email", condition: "contains", value: "@x.co" },
+      { name: "product", condition: "has", value: "prd_1", valueLabel: "Intro" },
+      { name: "signedUp", condition: "before", value: DAY_MS },
+    );
+    const set = toAudienceFilterSet(shown);
+    expect(set).toEqual(toContactFilterSet(shown));
+    expect(fromAudienceFilter(set)).toEqual(shown);
   });
 
-  it("shows a stored filter in the builder's vocabulary", () => {
-    expect(fromStoredAudienceFilter(stored)).toEqual(shown);
+  it("refuses to save an unfinished condition instead of widening the audience", () => {
+    expect(() =>
+      toAudienceFilterSet(builder({ name: "product", condition: "has", value: "" })),
+    ).toThrow("unfinished audience conditions");
   });
 
-  it("keeps an unparseable date as it is when storing and empty when showing", () => {
-    const bad = builder({ name: "lastActive", condition: "on", value: "soon" });
-    expect(toStoredAudienceFilter(bad).filters[0]).toMatchObject({
-      key: "courselit.lastActive",
-      value: "soon",
-    });
-    expect(
-      fromStoredAudienceFilter(
-        builder({
-          name: "customField",
-          key: "courselit.lastActive",
-          condition: "on",
-          value: "soon",
-        }),
-      ).filters[0],
-    ).toEqual({ name: "lastActive", condition: "on", value: "" });
-  });
-
-  it("passes through custom fields it does not know", () => {
+  it("keeps an audience it can't represent as it is", () => {
     const other = builder({
       name: "customField",
       key: "plan.tier",
       condition: "is",
       value: "pro",
     });
-    expect(fromStoredAudienceFilter(other)).toEqual(other);
-    expect(
-      fromStoredAudienceFilter(
-        builder({ name: "customField", condition: "is", value: "x" }),
-      ).filters,
-    ).toHaveLength(1);
+    expect(fromAudienceFilter(other)).toEqual(other);
+    expect(() => toAudienceFilterSet(other)).toThrow();
   });
 });
 

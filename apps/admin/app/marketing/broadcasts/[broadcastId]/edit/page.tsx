@@ -50,9 +50,9 @@ import {
   isBroadcastSending,
 } from "@/lib/broadcast-status";
 import {
-  fromStoredAudienceFilter,
+  fromAudienceFilter,
+  toAudienceFilterSet,
   toContactFilterSet,
-  toStoredAudienceFilter,
 } from "@/lib/contact-filters";
 import { MARKETING_EMAIL_BLOCKS } from "@/lib/email-editor-blocks";
 import { emailReadinessMessage } from "@/lib/email-readiness";
@@ -80,7 +80,7 @@ type Broadcast = {
   title: string;
   type: string;
   status: string;
-  filter?: ContactFilterWithAggregator | null;
+  filter?: ContactFilterSet | ContactFilterWithAggregator | null;
   viewInBrowser: boolean;
   report?: { broadcast?: { lockedAt?: number | null } };
   emails: BroadcastEmail[];
@@ -181,7 +181,7 @@ export default function BroadcastDetailsPage({
   const titleChanged = title !== (broadcast?.title ?? "");
   const filterChanged =
     filterKey !==
-    JSON.stringify(fromStoredAudienceFilter(broadcast?.filter ?? EVERYONE_FILTER));
+    JSON.stringify(fromAudienceFilter(broadcast?.filter ?? EVERYONE_FILTER));
   const hasChanges = titleChanged || filterChanged;
 
   useSetBreadcrumb([
@@ -224,7 +224,7 @@ export default function BroadcastDetailsPage({
         if (cancelled) return;
         setBroadcast(data);
         setTitle(data.title || "Untitled broadcast");
-        setFilter(fromStoredAudienceFilter(data.filter ?? EVERYONE_FILTER));
+        setFilter(fromAudienceFilter(data.filter ?? EVERYONE_FILTER));
       } catch (caught) {
         if (!cancelled) {
           setError(
@@ -340,7 +340,7 @@ export default function BroadcastDetailsPage({
           },
           body: JSON.stringify({
             title: title.trim(),
-            filter: toStoredAudienceFilter(filter),
+            ...(filterChanged ? { filter: toAudienceFilterSet(filter) } : {}),
           }),
         },
       );
@@ -351,7 +351,7 @@ export default function BroadcastDetailsPage({
       const updated = (await response.json()) as Broadcast;
       setBroadcast((current) => (current ? { ...current, ...updated } : updated));
       setTitle(updated.title || title.trim());
-      setFilter(updated.filter ? fromStoredAudienceFilter(updated.filter) : filter);
+      setFilter(updated.filter ? fromAudienceFilter(updated.filter) : filter);
       setSaved(true);
       window.setTimeout(() => setSaved(false), 2200);
       return true;
