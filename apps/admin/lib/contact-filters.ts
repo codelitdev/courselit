@@ -232,6 +232,22 @@ export function fromAudienceFilter(
   return "version" in filter ? fromContactFilterSet(filter) : filter;
 }
 
+/**
+ * An exclusion as the recipient count takes it: null when it excludes nobody.
+ * `counted` is false when CourseLit can't represent one of its conditions;
+ * counting with only the others would give a wrong number.
+ */
+export function countableExclusion(exclusion: ContactFilterWithAggregator): {
+  filter: ContactFilterSet | null;
+  counted: boolean;
+} {
+  const filter = toContactFilterSet(exclusion);
+  if (filter.filters.length !== exclusion.filters.length) {
+    return { filter: null, counted: false };
+  }
+  return { filter: filter.filters.length > 0 ? filter : null, counted: true };
+}
+
 export type FilterProductOption = { id: string; title: string };
 
 const HAS_CONDITIONS = [

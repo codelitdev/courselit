@@ -4,6 +4,7 @@ import type { ContactFilterWithAggregator } from "@sendlit/email-blocks";
 import {
   buildContactFilterDefinitions,
   contactSubscriptionLabel,
+  countableExclusion,
   fromAudienceFilter,
   fromContactFilterSet,
   permissionFilterOptions,
@@ -155,6 +156,33 @@ describe("audience filters (broadcasts and sequences)", () => {
     });
     expect(fromAudienceFilter(other)).toEqual(other);
     expect(() => toAudienceFilterSet(other)).toThrow();
+  });
+});
+
+describe("countableExclusion", () => {
+  it("passes an exclusion on, and nothing when it excludes nobody", () => {
+    expect(
+      countableExclusion(builder({ name: "tag", condition: "is", value: "churned" })),
+    ).toEqual({
+      filter: {
+        version: 1,
+        aggregator: "and",
+        filters: [{ name: "tag", condition: "Has", value: "churned" }],
+      },
+      counted: true,
+    });
+    expect(countableExclusion(builder())).toEqual({ filter: null, counted: true });
+  });
+
+  it("doesn't count with part of an exclusion it can't represent", () => {
+    expect(
+      countableExclusion(
+        builder(
+          { name: "tag", condition: "is", value: "churned" },
+          { name: "customField", condition: "is", value: "pro" },
+        ),
+      ),
+    ).toEqual({ filter: null, counted: false });
   });
 });
 

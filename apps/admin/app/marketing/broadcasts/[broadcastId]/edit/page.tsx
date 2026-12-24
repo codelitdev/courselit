@@ -50,6 +50,7 @@ import {
   isBroadcastSending,
 } from "@/lib/broadcast-status";
 import {
+  countableExclusion,
   fromAudienceFilter,
   toAudienceFilterSet,
   toContactFilterSet,
@@ -81,6 +82,7 @@ type Broadcast = {
   type: string;
   status: string;
   filter?: ContactFilterSet | ContactFilterWithAggregator | null;
+  excludeFilter?: ContactFilterSet | ContactFilterWithAggregator | null;
   viewInBrowser: boolean;
   report?: { broadcast?: { lockedAt?: number | null } };
   emails: BroadcastEmail[];
@@ -95,6 +97,11 @@ type ApiErrorBody = {
 type BroadcastDialog = "schedule" | "send" | "mailing-address" | null;
 
 const EVERYONE_FILTER: ContactFilterWithAggregator = {
+  aggregator: "or",
+  filters: [],
+};
+
+const NOBODY_FILTER: ContactFilterWithAggregator = {
   aggregator: "or",
   filters: [],
 };
@@ -140,6 +147,8 @@ export default function BroadcastDetailsPage({
   const [broadcast, setBroadcast] = useState<Broadcast | null>(null);
   const [title, setTitle] = useState("");
   const [filter, setFilter] = useState<ContactFilterWithAggregator>(EVERYONE_FILTER);
+  const [excludeFilter, setExcludeFilter] =
+    useState<ContactFilterWithAggregator>(NOBODY_FILTER);
   /** Subscribed contacts in the audience: who it reaches (or all matching, when that can't be counted). */
   const [recipientCount, setRecipientCount] = useState<number | null>(null);
   /** Every contact the audience matches, subscribed or not. */
@@ -182,7 +191,17 @@ export default function BroadcastDetailsPage({
   const filterChanged =
     filterKey !==
     JSON.stringify(fromAudienceFilter(broadcast?.filter ?? EVERYONE_FILTER));
-  const hasChanges = titleChanged || filterChanged;
+  const savedExclusion = useMemo(
+    () => fromAudienceFilter(broadcast?.excludeFilter ?? NOBODY_FILTER),
+    [broadcast?.excludeFilter],
+  );
+  const exclusionChanged =
+    JSON.stringify(excludeFilter) !== JSON.stringify(savedExclusion);
+  // Exclusions are set through the API; the page shows one so the count adds up.
+  const showExclusion =
+    savedExclusion.filters.length > 0 || excludeFilter.filters.length > 0;
+  const exclusion = useMemo(() => countableExclusion(excludeFilter), [excludeFilter]);
+  const hasChanges = titleChanged || filterChanged || exclusionChanged;
 
   useSetBreadcrumb([
     { label: "Marketing", href: "/marketing/broadcasts" },
@@ -225,6 +244,7 @@ export default function BroadcastDetailsPage({
         setBroadcast(data);
         setTitle(data.title || "Untitled broadcast");
         setFilter(fromAudienceFilter(data.filter ?? EVERYONE_FILTER));
+        setExcludeFilter(fromAudienceFilter(data.excludeFilter ?? NOBODY_FILTER));
       } catch (caught) {
         if (!cancelled) {
           setError(
@@ -286,7 +306,12 @@ export default function BroadcastDetailsPage({
             "content-type": "application/json",
             "x-school-id": school.id,
           },
-          body: JSON.stringify({ filter: set, page: 1, rowsPerPage: 1 }),
+          body: JSON.stringify({
+            filter: set,
+            ...(exclusion.filter ? { excludeFilter: exclusion.filter } : {}),
+            page: 1,
+            rowsPerPage: 1,
+          }),
           signal: controller.signal,
         });
         if (!response.ok) throw new Error("Unable to count eligible recipients.");
@@ -321,7 +346,7 @@ export default function BroadcastDetailsPage({
       controller.abort();
       window.clearTimeout(timeout);
     };
-  }, [broadcast, filterKey, school, filter]);
+  }, [broadcast, filterKey, school, filter, exclusion]);
 
   async function saveDetails(): Promise<boolean> {
     if (!school || !broadcast || !canWrite) return false;
@@ -341,6 +366,14 @@ export default function BroadcastDetailsPage({
           body: JSON.stringify({
             title: title.trim(),
             ...(filterChanged ? { filter: toAudienceFilterSet(filter) } : {}),
+            ...(exclusionChanged
+              ? {
+                  excludeFilter:
+                    excludeFilter.filters.length > 0
+                      ? toAudienceFilterSet(excludeFilter)
+                      : null,
+                }
+              : {}),
           }),
         },
       );
@@ -352,6 +385,7 @@ export default function BroadcastDetailsPage({
       setBroadcast((current) => (current ? { ...current, ...updated } : updated));
       setTitle(updated.title || title.trim());
       setFilter(updated.filter ? fromAudienceFilter(updated.filter) : filter);
+      setExcludeFilter(fromAudienceFilter(updated.excludeFilter ?? NOBODY_FILTER));
       setSaved(true);
       window.setTimeout(() => setSaved(false), 2200);
       return true;
@@ -768,6 +802,25 @@ export default function BroadcastDetailsPage({
                     </div>
                   ) : null}
                 </div>
+                {showExclusion ? (
+                  <div className="space-y-2">
+                    <Label>Exclude</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Contacts who match these filters don't get it, even if they match
+                      the audience.
+                      {exclusion.counted
+                        ? null
+                        : " The recipient count can't take this exclusion into account, so fewer people may get it."}
+                    </p>
+                    <ContactFilterBuilder
+                      value={excludeFilter}
+                      filterDefinitions={filterDefinitions}
+                      onChange={setExcludeFilter}
+                      disabled={!editable || !canWrite || saving || working}
+                      defaultSegmentLabel="Nobody"
+                    />
+                  </div>
+                ) : null}
                 {school && broadcast ? (
                   <ViewInBrowserSetting
                     schoolId={school.id}

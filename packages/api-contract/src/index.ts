@@ -4381,6 +4381,12 @@ export type UpdateContactMarketingBody = z.infer<
 
 export const filterPreviewBodySchema = z.object({
   filter: contactFilterSetSchema,
+  excludeFilter: contactFilterSetSchema
+    .nullable()
+    .optional()
+    .describe(
+      "Leaves out contacts who match this filter, like a broadcast's or sequence's excludeFilter.",
+    ),
   page: z.coerce.number().int().min(1).default(1),
   rowsPerPage: z.coerce.number().int().min(1).max(100).default(20),
 });
