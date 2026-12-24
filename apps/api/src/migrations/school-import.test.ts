@@ -741,6 +741,7 @@ describe.serial("school import's team", () => {
             createdAt: "2024-05-01T00:00:00.000Z",
           }),
           user("gone-admin", { permissions: ["site:manage"], deleted: true }),
+          user("switched-off-admin", { permissions: ["site:manage"], active: false }),
           user("titled-admin", { role: "admin", permissions: ["course:enroll"] }),
         ],
         courses: [
@@ -768,8 +769,8 @@ describe.serial("school import's team", () => {
 
     expect(report.status).toBe("imported");
     const team = report.steps.find((step) => step.name === "team")!;
-    expect(team.counts).toMatchObject({ seen: 4, owner: 1, imported: 1, rejected: 2 });
-    expect(team.rejectionByCode).toEqual({ member_deactivated: 1, no_team_permissions: 1 });
+    expect(team.counts).toMatchObject({ seen: 5, owner: 1, imported: 1, rejected: 3 });
+    expect(team.rejectionByCode).toEqual({ member_deactivated: 2, no_team_permissions: 1 });
 
     const members = await db
       .select({
