@@ -46,6 +46,42 @@ describe("express error reporting", () => {
         code: "validation_failed",
         details: { reason: "body_too_large" },
       });
+
+      // Sign-in requests have the same limit, however they send the body.
+      const auth = `http://127.0.0.1:${address.port}/api/auth/sign-in/email`;
+      const signIn = (password: string, stream = false) => {
+        const body = JSON.stringify({ email: "nobody@example.com", password });
+        return fetch(auth, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: "http://localhost:3000",
+          },
+          body: stream ? new Blob([body]).stream() : body,
+        });
+      };
+      for (const stream of [false, true]) {
+        const tooLarge = await signIn("x".repeat(200_000), stream);
+        expect(tooLarge.status).toBe(413);
+        expect(await tooLarge.json()).toMatchObject({
+          details: { reason: "body_too_large" },
+        });
+      }
+      // A normal one still arrives whole: the body passes its checks.
+      const normal = await signIn("wrong-password-1");
+      expect(await normal.json()).toMatchObject({
+        code: "EMAIL_PASSWORD_DISABLED",
+      });
+      // So does one with an empty body.
+      const signOut = await fetch(auth.replace("sign-in/email", "sign-out"), {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+        },
+        body: "",
+      });
+      expect(signOut.status).toBeLessThan(500);
       expect(exceptions).toHaveLength(0);
     } finally {
       server.close();
