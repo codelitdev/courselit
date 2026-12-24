@@ -9947,6 +9947,7 @@ export const contract = c.router({
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
+      429: platformErrorSchema,
     },
   },
   listSystemMailTemplates: {

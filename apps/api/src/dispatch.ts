@@ -612,6 +612,7 @@ import {
   updateSchoolTeamMember,
 } from "./team.js";
 
+import { reserveTestEmails } from "./test-email-limits.js";
 import type { DispatchResponse, IncomingRequest } from "./types.js";
 import { decryptIntegrationSecret } from "./utils/integration-secrets.js";
 import { schoolHasFeature, schoolPlanFeatureList } from "./plan-features.js";
@@ -4567,6 +4568,16 @@ async function dispatchRequest(
         }
         to = [user.email];
       }
+      const reserved = await reserveTestEmails(
+        deps.db,
+        {
+          schoolId: context.tenantId!,
+          userId: context.principalId,
+          count: to.length,
+        },
+        deps.clock,
+      );
+      if (!reserved.ok) return errorResponse(reserved.error);
       const result = await sendSequenceEmailTest(
         deps.db,
         context.tenantId!,
@@ -4575,6 +4586,7 @@ async function dispatchRequest(
         decodeURIComponent(sequenceEmailTestMatch[2]!),
         { to },
       );
+      if (!result.ok) await reserved.release();
       return result.ok
         ? { status: 200, body: result.value }
         : errorResponse(result.error);

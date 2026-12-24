@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/codelit/dialog";
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
+import { testEmailError } from "@/lib/test-email";
 
 const MAX_RECIPIENTS = 5;
 
@@ -77,17 +78,9 @@ export function SendTestEmailButton({
       );
       const body = (await response.json().catch(() => null)) as {
         sent?: string[];
-        message?: string;
-        details?: { reason?: string };
-      } | null;
+      } & Parameters<typeof testEmailError>[1];
       if (!response.ok) {
-        throw new Error(
-          response.status === 429
-            ? "You've sent too many tests for now. Try again later."
-            : body?.details?.reason ||
-                body?.message ||
-                "Unable to send the test email.",
-        );
+        throw new Error(testEmailError(response.status, body));
       }
       const sent = body?.sent ?? [];
       toast.success(
