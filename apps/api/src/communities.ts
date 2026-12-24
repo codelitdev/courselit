@@ -148,6 +148,7 @@ import type { CourseLitPermission } from "./permissions.js";
 import { resourceSlugTaken } from "./resource-slugs.js";
 import {
   accessibleSpaceIds,
+  accessibleSpaceIdsForAccounts,
   moderatesSpace,
   postableSpaceIds,
   spaceOwnership,
@@ -1373,6 +1374,12 @@ async function canReadCommunity(
   if (viewer.kind === "admin") {
     return adminCan(viewer.context, "communities:read");
   }
+  // Being a member isn't enough: the member's plan has to open the space.
+  if (spaceId) {
+    return (
+      await accessibleSpaceIds(db, schoolId, viewer.learnerId, viewer.authenticationMethod)
+    ).has(spaceId);
+  }
   const membership = await loadMembership(db, schoolId, communityId, {
     kind: "learner",
     id: viewer.learnerId,
@@ -1382,7 +1389,6 @@ async function canReadCommunity(
 
   const accessible = await accessibleSpaceIds(db, schoolId, viewer.learnerId, viewer.authenticationMethod);
   if (accessible.size === 0) return false;
-  if (spaceId) return accessible.has(spaceId);
   const posts = await db
     .select({ spaceId: schema.communityPosts.spaceId })
     .from(schema.communityPosts)
@@ -1405,6 +1411,12 @@ async function canWriteCommunity(
   if (viewer.kind === "admin") {
     return adminCan(viewer.context, "communities:write");
   }
+  // Being a member isn't enough: the member's plan has to open the space.
+  if (spaceId) {
+    return (
+      await accessibleSpaceIds(db, schoolId, viewer.learnerId, viewer.authenticationMethod)
+    ).has(spaceId);
+  }
   const membership = await loadMembership(db, schoolId, communityId, {
     kind: "learner",
     id: viewer.learnerId,
@@ -1414,7 +1426,6 @@ async function canWriteCommunity(
 
   const accessible = await accessibleSpaceIds(db, schoolId, viewer.learnerId, viewer.authenticationMethod);
   if (accessible.size === 0) return false;
-  if (spaceId) return accessible.has(spaceId);
   const posts = await db
     .select({ spaceId: schema.communityPosts.spaceId })
     .from(schema.communityPosts)
@@ -4561,6 +4572,18 @@ export async function fanOutCommentNotifications(
     if (subscriber.schoolAccountId) recipients.add(subscriber.schoolAccountId);
   }
   recipients.delete(actorId);
+  // Following a thread outlives access; only tell people who can still read it.
+  if (post.spaceId && recipients.size > 0) {
+    const access = await accessibleSpaceIdsForAccounts(
+      db,
+      schoolId,
+      [...recipients],
+      "email",
+    );
+    for (const id of recipients) {
+      if (!access.get(id)?.has(post.spaceId)) recipients.delete(id);
+    }
+  }
   if (recipients.size > 0) {
     const learnerPostUrl = await learnerPostHref(db, schoolId, post.publicId, fragment);
     const content = commentNotificationContent(
@@ -5799,13 +5822,11 @@ export async function updateComment(
 ): Promise<Result<CommunityCommentDto>> {
   const existing = await loadComment(db, schoolId, publicId);
   if (!existing || existing.deletedAt) return notFound();
-  if (!(await canWriteCommunity(db, schoolId, existing.communityId, viewer)))
+  const spaceId = await postSpaceId(db, existing.postId);
+  if (!(await canWriteCommunity(db, schoolId, existing.communityId, viewer, spaceId)))
     return forbidden();
   if (!(await authorCanChange(viewer, existing.schoolAccountId))) return forbidden();
-  if (
-    await mutedIn(db, schoolId, viewer, await postSpaceId(db, existing.postId), clock.now())
-  )
-    return muted();
+  if (await mutedIn(db, schoolId, viewer, spaceId, clock.now())) return muted();
   if (input.content.length > 20_000 || !communityContentHasText(input.content))
     return { ok: false, error: createPlatformError("validation_failed") };
   const mediaBefore =
@@ -6151,7 +6172,11 @@ export async function togglePostSubscription(
   if (viewer.kind === "admin") return forbidden();
   const post = await loadPost(db, school.schoolId, postPublicId);
   if (!post || post.deletedAt) return notFound();
-  if (!(await canReadCommunity(db, school.schoolId, post.communityId, viewer)))
+  // Anyone may stop following; following needs access to the post's space.
+  if (
+    subscribed &&
+    !(await canReadCommunity(db, school.schoolId, post.communityId, viewer, post.spaceId))
+  )
     return forbidden();
   const identity: Identity = {
     kind: "learner",
@@ -6222,6 +6247,9 @@ export async function createReport(
     return { ok: false, error: createPlatformError("validation_failed") };
   const entity = await reportEntityExists(db, school.schoolId, community.id, input);
   if (!entity) return notFound();
+  const spaceId = await postSpaceId(db, entity.postId);
+  if (!(await canReadCommunity(db, school.schoolId, community.id, viewer, spaceId)))
+    return notFound();
   const identity: Identity = {
     kind: "learner",
     id: viewer.learnerId,
