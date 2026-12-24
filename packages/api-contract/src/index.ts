@@ -2321,6 +2321,8 @@ export const lessonMediaDerivativeSchema = z.object({
 
 export const learnerLessonMediaSchema = z.object({
   id: z.string(),
+  /** The type of the lesson that uses the media. */
+  lessonType: lessonTypeSchema,
   url: z.string().url(),
   thumbnailUrl: z.string().url().nullable(),
   fileName: z.string(),

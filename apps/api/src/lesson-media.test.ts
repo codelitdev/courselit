@@ -215,7 +215,7 @@ describe.serial("per-media lesson reads (L5)", () => {
       });
     expect(await preview(videoLesson.id, video.id)).toMatchObject({
       status: 200,
-      body: { id: video.id },
+      body: { id: video.id, lessonType: "page" },
     });
     expect((await preview(draftLesson.id, image.id)).status).toBe(200);
     expect((await preview(draftLesson.id, unused.id)).status).toBe(404);

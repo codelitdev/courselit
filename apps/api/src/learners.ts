@@ -134,6 +134,7 @@ export type LessonProgressDto = {
 
 export type LearnerLessonMediaDto = {
   id: string;
+  lessonType: (typeof schema.lessons.$inferSelect)["type"];
   url: string;
   thumbnailUrl: string | null;
   fileName: string;
@@ -383,6 +384,7 @@ export async function getLearnerLessonMedia(
     ok: true,
     value: {
       id: media.publicId,
+      lessonType: row.lesson.type,
       url: asset.canonicalUrl,
       thumbnailUrl: asset.thumbnailUrl,
       fileName: asset.fileName,
