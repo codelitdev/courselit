@@ -173,13 +173,13 @@ async function ConfiguredStorefront({
               {children}
             </CheckoutMarketingBoxProvider>
           </CourseLitBadgeProvider>
+          {/* Inside the theme, so the cookie banner wears the school's theme. */}
+          <CodeInjector
+            snippets={settings?.codeSnippets}
+            cookieConsent={settings?.cookieConsent}
+            ownerOnly={settings?.ownerOnlyCodeInjection === true}
+          />
         </CookieSettingsLinkProvider>
-        {/* Inside the theme, so the cookie banner wears the school's theme. */}
-        <CodeInjector
-          snippets={settings?.codeSnippets}
-          cookieConsent={settings?.cookieConsent}
-          ownerOnly={settings?.ownerOnlyCodeInjection === true}
-        />
       </StorefrontProviders>
     </LegalPagesProvider>
   );
