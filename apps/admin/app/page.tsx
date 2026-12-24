@@ -45,6 +45,7 @@ import {
   formatMinorCurrency,
   salesAxisTicks,
 } from "../lib/analytics";
+import { canSeeOverview, overviewState } from "../lib/overview-access";
 import { storefrontUrl } from "../lib/storefront-url";
 import {
   formatTrialConversionRate,
@@ -79,38 +80,46 @@ export default function HomePage() {
   const schools = shell?.schools ?? [];
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState<SchoolOverview | null>(null);
+  const [failed, setFailed] = useState(false);
   const onboarding = useOnboarding();
   const [overviewRange, setAnalyticsRange] = useState<AnalyticsRange>("7d");
 
   const selected = schools.find((school) => school.selected) ?? schools[0] ?? null;
   const selectedSchoolId = selected?.id;
+  const canSeeNumbers = canSeeOverview(selected);
   const visitSiteUrl = selected ? storefrontUrl("/", selected.storefrontOrigin) : null;
 
   useEffect(() => {
-    if (!selectedSchoolId) {
+    if (!selectedSchoolId || !canSeeNumbers) {
       setLoading(false);
       return;
     }
     let active = true;
     setOverview(null);
+    setFailed(false);
     void fetch(`/api/v1/school/overview?range=${overviewRange}`, {
       headers: { "x-school-id": selectedSchoolId },
       credentials: "include",
       cache: "no-store",
     })
       .then((response) => (response.ok ? response.json() : null))
-      .then((body: SchoolOverview | null) => setOverview(body))
-      .catch(() => setOverview(null))
+      .catch(() => null)
+      .then((body: SchoolOverview | null) => {
+        if (!active) return;
+        setOverview(body);
+        setFailed(!body);
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [overviewRange, selectedSchoolId]);
+  }, [canSeeNumbers, overviewRange, selectedSchoolId]);
 
   const firstName = account?.name?.trim().split(/\s+/)[0];
   const trials = trialStats(overview);
+  const state = overviewState({ school: selected, loaded: Boolean(overview), failed });
 
   return (
     <AuthGate>
@@ -136,21 +145,23 @@ export default function HomePage() {
                 {onboarding.isOwner && onboarding.state?.checklistHidden ? (
                   <OnboardingVisibilityMenu mode="show" />
                 ) : null}
-                <Select
-                  value={overviewRange}
-                  onValueChange={(value) => setAnalyticsRange(value as AnalyticsRange)}
-                >
-                  <SelectTrigger className="w-[140px]">
-                    <SelectValue placeholder="Select time range" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ANALYTICS_RANGES.map((range) => (
-                      <SelectItem key={range.value} value={range.value}>
-                        {range.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {canSeeNumbers ? (
+                  <Select
+                    value={overviewRange}
+                    onValueChange={(value) => setAnalyticsRange(value as AnalyticsRange)}
+                  >
+                    <SelectTrigger className="w-[140px]">
+                      <SelectValue placeholder="Select time range" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ANALYTICS_RANGES.map((range) => (
+                        <SelectItem key={range.value} value={range.value}>
+                          {range.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : null}
               </div>
             </div>
 
@@ -222,6 +233,15 @@ export default function HomePage() {
                   currency={overview.currency}
                 />
               </>
+            ) : state === "no_access" ? (
+              <p className="rounded-xl border bg-card p-8 text-sm text-muted-foreground">
+                Your role doesn't include this school's sales and growth numbers. Use the menu
+                to open the areas you work on.
+              </p>
+            ) : state === "failed" ? (
+              <p className="rounded-xl border bg-card p-8 text-sm text-muted-foreground">
+                We couldn't load this school's activity. Refresh the page to try again.
+              </p>
             ) : (
               <CourseLitInlineLoading label="Loading activity…" className="rounded-xl border bg-card p-8" />
             )}
