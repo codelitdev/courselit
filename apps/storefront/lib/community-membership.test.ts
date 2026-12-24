@@ -24,7 +24,12 @@ describe("pendingCommunityRequest", () => {
     const unpaid = {
       id: "c",
       name: "Makers",
-      membership: { status: "pending", paymentReceived: false, paymentPlanId: "pln_paid" },
+      membership: {
+        status: "pending",
+        paymentReceived: false,
+        awaitingPayment: true,
+        paymentPlanId: "pln_paid",
+      },
     };
     expect(requestMayAwaitPayment(unpaid)).toBe(true);
     expect(pendingCommunityRequest(unpaid, new Set(["pln_paid"]))?.unpaidPlanId).toBe(
@@ -35,10 +40,20 @@ describe("pendingCommunityRequest", () => {
     // A paid request waits for approval.
     expect(
       pendingCommunityRequest(
-        { ...unpaid, membership: { ...unpaid.membership, paymentReceived: true } },
+        { ...unpaid, membership: { ...unpaid.membership, paymentReceived: true, awaitingPayment: false } },
         new Set(["pln_paid"]),
       )?.unpaidPlanId,
     ).toBeNull();
+    // So does one whose discount code took the whole payment off.
+    const discounted = {
+      ...unpaid,
+      membership: { ...unpaid.membership, awaitingPayment: false },
+    };
+    expect(requestMayAwaitPayment(discounted)).toBe(false);
+    expect(pendingCommunityRequest(discounted, new Set(["pln_paid"]))).toMatchObject({
+      paid: false,
+      unpaidPlanId: null,
+    });
     expect(
       requestMayAwaitPayment({ ...unpaid, membership: { status: "pending" } }),
     ).toBe(false);

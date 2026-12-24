@@ -2934,8 +2934,10 @@ export const communityMembershipSchema = z.object({
    */
   paymentReceived: z.boolean().optional(),
   /**
-   * Admin member list only: a join request on a paid plan whose payment never
-   * arrived. It can't be approved (`payment_not_received`) until it is paid.
+   * A join request on a paid plan whose payment never arrived (the admin
+   * member list, and the learner's own pending request). It can't be approved
+   * (`payment_not_received`) until it is paid. A discount code that takes the
+   * whole payment off leaves nothing to wait for.
    */
   awaitingPayment: z.boolean().optional(),
   /**

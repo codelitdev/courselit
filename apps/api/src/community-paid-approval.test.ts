@@ -700,6 +700,74 @@ describe.serial("payments for someone staff turned away or suspended", () => {
 });
 
 describe.serial("paid join requests: unpaid, late, failed and withdrawn", () => {
+  for (const duration of ["forever", "once"] as const) {
+    it(`approves a request whose 100% code covers ${duration === "forever" ? "every payment" : "the first payment"}`, async () => {
+      const setup = await setUp();
+      const sessions = `/v1/public/${setup.world.schoolA.publicId}/checkout-sessions`;
+      const created = await dispatch(setup.runtime, {
+        method: "POST",
+        path: "/v1/coupons",
+        headers: setup.adminHeaders,
+        body: { code: "FREEALL", discountType: "percent", percentOff: 100, duration },
+      });
+      expect(created.status).toBe(201);
+      const session = await dispatch(setup.runtime, {
+        method: "POST",
+        path: sessions,
+        headers: setup.learnerHeaders,
+        body: { communityId: setup.communityId, planId: setup.planId },
+      });
+      const sessionId = (session.body as { id: string }).id;
+      await dispatch(setup.runtime, {
+        method: "POST",
+        path: `${sessions}/${sessionId}/coupon`,
+        headers: setup.learnerHeaders,
+        body: { code: "FREEALL" },
+      });
+      const checkout = await dispatch(setup.runtime, {
+        method: "POST",
+        path: `/v1/learner/checkout-sessions/${sessionId}/checkout`,
+        headers: setup.learnerHeaders,
+        body: { returnUrl: "http://localhost:3000/checkout", joiningReason: "Please" },
+      });
+      expect(checkout.status).toBe(201);
+      const { publicId } = await communityMembership(setup);
+      if (duration === "once") {
+        // Later payments cost money, so the provider still has to confirm.
+        expect(
+          (await decide(setup, publicId, { status: "active" })).body,
+        ).toMatchObject({ details: { reason: "payment_not_received" } });
+        const checkoutId = (checkout.body as { id: string }).id;
+        expect(
+          await webhook(setup, "evt-zero", "payment.succeeded", {
+            ...paid(checkoutId, "pi_zero"),
+            amount: 0,
+          }),
+        ).toMatchObject({ status: 200 });
+      }
+
+      // Nothing was paid, so rejecting has nothing to refund.
+      const nothingLeftToPay = { paymentReceived: false, awaitingPayment: false };
+      expect(((await membersWaiting(setup)).body as { items: unknown[] }).items).toEqual([
+        expect.objectContaining({ id: publicId, ...nothingLeftToPay }),
+      ]);
+      const seenByLearner = await dispatch(setup.runtime, {
+        method: "GET",
+        path: `/v1/learner/communities/${setup.communityId}`,
+        headers: setup.learnerHeaders,
+      });
+      expect(seenByLearner.body).toMatchObject({
+        membership: { status: "pending", ...nothingLeftToPay },
+      });
+
+      // Opening a checkout they don't finish leaves the request approvable.
+      await startCheckout(setup, "Changed my mind");
+      expect(await decide(setup, publicId, { status: "active" })).toMatchObject({ status: 200 });
+      expect(await learnerSpaces(setup)).toBeGreaterThan(0);
+      await setup.runtime.close();
+    });
+  }
+
   it("won't approve a paid-plan request whose payment never arrived", async () => {
     const setup = await setUp();
     const checkout = await startCheckout(setup, "Abandoned at the payment page");
