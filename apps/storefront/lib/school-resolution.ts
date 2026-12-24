@@ -13,6 +13,10 @@ import { forwardedForHeaders } from "./forwarded-for";
 
 const API_URL = (process.env.API_URL ?? "http://127.0.0.1:4000").replace(/\/$/, "");
 const CACHE_TTL_MS = 60_000;
+/** Hosts remembered at once; the least recently used one makes room. */
+const CACHE_MAX_HOSTS = 10_000;
+/** The longest a DNS name can be. */
+const MAX_HOST_LENGTH = 253;
 
 /** Host-only cookie that remembers `?school=<id>` on bare localhost. */
 export const DEV_SCHOOL_COOKIE = "courselit.dev-school";
@@ -62,16 +66,22 @@ export function isValidSchoolId(value: string | null | undefined): value is stri
 
 type CacheEntry = { value: ResolvedSchool | null; expiresAt: number };
 
-function createHostCache(ttlMs = CACHE_TTL_MS) {
+export function createHostCache(ttlMs = CACHE_TTL_MS, maxHosts = CACHE_MAX_HOSTS) {
   const cache = new Map<string, CacheEntry>();
   return {
     get(host: string): ResolvedSchool | null | undefined {
       const entry = cache.get(host);
-      if (!entry || entry.expiresAt < Date.now()) return undefined;
+      if (!entry) return undefined;
+      cache.delete(host);
+      if (entry.expiresAt < Date.now()) return undefined;
+      // Last in the map is the most recently used.
+      cache.set(host, entry);
       return entry.value;
     },
     set(host: string, value: ResolvedSchool | null): void {
+      cache.delete(host);
       cache.set(host, { value, expiresAt: Date.now() + ttlMs });
+      if (cache.size > maxHosts) cache.delete(cache.keys().next().value!);
     },
     delete(host: string): void {
       cache.delete(host);
@@ -134,6 +144,7 @@ export async function resolveHost(
   host: string,
   visitorHeaders?: Pick<Headers, "get">,
 ): Promise<ResolvedSchool | null> {
+  if (host.length > MAX_HOST_LENGTH) return null;
   const cached = schoolHostCache.get(host);
   if (cached !== undefined) return cached;
   const resolved = await fetchResolvedHost(host, visitorHeaders);

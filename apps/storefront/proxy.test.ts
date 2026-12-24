@@ -56,6 +56,29 @@ describe("storefront proxy", () => {
     expect(await response.text()).toContain("This site isn't available.");
   });
 
+  it("lets only this site frame a learner's own pages", async () => {
+    mockResolveHost(() => resolved("sch_123"));
+    const headersOf = async (path: string) =>
+      (
+        await proxy(
+          new NextRequest(`http://acme.courselit.app${path}`, {
+            headers: { host: "acme.courselit.app" },
+          }),
+        )
+      ).headers;
+    for (const path of ["/dashboard", "/dashboard/account", "/checkout?session=x", "/login"]) {
+      const headers = await headersOf(path);
+      expect(headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
+      expect(headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    }
+    // Schools embed their public pages in their other sites.
+    for (const path of ["/", "/products", "/course/intro/prd_1", "/dashboards"]) {
+      const headers = await headersOf(path);
+      expect(headers.get("content-security-policy")).toBeNull();
+      expect(headers.get("x-frame-options")).toBeNull();
+    }
+  });
+
   it("blocks direct requests to internal /schools routes with 404", async () => {
     const response = await proxy(new NextRequest("http://localhost:3002/schools/sch_123"));
     expect(response.status).toBe(404);

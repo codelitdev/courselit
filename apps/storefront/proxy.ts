@@ -35,6 +35,10 @@ const NON_NEGOTIABLE_PATHS = [
   `/${MARKDOWN_ROUTE}`,
 ];
 
+/** Pages where a learner acts on their own account: only this site may show
+ * them in a frame. Public pages can be embedded in a school's other sites. */
+const OWN_FRAMES_ONLY = /^\/(?:dashboard|checkout|login|auth|join|unsubscribe)(?:\/|$)/;
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -125,6 +129,10 @@ export async function proxy(request: NextRequest) {
   const response = NextResponse.rewrite(rewriteUrl, { request: { headers } });
   response.headers.set("x-school-id", schoolId);
   if (markdownByAccept) response.headers.set("Vary", "Accept");
+  if (OWN_FRAMES_ONLY.test(pathname)) {
+    response.headers.set("Content-Security-Policy", "frame-ancestors 'self'");
+    response.headers.set("X-Frame-Options", "SAMEORIGIN");
+  }
   if (coupon) rememberCoupon(response, coupon);
   if (resolution.persistDevSchool) {
     // Local development only: remember `?school=` for later navigations on
