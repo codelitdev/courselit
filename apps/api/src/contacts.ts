@@ -244,8 +244,9 @@ export async function queueSendLitContactSync(
       })
       .where(eq(schema.integrationOutboxJobs.id, existing[0].id));
   } else {
-    try {
-      await db.insert(schema.integrationOutboxJobs).values({
+    const inserted = await db
+      .insert(schema.integrationOutboxJobs)
+      .values({
         id: uuidv7(input.clock),
         schoolId: input.schoolId,
         provider: "sendlit",
@@ -266,9 +267,12 @@ export async function queueSendLitContactSync(
         nextAttemptAt: now,
         createdAt: now,
         updatedAt: now,
-      });
-    } catch {
-      // Catch race conditions handled by unique index
+      })
+      .onConflictDoNothing()
+      .returning({ id: schema.integrationOutboxJobs.id });
+    if (inserted.length === 0) {
+      // Another request queued one first. A failed insert would abort the
+      // transaction this runs in, so the conflict is skipped, not thrown.
       const conflict = await db
         .select({
           id: schema.integrationOutboxJobs.id,
@@ -1278,7 +1282,7 @@ export async function importContacts(
         : {
             ...customFields,
             [COURSELIT_PRODUCT_IDS_FIELD]: [],
-            [COURSELIT_IS_COMMUNITY_MEMBER_FIELD]: "false",
+            [COURSELIT_IS_COMMUNITY_MEMBER_FIELD]: false,
             [COURSELIT_PERMISSIONS_FIELD]: [],
             [COURSELIT_SIGNED_UP_FIELD]: now.toISOString(),
           },

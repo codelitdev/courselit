@@ -1,6 +1,7 @@
 import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { and, desc, eq } from "drizzle-orm";
 import { queueCommunityWelcomeEmail } from "./community-welcome.js";
+import { queueSendLitContactSync } from "./contacts.js";
 import * as schema from "./db/schema/index.js";
 import type {
   LearnerMembershipRow,
@@ -36,18 +37,20 @@ export async function schoolSiteUrl(
   const kind = (plan?.lastPlan as { kind?: string } | null)?.kind;
   const customDomainAllowed =
     process.env.BILLING_MODE === "oss" || kind === "paid" || kind === "oss";
-  const [customHost] = !customDomainAllowed ? [] : await db
-    .select({ hostname: schema.schoolHosts.hostname })
-    .from(schema.schoolHosts)
-    .where(
-      and(
-        eq(schema.schoolHosts.schoolId, schoolId),
-        eq(schema.schoolHosts.kind, "custom"),
-        eq(schema.schoolHosts.verificationStatus, "verified"),
-      ),
-    )
-    .orderBy(desc(schema.schoolHosts.isPrimary))
-    .limit(1);
+  const [customHost] = !customDomainAllowed
+    ? []
+    : await db
+        .select({ hostname: schema.schoolHosts.hostname })
+        .from(schema.schoolHosts)
+        .where(
+          and(
+            eq(schema.schoolHosts.schoolId, schoolId),
+            eq(schema.schoolHosts.kind, "custom"),
+            eq(schema.schoolHosts.verificationStatus, "verified"),
+          ),
+        )
+        .orderBy(desc(schema.schoolHosts.isPrimary))
+        .limit(1);
   if (customHost) return storefrontOriginForHost(customHost.hostname);
   const [school] = await db
     .select({ subdomain: schema.schools.subdomain })
@@ -140,6 +143,47 @@ async function communityEventProperties(
   };
 }
 
+async function hasMailingIntegration(db: AppDb, schoolId: string): Promise<boolean> {
+  const [integration] = await db
+    .select({ id: schema.schoolIntegrations.id })
+    .from(schema.schoolIntegrations)
+    .where(
+      and(
+        eq(schema.schoolIntegrations.schoolId, schoolId),
+        eq(schema.schoolIntegrations.provider, "sendlit"),
+      ),
+    )
+    .limit(1);
+  return Boolean(integration);
+}
+
+/**
+ * Refreshes the member's contact when a status change starts or ends access, so
+ * the "product" and "community" contact filters match them at once instead of
+ * after their next sign-in (#1292). `queueMembershipEvents` does this too; call
+ * it directly after a status write that sends no events.
+ */
+export async function queueMembershipContactSync(
+  db: AppDb,
+  input: {
+    membership: Pick<LearnerMembershipRow, "schoolId" | "schoolAccountId">;
+    previousStatus: LearnerMembershipStatus | string | null | undefined;
+    nextStatus: LearnerMembershipStatus | string;
+    clock: Clock;
+  },
+): Promise<void> {
+  if ((input.previousStatus === "active") === (input.nextStatus === "active")) return;
+  if (!input.membership.schoolAccountId) return;
+  // Without a mailing integration there is no contact to refresh yet.
+  if (!(await hasMailingIntegration(db, input.membership.schoolId))) return;
+  await queueSendLitContactSync(db, {
+    schoolId: input.membership.schoolId,
+    schoolAccountId: input.membership.schoolAccountId,
+    reason: "membership_changed",
+    clock: input.clock,
+  });
+}
+
 /**
  * Reports a membership status change to the school's mailing service so
  * sequences triggered by "product purchased", "community joined" and
@@ -169,6 +213,8 @@ export async function queueMembershipEvents(
   const isActive = nextStatus === "active";
   if (wasActive === isActive || !membership.schoolAccountId) return;
 
+  await queueMembershipContactSync(db, input);
+
   // The community's welcome email goes out whether or not the school has a
   // mailing integration: it is the school's own mail, sent by the platform.
   if (membership.entityType === "community" && isActive && !input.skipWelcomeEmail) {
@@ -176,17 +222,7 @@ export async function queueMembershipEvents(
   }
 
   // Schools without a mailing integration have nowhere to send events.
-  const [integration] = await db
-    .select({ id: schema.schoolIntegrations.id })
-    .from(schema.schoolIntegrations)
-    .where(
-      and(
-        eq(schema.schoolIntegrations.schoolId, membership.schoolId),
-        eq(schema.schoolIntegrations.provider, "sendlit"),
-      ),
-    )
-    .limit(1);
-  if (!integration) return;
+  if (!(await hasMailingIntegration(db, membership.schoolId))) return;
 
   let eventName: MailEventName | null = null;
   let properties: Record<string, unknown> | null = null;

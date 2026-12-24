@@ -465,7 +465,8 @@ async function syncSendLitContactJob(
     const mergedCustomFields: SendLitCustomFields = {
       ...(currentContact?.customFields ?? {}),
       [COURSELIT_PRODUCT_IDS_FIELD]: productIds,
-      [COURSELIT_IS_COMMUNITY_MEMBER_FIELD]: isCommunityMember ? "true" : "false",
+      // A real boolean: the mailing service compares this filter as one (#1292).
+      [COURSELIT_IS_COMMUNITY_MEMBER_FIELD]: isCommunityMember,
       [COURSELIT_PERMISSIONS_FIELD]: effectiveTeamPermissions(teamMembership),
       ...(lastActive ? { [COURSELIT_LAST_ACTIVE_FIELD]: lastActive } : {}),
       [COURSELIT_SIGNED_UP_FIELD]: signedUp,

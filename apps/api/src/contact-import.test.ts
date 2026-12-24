@@ -179,7 +179,7 @@ describe("contact import", () => {
     expect(sent.contacts[0].customFields).toEqual({
       plan: "pro",
       "courselit.productIds": [],
-      "courselit.isCommunityMember": "false",
+      "courselit.isCommunityMember": false,
       "courselit.permissions": [],
       "courselit.signedUp": "2026-03-01T00:00:00.000Z",
     });

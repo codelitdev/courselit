@@ -481,7 +481,7 @@ describe("CourseLit SendLit provisioning", () => {
       contactId: "cnt_alice_1",
       name: "Alice Learner",
       customFields: expect.objectContaining({
-        "courselit.isCommunityMember": "false",
+        "courselit.isCommunityMember": false,
         "courselit.permissions": [],
         "courselit.productIds": [],
       }),

@@ -1,7 +1,10 @@
 import { type Clock, createPublicId, uuidv7 } from "@codelitdev/platform";
 import { and, eq, isNull } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
-import { queueMembershipEvents } from "./membership-events.js";
+import {
+  queueMembershipContactSync,
+  queueMembershipEvents,
+} from "./membership-events.js";
 import {
   autoFollowCommunitySpaces,
   autoFollowForMembershipChange,
@@ -77,7 +80,10 @@ function parentCondition(parentMembershipId: string | null | undefined) {
 /** Find a membership by its durable learner/entity relationship. */
 export async function findLearnerMembership(
   db: AppDb,
-  input: Pick<MembershipInput, "schoolId" | "schoolAccountId" | "learnerId" | "entityType" | "entityId"> & {
+  input: Pick<
+    MembershipInput,
+    "schoolId" | "schoolAccountId" | "learnerId" | "entityType" | "entityId"
+  > & {
     isIncludedInPlan?: boolean;
     parentMembershipId?: string | null;
   },
@@ -162,24 +168,24 @@ export async function upsertLearnerMembership(
     paymentPlanId:
       input.paymentPlanId !== undefined
         ? input.paymentPlanId
-        : existing?.paymentPlanId ?? null,
+        : (existing?.paymentPlanId ?? null),
     status: input.status,
-    role: input.role !== undefined ? input.role : existing?.role ?? null,
+    role: input.role !== undefined ? input.role : (existing?.role ?? null),
     subscriptionId:
       input.subscriptionId !== undefined
         ? input.subscriptionId
-        : existing?.subscriptionId ?? null,
+        : (existing?.subscriptionId ?? null),
     subscriptionMethod:
       input.subscriptionMethod !== undefined
         ? input.subscriptionMethod
-        : existing?.subscriptionMethod ?? null,
+        : (existing?.subscriptionMethod ?? null),
     joiningReason: input.joiningReason ?? existing?.joiningReason ?? "",
     rejectionReason:
       input.rejectionReason !== undefined
         ? input.rejectionReason
-        : existing?.rejectionReason ?? null,
+        : (existing?.rejectionReason ?? null),
     sessionId:
-      input.sessionId !== undefined ? input.sessionId : existing?.sessionId ?? null,
+      input.sessionId !== undefined ? input.sessionId : (existing?.sessionId ?? null),
     isIncludedInPlan: included,
     parentMembershipId: input.parentMembershipId ?? null,
     requestedAt:
@@ -206,16 +212,22 @@ export async function upsertLearnerMembership(
   }
   if (existing) {
     const lifted =
-      existing.status === "banned"
-        ? { bannedUntil: null, statusBeforeBan: null }
-        : {};
+      existing.status === "banned" ? { bannedUntil: null, statusBeforeBan: null } : {};
     await db
       .update(schema.learnerMemberships)
       .set({ ...values, ...lifted })
       .where(eq(schema.learnerMemberships.id, existing.id));
     const updated = { ...existing, ...values, ...lifted };
     await applyAutoFollow(db, existing, updated, clock);
-    if (options.silent) return updated;
+    if (options.silent) {
+      await queueMembershipContactSync(db, {
+        membership: updated,
+        previousStatus: existing.status,
+        nextStatus: updated.status,
+        clock,
+      });
+      return updated;
+    }
     await queueMembershipEvents(db, {
       membership: updated,
       previousStatus: existing.status,
@@ -245,7 +257,15 @@ export async function upsertLearnerMembership(
   } satisfies typeof schema.learnerMemberships.$inferInsert;
   await db.insert(schema.learnerMemberships).values(row);
   await applyAutoFollow(db, null, row, clock);
-  if (options.silent) return row;
+  if (options.silent) {
+    await queueMembershipContactSync(db, {
+      membership: row,
+      previousStatus: null,
+      nextStatus: row.status,
+      clock,
+    });
+    return row;
+  }
   await queueMembershipEvents(db, {
     membership: row,
     previousStatus: null,
@@ -258,7 +278,12 @@ export async function upsertLearnerMembership(
 
 export async function activeProductMembership(
   db: AppDb,
-  input: { schoolId: string; schoolAccountId?: string; learnerId?: string; productPublicId: string },
+  input: {
+    schoolId: string;
+    schoolAccountId?: string;
+    learnerId?: string;
+    productPublicId: string;
+  },
 ): Promise<LearnerMembershipRow | null> {
   const accountId = input.schoolAccountId ?? input.learnerId!;
   const rows = await db
@@ -279,7 +304,12 @@ export async function activeProductMembership(
 
 export async function activeProductMemberships(
   db: AppDb,
-  input: { schoolId: string; schoolAccountId?: string; learnerId?: string; productPublicId: string },
+  input: {
+    schoolId: string;
+    schoolAccountId?: string;
+    learnerId?: string;
+    productPublicId: string;
+  },
 ): Promise<LearnerMembershipRow[]> {
   const accountId = input.schoolAccountId ?? input.learnerId!;
   return db
@@ -378,9 +408,9 @@ export async function revokeLearnerMembership(
     .update(schema.learnerMemberships)
     .set({ status, updatedAt: now })
     .where(eq(schema.learnerMemberships.parentMembershipId, membershipId));
-  if (options.silent) return true;
+  const report = options.silent ? queueMembershipContactSync : queueMembershipEvents;
   for (const row of [membership, ...children]) {
-    await queueMembershipEvents(db, {
+    await report(db, {
       membership: row,
       previousStatus: row.status,
       nextStatus: status,

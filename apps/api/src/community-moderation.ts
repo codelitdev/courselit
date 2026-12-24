@@ -3,6 +3,7 @@ import type { Clock } from "@codelitdev/platform";
 import { and, eq, gt, isNotNull, isNull, lte, or, type SQL } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { banInForce, muteInForce } from "./learner-memberships.js";
+import { queueMembershipContactSync } from "./membership-events.js";
 import type { AppDb } from "./types.js";
 
 /**
@@ -149,6 +150,8 @@ export async function liftExpiredCommunityBans(
   const expired = await db
     .select({
       id: schema.learnerMemberships.id,
+      schoolId: schema.learnerMemberships.schoolId,
+      schoolAccountId: schema.learnerMemberships.schoolAccountId,
       statusBeforeBan: schema.learnerMemberships.statusBeforeBan,
     })
     .from(schema.learnerMemberships)
@@ -178,6 +181,14 @@ export async function liftExpiredCommunityBans(
       )
       .returning({ id: schema.learnerMemberships.id });
     unbanned += lifted.length;
+    if (lifted.length > 0) {
+      await queueMembershipContactSync(db, {
+        membership: row,
+        previousStatus: "banned",
+        nextStatus: row.statusBeforeBan ?? "active",
+        clock,
+      });
+    }
   }
   const unmuted = await db
     .update(schema.learnerMemberships)

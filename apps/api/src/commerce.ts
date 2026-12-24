@@ -63,6 +63,7 @@ import {
   revokeLearnerMembership,
   unstageLearnerMembership,
 } from "./learner-memberships.js";
+import { queueMembershipContactSync } from "./membership-events.js";
 import {
   isTrialAvailable,
   isTrialing,
@@ -1715,6 +1716,12 @@ export async function startLearnerCheckout(
       .update(schema.learnerMemberships)
       .set({ status: "expired", updatedAt: clock.now() })
       .where(eq(schema.learnerMemberships.id, existingMembership.id));
+    await queueMembershipContactSync(db, {
+      membership: existingMembership,
+      previousStatus: existingMembership.status,
+      nextStatus: "expired",
+      clock,
+    });
     existingMembership.status = "expired";
   } else if (
     await hasActiveProductAccess(
