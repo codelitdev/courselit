@@ -50,7 +50,7 @@ jobs:
       - name: API tests that cover the other apps
         if: steps.scope.outputs.scope == 'no-api'
         working-directory: apps/api
-        run: bun test --timeout 60000 src/ui-surface.test.ts src/commerce-receipts.test.ts
+        run: bun test --timeout 60000 src/ui-surface.test.ts src/commerce-receipts.test.ts src/website.test.ts
       # `docs` and `release` runs need only the fast tests above (and, for a
       # release, the frozen-lockfile install that checks the edited bun.lock).
       - run: bun run typecheck
