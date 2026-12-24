@@ -324,3 +324,114 @@ describe("subscription consent reaches the mailing service", () => {
     await t.runtime.close();
   }, 30000);
 });
+
+describe("tags set before a contact is linked to the mailing service", () => {
+  it("reach it with the contact's sync, along with the subscription", async () => {
+    const t = await schoolWithMailing();
+    const originalFetch = globalThis.fetch;
+    const { SENDLIT_SERVER, SENDLIT_ORGANIZATION_API_KEY } = process.env;
+    try {
+      const admin = {
+        cookie: t.world.owner.sessionCookie,
+        "x-school-id": t.school.publicId,
+      };
+      const created = await dispatch(t.runtime, {
+        method: "POST",
+        path: "/v1/contacts",
+        headers: admin,
+        body: { email: "new@example.com", name: "New", subscribedToUpdates: true },
+      });
+      expect(created.status).toBe(201);
+      const path = `/v1/contacts/${(created.body as { id: string }).id}/marketing`;
+      const setTags = (tags: string[]) =>
+        dispatch(t.runtime, { method: "PATCH", path, headers: admin, body: { tags } });
+      const pending = async () =>
+        (
+          await t.runtime.db
+            .select()
+            .from(schema.integrationOutboxJobs)
+            .where(eq(schema.integrationOutboxJobs.type, "sync_sendlit_contact"))
+        ).filter((job) => job.status === "pending");
+
+      expect((await setTags(["old"])).status).toBe(200);
+      const saved = await setTags(["vip", "beta"]);
+      expect(saved.status).toBe(200);
+      expect(saved.body).toMatchObject({ tags: ["vip", "beta"] });
+
+      // A sync without tags keeps the waiting list.
+      const account = await t.account("new@example.com");
+      const queueSync = (tags?: string[]) =>
+        queueSendLitContactSync(t.runtime.db, {
+          schoolId: t.school.id,
+          schoolAccountId: account.id,
+          tags,
+          reason: "profile_updated",
+          clock: t.clock,
+        });
+      await queueSync();
+      expect(await pending()).toHaveLength(1);
+      await t.runJobs();
+
+      expect(t.calls.create).toEqual([expect.objectContaining({ subscribed: true })]);
+      expect(t.calls.update).toEqual([
+        expect.objectContaining({ tags: ["vip", "beta"] }),
+      ]);
+
+      // The contact is linked now, so it is read and updated directly.
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            contactId: "cnt_remote",
+            email: "new@example.com",
+            name: null,
+            subscribed: true,
+            tags: ["fresh"],
+            customFields: {},
+            unsubscribeToken: "tok",
+            createdAt: null,
+            updatedAt: null,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        )) as unknown as typeof fetch;
+
+      // Later syncs leave the tags alone.
+      await queueSync();
+      await t.runJobs();
+      expect(t.calls.update).toHaveLength(2);
+      expect(t.calls.update.at(-1)).not.toHaveProperty("tags");
+
+      // Newer tags sent directly win over a list still waiting for a retry.
+      await queueSync(["stale"]);
+      process.env.SENDLIT_SERVER = "http://sendlit.test";
+      process.env.SENDLIT_ORGANIZATION_API_KEY = "dummy";
+      expect((await setTags(["fresh"])).body).toMatchObject({ tags: ["fresh"] });
+      const [waiting] = await pending();
+      expect(waiting!.payload).toMatchObject({ schoolAccountId: account.id });
+      expect(waiting!.payload).not.toHaveProperty("tags");
+    } finally {
+      globalThis.fetch = originalFetch;
+      for (const [name, value] of Object.entries({
+        SENDLIT_SERVER,
+        SENDLIT_ORGANIZATION_API_KEY,
+      })) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      await t.runtime.close();
+    }
+  }, 30000);
+
+  it("can clear every tag", async () => {
+    const t = await schoolWithMailing();
+    const member = await t.account(t.world.owner.email);
+    await queueSendLitContactSync(t.runtime.db, {
+      schoolId: t.school.id,
+      schoolAccountId: member.id,
+      tags: [],
+      clock: t.clock,
+    });
+    await t.runJobs();
+    expect(t.calls.update).toEqual([expect.objectContaining({ tags: [] })]);
+    await t.runtime.close();
+  }, 30000);
+});

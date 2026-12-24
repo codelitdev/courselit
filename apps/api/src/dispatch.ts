@@ -5897,6 +5897,7 @@ async function dispatchRequest(
         },
         parsed.data.filter,
         deps.clock,
+        { excludeFilter: parsed.data.excludeFilter },
       );
       return result.ok
         ? { status: 200, body: result.value }

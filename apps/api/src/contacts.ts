@@ -145,6 +145,8 @@ export type SyncSendLitContactPayload = {
   ensureSubscribed?: boolean;
   /** Explicit marketing subscription the contact must end up with. */
   subscribed?: boolean;
+  /** The full tag list the contact must end up with. */
+  tags?: string[];
   /** How the subscription choice above was made; the mailing service keeps
    * it in the contact's consent history. */
   consent?: MarketingConsent;
@@ -157,6 +159,7 @@ function mergeContactSyncPayload(
     schoolAccountId: string;
     ensureSubscribed?: boolean;
     subscribed?: boolean;
+    tags?: string[];
     consent?: MarketingConsent;
     reason?: string;
   },
@@ -168,6 +171,9 @@ function mergeContactSyncPayload(
   };
   // The consent travels with the choice it describes: the latest choice's.
   if (input.consent) next.consent = input.consent;
+  // A tag list replaces the whole list, so the latest one wins. A sync
+  // without one keeps the list already waiting.
+  if (input.tags) next.tags = input.tags;
   if (typeof input.subscribed === "boolean") {
     // The latest explicit choice wins over earlier queued intents.
     next.subscribed = input.subscribed;
@@ -201,6 +207,7 @@ export async function queueSendLitContactSync(
     schoolAccountId: string;
     ensureSubscribed?: boolean;
     subscribed?: boolean;
+    tags?: string[];
     consent?: MarketingConsent;
     reason?: string;
     clock: Clock;
@@ -249,6 +256,7 @@ export async function queueSendLitContactSync(
           ...(typeof input.subscribed === "boolean"
             ? { subscribed: input.subscribed }
             : {}),
+          ...(input.tags ? { tags: input.tags } : {}),
           ...(input.consent ? { consent: input.consent } : {}),
           reason: input.reason,
         },
@@ -292,6 +300,29 @@ export async function queueSendLitContactSync(
       }
     }
   }
+}
+
+/**
+ * Drops the tag list from a contact's waiting sync. Called once newer tags
+ * reached the mailing service directly, so a retried sync can't undo them.
+ */
+async function dropQueuedContactTags(
+  db: AppDb,
+  schoolId: string,
+  schoolAccountId: string,
+): Promise<void> {
+  await db
+    .update(schema.integrationOutboxJobs)
+    .set({ payload: sql`${schema.integrationOutboxJobs.payload} - 'tags'` })
+    .where(
+      and(
+        eq(schema.integrationOutboxJobs.schoolId, schoolId),
+        eq(schema.integrationOutboxJobs.provider, "sendlit"),
+        eq(schema.integrationOutboxJobs.type, "sync_sendlit_contact"),
+        eq(schema.integrationOutboxJobs.status, "pending"),
+        sql`(${schema.integrationOutboxJobs.payload}->>'schoolAccountId') = ${schoolAccountId}`,
+      ),
+    );
 }
 
 /**
@@ -1545,7 +1576,7 @@ export async function updateContactMarketing(
  * Applies a contact's marketing subscription (and optionally tags) to the
  * school's mailing service. Updates the remote contact directly when it is
  * already linked; otherwise queues a contact sync carrying the explicit
- * subscription so the mailing service converges on it.
+ * subscription and tags so the mailing service converges on them.
  */
 export async function setContactMarketingSubscription(
   db: AppDb,
@@ -1581,6 +1612,9 @@ export async function setContactMarketingSubscription(
         },
         { config: cfg },
       );
+      if (input.tags) {
+        await dropQueuedContactTags(db, input.schoolId, input.account.id);
+      }
       return {
         ok: true,
         value: {
@@ -1601,6 +1635,7 @@ export async function setContactMarketingSubscription(
     schoolId: input.schoolId,
     schoolAccountId: input.account.id,
     subscribed: input.subscribed,
+    tags: input.tags,
     consent: input.consent,
     reason: input.reason,
     clock: input.clock,
@@ -1774,14 +1809,15 @@ export async function deleteContact(
 }
 
 /**
- * Filter preview contacts.
+ * Counts and previews the contacts matching `filter`, leaving out those that
+ * match `options.excludeFilter`, as a broadcast or sequence does.
  */
 export async function filterPreviewContacts(
   db: AppDb,
   ctx: AdminContactContext,
   filter: ContactFilterSet,
   clock: Clock,
-  options: { config?: SendLitConfig } = {},
+  options: { config?: SendLitConfig; excludeFilter?: ContactFilterSet | null } = {},
 ): Promise<
   | {
       ok: true;
@@ -1810,6 +1846,10 @@ export async function filterPreviewContacts(
       teamApiKey,
       {
         filter: JSON.stringify(wireFilter),
+        // An exclusion without conditions excludes nobody.
+        ...(options.excludeFilter?.filters.length
+          ? { excludeFilter: JSON.stringify(toSendLitFilter(options.excludeFilter)) }
+          : {}),
         rowsPerPage: 20,
       },
       { config: cfg },

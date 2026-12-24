@@ -269,6 +269,7 @@ async function syncSendLitContactJob(
     email?: string;
     ensureSubscribed?: boolean;
     subscribed?: boolean;
+    tags?: string[];
     consent?: MarketingConsent;
     reason?: string;
   };
@@ -479,6 +480,9 @@ async function syncSendLitContactJob(
       updateBody.subscribed = wanted;
       if (payload.consent) updateBody.consent = payload.consent;
     }
+    // Tags chosen before the contact was linked. Sent as an update, not with
+    // the creation, so they start tag-triggered sequences.
+    if (payload.tags) updateBody.tags = payload.tags;
 
     await doUpdateContact(teamApiKey, sendlitContactId, updateBody, { config });
 

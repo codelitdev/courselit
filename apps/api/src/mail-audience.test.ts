@@ -40,7 +40,20 @@ describe("broadcast and sequence audiences", () => {
       });
       let stored: Record<string, unknown> = {};
       const patches: Array<Record<string, unknown>> = [];
-      globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const counted: Array<Record<string, unknown>> = [];
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(input instanceof Request ? input.url : String(input));
+        if (url.pathname.endsWith("/contacts")) {
+          counted.push(
+            Object.fromEntries(
+              ["filter", "excludeFilter"].flatMap((name) => {
+                const value = url.searchParams.get(name);
+                return value ? [[name, JSON.parse(value)]] : [];
+              }),
+            ),
+          );
+          return jsonResponse({ items: [], total: 2 });
+        }
         if (init?.method === "PATCH") {
           const body = JSON.parse(init.body as string);
           patches.push(body);
@@ -103,6 +116,29 @@ describe("broadcast and sequence audiences", () => {
         },
       });
       expect((await call("GET")).body).toMatchObject({ filter, excludeFilter });
+
+      // The audience can be counted the way it is sent: without the excluded.
+      const count = (body: unknown) =>
+        dispatch(runtime, {
+          method: "POST",
+          path: "/v1/contacts/filter-preview",
+          headers: {
+            cookie: world.owner.sessionCookie,
+            "x-school-id": world.schoolA.publicId,
+          },
+          body,
+        });
+      const preview = await count({ filter, excludeFilter });
+      expect(preview.status).toBe(200);
+      expect(preview.body).toMatchObject({ totalCount: 2 });
+      expect(counted.at(-1)).toEqual({
+        filter: wire,
+        excludeFilter: patches.at(-1)!.excludeFilter,
+      });
+      for (const nobody of [null, undefined, { aggregator: "or", filters: [] }]) {
+        expect((await count({ filter, excludeFilter: nobody })).status).toBe(200);
+        expect(counted.at(-1)).toEqual({ filter: wire });
+      }
 
       // The format this endpoint used to need still works.
       const legacy = await call("PATCH", { filter: wire, excludeFilter: null });
