@@ -10,10 +10,12 @@
     "rate_limited": "Troppi tentativi. Attendi un momento e riprova."
   },
   "reasons": {
+    "invalid_content": "Questo testo contiene un'immagine che non può essere usata qui. Rimuovila e riprova.",
     "expired": "È scaduto. Ricomincia.",
     "already_member": "Hai già accesso.",
     "sign_in_method_disabled": "Questo metodo di accesso non è disponibile qui.",
     "sso_required": "Accedi con l’account della tua organizzazione.",
+    "sso_unavailable": "La tua scuola richiede il Single Sign-On per questo indirizzo email, ma al momento non è disponibile. Contatta la tua scuola.",
     "captcha_required": "Completa la verifica e riprova.",
     "captcha_failed": "La verifica non è riuscita. Riprova.",
     "checkout_in_progress": "C’è già un pagamento in corso. Completalo o riprova tra qualche minuto.",

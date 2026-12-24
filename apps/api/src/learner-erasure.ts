@@ -3,6 +3,7 @@ import { and, eq, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { revokeCommunityPoints } from "./community-gamification.js";
 import type { MediaLitClient } from "./media.js";
+import { escapeHtml } from "./system-mail.js";
 import type { AppDb } from "./types.js";
 
 /**
@@ -504,6 +505,15 @@ async function anonymiseActivities(
 }
 
 /**
+ * A Postgres pattern for a name standing on its own: not inside a longer word,
+ * an address or a path.
+ */
+function wholeNamePattern(name: string): string {
+  const literal = name.replace(/[\\^$.|?*+()[\]{}-]/g, "\\$&");
+  return `(?<![[:alnum:]_/@.=&?#-])${literal}(?![[:alnum:]_/@=-]|[.][[:alnum:]])`;
+}
+
+/**
  * Removes the learner's name and email from the text of staff notifications
  * (a sale alert says who bought) and from queued or sent mail and sync jobs:
  * jobs about the learner go, and staff mail that merely names them is reworded.
@@ -517,26 +527,34 @@ async function scrubSchoolRecords(
     displayName: string;
     currentJobId: string | null;
   },
+  now: Date,
 ): Promise<void> {
-  const names = [input.email, input.displayName.trim()].filter(
-    (name) => name.length >= 3,
-  );
-  for (const name of names) {
-    // Digest items waiting for a daily email copy the notification's words.
+  const { email } = input;
+  // Digest items waiting for a daily email copy the notification's words.
+  for (const table of [sql`learner_notification_digest_items`, sql`notifications`]) {
     await tx.execute(sql`
-      UPDATE learner_notification_digest_items
-      SET title = replace(title, ${name}, ${ERASED_NAME_REPLACEMENT}),
-          body = replace(body, ${name}, ${ERASED_NAME_REPLACEMENT})
+      UPDATE ${table}
+      SET title = replace(title, ${email}, ${ERASED_NAME_REPLACEMENT}),
+          body = replace(body, ${email}, ${ERASED_NAME_REPLACEMENT})
       WHERE school_id = ${input.schoolId}
-        AND (position(${name} in title) > 0 OR position(${name} in body) > 0)
+        AND (position(${email} in title) > 0 OR position(${email} in body) > 0)
     `);
-    await tx.execute(sql`
-      UPDATE notifications
-      SET title = replace(title, ${name}, ${ERASED_NAME_REPLACEMENT}),
-          body = replace(body, ${name}, ${ERASED_NAME_REPLACEMENT})
-      WHERE school_id = ${input.schoolId}
-        AND (position(${name} in title) > 0 OR position(${name} in body) > 0)
-    `);
+  }
+  // The name is whatever the learner typed, so only whole occurrences of it in
+  // text people read are replaced, never part of a word, a link or a job's own
+  // fields.
+  const name = input.displayName.trim();
+  const named = name.length >= 3 ? wholeNamePattern(name) : null;
+  if (named) {
+    for (const table of [sql`learner_notification_digest_items`, sql`notifications`]) {
+      await tx.execute(sql`
+        UPDATE ${table}
+        SET title = regexp_replace(title, ${named}, ${ERASED_NAME_REPLACEMENT}, 'g'),
+            body = regexp_replace(body, ${named}, ${ERASED_NAME_REPLACEMENT}, 'g')
+        WHERE school_id = ${input.schoolId}
+          AND (title ~ ${named} OR body ~ ${named})
+      `);
+    }
   }
 
   // Jobs that name the account, or whose mail or event carries its address.
@@ -558,13 +576,23 @@ async function scrubSchoolRecords(
     );
 
   // Mail queued for staff about the learner ("X bought Y") names them too.
-  for (const name of names) {
-    const escaped = JSON.stringify(name).slice(1, -1);
+  if (named) {
+    // In the HTML the name is escaped, and only text outside tags is mail copy.
+    const namedInHtml = `${wholeNamePattern(escapeHtml(name))}(?![^<]*>)`;
     await tx.execute(sql`
       UPDATE integration_outbox_jobs
-      SET payload = replace(payload::text, ${escaped}, ${ERASED_NAME_REPLACEMENT})::jsonb
+      SET payload = payload || jsonb_strip_nulls(jsonb_build_object(
+        'subject', regexp_replace(payload->>'subject', ${named}, ${ERASED_NAME_REPLACEMENT}, 'g'),
+        'text', regexp_replace(payload->>'text', ${named}, ${ERASED_NAME_REPLACEMENT}, 'g'),
+        'html', regexp_replace(payload->>'html', ${namedInHtml}, ${ERASED_NAME_REPLACEMENT}, 'g')
+      ))
       WHERE school_id = ${input.schoolId}
-        AND position(${escaped} in payload::text) > 0
+        AND type = 'send_system_email'
+        AND (
+          payload->>'subject' ~ ${named}
+          OR payload->>'text' ~ ${named}
+          OR payload->>'html' ~ ${namedInHtml}
+        )
         ${input.currentJobId ? sql`AND id <> ${input.currentJobId}` : sql``}
     `);
   }
@@ -583,6 +611,17 @@ async function scrubSchoolRecords(
       and(
         eq(schema.invitations.schoolId, input.schoolId),
         sql`lower(${schema.invitations.normalizedEmail}) = lower(${input.email})`,
+      ),
+    );
+  // Open invitations this person sent end with their account.
+  await tx
+    .update(schema.invitations)
+    .set({ status: "revoked", revokedAt: now, updatedAt: now })
+    .where(
+      and(
+        eq(schema.invitations.schoolId, input.schoolId),
+        eq(schema.invitations.invitedBySchoolAccountId, input.accountId),
+        eq(schema.invitations.status, "pending"),
       ),
     );
   // Throttling records hold the learner's email (sign-in codes, keyed by the
@@ -664,7 +703,14 @@ export async function deleteAuthUserIfUnused(
       const inner = savepoint as unknown as AppDb;
       await inner
         .delete(schema.verification)
-        .where(sql`lower(${schema.verification.identifier}) = lower(${input.email})`);
+        .where(
+          or(
+            sql`lower(${schema.verification.identifier}) = lower(${input.email})`,
+            // The counters of staff-code-limits.ts end in the address.
+            sql`(${schema.verification.identifier} LIKE 'staff-code-%'
+              AND right(${schema.verification.identifier}, length(${input.email}) + 1) = ':' || lower(${input.email}))`,
+          ),
+        );
       await inner.delete(schema.user).where(eq(schema.user.id, input.userId));
     });
     return true;
@@ -764,6 +810,7 @@ export async function eraseLearnerAccount(
       displayName: account.displayName,
       currentJobId: input.currentJobId ?? null,
     },
+    now,
   );
 
   await tx.delete(schema.schoolAccounts).where(eq(schema.schoolAccounts.id, account.id));

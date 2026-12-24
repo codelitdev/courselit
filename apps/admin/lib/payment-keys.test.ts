@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { SchoolPaymentSettings } from "@courselit/api-contract";
-import { missingPaymentKeys } from "./payment-keys";
+import { missingPaymentKeys, paymentSettingsChanged } from "./payment-keys";
 
 const empty = { stripeKey: "", stripeSecret: "", razorpayKey: "", razorpaySecret: "" };
 
@@ -51,5 +51,27 @@ describe("missingPaymentKeys (#1164)", () => {
 
   it("asks for nothing when no payment method is picked", () => {
     expect(missingPaymentKeys("", empty, null)).toEqual({});
+  });
+});
+
+describe("paymentSettingsChanged", () => {
+  const stripe = saved({ publishableKey: "pk_test_1", secretConfigured: true });
+
+  it("is false when only the currency was edited", () => {
+    expect(paymentSettingsChanged("stripe", { ...empty, stripeKey: "pk_test_1" }, stripe)).toBe(false);
+    expect(paymentSettingsChanged("", empty, null)).toBe(false);
+  });
+
+  it("is true for another method, key or secret", () => {
+    expect(paymentSettingsChanged("", empty, stripe)).toBe(true);
+    expect(paymentSettingsChanged("razorpay", empty, stripe)).toBe(true);
+    expect(paymentSettingsChanged("stripe", { ...empty, stripeKey: "pk_test_2" }, stripe)).toBe(true);
+    expect(
+      paymentSettingsChanged(
+        "stripe",
+        { ...empty, stripeKey: "pk_test_1", stripeSecret: "sk_test_2" },
+        stripe,
+      ),
+    ).toBe(true);
   });
 });

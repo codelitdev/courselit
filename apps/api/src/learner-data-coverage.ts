@@ -121,7 +121,7 @@ export const LEARNER_DATA_COVERAGE: Readonly<Record<string, LearnerDataCoverage>
   },
   rate_limit_events: {
     excluded:
-      "Throttling counters for sign-in codes and uploads, kept for minutes. Keyed by email or account id, with no content.",
+      "Throttling counters for sign-in codes and uploads, kept for days, and digests of the network addresses a learner signed in from, kept for 90 days. Keyed by email or account id, with no content.",
   },
   audit_events: {
     excluded:

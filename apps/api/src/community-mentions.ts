@@ -33,6 +33,7 @@ import {
 import { schoolLearnerTranslator } from "./learner-translator.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import { createAdminNotification, createLearnerNotifications } from "./notifications.js";
+import { assertRateLimit } from "./rate-limit.js";
 import type { SignInMethod } from "./sign-in-policy.js";
 import { accessibleSpaceIds, accessibleSpaceIdsForAccounts } from "./space-access.js";
 import type { AppDb } from "./types.js";
@@ -254,6 +255,64 @@ export async function attachMentions<
   return items;
 }
 
+/**
+ * Mention emails one member can cause: to the same person in an hour, and to
+ * everyone together in a day. Past either, mentions still show in the app.
+ */
+export const MENTION_EMAILS_PER_RECIPIENT_HOUR = 5;
+export const MENTION_EMAILS_PER_AUTHOR_DAY = 100;
+
+/**
+ * Which of the people just mentioned also get an email. Mentions by the
+ * school's team always do.
+ */
+async function mentionEmailRecipients(
+  db: AppDb,
+  input: { schoolId: string; authorAccountId: string | null; recipients: string[] },
+  clock: Clock,
+): Promise<Set<string>> {
+  const { schoolId, authorAccountId, recipients } = input;
+  if (!authorAccountId) return new Set(recipients);
+  const [teamMember] = await db
+    .select({ id: schema.memberships.id })
+    .from(schema.memberships)
+    .where(
+      and(
+        eq(schema.memberships.schoolId, schoolId),
+        eq(schema.memberships.schoolAccountId, authorAccountId),
+      ),
+    )
+    .limit(1);
+  if (teamMember) return new Set(recipients);
+  const base = { schoolId, userId: authorAccountId, scope: "community_mention_email" };
+  const emailed = new Set<string>();
+  for (const recipient of recipients) {
+    const daily = {
+      ...base,
+      action: "author",
+      subjectId: authorAccountId,
+      windowMs: 24 * 60 * 60 * 1000,
+      limit: MENTION_EMAILS_PER_AUTHOR_DAY,
+    };
+    if (!(await assertRateLimit(db, { ...daily, record: false }, clock)).ok) break;
+    const toRecipient = await assertRateLimit(
+      db,
+      {
+        ...base,
+        action: "recipient",
+        subjectId: recipient,
+        windowMs: 60 * 60 * 1000,
+        limit: MENTION_EMAILS_PER_RECIPIENT_HOUR,
+      },
+      clock,
+    );
+    if (!toRecipient.ok) continue;
+    await assertRateLimit(db, daily, clock);
+    emailed.add(recipient);
+  }
+  return emailed;
+}
+
 export type MentionSource = {
   schoolId: string;
   /** The author's school account; never notified. */
@@ -351,6 +410,15 @@ export async function notifyCommunityMentions(
   );
   const notified = reachable.filter((id) => recorded.has(id));
   if (notified.length === 0) return [];
+  const emailed = await mentionEmailRecipients(
+    db,
+    {
+      schoolId: source.schoolId,
+      authorAccountId: source.authorAccountId,
+      recipients: notified,
+    },
+    clock,
+  );
 
   const staffNotified = notified.filter((id) => staff.has(id));
   if (staffNotified.length > 0) {
@@ -367,6 +435,7 @@ export async function notifyCommunityMentions(
             ? `You were mentioned in a comment on “${source.post.title}”.`
             : `You were mentioned in “${source.post.title}”.`,
           href: siteUrl ? `${siteUrl}${learnerHref}` : null,
+          skipEmail: !emailed.has(schoolAccountId),
         },
         clock,
       );
@@ -390,6 +459,7 @@ export async function notifyCommunityMentions(
               post: source.post.title,
             }),
         href: learnerHref,
+        skipEmail: !emailed.has(schoolAccountId),
       })),
       clock,
     );

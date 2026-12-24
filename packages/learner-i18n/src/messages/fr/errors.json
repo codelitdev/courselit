@@ -10,10 +10,12 @@
     "rate_limited": "Trop de tentatives. Patientez un instant et réessayez."
   },
   "reasons": {
+    "invalid_content": "Ce texte contient une image qui ne peut pas être utilisée ici. Supprimez-la et réessayez.",
     "expired": "Cette demande a expiré. Recommencez.",
     "already_member": "Vous avez déjà accès.",
     "sign_in_method_disabled": "Ce mode de connexion n’est pas disponible ici.",
     "sso_required": "Connectez-vous avec le compte de votre organisation.",
+    "sso_unavailable": "Votre école exige l’authentification unique pour cette adresse e-mail, mais elle n’est pas disponible pour le moment. Contactez votre école.",
     "captcha_required": "Effectuez la vérification et réessayez.",
     "captcha_failed": "La vérification a échoué. Réessayez.",
     "checkout_in_progress": "Un paiement est déjà en cours. Terminez-le ou réessayez dans quelques minutes.",

@@ -1,5 +1,6 @@
 import { createPlatformError, type PlatformError } from "@codelitdev/platform";
 import type { SchoolStatus } from "./db/schema/schools.js";
+import type { MailStream } from "./system-mail.js";
 
 /**
  * Who is calling, as far as a school's state cares:
@@ -94,6 +95,34 @@ export function schoolStateAllows(input: {
         actor === "owner" &&
         (read || (operationId !== null && SUSPENDED_OWNER_OPERATIONS.has(operationId)))
       );
+    case "deleted":
+      return false;
+  }
+}
+
+/**
+ * Whether mail of a stream goes out for a school in `status`. An offline
+ * school sends its learners nothing; sign-in codes and mail to its owner and
+ * team (billing notices, invites, alerts) always go. A suspended school's
+ * learners can still be charged for their subscriptions, so mail about a
+ * charge (`aboutCharge`) reaches them too.
+ */
+export function schoolSendsMail(
+  status: SchoolStatus,
+  stream: MailStream,
+  aboutCharge = false,
+): boolean {
+  if (stream === "staff" || stream === "sign_in") return true;
+  if (status === "suspended" && aboutCharge) return true;
+  switch (status) {
+    case "active":
+    case "maintenance":
+    case "migrating":
+    case "read_only":
+      return true;
+    case "pending_checkout":
+    case "imported":
+    case "suspended":
     case "deleted":
       return false;
   }

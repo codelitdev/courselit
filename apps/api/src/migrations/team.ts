@@ -23,6 +23,7 @@ import { queueSendLitContactSync } from "../contacts.js";
 import * as schema from "../db/schema/index.js";
 import type { AppDb } from "../types.js";
 import { hasAdminIdentity, v0UserSourceId } from "./learners.js";
+import { mappedInSchool } from "./scope.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
 const SOURCE_COLLECTION = "users";
@@ -161,6 +162,8 @@ export async function importLegacyTeam(
     clock: Clock;
     mode?: "dry_run" | "apply";
     sourceSystem?: string;
+    /** Refer only to records imported into this school (see scope.ts). */
+    schoolId?: string;
   },
 ): Promise<TeamImportResult> {
   const now = input.clock.now();
@@ -202,7 +205,7 @@ export async function importLegacyTeam(
     counts.rejected += 1;
     rejectionByCode[code] = (rejectionByCode[code] ?? 0) + 1;
   };
-  const mappingOf = async (sourceId: string, targetTable: string) => {
+  const mappingOf = async (sourceId: string, targetTable: string, schoolId?: string) => {
     const [row] = await db
       .select({
         targetId: schema.migrationMappings.targetId,
@@ -215,6 +218,7 @@ export async function importLegacyTeam(
           eq(schema.migrationMappings.sourceCollection, SOURCE_COLLECTION),
           eq(schema.migrationMappings.sourceId, sourceId),
           eq(schema.migrationMappings.targetTable, targetTable),
+          mappedInSchool(schoolId),
         ),
       )
       .limit(1);
@@ -239,7 +243,7 @@ export async function importLegacyTeam(
       }
       seenSourceIds.add(sourceId);
 
-      const accountMapping = await mappingOf(sourceId, ACCOUNT_TABLE);
+      const accountMapping = await mappingOf(sourceId, ACCOUNT_TABLE, input.schoolId);
       const [account] = accountMapping
         ? await db
             .select({

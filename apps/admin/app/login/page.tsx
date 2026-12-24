@@ -118,6 +118,11 @@ function SignInForm() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ email, otp, name: email.split("@")[0] }),
     });
+    if (response.status === 429) {
+      const body = await response.json().catch(() => null);
+      setError(tooManyAttemptsMessage(retryAfterSeconds(response, body)));
+      return;
+    }
     if (!response.ok) {
       setError("That code is invalid or expired.");
       return;

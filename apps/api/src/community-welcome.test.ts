@@ -102,6 +102,11 @@ async function setUp() {
       headers: { ...headers, "idempotency-key": key },
       body: { planId },
     });
+  const setPlan = (lastPlan: { kind: string; plan: string }) =>
+    runtime.db
+      .update(schema.schools)
+      .set({ lastPlan })
+      .where(eq(schema.schools.id, world.schoolA.id));
   const leave = (headers: Record<string, string>) =>
     dispatch(runtime, {
       method: "POST",
@@ -182,6 +187,7 @@ async function setUp() {
       body,
     });
   return {
+    setPlan,
     runtime,
     world,
     clock,
@@ -350,6 +356,30 @@ describe.serial("community welcome flow", () => {
     const joined = await t.signUp("self@example.com");
     expect((await t.join(joined.headers, "self-join")).status).toBe(201);
     expect(await t.welcomeEmails("self@example.com")).toHaveLength(1);
+  });
+
+  it("emails a trial school's welcome without links, and a paid school's as written", async () => {
+    const t = await setUp();
+    const message =
+      "Welcome aboard!\n\nRead https://example.com/start first.\n\nwww.example.com";
+    expect((await t.setWelcome({ message })).status).toBe(200);
+    const member = await t.signUp("trial@example.com");
+    expect((await t.join(member.headers, "trial-join")).status).toBe(201);
+    expect((await t.invite("trial-invited@example.com")).status).toBe(201);
+    for (const [email] of [
+      await t.welcomeEmails("trial@example.com"),
+      await t.inviteEmails("trial-invited@example.com"),
+    ]) {
+      expect(email!.text).toContain("Welcome aboard!\n\nRead first.");
+      expect(email!.text).not.toContain("example.com/start");
+      expect(email!.text).not.toContain("www.example.com");
+    }
+
+    await t.setPlan({ kind: "paid", plan: "pro" });
+    const paid = await t.signUp("paid@example.com");
+    expect((await t.join(paid.headers, "paid-join")).status).toBe(201);
+    const [email] = await t.welcomeEmails("paid@example.com");
+    expect(email!.text).toContain("Read https://example.com/start first.");
   });
 
   it("sends a plain invite without a welcome message, or to someone already welcomed", async () => {

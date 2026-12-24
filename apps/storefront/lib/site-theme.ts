@@ -1,5 +1,6 @@
 "use client";
 
+import { isThemeCssValue } from "@courselit/api-contract/website-theme";
 import { COURSELIT_SYSTEM_THEMES } from "@courselit/page-blocks/theme";
 import { getDefaultTheme } from "@frontlit/page-builder";
 import type { Theme, ThemeStyle } from "@frontlit/page-builder/models";
@@ -19,10 +20,11 @@ export function resolveSchoolTheme(
   const baseTheme =
     COURSELIT_SYSTEM_THEMES.find((theme) => theme.id === themeId) ?? defaultTheme;
   if (themeStyle) {
+    const theme = mergeThemeStyle(baseTheme.theme, themeStyle);
     return {
       id: baseTheme.id,
       name: baseTheme.name,
-      theme: mergeThemeStyle(baseTheme.theme, themeStyle),
+      theme: { ...theme, colors: cssColors(theme.colors, baseTheme.theme.colors) },
     };
   }
 
@@ -58,6 +60,26 @@ function mergeThemeStyle(
   return merge(base, override) as ThemeStyle;
 }
 
+/** The theme's colors and shadows, with the base theme's own where a value
+ * can't be written in a style sheet. */
+function cssColors(
+  colors: ThemeStyle["colors"],
+  base: ThemeStyle["colors"],
+): ThemeStyle["colors"] {
+  const mode = (name: "light" | "dark") => {
+    const values: Record<string, unknown> = { ...colors?.[name] };
+    for (const [key, value] of Object.entries(values)) {
+      if (typeof value === "number") values[key] = String(value);
+      else if (!isThemeCssValue(value)) {
+        values[key] = (base[name] as unknown as Record<string, unknown>)[key];
+      }
+    }
+    return values as unknown as ThemeStyle["colors"]["light"];
+  };
+  return { ...colors, light: mode("light"), dark: mode("dark") };
+}
+
 export function schoolThemeStyleTag(theme: Theme, selector = ":root"): string {
-  return generateThemeStyles(theme, selector);
+  // `<` never appears in valid theme CSS; escaped, it can't end the tag.
+  return generateThemeStyles(theme, selector).replaceAll("<", "\\3c ");
 }

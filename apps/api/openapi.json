@@ -88104,6 +88104,14 @@
                     "id": {
                       "type": "string"
                     },
+                    "lessonType": {
+                      "type": "string",
+                      "enum": [
+                        "page",
+                        "scorm",
+                        "file"
+                      ]
+                    },
                     "url": {
                       "type": "string",
                       "format": "uri"
@@ -88204,6 +88212,7 @@
                   },
                   "required": [
                     "id",
+                    "lessonType",
                     "url",
                     "thumbnailUrl",
                     "fileName",
@@ -88430,6 +88439,14 @@
                     "id": {
                       "type": "string"
                     },
+                    "lessonType": {
+                      "type": "string",
+                      "enum": [
+                        "page",
+                        "scorm",
+                        "file"
+                      ]
+                    },
                     "url": {
                       "type": "string",
                       "format": "uri"
@@ -88530,6 +88547,7 @@
                   },
                   "required": [
                     "id",
+                    "lessonType",
                     "url",
                     "thumbnailUrl",
                     "fileName",
@@ -88773,6 +88791,14 @@
                     "id": {
                       "type": "string"
                     },
+                    "lessonType": {
+                      "type": "string",
+                      "enum": [
+                        "page",
+                        "scorm",
+                        "file"
+                      ]
+                    },
                     "url": {
                       "type": "string",
                       "format": "uri"
@@ -88873,6 +88899,7 @@
                   },
                   "required": [
                     "id",
+                    "lessonType",
                     "url",
                     "thumbnailUrl",
                     "fileName",
@@ -89108,6 +89135,14 @@
                     "id": {
                       "type": "string"
                     },
+                    "lessonType": {
+                      "type": "string",
+                      "enum": [
+                        "page",
+                        "scorm",
+                        "file"
+                      ]
+                    },
                     "url": {
                       "type": "string",
                       "format": "uri"
@@ -89208,6 +89243,7 @@
                   },
                   "required": [
                     "id",
+                    "lessonType",
                     "url",
                     "thumbnailUrl",
                     "fileName",
@@ -101620,6 +101656,62 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
           }
         },
         "operationId": "requestLearnerAccountDeletion",
@@ -105631,12 +105723,20 @@
         "security": []
       }
     },
-    "/v1/certificates/{verificationId}": {
+    "/v1/public/{schoolId}/certificates/{verificationId}": {
       "get": {
         "tags": [
           "Certificates"
         ],
         "parameters": [
+          {
+            "name": "schoolId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "verificationId",
             "in": "path",
@@ -123411,6 +123511,9 @@
                               "required_for_domains"
                             ]
                           },
+                          "enforcementHeld": {
+                            "type": "boolean"
+                          },
                           "maxSessionMinutes": {
                             "type": "integer",
                             "nullable": true
@@ -123530,6 +123633,7 @@
                           "status",
                           "displayName",
                           "enforcement",
+                          "enforcementHeld",
                           "maxSessionMinutes",
                           "idpEntityId",
                           "idpSsoUrl",
@@ -123788,6 +123892,9 @@
                         "required_for_domains"
                       ]
                     },
+                    "enforcementHeld": {
+                      "type": "boolean"
+                    },
                     "maxSessionMinutes": {
                       "type": "integer",
                       "nullable": true
@@ -123907,6 +124014,7 @@
                     "status",
                     "displayName",
                     "enforcement",
+                    "enforcementHeld",
                     "maxSessionMinutes",
                     "idpEntityId",
                     "idpSsoUrl",
@@ -124208,6 +124316,9 @@
                         "required_for_domains"
                       ]
                     },
+                    "enforcementHeld": {
+                      "type": "boolean"
+                    },
                     "maxSessionMinutes": {
                       "type": "integer",
                       "nullable": true
@@ -124327,6 +124438,7 @@
                     "status",
                     "displayName",
                     "enforcement",
+                    "enforcementHeld",
                     "maxSessionMinutes",
                     "idpEntityId",
                     "idpSsoUrl",
@@ -124637,6 +124749,9 @@
                         "required_for_domains"
                       ]
                     },
+                    "enforcementHeld": {
+                      "type": "boolean"
+                    },
                     "maxSessionMinutes": {
                       "type": "integer",
                       "nullable": true
@@ -124756,6 +124871,7 @@
                     "status",
                     "displayName",
                     "enforcement",
+                    "enforcementHeld",
                     "maxSessionMinutes",
                     "idpEntityId",
                     "idpSsoUrl",
@@ -126795,6 +126911,9 @@
                         "required_for_domains"
                       ]
                     },
+                    "enforcementHeld": {
+                      "type": "boolean"
+                    },
                     "maxSessionMinutes": {
                       "type": "integer",
                       "nullable": true
@@ -126914,6 +127033,7 @@
                     "status",
                     "displayName",
                     "enforcement",
+                    "enforcementHeld",
                     "maxSessionMinutes",
                     "idpEntityId",
                     "idpSsoUrl",
@@ -127283,6 +127403,9 @@
                         "required_for_domains"
                       ]
                     },
+                    "enforcementHeld": {
+                      "type": "boolean"
+                    },
                     "maxSessionMinutes": {
                       "type": "integer",
                       "nullable": true
@@ -127402,6 +127525,7 @@
                     "status",
                     "displayName",
                     "enforcement",
+                    "enforcementHeld",
                     "maxSessionMinutes",
                     "idpEntityId",
                     "idpSsoUrl",
@@ -139087,6 +139211,62 @@
           },
           "404": {
             "description": "404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthenticated",
+                        "credential_ambiguous",
+                        "tenant_required",
+                        "tenant_forbidden",
+                        "forbidden",
+                        "not_found",
+                        "conflict",
+                        "validation_failed",
+                        "rate_limited",
+                        "internal_error"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "format": "null",
+                            "nullable": true
+                          }
+                        ],
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
             "content": {
               "application/json": {
                 "schema": {

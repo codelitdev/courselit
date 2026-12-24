@@ -5,6 +5,7 @@ import { queueSendLitContactSync } from "../contacts.js";
 import * as schema from "../db/schema/index.js";
 import { MarketingConsentSource } from "../marketing-consent.js";
 import type { AppDb } from "../types.js";
+import { mappedInSchool } from "./scope.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
 const SOURCE_COLLECTION = "users";
@@ -180,6 +181,8 @@ export async function importLegacyLearners(
     clock: Clock;
     mode?: "dry_run" | "apply";
     sourceSystem?: string;
+    /** Refer only to records imported into this school (see scope.ts). */
+    schoolId?: string;
   },
 ): Promise<LearnerImportResult> {
   const now = input.clock.now();
@@ -273,6 +276,7 @@ export async function importLegacyLearners(
                 eq(schema.migrationMappings.sourceCollection, "domains"),
                 eq(schema.migrationMappings.sourceId, domainId),
                 eq(schema.migrationMappings.targetTable, "schools"),
+                mappedInSchool(input.schoolId),
               ),
             )
             .limit(1)

@@ -132,7 +132,13 @@ async function getMediaUrl(
     { headers, cache: "no-store" },
   );
   if (!response.ok) return null;
-  return (await response.json()) as { id: string; url: string; fileName: string };
+  return (await response.json()) as {
+    id: string;
+    url: string;
+    fileName: string;
+    /** Missing from an API of the previous version, during a deploy. */
+    lessonType?: string;
+  };
 }
 
 export async function GET(
@@ -154,6 +160,9 @@ export async function GET(
     }
     const media = await getMediaUrl(request, school.schoolId, productId, lessonId);
     if (!media) return NextResponse.json({ message: "SCORM package not found" }, { status: 404 });
+    if (media.lessonType !== undefined && media.lessonType !== "scorm") {
+      return NextResponse.json({ message: "SCORM package not found" }, { status: 404 });
+    }
     await extractPackage(media.id, media.url);
     const file = await findFileCaseInsensitive(path.join(CACHE_ROOT, media.id), requestedPath);
     if (!file) return NextResponse.json({ message: "File not found in SCORM package" }, { status: 404 });

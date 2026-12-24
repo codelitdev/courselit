@@ -89,7 +89,9 @@ export function LearnerDataPrivacy({
       setRequestError(
         error instanceof RequestError && error.status === 409
           ? t("requestOwnerError")
-          : t("requestError"),
+          : error instanceof RequestError && error.status === 429
+            ? t("requestRateLimited")
+            : t("requestError"),
       );
     } finally {
       setRequesting(false);

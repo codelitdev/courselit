@@ -38,7 +38,7 @@ A school can attach one custom domain in its settings. The admin shows the schoo
 
 Set `CUSTOM_DOMAIN_CNAME_TARGET` to change the CNAME value, `CUSTOM_DOMAIN_TXT_RECORD_NAME` to change the TXT record name, and `CUSTOM_DOMAIN_A_RECORDS` to show IP addresses for apex domains. See [Configuration](/docs/self-hosting/configuration).
 
-The CNAME target must resolve to your proxy. Verification checks both the TXT and the CNAME records.
+The CNAME target must resolve to your proxy. Verification checks both the TXT and the CNAME records. After that, the worker checks connected domains about once a week. A domain stays connected while either its TXT record is in place or it points to your proxy.
 
 To avoid issuing certificates for hostnames you do not serve, have your proxy ask the API before it requests a certificate or routes a hostname. The call `GET /v1/public/resolve-host?host=` followed by the hostname answers `200` with the school's `schoolId`, `subdomain` and `name` when the host is a verified custom domain, or a subdomain of the platform domain, of a school that is not deleted. It answers `404` for anything else, and it needs no credentials.
 

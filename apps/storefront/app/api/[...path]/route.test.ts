@@ -85,11 +85,21 @@ describe("storefront API proxy cookies", () => {
   });
 
   it("forwards the sign-in nonce only when redeeming a ticket", async () => {
-    const cookie = "courselit.login.nonce=nonce-value";
+    const cookie = "__Host-courselit.login.nonce=nonce-value";
     expect(await forwardedCookie("v1/learner/me", cookie)).toBeNull();
     const { upstream } = await proxied("v1/auth/tickets/consume", { cookie });
-    expect(upstream?.headers.get("cookie")).toBe(cookie);
+    // The API reads the nonce by its plain name.
+    expect(upstream?.headers.get("cookie")).toBe("courselit.login.nonce=nonce-value");
     expect(upstream?.headers.get("x-school-id")).toBe("sch_school");
+  });
+
+  it("redeems a ticket with the plain cookie on http localhost", async () => {
+    const { upstream } = await proxied(
+      "v1/auth/tickets/consume",
+      { cookie: `${DEV_SCHOOL_COOKIE}=sch_dev; courselit.login.nonce=local` },
+      "http://localhost:3002/api/v1/auth/tickets/consume",
+    );
+    expect(upstream?.headers.get("cookie")).toBe("courselit.login.nonce=local");
   });
 });
 
@@ -103,6 +113,15 @@ describe("storefront API proxy tenancy", () => {
     expect(upstream?.headers.get("x-school-id")).toBe("sch_school");
     expect(upstream?.headers.get("x-tenant-id")).toBeNull();
     expect(upstream?.headers.get("x-forwarded-host")).toBeNull();
+  });
+
+  it("names the request host's school for previews", async () => {
+    const { upstream } = await proxied("v1/preview/products/prd_1", {
+      "x-school-id": "sch_other",
+      "x-preview-token": "token",
+    });
+    expect(upstream?.headers.get("x-school-id")).toBe("sch_school");
+    expect(upstream?.headers.get("x-preview-token")).toBe("token");
   });
 
   it("rejects learner routes on unknown hosts", async () => {
@@ -192,5 +211,55 @@ describe("storefront API proxy origin check", () => {
       "sec-fetch-site": "same-origin",
     });
     expect(result).toEqual({ status: 200, reached: true });
+  });
+});
+
+describe("storefront API proxy bodies", () => {
+  async function post(body: BodyInit, headers: Record<string, string> = {}) {
+    let received: string | null = null;
+    globalThis.fetch = (async (input, init) => {
+      if (String(input).includes("/v1/public/resolve-host")) {
+        return Response.json({ schoolId: "sch_school", subdomain: "s", name: "S" });
+      }
+      received = await new Response(init?.body as BodyInit).text();
+      return Response.json({});
+    }) as typeof fetch;
+    const response = await POST(
+      new NextRequest("https://school.example/api/v1/learner/me", {
+        method: "POST",
+        headers: { host: "school.example", ...headers },
+        body,
+      }),
+      { params: Promise.resolve({ path: ["v1", "learner", "me"] }) },
+    );
+    return { response, received };
+  }
+
+  it("passes a body on unchanged", async () => {
+    const body = JSON.stringify({ content: "नमस्ते 👋".repeat(2000) });
+    const { response, received } = await post(body);
+    expect(response.status).toBe(200);
+    expect(received).toBe(body);
+  });
+
+  it("refuses a body over the limit, whether or not its size is declared", async () => {
+    let pulled = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new Uint8Array(64 * 1024));
+      },
+    });
+    for (const { response, received } of [
+      await post("{}", { "content-length": "999999999" }),
+      await post(endless),
+    ]) {
+      expect(response.status).toBe(413);
+      expect(((await response.json()) as { details: unknown }).details).toEqual({
+        reason: "body_too_large",
+      });
+      expect(received).toBeNull();
+    }
+    expect(pulled).toBeLessThan(10);
   });
 });

@@ -563,6 +563,7 @@ import {
   startSequence,
   updateMailingSettings,
   updateSequence,
+  runningSequenceRefusal,
   updateSequenceEmail,
   updateTemplate,
 } from "./sendlit-service.js";
@@ -613,6 +614,7 @@ import {
   updateSchoolTeamMember,
 } from "./team.js";
 
+import { reserveTestEmails } from "./test-email-limits.js";
 import type { DispatchResponse, IncomingRequest } from "./types.js";
 import { decryptIntegrationSecret } from "./utils/integration-secrets.js";
 import { schoolHasFeature, schoolPlanFeatureList } from "./plan-features.js";
@@ -654,6 +656,14 @@ import {
 } from "./coupons.js";
 
 export type { DispatchDeps };
+
+/** The caller's network address, as the HTTP edge resolved it. */
+function clientIpFrom(
+  headers: Record<string, string | string[] | undefined>,
+): string | null {
+  const value = headers[CLIENT_IP_HEADER];
+  return (Array.isArray(value) ? value[0] : value) ?? null;
+}
 
 /**
  * Records the "email me about other courses" box a learner submitted at
@@ -925,17 +935,6 @@ async function dispatchRequest(
         : errorResponse(webhook.error);
     }
 
-    const certificateVerificationMatch = /^\/v1\/certificates\/([^/]+)$/.exec(path);
-    if (request.method === "GET" && certificateVerificationMatch) {
-      const certificate = await verifyCertificate(
-        deps.db,
-        decodeURIComponent(certificateVerificationMatch[1]!),
-      );
-      return certificate
-        ? { status: 200, body: certificate }
-        : errorResponse(createPlatformError("not_found"));
-    }
-
     if (path === "/mcp") {
       const mcp = mcpFor(deps);
       const result = await mcp.handle({
@@ -970,6 +969,7 @@ async function dispatchRequest(
         {
           token,
           productPublicId: decodeURIComponent(previewLessonMediaMatch[1]!),
+          schoolPublicId: headerSchoolId(request.headers),
         },
         deps.clock,
       );
@@ -1007,6 +1007,7 @@ async function dispatchRequest(
         {
           token,
           productPublicId: decodeURIComponent(previewReadMatch[1]!),
+          schoolPublicId: headerSchoolId(request.headers),
         },
         deps.clock,
       );
@@ -1210,6 +1211,12 @@ async function dispatchRequest(
             blockAiTraining: school.blockAiTraining,
             checkoutMarketingBox: checkoutMarketingBoxOf(school.checkoutMarketingBox),
           });
+        }
+        if ((routeMatch = /^\/certificates\/([^/]+)$/.exec(route))) {
+          const certificate = await verifyCertificate(deps.db, school.id, segment(1));
+          return certificate
+            ? ok(certificate)
+            : errorResponse(createPlatformError("not_found"));
         }
         if (route === "/site/sitemap") {
           return ok(await getPublicSitemap(deps.db, school.id));
@@ -1567,13 +1574,12 @@ async function dispatchRequest(
       if (!schoolPublicId) return errorResponse(createPlatformError("tenant_required"));
       const human = await verifyCaptcha(request.headers);
       if (!human.ok) return errorResponse(human.error);
-      const clientIp = request.headers[CLIENT_IP_HEADER];
       const result = await requestLearnerEmailCode(
         deps.db,
         {
           schoolPublicId,
           email: parsed.data.email,
-          clientIp: (Array.isArray(clientIp) ? clientIp[0] : clientIp) ?? null,
+          clientIp: clientIpFrom(request.headers),
         },
         deps.clock,
       );
@@ -1589,7 +1595,12 @@ async function dispatchRequest(
       const requestId = requestIdFrom(request, deps);
       const result = await verifyLearnerEmailCode(
         deps.db,
-        { schoolPublicId, email: parsed.data.email, code: parsed.data.code },
+        {
+          schoolPublicId,
+          email: parsed.data.email,
+          code: parsed.data.code,
+          clientIp: clientIpFrom(request.headers),
+        },
         deps.clock,
       );
       if (!result.ok) return errorResponse(result.error);
@@ -3355,7 +3366,8 @@ async function dispatchRequest(
     );
     if (credentialDenied) return errorResponse(credentialDenied);
     // Operations such as handing over a school need a fresh sign-in, so a
-    // stolen or long-lived session can't run them on its own.
+    // stolen or long-lived session can't run them on its own. The credential
+    // gate above already refused every other kind the operation doesn't allow.
     const operationPolicy = getOperationPolicy(
       resolveOperationId(request.method, path) ?? "",
     );
@@ -3363,12 +3375,8 @@ async function dispatchRequest(
       operationPolicy &&
       "recentAuthentication" in operationPolicy &&
       operationPolicy.recentAuthentication &&
-      (auth.credential.kind !== "session" ||
-        !(await hasRecentAuthentication(
-          deps.auth,
-          requestHeaders(request),
-          deps.clock,
-        )))
+      auth.credential.kind === "session" &&
+      !(await hasRecentAuthentication(deps.auth, requestHeaders(request), deps.clock))
     ) {
       return errorResponse(
         createPlatformError("forbidden", {
@@ -4568,6 +4576,16 @@ async function dispatchRequest(
         }
         to = [user.email];
       }
+      const reserved = await reserveTestEmails(
+        deps.db,
+        {
+          schoolId: context.tenantId!,
+          userId: context.principalId,
+          count: to.length,
+        },
+        deps.clock,
+      );
+      if (!reserved.ok) return errorResponse(reserved.error);
       const result = await sendSequenceEmailTest(
         deps.db,
         context.tenantId!,
@@ -4576,6 +4594,7 @@ async function dispatchRequest(
         decodeURIComponent(sequenceEmailTestMatch[2]!),
         { to },
       );
+      if (!result.ok) await reserved.release();
       return result.ok
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
@@ -4593,6 +4612,15 @@ async function dispatchRequest(
         const parsed = updateMailSequenceEmailBodySchema.safeParse(request.body ?? {});
         if (!parsed.success) {
           return errorResponse(createPlatformError("validation_failed"));
+        }
+        if (context.credential.kind === "api_key") {
+          const refusal = await runningSequenceRefusal(
+            deps.db,
+            context.tenantId!,
+            deps.clock,
+            sequenceId,
+          );
+          if (refusal) return errorResponse(refusal);
         }
         const result = await updateSequenceEmail(
           deps.db,
@@ -4630,6 +4658,15 @@ async function dispatchRequest(
       const parsed = createMailSequenceEmailBodySchema.safeParse(request.body ?? {});
       if (!parsed.success) {
         return errorResponse(createPlatformError("validation_failed"));
+      }
+      if (context.credential.kind === "api_key") {
+        const refusal = await runningSequenceRefusal(
+          deps.db,
+          context.tenantId!,
+          deps.clock,
+          sequenceId,
+        );
+        if (refusal) return errorResponse(refusal);
       }
       const result = await addSequenceEmail(
         deps.db,
@@ -4681,6 +4718,15 @@ async function dispatchRequest(
                 : undefined,
             ),
           );
+        }
+        if (context.credential.kind === "api_key") {
+          const refusal = await runningSequenceRefusal(
+            deps.db,
+            context.tenantId!,
+            deps.clock,
+            sequenceId,
+          );
+          if (refusal) return errorResponse(refusal);
         }
         const result = await updateSequence(
           deps.db,
@@ -5987,6 +6033,7 @@ async function dispatchRequest(
             principalId: context.principalId,
             requestId: context.requestId,
             permissions: context.permissions,
+            isOwner: school.value.isOwner,
           },
           contactId,
           parsed.data,
@@ -6008,6 +6055,7 @@ async function dispatchRequest(
             principalId: context.principalId,
             requestId: context.requestId,
             permissions: context.permissions,
+            isOwner: school.value.isOwner,
           },
           contactId,
           deps.clock,

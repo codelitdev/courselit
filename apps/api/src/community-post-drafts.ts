@@ -14,6 +14,7 @@ import {
   type CommunityPostDraftStatus,
   nextWeeklyOccurrence,
 } from "@courselit/api-contract";
+import { isWellFormedCommunityContent } from "@courselit/api-contract/community-content";
 import { and, asc, desc, eq, inArray, isNull, lte, notInArray } from "drizzle-orm";
 import type { Logger } from "pino";
 import {
@@ -281,6 +282,8 @@ export async function createCommunityPostDraft(
   input: CommunityPostDraftInput & { spaceId: string },
   clock: Clock,
 ): Promise<Result<CommunityPostDraftDto>> {
+  if (!isWellFormedCommunityContent(input.content ?? ""))
+    return validation("invalid_content");
   const space = await postableSpace(db, context, author.schoolId, input.spaceId);
   if (!space.ok) return space;
   const communityId = await schoolCommunityId(db, author.schoolId);
@@ -334,6 +337,8 @@ export async function updateCommunityPostDraft(
 ): Promise<Result<CommunityPostDraftDto>> {
   const row = await loadDraft(db, context, schoolId, draftPublicId);
   if (!row.ok) return row;
+  if (!isWellFormedCommunityContent(input.content ?? ""))
+    return validation("invalid_content");
   const changes: Partial<DraftRow> = { updatedAt: clock.now(), failureReason: null };
   if (input.spaceId !== undefined) {
     const space = await postableSpace(db, context, schoolId, input.spaceId);

@@ -159,7 +159,9 @@ export const schoolHosts = pgTable(
     schoolId: uuid("school_id")
       .notNull()
       .references(() => schools.id, { onDelete: "cascade" }),
-    hostname: text("hostname").notNull().unique(),
+    /** Only a verified hostname is exclusive to one school; several schools may
+     * have the same one waiting for verification. */
+    hostname: text("hostname").notNull(),
     kind: text("kind").$type<"subdomain" | "custom">().notNull(),
     verificationStatus: text("verification_status")
       .$type<"verified" | "unverified">()
@@ -170,11 +172,18 @@ export const schoolHosts = pgTable(
     txtSatisfied: boolean("txt_satisfied"),
     routingSatisfied: boolean("routing_satisfied"),
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    /** The last automatic DNS check of a verified custom domain that gave an answer. */
+    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+    /** Automatic checks in a row that found neither DNS record. */
+    consecutiveCheckFailures: integer("consecutive_check_failures").notNull().default(0),
     isPrimary: boolean("is_primary").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
   (table) => ({
+    verifiedHostname: uniqueIndex("school_hosts_verified_hostname_uidx")
+      .on(table.hostname)
+      .where(sql`${table.verificationStatus} = 'verified'`),
     schoolHostname: uniqueIndex("school_hosts_school_hostname_uidx").on(
       table.schoolId,
       table.hostname,

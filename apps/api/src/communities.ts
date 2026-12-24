@@ -77,6 +77,8 @@ import {
   type LearnerCommunityBilling,
   learnerCommunityBillingMap,
   markCommunitySubscriptionsCancelled,
+  paidCommunityRequestIds,
+  settledCommunityRequestIds,
   refundableCommunityPayments,
   refundAndStopCommunityMembershipBilling,
   refundCommunityPaymentsAtProvider,
@@ -123,6 +125,7 @@ import {
 } from "./learner-memberships.js";
 import {
   type MediaKind,
+  communityContentAccepted,
   mediaIdsForRichTextContent,
   mediaRefFromCatalog,
   normalizeMediaRef,
@@ -148,6 +151,7 @@ import type { CourseLitPermission } from "./permissions.js";
 import { resourceSlugTaken } from "./resource-slugs.js";
 import {
   accessibleSpaceIds,
+  accessibleSpaceIdsForAccounts,
   moderatesSpace,
   postableSpaceIds,
   spaceOwnership,
@@ -475,6 +479,15 @@ function adminCan(context: AdminContext, permission: CourseLitPermission): boole
 
 function communityContext(context: AdminContext): { schoolId: string } | null {
   return context.tenantId ? { schoolId: context.tenantId } : null;
+}
+
+function invalidContent(): Result<never> {
+  return {
+    ok: false,
+    error: createPlatformError("validation_failed", {
+      safeDetails: { reason: "invalid_content" },
+    }),
+  };
 }
 
 export function communityContentHasText(value: string): boolean {
@@ -1373,6 +1386,12 @@ async function canReadCommunity(
   if (viewer.kind === "admin") {
     return adminCan(viewer.context, "communities:read");
   }
+  // Being a member isn't enough: the member's plan has to open the space.
+  if (spaceId) {
+    return (
+      await accessibleSpaceIds(db, schoolId, viewer.learnerId, viewer.authenticationMethod)
+    ).has(spaceId);
+  }
   const membership = await loadMembership(db, schoolId, communityId, {
     kind: "learner",
     id: viewer.learnerId,
@@ -1382,7 +1401,6 @@ async function canReadCommunity(
 
   const accessible = await accessibleSpaceIds(db, schoolId, viewer.learnerId, viewer.authenticationMethod);
   if (accessible.size === 0) return false;
-  if (spaceId) return accessible.has(spaceId);
   const posts = await db
     .select({ spaceId: schema.communityPosts.spaceId })
     .from(schema.communityPosts)
@@ -1405,6 +1423,12 @@ async function canWriteCommunity(
   if (viewer.kind === "admin") {
     return adminCan(viewer.context, "communities:write");
   }
+  // Being a member isn't enough: the member's plan has to open the space.
+  if (spaceId) {
+    return (
+      await accessibleSpaceIds(db, schoolId, viewer.learnerId, viewer.authenticationMethod)
+    ).has(spaceId);
+  }
   const membership = await loadMembership(db, schoolId, communityId, {
     kind: "learner",
     id: viewer.learnerId,
@@ -1414,7 +1438,6 @@ async function canWriteCommunity(
 
   const accessible = await accessibleSpaceIds(db, schoolId, viewer.learnerId, viewer.authenticationMethod);
   if (accessible.size === 0) return false;
-  if (spaceId) return accessible.has(spaceId);
   const posts = await db
     .select({ spaceId: schema.communityPosts.spaceId })
     .from(schema.communityPosts)
@@ -2426,6 +2449,12 @@ export async function getCommunity(
           membership.id,
         )
       : undefined;
+  const awaitingPayment =
+    membership?.status === "pending"
+      ? (await communityRequestsAwaitingPayment(db, school.schoolId, [membership])).has(
+          membership.id,
+        )
+      : undefined;
   const membersCount = await activeCommunityMemberCount(db, school.schoolId, row.id);
   const postsCount = await communityPostCount(db, school.schoolId, row.id);
   return {
@@ -2441,6 +2470,7 @@ export async function getCommunity(
               publicId,
             ),
             ...(paymentReceived === undefined ? {} : { paymentReceived }),
+            ...(awaitingPayment === undefined ? {} : { awaitingPayment }),
           }
         : null,
       await communityFeaturedImageFor(db, school.schoolId, row.id),
@@ -3098,20 +3128,6 @@ async function membershipHasPaid(
 }
 
 /**
- * Join requests, among `membershipIds`, that have already paid (a community
- * that approves its members holds paid joins until staff decide). Rejecting
- * one refunds the payment.
- */
-async function paidCommunityRequestIds(
-  db: AppDb,
-  schoolId: string,
-  membershipIds: string[],
-): Promise<Set<string>> {
-  const payments = await refundableCommunityPayments(db, { schoolId, membershipIds });
-  return new Set(payments.map((row) => row.payment.membershipId!));
-}
-
-/**
  * Join requests, among `requests`, on a paid plan whose payment never
  * arrived (an abandoned or unfinished checkout). Approving one would let the
  * learner in for free, so they wait until the payment comes in, when they
@@ -3121,7 +3137,6 @@ export async function communityRequestsAwaitingPayment(
   db: AppDb,
   schoolId: string,
   requests: Array<{ id: string; paymentPlanId: string | null }>,
-  paidRequestIds?: Set<string>,
 ): Promise<Set<string>> {
   const planIds = [
     ...new Set(
@@ -3145,15 +3160,13 @@ export async function communityRequestsAwaitingPayment(
   const onPaidPlan = requests.filter(
     (request) => request.paymentPlanId && paidPlans.has(request.paymentPlanId),
   );
-  const paid =
-    paidRequestIds ??
-    (await paidCommunityRequestIds(
-      db,
-      schoolId,
-      onPaidPlan.map((request) => request.id),
-    ));
+  const settled = await settledCommunityRequestIds(
+    db,
+    schoolId,
+    onPaidPlan.map((request) => request.id),
+  );
   return new Set(
-    onPaidPlan.filter((request) => !paid.has(request.id)).map((request) => request.id),
+    onPaidPlan.filter((request) => !settled.has(request.id)).map((request) => request.id),
   );
 }
 
@@ -3371,7 +3384,6 @@ async function adminCommunityMemberDtos(
     db,
     schoolId,
     pending,
-    paidRequestIds,
   );
   const [stats, profiles, trials] = await Promise.all([
     communityMemberStats(db, schoolId, community.id, accountIds),
@@ -4230,7 +4242,7 @@ export async function updateMembership(
   // Removing, rejecting or un-approving a member ends their access, so any
   // community billing they still have must stop too. The provider is called
   // first: if it fails, nothing is changed and the member stays as they were.
-  const endsAccess = next.status !== "active";
+  const endsAccess = input.status !== undefined && next.status !== "active";
   const subscriptions =
     endsAccess && existing.schoolAccountId
       ? await activeCommunitySubscriptions(db, {
@@ -4561,6 +4573,18 @@ export async function fanOutCommentNotifications(
     if (subscriber.schoolAccountId) recipients.add(subscriber.schoolAccountId);
   }
   recipients.delete(actorId);
+  // Following a thread outlives access; only tell people who can still read it.
+  if (post.spaceId && recipients.size > 0) {
+    const access = await accessibleSpaceIdsForAccounts(
+      db,
+      schoolId,
+      [...recipients],
+      "email",
+    );
+    for (const id of recipients) {
+      if (!access.get(id)?.has(post.spaceId)) recipients.delete(id);
+    }
+  }
   if (recipients.size > 0) {
     const learnerPostUrl = await learnerPostHref(db, schoolId, post.publicId, fragment);
     const content = commentNotificationContent(
@@ -5205,6 +5229,16 @@ export async function updatePost(
   if (!community[0]) return notFound();
   if (!next.title || !communityContentHasText(next.content))
     return { ok: false, error: createPlatformError("validation_failed") };
+  if (
+    input.content !== undefined &&
+    !(await communityContentAccepted(
+      db,
+      school.schoolId,
+      input.content,
+      existing.content,
+    ))
+  )
+    return invalidContent();
   const mediaBefore =
     input.mediaIds === undefined
       ? []
@@ -5667,6 +5701,8 @@ export async function createComment(
     return commentsLocked();
   if (input.content.length > 20_000 || !communityContentHasText(input.content))
     return { ok: false, error: createPlatformError("validation_failed") };
+  if (!(await communityContentAccepted(db, school.schoolId, input.content)))
+    return invalidContent();
   let parentCommentId: string | null = null;
   let parentLearnerId: string | null = null;
   if (input.parentCommentId) {
@@ -5799,15 +5835,15 @@ export async function updateComment(
 ): Promise<Result<CommunityCommentDto>> {
   const existing = await loadComment(db, schoolId, publicId);
   if (!existing || existing.deletedAt) return notFound();
-  if (!(await canWriteCommunity(db, schoolId, existing.communityId, viewer)))
+  const spaceId = await postSpaceId(db, existing.postId);
+  if (!(await canWriteCommunity(db, schoolId, existing.communityId, viewer, spaceId)))
     return forbidden();
   if (!(await authorCanChange(viewer, existing.schoolAccountId))) return forbidden();
-  if (
-    await mutedIn(db, schoolId, viewer, await postSpaceId(db, existing.postId), clock.now())
-  )
-    return muted();
+  if (await mutedIn(db, schoolId, viewer, spaceId, clock.now())) return muted();
   if (input.content.length > 20_000 || !communityContentHasText(input.content))
     return { ok: false, error: createPlatformError("validation_failed") };
+  if (!(await communityContentAccepted(db, schoolId, input.content, existing.content)))
+    return invalidContent();
   const mediaBefore =
     input.mediaIds === undefined
       ? []
@@ -6151,7 +6187,11 @@ export async function togglePostSubscription(
   if (viewer.kind === "admin") return forbidden();
   const post = await loadPost(db, school.schoolId, postPublicId);
   if (!post || post.deletedAt) return notFound();
-  if (!(await canReadCommunity(db, school.schoolId, post.communityId, viewer)))
+  // Anyone may stop following; following needs access to the post's space.
+  if (
+    subscribed &&
+    !(await canReadCommunity(db, school.schoolId, post.communityId, viewer, post.spaceId))
+  )
     return forbidden();
   const identity: Identity = {
     kind: "learner",
@@ -6222,6 +6262,9 @@ export async function createReport(
     return { ok: false, error: createPlatformError("validation_failed") };
   const entity = await reportEntityExists(db, school.schoolId, community.id, input);
   if (!entity) return notFound();
+  const spaceId = await postSpaceId(db, entity.postId);
+  if (!(await canReadCommunity(db, school.schoolId, community.id, viewer, spaceId)))
+    return notFound();
   const identity: Identity = {
     kind: "learner",
     id: viewer.learnerId,

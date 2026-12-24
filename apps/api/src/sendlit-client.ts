@@ -280,15 +280,22 @@ export async function provisionSendLitTeam(
 }
 
 /**
- * Sets a provisioned team's sending quota (`PATCH /provisioning/teams/:id`).
+ * Sets a provisioned team's sending quota (`PATCH /provisioning/teams/:id`),
+ * and the address replies to its email go to when `replyTo` is given.
  * Unlike provisioning, this accepts 0, which stops all sending from the team.
  */
 export async function updateSendLitTeamQuota(
   teamId: string,
   quota: { monthlyLimit: number | null; dailyLimit?: number | null },
-  options: SendLitClientOptions = {},
+  options: SendLitClientOptions & { replyTo?: string } = {},
 ): Promise<void> {
-  await provisioning(options, (s) => s.provisioning.updateTeam(teamId, { quota }));
+  const { replyTo, ...clientOptions } = options;
+  await provisioning(clientOptions, (s) =>
+    s.provisioning.updateTeam(teamId, {
+      quota,
+      ...(replyTo ? { sender: { replyTo } } : {}),
+    }),
+  );
 }
 
 export async function getSendLitTeamUsage(

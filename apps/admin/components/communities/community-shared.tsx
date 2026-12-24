@@ -1,6 +1,7 @@
 "use client";
 
 import type { MediaRef } from "@courselit/api-contract";
+import { readCommunityDoc } from "@courselit/api-contract/community-content";
 import {
   type Editor,
   type TextEditorContent,
@@ -8,7 +9,7 @@ import {
 } from "@frontlit/text-editor";
 import { FileText, Film } from "lucide-react";
 import Image from "next/image";
-import type { ComponentProps } from "react";
+import { Component, type ComponentProps, type ReactNode } from "react";
 import type { SalesPage, StorefrontPlan } from "@/components/products/product-types";
 import { Button } from "@/components/ui/codelit/button";
 import type { AdminCommunityMemberProfile } from "@/lib/community-directory";
@@ -209,20 +210,7 @@ export function communityEditorContent(
 }
 
 export function communityRichTextContent(value: string): TextEditorContent | null {
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (
-      parsed &&
-      typeof parsed === "object" &&
-      (parsed as { type?: unknown }).type === "doc" &&
-      Array.isArray((parsed as { content?: unknown }).content)
-    ) {
-      return parsed as TextEditorContent;
-    }
-  } catch {
-    // Communities created before rich-text support contain plain text.
-  }
-  return null;
+  return readCommunityDoc(value) as TextEditorContent | null;
 }
 
 /** Plain text of stored community content, which is rich-text JSON or plain text. */
@@ -245,6 +233,22 @@ export function communityPlainText(value: string): string {
   return parts.join("").replace(/\n+/g, "\n").trim();
 }
 
+/** Shows the plain text of content whose rich text can't be drawn. */
+class PostContentBoundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
 export function CommunityPostContent({
   value,
   className,
@@ -253,10 +257,15 @@ export function CommunityPostContent({
   className?: string;
 }) {
   const richText = communityRichTextContent(value);
+  const plainText = (text: string) => (
+    <p className={cn("whitespace-pre-wrap text-sm leading-6", className)}>{text}</p>
+  );
   return richText ? (
-    <TextRenderer json={richText} className={cn("text-sm leading-6", className)} />
+    <PostContentBoundary key={value} fallback={plainText(communityPlainText(value))}>
+      <TextRenderer json={richText} className={cn("text-sm leading-6", className)} />
+    </PostContentBoundary>
   ) : (
-    <p className={cn("whitespace-pre-wrap text-sm leading-6", className)}>{value}</p>
+    plainText(value)
   );
 }
 

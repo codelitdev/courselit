@@ -82,8 +82,6 @@ type NormalizedDomain = {
   customDomain: string | null;
   /** v0 had a custom domain that isn't a usable hostname, so it's left out. */
   customDomainDropped: boolean;
-  customDomainVerified: boolean;
-  customDomainVerifiedAt: Date | null;
   deleted: boolean;
   locale: string;
   currency: string;
@@ -195,9 +193,6 @@ function normalizeDomain(
       }),
     };
   }
-  const verifiedAt = object.customDomainVerifiedAt
-    ? dateValue(object.customDomainVerifiedAt)
-    : null;
   return {
     ok: true,
     value: {
@@ -209,8 +204,6 @@ function normalizeDomain(
       email: normalizeEmail(email),
       customDomain,
       customDomainDropped,
-      customDomainVerified: customDomain !== null && object.customDomainVerified === true,
-      customDomainVerifiedAt: verifiedAt,
       deleted: object.deleted === true,
       locale: stringOrDefault(object.locale, "en"),
       currency,
@@ -299,7 +292,8 @@ export async function importLegacyDomains(
     .from(schema.schools);
   const existingHosts = await db
     .select({ hostname: schema.schoolHosts.hostname })
-    .from(schema.schoolHosts);
+    .from(schema.schoolHosts)
+    .where(eq(schema.schoolHosts.verificationStatus, "verified"));
   const persistedHostnames = new Set([
     ...existingSchools.map((row) => row.subdomain.toLowerCase()),
     ...existingHosts.map((row) => row.hostname.toLowerCase()),
@@ -419,13 +413,14 @@ export async function importLegacyDomains(
       if (mode === "dry_run") continue;
 
       const ownerId = ownerIds[0]!;
-      const customVerification =
-        domain.customDomain && !domain.customDomainVerified
-          ? {
-              value: randomBytes(16).toString("hex"),
-              name: `${customDomainConfig().txtRecordName}.${domain.customDomain}`,
-            }
-          : null;
+      // v0 never recorded that a custom domain was verified, so its owner
+      // adds the TXT record here before the school answers on it.
+      const customVerification = domain.customDomain
+        ? {
+            value: randomBytes(16).toString("hex"),
+            name: `${customDomainConfig().txtRecordName}.${domain.customDomain}`,
+          }
+        : null;
       await db.transaction(async (tx) => {
         const schoolId = uuidv7(input.clock);
         const publicId = createPublicId(SCHOOL_PUBLIC_ID_PREFIX, input.clock);
@@ -459,13 +454,9 @@ export async function importLegacyDomains(
                   schoolId,
                   hostname: domain.customDomain,
                   kind: "custom" as const,
-                  verificationStatus: domain.customDomainVerified
-                    ? ("verified" as const)
-                    : ("unverified" as const),
+                  verificationStatus: "unverified" as const,
                   verificationToken: customVerification?.value ?? null,
-                  verifiedAt: domain.customDomainVerified
-                    ? domain.customDomainVerifiedAt ?? domain.updatedAt
-                    : null,
+                  verifiedAt: null,
                   isPrimary: false,
                   createdAt: domain.createdAt,
                   updatedAt: domain.updatedAt,

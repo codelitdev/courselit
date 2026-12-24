@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   integer,
@@ -38,6 +39,12 @@ export const schoolSsoConnections = pgTable(
       .$type<SsoEnforcement>()
       .notNull()
       .default("optional"),
+    /**
+     * An active connection that required SSO went back to draft because its
+     * settings changed. The requirement stays in force until the owner turns
+     * the connection on again, turns it off or makes SSO optional.
+     */
+    enforcementHeld: boolean("enforcement_held").notNull().default(false),
     /** Null means the school session default. */
     maxSessionMinutes: integer("max_session_minutes"),
     idpEntityId: text("idp_entity_id"),

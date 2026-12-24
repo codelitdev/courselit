@@ -31,7 +31,8 @@ export function renderCaddyfile(config: InstallConfig): string {
 # its custom domain: remove this block, then add the domain in the admin.`,
     site(host.root, `\tredir https://${host.admin}{uri} permanent`),
     site(host.admin, proxy("admin:3000")),
-    site(host.api, proxy("api:4000")),
+    // The API's largest request is 256 KB; files go to the media host.
+    site(host.api, `\trequest_body {\n\t\tmax_size 1MB\n\t}\n${proxy("api:4000")}`),
     site(host.mail, proxy("sendlit:4000")),
     ...(host.media ? [site(host.media, proxy("medialit:8000"))] : []),
     ...(host.files ? [site(host.files, proxy("storage:9000"))] : []),

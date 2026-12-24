@@ -497,6 +497,12 @@ describe.serial("school website", () => {
       });
       expect(theme.status).toBe(201);
       const themeId = (theme.body as { themeId: string }).themeId;
+      for (const shadowSm of ["</style>", "none} body {"]) {
+        const style = { colors: { light: { shadowSm } } };
+        const path = "/v1/school/website/branding/themes";
+        expect((await admin("POST", path, { name: "Bad", style })).status).toBe(400);
+        expect((await admin("PATCH", `${path}/${themeId}`, { style })).status).toBe(400);
+      }
       const unknownTheme = await admin("PATCH", "/v1/school/website/branding", {
         themeId: "thm_missing",
       });
@@ -880,6 +886,19 @@ describe.serial("school website", () => {
       override async deleteAsset(input: { schoolId: string; mediaLitId: string }) {
         if (failDeletes) throw new Error("media service unavailable");
         deletedAssets.push(input.mediaLitId);
+      }
+      override async getAsset(input: { schoolId: string; mediaLitId: string }) {
+        return {
+          mediaLitId: input.mediaLitId,
+          group: input.schoolId,
+          canonicalUrl: `https://cdn.example.com/${input.mediaLitId}`,
+          thumbnailUrl: null,
+          fileName: input.mediaLitId,
+          mimeType: "image/png",
+          byteSize: 10,
+          width: null,
+          height: null,
+        };
       }
     })();
     const { runtime, world, admin, clock } = await setup({ mediaLit });

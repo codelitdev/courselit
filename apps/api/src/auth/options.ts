@@ -5,8 +5,8 @@ import {
   secureSessionOptions,
   sessionCookieName,
 } from "@codelitdev/oauth-server-kit/better-auth";
-import { cimd } from "@better-auth/cimd";
-import { createAuthMiddleware } from "better-auth/api";
+import { createCimdClientDiscovery } from "@better-auth/cimd";
+import { createAuthMiddleware, getIP } from "better-auth/api";
 import { captcha, emailOTP } from "better-auth/plugins";
 import { jwt } from "better-auth/plugins/jwt";
 import { oauthProvider } from "@better-auth/oauth-provider";
@@ -15,6 +15,8 @@ import type { AppDb } from "../types.js";
 import { escapeHtml, sendSystemMail } from "../system-mail.js";
 import { CAPTCHA_AUTH_ENDPOINTS, captchaSettings } from "../captcha.js";
 import { fetchClientMetadataResource } from "./cimd-fetch.js";
+import { limitNewClientDiscovery } from "./client-metadata-limits.js";
+import { assertStaffCodeAllowed, staffCodeAction } from "./staff-code-limits.js";
 import { CLIENT_IP_HEADER } from "./api-key-throttle.js";
 import { isShadowUser } from "../shadow-users.js";
 import { ProductEvent, signUpMethod, trackProductEvent } from "../product-events.js";
@@ -176,21 +178,30 @@ export function buildBetterAuthOptions(input: {
       modelName: "verification",
     },
     hooks: {
-      // Refuse a new account on a disposable domain before its sign-in code
-      // is even sent. Existing staff on such a domain can still sign in.
       before: createAuthMiddleware(async (context) => {
-        if (!(STAFF_SIGN_UP_ENDPOINTS as readonly string[]).includes(context.path)) {
-          return;
-        }
         const email = (context.body as { email?: unknown } | undefined)?.email;
         if (typeof email !== "string") return;
-        try {
-          assertStaffSignUpAllowed(email);
-        } catch (error) {
-          const existing = await context.context.internalAdapter.findUserByEmail(
-            email.trim().toLowerCase(),
-          );
-          if (!existing) throw error;
+        // Refuse a new account on a disposable domain before its sign-in code
+        // is even sent. Existing staff on such a domain can still sign in.
+        if ((STAFF_SIGN_UP_ENDPOINTS as readonly string[]).includes(context.path)) {
+          try {
+            assertStaffSignUpAllowed(email);
+          } catch (error) {
+            const existing = await context.context.internalAdapter.findUserByEmail(
+              email.trim().toLowerCase(),
+            );
+            if (!existing) throw error;
+          }
+        }
+        // Codes sent to, and tried for, one address, whoever asks.
+        const action = staffCodeAction(context.path);
+        if (action && input.db) {
+          const headers = context.headers ?? context.request?.headers;
+          await assertStaffCodeAllowed(input.db, {
+            action,
+            email,
+            address: headers ? getIP(headers, context.context.options) : null,
+          });
         }
       }),
     },
@@ -236,13 +247,20 @@ export function buildBetterAuthOptions(input: {
       oauthProvider({
         ...oauthProviderInput(urls),
         clientRegistrationDefaultResources: [urls.mcpResource],
-      }),
-      cimd({
-        fetchClientMetadataResource,
-        metadataProfile: "mcp-2026-07-28",
-        metadataRevalidationInterval: "60m",
-        metadataFetchPolicy: { minimumFetchInterval: 0 },
-        originBoundFields: ["post_logout_redirect_uris", "client_uri"],
+        // What the `cimd` plugin installs, with a limit on unknown clients.
+        extensions: [
+          {
+            clientDiscovery: limitNewClientDiscovery(
+              createCimdClientDiscovery({
+                fetchClientMetadataResource,
+                metadataProfile: "mcp-2026-07-28",
+                metadataRevalidationInterval: "60m",
+                metadataFetchPolicy: { minimumFetchInterval: 0 },
+                originBoundFields: ["post_logout_redirect_uris", "client_uri"],
+              }),
+            ),
+          },
+        ],
       }),
     ],
   } satisfies BetterAuthOptions;

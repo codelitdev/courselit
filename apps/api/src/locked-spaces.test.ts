@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import { canReplaceCommunitySubscriptions } from "./community-billing.js";
 import { communityPlanChange } from "./community-commerce.js";
@@ -311,6 +312,78 @@ describe.serial("plan-locked spaces (#985)", () => {
       body: { title: "Let me in", content: "Hello" },
     });
     expect(write.status).toBe(404);
+  });
+
+  it("keeps a locked space's posts and comments closed by their own links too", async () => {
+    const setup = await setUp();
+    const { runtime, world } = setup;
+    const now = runtime.clock.now();
+    const postId = uuidv7(runtime.clock);
+    const [space] = await runtime.db
+      .select()
+      .from(schema.spaces)
+      .where(eq(schema.spaces.publicId, setup.vipSpaceId));
+    const membership = await communityMembership(setup);
+    const [community] = await runtime.db
+      .select()
+      .from(schema.communities)
+      .where(eq(schema.communities.publicId, setup.communityId));
+    const [author] = await runtime.db
+      .select({ id: schema.schoolAccounts.id })
+      .from(schema.schoolAccounts)
+      .where(
+        and(
+          eq(schema.schoolAccounts.email, world.owner.email),
+          eq(schema.schoolAccounts.schoolId, world.schoolA.id),
+        ),
+      );
+    await runtime.db.insert(schema.communityPosts).values({
+      id: postId,
+      publicId: "pst_vip",
+      schoolId: world.schoolA.id,
+      communityId: community!.id,
+      spaceId: space!.id,
+      schoolAccountId: author!.id,
+      title: "Pro notes",
+      content: "Only for Pro",
+      createdAt: now,
+      updatedAt: now,
+    });
+    await runtime.db.insert(schema.communityComments).values({
+      id: uuidv7(runtime.clock),
+      publicId: "cmt_vip",
+      schoolId: world.schoolA.id,
+      communityId: community!.id,
+      postId,
+      schoolAccountId: membership.schoolAccountId,
+      content: "Written while on Pro",
+      createdAt: now,
+      updatedAt: now,
+    });
+    const call = (method: string, path: string, body?: Record<string, unknown>) =>
+      dispatch(runtime, { method, path, headers: setup.learnerHeaders, body });
+    const posts = "/v1/learner/community-posts/pst_vip";
+    const report = { contentType: "post", contentId: "pst_vip", reason: "Spam" };
+    const attempts = () =>
+      Promise.all([
+        call("GET", posts),
+        call("GET", `${posts}/comments`),
+        call("POST", `${posts}/comments`, { content: "Hi" }),
+        call("PATCH", "/v1/learner/community-comments/cmt_vip", { content: "Changed" }),
+        call("POST", `${posts}/subscription`, { subscribed: true }),
+        call("POST", `/v1/learner/communities/${setup.communityId}/reports`, report),
+      ]).then((responses) => responses.map((response) => response.status));
+
+    expect(await attempts()).toEqual([403, 403, 403, 403, 403, 404]);
+    // Unfollowing is always possible.
+    expect((await call("POST", `${posts}/subscription`, { subscribed: false })).status).toBe(200);
+
+    // On the plan that opens the space, all of it works.
+    await runtime.db
+      .update(schema.learnerMemberships)
+      .set({ paymentPlanId: setup.paidPlanId })
+      .where(eq(schema.learnerMemberships.id, membership.id));
+    expect((await attempts()).every((status) => status < 300)).toBe(true);
   });
 
   it("hides a locked space the school chose not to show", async () => {

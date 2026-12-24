@@ -48,19 +48,42 @@ export function trialFeatures(plan: "pro" | "business"): readonly string[] {
 /** The cardless CourseLit trial ran on Business. */
 export const TRIAL = { features: trialFeatures("business") } as const;
 
+type CheckoutTrialState = {
+  subscriptionStatus: string | null;
+  providerTrialEndsAt: Date | null;
+  paidThroughAt?: Date | null;
+};
+
+/** Providers report a trial's end and the period it opens up to a day apart. */
+const TRIAL_END_MARGIN_MS = 24 * 60 * 60 * 1000;
+
 /**
- * Whether a billing state is a trial started at checkout: the provider
- * reports `trialing` and the trial hasn't ended. A `trialing` state whose end
- * has passed is waiting for its first charge, so it counts as paid.
+ * Whether a trial's first charge failed: the subscription is past due and
+ * nothing was ever paid beyond the trial. The provider keeps retrying, and
+ * the school keeps its trial meanwhile.
  */
-export function isCheckoutTrial(
-  state: { subscriptionStatus: string | null; providerTrialEndsAt: Date | null },
-  now: Date,
-): boolean {
+function firstChargeFailed(state: CheckoutTrialState): boolean {
   return (
-    state.subscriptionStatus === "trialing" &&
-    (state.providerTrialEndsAt === null || state.providerTrialEndsAt > now)
+    state.subscriptionStatus === "past_due" &&
+    Boolean(state.providerTrialEndsAt) &&
+    Boolean(state.paidThroughAt) &&
+    state.paidThroughAt!.getTime() <=
+      state.providerTrialEndsAt!.getTime() + TRIAL_END_MARGIN_MS
   );
+}
+
+/**
+ * Whether a billing state is a trial started at checkout. Until the trial
+ * ends it is one whatever else the provider reports (a cancelled trial runs
+ * to its end), except `active`: then a first charge went through. After the
+ * end it stays one only while that first charge is failing; a `trialing`
+ * state whose end has passed is waiting for the charge and counts as paid.
+ */
+export function isCheckoutTrial(state: CheckoutTrialState, now: Date): boolean {
+  if (state.providerTrialEndsAt === null)
+    return state.subscriptionStatus === "trialing";
+  if (state.providerTrialEndsAt > now) return state.subscriptionStatus !== "active";
+  return firstChargeFailed(state);
 }
 
 /**
@@ -131,7 +154,11 @@ export async function schoolPlan(
       kind: "trial",
       plan: activePaidPlan,
       source: "checkout",
-      endsAt: state.providerTrialEndsAt,
+      // Past its end only while the first charge is retried, with no set end.
+      endsAt:
+        state.providerTrialEndsAt && state.providerTrialEndsAt > now
+          ? state.providerTrialEndsAt
+          : null,
     };
   } else if (activePaidPlan === "pro" || activePaidPlan === "business") {
     plan = {

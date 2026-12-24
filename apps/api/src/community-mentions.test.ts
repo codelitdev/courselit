@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mentionTextNode } from "@courselit/api-contract/community-mentions";
 import { and, eq } from "drizzle-orm";
+import { MENTION_EMAILS_PER_RECIPIENT_HOUR } from "./community-mentions.js";
 import * as schema from "./db/schema/index.js";
 import { DIGEST_NOTIFICATION_TYPES, holdsForDigest } from "./notification-digest.js";
 import { runQueuedNotificationFanouts } from "./notification-fanout-jobs.js";
@@ -426,6 +427,84 @@ describe("mention notifications", () => {
   });
 });
 
+describe("who hears about a comment", () => {
+  it("leaves out people who can no longer open the space", async () => {
+    const postId = await post("dave", hangoutSpaceId, "Thread");
+    await comment("carol", postId, "Following along");
+    const commentNotes = async (key: string) =>
+      (
+        await runtime.db
+          .select()
+          .from(schema.notifications)
+          .where(eq(schema.notifications.schoolAccountId, await accountIdOf(key)))
+      ).filter((row) => row.href?.includes(postId)).length;
+    await comment("bob", postId, "First");
+    expect(await commentNotes("carol")).toBe(1);
+    const carolMembership = and(
+      eq(schema.learnerMemberships.schoolAccountId, await accountIdOf("carol")),
+      eq(schema.learnerMemberships.entityType, "community"),
+    );
+    await runtime.db
+      .update(schema.learnerMemberships)
+      .set({ status: "expired" })
+      .where(carolMembership);
+    const before = await commentNotes("dave");
+    await comment("bob", postId, "Second");
+    await runtime.db
+      .update(schema.learnerMemberships)
+      .set({ status: "active" })
+      .where(carolMembership);
+    expect(await commentNotes("carol")).toBe(1);
+    expect(await commentNotes("dave")).toBe(before + 1);
+  });
+});
+
+describe("mention emails", () => {
+  const mentionEmails = async (key: string) => {
+    const notes = new Set(
+      (await mentionNotifications(key)).map((row) => `notification:${row.publicId}`),
+    );
+    const jobs = await runtime.db.select().from(schema.integrationOutboxJobs);
+    return jobs.filter((job) =>
+      notes.has((job.payload as { idempotencyKey?: string }).idempotencyKey ?? ""),
+    ).length;
+  };
+
+  it("stop after a few an hour from one member, and carry on in the app", async () => {
+    const postId = await post("erin", hangoutSpaceId, "Busy thread");
+    const total = MENTION_EMAILS_PER_RECIPIENT_HOUR + 2;
+    for (const key of ["owner", "alice"]) {
+      const [notes, emails] = [await mentionCount(key), await mentionEmails(key)];
+      for (let index = 0; index < total; index += 1) {
+        await comment("erin", postId, doc("Hey ", `@${key}`));
+      }
+      expect(await mentionCount(key)).toBe(notes + total);
+      expect(await mentionEmails(key)).toBe(emails + MENTION_EMAILS_PER_RECIPIENT_HOUR);
+    }
+  });
+
+  it("don't go to a deactivated account", async () => {
+    const accountId = await accountIdOf("dave");
+    const setStatus = (status: "active" | "deactivated") =>
+      runtime.db
+        .update(schema.schoolAccounts)
+        .set({ status })
+        .where(eq(schema.schoolAccounts.id, accountId));
+    const queued = async () =>
+      (await runtime.db.select().from(schema.integrationOutboxJobs)).filter(
+        (job) => (job.payload as { to?: string }).to === "dave@mentions.test",
+      ).length;
+    const postId = await post("dave", hangoutSpaceId, "Before I go");
+    const before = await queued();
+    await setStatus("deactivated");
+    await comment("fay", postId, "A comment on your post");
+    await setStatus("active");
+    expect(await queued()).toBe(before);
+    await comment("fay", postId, "Another comment on your post");
+    expect(await queued()).toBe(before + 1);
+  });
+});
+
 describe("mentions in posts and comments", () => {
   it("come back with current names, linked only when the profile is visible", async () => {
     const postId = await post(
@@ -468,5 +547,90 @@ describe("mentions in posts and comments", () => {
     expect(
       (comments.body as { items: Array<{ mentions: Mention[] }> }).items[0]!.mentions,
     ).toHaveLength(1);
+  });
+});
+
+describe("the shape of posts and comments", () => {
+  const text = { type: "paragraph", content: [{ type: "text", text: "@hello" }] };
+  const image = (src: string) => ({ type: "image", attrs: { src } });
+  const content = (...nodes: unknown[]) => JSON.stringify({ type: "doc", content: nodes });
+  const refused = { status: 400, body: { details: { reason: "invalid_content" } } };
+  const malformed = [
+    content(text, null),
+    content({ type: "text", text: "@x", marks: {} }),
+    content({ type: "paragraph", content: [{ text: "x" }] }),
+  ];
+  const elsewhere = "https://elsewhere.example/a.png";
+  const write = (method: string, path: string, body: Record<string, unknown>) =>
+    request(method, path, people.dave!.headers, body);
+
+  it("refuses documents readers couldn't open, and images from elsewhere", async () => {
+    const postId = await post("dave", hangoutSpaceId, content(text));
+    const { id: commentId } = await comment("dave", postId, content(text));
+    for (const bad of [...malformed, content(text, image(elsewhere))]) {
+      for (const response of [
+        await write("POST", `/v1/learner/spaces/${hangoutSpaceId}/posts`, { title: "T", content: bad }),
+        await write("PATCH", `/v1/learner/community-posts/${postId}`, { content: bad }),
+        await write("POST", `/v1/learner/community-posts/${postId}/comments`, { content: bad }),
+        await write("PATCH", `/v1/learner/community-comments/${commentId}`, { content: bad }),
+      ]) {
+        expect(response).toMatchObject(refused);
+      }
+    }
+    for (const bad of malformed) {
+      expect(
+        await request("POST", "/v1/community-post-drafts", admin, {
+          spaceId: hangoutSpaceId,
+          content: bad,
+        }),
+      ).toMatchObject(refused);
+    }
+  });
+
+  it("accepts the school's own images, and keeps ones a post already had", async () => {
+    const canonicalUrl = "https://cdn.example/school/a.png";
+    await runtime.db.insert(schema.media).values({
+      id: crypto.randomUUID(),
+      publicId: "med_own_image",
+      schoolId: world.schoolA.id,
+      mediaLitId: "own-image",
+      canonicalUrl,
+      fileName: "a.png",
+      mimeType: "image/png",
+      byteSize: 10,
+      kind: "image",
+      accessPolicy: "public",
+      purpose: "community",
+      status: "active",
+      createdAt: runtime.clock.now(),
+      updatedAt: runtime.clock.now(),
+    } as typeof schema.media.$inferInsert);
+    const postId = await post("dave", hangoutSpaceId, content(text, image(canonicalUrl)));
+
+    // Written before images were checked.
+    await runtime.db
+      .update(schema.communityPosts)
+      .set({ content: content(text, image(elsewhere)) })
+      .where(eq(schema.communityPosts.publicId, postId));
+    const edited = content(text, text, image(elsewhere));
+    const saved = await write("PATCH", `/v1/learner/community-posts/${postId}`, { content: edited });
+    expect(saved.status).toBe(200);
+  });
+
+  it("still lists comments when a stored one is malformed", async () => {
+    const postId = await post("dave", hangoutSpaceId, content(text));
+    const { id } = await comment("dave", postId, content(text));
+    for (const bad of malformed) {
+      await runtime.db
+        .update(schema.communityComments)
+        .set({ content: bad })
+        .where(eq(schema.communityComments.publicId, id));
+      const list = await request(
+        "GET",
+        `/v1/learner/community-posts/${postId}/comments`,
+        people.dave!.headers,
+      );
+      expect(list.status).toBe(200);
+    }
   });
 });

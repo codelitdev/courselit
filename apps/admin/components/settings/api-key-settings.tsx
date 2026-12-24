@@ -1,6 +1,8 @@
 "use client";
 
 import { shortApiKeyPrefix } from "@/lib/api-key-display";
+import { errorReason, RECENT_AUTHENTICATION_REASON } from "@/lib/sso";
+import { RecentSignInDialog } from "@/components/settings/recent-sign-in-dialog";
 import { Badge } from "@codelitdev/design-system";
 import {
   COURSELIT_PERMISSIONS,
@@ -148,6 +150,7 @@ export function ApiKeySettings({ schoolId }: { schoolId: string | null }) {
   const [createdKey, setCreatedKey] = useState<CreatedApiKey | null>(null);
   const [keyToRevoke, setKeyToRevoke] = useState<ApiKey | null>(null);
   const [revoking, setRevoking] = useState(false);
+  const [reauth, setReauth] = useState(false);
 
   const loadKeys = useCallback(async () => {
     if (!schoolId) return;
@@ -216,6 +219,11 @@ export function ApiKeySettings({ schoolId }: { schoolId: string | null }) {
         | { message?: string }
         | null;
       if (!response.ok || !body || !("key" in body)) {
+        if (errorReason(body) === RECENT_AUTHENTICATION_REASON) {
+          setCreateOpen(false);
+          setReauth(true);
+          return;
+        }
         if (response.status === 403) {
           showPermissionDeniedToast();
           return;
@@ -477,6 +485,12 @@ export function ApiKeySettings({ schoolId }: { schoolId: string | null }) {
           </form>
         </DialogContent>
       </Dialog>
+
+      <RecentSignInDialog
+        open={reauth}
+        onOpenChange={setReauth}
+        description="Creating an API key needs a recent sign-in. Sign in again, then create the key."
+      />
 
       <Dialog
         open={Boolean(createdKey)}

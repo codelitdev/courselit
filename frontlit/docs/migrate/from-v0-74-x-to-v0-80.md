@@ -119,7 +119,7 @@ The command exits with `0` when the check passed or the import finished, and `1`
 
 CourseLit 0.80 is a new design, so some things move in a slightly different shape. The report lists each one.
 
-- **Several communities** become one community, with a space for each. Paid spaces stay open only to their own plans.
+- **Several communities** become one community, with a space for each. The spaces of paid communities, and of those where you approved members, stay open only to their own plans.
 - **Broadcasts and sequences** arrive as drafts. A broadcast 0.74 already sent keeps its subject, and nothing is sent again until you start it.
 - **Recurring payments** keep their learner's access and plan, but 0.80 doesn't take over the subscription at your provider. The report lists each one so you can check it there.
 - **Pages:** blocks keep their content, but take their colours and font sizes from the theme. A block with no match in 0.80 is left out. A page whose address 0.80 uses itself, such as `/products` or `/blog`, gets a new address, and links to it are updated.

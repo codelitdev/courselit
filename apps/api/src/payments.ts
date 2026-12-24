@@ -178,6 +178,12 @@ export type PaymentProvider = {
   ): Promise<CancelSubscriptionResult | void>;
   validateSubscription?(providerSubscriptionId: string): Promise<boolean>;
   /**
+   * Whether the provider still runs a subscription CourseLit has recorded as
+   * ended. Unlike `validateSubscription` it throws when the provider can't be
+   * reached, so the event that asked is retried rather than misjudged.
+   */
+  isSubscriptionLive?(providerSubscriptionId: string): Promise<boolean>;
+  /**
    * Gives a learner's payment back in full (whatever is left after earlier
    * partial refunds). Throws when the provider refuses, so nothing is recorded
    * as refunded that wasn't.
@@ -418,6 +424,20 @@ export function stripeCheckoutSessionParams(
   };
 }
 
+/** A provider answer worth asking again for, rather than a definite "no". */
+function isTemporaryFailure(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+class RazorpayRequestError extends Error {
+  constructor(
+    readonly status: number,
+    reason: string,
+  ) {
+    super(`razorpay_request_failed_${status}${reason}`);
+  }
+}
+
 class StripePayment implements PaymentProvider {
   readonly name = "stripe" as const;
   readonly trials: TrialCapability = PAYMENT_TRIAL_CAPABILITIES.stripe;
@@ -543,6 +563,27 @@ class StripePayment implements PaymentProvider {
     } catch {
       return false;
     }
+  }
+
+  async isSubscriptionLive(providerSubscriptionId: string): Promise<boolean> {
+    const response = await fetch(
+      `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(providerSubscriptionId)}`,
+      {
+        headers: {
+          authorization: basicAuth(
+            required(this.settings.secretKey, "stripe_secret_key"),
+          ),
+        },
+      },
+    );
+    if (!response.ok) {
+      if (isTemporaryFailure(response.status)) {
+        throw new Error(`stripe_subscription_failed_${response.status}`);
+      }
+      return false;
+    }
+    const body = objectValue(await response.json());
+    return body.status === "active" || body.status === "trialing";
   }
 
   /**
@@ -766,9 +807,14 @@ class RazorpayPayment implements PaymentProvider {
       headers: { authorization: basicAuth(keyId, keySecret), "content-type": "application/json", ...(init.headers ?? {}) },
     });
     if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as { error?: { description?: unknown } } | null;
-      const reason = typeof body?.error?.description === "string" ? `: ${body.error.description}` : "";
-      throw new Error(`razorpay_request_failed_${response.status}${reason}`);
+      const body = (await response.json().catch(() => null)) as {
+        error?: { description?: unknown };
+      } | null;
+      const reason =
+        typeof body?.error?.description === "string"
+          ? `: ${body.error.description}`
+          : "";
+      throw new RazorpayRequestError(response.status, reason);
     }
     return jsonResponse(await response.json(), "razorpay");
   }
@@ -830,6 +876,28 @@ class RazorpayPayment implements PaymentProvider {
       return subscription.status === "active" || subscription.status === "authenticated";
     } catch {
       return false;
+    }
+  }
+
+  async isSubscriptionLive(providerSubscriptionId: string): Promise<boolean> {
+    try {
+      const subscription = await this.request(
+        `/subscriptions/${encodeURIComponent(providerSubscriptionId)}`,
+        {
+          method: "GET",
+        },
+      );
+      return (
+        subscription.status === "active" || subscription.status === "authenticated"
+      );
+    } catch (caught) {
+      if (
+        caught instanceof RazorpayRequestError &&
+        !isTemporaryFailure(caught.status)
+      ) {
+        return false;
+      }
+      throw caught;
     }
   }
 

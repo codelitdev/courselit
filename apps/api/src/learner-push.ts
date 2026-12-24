@@ -247,10 +247,16 @@ export async function pushLearnerNotification(
         auth: schema.learnerPushSubscriptions.auth,
       })
       .from(schema.learnerPushSubscriptions)
+      .innerJoin(
+        schema.schoolAccounts,
+        eq(schema.schoolAccounts.id, schema.learnerPushSubscriptions.schoolAccountId),
+      )
       .where(
         and(
           eq(schema.learnerPushSubscriptions.schoolId, target.schoolId),
           eq(schema.learnerPushSubscriptions.schoolAccountId, target.schoolAccountId),
+          // A deactivated account hears nothing until it is restored.
+          eq(schema.schoolAccounts.status, "active"),
         ),
       );
     if (subscriptions.length === 0) return { sent: 0, removed: 0 };

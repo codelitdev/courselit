@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
-import { assertTriggeredMailAllowed, TRIGGERED_MAIL_LIMITS } from "./mail-abuse-limits.js";
+import {
+  assertTriggeredMailAllowed,
+  rememberSignInAddress,
+  TRIGGERED_MAIL_LIMITS,
+} from "./mail-abuse-limits.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { processNextSystemEmailJob } from "./integration-provisioning.js";
@@ -601,6 +605,70 @@ describe("assertTriggeredMailAllowed", () => {
     }
     expect((await send(runtime, clock, world.schoolA.id, "fresh@example.com", "203.0.113.9")).ok).toBe(false);
     expect((await send(runtime, clock, world.schoolA.id, "fresh@example.com", "203.0.113.10")).ok).toBe(true);
+    await runtime.close();
+  });
+});
+
+describe("sign-in code limits", () => {
+  const limits = TRIGGERED_MAIL_LIMITS.sign_in_code;
+
+  async function codes() {
+    const { runtime, world, clock } = await setup();
+    const ask = async (email: string, clientIp: string, schoolId = world.schoolA.id) =>
+      (
+        await assertTriggeredMailAllowed(
+          runtime.db,
+          { schoolId, kind: "sign_in_code", email, clientIp },
+          clock,
+        )
+      ).ok;
+    return { runtime, world, clock, ask };
+  }
+
+  it("still sends codes to existing learners when new addresses used up the school's limit", async () => {
+    const { runtime, ask } = await codes();
+    for (let n = 0; n < limits.school.limit; n += 1) {
+      expect(await ask(`new${n}@example.com`, `10.0.${n}.1`)).toBe(true);
+    }
+    expect(await ask("one-more@example.com", "10.1.0.1")).toBe(false);
+    expect(await ask("member@example.com", "10.1.0.2")).toBe(true);
+    await runtime.close();
+  });
+
+  it("limits one address, and one requester of it", async () => {
+    const { runtime, ask } = await codes();
+    for (let n = 0; n < limits.addressPerSchool.limit; n += 1) {
+      expect(await ask("member@example.com", "10.0.0.1")).toBe(true);
+    }
+    expect(await ask("member@example.com", "10.0.0.1")).toBe(false);
+    // Someone else asking doesn't use up the learner's own requests.
+    expect(await ask("member@example.com", "10.0.0.2")).toBe(true);
+    // All requests together stay limited.
+    for (let n = 0; n < limits.addressPlatform.limit; n += 1) {
+      await ask("member@example.com", `10.0.1.${n}`);
+    }
+    expect(await ask("member@example.com", "10.0.2.1")).toBe(false);
+    await runtime.close();
+  });
+
+  it("keeps room for a learner where they signed in before", async () => {
+    const { runtime, world, clock, ask } = await codes();
+    const email = "member@example.com";
+    await rememberSignInAddress(
+      runtime.db,
+      { schoolId: world.schoolA.id, email, clientIp: "192.0.2.7" },
+      clock,
+    );
+    for (let n = 0; n < limits.addressPlatform.limit; n += 1) {
+      expect(await ask(email, `10.0.1.${n}`)).toBe(true);
+    }
+    expect(await ask(email, "10.0.2.1")).toBe(false);
+    for (let n = 0; n < limits.addressPerSchool.limit; n += 1) {
+      expect(await ask(email, "192.0.2.7")).toBe(true);
+    }
+    expect(await ask(email, "192.0.2.7")).toBe(false);
+    // Only for the address and school they signed in to.
+    expect(await ask(email, "192.0.2.7", world.schoolB.id)).toBe(false);
     await runtime.close();
   });
 });

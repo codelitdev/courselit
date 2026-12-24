@@ -11,6 +11,8 @@ import {
 } from "@codelitdev/platform";
 import type { Observability } from "@codelitdev/observability";
 import { fromNodeHeaders } from "better-auth/node";
+import { and, eq } from "drizzle-orm";
+import * as schema from "../db/schema/index.js";
 import type { AppDb } from "../types.js";
 import {
   apiKeyDigestMatches,
@@ -36,6 +38,28 @@ function toNodeHeaderMap(
   headers: HeaderMap,
 ): Record<string, string | string[] | undefined> {
   return headers;
+}
+
+/**
+ * Whether the user still has this app connected. Access tokens are verified
+ * without a lookup, so one issued before the app was disconnected would
+ * otherwise keep working until it expires.
+ */
+async function appIsConnected(
+  db: AppDb,
+  identity: { subject: string; clientId: string },
+): Promise<boolean> {
+  const [consent] = await db
+    .select({ id: schema.oauthConsent.id })
+    .from(schema.oauthConsent)
+    .where(
+      and(
+        eq(schema.oauthConsent.userId, identity.subject),
+        eq(schema.oauthConsent.clientId, identity.clientId),
+      ),
+    )
+    .limit(1);
+  return Boolean(consent);
 }
 
 export async function authenticateHttpRequest(
@@ -106,6 +130,9 @@ export async function authenticateHttpRequest(
     if (await isShadowUser(deps.db, resolved.identity.subject)) {
       return { kind: "rejected", error: createPlatformError("unauthenticated") };
     }
+    if (!(await appIsConnected(deps.db, resolved.identity))) {
+      return { kind: "rejected", error: createPlatformError("unauthenticated") };
+    }
     return {
       kind: "authenticated",
       principalId: resolved.identity.subject,
@@ -155,6 +182,9 @@ export async function authenticateMcpRequest(
       };
     }
     if (await isShadowUser(deps.db, resolved.identity.subject)) {
+      return { kind: "rejected", error: createPlatformError("unauthenticated") };
+    }
+    if (!(await appIsConnected(deps.db, resolved.identity))) {
       return { kind: "rejected", error: createPlatformError("unauthenticated") };
     }
     return {

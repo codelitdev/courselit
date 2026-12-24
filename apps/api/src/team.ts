@@ -17,6 +17,7 @@ import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { queueSendLitContactSync } from "./contacts.js";
 import { parsePermissions } from "./permissions.js";
+import { enqueuePlanFeatureSync } from "./plan-features.js";
 import type { AppDb } from "./types.js";
 
 type Ctx = PlatformRequestContext<string, string, CourseLitPermission>;
@@ -303,6 +304,30 @@ export async function updateSchoolTeamMember(
   });
 }
 
+/**
+ * Turns a person's community moderator role into an ordinary member's when they
+ * stop being on the team (or stop owning the school without keeping the
+ * permission). The school's creator gets the role with the community, so it has
+ * to go with the authority it came from; their membership stays.
+ */
+async function endCommunityModeratorRole(
+  tx: AppDb,
+  input: { schoolId: string; schoolAccountId: string },
+  clock: Clock,
+): Promise<void> {
+  await tx
+    .update(schema.learnerMemberships)
+    .set({ role: "post", updatedAt: clock.now() })
+    .where(
+      and(
+        eq(schema.learnerMemberships.schoolId, input.schoolId),
+        eq(schema.learnerMemberships.schoolAccountId, input.schoolAccountId),
+        eq(schema.learnerMemberships.entityType, "community"),
+        eq(schema.learnerMemberships.role, "moderate"),
+      ),
+    );
+}
+
 export async function removeSchoolTeamMember(
   db: AppDb,
   ctx: Ctx,
@@ -377,6 +402,11 @@ export async function removeSchoolTeamMember(
     }
 
     await tx.delete(schema.memberships).where(eq(schema.memberships.id, target.membership.id));
+    await endCommunityModeratorRole(
+      tx as unknown as AppDb,
+      { schoolId: ctx.tenantId!, schoolAccountId: target.schoolAccount.id },
+      clock,
+    );
 
     await queueSendLitContactSync(tx as unknown as AppDb, {
       schoolId: ctx.tenantId!,
@@ -442,6 +472,11 @@ export async function leaveSchoolTeam(
     }
 
     await tx.delete(schema.memberships).where(eq(schema.memberships.id, actor.membership.id));
+    await endCommunityModeratorRole(
+      tx as unknown as AppDb,
+      { schoolId: ctx.tenantId!, schoolAccountId: actor.schoolAccount.id },
+      clock,
+    );
 
     await queueSendLitContactSync(tx as unknown as AppDb, {
       schoolId: ctx.tenantId!,
@@ -546,6 +581,13 @@ export async function transferSchoolOwnership(
         updatedAt: now,
       })
       .where(eq(schema.memberships.id, currentOwner.membership.id));
+    if (!parsePermissions(postTransferPermissions).has("communities:moderate")) {
+      await endCommunityModeratorRole(
+        tx as unknown as AppDb,
+        { schoolId, schoolAccountId: currentOwner.schoolAccount.id },
+        clock,
+      );
+    }
 
     // 2. Promote target to owner
     await tx
@@ -572,6 +614,9 @@ export async function transferSchoolOwnership(
       reason: "team.ownership_transferred",
       clock,
     });
+
+    // Points replies to the school's marketing email at the new owner.
+    await enqueuePlanFeatureSync(tx as unknown as AppDb, schoolId, clock);
 
     await tx.insert(schema.auditEvents).values({
       id: uuidv7(clock),

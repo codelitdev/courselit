@@ -162,6 +162,7 @@
     "cancelling": "Annulation…",
     "requestError": "Impossible d'envoyer votre demande. Réessayez.",
     "requestOwnerError": "Vous êtes propriétaire de cette école, votre compte ne peut donc pas être supprimé. Transférez d'abord la propriété.",
+    "requestRateLimited": "Vous avez déjà envoyé et retiré votre demande plusieurs fois aujourd'hui. Réessayez demain.",
     "cancelError": "Impossible d'annuler votre demande. Réessayez.",
     "confirmTitle": "Demander la suppression de votre compte ?",
     "confirmBody": "L'école sera prévenue. Une fois votre compte supprimé, vous perdrez vos cours, communautés, progression et certificats, et cette action est irréversible. Téléchargez d'abord vos données si vous souhaitez en garder une copie.",

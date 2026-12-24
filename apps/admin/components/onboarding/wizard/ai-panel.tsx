@@ -11,9 +11,12 @@ import {
   StepHeader,
   useCopy,
 } from "@/components/ui/codelit/onboarding-ui";
+import { RecentSignInDialog } from "@/components/settings/recent-sign-in-dialog";
+import { RECENT_AUTHENTICATION_REASON } from "@/lib/sso";
 import { cn } from "@/lib/utils";
 import {
   type AiConnection,
+  ApiError,
   createSchoolApiKey,
   getProduct,
   listAiConnections,
@@ -51,6 +54,9 @@ export type AiConnectionState = {
   setKeyOpen: (open: boolean) => void;
   keyBusy: boolean;
   keyError: string | null;
+  /** The API asked for a recent sign-in before creating the key. */
+  signInNeeded: boolean;
+  setSignInNeeded: (open: boolean) => void;
   createKey: () => Promise<void>;
   markWaiting: () => void;
   retry: () => void;
@@ -78,6 +84,7 @@ export function useAiConnection({
   const [keyOpen, setKeyOpen] = useState(false);
   const [keyBusy, setKeyBusy] = useState(false);
   const [keyError, setKeyError] = useState<string | null>(null);
+  const [signInNeeded, setSignInNeeded] = useState(false);
   const [detected, setDetected] = useState<DetectedOffer | null>(null);
   const [connections, setConnections] = useState<AiConnection[]>([]);
   const baseline = useRef<{
@@ -196,6 +203,10 @@ export function useAiConnection({
       setApiKey(created.key);
       markWaiting();
     } catch (caught) {
+      if (caught instanceof ApiError && caught.reason === RECENT_AUTHENTICATION_REASON) {
+        setSignInNeeded(true);
+        return;
+      }
       setKeyError(
         caught instanceof Error ? caught.message : "Unable to create the key.",
       );
@@ -217,6 +228,8 @@ export function useAiConnection({
     setKeyOpen,
     keyBusy,
     keyError,
+    signInNeeded,
+    setSignInNeeded,
     createKey,
     markWaiting,
     retry,
@@ -381,6 +394,11 @@ export function AiForm({
                       {ai.keyError}
                     </p>
                   ) : null}
+                  <RecentSignInDialog
+                    open={ai.signInNeeded}
+                    onOpenChange={ai.setSignInNeeded}
+                    description="Creating an API key needs a recent sign-in. Sign in again, then create the key."
+                  />
                 </>
               )}
             </div>

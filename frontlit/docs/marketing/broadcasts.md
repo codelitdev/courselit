@@ -58,7 +58,7 @@ The broadcast page has these parts:
 
 Only subscribed contacts who match the audience receive the broadcast. See [Subscriptions and unsubscribing](/docs/marketing/subscriptions-and-unsubscribing). Click **Save** to keep changes to the title and audience. Opening the editor or sending also saves them.
 
-To send yourself a preview, click **Send test**, enter up to 5 addresses separated by commas, or leave the box empty to send it to yourself. The test looks like the real email with `[Test]` added to the subject.
+To send yourself a preview, click **Send test**, enter up to 5 addresses separated by commas, or leave the box empty to send it to yourself. The test looks like the real email with `[Test]` added to the subject. A school can send 50 test emails a day, counting each address.
 
 ## Send now or schedule
 

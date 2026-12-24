@@ -162,6 +162,7 @@
     "cancelling": "Wird zurückgezogen…",
     "requestError": "Dein Antrag konnte nicht gesendet werden. Versuche es erneut.",
     "requestOwnerError": "Dir gehört diese Schule, daher kann dein Konto nicht gelöscht werden. Übertrage zuerst die Inhaberschaft.",
+    "requestRateLimited": "Du hast heute schon mehrmals einen Antrag gestellt und zurückgezogen. Versuche es morgen erneut.",
     "cancelError": "Dein Antrag konnte nicht zurückgezogen werden. Versuche es erneut.",
     "confirmTitle": "Löschung deines Kontos beantragen?",
     "confirmBody": "Die Schule wird informiert. Sobald sie dein Konto löscht, verlierst du deine Kurse, Communitys, deinen Fortschritt und deine Zertifikate. Das kann nicht rückgängig gemacht werden. Lade vorher deine Daten herunter, wenn du eine Kopie möchtest.",

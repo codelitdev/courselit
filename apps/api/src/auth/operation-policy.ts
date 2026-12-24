@@ -12,6 +12,8 @@ export type TeamOperationPolicy = {
   anyPermissions?: readonly CourseLitPermission[];
   ownerOnly?: boolean;
   allowedCredentials: readonly CredentialKind[];
+  /** Browser sessions must have signed in recently. Other credentials the
+   * operation allows were approved for it on their own, so it skips them. */
   recentAuthentication?: boolean;
 };
 
@@ -152,7 +154,10 @@ export const OPERATION_POLICIES = {
   // reachable with a long-lived API key: a leaked key must not be able to
   // redirect payments or inject scripts into the learner-facing site.
   getSchoolPaymentSettings: schoolOp(["commerce:manage"], ["session", "oauth"]),
-  updateSchoolPaymentSettings: schoolOp(["commerce:manage"], ["session", "oauth"]),
+  updateSchoolPaymentSettings: {
+    ...schoolOp(["commerce:manage"], ["session", "oauth"]),
+    recentAuthentication: true,
+  },
   listSchoolHosts: schoolOp(["school:read"]),
   createSchoolHost: schoolOp(["school:write"]),
   deleteSchoolHost: schoolOp(["school:write"]),
@@ -449,9 +454,10 @@ export const OPERATION_POLICIES = {
   updateSchoolOnboarding: schoolOwnerOp(["session"]),
 
   // API key management: school owner, browser session only. A key can never
-  // list, mint, or revoke keys.
+  // list, mint, or revoke keys. Creating one needs a recent sign-in, because
+  // the key outlives the session that made it.
   listApiKeys: schoolOwnerOp(["session"]),
-  createApiKey: schoolOwnerOp(["session"]),
+  createApiKey: schoolOwnerOp(["session"], true),
   revokeApiKey: schoolOwnerOp(["session"]),
 
   // Admin notifications

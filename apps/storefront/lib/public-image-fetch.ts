@@ -127,16 +127,67 @@ async function readCapped(
 
 export type PublicImage = { type: string; bytes: Buffer };
 
+type FetchImageOptions = {
+  types: ReadonlySet<string>;
+  maxBytes: number;
+  maxRedirects?: number;
+  timeoutMs?: number;
+  fetcher?: typeof fetch;
+  lookup?: AddressLookup;
+};
+
+const CACHE_TTL_MS = 60 * 60 * 1000;
+
+/** Images already read, up to `maxTotalBytes` together; the least recently
+ * used make room. Holds only bodies within the reader's limit. */
+export function createImageCache(maxTotalBytes: number, ttlMs = CACHE_TTL_MS) {
+  const entries = new Map<string, { image: PublicImage; expiresAt: number }>();
+  let total = 0;
+  const remove = (url: string) => {
+    total -= entries.get(url)?.image.bytes.byteLength ?? 0;
+    entries.delete(url);
+  };
+  return {
+    get(url: string): PublicImage | null {
+      const entry = entries.get(url);
+      if (!entry) return null;
+      if (entry.expiresAt < Date.now()) {
+        remove(url);
+        return null;
+      }
+      entries.delete(url);
+      entries.set(url, entry);
+      return entry.image;
+    },
+    set(url: string, image: PublicImage): void {
+      remove(url);
+      entries.set(url, { image, expiresAt: Date.now() + ttlMs });
+      total += image.bytes.byteLength;
+      while (total > maxTotalBytes) remove(entries.keys().next().value!);
+    },
+  };
+}
+
+const imageCache = createImageCache(32 * 1024 * 1024);
+
 export async function fetchPublicImage(
   url: string,
-  options: {
-    types: ReadonlySet<string>;
-    maxBytes: number;
-    maxRedirects?: number;
-    timeoutMs?: number;
-    fetcher?: typeof fetch;
-    lookup?: AddressLookup;
-  },
+  options: FetchImageOptions,
+): Promise<PublicImage | null> {
+  // A caller with its own fetcher or lookup gets no shared result.
+  const shared = !options.fetcher && !options.lookup;
+  const cached = shared ? imageCache.get(url) : null;
+  const image = cached ?? (await downloadPublicImage(url, options));
+  if (!image) return null;
+  if (shared && !cached) imageCache.set(url, image);
+  return options.types.has(image.type) && image.bytes.byteLength <= options.maxBytes
+    ? image
+    : null;
+}
+
+async function downloadPublicImage(
+  url: string,
+  options: FetchImageOptions,
 ): Promise<PublicImage | null> {
   const fetcher = options.fetcher ?? fetch;
   const lookup = options.lookup ?? defaultLookup;
@@ -147,8 +198,9 @@ export async function fetchPublicImage(
     const response = await fetcher(current, {
       redirect: "manual",
       signal,
-      next: { revalidate: 3600 },
-    } as RequestInit);
+      // The framework's cache would read the whole body, past `maxBytes`.
+      cache: "no-store",
+    });
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
       await response.body?.cancel().catch(() => undefined);

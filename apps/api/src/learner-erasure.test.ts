@@ -491,14 +491,22 @@ describe.serial("the login record of an erased learner", () => {
       createdAt: clock.now(),
       updatedAt: clock.now(),
     });
-    await runtime.db.insert(schema.verification).values({
-      id: uuidv7(clock),
-      identifier: "gone-user@example.com",
-      value: "a-code",
-      expiresAt: new Date("2030-01-01T00:00:00.000Z"),
-      createdAt: clock.now(),
-      updatedAt: clock.now(),
-    });
+    const identifiers = [
+      "gone-user@example.com",
+      "staff-code-send:gone-user@example.com",
+      "staff-code-verify:192.0.2.7:gone-user@example.com",
+      "staff-code-send:not-gone-user@example.com",
+    ];
+    await runtime.db.insert(schema.verification).values(
+      identifiers.map((identifier) => ({
+        id: uuidv7(clock),
+        identifier,
+        value: "a-code",
+        expiresAt: new Date("2030-01-01T00:00:00.000Z"),
+        createdAt: clock.now(),
+        updatedAt: clock.now(),
+      })),
+    );
     await deleteLearner(learner);
     await runEraseJob();
 
@@ -512,10 +520,10 @@ describe.serial("the login record of an erased learner", () => {
     ).toHaveLength(0);
     expect(
       await runtime.db
-        .select()
+        .select({ identifier: schema.verification.identifier })
         .from(schema.verification)
-        .where(eq(schema.verification.identifier, "gone-user@example.com")),
-    ).toHaveLength(0);
+        .where(inArray(schema.verification.identifier, identifiers)),
+    ).toEqual([{ identifier: "staff-code-send:not-gone-user@example.com" }]);
   }, 60_000);
 
   it("keeps the user while they still have a school account in another school", async () => {
@@ -1217,6 +1225,19 @@ describe.serial("other traces of an erased learner", () => {
       createdAt: now,
       updatedAt: now,
     });
+    // One they sent while they were on the team.
+    await runtime.db.insert(schema.invitations).values({
+      id: uuidv7(clock),
+      publicId: createPublicId("inv", clock),
+      schoolId: world.schoolA.id,
+      email: "invited-by-them@example.com",
+      normalizedEmail: "invited-by-them@example.com",
+      invitedBySchoolAccountId: learner.accountId,
+      tokenDigest: "sent-digest",
+      expiresAt: new Date("2030-01-01T00:00:00.000Z"),
+      createdAt: now,
+      updatedAt: now,
+    });
     const overviewBefore = (
       await dispatch(runtime, {
         method: "GET",
@@ -1277,11 +1298,63 @@ describe.serial("other traces of an erased learner", () => {
         .from(schema.invitations)
         .where(eq(schema.invitations.email, email)),
     ).toHaveLength(0);
+    expect(
+      await runtime.db
+        .select({ status: schema.invitations.status })
+        .from(schema.invitations)
+        .where(eq(schema.invitations.email, "invited-by-them@example.com")),
+    ).toEqual([{ status: "revoked" }]);
 
     const rateLimits = await runtime.db.select().from(schema.rateLimitEvents);
     expect(textOf(rateLimits)).not.toContain(email);
     expect(textOf(rateLimits)).not.toContain(learner.accountId);
     expect(textOf(rateLimits)).toContain("someone-else@example.com");
+  }, 60_000);
+
+  it("rewrites the name only where it stands alone in text people read", async () => {
+    const learner = await payingLearner("odd-name@example.com", "schoolAccountId");
+    const now = clock.now();
+    const seedJob = async (type: string, payload: Record<string, unknown>) => {
+      const id = uuidv7(clock);
+      await runtime.db.insert(schema.integrationOutboxJobs).values({
+        id,
+        schoolId: world.schoolA.id,
+        provider: type === "send_system_email" ? "system" : "sendlit",
+        type: type as never,
+        payload,
+        status: "done",
+        nextAttemptAt: now,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return id;
+    };
+    const syncPayload = { schoolAccountId: "someone-else" };
+    const syncId = await seedJob("sync_sendlit_contact", syncPayload);
+    const mailId = await seedJob("send_system_email", {
+      to: "owner@example.com",
+      subject: "schoolAccountId bought a course",
+      text: "schoolAccountId bought it. See https://x.test/schoolAccountId/1",
+      html: '<p class="schoolAccountId">schoolAccountId bought it. notschoolAccountId</p>',
+    });
+
+    await deleteLearner(learner);
+    await runEraseJob();
+
+    const payloadOf = async (id: string) =>
+      (
+        await runtime.db
+          .select({ payload: schema.integrationOutboxJobs.payload })
+          .from(schema.integrationOutboxJobs)
+          .where(eq(schema.integrationOutboxJobs.id, id))
+      )[0]?.payload;
+    expect(await payloadOf(syncId)).toEqual(syncPayload);
+    expect(await payloadOf(mailId)).toEqual({
+      to: "owner@example.com",
+      subject: "A learner bought a course",
+      text: "A learner bought it. See https://x.test/schoolAccountId/1",
+      html: '<p class="schoolAccountId">A learner bought it. notschoolAccountId</p>',
+    });
   }, 60_000);
 
   it("leaves no row with the learner's email or name in the database", async () => {

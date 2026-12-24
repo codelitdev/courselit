@@ -32,6 +32,10 @@
       "types": "./src/safe-redirect.ts",
       "import": "./src/safe-redirect.ts"
     },
+    "./website-theme": {
+      "types": "./src/website-theme.ts",
+      "import": "./src/website-theme.ts"
+    },
     "./youtube": {
       "types": "./src/youtube.ts",
       "import": "./src/youtube.ts"

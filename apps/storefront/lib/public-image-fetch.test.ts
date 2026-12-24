@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  createImageCache,
   fetchPublicImage,
   isPublicAddress,
   isPublicHttpsUrl,
@@ -63,6 +64,28 @@ describe("public addresses", () => {
   });
 });
 
+describe("image cache", () => {
+  const entry = (size: number) => ({ type: "image/png", bytes: Buffer.alloc(size) });
+
+  it("stays within its size, dropping the least recently used", () => {
+    const cache = createImageCache(100);
+    cache.set("a", entry(40));
+    cache.set("b", entry(40));
+    expect(cache.get("a")).not.toBeNull();
+    cache.set("c", entry(40));
+    expect(cache.get("b")).toBeNull();
+    expect(cache.get("a")).not.toBeNull();
+    cache.set("d", entry(200));
+    expect(cache.get("d")).toBeNull();
+  });
+
+  it("forgets images after a while", () => {
+    const cache = createImageCache(100, -1);
+    cache.set("a", entry(40));
+    expect(cache.get("a")).toBeNull();
+  });
+});
+
 describe("fetching a public image", () => {
   it("does not fetch a host that resolves to a private address", async () => {
     let called = false;
@@ -86,6 +109,7 @@ describe("fetching a public image", () => {
     const seen: string[] = [];
     const fetcher = (async (url: string, init: RequestInit) => {
       expect(init.redirect).toBe("manual");
+      expect(init.cache).toBe("no-store");
       seen.push(url);
       if (url.endsWith("/to-public")) {
         return new Response(null, { status: 302, headers: { location: "/final.png" } });

@@ -98,6 +98,7 @@ import {
 } from "./quiz.js";
 import { schoolNameSchema } from "./school-name.js";
 import { isReservedSubdomain } from "./school-subdomain.js";
+import { hasValidThemeColors } from "./website-theme.js";
 import { youtubeVideoId } from "./youtube.js";
 
 const c = initContract();
@@ -1392,16 +1393,19 @@ export const updateSchoolWebsiteBrandingBodySchema = z
     themeId: z.string().nullable().optional(),
   })
   .strict();
+const websiteThemeStyleSchema = z
+  .record(z.string(), z.unknown())
+  .refine(hasValidThemeColors, "Theme colors and shadows must be plain CSS values.");
 export const createSchoolWebsiteThemeBodySchema = z
   .object({
     name: z.string().min(1),
-    style: z.record(z.string(), z.unknown()),
+    style: websiteThemeStyleSchema,
   })
   .strict();
 export const updateSchoolWebsiteThemeBodySchema = z
   .object({
     name: z.string().min(1).optional(),
-    style: z.record(z.string(), z.unknown()).optional(),
+    style: websiteThemeStyleSchema.optional(),
   })
   .strict();
 export const websiteBlogSchema = websiteContentSummarySchema.extend({
@@ -2009,6 +2013,8 @@ export const ssoConnectionSchema = z.object({
   status: ssoConnectionStatusSchema,
   displayName: z.string(),
   enforcement: ssoEnforcementSchema,
+  /** True while a draft that was changed after being on still requires SSO for its verified domains. */
+  enforcementHeld: z.boolean(),
   maxSessionMinutes: z.number().int().nullable(),
   idpEntityId: z.string().nullable(),
   idpSsoUrl: z.string().nullable(),
@@ -2321,6 +2327,8 @@ export const lessonMediaDerivativeSchema = z.object({
 
 export const learnerLessonMediaSchema = z.object({
   id: z.string(),
+  /** The type of the lesson that uses the media. */
+  lessonType: lessonTypeSchema,
   url: z.string().url(),
   thumbnailUrl: z.string().url().nullable(),
   fileName: z.string(),
@@ -2926,8 +2934,10 @@ export const communityMembershipSchema = z.object({
    */
   paymentReceived: z.boolean().optional(),
   /**
-   * Admin member list only: a join request on a paid plan whose payment never
-   * arrived. It can't be approved (`payment_not_received`) until it is paid.
+   * A join request on a paid plan whose payment never arrived (the admin
+   * member list, and the learner's own pending request). It can't be approved
+   * (`payment_not_received`) until it is paid. A discount code that takes the
+   * whole payment off leaves nothing to wait for.
    */
   awaitingPayment: z.boolean().optional(),
   /**
@@ -8488,6 +8498,7 @@ export const contract = c.router({
       401: platformErrorSchema,
       403: platformErrorSchema,
       409: platformErrorSchema,
+      429: platformErrorSchema,
     },
   },
   cancelLearnerAccountDeletionRequest: {
@@ -8634,8 +8645,8 @@ export const contract = c.router({
   },
   verifyCertificate: {
     method: "GET",
-    path: "/v1/certificates/:verificationId",
-    pathParams: z.object({ verificationId: z.string() }),
+    path: "/v1/public/:schoolId/certificates/:verificationId",
+    pathParams: z.object({ schoolId: z.string(), verificationId: z.string() }),
     responses: {
       200: certificateVerificationSchema,
       404: platformErrorSchema,
@@ -9956,6 +9967,7 @@ export const contract = c.router({
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
+      429: platformErrorSchema,
     },
   },
   listSystemMailTemplates: {

@@ -1,5 +1,6 @@
 import type { Clock } from "@codelitdev/platform";
 import { type SQL, sql } from "drizzle-orm";
+import { SIGN_IN_ADDRESS_SCOPE } from "./mail-abuse-limits.js";
 import type { AppDb } from "./types.js";
 
 /**
@@ -20,6 +21,7 @@ import type { AppDb } from "./types.js";
  *   is one day). Only the scopes in {@link COUNTER_RATE_LIMIT_SCOPES}: other
  *   scopes are one-off markers (a usage or lifecycle notice was sent) that must
  *   stay;
+ * - where a learner last signed in from (a digest, `sign_in_address`): 90;
  * - expired sign-in codes, sign-in tickets and requests, learner sessions and
  *   download links: 7 after they expired.
  *
@@ -35,6 +37,7 @@ export type RetentionPolicy = {
   digestItemDays: number;
   finishedJobDays: number;
   counterDays: number;
+  signInAddressDays: number;
   expiredCredentialDays: number;
   batchSize: number;
   maxBatchesPerRule: number;
@@ -46,6 +49,7 @@ export const DEFAULT_RETENTION_POLICY: RetentionPolicy = {
   digestItemDays: 30,
   finishedJobDays: 30,
   counterDays: 7,
+  signInAddressDays: 90,
   expiredCredentialDays: 7,
   batchSize: 1_000,
   maxBatchesPerRule: 100,
@@ -121,6 +125,12 @@ export function retentionRules(now: Date, policy: RetentionPolicy): RetentionRul
       table: "rate_limit_events",
       where: sql`created_at < ${before(now, policy.counterDays)}
         AND scope IN (${textList(COUNTER_RATE_LIMIT_SCOPES)})`,
+    },
+    {
+      name: "sign_in_addresses",
+      table: "rate_limit_events",
+      where: sql`created_at < ${before(now, policy.signInAddressDays)}
+        AND scope = ${SIGN_IN_ADDRESS_SCOPE}`,
     },
     {
       name: "expired_login_codes",

@@ -6,6 +6,7 @@ import * as schema from "../db/schema/index.js";
 import { amountMinorForPlan } from "../storefront.js";
 import { resolveCreator } from "./products.js";
 import type { AppDb } from "../types.js";
+import { mappedInSchool } from "./scope.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
 const SOURCE_COLLECTION = "paymentplans";
@@ -425,6 +426,8 @@ export async function importLegacyPaymentPlans(
     clock: Clock;
     mode?: "dry_run" | "apply";
     sourceSystem?: string;
+    /** Refer only to records imported into this school (see scope.ts). */
+    schoolId?: string;
   },
 ): Promise<PaymentPlanImportResult> {
   const now = input.clock.now();
@@ -518,6 +521,7 @@ export async function importLegacyPaymentPlans(
             eq(schema.migrationMappings.sourceCollection, "domains"),
             eq(schema.migrationMappings.sourceId, plan.domainId),
             eq(schema.migrationMappings.targetTable, "schools"),
+            mappedInSchool(input.schoolId),
           ),
         )
         .limit(1);
@@ -548,7 +552,7 @@ export async function importLegacyPaymentPlans(
         continue;
       }
 
-      const [creator] = await resolveCreator(db, sourceSystem, plan.creatorId);
+      const [creator] = await resolveCreator(db, sourceSystem, plan.creatorId, input.schoolId);
       if (!creator) {
         addRejection(
           rejection(plan.sourceId, "creator_not_found", {

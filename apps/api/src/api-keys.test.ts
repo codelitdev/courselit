@@ -479,6 +479,46 @@ describe.serial("school API keys", () => {
     await runtime.close();
   });
 
+  it("asks for a recent sign-in to create a key or change payment settings", async () => {
+    process.env.INTEGRATIONS_ENCRYPTION_KEY ??=
+      "test-secret-that-is-at-least-thirty-two-characters";
+    const { clock, runtime, world } = await setup();
+    const savePayments = (headers: Record<string, string>) =>
+      dispatch(runtime, {
+        method: "PATCH",
+        path: "/v1/school/payment-settings",
+        headers,
+        body: { provider: null },
+      });
+    clock.advance(60 * 60 * 1000);
+    const refused = [
+      await createKey(runtime, world, { name: "Late", permissions: ["products:read"] }),
+      await savePayments(ownerHeaders(world)),
+    ];
+    for (const response of refused) {
+      expect(response.status).toBe(403);
+      expect(response.body).toMatchObject({
+        details: { reason: "recent_authentication_required" },
+      });
+    }
+    // Reading them doesn't, and a connected app isn't a browser session.
+    for (const path of ["/v1/api-keys", "/v1/school/payment-settings"]) {
+      const read = await dispatch(runtime, { method: "GET", path, headers: ownerHeaders(world) });
+      expect(read.status).toBe(200);
+    }
+    const viaApp = await savePayments({
+      authorization: `Bearer ${world.owner.oauthToken}`,
+      "x-school-id": world.schoolA.publicId,
+    });
+    expect(viaApp.status).toBe(200);
+    await runtime.db.update(schema.session).set({ createdAt: clock.now() });
+    expect((await savePayments(ownerHeaders(world))).status).toBe(200);
+    expect(
+      (await createKey(runtime, world, { name: "Now", permissions: ["products:read"] })).status,
+    ).toBe(201);
+    await runtime.close();
+  });
+
   it("stops working when its school is deleted", async () => {
     const { runtime, world } = await setup();
     expect((await withKey(runtime, world.apiKeyA.raw)).status).toBe(200);

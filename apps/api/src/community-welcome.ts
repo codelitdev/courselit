@@ -28,7 +28,12 @@ import * as schema from "./db/schema/index.js";
 import type { LearnerMembershipRow } from "./learner-memberships.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import type { CourseLitPermission } from "./permissions.js";
-import { queueSchoolEmail, renderSchoolEmail } from "./school-emails.js";
+import { withoutLinks } from "./plain-text-links.js";
+import {
+  platformMailTier,
+  queueSchoolEmail,
+  renderSchoolEmail,
+} from "./school-emails.js";
 import type { AppDb } from "./types.js";
 
 type AdminContext = PlatformRequestContext<string, string, CourseLitPermission>;
@@ -90,6 +95,14 @@ async function loadCommunity(db: AppDb, schoolId: string, idOrSlug: string) {
 // ---------------------------------------------------------------------------
 // Welcome email
 // ---------------------------------------------------------------------------
+
+/**
+ * The welcome message as it's emailed. A school on a trial, or without a
+ * plan, gets no links in it; members still see them in the app.
+ */
+export function emailedWelcomeMessage(message: string, lastPlan: unknown): string {
+  return platformMailTier(lastPlan) === "trial" ? withoutLinks(message) : message;
+}
 
 /** The welcome email's subject, paragraphs and button, from the owner's message. */
 export function communityWelcomeEmail(input: {
@@ -159,6 +172,7 @@ export async function queueCommunityWelcomeEmail(
       status: schema.schoolAccounts.status,
       schoolName: schema.schools.name,
       locale: schema.schools.locale,
+      lastPlan: schema.schools.lastPlan,
     })
     .from(schema.schoolAccounts)
     .innerJoin(schema.schools, eq(schema.schools.id, schema.schoolAccounts.schoolId))
@@ -170,6 +184,8 @@ export async function queueCommunityWelcomeEmail(
     )
     .limit(1);
   if (recipient?.status !== "active") return;
+  const message = emailedWelcomeMessage(community.welcomeMessage, recipient.lastPlan);
+  if (communityWelcomeParagraphs(message).length === 0) return;
   const origin = await schoolSiteUrl(db, membership.schoolId);
   if (!origin) return;
   // Claim the membership's one welcome before queueing, so two writes
@@ -178,7 +194,7 @@ export async function queueCommunityWelcomeEmail(
   if (!claimed) return;
   const email = communityWelcomeEmail({
     communityName: community.name,
-    message: community.welcomeMessage,
+    message,
     origin,
     locale: recipient.locale,
   });
@@ -242,7 +258,15 @@ export async function claimInvitedMemberWelcome(
   clock: Clock,
 ): Promise<string[]> {
   if (!community.enabled) return [];
-  const paragraphs = communityWelcomeParagraphs(community.welcomeMessage);
+  if (communityWelcomeParagraphs(community.welcomeMessage).length === 0) return [];
+  const [school] = await db
+    .select({ lastPlan: schema.schools.lastPlan })
+    .from(schema.schools)
+    .where(eq(schema.schools.id, membership.schoolId))
+    .limit(1);
+  const paragraphs = communityWelcomeParagraphs(
+    emailedWelcomeMessage(community.welcomeMessage, school?.lastPlan),
+  );
   if (paragraphs.length === 0) return [];
   return (await claimCommunityWelcome(db, membership, clock)) ? paragraphs : [];
 }

@@ -3,6 +3,7 @@ import type { Clock } from "@codelitdev/platform";
 import { eq } from "drizzle-orm";
 import {
   acceptedPaymentAmounts,
+  assertCouponUsesLeft,
   discountedPaymentsFor,
   discountForAmount,
   paymentDiscount,
@@ -678,6 +679,53 @@ describe.serial("discount codes", () => {
     expect(refused.body).toMatchObject({
       details: { reason: "coupon_customer_limit_reached" },
     });
+  });
+
+  it("grants a fully discounted purchase no more often than the code allows", async () => {
+    const env = await setup();
+    const first = await createProduct(env, ONE_TIME);
+    const second = await createProduct(env, ONE_TIME);
+    const coupon = await createCoupon(env, {
+      code: "LASTONE",
+      discountType: "percent",
+      percentOff: 100,
+      maxRedemptions: 1,
+    });
+    const buyers = [await learner(env), await learner(env)];
+    const sessions = [await openSession(env, first), await openSession(env, second)];
+    for (const session of sessions) await applyCode(env, session, "LASTONE");
+    const results = await Promise.all(
+      sessions.map((session, index) => startSession(env, session, buyers[index]!)),
+    );
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    expect(results.find((result) => result.status === 409)?.body).toMatchObject({
+      details: { reason: "coupon_used_up" },
+    });
+    expect(await env.runtime.db.select().from(schema.couponRedemptions)).toHaveLength(
+      1,
+    );
+    const memberships = await env.runtime.db
+      .select()
+      .from(schema.learnerMemberships)
+      .where(eq(schema.learnerMemberships.entityType, "product"));
+    expect(memberships.map((row) => row.status)).toEqual(["active"]);
+
+    const [row] = await env.runtime.db
+      .select()
+      .from(schema.coupons)
+      .where(eq(schema.coupons.publicId, coupon.id));
+    const use = { couponId: row!.id, schoolAccountId: memberships[0]!.schoolAccountId };
+    await expect(assertCouponUsesLeft(env.runtime.db, use)).rejects.toThrow(
+      "coupon_used_up",
+    );
+    await env.runtime.db
+      .update(schema.coupons)
+      .set({ maxRedemptions: 5, maxRedemptionsPerCustomer: 1 })
+      .where(eq(schema.coupons.id, row!.id));
+    await expect(assertCouponUsesLeft(env.runtime.db, use)).rejects.toThrow(
+      "coupon_customer_limit_reached",
+    );
+    await assertCouponUsesLeft(env.runtime.db, { ...use, schoolAccountId: null });
   });
 
   it("discounts only the first subscription payment and accepts full-price renewals", async () => {

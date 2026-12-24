@@ -62,6 +62,9 @@ async function readError(response: Response): Promise<Error> {
   if (reason === "custom_domain_already_attached") {
     return new Error("Remove the current custom domain before adding another.");
   }
+  if (reason === "hostname_taken") {
+    return new Error("This domain is already connected to another school.");
+  }
   return new Error(body?.message || `Request failed (${response.status}).`);
 }
 
@@ -309,7 +312,8 @@ export function DomainSettings() {
               {customHost.verificationStatus === "verified" ? (
                 <p className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Check aria-hidden="true" className="size-4 text-green-700" />
-                  This domain is connected to your school website.
+                  This domain is connected to your school website. Keep both DNS
+                  records in place.
                 </p>
               ) : (
                 <p className="text-sm text-muted-foreground">

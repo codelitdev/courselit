@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import {
+  isCheckoutTrial,
   lastKnownPlan,
   planIncludesFeature,
   type SchoolPlan,
@@ -190,10 +191,59 @@ describe("checkout trials", () => {
     plan: "pro" | "business",
     status: string,
     trialEndsAt: Date | null,
+    paidThroughAt: Date | null = trialEndsAt,
   ) => ({
     activePaidPlan: plan,
     subscriptionStatus: status,
     providerTrialEndsAt: trialEndsAt,
+    paidThroughAt,
+  });
+
+  it.each([
+    // A cancelled trial runs to its end; `active` means it was charged early.
+    ["trialing", 5, 5, true],
+    ["cancelled", 5, 5, true],
+    ["past_due", 5, 5, true],
+    ["active", 5, 30, false],
+    // Past its end: waiting for the first charge, or that charge failed.
+    ["trialing", -1, -1, false],
+    ["past_due", -1, -1, true],
+    ["past_due", -1, -0.5, true],
+    ["active", -1, 29, false],
+    // A renewal that failed after an earlier charge went through.
+    ["past_due", -31, -1, false],
+    ["past_due", -1, null, false],
+  ] as const)(
+    "%s, trial end in %p days, paid through %p: on trial is %p",
+    (status, trialEnd, paidThrough, expected) => {
+      const inDays = (days: number) => new Date(NOW.getTime() + days * DAY);
+      expect(
+        isCheckoutTrial(
+          stubState(
+            "pro",
+            status,
+            inDays(trialEnd),
+            paidThrough === null ? null : inDays(paidThrough),
+          ),
+          NOW,
+        ),
+      ).toBe(expected);
+    },
+  );
+
+  it("keeps a school on its trial, with no end, while the first charge is retried", async () => {
+    const { runtime, world, deps } = await setup();
+    const ended = new Date(NOW.getTime() - DAY);
+    const billing = {
+      commercialState: async () => stubState("business", "past_due", ended) as never,
+    };
+    expect(await schoolPlan({ ...deps, billing }, world.schoolB.id)).toEqual({
+      kind: "trial",
+      plan: "business",
+      source: "checkout",
+      endsAt: null,
+    });
+    await runtime.close();
   });
 
   it("reads a trialing subscription as a trial on its plan until the trial ends", async () => {

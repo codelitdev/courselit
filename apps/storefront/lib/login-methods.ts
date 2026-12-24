@@ -21,6 +21,7 @@ export type AuthText = {
   googleFailed: string;
   ssoFailed: string;
   ssoRequired: string;
+  ssoUnavailable: string;
   emailSignInDisabled: string;
   rateLimited: string;
   /** "Too many attempts. Try again in N seconds." */
@@ -42,6 +43,8 @@ export const ENGLISH_AUTH_TEXT: AuthText = {
   googleFailed: "Google sign-in didn't finish. Please try again.",
   ssoFailed: "Single sign-on didn't finish. Please try again.",
   ssoRequired: SSO_REQUIRED_MESSAGE,
+  ssoUnavailable:
+    "Your school requires single sign-on for this email address, but it isn't available right now. Please contact your school.",
   emailSignInDisabled: "Email sign-in isn't available for this school.",
   rateLimited: "Please wait a moment before asking for another code.",
   rateLimitedSeconds: (seconds) =>
@@ -102,7 +105,7 @@ export function loginErrorFromQuery(
 /** Raised when the email-code endpoint refuses because of the school's sign-in rules. */
 export class SignInRefusedError extends Error {
   constructor(
-    readonly reason: "sso_required" | "sign_in_method_disabled",
+    readonly reason: "sso_required" | "sso_unavailable" | "sign_in_method_disabled",
     message: string,
   ) {
     super(message);

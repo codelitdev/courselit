@@ -13,6 +13,28 @@ export type PaymentKeyInput = {
   razorpaySecret: string;
 };
 
+/** Whether the form changes the payment gateway, rather than only the currency. */
+export function paymentSettingsChanged(
+  method: string,
+  input: PaymentKeyInput,
+  saved: SchoolPaymentSettings | null,
+): boolean {
+  if (method !== (saved?.provider ?? "")) return true;
+  if (method === "stripe") {
+    return (
+      input.stripeKey !== (saved?.stripe?.publishableKey ?? "") ||
+      input.stripeSecret !== ""
+    );
+  }
+  if (method === "razorpay") {
+    return (
+      input.razorpayKey !== (saved?.razorpay?.keyId ?? "") ||
+      input.razorpaySecret !== ""
+    );
+  }
+  return false;
+}
+
 /**
  * The keys a payment method still needs before it can take money. A blank
  * field keeps the value saved before, so it is missing only when nothing was

@@ -1,5 +1,6 @@
 import { type Clock, type PlatformError, uuidv7 } from "@codelitdev/platform";
-import { and, asc, count, eq, gte, type SQL } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, asc, count, eq, gte, isNull, ne, or, type SQL } from "drizzle-orm";
 import { rateLimitedError, windowRetryAfterSeconds } from "./rate-limit-retry.js";
 import * as schema from "./db/schema/index.js";
 import type { AppDb } from "./types.js";
@@ -35,6 +36,103 @@ export const TRIGGERED_MAIL_LIMITS: Record<
 };
 
 const SCOPE = "triggered_mail";
+/** How a counted sign-in code was asked for, when it was for a known learner. */
+const KNOWN_LEARNER = "known_learner";
+const KNOWN_ADDRESS = "known_address";
+
+/** One learner's address signing in from one network address, remembered so
+ * other people's requests can't use up that learner's sign-in codes. Aged out
+ * by data-retention.ts. */
+export const SIGN_IN_ADDRESS_SCOPE = "sign_in_address";
+
+function signInAddressDigest(email: string, clientIp: string): string {
+  return createHash("sha256").update(`${email}:${clientIp}`).digest("hex");
+}
+
+/** Remembers that `email` signed in to the school from `clientIp`. */
+export async function rememberSignInAddress(
+  db: AppDb,
+  input: { schoolId: string; email: string; clientIp: string | null },
+  clock: Clock,
+): Promise<void> {
+  if (!input.clientIp) return;
+  const email = input.email.trim().toLowerCase();
+  const where = and(
+    eq(schema.rateLimitEvents.schoolId, input.schoolId),
+    eq(schema.rateLimitEvents.scope, SIGN_IN_ADDRESS_SCOPE),
+    eq(schema.rateLimitEvents.subjectId, email),
+    eq(schema.rateLimitEvents.fingerprint, signInAddressDigest(email, input.clientIp)),
+  );
+  await db.delete(schema.rateLimitEvents).where(where);
+  await db.insert(schema.rateLimitEvents).values({
+    id: uuidv7(clock),
+    schoolId: input.schoolId,
+    userId: "learner",
+    scope: SIGN_IN_ADDRESS_SCOPE,
+    action: "email",
+    subjectId: email,
+    fingerprint: signInAddressDigest(email, input.clientIp),
+    createdAt: clock.now(),
+  });
+}
+
+/** Whether the school already has an account for this address, and whether
+ * that learner signed in from `clientIp` before. */
+async function knownLearner(
+  db: AppDb,
+  input: { schoolId: string; email: string; clientIp: string | null },
+): Promise<{ account: boolean; address: boolean }> {
+  const [account] = await db
+    .select({ id: schema.schoolAccounts.id })
+    .from(schema.schoolAccounts)
+    .where(
+      and(
+        eq(schema.schoolAccounts.schoolId, input.schoolId),
+        eq(schema.schoolAccounts.email, input.email),
+      ),
+    )
+    .limit(1);
+  if (!account || !input.clientIp) return { account: Boolean(account), address: false };
+  const [address] = await db
+    .select({ id: schema.rateLimitEvents.id })
+    .from(schema.rateLimitEvents)
+    .where(
+      and(
+        eq(schema.rateLimitEvents.schoolId, input.schoolId),
+        eq(schema.rateLimitEvents.scope, SIGN_IN_ADDRESS_SCOPE),
+        eq(schema.rateLimitEvents.subjectId, input.email),
+        eq(
+          schema.rateLimitEvents.fingerprint,
+          signInAddressDigest(input.email, input.clientIp),
+        ),
+      ),
+    )
+    .limit(1);
+  return { account: true, address: Boolean(address) };
+}
+
+/** When sign-in codes were sent to `email` for this school at the request of
+ * one network address since `since`, oldest first. */
+export async function signInCodesSent(
+  db: AppDb,
+  input: { schoolId: string; email: string; clientIp: string | null; since: Date },
+): Promise<Date[]> {
+  const rows = await db
+    .select({ createdAt: schema.rateLimitEvents.createdAt })
+    .from(schema.rateLimitEvents)
+    .where(
+      and(
+        eq(schema.rateLimitEvents.schoolId, input.schoolId),
+        eq(schema.rateLimitEvents.scope, SCOPE),
+        eq(schema.rateLimitEvents.action, "sign_in_code"),
+        eq(schema.rateLimitEvents.subjectId, input.email.trim().toLowerCase()),
+        eq(schema.rateLimitEvents.userId, input.clientIp ?? "unknown"),
+        gte(schema.rateLimitEvents.createdAt, input.since),
+      ),
+    )
+    .orderBy(asc(schema.rateLimitEvents.createdAt));
+  return rows.map((row) => new Date(row.createdAt));
+}
 
 async function recent(db: AppDb, where: SQL | undefined): Promise<number> {
   const [row] = await db.select({ count: count() }).from(schema.rateLimitEvents).where(where);
@@ -45,6 +143,14 @@ async function recent(db: AppDb, where: SQL | undefined): Promise<number> {
  * Checks every limit for one more email of `kind` to `email` and, when all
  * pass, records it. The address and IP limits count across every school, so
  * one address can't be flooded from many schools.
+ *
+ * Sign-in codes are what learners get in with, so other people's requests must
+ * not use up a learner's:
+ * - the per-address limit counts each requesting network address on its own;
+ * - codes for a school's existing learners don't count towards, and aren't
+ *   refused by, the school limit;
+ * - a learner asking from where they signed in before skips the limit that
+ *   adds up everyone's requests for the address.
  */
 export async function assertTriggeredMailAllowed(
   db: AppDb,
@@ -61,6 +167,10 @@ export async function assertTriggeredMailAllowed(
       gte(schema.rateLimitEvents.createdAt, since(window)),
     );
   const email = input.email.trim().toLowerCase();
+  const signIn = input.kind === "sign_in_code";
+  const known = signIn
+    ? await knownLearner(db, { ...input, email })
+    : { account: false, address: false };
   const checks: Array<[Window, SQL | undefined]> = [
     [
       limits.addressPerSchool,
@@ -68,11 +178,33 @@ export async function assertTriggeredMailAllowed(
         base(limits.addressPerSchool),
         eq(schema.rateLimitEvents.schoolId, input.schoolId),
         eq(schema.rateLimitEvents.subjectId, email),
+        signIn ? eq(schema.rateLimitEvents.userId, input.clientIp ?? "unknown") : undefined,
       ),
     ],
-    [limits.school, and(base(limits.school), eq(schema.rateLimitEvents.schoolId, input.schoolId))],
-    [limits.addressPlatform, and(base(limits.addressPlatform), eq(schema.rateLimitEvents.subjectId, email))],
   ];
+  if (!known.account) {
+    checks.push([
+      limits.school,
+      and(
+        base(limits.school),
+        eq(schema.rateLimitEvents.schoolId, input.schoolId),
+        isNull(schema.rateLimitEvents.fingerprint),
+      ),
+    ]);
+  }
+  if (!known.address) {
+    checks.push([
+      limits.addressPlatform,
+      and(
+        base(limits.addressPlatform),
+        eq(schema.rateLimitEvents.subjectId, email),
+        or(
+          isNull(schema.rateLimitEvents.fingerprint),
+          ne(schema.rateLimitEvents.fingerprint, KNOWN_ADDRESS),
+        ),
+      ),
+    ]);
+  }
   if (input.clientIp) {
     checks.push([limits.ip, and(base(limits.ip), eq(schema.rateLimitEvents.userId, input.clientIp))]);
   }
@@ -105,7 +237,7 @@ export async function assertTriggeredMailAllowed(
     scope: SCOPE,
     action: input.kind,
     subjectId: email,
-    fingerprint: null,
+    fingerprint: known.address ? KNOWN_ADDRESS : known.account ? KNOWN_LEARNER : null,
     createdAt: clock.now(),
   });
   return { ok: true };

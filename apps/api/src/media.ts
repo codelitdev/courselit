@@ -26,6 +26,10 @@ import {
   notExists,
   or,
 } from "drizzle-orm";
+import {
+  communityImageUrls,
+  isWellFormedCommunityContent,
+} from "@courselit/api-contract/community-content";
 import * as schema from "./db/schema/index.js";
 import type { CourseLitPermission } from "./permissions.js";
 import type { AppDb } from "./types.js";
@@ -743,6 +747,40 @@ export async function mediaIdsForRichTextContent(
       ),
     );
   return rows.map((row) => row.publicId);
+}
+
+/**
+ * Whether member-written content can be saved: its document is well formed and
+ * its images are embedded, in the school's media library or, when editing,
+ * already in the stored content.
+ */
+export async function communityContentAccepted(
+  db: AppDb,
+  schoolId: string,
+  content: string,
+  stored = "",
+): Promise<boolean> {
+  if (!isWellFormedCommunityContent(content)) return false;
+  const kept = new Set(communityImageUrls(stored));
+  const urls = communityImageUrls(content).filter(
+    (url) => !kept.has(url) && !/^data:image\//i.test(url),
+  );
+  if (urls.length === 0) return true;
+  const rows = await db
+    .select({ url: schema.media.canonicalUrl, thumbnailUrl: schema.media.thumbnailUrl })
+    .from(schema.media)
+    .where(
+      and(
+        eq(schema.media.schoolId, schoolId),
+        eq(schema.media.status, "active"),
+        or(
+          inArray(schema.media.canonicalUrl, urls),
+          inArray(schema.media.thumbnailUrl, urls),
+        ),
+      ),
+    );
+  const known = new Set(rows.flatMap((row) => [row.url, row.thumbnailUrl]));
+  return urls.every((url) => known.has(url));
 }
 
 async function mediaForSchool(
@@ -1597,6 +1635,30 @@ export async function listMediaReferences(
   };
 }
 
+/**
+ * Deletes an entry's file at the media service. An entry moved from an older
+ * school may name a file that is gone or isn't the school's; then only the
+ * entry goes.
+ */
+async function deleteMediaFile(
+  client: MediaLitClient,
+  schoolId: string,
+  media: { mediaLitId: string; mediaLitGroup: string | null },
+): Promise<void> {
+  const file = { schoolId, mediaLitId: media.mediaLitId };
+  try {
+    if (!isAssetOfMedia(await client.getAsset(file), media, schoolId)) return;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (message === "medialit_request_failed_404") return;
+    // An answer without the file's details can't be checked: a moved file is
+    // left where it is, the school's own upload is deleted.
+    if (!message.startsWith("medialit_invalid_")) throw error;
+    if (media.mediaLitGroup !== null) return;
+  }
+  await client.deleteAsset(file);
+}
+
 export async function deleteMedia(
   db: AppDb,
   ctx: Ctx,
@@ -1632,7 +1694,7 @@ export async function deleteMedia(
     .set({ status: "deleting", updatedAt: clock.now() })
     .where(eq(schema.media.id, row.id));
   try {
-    await client.deleteAsset({ schoolId: ctx.tenantId!, mediaLitId: row.mediaLitId });
+    await deleteMediaFile(client, ctx.tenantId!, row);
   } catch {
     return { ok: false, error: createPlatformError("internal_error") };
   }
@@ -1689,10 +1751,7 @@ export async function deleteUnreferencedMedia(
       .returning();
     if (!claimed) continue;
     try {
-      await client.deleteAsset({
-        schoolId: input.schoolId,
-        mediaLitId: claimed.mediaLitId,
-      });
+      await deleteMediaFile(client, input.schoolId, claimed);
     } catch {
       await db
         .update(schema.media)

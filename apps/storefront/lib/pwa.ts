@@ -1,4 +1,5 @@
 import type { PublicSettings } from "./courselit-public";
+import { isDrawableImage } from "./image-cost";
 import { type AddressLookup, fetchPublicImage } from "./public-image-fetch";
 import { DEFAULT_SITE_LOGO_URL, siteLogoUrl, siteTitle } from "./site-branding";
 
@@ -176,7 +177,7 @@ export async function loadDrawableLogo(
         fetcher,
         lookup,
       });
-      if (image) {
+      if (image && isDrawableImage(image.type, image.bytes)) {
         return `data:${image.type};base64,${image.bytes.toString("base64")}`;
       }
     } catch {

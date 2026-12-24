@@ -76,6 +76,9 @@ describe("generated files", () => {
     expect(caddy).toContain("redir https://admin.example.com{uri} permanent");
     expect(caddy).toContain("rewrite * /v1/public/resolve-host?host={query.domain}");
     expect(caddy).toContain("files.example.com {\n\treverse_proxy storage:9000\n}");
+    expect(caddy).toContain(
+      "api.example.com {\n\trequest_body {\n\t\tmax_size 1MB\n\t}\n",
+    );
     const noFiles = renderFiles(configWith(MEDIA.existing), empty).Caddyfile;
     expect(noFiles).not.toContain("media.example.com");
     expect(noFiles).not.toContain("files.example.com");
