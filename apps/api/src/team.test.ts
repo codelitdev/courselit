@@ -301,6 +301,57 @@ describe.serial("school team memberships and permissions", () => {
     await runtime.close();
   });
 
+  it("ends the community moderator role with the team role it came from", async () => {
+    const clock = freezeRuntimeClock(new Date());
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    const roleOf = async (email: string) => {
+      const [row] = await runtime.db
+        .select({
+          role: schema.learnerMemberships.role,
+          status: schema.learnerMemberships.status,
+        })
+        .from(schema.learnerMemberships)
+        .innerJoin(
+          schema.schoolAccounts,
+          eq(schema.schoolAccounts.id, schema.learnerMemberships.schoolAccountId),
+        )
+        .where(
+          and(
+            eq(schema.schoolAccounts.email, email),
+            eq(schema.learnerMemberships.schoolId, world.schoolA.id),
+            eq(schema.learnerMemberships.entityType, "community"),
+          ),
+        );
+      return row;
+    };
+    const as = (cookie: string) => ({ cookie, "x-school-id": world.schoolA.publicId });
+    expect((await roleOf(world.owner.email))?.role).toBe("moderate");
+
+    // Kept while the former owner may still moderate.
+    const transferred = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/school/team/transfer-ownership",
+      headers: as(world.owner.sessionCookie),
+      body: {
+        targetMemberId: world.member.id,
+        postTransferPermissions: ["communities:read", "communities:moderate"],
+      },
+    });
+    expect(transferred.status).toBe(200);
+    expect((await roleOf(world.owner.email))?.role).toBe("moderate");
+
+    const removed = await dispatch(runtime, {
+      method: "DELETE",
+      path: `/v1/school/team/members/${world.owner.id}`,
+      headers: as(world.member.sessionCookie),
+    });
+    expect(removed.status).toBe(204);
+    // They stay a member of the community, without the powers.
+    expect(await roleOf(world.owner.email)).toEqual({ role: "post", status: "active" });
+    await runtime.close();
+  });
+
   it("transfers ownership atomically to another team member", async () => {
     // Handing over a school needs a recent sign-in, and Better Auth stamps
     // sessions with the real time, so the API runs at the real time too.
