@@ -6,9 +6,12 @@ import {
   type PlatformError,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, lt, ne, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { queueSchoolEmail, renderSchoolEmail } from "./school-emails.js";
 import { normalizeCustomHostname } from "./school-host.js";
+import { adminOrigin } from "./school-lifecycle.js";
+import { schoolOwnerEmail } from "./sso-events.js";
 import type { AppDb } from "./types.js";
 
 export type CustomDomainVerificationRecords = {
@@ -116,6 +119,30 @@ function toDto(
   };
 }
 
+/** Longest CNAME chain followed. Real ones have one to three hops. */
+const MAX_CNAME_HOPS = 8;
+/** How long all of one domain's lookups may take together. */
+const DNS_CHECK_TIMEOUT_MS = 15_000;
+
+/** `resolver`, with every lookup failing once the check has used up its time. */
+function withDeadline(resolver: DnsResolver, timeoutMs: number): DnsResolver {
+  const deadline = Date.now() + timeoutMs;
+  const limited = <T>(lookup: () => Promise<T>): Promise<T> => {
+    const left = deadline - Date.now();
+    if (left <= 0) return Promise.reject(new Error("dns_check_timeout"));
+    let timer: ReturnType<typeof setTimeout>;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("dns_check_timeout")), left);
+    });
+    return Promise.race([lookup(), timeout]).finally(() => clearTimeout(timer));
+  };
+  return {
+    resolveTxt: (hostname) => limited(() => resolver.resolveTxt(hostname)),
+    resolveCname: (hostname) => limited(() => resolver.resolveCname(hostname)),
+    resolve4: (hostname) => limited(() => resolver.resolve4(hostname)),
+  };
+}
+
 /** The TXT ownership record must contain the issued token. */
 async function verifyTxtRecord(
   resolver: DnsResolver,
@@ -138,7 +165,7 @@ async function cnameChainIncludes(
 ): Promise<boolean> {
   const seen = new Set<string>();
   let current = hostname;
-  while (!seen.has(current)) {
+  while (!seen.has(current) && seen.size < MAX_CNAME_HOPS) {
     seen.add(current);
     let records: string[];
     try {
@@ -191,6 +218,36 @@ export async function listSchoolHosts(
   return rows.map((row) => toDto(row, config));
 }
 
+const hostnameTaken = () => ({
+  ok: false as const,
+  error: createPlatformError("conflict", {
+    safeDetails: { reason: "hostname_taken" },
+  }),
+});
+
+/** Another school's verified claim on a hostname. Claims waiting for
+ * verification don't count: whoever controls the DNS verifies first. */
+async function verifiedElsewhere(db: AppDb, hostname: string, schoolId: string) {
+  const [row] = await db
+    .select({ id: schema.schoolHosts.id, status: schema.schools.status })
+    .from(schema.schoolHosts)
+    .innerJoin(schema.schools, eq(schema.schools.id, schema.schoolHosts.schoolId))
+    .where(
+      and(
+        eq(schema.schoolHosts.hostname, hostname),
+        eq(schema.schoolHosts.verificationStatus, "verified"),
+        ne(schema.schoolHosts.schoolId, schoolId),
+      ),
+    )
+    .limit(1);
+  return row ? { id: row.id, schoolDeleted: row.status === "deleted" } : null;
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  const candidate = error as { code?: unknown; cause?: { code?: unknown } } | null;
+  return candidate?.code === "23505" || candidate?.cause?.code === "23505";
+}
+
 /** A school has at most one custom domain. Attaching issues a TXT token the
  * owner publishes in DNS before verification. */
 export async function createSchoolCustomHost(
@@ -211,19 +268,8 @@ export async function createSchoolCustomHost(
     return { ok: false, error: createPlatformError("validation_failed") };
   }
 
-  const [claimed] = await db
-    .select()
-    .from(schema.schoolHosts)
-    .where(eq(schema.schoolHosts.hostname, hostname))
-    .limit(1);
-  if (claimed && claimed.schoolId !== input.schoolId) {
-    return {
-      ok: false,
-      error: createPlatformError("conflict", {
-        safeDetails: { reason: "hostname_taken" },
-      }),
-    };
-  }
+  const claimed = await verifiedElsewhere(db, hostname, input.schoolId);
+  if (claimed && !claimed.schoolDeleted) return hostnameTaken();
 
   const [currentCustom] = await db
     .select()
@@ -313,7 +359,10 @@ export async function verifySchoolCustomHost(
   options: { config?: CustomDomainConfig; resolver?: DnsResolver } = {},
 ): Promise<{ ok: true; value: SchoolHostDto } | { ok: false; error: PlatformError }> {
   const config = options.config ?? customDomainConfig();
-  const resolver = options.resolver ?? systemDnsResolver;
+  const resolver = withDeadline(
+    options.resolver ?? systemDnsResolver,
+    DNS_CHECK_TIMEOUT_MS,
+  );
   const hostname = normalizeCustomHostname(input.hostname);
   if (!hostname) {
     return { ok: false, error: createPlatformError("validation_failed") };
@@ -342,8 +391,19 @@ export async function verifySchoolCustomHost(
   const routingSatisfied = await verifyRouting(resolver, hostname, config);
   const verified = txtSatisfied && routingSatisfied;
   const now = clock.now();
+  const other = verified
+    ? await verifiedElsewhere(db, hostname, input.schoolId)
+    : null;
+  if (other && !other.schoolDeleted) return hostnameTaken();
 
-  const updated = await db.transaction(async (tx) => {
+  const save = () => db.transaction(async (tx) => {
+    // A deleted school no longer serves the domain, so it gives it up.
+    if (other) {
+      await tx
+        .update(schema.schoolHosts)
+        .set({ verificationStatus: "unverified", verifiedAt: null, updatedAt: now })
+        .where(eq(schema.schoolHosts.id, other.id));
+    }
     const [next] = await tx
       .update(schema.schoolHosts)
       .set({
@@ -351,6 +411,7 @@ export async function verifySchoolCustomHost(
         verifiedAt: verified ? now : null,
         txtSatisfied,
         routingSatisfied,
+        ...(verified ? { consecutiveCheckFailures: 0, lastCheckedAt: now } : {}),
         updatedAt: now,
       })
       .where(eq(schema.schoolHosts.id, row.id))
@@ -367,7 +428,221 @@ export async function verifySchoolCustomHost(
     });
     return next!;
   });
-  return { ok: true, value: toDto(updated, config) };
+  try {
+    return { ok: true, value: toDto(await save(), config) };
+  } catch (error) {
+    // Another school verified the same hostname at the same moment.
+    if (isUniqueViolation(error)) return hostnameTaken();
+    throw error;
+  }
+}
+
+/** Verified domains are checked about once a week. */
+const HOST_RECHECK_INTERVAL_MS = 6.5 * 24 * 60 * 60 * 1000;
+/** Failed checks in a row before the owner is told, and before the domain
+ * stops serving the school: about two weeks to act on the email. */
+export const HOST_FAILURES_BEFORE_NOTICE = 2;
+export const HOST_FAILURES_BEFORE_UNVERIFIED = 4;
+
+async function addressesOf(resolver: DnsResolver, hostname: string): Promise<string[]> {
+  try {
+    return await resolver.resolve4(hostname);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Whether a verified domain still belongs to its school. Either record is
+ * enough: many owners removed the TXT record once the domain was connected,
+ * and one that still points here still serves this school. Unlike the first
+ * verification, an apex must point at this server, not merely resolve.
+ */
+async function hostStillConnected(
+  resolver: DnsResolver,
+  row: typeof schema.schoolHosts.$inferSelect,
+  config: CustomDomainConfig,
+  platformAddresses: ReadonlySet<string>,
+): Promise<boolean> {
+  if (
+    row.verificationToken &&
+    (await verifyTxtRecord(
+      resolver,
+      row.hostname,
+      row.verificationToken,
+      config.txtRecordName,
+    ))
+  ) {
+    return true;
+  }
+  if (await cnameChainIncludes(resolver, row.hostname, config.cnameTarget)) return true;
+  return (await addressesOf(resolver, row.hostname)).some((ip) =>
+    platformAddresses.has(ip),
+  );
+}
+
+async function notifyHostOwner(
+  db: AppDb,
+  row: typeof schema.schoolHosts.$inferSelect,
+  config: CustomDomainConfig,
+  input: { subject: string; lead: string; idempotencyKey: string },
+  clock: Clock,
+): Promise<void> {
+  const [school] = await db
+    .select({ name: schema.schools.name })
+    .from(schema.schools)
+    .where(eq(schema.schools.id, row.schoolId))
+    .limit(1);
+  const to = await schoolOwnerEmail(db, row.schoolId);
+  if (!school || !to) return;
+  await queueSchoolEmail(
+    db,
+    row.schoolId,
+    {
+      to,
+      subject: input.subject,
+      ...renderSchoolEmail({
+        schoolName: school.name,
+        paragraphs: [
+          input.lead,
+          `Add these records at your domain provider and keep them in place: a CNAME record for ${row.hostname} with the value ${config.cnameTarget}, and a TXT record for ${config.txtRecordName}.${row.hostname} with the value ${row.verificationToken}.`,
+          "Your default domain keeps working either way.",
+        ],
+        footer: {
+          text: "You're receiving this because you own this school.",
+          link: { label: "Review domain settings", url: `${adminOrigin()}/website/settings?tab=domain` },
+        },
+      }),
+      idempotencyKey: input.idempotencyKey,
+    },
+    clock,
+    "staff",
+  );
+}
+
+/**
+ * The weekly check of connected custom domains, so a domain that moved to
+ * someone else stops standing for the school. One failed check changes
+ * nothing; the owner gets an email with the records to add well before the
+ * domain is disconnected. Each domain is checked at most about once a week,
+ * so running this more often never inflates the count.
+ */
+export async function recheckCustomDomains(
+  db: AppDb,
+  clock: Clock,
+  options: { config?: CustomDomainConfig; resolver?: DnsResolver } = {},
+): Promise<{ checked: number; notified: number; unverified: number }> {
+  const result = { checked: 0, notified: 0, unverified: 0 };
+  const config = options.config ?? customDomainConfig();
+  const base = options.resolver ?? systemDnsResolver;
+  const now = clock.now();
+  const due = await db
+    .select({ host: schema.schoolHosts })
+    .from(schema.schoolHosts)
+    .innerJoin(schema.schools, eq(schema.schools.id, schema.schoolHosts.schoolId))
+    .where(
+      and(
+        eq(schema.schoolHosts.kind, "custom"),
+        eq(schema.schoolHosts.verificationStatus, "verified"),
+        ne(schema.schools.status, "deleted"),
+        or(
+          isNull(schema.schoolHosts.lastCheckedAt),
+          lt(
+            schema.schoolHosts.lastCheckedAt,
+            new Date(now.getTime() - HOST_RECHECK_INTERVAL_MS),
+          ),
+        ),
+      ),
+    );
+  if (due.length === 0) return result;
+  // Every connected domain leads to this name. When it can't be looked up, the
+  // problem is DNS on this server, which says nothing about the domains.
+  const platformAddresses = new Set(
+    await addressesOf(withDeadline(base, DNS_CHECK_TIMEOUT_MS), config.cnameTarget),
+  );
+  if (platformAddresses.size === 0) return result;
+  for (const address of config.aRecords) platformAddresses.add(address);
+
+  for (const { host } of due) {
+    const connected = await hostStillConnected(
+      withDeadline(base, DNS_CHECK_TIMEOUT_MS),
+      host,
+      config,
+      platformAddresses,
+    );
+    result.checked += 1;
+    const failures = connected ? 0 : host.consecutiveCheckFailures + 1;
+    const lapsed = failures >= HOST_FAILURES_BEFORE_UNVERIFIED;
+    const [updated] = await db
+      .update(schema.schoolHosts)
+      .set({
+        consecutiveCheckFailures: failures,
+        lastCheckedAt: now,
+        // Domains connected before tokens existed need one to show the owner.
+        verificationToken: host.verificationToken ?? randomBytes(16).toString("hex"),
+        ...(lapsed
+          ? {
+              verificationStatus: "unverified" as const,
+              verifiedAt: null,
+              txtSatisfied: false,
+              routingSatisfied: false,
+              consecutiveCheckFailures: 0,
+              updatedAt: now,
+            }
+          : {}),
+      })
+      .where(
+        and(
+          eq(schema.schoolHosts.id, host.id),
+          eq(schema.schoolHosts.verificationStatus, "verified"),
+          // Checked by hand or by another worker in the meantime: leave it.
+          eq(schema.schoolHosts.consecutiveCheckFailures, host.consecutiveCheckFailures),
+          host.lastCheckedAt
+            ? eq(schema.schoolHosts.lastCheckedAt, host.lastCheckedAt)
+            : isNull(schema.schoolHosts.lastCheckedAt),
+        ),
+      )
+      .returning();
+    if (!updated || connected) continue;
+    if (lapsed) {
+      result.unverified += 1;
+      await db.insert(schema.auditEvents).values({
+        id: uuidv7(clock),
+        schoolId: host.schoolId,
+        actorId: "system",
+        action: "school.host_verification_failed",
+        resourceType: "school_host",
+        resourceId: host.hostname,
+        requestId: "",
+        createdAt: now,
+      });
+      await notifyHostOwner(
+        db,
+        updated,
+        config,
+        {
+          subject: `${host.hostname} is no longer connected to your school`,
+          lead: `We couldn't find the DNS records of ${host.hostname} for several weeks, so it no longer opens your school's website. To connect it again, add the records, then select Check DNS in your domain settings.`,
+          idempotencyKey: `custom-domain-lapsed:${host.id}:${now.getTime()}`,
+        },
+        clock,
+      );
+    } else if (failures === HOST_FAILURES_BEFORE_NOTICE) {
+      result.notified += 1;
+      await notifyHostOwner(
+        db,
+        updated,
+        config,
+        {
+          subject: `Check the DNS records of ${host.hostname}`,
+          lead: `We can't find the DNS records that connect ${host.hostname} to your school. If they are still missing in about two weeks, the domain will stop opening your school's website.`,
+          idempotencyKey: `custom-domain-notice:${host.id}:${now.getTime()}`,
+        },
+        clock,
+      );
+    }
+  }
+  return result;
 }
 
 export async function deleteSchoolCustomHost(

@@ -347,6 +347,19 @@ export async function startLearnerGoogleSignIn(
 export async function findLearnerGoogleRequest(db: AppDb, token: string, clock: Clock) {
   const [row] = await db
     .select()
+/**
+ * Whether a sign-in may still return to the host it started on. The host can
+ * stop serving the school while the learner is at the provider.
+ */
+export async function returnOriginServesSchool(
+  db: AppDb,
+  returnOrigin: string,
+  schoolId: string,
+): Promise<boolean> {
+  const school = await resolveSchoolByHost(db, new URL(returnOrigin).host);
+  return school?.id === schoolId;
+}
+
     .from(schema.schoolLoginRequests)
     .where(
       and(
@@ -397,6 +410,9 @@ export async function finishLearnerGoogleSignIn(
   if (refusal) return { ok: false, error: refusal };
   const admitted = await admitLearner(
     db,
+  if (!(await returnOriginServesSchool(db, request.returnOrigin, school.id))) {
+    return { ok: false, error: createPlatformError("tenant_forbidden") };
+  }
     {
       userId: input.user.id,
       email: input.user.email,

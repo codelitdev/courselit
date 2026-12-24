@@ -299,7 +299,8 @@ export async function importLegacyDomains(
     .from(schema.schools);
   const existingHosts = await db
     .select({ hostname: schema.schoolHosts.hostname })
-    .from(schema.schoolHosts);
+    .from(schema.schoolHosts)
+    .where(eq(schema.schoolHosts.verificationStatus, "verified"));
   const persistedHostnames = new Set([
     ...existingSchools.map((row) => row.subdomain.toLowerCase()),
     ...existingHosts.map((row) => row.hostname.toLowerCase()),
