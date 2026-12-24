@@ -737,6 +737,81 @@ describe.serial("paid join requests: unpaid, late, failed and withdrawn", () => 
     await setup.runtime.close();
   });
 
+  it("keeps a paid request on its plan until another plan is paid for too", async () => {
+    const setup = await setUp();
+    const checkoutId = await payToJoin(setup);
+    const better = await dispatch(setup.runtime, {
+      method: "POST",
+      path: `/v1/communities/${setup.communityId}/plans`,
+      headers: setup.adminHeaders,
+      body: {
+        name: "Everything",
+        kind: "one_time",
+        type: "onetime",
+        oneTimeAmount: 90,
+        amountMinor: 9000,
+      },
+    });
+    expect(better.status).toBe(201);
+    const betterPlanId = (better.body as { id: string }).id;
+    const started = await dispatch(setup.runtime, {
+      method: "POST",
+      path: `/v1/learner/communities/${setup.communityId}/checkout`,
+      headers: { ...setup.learnerHeaders, "idempotency-key": "better-plan" },
+      body: { planId: betterPlanId, joiningReason: "More, please" },
+    });
+    expect(started.status).toBe(201);
+    // Not paid yet: the request is still the one the learner paid for.
+    expect(await communityMembership(setup)).toMatchObject({
+      status: "pending",
+      paymentPlanId: setup.planId,
+      sessionId: checkoutId,
+    });
+    expect((await membersWaiting(setup)).body).toMatchObject({
+      items: [
+        expect.objectContaining({ paymentReceived: true, awaitingPayment: false }),
+      ],
+    });
+
+    // A request on a plan nobody paid for waits, whatever else was paid.
+    const membership = await communityMembership(setup);
+    await setup.runtime.db
+      .update(schema.learnerMemberships)
+      .set({ paymentPlanId: betterPlanId })
+      .where(eq(schema.learnerMemberships.id, membership.id));
+    expect((await membersWaiting(setup)).body).toMatchObject({
+      items: [
+        expect.objectContaining({ paymentReceived: false, awaitingPayment: true }),
+      ],
+    });
+    expect(
+      await decide(setup, membership.publicId, { status: "active" }),
+    ).toMatchObject({
+      status: 409,
+      body: { details: { reason: "payment_not_received" } },
+    });
+
+    const betterCheckoutId = (started.body as { id: string }).id;
+    expect(
+      await webhook(setup, "evt-better", "payment.succeeded", {
+        payment_id: "pi_better",
+        amount: 9000,
+        currency: "USD",
+        metadata: { courselit_community_checkout_id: betterCheckoutId },
+      }),
+    ).toMatchObject({ status: 200 });
+    expect(
+      await decide(setup, membership.publicId, { status: "active" }),
+    ).toMatchObject({
+      status: 200,
+    });
+    expect(await communityMembership(setup)).toMatchObject({
+      status: "active",
+      paymentPlanId: betterPlanId,
+    });
+    await setup.runtime.close();
+  });
+
   it("still approves free-plan requests", async () => {
     const setup = await setUp();
     await askToJoinFree(setup);

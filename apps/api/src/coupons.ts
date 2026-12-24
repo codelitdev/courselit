@@ -391,6 +391,50 @@ export async function checkCoupon(
 }
 
 /**
+ * A fully discounted purchase whose code ran out before it was granted.
+ * Thrown to roll the grant back.
+ */
+export class CouponLimitReachedError extends Error {
+  constructor(readonly reason: CouponRefusalReason) {
+    super(reason);
+  }
+}
+
+/**
+ * Check a code's limits again inside the transaction that grants a fully
+ * discounted purchase, holding the code so two grants can't both take its
+ * last use. Nothing was charged, so unlike a gateway payment the purchase can
+ * still be refused.
+ */
+export async function assertCouponUsesLeft(
+  tx: AppDb,
+  input: { couponId: string | null; schoolAccountId: string | null },
+): Promise<void> {
+  if (!input.couponId) return;
+  const [coupon] = await tx
+    .select()
+    .from(schema.coupons)
+    .where(eq(schema.coupons.id, input.couponId))
+    .limit(1)
+    .for("update");
+  if (!coupon) return;
+  if (
+    coupon.maxRedemptions !== null &&
+    (await redemptionCount(tx, coupon.id)) >= coupon.maxRedemptions
+  ) {
+    throw new CouponLimitReachedError("coupon_used_up");
+  }
+  if (
+    input.schoolAccountId &&
+    coupon.maxRedemptionsPerCustomer !== null &&
+    (await redemptionCount(tx, coupon.id, input.schoolAccountId)) >=
+      coupon.maxRedemptionsPerCustomer
+  ) {
+    throw new CouponLimitReachedError("coupon_customer_limit_reached");
+  }
+}
+
+/**
  * Count a purchase against its code. Called once its first payment succeeds
  * (or a fully discounted purchase is granted); a repeat for the same
  * checkout counts nothing.

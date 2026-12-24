@@ -77,6 +77,7 @@ import {
   type LearnerCommunityBilling,
   learnerCommunityBillingMap,
   markCommunitySubscriptionsCancelled,
+  paidCommunityRequestIds,
   refundableCommunityPayments,
   refundAndStopCommunityMembershipBilling,
   refundCommunityPaymentsAtProvider,
@@ -3116,20 +3117,6 @@ async function membershipHasPaid(
     )
     .limit(1);
   return Boolean(payment);
-}
-
-/**
- * Join requests, among `membershipIds`, that have already paid (a community
- * that approves its members holds paid joins until staff decide). Rejecting
- * one refunds the payment.
- */
-async function paidCommunityRequestIds(
-  db: AppDb,
-  schoolId: string,
-  membershipIds: string[],
-): Promise<Set<string>> {
-  const payments = await refundableCommunityPayments(db, { schoolId, membershipIds });
-  return new Set(payments.map((row) => row.payment.membershipId!));
 }
 
 /**

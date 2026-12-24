@@ -201,16 +201,39 @@ export function createExpressApp(deps: DispatchDeps): Express {
   // verification; the event is stored, then projected in the background.
   const webhookWindowMs = 60_000;
   const webhookLimit = Number(process.env.BILLING_WEBHOOK_RATE_LIMIT_PER_MINUTE ?? 300);
-  let webhookWindow = { start: 0, requests: 0, rejected: 0, alerted: false };
+  // Counted per sender, and only for requests that turned out not to be real
+  // events, so nobody can use up the allowance of the billing provider.
+  let webhookWindow = {
+    start: 0,
+    rejected: 0,
+    alerted: false,
+    rejectedBySender: new Map<string, number>(),
+  };
   app.post(
     billingWebhookPath(":provider"),
     (req, res, next) => {
+      // Every connected provider: after a switch, the old one still has subscribers.
+      const provider = req.params.provider;
+      if (
+        deps.billingMode !== "cloud" ||
+        provider === "fake" ||
+        !deps.billing.providers.includes(provider)
+      ) {
+        res.status(404).json({ error: "not_found" });
+        return;
+      }
       const now = Date.now();
       if (now - webhookWindow.start >= webhookWindowMs) {
-        webhookWindow = { start: now, requests: 0, rejected: 0, alerted: false };
+        webhookWindow = {
+          start: now,
+          rejected: 0,
+          alerted: false,
+          rejectedBySender: new Map(),
+        };
       }
-      webhookWindow.requests += 1;
-      if (webhookWindow.requests > webhookLimit) {
+      const sender = String(req.headers[CLIENT_IP_HEADER] ?? "unknown");
+      if ((webhookWindow.rejectedBySender.get(sender) ?? 0) >= webhookLimit) {
+        res.setHeader("Retry-After", String(Math.ceil(webhookWindowMs / 1000)));
         res.status(429).json({ error: "rate_limited" });
         return;
       }
@@ -219,16 +242,7 @@ export function createExpressApp(deps: DispatchDeps): Express {
     express.raw({ type: "application/json", limit: "256kb" }),
     async (req, res, next) => {
       try {
-        // Every connected provider: after a switch, the old one still has subscribers.
         const provider = req.params.provider;
-        if (
-          deps.billingMode !== "cloud" ||
-          provider === "fake" ||
-          !deps.billing.providers.includes(provider)
-        ) {
-          res.status(404).json({ error: "not_found" });
-          return;
-        }
         let failure: unknown;
         const response = await handleBillingWebhook({
           billing: deps.billing.billing,
@@ -252,6 +266,11 @@ export function createExpressApp(deps: DispatchDeps): Express {
           // A rejected signature or body. A burst of these means someone is probing
           // the endpoint, or the signing secret is wrong.
           webhookWindow.rejected += 1;
+          const sender = String(req.headers[CLIENT_IP_HEADER] ?? "unknown");
+          webhookWindow.rejectedBySender.set(
+            sender,
+            (webhookWindow.rejectedBySender.get(sender) ?? 0) + 1,
+          );
           if (webhookWindow.rejected >= 10 && !webhookWindow.alerted) {
             webhookWindow.alerted = true;
             deps.observability?.logger.error(

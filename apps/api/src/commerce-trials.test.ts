@@ -797,6 +797,36 @@ describe.serial("free trials: Stripe lifecycle", () => {
     await env.runtime.close();
   });
 
+  it("doesn't change another checkout's subscription when a trial start names it", async () => {
+    const env = await setup("stripe");
+    const first = await trialCheckout(env);
+    expectOk(await env.deliver(stripeTrialStarted(first.metadata, "sub_first")));
+    const before = (await state(env, first.productId)).subscriptions[0];
+
+    const learner = await env.signUp("second@example.com");
+    const started = await startCheckout(env, first, learner, "second-trial");
+    expect(started.status).toBe(201);
+    const second = lastCheckoutCall(env);
+    const wrong = await env.deliver(
+      stripeEvent(
+        "customer.subscription.created",
+        stripeSubscription(second.metadata, "sub_first", "trialing", {
+          trial_end: TRIAL_END_SECONDS + 365 * 86_400,
+        }),
+      ),
+    );
+    expect(wrong.status).toBe(400);
+    expect((await state(env, first.productId)).subscriptions).toEqual([before!]);
+    const [membership] = await env.runtime.db
+      .select()
+      .from(schema.learnerMemberships)
+      .where(eq(schema.learnerMemberships.schoolAccountId, learner.account.id));
+    expect(membership?.status).toBe("pending");
+    const checkoutId = (started.body as { id: string }).id;
+    expect((await attemptRow(env, checkoutId)).status).toBe("pending");
+    await env.runtime.close();
+  });
+
   it("refuses a first charge whose amount isn't the post-trial price", async () => {
     const env = await setup("stripe");
     const sale = await trialCheckout(env);

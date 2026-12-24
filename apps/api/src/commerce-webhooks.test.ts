@@ -51,6 +51,8 @@ type ProviderCall = { method: string; url: string; body: string };
 let calls: ProviderCall[] = [];
 let failSubscriptionCalls = false;
 let refuseCheckouts = false;
+/** Subscriptions the provider has ended; it reports the others as active. */
+const endedSubscriptions = new Set<string>();
 const originalFetch = globalThis.fetch;
 
 function providerResponse(method: string, url: string): unknown {
@@ -88,7 +90,7 @@ function providerResponse(method: string, url: string): unknown {
     return {
       id,
       object: "subscription",
-      status: method === "DELETE" ? "canceled" : "active",
+      status: method === "DELETE" || endedSubscriptions.has(id) ? "canceled" : "active",
     };
   }
   if (url === "https://api.razorpay.com/v1/orders") return { id: `order_rzp_${n}` };
@@ -96,7 +98,12 @@ function providerResponse(method: string, url: string): unknown {
   if (url === "https://api.razorpay.com/v1/subscriptions")
     return { id: `sub_rzp_${n}` };
   if (url.startsWith("https://api.razorpay.com/v1/subscriptions/")) {
-    return { id: url.split("/")[5], status: "active", current_end: PERIOD_END_SECONDS };
+    const id = url.split("/")[5]!;
+    return {
+      id,
+      status: endedSubscriptions.has(id) ? "cancelled" : "active",
+      current_end: PERIOD_END_SECONDS,
+    };
   }
   return null;
 }
@@ -105,6 +112,7 @@ beforeEach(() => {
   calls = [];
   failSubscriptionCalls = false;
   refuseCheckouts = false;
+  endedSubscriptions.clear();
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url =
       typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -1143,6 +1151,177 @@ describe.serial("payment webhooks: Stripe products", () => {
     state = await productState(env, sale.productId);
     expect(state.subscription?.status).toBe("cancelled");
     expect(state.membership?.status).toBe("expired");
+    await env.runtime.close();
+  });
+});
+
+describe.serial("payment webhooks: payments after a subscription ended", () => {
+  const renewal = (metadata: Record<string, string>, subscription: string, n: number) =>
+    stripeEvent(
+      "invoice.paid",
+      stripeInvoice(metadata, {
+        id: `in_end${n}`,
+        paymentIntent: `pi_end${n}`,
+        subscription,
+        amount: AMOUNTS.subscription,
+        reason: "subscription_cycle",
+      }),
+    );
+
+  it("records a late product payment without giving access back", async () => {
+    const env = await setup("stripe");
+    const sale = await buyProduct(env, "subscription");
+    await env.deliver(
+      stripeEvent(
+        "checkout.session.completed",
+        stripeSession(sale.metadata, AMOUNTS.subscription, {
+          subscription: "sub_end",
+          invoice: "in_end1",
+        }),
+      ),
+    );
+    endedSubscriptions.add("sub_end");
+    await env.deliver(
+      stripeEvent(
+        "customer.subscription.deleted",
+        stripeSubscription(sale.metadata, "sub_end", "canceled"),
+      ),
+    );
+    // While Stripe can't say how the subscription stands, the event waits.
+    const late = renewal(sale.metadata, "sub_end", 2);
+    failSubscriptionCalls = true;
+    expect((await env.deliver(late)).status).toBe(400);
+    failSubscriptionCalls = false;
+    expectProcessed(await env.deliver(late));
+    const state = await productState(env, sale.productId);
+    expect(state.payments).toHaveLength(2);
+    expect(state.paidInvoices).toHaveLength(2);
+    expect(
+      state.payments.every((row) => row.membershipId === state.membership!.id),
+    ).toBe(true);
+    expect(state.subscription?.status).toBe("cancelled");
+    expect(state.membership?.status).toBe("expired");
+    await env.runtime.close();
+  });
+
+  it("records a late community payment without giving access back", async () => {
+    const env = await setup("stripe");
+    const join = await joinCommunity(env, "subscription");
+    await env.deliver(
+      stripeEvent(
+        "checkout.session.completed",
+        stripeSession(join.metadata, AMOUNTS.subscription, {
+          subscription: "sub_end",
+          invoice: "in_end1",
+        }),
+      ),
+    );
+    expect((await communityState(env, join)).membership?.status).toBe("active");
+    endedSubscriptions.add("sub_end");
+    await env.deliver(
+      stripeEvent(
+        "customer.subscription.deleted",
+        stripeSubscription(join.metadata, "sub_end", "canceled"),
+      ),
+    );
+    expectProcessed(await env.deliver(renewal(join.metadata, "sub_end", 2)));
+    const state = await communityState(env, join);
+    expect(state.payments).toHaveLength(2);
+    expect(
+      state.payments.every((row) => row.membershipId === state.membership!.id),
+    ).toBe(true);
+    expect(state.subscription?.status).toBe("cancelled");
+    expect(state.membership?.status).toBe("expired");
+    await env.runtime.close();
+  });
+
+  it("gives access back when Razorpay resumes a halted subscription", async () => {
+    const env = await setup("razorpay");
+    const sale = await buyProduct(env, "subscription");
+    const event = (name: string, paymentId: string | null, status: string) => ({
+      entity: "event",
+      event: name,
+      payload: {
+        subscription: {
+          entity: {
+            id: sale.razorpayId,
+            entity: "subscription",
+            status,
+            current_end: PERIOD_END_SECONDS,
+            notes: sale.metadata,
+          },
+        },
+        ...(paymentId
+          ? {
+              payment: {
+                entity: {
+                  id: paymentId,
+                  amount: AMOUNTS.subscription,
+                  currency: "USD",
+                  status: "captured",
+                  invoice_id: `inv_${paymentId}`,
+                },
+              },
+            }
+          : {}),
+      },
+    });
+    expectProcessed(
+      await env.deliver(event("subscription.charged", "pay_h1", "active")),
+    );
+    expectProcessed(await env.deliver(event("subscription.halted", null, "halted")));
+    let state = await productState(env, sale.productId);
+    expect(state.subscription?.status).toBe("cancelled");
+    expect(state.membership?.status).toBe("expired");
+
+    // The learner fixed their card: Razorpay runs the subscription again.
+    expectProcessed(
+      await env.deliver(event("subscription.charged", "pay_h2", "active")),
+    );
+    state = await productState(env, sale.productId);
+    expect(state.payments).toHaveLength(2);
+    expect(state.subscription?.status).toBe("active");
+    expect(state.membership?.status).toBe("active");
+
+    // Its later end is seen as one, and ends the access.
+    expectProcessed(
+      await env.deliver(event("subscription.cancelled", null, "cancelled")),
+    );
+    state = await productState(env, sale.productId);
+    expect(state.membership?.status).toBe("expired");
+    await env.runtime.close();
+  });
+
+  it("gives access for the last installment even when the end was reported first", async () => {
+    const env = await setup("stripe");
+    const sale = await buyProduct(env, "installment");
+    const installment = (n: number) =>
+      stripeEvent(
+        "invoice.paid",
+        stripeInvoice(sale.metadata, {
+          id: `in_i${n}`,
+          paymentIntent: `pi_i${n}`,
+          subscription: "sub_i",
+          amount: AMOUNTS.installment,
+          reason: "subscription_cycle",
+        }),
+      );
+    expectProcessed(await env.deliver(installment(1)));
+    expectProcessed(await env.deliver(installment(2)));
+    endedSubscriptions.add("sub_i");
+    await env.deliver(
+      stripeEvent(
+        "customer.subscription.deleted",
+        stripeSubscription(sale.metadata, "sub_i", "canceled"),
+      ),
+    );
+    expect((await productState(env, sale.productId)).membership?.status).toBe(
+      "expired",
+    );
+    expectProcessed(await env.deliver(installment(3)));
+    const state = await productState(env, sale.productId);
+    expect(state.paidInvoices).toHaveLength(3);
+    expect(state.membership?.status).toBe("active");
     await env.runtime.close();
   });
 });

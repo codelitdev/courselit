@@ -79,10 +79,8 @@ type Member = {
 
 async function setup() {
   const clock = freezeRuntimeClock(new Date("2026-03-10T00:00:00.000Z"));
-  const runtime = await createPgliteRuntime({
-    clock,
-    paymentProvider: new MemoryPaymentProvider(),
-  });
+  const provider = new MemoryPaymentProvider();
+  const runtime = await createPgliteRuntime({ clock, paymentProvider: provider });
   const world = await seedWorld(runtime, clock);
   const now = clock.now();
   const communities = new Map<string, string>();
@@ -357,6 +355,7 @@ async function setup() {
 
   return {
     runtime,
+    provider,
     world,
     clock,
     A,
@@ -993,6 +992,143 @@ describe.serial("community plans: lifecycle", () => {
       await t.updatePlan(firstPlan.id, { includesAllProducts: true });
       await t.runJobs();
       expect(await t.activeProducts(member)).toEqual([second]);
+    }));
+});
+
+describe.serial("community plans: moving and restarting", () => {
+  const oneTime = {
+    kind: "one_time",
+    type: "onetime",
+    oneTimeAmount: 5,
+    amountMinor: 500,
+  };
+  const pay = (
+    t: T,
+    id: string,
+    checkoutId: string,
+    amount: number,
+    subscription?: string,
+  ) =>
+    t.webhook(id, {
+      type: "payment.succeeded",
+      data: {
+        payment_id: `payment-${id}`,
+        ...(subscription ? { subscription_id: subscription } : {}),
+        amount,
+        currency: "USD",
+        metadata: { courselit_community_checkout_id: checkoutId },
+      },
+    });
+
+  it("a member who moves to another paid plan keeps only the products it includes", () =>
+    withSetup(async (t) => {
+      const both = await t.createProduct("In both", true);
+      const bought = await t.createProduct("Bought on its own too", true);
+      await t.createProduct("Only in the first", true);
+      const first = await t.createPlan({
+        name: "Everything",
+        ...paidPlan,
+        providerProductId: "monthly-everything",
+        includesAllProducts: true,
+      });
+      const second = await t.createPlan({
+        name: "Basic",
+        ...oneTime,
+        includedProducts: [both],
+      });
+      const member = await t.join(first.id);
+      expect((await pay(t, "first", member.checkoutId, 1000, "sub-move")).status).toBe(
+        200,
+      );
+      await t.directPurchase(member, bought);
+      expect(await t.activeProducts(member)).toHaveLength(3);
+
+      const moving = await t.join(second.id, member);
+      // Until the new plan is paid for nothing changes.
+      expect(await t.activeProducts(member)).toHaveLength(3);
+      expect((await pay(t, "second", moving.checkoutId, 500)).status).toBe(200);
+      expect((await t.communityRow(member)).paymentPlanId).toBe(second.id);
+      expect(await t.activeProducts(member)).toEqual([both, bought].sort());
+    }));
+
+  it("a move paid in full by a code changes the included products too", () =>
+    withSetup(async (t) => {
+      const both = await t.createProduct("In both", true);
+      const only = await t.createProduct("Only in the first", true);
+      const first = await t.createPlan({
+        name: "First",
+        ...oneTime,
+        includedProducts: [both, only],
+      });
+      const second = await t.createPlan({
+        name: "Second",
+        ...oneTime,
+        includedProducts: [both],
+      });
+      const member = await t.join(first.id);
+      expect((await pay(t, "code-first", member.checkoutId, 500)).status).toBe(200);
+      expect(await t.activeProducts(member)).toEqual([both, only].sort());
+
+      const post = async (
+        path: string,
+        headers: Record<string, string>,
+        body: unknown,
+      ) => {
+        const response = await dispatch(t.runtime, {
+          method: "POST",
+          path,
+          headers,
+          body,
+        });
+        expect(response.status).toBeLessThan(300);
+        return response.body as { id: string };
+      };
+      await post("/v1/coupons", t.adminHeaders(t.A), {
+        code: "MOVE",
+        discountType: "percent",
+        percentOff: 100,
+      });
+      const sessions = `/v1/public/${t.A.publicId}/checkout-sessions`;
+      const session = await post(sessions, member.headers, {
+        communityId: t.communityId(t.A),
+        planId: second.id,
+      });
+      await post(`${sessions}/${session.id}/coupon`, member.headers, { code: "MOVE" });
+      await post(
+        `/v1/learner/checkout-sessions/${session.id}/checkout`,
+        member.headers,
+        {
+          returnUrl: "http://localhost:3000/checkout",
+        },
+      );
+      expect((await t.communityRow(member)).paymentPlanId).toBe(second.id);
+      expect(await t.activeProducts(member)).toEqual([both]);
+    }));
+
+  it("restarting checkout after the subscription lapsed ends the plan's products", () =>
+    withSetup(async (t) => {
+      await t.createProduct("Course", true);
+      const plan = await t.createPlan({
+        name: "Monthly",
+        ...paidPlan,
+        providerProductId: "monthly-restart",
+        includesAllProducts: true,
+      });
+      const member = await t.join(plan.id);
+      expect((await pay(t, "lapse", member.checkoutId, 1000, "sub-lapse")).status).toBe(
+        200,
+      );
+      expect(await t.activeProducts(member)).toHaveLength(1);
+      // The provider has ended the subscription; its event hasn't arrived.
+      t.provider.validateSubscription = async () => false;
+      const again = await t.join(plan.id, member);
+      expect((await t.communityRow(member)).status).toBe("pending");
+      expect(await t.activeProducts(member)).toEqual([]);
+      // Paying for it brings them back.
+      expect((await pay(t, "again", again.checkoutId, 1000, "sub-again")).status).toBe(
+        200,
+      );
+      expect(await t.activeProducts(member)).toHaveLength(1);
     }));
 });
 

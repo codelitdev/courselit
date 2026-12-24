@@ -430,6 +430,41 @@ export async function refundableCommunityPayments(
 }
 
 /**
+ * Join requests, among `membershipIds`, that have paid for the plan they ask
+ * to join on (a community that approves its members holds paid joins until
+ * staff decide). A payment for another plan, or for an earlier membership,
+ * doesn't count.
+ */
+export async function paidCommunityRequestIds(
+  db: AppDb,
+  schoolId: string,
+  membershipIds: string[],
+): Promise<Set<string>> {
+  const payments = await refundableCommunityPayments(db, { schoolId, membershipIds });
+  if (payments.length === 0) return new Set();
+  const requestedPlans = await db
+    .select({
+      membershipId: schema.learnerMemberships.id,
+      planId: schema.storefrontPlans.id,
+    })
+    .from(schema.learnerMemberships)
+    .innerJoin(
+      schema.storefrontPlans,
+      and(
+        eq(schema.storefrontPlans.schoolId, schema.learnerMemberships.schoolId),
+        eq(schema.storefrontPlans.publicId, schema.learnerMemberships.paymentPlanId),
+      ),
+    )
+    .where(inArray(schema.learnerMemberships.id, membershipIds));
+  const planOf = new Map(requestedPlans.map((row) => [row.membershipId, row.planId]));
+  return new Set(
+    payments
+      .filter((row) => planOf.get(row.payment.membershipId!) === row.checkout.planId)
+      .map((row) => row.payment.membershipId!),
+  );
+}
+
+/**
  * Gives back what a paid join request paid when staff reject it, through the
  * school's own payment provider. Each payment is recorded as refunded as soon
  * as the provider accepts it, so a retry after a failure never refunds twice,

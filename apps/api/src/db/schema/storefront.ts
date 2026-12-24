@@ -407,20 +407,39 @@ export const storefrontSubscriptions = pgTable(
   }),
 );
 
-export const storefrontWebhookEvents = pgTable("storefront_webhook_events", {
-  id: uuid("id").primaryKey(),
-  provider: text("provider").$type<"stripe" | "razorpay">().notNull(),
-  providerEventId: text("provider_event_id").notNull().unique(),
-  eventType: text("event_type").notNull(),
-  payload: text("payload").notNull(),
-  status: text("status")
-    .$type<"received" | "processed" | "ignored" | "failed">()
-    .notNull()
-    .default("received"),
-  error: text("error"),
-  receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
-  processedAt: timestamp("processed_at", { withTimezone: true }),
-});
+export const storefrontWebhookEvents = pgTable(
+  "storefront_webhook_events",
+  {
+    id: uuid("id").primaryKey(),
+    /**
+     * The school whose webhook secret verified the event. Null only on events
+     * recorded before the column existed.
+     */
+    schoolId: uuid("school_id").references(() => schools.id, { onDelete: "cascade" }),
+    provider: text("provider").$type<"stripe" | "razorpay">().notNull(),
+    providerEventId: text("provider_event_id").notNull(),
+    eventType: text("event_type").notNull(),
+    payload: text("payload").notNull(),
+    status: text("status")
+      .$type<"received" | "processed" | "ignored" | "failed">()
+      .notNull()
+      .default("received"),
+    error: text("error"),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+  },
+  (table) => ({
+    // An event id is only unique within the school's own provider account.
+    schoolEvent: uniqueIndex("storefront_webhook_events_school_event_uidx").on(
+      table.providerEventId,
+      table.provider,
+      table.schoolId,
+    ),
+    unscopedEvent: uniqueIndex("storefront_webhook_events_unscoped_event_uidx")
+      .on(table.providerEventId)
+      .where(sql`${table.schoolId} IS NULL`),
+  }),
+);
 
 /** One row per payment whose receipt and sale alert were queued. Claiming the
  * payment here keeps them to exactly one, however often a provider redelivers
