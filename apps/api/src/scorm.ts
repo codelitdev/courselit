@@ -11,6 +11,7 @@ import { unzipSync } from "fflate";
 import { lessonUnlockAt, sectionUnlockAt } from "./catalog.js";
 import * as schema from "./db/schema/index.js";
 import type { CourseLitPermission } from "./permissions.js";
+import { isScorm2004, organizationTitle, tagAttributes } from "./scorm-manifest.js";
 import type { AppDb } from "./types.js";
 
 const DEFAULT_SCORM_STATE: Record<string, unknown> = { cmi: {} };
@@ -19,6 +20,8 @@ const MAX_UPDATE_COUNT = 100;
 const MAX_PATH_LENGTH = 255;
 const MAX_STATE_BYTES = 256 * 1024;
 const MAX_PACKAGE_BYTES = 300 * 1024 * 1024;
+/** Real manifests are kilobytes; even very large courses stay well under this. */
+const MAX_MANIFEST_BYTES = 10 * 1024 * 1024;
 
 export type ScormRuntimeStateDto = Record<string, unknown>;
 
@@ -328,24 +331,27 @@ function safeManifestPath(value: string): string | null {
 
 export function parseScormManifest(bytes: Uint8Array): ScormPackageInfoDto {
   if (bytes.byteLength > MAX_PACKAGE_BYTES) throw new Error("scorm_package_too_large");
-  const files = unzipSync(bytes);
-  const fileNames = (Object.keys(files) as string[]).filter(
-    (name) => name.length > 0 && !name.endsWith("/"),
-  );
-  const manifestName = fileNames.find(
-    (name) => name.toLowerCase() === "imsmanifest.xml",
-  );
+  // Only the manifest is unpacked; the other entries are just listed.
+  const names = new Set<string>();
+  let manifestName: string | undefined;
+  const files = unzipSync(bytes, {
+    filter: (file) => {
+      if (file.name.length === 0 || file.name.endsWith("/")) return false;
+      names.add(file.name);
+      if (manifestName || file.name.toLowerCase() !== "imsmanifest.xml") return false;
+      if (Math.max(file.size, file.originalSize) > MAX_MANIFEST_BYTES) {
+        throw new Error("scorm_manifest_too_large");
+      }
+      manifestName = file.name;
+      return true;
+    },
+  });
   if (!manifestName) throw new Error("scorm_manifest_missing");
+  const fileNames = [...names];
   const manifest = new TextDecoder().decode(files[manifestName]);
-  const version: "1.2" | "2004" =
-    /adlcp_v1p3|adlseq_v1p3|adlnav_v1p3|imsss|(?:schemaVersion|schemaversion)[^>]*>[^<]*2004/i.test(
-      manifest,
-    )
-      ? "2004"
-      : "1.2";
+  const version: "1.2" | "2004" = isScorm2004(manifest) ? "2004" : "1.2";
   const resourceById = new Map<string, { href: string; isSco: boolean }>();
-  for (const match of manifest.matchAll(/<resource\b([^>]*)>/gi)) {
-    const attributes = match[1] ?? "";
+  for (const attributes of tagAttributes(manifest, "resource")) {
     const identifier = attributeValue(attributes, "identifier");
     const href = attributeValue(attributes, "href");
     if (!identifier || !href) continue;
@@ -365,8 +371,8 @@ export function parseScormManifest(bytes: Uint8Array): ScormPackageInfoDto {
       .map(([identifier]) => identifier),
   );
   const orderedLaunches: string[] = [];
-  for (const match of manifest.matchAll(/<item\b([^>]*)>/gi)) {
-    const identifierRef = attributeValue(match[1] ?? "", "identifierref");
+  for (const attributes of tagAttributes(manifest, "item")) {
+    const identifierRef = attributeValue(attributes, "identifierref");
     if (!identifierRef || !scoResourceIds.has(identifierRef)) continue;
     const resource = resourceById.get(identifierRef);
     if (resource) orderedLaunches.push(resource.href);
@@ -382,14 +388,9 @@ export function parseScormManifest(bytes: Uint8Array): ScormPackageInfoDto {
       entryPoint,
     });
   }
-  const organizationTitle =
-    /<organization\b[^>]*>[\s\S]*?<title\b[^>]*>([\s\S]*?)<\/title>/i
-      .exec(manifest)?.[1]
-      ?.replace(/<[^>]+>/g, "")
-      .trim();
   return {
     version,
-    title: organizationTitle || "Untitled SCORM Course",
+    title: organizationTitle(manifest) ?? "Untitled SCORM Course",
     entryPoint,
     scoCount: orderedLaunches.length,
     fileCount: fileNames.length,
