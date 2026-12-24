@@ -881,6 +881,19 @@ describe.serial("school website", () => {
         if (failDeletes) throw new Error("media service unavailable");
         deletedAssets.push(input.mediaLitId);
       }
+      override async getAsset(input: { schoolId: string; mediaLitId: string }) {
+        return {
+          mediaLitId: input.mediaLitId,
+          group: input.schoolId,
+          canonicalUrl: `https://cdn.example.com/${input.mediaLitId}`,
+          thumbnailUrl: null,
+          fileName: input.mediaLitId,
+          mimeType: "image/png",
+          byteSize: 10,
+          width: null,
+          height: null,
+        };
+      }
     })();
     const { runtime, world, admin, clock } = await setup({ mediaLit });
     try {

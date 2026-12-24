@@ -5,7 +5,7 @@ import {
 } from "@courselit/api-contract";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
-import { MemoryMediaLitClient } from "./media.js";
+import { type MediaLitAsset, MemoryMediaLitClient } from "./media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
@@ -14,6 +14,21 @@ function cookieFrom(headers?: Record<string, string>) {
   const header = headers?.["Set-Cookie"];
   if (!header) throw new Error("missing_set_cookie");
   return header.split(";", 1)[0]!;
+}
+
+/** A sealed file as the media service describes it. */
+function schoolAsset(mediaLitId: string, group: string | null): MediaLitAsset {
+  return {
+    mediaLitId,
+    group,
+    canonicalUrl: `https://cdn.example.com/${mediaLitId}`,
+    thumbnailUrl: null,
+    fileName: mediaLitId,
+    mimeType: "image/png",
+    byteSize: 10,
+    width: null,
+    height: null,
+  };
 }
 
 describe.serial("media library", () => {
@@ -913,11 +928,70 @@ describe.serial("media library", () => {
     await runtime.close();
   });
 
+  it("deletes a file only when it is the entry's own", async () => {
+    const deletedAssets: string[] = [];
+    const groups = new Map<string, string | null>();
+    const mediaLit = new (class extends MemoryMediaLitClient {
+      override async deleteAsset(input: { schoolId: string; mediaLitId: string }) {
+        deletedAssets.push(input.mediaLitId);
+      }
+      override async getAsset(input: { schoolId: string; mediaLitId: string }) {
+        const group = groups.get(input.mediaLitId);
+        if (group === undefined) throw new Error("medialit_request_failed_404");
+        return schoolAsset(input.mediaLitId, group);
+      }
+    })();
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock, mediaLit });
+    const world = await seedWorld(runtime, clock);
+    const add = async (name: string, recorded: string | null, reported?: string | null) => {
+      if (reported !== undefined) groups.set(name, reported);
+      const now = clock.now();
+      await runtime.db.insert(schema.media).values({
+        id: crypto.randomUUID(),
+        publicId: `med_${name}`,
+        schoolId: world.schoolA.id,
+        mediaLitId: name,
+        mediaLitGroup: recorded,
+        canonicalUrl: `https://cdn.example.com/${name}`,
+        fileName: name,
+        mimeType: "image/png",
+        byteSize: 10,
+        kind: "image",
+        accessPolicy: "public",
+        createdAt: now,
+        updatedAt: now,
+      });
+    };
+    await add("own", null, world.schoolA.id);
+    await add("moved", "old-school", "old-school");
+    await add("moved-ungrouped", "old-school", null);
+    await add("elsewhere", null, "another-school");
+    await add("gone", "old-school");
+    for (const name of ["own", "moved", "moved-ungrouped", "elsewhere", "gone"]) {
+      const response = await dispatch(runtime, {
+        method: "DELETE",
+        path: `/v1/media/med_${name}`,
+        headers: {
+          cookie: world.owner.sessionCookie,
+          "x-school-id": world.schoolA.publicId,
+        },
+      });
+      expect(response.status).toBeLessThan(300);
+    }
+    expect(deletedAssets).toEqual(["own", "moved", "moved-ungrouped"]);
+    expect(await runtime.db.select().from(schema.media)).toEqual([]);
+    await runtime.close();
+  });
+
   it("deletes media only a deleted product used", async () => {
     const deletedAssets: string[] = [];
     const mediaLit = new (class extends MemoryMediaLitClient {
       override async deleteAsset(input: { schoolId: string; mediaLitId: string }) {
         deletedAssets.push(input.mediaLitId);
+      }
+      override async getAsset(input: { schoolId: string; mediaLitId: string }) {
+        return schoolAsset(input.mediaLitId, input.schoolId);
       }
     })();
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));

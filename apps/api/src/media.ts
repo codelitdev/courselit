@@ -1597,6 +1597,30 @@ export async function listMediaReferences(
   };
 }
 
+/**
+ * Deletes an entry's file at the media service. An entry moved from an older
+ * school may name a file that is gone or isn't the school's; then only the
+ * entry goes.
+ */
+async function deleteMediaFile(
+  client: MediaLitClient,
+  schoolId: string,
+  media: { mediaLitId: string; mediaLitGroup: string | null },
+): Promise<void> {
+  const file = { schoolId, mediaLitId: media.mediaLitId };
+  try {
+    if (!isAssetOfMedia(await client.getAsset(file), media, schoolId)) return;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (message === "medialit_request_failed_404") return;
+    // An answer without the file's details can't be checked: a moved file is
+    // left where it is, the school's own upload is deleted.
+    if (!message.startsWith("medialit_invalid_")) throw error;
+    if (media.mediaLitGroup !== null) return;
+  }
+  await client.deleteAsset(file);
+}
+
 export async function deleteMedia(
   db: AppDb,
   ctx: Ctx,
@@ -1632,7 +1656,7 @@ export async function deleteMedia(
     .set({ status: "deleting", updatedAt: clock.now() })
     .where(eq(schema.media.id, row.id));
   try {
-    await client.deleteAsset({ schoolId: ctx.tenantId!, mediaLitId: row.mediaLitId });
+    await deleteMediaFile(client, ctx.tenantId!, row);
   } catch {
     return { ok: false, error: createPlatformError("internal_error") };
   }
@@ -1689,10 +1713,7 @@ export async function deleteUnreferencedMedia(
       .returning();
     if (!claimed) continue;
     try {
-      await client.deleteAsset({
-        schoolId: input.schoolId,
-        mediaLitId: claimed.mediaLitId,
-      });
+      await deleteMediaFile(client, input.schoolId, claimed);
     } catch {
       await db
         .update(schema.media)
