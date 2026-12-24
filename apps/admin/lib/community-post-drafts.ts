@@ -234,6 +234,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   scheduled_in_past: "Pick a time in the future.",
   space_deleted: "Pick a space for this post first.",
   invalid_title: "Add a title first.",
+  invalid_content: "The post's text isn't valid. Write it again.",
 };
 
 /** A friendly message for an API `details.reason` from the drafts endpoints. */

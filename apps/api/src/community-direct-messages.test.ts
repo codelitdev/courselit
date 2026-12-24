@@ -521,6 +521,15 @@ describe.serial("direct messages (#988)", () => {
     ).toBe(201);
     clock.set("2026-03-01T01:02:00.000Z");
     expect((await send("alice", opened.id, "   ")).status).toBe(400);
+    const text = { type: "paragraph", content: [{ type: "text", text: "@x" }] };
+    for (const node of [
+      null,
+      { type: "text", text: "@x", marks: 5 },
+      { type: "image", attrs: { src: "https://elsewhere.example/a.png" } },
+    ]) {
+      const content = JSON.stringify({ type: "doc", content: [text, node] });
+      expect((await send("alice", opened.id, content)).status).toBe(400);
+    }
 
     const bobList = await conversations("bob");
     expect(bobList.enabled).toBe(true);

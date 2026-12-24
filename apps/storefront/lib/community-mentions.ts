@@ -1,6 +1,11 @@
 import {
+  communityDocText,
+  readCommunityDoc,
+} from "@courselit/api-contract/community-content";
+import {
   type MentionDoc,
   type MentionedMember,
+  type MentionNode,
   mentionHref,
   plainTextMentionDoc,
   renderMentions,
@@ -54,34 +59,37 @@ export function insertMention(
   return tr;
 }
 
-function parseDoc(value: string): MentionDoc | null {
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (
-      parsed &&
-      typeof parsed === "object" &&
-      (parsed as { type?: unknown }).type === "doc" &&
-      Array.isArray((parsed as { content?: unknown }).content)
-    ) {
-      return parsed as MentionDoc;
-    }
-  } catch {
-    // Plain text.
-  }
-  return null;
+/** Blocks that load something from another site when they are shown. */
+const REMOTE_BLOCKS = new Set(["image", "webPreview", "h5p"]);
+
+function withoutRemoteBlocks(nodes: MentionNode[]): MentionNode[] {
+  return nodes
+    .filter((node) => !node.type || !REMOTE_BLOCKS.has(node.type))
+    .map((node) =>
+      node.content ? { ...node, content: withoutRemoteBlocks(node.content) } : node,
+    );
 }
 
 /**
  * The rich text to show for a post's or comment's stored content, with its
  * mentions showing current names (see `renderMentions`). Plain text with
  * `@[Name](id)` tokens becomes rich text; other plain text gives null, for
- * the caller to show as text.
+ * the caller to show as text. Parts of a document without a readable shape are
+ * left out. Direct messages hold text only (`textOnly`).
  */
 export function communityContentForReaders(
   value: string,
   mentions: readonly MentionedMember[] = [],
+  options: { textOnly?: boolean } = {},
 ): TextEditorContent | null {
-  const doc = parseDoc(value) ?? plainTextMentionDoc(value);
+  const doc: MentionDoc | null = readCommunityDoc(value) ?? plainTextMentionDoc(value);
   if (!doc) return null;
+  if (options.textOnly) doc.content = withoutRemoteBlocks(doc.content);
   return renderMentions(doc, mentions) as TextEditorContent;
+}
+
+/** Stored content as plain text, for when its rich text can't be drawn. */
+export function communityContentText(value: string): string {
+  const doc = readCommunityDoc(value);
+  return doc ? communityDocText(doc) : value;
 }

@@ -58,6 +58,7 @@ import * as schema from "./db/schema/index.js";
 import { isUniqueViolation } from "./db/unique-violation.js";
 import { banInForce, muteInForce } from "./learner-memberships.js";
 import { schoolLearnerTranslator } from "./learner-translator.js";
+import { communityContentAccepted } from "./media.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import { createAdminNotification, createLearnerNotification } from "./notifications.js";
 import type { CourseLitPermission } from "./permissions.js";
@@ -1015,6 +1016,7 @@ export async function sendLearnerDirectMessage(
   if (!conversation) return notFound();
   const content = input.content.trim();
   if (!content || !directMessagePreview(content)) return invalid();
+  if (!(await communityContentAccepted(db, viewer.schoolId, content))) return invalid();
   const recipientId = otherAccountId(conversation, viewer.learnerId);
   const [all, blocks] = await Promise.all([
     standings(
