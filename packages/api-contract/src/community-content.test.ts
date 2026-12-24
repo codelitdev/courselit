@@ -77,6 +77,34 @@ describe("community content", () => {
     });
   }
 
+  it("keeps the addresses of older blocks only where they can be opened", () => {
+    const url = (type: string, name: string, value: string) =>
+      readCommunityDoc(doc({ type, attrs: { [name]: value } }))!.content[0]!.attrs![
+        name
+      ];
+    for (const [type, name] of [
+      ["button", "href"],
+      ["card", "href"],
+      ["webPreview", "url"],
+    ]) {
+      for (const good of ["https://a.example/x", "/products", "mailto:a@a.example"]) {
+        expect(url(type!, name!, good)).toBe(good);
+      }
+      for (const bad of [
+        "javascript:alert(1)",
+        " javascript:x",
+        "data:text/html,x",
+        "//a.example",
+      ]) {
+        expect(url(type!, name!, bad)).toBeNull();
+      }
+    }
+    expect(url("h5p", "src", "https://acme.h5p.com/content/1/embed")).toStartWith(
+      "https://acme",
+    );
+    expect(url("h5p", "src", "https://h5p.com.a.example/x")).toBeNull();
+  });
+
   it("limits nesting", () => {
     const nest = (levels: number) => {
       let node: unknown = paragraph(text("x"));

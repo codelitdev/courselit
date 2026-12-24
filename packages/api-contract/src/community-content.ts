@@ -25,7 +25,9 @@ function isRecord(value: unknown): value is RichTextRecord {
 }
 
 /** The document in `content`, or null when it is plain text. */
-function richTextDoc(content: string): (RichTextRecord & { content: unknown[] }) | null {
+function richTextDoc(
+  content: string,
+): (RichTextRecord & { content: unknown[] }) | null {
   try {
     const parsed: unknown = JSON.parse(content);
     if (isRecord(parsed) && parsed.type === "doc" && Array.isArray(parsed.content)) {
@@ -71,16 +73,39 @@ export function isWellFormedCommunityContent(content: string): boolean {
   return !doc || doc.content.every((node) => isWellFormedNode(node, 1));
 }
 
+/** Attributes older blocks link or load from; the editor checks them only on
+ * the way in, so they are checked here before the block is drawn. */
+const BLOCK_URL_ATTRS: Record<string, string> = {
+  button: "href",
+  card: "href",
+  webPreview: "url",
+  h5p: "src",
+};
+
+function isBlockUrl(type: string, value: unknown): boolean {
+  if (value == null) return true;
+  if (typeof value !== "string") return false;
+  if (type === "h5p")
+    return /^https:\/\/(?:[a-z0-9-]+\.)*h5p\.(?:com|org)\//i.test(value);
+  return /^(?:https?:\/\/|mailto:|#|\/(?![/\\]))/i.test(value);
+}
+
+function cleanAttrs(type: string, attrs: RichTextRecord): RichTextRecord {
+  const name = Object.hasOwn(BLOCK_URL_ATTRS, type) ? BLOCK_URL_ATTRS[type]! : null;
+  return name && !isBlockUrl(type, attrs[name]) ? { ...attrs, [name]: null } : attrs;
+}
+
 function cleanNode(node: unknown, depth: number): CleanRichTextNode[] {
   if (depth > MAX_RICH_TEXT_DEPTH || !isRecord(node)) return [];
   const { type, text, attrs, marks, content, ...rest } = node;
-  if (typeof type !== "string" || (type === "text" && typeof text !== "string")) return [];
+  if (typeof type !== "string" || (type === "text" && typeof text !== "string"))
+    return [];
   return [
     {
       ...rest,
       type,
       ...(typeof text === "string" ? { text } : {}),
-      ...(isRecord(attrs) ? { attrs } : {}),
+      ...(isRecord(attrs) ? { attrs: cleanAttrs(type, attrs) } : {}),
       ...(Array.isArray(marks)
         ? { marks: marks.filter(isMark) as CleanRichTextNode["marks"] }
         : {}),
