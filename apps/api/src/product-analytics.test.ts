@@ -7,6 +7,65 @@ import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 
 describe.serial("product analytics", () => {
+  it("counts a certificate holder as finished, unless it was revoked", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-05T15:30:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const [product] = await runtime.db
+        .select()
+        .from(schema.products)
+        .where(eq(schema.products.publicId, world.noteA.publicId));
+      const userId = `learner_${uuidv7(clock)}`;
+      await runtime.db.insert(schema.user).values({
+        id: userId,
+        name: "Finisher",
+        email: "finisher@example.com",
+        emailVerified: true,
+        createdAt: clock.now(),
+        updatedAt: clock.now(),
+      });
+      const accountId = uuidv7(clock);
+      await runtime.db.insert(schema.schoolAccounts).values({
+        id: accountId,
+        publicId: createPublicId("sca", clock),
+        schoolId: world.schoolA.id,
+        userId,
+        email: "finisher@example.com",
+        displayName: "Finisher",
+        status: "active",
+        createdAt: clock.now(),
+        updatedAt: clock.now(),
+      });
+      await runtime.db.insert(schema.certificates).values({
+        id: uuidv7(clock),
+        publicId: createPublicId("crt", clock),
+        verificationId: "verify-finisher",
+        schoolId: world.schoolA.id,
+        productId: product!.id,
+        schoolAccountId: accountId,
+        issuedAt: new Date("2026-03-04T10:00:00.000Z"),
+      });
+      const completions = async () => {
+        const response = await dispatch(runtime, {
+          method: "GET",
+          path: `/v1/products/${world.noteA.publicId}/analytics?range=7d`,
+          headers: {
+            cookie: world.owner.sessionCookie,
+            "x-school-id": world.schoolA.publicId,
+          },
+        });
+        return (response.body as { completions: { count: number } }).completions.count;
+      };
+      expect(await completions()).toBe(1);
+
+      await runtime.db.update(schema.certificates).set({ revokedAt: clock.now() });
+      expect(await completions()).toBe(0);
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("returns the school-scoped dashboard read model with a complete date series", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-05T15:30:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });

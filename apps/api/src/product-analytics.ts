@@ -1,4 +1,4 @@
-import { and, eq, gte, isNotNull } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull } from "drizzle-orm";
 import { createPlatformError, type Clock, type PlatformError } from "@codelitdev/platform";
 import * as schema from "./db/schema/index.js";
 import type { CourseLitPermission } from "./permissions.js";
@@ -203,6 +203,19 @@ export async function getProductAnalytics(
         isNotNull(schema.lessonProgress.completedAt),
       ),
     );
+  const certificateRows = await db
+    .select({
+      personId: schema.certificates.schoolAccountId,
+      issuedAt: schema.certificates.issuedAt,
+    })
+    .from(schema.certificates)
+    .where(
+      and(
+        eq(schema.certificates.schoolId, ctx.tenantId),
+        eq(schema.certificates.productId, product.id),
+        isNull(schema.certificates.revokedAt),
+      ),
+    );
   const downloadRows = await db
     .select({ date: schema.auditEvents.createdAt })
     .from(schema.auditEvents)
@@ -222,6 +235,7 @@ export async function getProductAnalytics(
           publishedLessonIds: lessonRows.map((lesson) => lesson.id),
           memberships: membershipRows,
           progress: progressRows,
+          certificates: certificateRows,
         })
       : [];
 

@@ -111,6 +111,15 @@ describe("courseCompletionEvents", () => {
     );
   });
 
+  it("keeps counting certificate holders after the course gains a lesson", () => {
+    const certificates = [{ personId: "done", issuedAt: current }];
+    for (const publishedLessonIds of [["l1", "l2"], ["l1", "l2", "l3"], []]) {
+      expect(
+        courseCompletionEvents({ publishedLessonIds, memberships, progress, certificates }),
+      ).toEqual([{ date: current, value: 1 }]);
+    }
+  });
+
   it("counts a person once across their direct and plan-included memberships", () => {
     const events = courseCompletionEvents({
       publishedLessonIds: ["l1"],

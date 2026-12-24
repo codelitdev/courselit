@@ -169,6 +169,8 @@ export async function productCustomerRows(
  * One completion per person who has finished every published lesson of a
  * course (the rule that issues the certificate), dated when they finished
  * the last of them. Draft lessons don't count: learners can't see them.
+ * A certificate records that its holder finished, so they still count after
+ * the course gains lessons.
  */
 export function courseCompletionEvents(input: {
   publishedLessonIds: readonly string[];
@@ -178,8 +180,8 @@ export function courseCompletionEvents(input: {
     lessonId: string;
     completedAt: Date | null;
   }>;
+  certificates?: ReadonlyArray<{ personId: string; issuedAt: Date }>;
 }): AnalyticsEvent[] {
-  if (input.publishedLessonIds.length === 0) return [];
   const published = new Set(input.publishedLessonIds);
   const byMembership = new Map<string, Map<string, Date>>();
   for (const row of input.progress) {
@@ -189,10 +191,12 @@ export function courseCompletionEvents(input: {
     if (!known || row.completedAt < known) lessons.set(row.lessonId, row.completedAt);
     byMembership.set(row.membershipId, lessons);
   }
-  const completedAtByPerson = new Map<string, Date>();
+  const completedAtByPerson = new Map(
+    (input.certificates ?? []).map((row) => [row.personId, row.issuedAt]),
+  );
   for (const membership of input.memberships) {
     const lessons = byMembership.get(membership.id);
-    if (!lessons || lessons.size < published.size) continue;
+    if (published.size === 0 || !lessons || lessons.size < published.size) continue;
     let finishedAt: Date | null = null;
     for (const date of lessons.values()) {
       if (!finishedAt || date > finishedAt) finishedAt = date;
