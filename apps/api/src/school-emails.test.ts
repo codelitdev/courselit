@@ -12,7 +12,8 @@ import {
 } from "./notifications.js";
 import { createLearnerSpacePost, followSpace } from "./spaces.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
-import type { SendSchoolEmailPayload } from "./school-emails.js";
+import { queueSchoolEmails } from "./school-email-batch.js";
+import { queueSchoolEmail, type SendSchoolEmailPayload } from "./school-emails.js";
 import { addLiveDownloadFile } from "./test-download-files.js";
 import { seedWorld } from "./seed.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
@@ -196,6 +197,41 @@ describe("school emails", () => {
         fromName: "School A",
       }),
     ]);
+    await runtime.close();
+  });
+
+  it("holds learner mail while the school is offline, and lets staff and sign-in mail out", async () => {
+    const { runtime, clock, world } = await setUp();
+    const mail = (key: string) => ({
+      to: `${key}@example.com`,
+      subject: key,
+      html: "<p>Hi</p>",
+      text: "Hi",
+      idempotencyKey: key,
+    });
+    const schoolId = world.schoolA.id;
+    // Queued while the school was on, delivered after it went offline.
+    expect(await queueSchoolEmail(runtime.db, schoolId, mail("early"), clock)).toBe("queued");
+    await runtime.db
+      .update(schema.schools)
+      .set({ status: "suspended" })
+      .where(eq(schema.schools.id, schoolId));
+    expect(await queueSchoolEmail(runtime.db, schoolId, mail("receipt"), clock)).toBe("skipped");
+    expect(await queueSchoolEmails(runtime.db, schoolId, [mail("batch")], clock)).toEqual(["skipped"]);
+    expect(await queueSchoolEmail(runtime.db, schoolId, mail("billing"), clock, "staff")).toBe("queued");
+    expect(await queueSchoolEmail(runtime.db, schoolId, mail("code"), clock, "sign_in")).toBe("queued");
+    const sent: unknown[] = [];
+    for (let job = 0; job < 5; job += 1) {
+      await processNextSystemEmailJob(runtime.db, clock, runtime.logger, async (message) => {
+        sent.push(message.to);
+        return "console";
+      });
+    }
+    expect(sent.sort()).toEqual(["billing@example.com", "code@example.com"]);
+    const [early] = (await runtime.db.select().from(schema.integrationOutboxJobs)).filter(
+      (job) => (job.payload as { to?: string }).to === "early@example.com",
+    );
+    expect(early).toMatchObject({ status: "done", lastError: "school_offline" });
     await runtime.close();
   });
 

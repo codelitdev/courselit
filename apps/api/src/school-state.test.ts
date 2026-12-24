@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { schoolSchema } from "@courselit/api-contract";
 import { OPERATION_POLICIES } from "./auth/operation-policy.js";
 import { SCHOOL_STATUSES, type SchoolStatus } from "./db/schema/schools.js";
-import { type SchoolStateActor, schoolStateAllows } from "./school-state.js";
+import { type SchoolStateActor, schoolSendsMail, schoolStateAllows } from "./school-state.js";
 
 const allows = (
   status: SchoolStatus,
@@ -136,5 +136,24 @@ describe("schoolStateAllows", () => {
     for (const status of SCHOOL_STATUSES) {
       expect(typeof allows(status, "owner", "GET", null)).toBe("boolean");
     }
+  });
+});
+
+describe("schoolSendsMail", () => {
+  it("always lets sign-in codes and staff mail out", () => {
+    for (const status of SCHOOL_STATUSES) {
+      expect(schoolSendsMail(status, "sign_in")).toBe(true);
+      expect(schoolSendsMail(status, "staff")).toBe(true);
+    }
+  });
+
+  it("sends learners nothing while the school is offline", () => {
+    const sending = SCHOOL_STATUSES.filter((status) =>
+      schoolSendsMail(status, "transactional"),
+    );
+    expect(sending.sort()).toEqual(["active", "maintenance", "migrating", "read_only"]);
+    expect(
+      SCHOOL_STATUSES.filter((status) => schoolSendsMail(status, "notifications")).sort(),
+    ).toEqual(sending);
   });
 });

@@ -16,6 +16,7 @@ import {
   planIncludesFeature,
   REMOVE_BRANDING_FEATURE,
 } from "./school-plan.js";
+import { schoolSendsMail } from "./school-state.js";
 import { courseLitBadgeUrl } from "./storefront-plan.js";
 import { escapeHtml, type MailStream } from "./system-mail.js";
 import type { AppDb } from "./types.js";
@@ -305,7 +306,8 @@ export async function schoolEmailSender(
  * after its `expiresAt` (see `emailExpiry`), when it is dropped;
  * notifications over theirs are skipped and stay in-app. Every email held
  * back is counted and shown to the school's owners (platform-mail-held.ts).
- * Sign-in codes and staff mail are never capped.
+ * Sign-in codes and staff mail are never capped. While the school is offline
+ * (`schoolSendsMail`), they are all that is queued.
  *
  * Notification mail shares its cap by `priority` (notification-email-policy.ts):
  * broadcast mail stops once the day's notification mail reaches its share,
@@ -325,13 +327,14 @@ export async function queueSchoolEmail(
       name: schema.schools.name,
       locale: schema.schools.locale,
       subdomain: schema.schools.subdomain,
+      status: schema.schools.status,
       lastPlan: schema.schools.lastPlan,
       hideCourseLitBranding: schema.schools.hideCourseLitBranding,
     })
     .from(schema.schools)
     .where(eq(schema.schools.id, schoolId))
     .limit(1);
-  if (!school) return "skipped";
+  if (!school || !schoolSendsMail(school.status, stream)) return "skipped";
 
   const expiresAt = emailExpiry(payload);
   // Already too late to be useful: not a cap's doing, so nothing to report.

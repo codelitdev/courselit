@@ -38,6 +38,7 @@ import { emailExpiry, type SendSchoolEmailPayload } from "./school-emails.js";
 import { sendSystemMail } from "./system-mail.js";
 import { eraseLearnerAccount } from "./learner-erasure.js";
 import { enqueuePlanFeatureSync } from "./plan-features.js";
+import { schoolSendsMail } from "./school-state.js";
 import { loadSchoolSender } from "./sendlit-sender.js";
 import type { AppDb } from "./types.js";
 import {
@@ -1051,6 +1052,19 @@ async function deliverSystemEmailJob(
         { jobId: job.id, schoolId: job.schoolId, stream: payload.stream ?? "transactional" },
         "platform email expired before it could be sent",
       );
+      return;
+    }
+    // The school went offline after this was queued.
+    const [school] = await db
+      .select({ status: schema.schools.status })
+      .from(schema.schools)
+      .where(eq(schema.schools.id, job.schoolId))
+      .limit(1);
+    if (school && !schoolSendsMail(school.status, payload.stream ?? "transactional")) {
+      await db
+        .update(schema.integrationOutboxJobs)
+        .set({ status: "done", lastError: "school_offline", updatedAt: clock.now() })
+        .where(eq(schema.integrationOutboxJobs.id, job.id));
       return;
     }
     await send({
