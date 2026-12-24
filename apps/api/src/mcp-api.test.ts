@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { validateParityManifest } from "@codelitdev/mcp-server-kit";
 import { contract, mcpParityManifest, mcpToolName } from "@courselit/api-contract";
+import { eq } from "drizzle-orm";
+import * as schema from "./db/schema/index.js";
 import { getOperationPolicy } from "./auth/operation-policy.js";
 import { dispatch, mcpFor } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
@@ -358,6 +360,26 @@ describe.serial("one MCP tool per operation", () => {
       { productId: world.noteA.publicId },
     );
     expect((read.body as ToolResult).result?.isError).toBeFalsy();
+    await runtime.close();
+  });
+});
+
+describe.serial("school state", () => {
+  it("refuses changes to a read-only school, and still reads it", async () => {
+    const { runtime, world } = await setup();
+    await runtime.db
+      .update(schema.schools)
+      .set({ status: "read_only" })
+      .where(eq(schema.schools.id, world.schoolA.id));
+    const productId = world.noteA.publicId;
+    const outline = await call(runtime, owner(world), "apply_course_outline", {
+      productId,
+      sections: [{ title: "Basics", lessons: [{ title: "Variables" }] }],
+    });
+    expect(errorCode(outline)).toBe("forbidden");
+    expect(structured(outline).details).toMatchObject({ reason: "school_read_only" });
+    const sections = await call(runtime, owner(world), "list_sections", { productId });
+    expect(structured(sections).items).toEqual([]);
     await runtime.close();
   });
 });
