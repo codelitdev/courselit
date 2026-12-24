@@ -1,5 +1,9 @@
 import { createLearnerTranslator } from "@courselit/learner-i18n";
-import { assertTriggeredMailAllowed } from "./mail-abuse-limits.js";
+import {
+  assertTriggeredMailAllowed,
+  rememberSignInAddress,
+  signInCodesSent,
+} from "./mail-abuse-limits.js";
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import {
   type Clock,
@@ -101,8 +105,8 @@ export function learnerCodeEmail(
 /**
  * Why another code can't be sent yet, and for how long: a short cooldown
  * after each code, then a cap on codes per address per hour. `sentAsc` are
- * the codes sent to this address for this school in the last hour, oldest
- * first.
+ * the codes this visitor had sent to this address for this school in the last
+ * hour, oldest first.
  */
 export function emailCodeWait(sentAsc: readonly Date[], now: Date): PlatformError | null {
   const latest = sentAsc.at(-1);
@@ -139,26 +143,21 @@ export async function requestLearnerEmailCode(
   const refusal = await methodRefusal(db, school, "email", email);
   if (refusal) return { ok: false, error: refusal };
   const now = clock.now();
-  const recent = await db
-    .select({ createdAt: schema.schoolLoginCodes.createdAt })
-    .from(schema.schoolLoginCodes)
-    .where(
-      and(
-        eq(schema.schoolLoginCodes.schoolId, school.id),
-        eq(schema.schoolLoginCodes.email, email),
-        gt(schema.schoolLoginCodes.createdAt, new Date(now.getTime() - EMAIL_CODE_WINDOW_MS)),
-      ),
-    )
-    .orderBy(asc(schema.schoolLoginCodes.createdAt));
+  const clientIp = input.clientIp ?? null;
   const wait = emailCodeWait(
-    recent.map((row) => new Date(row.createdAt)),
+    await signInCodesSent(db, {
+      schoolId: school.id,
+      email,
+      clientIp,
+      since: new Date(now.getTime() - EMAIL_CODE_WINDOW_MS),
+    }),
     now,
   );
   if (wait) return { ok: false, error: wait };
   // Per school, per IP and per address across every school (S14, S28).
   const allowed = await assertTriggeredMailAllowed(
     db,
-    { schoolId: school.id, kind: "sign_in_code", email, clientIp: input.clientIp ?? null },
+    { schoolId: school.id, kind: "sign_in_code", email, clientIp },
     clock,
   );
   if (!allowed.ok) return allowed;
@@ -201,7 +200,7 @@ export async function requestLearnerEmailCode(
  */
 export async function verifyLearnerEmailCode(
   db: AppDb,
-  input: { schoolPublicId: string; email: string; code: string },
+  input: { schoolPublicId: string; email: string; code: string; clientIp?: string | null },
   clock: Clock,
 ): Promise<
   Result<{
@@ -275,6 +274,11 @@ export async function verifyLearnerEmailCode(
     clock,
   );
   if (!signedIn.ok) return signedIn;
+  await rememberSignInAddress(
+    db,
+    { schoolId: school.id, email, clientIp: input.clientIp ?? null },
+    clock,
+  );
   return {
     ok: true,
     value: {
@@ -343,10 +347,6 @@ export async function startLearnerGoogleSignIn(
   return { ok: true, value: { url: url.toString() } };
 }
 
-/** The open Google sign-in request a token names, without using it up. */
-export async function findLearnerGoogleRequest(db: AppDb, token: string, clock: Clock) {
-  const [row] = await db
-    .select()
 /**
  * Whether a sign-in may still return to the host it started on. The host can
  * stop serving the school while the learner is at the provider.
@@ -360,6 +360,10 @@ export async function returnOriginServesSchool(
   return school?.id === schoolId;
 }
 
+/** The open Google sign-in request a token names, without using it up. */
+export async function findLearnerGoogleRequest(db: AppDb, token: string, clock: Clock) {
+  const [row] = await db
+    .select()
     .from(schema.schoolLoginRequests)
     .where(
       and(
@@ -406,13 +410,13 @@ export async function finishLearnerGoogleSignIn(
     .where(eq(schema.schools.id, request.schoolId))
     .limit(1);
   if (!school) return { ok: false, error: createPlatformError("tenant_required") };
+  if (!(await returnOriginServesSchool(db, request.returnOrigin, school.id))) {
+    return { ok: false, error: createPlatformError("tenant_forbidden") };
+  }
   const refusal = await methodRefusal(db, school, "google", input.user.email);
   if (refusal) return { ok: false, error: refusal };
   const admitted = await admitLearner(
     db,
-  if (!(await returnOriginServesSchool(db, request.returnOrigin, school.id))) {
-    return { ok: false, error: createPlatformError("tenant_forbidden") };
-  }
     {
       userId: input.user.id,
       email: input.user.email,

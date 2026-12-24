@@ -655,6 +655,14 @@ import {
 
 export type { DispatchDeps };
 
+/** The caller's network address, as the HTTP edge resolved it. */
+function clientIpFrom(
+  headers: Record<string, string | string[] | undefined>,
+): string | null {
+  const value = headers[CLIENT_IP_HEADER];
+  return (Array.isArray(value) ? value[0] : value) ?? null;
+}
+
 /**
  * Records the "email me about other courses" box a learner submitted at
  * checkout or when enrolling in a free product. The school decides how the
@@ -1567,13 +1575,12 @@ async function dispatchRequest(
       if (!schoolPublicId) return errorResponse(createPlatformError("tenant_required"));
       const human = await verifyCaptcha(request.headers);
       if (!human.ok) return errorResponse(human.error);
-      const clientIp = request.headers[CLIENT_IP_HEADER];
       const result = await requestLearnerEmailCode(
         deps.db,
         {
           schoolPublicId,
           email: parsed.data.email,
-          clientIp: (Array.isArray(clientIp) ? clientIp[0] : clientIp) ?? null,
+          clientIp: clientIpFrom(request.headers),
         },
         deps.clock,
       );
@@ -1589,7 +1596,12 @@ async function dispatchRequest(
       const requestId = requestIdFrom(request, deps);
       const result = await verifyLearnerEmailCode(
         deps.db,
-        { schoolPublicId, email: parsed.data.email, code: parsed.data.code },
+        {
+          schoolPublicId,
+          email: parsed.data.email,
+          code: parsed.data.code,
+          clientIp: clientIpFrom(request.headers),
+        },
         deps.clock,
       );
       if (!result.ok) return errorResponse(result.error);
@@ -4591,6 +4603,15 @@ async function dispatchRequest(
         if (!parsed.success) {
           return errorResponse(createPlatformError("validation_failed"));
         }
+        if (context.credential.kind === "api_key") {
+          const refusal = await runningSequenceRefusal(
+            deps.db,
+            context.tenantId!,
+            deps.clock,
+            sequenceId,
+          );
+          if (refusal) return errorResponse(refusal);
+        }
         const result = await updateSequenceEmail(
           deps.db,
           context.tenantId!,
@@ -4603,15 +4624,6 @@ async function dispatchRequest(
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
       }
-        if (context.credential.kind === "api_key") {
-          const refusal = await runningSequenceRefusal(
-            deps.db,
-            context.tenantId!,
-            deps.clock,
-            sequenceId,
-          );
-          if (refusal) return errorResponse(refusal);
-        }
       if (request.method === "DELETE") {
         const result = await deleteSequenceEmail(
           deps.db,
@@ -4637,6 +4649,15 @@ async function dispatchRequest(
       if (!parsed.success) {
         return errorResponse(createPlatformError("validation_failed"));
       }
+      if (context.credential.kind === "api_key") {
+        const refusal = await runningSequenceRefusal(
+          deps.db,
+          context.tenantId!,
+          deps.clock,
+          sequenceId,
+        );
+        if (refusal) return errorResponse(refusal);
+      }
       const result = await addSequenceEmail(
         deps.db,
         context.tenantId!,
@@ -4649,15 +4670,6 @@ async function dispatchRequest(
         : errorResponse(result.error);
     }
 
-      if (context.credential.kind === "api_key") {
-        const refusal = await runningSequenceRefusal(
-          deps.db,
-          context.tenantId!,
-          deps.clock,
-          sequenceId,
-        );
-        if (refusal) return errorResponse(refusal);
-      }
     const sequenceMatch = /^\/v1\/school\/mails\/sequences\/([^/]+)$/.exec(path);
     if (sequenceMatch) {
       const sequenceId = decodeURIComponent(sequenceMatch[1]!);
@@ -4683,6 +4695,15 @@ async function dispatchRequest(
         if (!parsed.success) {
           return errorResponse(createPlatformError("validation_failed"));
         }
+        if (context.credential.kind === "api_key") {
+          const refusal = await runningSequenceRefusal(
+            deps.db,
+            context.tenantId!,
+            deps.clock,
+            sequenceId,
+          );
+          if (refusal) return errorResponse(refusal);
+        }
         const result = await updateSequence(
           deps.db,
           context.tenantId!,
@@ -4695,15 +4716,6 @@ async function dispatchRequest(
           : errorResponse(result.error);
       }
       if (request.method === "DELETE") {
-        if (context.credential.kind === "api_key") {
-          const refusal = await runningSequenceRefusal(
-            deps.db,
-            context.tenantId!,
-            deps.clock,
-            sequenceId,
-          );
-          if (refusal) return errorResponse(refusal);
-        }
         if (!context.permissions.has("contacts:write")) {
           return errorResponse(createPlatformError("forbidden"));
         }
@@ -5997,6 +6009,7 @@ async function dispatchRequest(
             principalId: context.principalId,
             requestId: context.requestId,
             permissions: context.permissions,
+            isOwner: school.value.isOwner,
           },
           contactId,
           parsed.data,
@@ -6018,6 +6031,7 @@ async function dispatchRequest(
             principalId: context.principalId,
             requestId: context.requestId,
             permissions: context.permissions,
+            isOwner: school.value.isOwner,
           },
           contactId,
           deps.clock,
@@ -6037,7 +6051,6 @@ async function dispatchRequest(
         const result = await listContactSegments(deps.db, {
           schoolId: context.tenantId,
           publicSchoolId: school.value.publicId,
-            isOwner: school.value.isOwner,
           principalId: context.principalId,
           requestId: context.requestId,
           permissions: context.permissions,
@@ -6059,7 +6072,6 @@ async function dispatchRequest(
           {
             schoolId: context.tenantId,
             publicSchoolId: school.value.publicId,
-            isOwner: school.value.isOwner,
             principalId: context.principalId,
             requestId: context.requestId,
             permissions: context.permissions,
