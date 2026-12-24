@@ -1579,7 +1579,10 @@ async function startCommunityTrial(
     };
     const existing = (
       await tx
-        .select({ id: schema.communitySubscriptions.id })
+        .select({
+          id: schema.communitySubscriptions.id,
+          checkoutId: schema.communitySubscriptions.checkoutId,
+        })
         .from(schema.communitySubscriptions)
         .where(
           eq(
@@ -1589,6 +1592,10 @@ async function startCommunityTrial(
         )
         .limit(1)
     )[0];
+    // The trial start only ever describes its own checkout's subscription.
+    if (existing && existing.checkoutId !== current.id) {
+      throw new Error("subscription_checkout_mismatch");
+    }
     if (existing) {
       await tx
         .update(schema.communitySubscriptions)

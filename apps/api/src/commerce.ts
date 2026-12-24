@@ -2273,13 +2273,20 @@ async function startProductTrial(
     }
     const existing = (
       await tx
-        .select({ id: schema.storefrontSubscriptions.id })
+        .select({
+          id: schema.storefrontSubscriptions.id,
+          checkoutId: schema.storefrontSubscriptions.checkoutId,
+        })
         .from(schema.storefrontSubscriptions)
         .where(
           eq(schema.storefrontSubscriptions.providerSubscriptionId, subscriptionId),
         )
         .limit(1)
     )[0];
+    // The trial start only ever describes its own checkout's subscription.
+    if (existing && existing.checkoutId !== current.id) {
+      throw new Error("subscription_checkout_mismatch");
+    }
     const currentPeriodEnd = dateValue(data.current_period_end) ?? endsAt;
     if (existing) {
       await tx

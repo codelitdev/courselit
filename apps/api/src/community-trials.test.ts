@@ -871,6 +871,28 @@ describe.serial("community trials: Stripe lifecycle", () => {
     await env.runtime.close();
   });
 
+  it("doesn't change another checkout's subscription when a trial start names it", async () => {
+    const env = await setup("stripe");
+    const first = await env.signUp("first-trial@example.com");
+    await stripeTrial(env, first, "sub_first");
+    const before = (await state(env, first)).subscriptions[0];
+
+    const second = await env.signUp("second-trial@example.com");
+    const checkout = await startCheckout(env, second);
+    const wrong = await env.deliver(
+      stripeEvent(
+        "customer.subscription.created",
+        stripeSubscription(checkout.metadata, "sub_first", "trialing"),
+      ),
+    );
+    expect(wrong.status).toBe(400);
+    const after = await state(env, second);
+    expect(after.subscriptions).toEqual([before!]);
+    expect(after.membership?.status).toBe("pending");
+    expect(after.attempt?.status).toBe("pending");
+    await env.runtime.close();
+  });
+
   it("handles a failed first charge like a failed renewal, and a retry converts it", async () => {
     const env = await setup("stripe");
     const productId = await includeAProduct(env);
