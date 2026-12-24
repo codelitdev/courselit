@@ -14,7 +14,7 @@ import {
   type CommunityPostDraftStatus,
   nextWeeklyOccurrence,
 } from "@courselit/api-contract";
-import { and, asc, desc, eq, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lte, notInArray } from "drizzle-orm";
 import type { Logger } from "pino";
 import {
   communityContentHasText,
@@ -592,6 +592,15 @@ class DraftPublishError extends Error {
   }
 }
 
+/** Whether Postgres refused a value (class 22, such as a NUL character in text). */
+function isDataError(error: unknown): boolean {
+  for (let current = error; current instanceof Error; current = current.cause) {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === "string" && /^22[0-9A-Z]{3}$/.test(code)) return true;
+  }
+  return false;
+}
+
 /**
  * Publishes scheduled posts that are due, one at a time. Each is locked with
  * FOR UPDATE SKIP LOCKED and published in the same transaction that removes it
@@ -607,53 +616,75 @@ export async function processScheduledCommunityPosts(
 ): Promise<number> {
   const limit = options.limit ?? 100;
   let published = 0;
+  // Posts an unexpected error stopped. They stay scheduled for the next pass,
+  // and this one goes on with the posts due after them.
+  const failures: Array<{ draftId: string; error: unknown }> = [];
   for (let attempt = 0; attempt < limit; attempt += 1) {
-    const outcome = await db.transaction(async (rawTx) => {
-      const tx = rawTx as unknown as AppDb;
-      const now = clock.now();
-      const [row] = await tx
-        .select()
-        .from(schema.communityPostDrafts)
-        .where(
-          and(
-            eq(schema.communityPostDrafts.status, "scheduled"),
-            lte(schema.communityPostDrafts.scheduledAt, now),
-          ),
-        )
-        .orderBy(asc(schema.communityPostDrafts.scheduledAt))
-        .for("update", { skipLocked: true })
-        .limit(1);
-      if (!row) return null;
-      const savepoint = await tx
-        .transaction(async (rawInner) => {
-          const inner = rawInner as unknown as AppDb;
-          const result = await publishDraftRow(inner, row, null, clock, true);
-          if (!result.ok) throw new DraftPublishError(result);
-          return result;
-        })
-        .catch((error: unknown) => {
-          if (error instanceof DraftPublishError) return error.outcome;
-          throw error;
-        });
-      if (!savepoint.ok) {
-        await tx
-          .update(schema.communityPostDrafts)
-          .set({
-            status: "draft",
-            scheduledAt: null,
-            timeZone: null,
-            repeat: "none",
-            failureReason: savepoint.reason,
-            updatedAt: now,
+    let currentDraftId: string | undefined;
+    const outcome = await db
+      .transaction(async (rawTx) => {
+        const tx = rawTx as unknown as AppDb;
+        const now = clock.now();
+        const [row] = await tx
+          .select()
+          .from(schema.communityPostDrafts)
+          .where(
+            and(
+              eq(schema.communityPostDrafts.status, "scheduled"),
+              lte(schema.communityPostDrafts.scheduledAt, now),
+              failures.length > 0
+                ? notInArray(
+                    schema.communityPostDrafts.id,
+                    failures.map((failure) => failure.draftId),
+                  )
+                : undefined,
+            ),
+          )
+          .orderBy(asc(schema.communityPostDrafts.scheduledAt))
+          .for("update", { skipLocked: true })
+          .limit(1);
+        if (!row) return null;
+        currentDraftId = row.id;
+        const savepoint = await tx
+          .transaction(async (rawInner) => {
+            const inner = rawInner as unknown as AppDb;
+            const result = await publishDraftRow(inner, row, null, clock, true);
+            if (!result.ok) throw new DraftPublishError(result);
+            return result;
           })
-          .where(eq(schema.communityPostDrafts.id, row.id));
-        options.logger?.warn(
-          { draft_id: row.publicId, reason: savepoint.reason },
-          "scheduled community post could not be published",
-        );
-      }
-      return savepoint;
-    });
+          .catch((error: unknown) => {
+            if (error instanceof DraftPublishError) return error.outcome;
+            // The database refuses what the post holds, so trying again can't
+            // work: its author gets it back as a draft.
+            if (isDataError(error))
+              return { ok: false as const, reason: "publish_failed" as const };
+            throw error;
+          });
+        if (!savepoint.ok) {
+          await tx
+            .update(schema.communityPostDrafts)
+            .set({
+              status: "draft",
+              scheduledAt: null,
+              timeZone: null,
+              repeat: "none",
+              failureReason: savepoint.reason,
+              updatedAt: now,
+            })
+            .where(eq(schema.communityPostDrafts.id, row.id));
+          options.logger?.warn(
+            { draft_id: row.publicId, reason: savepoint.reason },
+            "scheduled community post could not be published",
+          );
+        }
+        return savepoint;
+      })
+      .catch((error: unknown) => {
+        if (!currentDraftId) throw error;
+        failures.push({ draftId: currentDraftId, error });
+        return "failed" as const;
+      });
+    if (outcome === "failed") continue;
     if (!outcome) break;
     if (!outcome.ok) continue;
     published += 1;
@@ -670,5 +701,6 @@ export async function processScheduledCommunityPosts(
       );
     }
   }
+  if (failures[0]) throw failures[0].error;
   return published;
 }
