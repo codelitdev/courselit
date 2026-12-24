@@ -76,6 +76,6 @@ Only pages you created yourself can be deleted. The menu doesn't appear on syste
 
 ## Page addresses
 
-A page you create is served at `/` followed by its address, for example `/about-us`. A few addresses are reserved for other parts of your site and can't be used for a page: `blog`, `products`, `communities`, `join`, `login`, `logout`, `checkout`, `dashboard`, `course` and `p`.
+A page you create is served at `/` followed by its address, for example `/about-us`. A few addresses are reserved for other parts of your site and can't be used for a page: `blog`, `products`, `communities`, `join`, `login`, `logout`, `checkout`, `dashboard`, `course`, `p`, `product`, `events`, `certificates`, `newsletter`, `unsubscribe`, `auth`, `api` and `schools`. If you name a page after one of them, its address gets a number, such as `/events-2`.
 
 You change a page's address in the [page editor](/docs/website/page-editor#change-the-page-address).
