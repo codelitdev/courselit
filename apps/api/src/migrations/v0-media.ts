@@ -1,5 +1,5 @@
 import { type Clock, createPublicId, uuidv7 } from "@codelitdev/platform";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import { kindForMime, type MediaLitClient } from "../media.js";
 import type { AppDb } from "../types.js";
@@ -13,7 +13,7 @@ import type { AppDb } from "../types.js";
  */
 export type V0Media = {
   mediaLitId: string;
-  /** Null for a private file: v0 doesn't store its (signed) URL. */
+  /** Null for a private file, whose URL is signed each time it's read. */
   url: string | null;
   thumbnailUrl: string | null;
   fileName: string;
@@ -46,14 +46,14 @@ export function parseV0Media(value: unknown): V0Media | null {
   const mimeType = text(record.mimeType).toLowerCase();
   if (!mediaLitId || !mimeType) return null;
   const accessPolicy = record.access === "private" ? "private" : "public";
-  const url = httpUrl(record.file);
+  const url = accessPolicy === "public" ? httpUrl(record.file) : null;
   // A public file is read from its stored URL; without one it can't be shown.
   if (accessPolicy === "public" && !url) return null;
   const size = Number(record.size);
   return {
     mediaLitId,
     url,
-    thumbnailUrl: httpUrl(record.thumbnail),
+    thumbnailUrl: accessPolicy === "public" ? httpUrl(record.thumbnail) : null,
     fileName: text(record.originalFileName) || mediaLitId,
     mimeType,
     byteSize: Number.isSafeInteger(size) && size >= 0 ? size : 0,
@@ -227,12 +227,50 @@ function httpStatus(error: unknown): number | null {
   return match ? Number(match[1]) : null;
 }
 
+function originOf(url: string): string | null {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
+/** What the installation's other schools have of these files and this group. */
+async function otherSchoolsFiles(
+  db: AppDb,
+  input: { schoolId: string; mediaLitIds: readonly string[]; group: string },
+): Promise<{ mediaLitIds: Set<string>; holdGroup: boolean }> {
+  const elsewhere = and(ne(schema.media.schoolId, input.schoolId), ne(schema.schools.status, "deleted"));
+  const mediaLitIds = new Set<string>();
+  for (let start = 0; start < input.mediaLitIds.length; start += 1000) {
+    const rows = await db
+      .select({ mediaLitId: schema.media.mediaLitId })
+      .from(schema.media)
+      .innerJoin(schema.schools, eq(schema.schools.id, schema.media.schoolId))
+      .where(and(elsewhere, inArray(schema.media.mediaLitId, input.mediaLitIds.slice(start, start + 1000))));
+    for (const row of rows) mediaLitIds.add(row.mediaLitId);
+  }
+  const [moved] = await db
+    .select({ id: schema.media.id })
+    .from(schema.media)
+    .innerJoin(schema.schools, eq(schema.schools.id, schema.media.schoolId))
+    .where(and(elsewhere, eq(schema.media.mediaLitGroup, input.group)))
+    .limit(1);
+  // A school's own uploads are in the group named by its ID.
+  const schools = await db.select({ id: schema.schools.id }).from(schema.schools).where(ne(schema.schools.id, input.schoolId));
+  return { mediaLitIds, holdGroup: Boolean(moved) || schools.some(({ id }) => id === input.group) };
+}
+
 /**
  * Asks the installation's MediaLit server for each file the moved school's
  * catalog records. They are only found there when the installation uses the
  * MediaLit server and API key the v0 school used. A file that is found
  * under another group than the one recorded gets the group MediaLit reports,
  * so reads that check the group accept it.
+ *
+ * An installation with several schools (`v0Group`) shares one MediaLit app
+ * between them, so there a file must be in the v0 school's group, or in none,
+ * and not be another school's. One that isn't counts as missing.
  */
 export async function checkV0MediaOnServer(
   db: AppDb,
@@ -240,6 +278,12 @@ export async function checkV0MediaOnServer(
     schoolId: string;
     mediaLit: MediaLitLookup;
     clock: Clock;
+    /**
+     * The v0 school's MediaLit group, when the installation holds other
+     * schools too. Null on a one-school installation: every file its MediaLit
+     * app has is the school's.
+     */
+    v0Group: string | null;
     concurrency?: number;
     /** Waits between retries; tests pass one that doesn't. */
     sleep?: (ms: number) => Promise<void>;
@@ -252,6 +296,8 @@ export async function checkV0MediaOnServer(
       mediaLitId: schema.media.mediaLitId,
       mediaLitGroup: schema.media.mediaLitGroup,
       accessPolicy: schema.media.accessPolicy,
+      canonicalUrl: schema.media.canonicalUrl,
+      thumbnailUrl: schema.media.thumbnailUrl,
     })
     .from(schema.media)
     .where(and(eq(schema.media.schoolId, input.schoolId), isNotNull(schema.media.mediaLitGroup)));
@@ -260,6 +306,20 @@ export async function checkV0MediaOnServer(
     failure: null,
   };
   const updates: Array<{ id: string; set: Partial<typeof schema.media.$inferInsert> }> = [];
+  const others =
+    input.v0Group === null
+      ? null
+      : await otherSchoolsFiles(db, { schoolId: input.schoolId, mediaLitIds: rows.map((row) => row.mediaLitId), group: input.v0Group });
+  const isOwn = (mediaLitId: string, group: string | null) =>
+    !others ||
+    (!others.mediaLitIds.has(mediaLitId) &&
+      (group === null || (group === input.v0Group && !others.holdGroup)));
+  /** Where MediaLit serves this school's files from, by the ones it found. */
+  const servedFrom = new Set<string>();
+  /** Files MediaLit has but doesn't fully describe, so it gives no URL. */
+  const undescribed: string[] = [];
+  // Nothing reads a URL that only the bundle vouches for.
+  const unconfirmed = (mediaLitId: string) => ({ canonicalUrl: placeholderUrl(mediaLitId), thumbnailUrl: null });
   let next = 0;
   // When MediaLit asks to slow down, every worker waits until then.
   let pausedUntil = 0;
@@ -297,17 +357,27 @@ export async function checkV0MediaOnServer(
       const row = rows[next++]!;
       try {
         const asset = await lookup(row.mediaLitId);
+        if (!isOwn(row.mediaLitId, asset.group)) {
+          check.counts.missing += 1;
+          // No group, so nothing reads or deletes the other school's file
+          // through this entry (`isAssetOfMedia`).
+          updates.push({ id: row.id, set: { ...unconfirmed(row.mediaLitId), mediaLitGroup: null } });
+          continue;
+        }
         check.counts.found += 1;
+        const origin = originOf(asset.canonicalUrl);
+        if (origin) servedFrom.add(origin);
         updates.push({
           id: row.id,
           set: {
             // A file without a group in MediaLit keeps the one recorded for it.
             ...(asset.group === null ? {} : { mediaLitGroup: asset.group }),
             byteSize: asset.byteSize,
+            thumbnailUrl: asset.thumbnailUrl,
             // A public file is fetched by its stored URL, also by the server
             // (downloads), so it's the one MediaLit gives, not the bundle's.
             ...(row.accessPolicy === "public"
-              ? { canonicalUrl: asset.canonicalUrl, thumbnailUrl: asset.thumbnailUrl }
+              ? { canonicalUrl: asset.canonicalUrl }
               : {}),
           },
         });
@@ -319,13 +389,12 @@ export async function checkV0MediaOnServer(
         const status = httpStatus(error);
         if (status === 404) {
           check.counts.missing += 1;
-          // Nothing reads a URL that only the bundle vouches for.
-          updates.push({ id: row.id, set: { canonicalUrl: placeholderUrl(row.mediaLitId) } });
-        }
-        else if (status === 401 || status === 403) check.failure = "medialit_key_rejected";
+          updates.push({ id: row.id, set: unconfirmed(row.mediaLitId) });
+        } else if (status === 401 || status === 403) check.failure = "medialit_key_rejected";
         // The file is there, but MediaLit's answer lacks a field this reads.
         else if (error instanceof Error && error.message.startsWith("medialit_invalid_")) {
           check.counts.found += 1;
+          undescribed.push(row.id);
         } else check.failure = "medialit_unreachable";
       }
     }
@@ -334,6 +403,17 @@ export async function checkV0MediaOnServer(
     Array.from({ length: Math.min(input.concurrency ?? 8, rows.length) }, worker),
   );
   if (check.failure) return check;
+  // Such a file keeps the bundle's URL only when it's served from where
+  // MediaLit serves the school's other files.
+  for (const row of rows) {
+    if (!undescribed.includes(row.id)) continue;
+    const served = (url: string | null) => !!url && servedFrom.has(originOf(url) ?? "");
+    if (served(row.canonicalUrl)) {
+      updates.push({ id: row.id, set: served(row.thumbnailUrl) ? {} : { thumbnailUrl: null } });
+    } else {
+      updates.push({ id: row.id, set: unconfirmed(row.mediaLitId) });
+    }
+  }
   for (const { id, set } of updates) {
     await db
       .update(schema.media)

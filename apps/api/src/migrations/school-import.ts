@@ -132,6 +132,18 @@ function normalizeEmail(value: string): string {
 
 class Rollback extends Error {}
 
+/** Whether any record names a school (`domain`) other than the bundle's. */
+function holdsAnotherSchool(bundle: Bundle, domainId: string): boolean {
+  for (const [name, documents] of bundle.collections) {
+    if (name === "domains") continue;
+    for (const document of documents) {
+      const school = asRecord(document)?.domain;
+      if (school !== undefined && school !== null && idOf(school) !== domainId) return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Imports the bundle's school. With `oneSchool` (a self-hosted installation)
  * it is blocked when the installation already has a school.
@@ -195,6 +207,12 @@ export async function importSchoolBundle(
   if (domains.length !== 1 || !domain || idOf(domain._id) !== report.source.domainId) {
     return block("bundle_school_mismatch", "The bundle must hold exactly the one school it names.");
   }
+  if (holdsAnotherSchool(input.bundle, report.source.domainId)) {
+    return block(
+      "records_of_another_school",
+      "The bundle holds records of another school. Export the school again and use the new file.",
+    );
+  }
   const ownerEmail = typeof domain.email === "string" ? normalizeEmail(domain.email) : "";
   if (!ownerEmail) {
     return block("owner_unknown", "The 0.74 school has no owner email, so it has no owner to move.");
@@ -236,8 +254,8 @@ export async function importSchoolBundle(
       }
       const owner = await ensureOwnerAccount(tx, input.clock, ownerEmail, all("users"));
 
-      const options = { clock: input.clock, mode: "apply" as const };
-      const school = await importLegacyDomains(tx, { ...options, records: domains, subdomain: input.subdomain });
+      const schoolOptions = { clock: input.clock, mode: "apply" as const };
+      const school = await importLegacyDomains(tx, { ...schoolOptions, records: domains, subdomain: input.subdomain });
       report.steps.push(track("school", school));
       if (school.warnings.length > 0) {
         report.warnings.push({
@@ -267,13 +285,14 @@ export async function importSchoolBundle(
         .from(schema.migrationMappings)
         .where(eq(schema.migrationMappings.runId, school.runId))
         .limit(1);
-      const [imported] = mapping
-        ? await tx
-            .select({ publicId: schema.schools.publicId })
-            .from(schema.schools)
-            .where(eq(schema.schools.id, mapping.targetId))
-            .limit(1)
-        : [];
+      if (!mapping) throw new Error("imported_school_not_mapped");
+      // From here on, every record is matched within this school.
+      const options = { ...schoolOptions, schoolId: mapping.targetId };
+      const [imported] = await tx
+        .select({ publicId: schema.schools.publicId })
+        .from(schema.schools)
+        .where(eq(schema.schools.id, mapping.targetId))
+        .limit(1);
       report.schoolPublicId = imported?.publicId ?? null;
       if (mapping) {
         const payments = await importLegacyPaymentSettings(tx, {
@@ -381,13 +400,29 @@ export async function importSchoolBundle(
       report.steps.push(track("communities", communities));
       if (communities.counts.communitiesMerged > 0) {
         const locked = communities.counts.spacesLocked;
+        const closed = communities.counts.spacesClosed;
         report.warnings.push({
           code: "communities_merged",
           message: `This version has one community per school, so the school's ${communities.counts.communitiesMerged + 1} communities became one, with a space for each. Members of several are one member.${
             locked > 0
-              ? ` ${locked === 1 ? "A community" : `${locked} communities`} that couldn't be joined for free ${locked === 1 ? "keeps its space" : "keep their spaces"} for the members of ${locked === 1 ? "its" : "their"} plans, and every community's plans are still on sale.`
+              ? ` ${locked === 1 ? "A community" : `${locked} communities`} that charged or approved its members ${locked === 1 ? "keeps its space" : "keep their spaces"} for the members of ${locked === 1 ? "its" : "their"} plans.`
+              : ""
+          }${
+            closed > 0
+              ? ` ${closed === 1 ? "The space of a community" : `The spaces of ${closed} communities`} that was off, or had no plan to join by, ${closed === 1 ? "is" : "are"} open to the school's staff only; open ${closed === 1 ? "it" : "them"} to members in the space's settings.`
+              : ""
+          }${
+            communities.counts.mergedPlansOnSale > 0
+              ? " The other communities' plans are still on sale too, except free ones that needed approval."
               : " Only the first community's plans are offered."
           }`,
+        });
+      }
+      const reduced = communities.warnings.filter(({ code }) => code === "moderator_role_reduced").length;
+      if (reduced > 0) {
+        report.warnings.push({
+          code: "moderator_role_reduced",
+          message: `${reduced} ${reduced === 1 ? "person who moderated one of the joined communities posts" : "people who moderated one of the joined communities post"} in the community, but ${reduced === 1 ? "doesn't" : "don't"} moderate it: a moderator here moderates every space. Make them moderators from the community's members.`,
         });
       }
       const accessLost = communities.warnings.filter(({ code }) => code === "space_access_lost").length;
@@ -489,7 +524,9 @@ export async function importSchoolBundle(
         const rejectedIds = new Set<string>();
         for (const item of report.steps) {
           for (const rejection of item.rejections) {
-            if (rejection.sourceId) rejectedIds.add(rejection.sourceId);
+            // A repeated ID's first record must itself be there or rejected.
+            if (rejection.sourceId && rejection.code !== "duplicate_source_id")
+              rejectedIds.add(rejection.sourceId);
           }
         }
         report.verification = await verifySchoolImport(tx, {
@@ -514,6 +551,7 @@ export async function importSchoolBundle(
         const blocked = await checkMedia(tx, report, {
           schoolId: mapping.targetId,
           mediaLit: input.mediaLit,
+          v0Group: input.oneSchool ? null : typeof domain.name === "string" ? domain.name : "",
           clock: input.clock,
           sleep: input.sleep,
         });
@@ -590,6 +628,8 @@ async function checkMedia(
   input: {
     schoolId: string;
     mediaLit: Parameters<typeof checkV0MediaOnServer>[1]["mediaLit"] | null;
+    /** See `checkV0MediaOnServer`. */
+    v0Group: string | null;
     clock: Clock;
     sleep?: (ms: number) => Promise<void>;
   },
@@ -610,6 +650,7 @@ async function checkMedia(
   const check = await checkV0MediaOnServer(db, {
     schoolId: input.schoolId,
     mediaLit: input.mediaLit,
+    v0Group: input.v0Group,
     clock: input.clock,
     sleep: input.sleep,
   });
@@ -635,7 +676,7 @@ async function checkMedia(
   if (missing > 0) {
     report.warnings.push({
       code: "media_missing",
-      message: `${missing} of the school's ${checked} files aren't on this installation's MediaLit server. They show as missing where they're used.`,
+      message: `${missing} of the school's ${checked} files aren't on this installation's MediaLit server, or aren't this school's there. They show as missing where they're used.`,
     });
   }
   return false;

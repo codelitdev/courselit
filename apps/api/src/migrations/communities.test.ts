@@ -575,7 +575,12 @@ describe.serial("legacy community migration", () => {
       membershipsMerged: 1,
       postsImported: 2,
     });
-    expect(result.warnings.map(({ sourceId }) => sourceId).sort()).toEqual(["cohort-two", "cohort-zero"]);
+    expect(result.warnings.map(({ code, sourceId }) => `${code}:${sourceId}`).sort()).toEqual([
+      "communities_merged:cohort-two",
+      "communities_merged:cohort-zero",
+      "moderator_role_reduced:m-2",
+      "space_closed:cohort-zero",
+    ]);
 
     const communities = await runtime.db
       .select({ publicId: schema.communities.publicId, name: schema.communities.name, enabled: schema.communities.enabled })
@@ -593,14 +598,15 @@ describe.serial("legacy community migration", () => {
       { publicId: "p-1", space: "Cohort one" },
       { publicId: "p-2", space: "Cohort two" },
     ]);
-    // Someone in both is one member: active, with the higher role.
+    // Someone in both is one member: active, posting. Moderating one of the
+    // joined communities doesn't carry over to the others.
     const members = await runtime.db
       .select({ email: schema.schoolAccounts.email, status: schema.learnerMemberships.status, role: schema.learnerMemberships.role, plan: schema.learnerMemberships.paymentPlanId })
       .from(schema.learnerMemberships)
       .innerJoin(schema.schoolAccounts, eq(schema.schoolAccounts.id, schema.learnerMemberships.schoolAccountId))
       .where(and(eq(schema.learnerMemberships.entityType, "community"), eq(schema.learnerMemberships.entityId, "cohort-one")));
     expect(members.filter(({ email }) => email !== world.owner.email).sort((a, b) => a.email.localeCompare(b.email))).toEqual([
-      { email: "both@example.com", status: "active", role: "moderate", plan: "cohort-two-free" },
+      { email: "both@example.com", status: "active", role: "post", plan: "cohort-two-free" },
       { email: "second@example.com", status: "active", role: "post", plan: "cohort-two-free" },
     ]);
     // Both plans belong to the one community; only the base's is offered.
@@ -702,6 +708,123 @@ describe.serial("legacy community migration", () => {
     expect(await reach("unplanned")).toEqual(["Free"]);
     await runtime.close();
   });
+  it("keeps each community that approved its members to those it let in", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    const domain = "legacy-domain-approval";
+    await importLegacyDomains(runtime.db, {
+      clock,
+      mode: "apply",
+      records: [{ _id: domain, name: "approval-school", email: world.owner.email }],
+    });
+    await importLegacyLearners(runtime.db, {
+      clock,
+      mode: "apply",
+      records: ["in-both", "only-second", "base-moderator", "was-moderator", "off-member"].map((id) => ({ _id: id, domain, email: `${id}@example.com` })),
+    });
+    const community = (communityId: string, name: string, createdAt: string, fields: Record<string, unknown> = {}) => ({
+      communityId,
+      domain,
+      name,
+      slug: communityId,
+      defaultPaymentPlan: `${communityId}-plan`,
+      autoAcceptMembers: false,
+      enabled: true,
+      createdAt,
+      updatedAt: createdAt,
+      ...fields,
+    });
+    const plan = (communityId: string) => ({ planId: `${communityId}-plan`, entityId: communityId, entityType: "community", name: communityId, type: "free", archived: false, internal: false });
+    const membership = (communityId: string, userId: string, status = "active", role = "post") => ({ membershipId: `${communityId}:${userId}`, entityId: communityId, entityType: "community", userId, paymentPlanId: `${communityId}-plan`, status, role });
+    const post = (postId: string, communityId: string) => ({ postId, communityId, userId: "in-both", title: postId, content: "Hello", category: "Wins" });
+    const result = await importLegacyCommunities(runtime.db, {
+      clock,
+      mode: "apply",
+      exportData: {
+        communities: [
+          community("base", "Members", "2025-01-01T00:00:00.000Z"),
+          // The same name, but a community of its own.
+          community("second", " members ", "2025-02-01T00:00:00.000Z"),
+          community("off", "Archive", "2025-03-01T00:00:00.000Z", { enabled: false, autoAcceptMembers: true }),
+          // Nothing let anyone into it but the team.
+          community("planless", "Planless", "2025-04-01T00:00:00.000Z"),
+          community("gone", "Gone", "2024-01-01T00:00:00.000Z", { deleted: true }),
+        ],
+        plans: [plan("base"), plan("second"), plan("off")],
+        memberships: [
+          membership("base", "in-both"),
+          membership("second", "in-both"),
+          membership("second", "only-second"),
+          membership("base", "base-moderator", "active", "moderate"),
+          membership("second", "base-moderator", "active", "moderate"),
+          // No longer a moderator there, but still in the other one.
+          membership("base", "was-moderator", "expired", "moderate"),
+          membership("second", "was-moderator", "active", "comment"),
+          membership("off", "off-member"),
+        ],
+        posts: [post("in-base", "base"), post("in-second", "second"), post("in-off", "off"), post("in-gone", "gone")],
+        comments: [{ commentId: "on-gone", postId: "in-gone", communityId: "gone", userId: "in-both", content: "Hi", replies: [] }],
+        reactions: [],
+        subscribers: [],
+        reports: [],
+      },
+    });
+    expect(result.rejectionByCode).toEqual({});
+    expect(result.counts).toMatchObject({ communitiesMerged: 3, spacesLocked: 2, spacesClosed: 2, mergedPlansOnSale: 0 });
+    expect(result.warnings.filter(({ code }) => code !== "communities_merged").map(({ code, sourceId }) => `${code}:${sourceId}`).sort()).toEqual([
+      "space_closed:off",
+      "space_closed:planless",
+    ]);
+
+    const [school] = await runtime.db.select({ id: schema.schools.id }).from(schema.schools).where(eq(schema.schools.subdomain, "approval-school"));
+    const spaces = await runtime.db.select({ id: schema.spaces.id, name: schema.spaces.name }).from(schema.spaces).where(eq(schema.spaces.schoolId, school!.id));
+    expect(spaces.map(({ name }) => name).sort()).toEqual(["Archive", "Members", "Planless", "members (2)"]);
+    const spaceNames = new Map(spaces.map(({ id, name }) => [id, name]));
+    const member = async (userId: string) => {
+      const [account] = await runtime.db.select({ id: schema.schoolAccounts.id }).from(schema.schoolAccounts).where(eq(schema.schoolAccounts.publicId, userId));
+      const ids = await accessibleSpaceIds(runtime.db, school!.id, account!.id, "email");
+      const [row] = await runtime.db
+        .select({ status: schema.learnerMemberships.status, role: schema.learnerMemberships.role })
+        .from(schema.learnerMemberships)
+        .where(eq(schema.learnerMemberships.schoolAccountId, account!.id));
+      return { ...row, spaces: [...ids].map((id) => spaceNames.get(id)).sort() };
+    };
+    expect(await member("in-both")).toEqual({ status: "active", role: "post", spaces: ["Members", "members (2)"] });
+    expect(await member("only-second")).toEqual({ status: "active", role: "post", spaces: ["members (2)"] });
+    expect(await member("base-moderator")).toMatchObject({ role: "moderate", spaces: ["Members", "members (2)"] });
+    expect(await member("was-moderator")).toEqual({ status: "active", role: "comment", spaces: ["members (2)"] });
+    expect(await member("off-member")).toEqual({ status: "active", role: "post", spaces: [] });
+
+    // Only the base's plan is offered; in-both's and base-moderator's joined
+    // one isn't, and both hold the same.
+    const plans = await runtime.db
+      .select({ name: schema.storefrontPlans.name, status: schema.storefrontPlans.status, isDefault: schema.storefrontPlans.isDefault })
+      .from(schema.storefrontPlans)
+      .where(eq(schema.storefrontPlans.schoolId, school!.id));
+    expect(plans.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+      { name: "base", status: "active", isDefault: true },
+      { name: "base + second", status: "archived", isDefault: false },
+      { name: "off", status: "archived", isDefault: false },
+      { name: "second", status: "archived", isDefault: false },
+    ]);
+    // A deleted community's discussion stays deleted, in no space.
+    const posts = await runtime.db
+      .select({ publicId: schema.communityPosts.publicId, spaceId: schema.communityPosts.spaceId, deletedAt: schema.communityPosts.deletedAt })
+      .from(schema.communityPosts)
+      .where(eq(schema.communityPosts.schoolId, school!.id));
+    expect(Object.fromEntries(posts.map((row) => [row.publicId, row.spaceId ? spaceNames.get(row.spaceId) : null]))).toEqual({
+      "in-base": "Members",
+      "in-second": "members (2)",
+      "in-off": "Archive",
+      "in-gone": null,
+    });
+    expect(posts.filter(({ deletedAt }) => deletedAt).map(({ publicId }) => publicId)).toEqual(["in-gone"]);
+    const [comment] = await runtime.db.select().from(schema.communityComments).where(eq(schema.communityComments.publicId, "on-gone"));
+    expect(comment?.deletedAt).not.toBeNull();
+    await runtime.close();
+  });
+
   it("prices v0 plans in the school's currency's minor unit", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });
