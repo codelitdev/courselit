@@ -11,8 +11,7 @@ import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import { withOrderBumps } from "./checkout-offers.js";
 import * as schema from "./db/schema/index.js";
 import {
-  isPaidPlanKind,
-  paymentProviderRequiredForPlan,
+  planPriceProblem,
   purchasablePlans,
   schoolAcceptsPayments,
 } from "./payment-readiness.js";
@@ -502,12 +501,11 @@ export async function createCommunityPlan(
     allowIncludedProducts: true,
   });
   if (!checked.ok) return checked;
-  if (
-    isPaidPlanKind(checked.value.kind) &&
-    !(await schoolAcceptsPayments(db, context.tenantId!, paymentProviderOverride))
-  ) {
-    return { ok: false, error: paymentProviderRequiredForPlan() };
-  }
+  const priceProblem = await planPriceProblem(db, context.tenantId!, checked.value, {
+    currency: normalizeCurrency(school.currency),
+    paymentProviderOverride,
+  });
+  if (priceProblem) return { ok: false, error: priceProblem };
   const included = normalizeIncludedProducts(input);
   if (
     !(await validateIncludedProducts(db, context.tenantId!, included.includedProducts))
@@ -699,12 +697,12 @@ export async function updateCommunityPlan(
     { currency, allowIncludedProducts: true },
   );
   if (!checked.ok) return checked;
-  if (
-    isPaidPlanKind(checked.value.kind) &&
-    !(await schoolAcceptsPayments(db, context.tenantId!, paymentProviderOverride))
-  ) {
-    return { ok: false, error: paymentProviderRequiredForPlan() };
-  }
+  const priceProblem = await planPriceProblem(db, context.tenantId!, checked.value, {
+    currency,
+    current: existing,
+    paymentProviderOverride,
+  });
+  if (priceProblem) return { ok: false, error: priceProblem };
   const included = normalizeIncludedProducts({
     includesAllProducts: input.includesAllProducts ?? existing.includesAllProducts,
     // Switching back to a list starts from the list sent, or an empty one.

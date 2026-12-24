@@ -12,6 +12,7 @@ import {
   type MediaUploadPurpose,
   uploadCourseLitMedia,
 } from "@/lib/course-media-uploader";
+import { planPriceErrorMessage } from "@/lib/plan-price";
 import { retryAfterSeconds } from "@/lib/rate-limit";
 import {
   type BillingInterval,
@@ -78,7 +79,9 @@ export async function request<T>(
       details?: { reason?: string; retryAfterSeconds?: unknown; limit?: unknown };
     } | null;
     throw new ApiError(
-      data?.message ?? "Something went wrong. Please try again.",
+      planPriceErrorMessage(data?.details) ??
+        data?.message ??
+        "Something went wrong. Please try again.",
       response.status,
       data?.details?.reason ?? null,
       {

@@ -60,6 +60,10 @@
       "types": "./src/time-zones.ts",
       "import": "./src/time-zones.ts"
     },
+    "./payment-minimums": {
+      "types": "./src/payment-minimums.ts",
+      "import": "./src/payment-minimums.ts"
+    },
     "./money": {
       "types": "./src/money.ts",
       "import": "./src/money.ts"

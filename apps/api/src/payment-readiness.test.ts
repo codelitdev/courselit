@@ -501,3 +501,70 @@ describe.serial("community plans without a payment provider", () => {
     }
   });
 });
+
+describe.serial("prices below the payment provider's minimum", () => {
+  const priced = (amount: number) => ({
+    name: "Cheap",
+    kind: "one_time",
+    type: "onetime",
+    oneTimeAmount: amount,
+  });
+
+  for (const entity of ["product", "community"] as const) {
+    it(`refuses them on a ${entity} plan, and keeps older ones editable`, async () => {
+      const t = await setup();
+      try {
+        await connectStripe(t);
+        const entityId =
+          entity === "product"
+            ? await createProduct(t)
+            : (await firstCommunity(t)).publicId;
+        if (entity === "community") await archiveCommunityPlans(t, entityId);
+        const add = (amount: number) =>
+          dispatch(t.runtime, {
+            method: "POST",
+            path:
+              entity === "product"
+                ? `/v1/products/${entityId}/plans`
+                : `/v1/communities/${entityId}/plans`,
+            headers: t.headers,
+            body: priced(amount),
+          });
+        const refused = await add(0.1);
+        expect(refused.status).toBe(400);
+        expect((refused.body as { details: unknown }).details).toMatchObject({
+          reason: "amount_below_minimum",
+          minimumAmountMinor: 50,
+          currency: "USD",
+        });
+
+        const created = await add(0.5);
+        expect(created.status).toBe(201);
+        const planId = (created.body as { id: string }).id;
+        const edit = (body: Record<string, unknown>) =>
+          dispatch(t.runtime, {
+            method: "PATCH",
+            path:
+              entity === "product"
+                ? `/v1/plans/${planId}`
+                : `/v1/community-plans/${planId}`,
+            headers: t.headers,
+            body,
+          });
+        const lowered = await edit({ oneTimeAmount: 0.49 });
+        expect(lowered.status).toBe(400);
+        expect(reason(lowered)).toBe("amount_below_minimum");
+
+        // Saved before prices were checked.
+        await t.runtime.db
+          .update(schema.storefrontPlans)
+          .set({ oneTimeAmount: 0.1, amountMinor: 10 })
+          .where(eq(schema.storefrontPlans.publicId, planId));
+        expect((await edit({ name: "Renamed" })).status).toBe(200);
+        expect((await edit({ oneTimeAmount: 5 })).status).toBe(200);
+      } finally {
+        await t.runtime.close();
+      }
+    });
+  }
+});
