@@ -4230,7 +4230,7 @@ export async function updateMembership(
   // Removing, rejecting or un-approving a member ends their access, so any
   // community billing they still have must stop too. The provider is called
   // first: if it fails, nothing is changed and the member stays as they were.
-  const endsAccess = next.status !== "active";
+  const endsAccess = input.status !== undefined && next.status !== "active";
   const subscriptions =
     endsAccess && existing.schoolAccountId
       ? await activeCommunitySubscriptions(db, {

@@ -7,8 +7,8 @@ import {
   uuidv7,
 } from "@codelitdev/platform";
 import { isUniqueViolation } from "./db/unique-violation.js";
-import { and, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
-import { ActivityType, recordActivity } from "./activities.js";
+import { and, eq, gt, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { ActivityType, type ActivityTypeValue, recordActivity } from "./activities.js";
 import {
   activateAddOn,
   addOnAmountMinor,
@@ -375,11 +375,46 @@ export function communityJoinStatus(input: {
   invited?: boolean;
   previousStatus?: LearnerMembershipRow["status"] | null;
 }): "active" | "pending" | "rejected" {
-  if (input.invited || input.autoAcceptMembers) return "active";
+  if (input.invited) return "active";
+  if (input.previousStatus === "rejected") return "rejected";
+  if (input.autoAcceptMembers) return "active";
   if (input.previousStatus === "active" || input.previousStatus === "payment_failed") {
     return "active";
   }
-  return input.previousStatus === "rejected" ? "rejected" : "pending";
+  return "pending";
+}
+
+/** The team hears about the same person joining a community once in this time. */
+const JOIN_ALERT_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/** Whether this person already joined (or asked to join) in the last day. */
+async function joinedRecently(
+  db: AppDb,
+  input: {
+    schoolId: string;
+    actorId: string;
+    type: ActivityTypeValue;
+    communityPublicId: string;
+  },
+  clock: Clock,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: schema.activities.id })
+    .from(schema.activities)
+    .where(
+      and(
+        eq(schema.activities.schoolId, input.schoolId),
+        eq(schema.activities.actorId, input.actorId),
+        eq(schema.activities.type, input.type),
+        eq(schema.activities.entityId, input.communityPublicId),
+        gt(
+          schema.activities.createdAt,
+          new Date(clock.now().getTime() - JOIN_ALERT_INTERVAL_MS),
+        ),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
 }
 
 export async function activateCommunityPlan(
@@ -455,15 +490,26 @@ export async function activateCommunityPlan(
   const membershipPublicId = learnerMembership.publicId;
   const paidRequest = status === "pending" && plan.kind !== "free";
   if (!wasActive && (!paidRequest || options.firstPayment)) {
+    const activityType =
+      status === "active"
+        ? ActivityType.COMMUNITY_JOINED
+        : ActivityType.COMMUNITY_MEMBERSHIP_REQUESTED;
+    const alreadyAnnounced = await joinedRecently(
+      tx,
+      {
+        schoolId: context.schoolId,
+        actorId: context.learnerId,
+        type: activityType,
+        communityPublicId: community.publicId,
+      },
+      clock,
+    );
     await recordActivity(
       tx as unknown as AppDb,
       {
         schoolId: context.schoolId,
         actorId: context.learnerId,
-        type:
-          status === "active"
-            ? ActivityType.COMMUNITY_JOINED
-            : ActivityType.COMMUNITY_MEMBERSHIP_REQUESTED,
+        type: activityType,
         entityId: community.publicId,
         metadata: { membershipId: membershipPublicId },
       },
@@ -471,7 +517,8 @@ export async function activateCommunityPlan(
     );
     // The inviting admin already knows; don't notify the team about it. A
     // paid request is announced with its payment (purchase-notifications.ts).
-    if (!options.invited && !paidRequest) await createSchoolAdminNotifications(
+    // Someone who leaves and joins again within a day is announced once.
+    if (!options.invited && !paidRequest && !alreadyAnnounced) await createSchoolAdminNotifications(
       tx as unknown as AppDb,
       context.schoolId,
       {
@@ -1635,11 +1682,12 @@ export async function revokeCommunityAccess(
   if (attempt.membershipId && owned) {
     // A join request still waiting for staff stays a request when a payment
     // fails: marking it `payment_failed` would read as a member staff had
-    // let in, and a recovered payment would then let it in unapproved.
-    const keepsRequest =
-      status === "payment_failed" &&
-      (await membershipStatus(tx, attempt.membershipId)) === "pending";
-    if (!keepsRequest) {
+    // let in, and a recovered payment would then let it in unapproved. One
+    // staff rejected stays rejected, whatever happens to its billing.
+    const standing = await standingMembershipStatus(tx, attempt.membershipId);
+    const keepsStatus =
+      standing === "rejected" || (status === "payment_failed" && standing === "pending");
+    if (!keepsStatus) {
       await revokeLearnerMembership(tx, attempt.membershipId, status, clock, options);
     }
   }
@@ -1691,6 +1739,23 @@ export async function awaitingPlanChangePayment(
     .where(eq(schema.learnerMemberships.id, attempt.membershipId))
     .limit(1);
   return membership?.status === "active" && membership.sessionId !== attempt.publicId;
+}
+
+/** The status a membership has, or returns to when its ban or suspension ends. */
+async function standingMembershipStatus(
+  db: AppDb,
+  membershipId: string,
+): Promise<LearnerMembershipRow["status"] | null> {
+  const [row] = await db
+    .select({
+      status: schema.learnerMemberships.status,
+      statusBeforeBan: schema.learnerMemberships.statusBeforeBan,
+    })
+    .from(schema.learnerMemberships)
+    .where(eq(schema.learnerMemberships.id, membershipId))
+    .limit(1);
+  if (!row) return null;
+  return row.status === "banned" ? (row.statusBeforeBan ?? row.status) : row.status;
 }
 
 async function membershipStatus(
