@@ -13,14 +13,19 @@ export function csvCell(value: unknown): string {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-/** Rows as CSV (RFC 4180, CRLF), with a header from the union of their keys. */
-export function toCsv(rows: ReadonlyArray<Row>): string {
-  if (rows.length === 0) return "";
+/** The lines of `toCsv`, each with its line end. */
+export function* csvLines(rows: ReadonlyArray<Row>): Generator<string> {
+  if (rows.length === 0) return;
   const columns: string[] = [];
   for (const row of rows) {
     for (const key of Object.keys(row)) if (!columns.includes(key)) columns.push(key);
   }
-  const lines = [columns.map(csvCell).join(",")];
-  for (const row of rows) lines.push(columns.map((key) => csvCell(row[key])).join(","));
-  return `${lines.join("\r\n")}\r\n`;
+  yield `${columns.map(csvCell).join(",")}\r\n`;
+  for (const row of rows)
+    yield `${columns.map((key) => csvCell(row[key])).join(",")}\r\n`;
+}
+
+/** Rows as CSV (RFC 4180, CRLF), with a header from the union of their keys. */
+export function toCsv(rows: ReadonlyArray<Row>): string {
+  return [...csvLines(rows)].join("");
 }

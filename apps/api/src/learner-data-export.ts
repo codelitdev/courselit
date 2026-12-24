@@ -9,12 +9,17 @@ import type {
   ExportContactDataResult,
 } from "@courselit/api-contract";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
-import { strToU8, zipSync } from "fflate";
 import { ActivityType } from "./activity-types.js";
+import {
+  createKeyedQueue,
+  createTaskLimiter,
+  encodeText,
+  zipFiles,
+} from "./archive-build.js";
 import { checkoutItemLinesFor } from "./checkout-add-on.js";
 import { getSendLitTeamApiKey } from "./contacts.js";
 import { learnerCookieConsents } from "./cookie-consent.js";
-import { csvCell, toCsv } from "./csv.js";
+import { csvCell, csvLines, toCsv } from "./csv.js";
 import * as schema from "./db/schema/index.js";
 import { assertRateLimit } from "./rate-limit.js";
 import {
@@ -41,8 +46,9 @@ import type { AppDb } from "./types.js";
  *
  * Memory: every list is read for one learner only and capped at
  * `MAX_ROWS_PER_SECTION` rows; a list that hits the cap says so in `notices`
- * instead of being cut silently. The zip is built in memory, which is fine
- * for the text rows of one person.
+ * instead of being cut silently. The zip is built in memory, a batch of rows
+ * at a time and compressed off the main thread, and only
+ * `MAX_CONCURRENT_EXPORTS` are made at once.
  */
 
 export const LEARNER_DATA_EXPORT_VERSION = 1 as const;
@@ -1974,28 +1980,67 @@ const README = `This archive holds the personal data a school keeps about one le
 - Empty lists have no file.
 `;
 
+/** `JSON.stringify(data, null, 2)`, one list row at a time. */
+export function* exportJsonParts(data: ContactDataExport): Generator<string> {
+  const indented = (value: unknown, spaces: number) =>
+    JSON.stringify(value, null, 2).replaceAll("\n", `\n${" ".repeat(spaces)}`);
+  const { sections, notices, ...head } = data;
+  yield "{\n";
+  for (const [key, value] of Object.entries(head)) {
+    if (value !== undefined) yield `  ${JSON.stringify(key)}: ${indented(value, 2)},\n`;
+  }
+  yield '  "sections": {';
+  let first = true;
+  for (const [name, rows] of Object.entries(sections)) {
+    yield `${first ? "" : ","}\n    ${JSON.stringify(name)}: [`;
+    first = false;
+    for (const [index, row] of rows.entries()) {
+      yield `${index === 0 ? "" : ","}\n      ${indented(row, 6)}`;
+    }
+    yield rows.length > 0 ? "\n    ]" : "]";
+  }
+  yield `\n  },\n  "notices": ${indented(notices, 2)}\n}`;
+}
+
 /** The export as a zip: `data.json`, one CSV per non-empty list, and a README. */
-export function renderLearnerDataArchive(data: ContactDataExport): Uint8Array {
+export async function renderLearnerDataArchive(
+  data: ContactDataExport,
+): Promise<Uint8Array> {
   const files: Record<string, Uint8Array> = {
-    "data.json": strToU8(JSON.stringify(data, null, 2)),
-    "README.txt": strToU8(README),
+    "data.json": await encodeText(exportJsonParts(data)),
+    "README.txt": await encodeText([README]),
   };
   for (const [name, rows] of Object.entries(data.sections)) {
-    if (rows.length > 0) files[`${name}.csv`] = strToU8(toCsv(rows));
+    if (rows.length > 0) files[`${name}.csv`] = await encodeText(csvLines(rows));
   }
-  return zipSync(files, { level: 6 });
+  return zipFiles(files);
 }
+
+/** Exports made at once per process; more wait their turn. */
+const MAX_CONCURRENT_EXPORTS = 2;
+const withExportSlot = createTaskLimiter(MAX_CONCURRENT_EXPORTS);
+/** One person's exports are made one after another, so they hold one slot. */
+const exportsInTurn = createKeyedQueue();
 
 type ExportOutcome =
   | { ok: true; value: ExportContactDataResult }
   | { ok: false; error: PlatformError };
+
+/** Makes one account's export when its turn comes. */
+function exportAccountData(
+  ...args: Parameters<typeof buildAccountExport>
+): Promise<ExportContactDataResult> {
+  return exportsInTurn(args[1].account.id, () =>
+    withExportSlot(() => buildAccountExport(...args)),
+  );
+}
 
 /**
  * Collects one account's data, records who exported it and packs it in the
  * requested format. The audit event carries the opaque contact id and the
  * actor's id, nothing else about the learner.
  */
-async function exportAccountData(
+async function buildAccountExport(
   db: AppDb,
   input: {
     schoolId: string;
@@ -2032,7 +2077,7 @@ async function exportAccountData(
       format: "zip",
       fileName: `${base}.zip`,
       contentType: "application/zip",
-      contentBase64: Buffer.from(renderLearnerDataArchive(data)).toString("base64"),
+      contentBase64: Buffer.from(await renderLearnerDataArchive(data)).toString("base64"),
     };
   }
   return {

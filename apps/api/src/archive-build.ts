@@ -42,6 +42,29 @@ export function createKeyedQueue() {
 /** Shared by everything that builds a file archive in memory for a learner. */
 export const withArchiveSlot = createTaskLimiter(MAX_CONCURRENT_ARCHIVES);
 
+const ENCODE_BATCH_CHARS = 256 * 1024;
+
+/**
+ * Joins text parts into one file's bytes a batch at a time, letting other
+ * requests run between batches, so a long list doesn't hold them up.
+ */
+export async function encodeText(parts: Iterable<string>): Promise<Uint8Array> {
+  const batches: Buffer[] = [];
+  let batch: string[] = [];
+  let chars = 0;
+  for (const part of parts) {
+    batch.push(part);
+    chars += part.length;
+    if (chars < ENCODE_BATCH_CHARS) continue;
+    batches.push(Buffer.from(batch.join(""), "utf8"));
+    batch = [];
+    chars = 0;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+  batches.push(Buffer.from(batch.join(""), "utf8"));
+  return Buffer.concat(batches);
+}
+
 /** Zips files off the main thread, so other requests are served meanwhile. */
 export function zipFiles(files: Record<string, Uint8Array>): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {

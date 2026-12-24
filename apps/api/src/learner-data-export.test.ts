@@ -14,8 +14,10 @@ import {
   csvCell,
   EVENTS_PAGE_SIZE,
   exportContactData,
+  exportJsonParts,
   type LearnerMailSource,
   MAX_ROWS_PER_SECTION,
+  renderLearnerDataArchive,
   toCsv,
 } from "./learner-data-export.js";
 import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
@@ -935,6 +937,30 @@ describe.serial("exporting one learner's data", () => {
     for (const [name, rows] of Object.entries(jsonExport.sections)) {
       if (rows.length === 0) expect(files[`${name}.csv`]).toBeUndefined();
     }
+  });
+
+  it("packs a long list whole while other work goes on", async () => {
+    const jsonExport = await exportJson(learner.publicId);
+    const communityComments = Array.from({ length: 3_000 }, (_, index) => ({
+      id: `comment-${index}`,
+      body: `Line one, "quoted"\nline two é ${"x".repeat(2_000)}`,
+      nested: { empty: [], list: [index], none: null },
+    }));
+    const data = {
+      ...jsonExport,
+      sections: { ...jsonExport.sections, communityComments },
+    } as unknown as ContactDataExport;
+    expect([...exportJsonParts(data)].join("")).toBe(JSON.stringify(data, null, 2));
+
+    let turns = 0;
+    const timer = setInterval(() => {
+      turns += 1;
+    }, 0);
+    const files = unzipSync(await renderLearnerDataArchive(data));
+    clearInterval(timer);
+    expect(turns).toBeGreaterThan(5);
+    expect(strFromU8(files["data.json"]!)).toBe(JSON.stringify(data, null, 2));
+    expect(strFromU8(files["communityComments.csv"]!)).toBe(toCsv(communityComments));
   });
 
   it("rejects an unknown format", async () => {
