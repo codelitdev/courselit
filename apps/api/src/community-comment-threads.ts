@@ -31,17 +31,20 @@ export function commentRoots(
   const parentOf = new Map(rows.map((row) => [row.id, row.parentCommentId]));
   const roots = new Map<string, string>();
   for (const row of rows) {
-    const seen = new Set<string>();
+    const path = new Set<string>();
     let id = row.id;
     let parent = parentOf.get(id) ?? null;
-    // A missing parent ends the walk; a cycle (never written, but cheap to
-    // guard) does too.
-    while (parent && parentOf.has(parent) && !seen.has(parent)) {
-      seen.add(id);
+    // A comment whose root is known ends the walk, so each one is visited
+    // once however deep the replies go. A missing parent ends it; a cycle
+    // (never written, but cheap to guard) does too.
+    while (!roots.has(id) && parent && parentOf.has(parent) && !path.has(parent)) {
+      path.add(id);
       id = parent;
       parent = parentOf.get(id) ?? null;
     }
-    roots.set(row.id, id);
+    const root = roots.get(id) ?? id;
+    roots.set(id, root);
+    for (const visited of path) roots.set(visited, root);
   }
   return roots;
 }
