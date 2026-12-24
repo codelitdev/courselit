@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { courseAccessAction } from "./course-access-action";
+import { courseAccessAction, enrollmentNeedsCheckout } from "./course-access-action";
 
 const course = { kind: "course" as const, enrolled: false, plans: [] };
 
@@ -26,5 +26,14 @@ describe("courseAccessAction", () => {
     expect(courseAccessAction(course, null)).toBe("enroll");
     expect(courseAccessAction({ ...course, plans: undefined }, null)).toBe("enroll");
     expect(courseAccessAction({ ...course, kind: "download" }, null)).toBe("none");
+  });
+});
+
+describe("enrollmentNeedsCheckout", () => {
+  it("is true only when the product has to be bought", () => {
+    const refused = (reason: string) => ({ code: "conflict", details: { reason } });
+    expect(enrollmentNeedsCheckout(409, refused("checkout_required"))).toBe(true);
+    expect(enrollmentNeedsCheckout(409, refused("membership_rejected"))).toBe(false);
+    expect(enrollmentNeedsCheckout(500, null)).toBe(false);
   });
 });

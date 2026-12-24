@@ -19,3 +19,13 @@ export function courseAccessAction(
   if ((product.plans ?? []).length > 0) return "plans";
   return product.kind === "download" ? "none" : "enroll";
 }
+
+/**
+ * Whether a refused enrollment means the product is bought instead: it is only
+ * part of paid community plans, or a plan was added since the page loaded. Its
+ * sales page lists every way to get it.
+ */
+export function enrollmentNeedsCheckout(status: number, body: unknown): boolean {
+  const details = (body as { details?: { reason?: unknown } } | null)?.details;
+  return status === 409 && details?.reason === "checkout_required";
+}
