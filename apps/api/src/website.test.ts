@@ -497,6 +497,12 @@ describe.serial("school website", () => {
       });
       expect(theme.status).toBe(201);
       const themeId = (theme.body as { themeId: string }).themeId;
+      for (const shadowSm of ["</style>", "none} body {"]) {
+        const style = { colors: { light: { shadowSm } } };
+        const path = "/v1/school/website/branding/themes";
+        expect((await admin("POST", path, { name: "Bad", style })).status).toBe(400);
+        expect((await admin("PATCH", `${path}/${themeId}`, { style })).status).toBe(400);
+      }
       const unknownTheme = await admin("PATCH", "/v1/school/website/branding", {
         themeId: "thm_missing",
       });
