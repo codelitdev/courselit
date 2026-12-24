@@ -9,6 +9,7 @@ import {
   sendLitConfig,
   updateSendLitTeamQuota,
 } from "./sendlit-client.js";
+import { loadSchoolSender } from "./sendlit-sender.js";
 import type { AppDb } from "./types.js";
 
 /**
@@ -41,7 +42,8 @@ export type MarketingQuotaDeps = {
 };
 
 /**
- * Sets the school's SendLit team quota from its plan (S3, S20). Safe to run
+ * Sets the school's SendLit team quota from its plan (S3, S20), and sends
+ * replies to its marketing email to the current owner. Safe to run
  * any number of times. Skips a school whose SendLit team isn't ready yet:
  * provisioning sets it to 0 and queues this sync. Throws when billing can't
  * be read, so the job retries instead of guessing a number.
@@ -66,7 +68,7 @@ export async function syncMarketingQuota(
     .limit(1);
   if (!integration?.remoteTeamId) return "skipped";
   const [school] = await deps.db
-    .select({ status: schema.schools.status })
+    .select({ status: schema.schools.status, name: schema.schools.name })
     .from(schema.schools)
     .where(eq(schema.schools.id, schoolId))
     .limit(1);
@@ -74,10 +76,11 @@ export async function syncMarketingQuota(
   const quota =
     school?.status === "suspended" ? 0 : marketingQuotaFor(await schoolPlan(deps, schoolId));
   if (quota === undefined) throw new Error("billing_unavailable");
+  const sender = await loadSchoolSender(deps.db, { schoolId, name: school?.name ?? "" });
   await (deps.updateTeamQuota ?? updateSendLitTeamQuota)(
     integration.remoteTeamId,
     { monthlyLimit: quota },
-    { config },
+    { config, replyTo: sender.replyTo },
   );
   return "updated";
 }

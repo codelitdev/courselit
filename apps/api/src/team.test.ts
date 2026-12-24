@@ -264,6 +264,12 @@ describe.serial("school team memberships and permissions", () => {
       new Set(jobs.map((job) => (job.payload as { schoolAccountId: string }).schoolAccountId))
         .size,
     ).toBe(2);
+    // Replies to marketing email move to the new owner with the plan sync.
+    const syncs = await runtime.db
+      .select()
+      .from(schema.integrationOutboxJobs)
+      .where(eq(schema.integrationOutboxJobs.type, "sync_plan_features"));
+    expect(syncs.some((job) => job.schoolId === world.schoolA.id && job.status === "pending")).toBe(true);
 
     await runtime.close();
   });

@@ -57,20 +57,42 @@ async function setup(billingMode: "cloud" | "oss" = "cloud") {
     });
   }
   const calls: Array<{ teamId: string; monthlyLimit: number | null }> = [];
+  const replyTo: Array<string | undefined> = [];
   const deps = {
     db: runtime.db,
     billing: runtime.billing.billing,
     mode: billingMode,
     clock,
     config,
-    updateTeamQuota: (async (teamId: string, quota: { monthlyLimit: number | null }) => {
+    updateTeamQuota: (async (
+      teamId: string,
+      quota: { monthlyLimit: number | null },
+      options?: { replyTo?: string },
+    ) => {
+      replyTo.push(options?.replyTo);
       calls.push({ teamId, monthlyLimit: quota.monthlyLimit });
     }) as typeof updateSendLitTeamQuota,
   };
-  return { runtime, world, deps, calls };
+  return { runtime, world, deps, calls, replyTo };
 }
 
 describe("syncMarketingQuota", () => {
+  it("sends replies to the school's current owner", async () => {
+    const { runtime, world, deps, replyTo } = await setup();
+    await syncMarketingQuota(deps, world.schoolA.id);
+    const members = await runtime.db
+      .select({ id: schema.memberships.id, isOwner: schema.memberships.isOwner })
+      .from(schema.memberships)
+      .where(eq(schema.memberships.schoolId, world.schoolA.id));
+    const setOwner = (id: string, isOwner: boolean) =>
+      runtime.db.update(schema.memberships).set({ isOwner }).where(eq(schema.memberships.id, id));
+    await setOwner(members.find((row) => row.isOwner)!.id, false);
+    await setOwner(members.find((row) => !row.isOwner)!.id, true);
+    await syncMarketingQuota(deps, world.schoolA.id);
+    expect(replyTo).toEqual(["owner@example.com", "member@example.com"]);
+    await runtime.close();
+  });
+
   it("sets a paid school's team to its plan's allowance and a school with no plan to 0", async () => {
     const { runtime, world, deps, calls } = await setup();
     expect(await syncMarketingQuota(deps, world.schoolA.id)).toBe("updated");
@@ -186,5 +208,12 @@ describe("SendLit quota contract", () => {
     ]);
     expect(updateQuota.parse(bodies[0]!.body.quota)).toEqual({ monthlyLimit: 0 });
     expect(updateQuota.parse(bodies[1]!.body.quota)).toEqual({ monthlyLimit: null });
+    expect(bodies[1]!.body.sender).toBeUndefined();
+    await updateSendLitTeamQuota(
+      "t1",
+      { monthlyLimit: 5 },
+      { config, fetcher, replyTo: "owner@example.com" },
+    );
+    expect(bodies[2]!.body.sender).toEqual({ replyTo: "owner@example.com" });
   });
 });
