@@ -4942,8 +4942,17 @@ export const updateMailSequenceBodySchema = z
     triggerType: z.string().nullable().optional(),
     triggerData: z.string().nullable().optional(),
     triggerFilter: z.unknown().optional(),
-    filter: z.unknown().optional(),
-    excludeFilter: z.unknown().optional(),
+    filter: contactFilterSetSchema
+      .optional()
+      .describe(
+        'Audience: subscribed contacts matching this filter, in the format contact segments use, e.g. {"aggregator":"and","filters":[{"name":"tag","condition":"Has","value":"vip"}]}. An empty filters list means every subscribed contact.',
+      ),
+    excludeFilter: contactFilterSetSchema
+      .nullable()
+      .optional()
+      .describe(
+        "Contacts matching this filter are left out, even when they match filter. Same format as filter; null clears it.",
+      ),
     emailsOrder: z.array(z.string()).optional(),
     /** Off leaves the "View in browser" link out of emails and takes down the
      * hosted copies behind links already sent. */

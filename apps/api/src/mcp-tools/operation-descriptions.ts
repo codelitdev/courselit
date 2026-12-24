@@ -350,7 +350,8 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   listMailSequences: "Lists the school's email sequences with their status.",
   createMailSequence: "Creates a draft email sequence.",
   getMailSequence: "Reads one email sequence and its emails by sequenceId.",
-  updateMailSequence: "Renames an email sequence or changes its settings.",
+  updateMailSequence:
+    "Renames a broadcast or sequence, or changes its settings, including who gets it: filter and excludeFilter take the same filters as filter_preview_contacts, so preview the audience there first. An empty filters list means every subscribed contact.",
   deleteMailSequence:
     "Permanently deletes an email sequence. Confirm with the user first.",
   getMailSequenceStats:

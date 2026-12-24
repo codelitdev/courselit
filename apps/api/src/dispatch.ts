@@ -566,6 +566,7 @@ import {
   updateSequenceEmail,
   updateTemplate,
 } from "./sendlit-service.js";
+import { readLegacyAudience } from "./contact-filters.js";
 import {
   confirmNewsletterSubscription,
   getNewsletterSignupSettings,
@@ -4663,9 +4664,23 @@ async function dispatchRequest(
         if (!context.permissions.has("contacts:write")) {
           return errorResponse(createPlatformError("forbidden"));
         }
-        const parsed = updateMailSequenceBodySchema.safeParse(request.body ?? {});
+        const parsed = updateMailSequenceBodySchema.safeParse(
+          readLegacyAudience(request.body ?? {}),
+        );
         if (!parsed.success) {
-          return errorResponse(createPlatformError("validation_failed"));
+          const field = parsed.error.issues[0]?.path[0];
+          return errorResponse(
+            createPlatformError(
+              "validation_failed",
+              field === "filter" || field === "excludeFilter"
+                ? {
+                    safeDetails: {
+                      reason: `${field} must be a contact filter, e.g. {"aggregator":"and","filters":[{"name":"tag","condition":"Has","value":"vip"}]}.`,
+                    },
+                  }
+                : undefined,
+            ),
+          );
         }
         const result = await updateSequence(
           deps.db,

@@ -302,3 +302,29 @@ export function fromSendLitFilter(
     },
   };
 }
+
+type AudienceFields = { filter?: unknown; excludeFilter?: unknown };
+
+/** A broadcast or sequence with its audience as `ContactFilterSet`s. A filter
+ * CourseLit can't represent is left as stored, so no condition is hidden. */
+export function fromSendLitAudience<T extends AudienceFields>(sequence: T): T {
+  if (!sequence) return sequence;
+  const result = { ...sequence };
+  for (const field of ["filter", "excludeFilter"] as const) {
+    if (!result[field]) continue;
+    const translated = fromSendLitFilter(result[field]);
+    if (translated.ok) result[field] = translated.value;
+  }
+  return result;
+}
+
+/**
+ * Broadcasts and sequences used to take their audience in the mailing
+ * service's own format, so an update that still sends it is read as the
+ * `ContactFilterSet` it stands for. Anything else is returned unchanged for
+ * the contract to check.
+ */
+export function readLegacyAudience(body: unknown): unknown {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return body;
+  return fromSendLitAudience(body as AudienceFields);
+}

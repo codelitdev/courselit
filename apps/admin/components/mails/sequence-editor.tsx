@@ -53,8 +53,8 @@ import {
 } from "@/components/ui/codelit/select";
 import { Switch } from "@/components/ui/codelit/switch";
 import {
-  fromStoredAudienceFilter,
-  toStoredAudienceFilter,
+  fromAudienceFilter,
+  toAudienceFilterSet,
 } from "@/lib/contact-filters";
 import { MARKETING_EMAIL_BLOCKS } from "@/lib/email-editor-blocks";
 import { sequenceReadinessMessage } from "@/lib/email-readiness";
@@ -290,10 +290,10 @@ function normalizeSequence(raw: Record<string, unknown>): SequenceDocument {
           : null,
     triggerFilter: (raw.triggerFilter ?? null) as SequenceDocument["triggerFilter"],
     filter: isFilter(raw.filter)
-      ? fromStoredAudienceFilter(raw.filter)
+      ? fromAudienceFilter(raw.filter)
       : EVERYONE_FILTER,
     excludeFilter: isFilter(raw.excludeFilter)
-      ? fromStoredAudienceFilter(raw.excludeFilter)
+      ? fromAudienceFilter(raw.excludeFilter)
       : EVERYONE_FILTER,
     emailsOrder,
     emails,
@@ -511,10 +511,10 @@ export function MailSequenceEditor({ sequenceId }: { sequenceId: string }) {
         ) {
           metadata.triggerFilter = snapshot.triggerFilter;
         }
-        metadata.filter = toStoredAudienceFilter(snapshot.filter);
+        metadata.filter = toAudienceFilterSet(snapshot.filter);
         metadata.excludeFilter =
           snapshot.excludeFilter.filters.length > 0
-            ? toStoredAudienceFilter(snapshot.excludeFilter)
+            ? toAudienceFilterSet(snapshot.excludeFilter)
             : null;
         updates.push(
           apiRequest(
