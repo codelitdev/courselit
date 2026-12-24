@@ -85,6 +85,38 @@ describe.serial("legacy learner migration", () => {
     await runtime.close();
   });
 
+  it("keeps users who were switched off in v0 deactivated", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    await importLegacyDomains(runtime.db, {
+      clock,
+      mode: "apply",
+      records: [{ _id: "legacy-domain-inactive", name: "inactive-school", email: world.owner.email }],
+    });
+    const user = (id: string, extra: Record<string, unknown>) => ({
+      _id: id,
+      domain: "legacy-domain-inactive",
+      email: `${id}@example.com`,
+      ...extra,
+    });
+    await importLegacyLearners(runtime.db, {
+      clock,
+      mode: "apply",
+      records: [user("switched-off", { active: false }), user("switched-on", { active: true })],
+    });
+    const statusOf = async (id: string) =>
+      (
+        await runtime.db
+          .select({ status: schema.schoolAccounts.status })
+          .from(schema.schoolAccounts)
+          .where(eq(schema.schoolAccounts.email, `${id}@example.com`))
+      )[0]?.status;
+    expect(await statusOf("switched-off")).toBe("deactivated");
+    expect(await statusOf("switched-on")).toBe("active");
+    await runtime.close();
+  });
+
   it("imports admins as contacts, links the owner, and rejects duplicate school emails", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });

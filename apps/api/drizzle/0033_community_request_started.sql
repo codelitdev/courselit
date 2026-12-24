@@ -1,0 +1,1 @@
+ALTER TABLE "learner_memberships" ADD COLUMN "requested_at" timestamp with time zone;

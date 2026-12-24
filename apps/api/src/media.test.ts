@@ -655,6 +655,111 @@ describe.serial("media library", () => {
     await runtime.close();
   });
 
+  it("leaves a file the school already keeps in place when it is finalized again", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    // Like the real service: a stored file can be inspected and discarded by its id.
+    class StoredFilesClient extends MemoryMediaLitClient {
+      discarded: string[] = [];
+      override async inspectUpload(input: { schoolId: string; uploadId: string }) {
+        return this.getAsset({ ...input, mediaLitId: input.uploadId }).catch(() =>
+          super.inspectUpload(input),
+        );
+      }
+      override async discardUpload(input: { schoolId: string; uploadId: string }) {
+        this.discarded.push(input.uploadId);
+        await this.deleteAsset({ ...input, mediaLitId: input.uploadId });
+        await super.discardUpload(input);
+      }
+    }
+    const mediaLit = new StoredFilesClient(() => clock.now());
+    const runtime = await createPgliteRuntime({ clock, mediaLit });
+    const world = await seedWorld(runtime, clock);
+    const staff = {
+      cookie: world.owner.sessionCookie,
+      "x-school-id": world.schoolA.publicId,
+    };
+    const authorized = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/media/upload-authorizations",
+      headers: staff,
+      body: {
+        fileName: "handbook.pdf",
+        mimeType: "application/pdf",
+        byteSize: 4096,
+        purpose: "product_artwork",
+        accessPolicy: "private",
+      },
+    });
+    expect(authorized.status).toBe(201);
+    const saved = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/media",
+      headers: staff,
+      body: {
+        uploadId: (authorized.body as { uploadId: string }).uploadId,
+        altText: "",
+        caption: "",
+        accessPolicy: "private",
+      },
+    });
+    expect(saved.status).toBe(201);
+    const [row] = await runtime.db.select().from(schema.media);
+    const signedUp = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/learner/auth/sign-up",
+      headers: {},
+      body: {
+        schoolId: world.schoolA.publicId,
+        email: "same-file@example.com",
+        password: "learner-password-1",
+        name: "Same File",
+      },
+    });
+    const learner = {
+      cookie: cookieFrom(signedUp.headers),
+      "x-school-id": world.schoolA.publicId,
+    };
+    expect(
+      await dispatch(runtime, {
+        method: "POST",
+        path: "/v1/learner/profile-media",
+        headers: learner,
+        body: { uploadId: row!.mediaLitId, altText: "" },
+      }),
+    ).toMatchObject({
+      status: 409,
+      body: { details: { reason: "media_already_registered" } },
+    });
+    expect(mediaLit.discarded).toEqual([]);
+    expect(
+      await mediaLit.getAsset({
+        schoolId: world.schoolA.id,
+        mediaLitId: row!.mediaLitId,
+      }),
+    ).toMatchObject({ fileName: "handbook.pdf" });
+
+    // A new upload that isn't usable as a profile photo is still cleaned up.
+    const pending = await mediaLit.authorizeUpload({
+      schoolId: world.schoolA.id,
+      fileName: "notes.pdf",
+      mimeType: "application/pdf",
+      byteSize: 10,
+      purpose: "product_artwork",
+      accessPolicy: "private",
+      expiresAt: new Date(clock.now().getTime() + 60_000),
+    });
+    expect(
+      await dispatch(runtime, {
+        method: "POST",
+        path: "/v1/learner/profile-media",
+        headers: learner,
+        body: { uploadId: pending.uploadId, altText: "" },
+      }),
+    ).toMatchObject({ status: 400 });
+    expect(mediaLit.discarded).toEqual([pending.uploadId]);
+    await runtime.close();
+  });
+
   it("enforces media permissions and tenant isolation, then deletes unused media", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });

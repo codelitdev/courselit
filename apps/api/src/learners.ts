@@ -29,7 +29,11 @@ import {
   type MediaLitClient,
   type MediaLitDerivatives,
 } from "./media.js";
-import { type ProductDto, productFeaturedImageFor } from "./products.js";
+import {
+  includedInActiveCommunityPlan,
+  type ProductDto,
+  productFeaturedImageFor,
+} from "./products.js";
 import { productSubscriptionsForMemberships } from "./product-subscriptions.js";
 import { loadSchoolByPublicId } from "./schools.js";
 import {
@@ -1274,6 +1278,47 @@ export async function ensureLearnerProductMembership(
   return learnerMembershipToDto(membership, input.publicSchoolId);
 }
 
+/**
+ * The plan under which a learner can enrol themselves without a checkout: the
+ * product's free plan, or null for a product that isn't sold. `undefined` when
+ * access is bought: every active plan costs money, or the product has none of
+ * its own and only paid community plans include it.
+ */
+async function selfEnrolmentPlanId(
+  db: AppDb,
+  schoolId: string,
+  productPublicId: string,
+): Promise<string | null | undefined> {
+  const plans = await db
+    .select({
+      publicId: schema.storefrontPlans.publicId,
+      kind: schema.storefrontPlans.kind,
+    })
+    .from(schema.storefrontPlans)
+    .where(
+      and(
+        eq(schema.storefrontPlans.schoolId, schoolId),
+        eq(schema.storefrontPlans.entityType, "product"),
+        eq(schema.storefrontPlans.entityId, productPublicId),
+        eq(schema.storefrontPlans.status, "active"),
+      ),
+    );
+  if (plans.length === 0) {
+    const sold =
+      (await includedInActiveCommunityPlan(db, schoolId, productPublicId)) &&
+      !(await includedInActiveCommunityPlan(db, schoolId, productPublicId, {
+        freeOnly: true,
+      }));
+    return sold ? undefined : null;
+  }
+  return plans.find((plan) => plan.kind === "free")?.publicId;
+}
+
+/**
+ * A learner enrolling themselves in a product that costs nothing. One that is
+ * sold goes through checkout, and a learner staff turned away stays out, as
+ * they do at checkout. Someone who already has access keeps it as it is.
+ */
 export async function ensureLearnerProductMembershipForPublicSignup(
   db: AppDb,
   input: {
@@ -1297,12 +1342,39 @@ export async function ensureLearnerProductMembershipForPublicSignup(
   if (product?.status !== "published") {
     return { ok: false, error: createPlatformError("not_found") };
   }
+  const existing = await findLearnerMembership(db, {
+    schoolId: input.schoolId,
+    schoolAccountId: input.schoolAccountId ?? input.learnerId!,
+    entityType: "product",
+    entityId: product.publicId,
+  });
+  let paymentPlanId: string | null | undefined;
+  if (existing?.status !== "active") {
+    if (existing?.status === "rejected") {
+      return {
+        ok: false,
+        error: createPlatformError("conflict", {
+          safeDetails: { reason: "membership_rejected" },
+        }),
+      };
+    }
+    paymentPlanId = await selfEnrolmentPlanId(db, input.schoolId, product.publicId);
+    if (paymentPlanId === undefined) {
+      return {
+        ok: false,
+        error: createPlatformError("conflict", {
+          safeDetails: { reason: "checkout_required" },
+        }),
+      };
+    }
+  }
   return db.transaction(async (tx) => {
     const value = await ensureLearnerProductMembership(
       tx as unknown as AppDb,
       {
         ...input,
         product,
+        paymentPlanId,
       },
       clock,
     );

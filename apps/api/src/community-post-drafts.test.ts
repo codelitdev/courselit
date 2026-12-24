@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { type Clock, frozenClock } from "@codelitdev/platform";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { processScheduledCommunityPosts } from "./community-post-drafts.js";
 import * as schema from "./db/schema/index.js";
 import { runQueuedNotificationFanouts } from "./notification-fanout-jobs.js";
@@ -384,6 +384,80 @@ describe.serial("community post drafts and scheduled posts (#1051)", () => {
     });
     expect(await postsTitled("Orphan")).toEqual([]);
     await request("DELETE", `/v1/community-post-drafts/${draft.id}`, owner);
+  });
+
+  it("hands back a post the database refuses and publishes the ones after it", async () => {
+    const broken = await createDraft("Broken picture", {
+      content: JSON.stringify({
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "Hello" }] },
+          {
+            type: "image",
+            attrs: { src: "https://cdn.example/\0.png", mediaId: "med_\0" },
+          },
+        ],
+      }),
+    });
+    const next = await createDraft("After the broken one");
+    await schedule(broken.id, {
+      scheduledAt: "2026-05-01T08:00:00.000Z",
+      timeZone: "UTC",
+    });
+    await schedule(next.id, {
+      scheduledAt: "2026-05-01T08:01:00.000Z",
+      timeZone: "UTC",
+    });
+
+    expect(
+      await processScheduledCommunityPosts(runtime.db, at("2026-05-01T08:02:00.000Z")),
+    ).toBe(1);
+    expect(await postsTitled("After the broken one")).toHaveLength(1);
+    expect(await postsTitled("Broken picture")).toEqual([]);
+    expect(
+      (await request("GET", `/v1/community-post-drafts/${broken.id}`, owner)).body,
+    ).toMatchObject({
+      status: "draft",
+      scheduledAt: null,
+      failureReason: "publish_failed",
+    });
+    await request("DELETE", `/v1/community-post-drafts/${broken.id}`, owner);
+  });
+
+  it("keeps a post scheduled after an unexpected error and still publishes the others", async () => {
+    const stuck = await createDraft("Stuck for now");
+    const next = await createDraft("Not held up");
+    await schedule(stuck.id, {
+      scheduledAt: "2026-05-02T08:00:00.000Z",
+      timeZone: "UTC",
+    });
+    await schedule(next.id, {
+      scheduledAt: "2026-05-02T08:01:00.000Z",
+      timeZone: "UTC",
+    });
+    const due = at("2026-05-02T08:02:00.000Z");
+    await runtime.db.execute(sql`
+      CREATE FUNCTION refuse_stuck_post() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.title = 'Stuck for now' THEN RAISE EXCEPTION 'temporary'; END IF;
+        RETURN NEW;
+      END $$`);
+    await runtime.db.execute(sql`
+      CREATE TRIGGER refuse_stuck_post BEFORE INSERT ON community_posts
+      FOR EACH ROW EXECUTE FUNCTION refuse_stuck_post()`);
+
+    // The error still reaches the worker, which reports it.
+    expect(processScheduledCommunityPosts(runtime.db, due)).rejects.toThrow();
+    await processScheduledCommunityPosts(runtime.db, due).catch(() => undefined);
+    expect(await postsTitled("Not held up")).toHaveLength(1);
+    expect(
+      (await request("GET", `/v1/community-post-drafts/${stuck.id}`, owner)).body,
+    ).toMatchObject({ status: "scheduled" });
+
+    await runtime.db.execute(sql`DROP TRIGGER refuse_stuck_post ON community_posts`);
+    await runtime.db.execute(sql`DROP FUNCTION refuse_stuck_post()`);
+    expect(await processScheduledCommunityPosts(runtime.db, due)).toBe(1);
+    expect(await postsTitled("Stuck for now")).toHaveLength(1);
   });
 
   it("moves drafts with the posts when a space is deleted into another", async () => {

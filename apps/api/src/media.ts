@@ -776,6 +776,7 @@ async function mediaForSchool(
  * caller saves the media row and calls `gate.release`.
  */
 async function inspectAdmitSeal(
+  db: AppDb,
   client: MediaLitClient,
   gate: StorageGate,
   input: {
@@ -805,6 +806,26 @@ async function inspectAdmitSeal(
     return notReady;
   }
   if (pending.group !== input.schoolId) return invalid("media_school_mismatch");
+  // A file the school already keeps isn't an upload waiting to be saved, so it
+  // is never discarded here, whatever the checks below say about it.
+  const [registered] = await db
+    .select({ id: schema.media.id })
+    .from(schema.media)
+    .where(
+      and(
+        eq(schema.media.schoolId, input.schoolId),
+        inArray(schema.media.mediaLitId, [input.uploadId, pending.mediaLitId]),
+      ),
+    )
+    .limit(1);
+  if (registered) {
+    return {
+      ok: false,
+      error: createPlatformError("conflict", {
+        safeDetails: { reason: "media_already_registered" },
+      }),
+    };
+  }
   const discard = () =>
     client
       .discardUpload({ schoolId: input.schoolId, uploadId: input.uploadId })
@@ -949,7 +970,7 @@ export async function finalizeMediaUpload(
   if (!has(ctx, "media:write")) {
     return { ok: false, error: createPlatformError("forbidden") };
   }
-  const sealed = await inspectAdmitSeal(client, gate, {
+  const sealed = await inspectAdmitSeal(db, client, gate, {
     schoolId: ctx.tenantId!,
     uploadId: input.uploadId,
     uploader: { kind: "staff" },
@@ -1176,7 +1197,7 @@ export async function finalizeLearnerAvatarUpload(
   requestId: string,
   input: { uploadId: string; altText: string; caption: string },
 ): Promise<{ ok: true; value: MediaDto } | { ok: false; error: PlatformError }> {
-  const sealed = await inspectAdmitSeal(client, gate, {
+  const sealed = await inspectAdmitSeal(db, client, gate, {
     schoolId: viewer.schoolId,
     uploadId: input.uploadId,
     uploader: { kind: "learner", schoolAccountId: viewer.schoolAccountId ?? viewer.learnerId },
@@ -1277,7 +1298,7 @@ export async function finalizeLearnerCommunityMediaUpload(
     accessPolicy: MediaAccessPolicy;
   },
 ): Promise<{ ok: true; value: MediaDto } | { ok: false; error: PlatformError }> {
-  const sealed = await inspectAdmitSeal(client, gate, {
+  const sealed = await inspectAdmitSeal(db, client, gate, {
     schoolId: viewer.schoolId,
     uploadId: input.uploadId,
     uploader: { kind: "learner", schoolAccountId: viewer.schoolAccountId ?? viewer.learnerId },

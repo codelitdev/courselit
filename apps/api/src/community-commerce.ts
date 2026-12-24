@@ -2083,6 +2083,7 @@ export async function processCommunityPaymentEvent(
                       ? "post"
                       : "comment",
                 sessionId: current.publicId,
+                requestedAt: now,
               },
               clock,
             )

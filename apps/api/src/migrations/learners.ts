@@ -356,6 +356,7 @@ export async function importLegacyLearners(
       const schoolAccountId = uuidv7(input.clock);
       const deactivated =
         record.deleted === true ||
+        record.active === false ||
         ["deleted", "deactivated", "inactive"].includes(
           stringValue(record.status)?.toLowerCase() ?? "",
         );

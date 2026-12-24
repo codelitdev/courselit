@@ -218,6 +218,35 @@ describe.serial("digital downloads", () => {
     expect(replay.ok).toBe(false);
     if (replay.ok) throw new Error("download_link_replayed");
     expect(replay.error.code).toBe("not_found");
+
+    // Opening one link twice at once builds the archive once.
+    const second = await dispatch(runtime, {
+      method: "POST",
+      path: `/v1/learner/products/${productId}/download`,
+      headers: { cookie: learnerCookie, "x-school-id": world.schoolA.publicId },
+      body: {},
+    });
+    let reads = 0;
+    const open = () =>
+      serveLearnerDownload(
+        runtime.db,
+        mediaLit,
+        {
+          schoolId: world.schoolA.id,
+          learnerId: session.value.learner.id,
+          token: (second.body as { token: string }).token,
+          requestId: "download-twice",
+          fetchAsset: async () => {
+            reads += 1;
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            return new TextEncoder().encode("hello");
+          },
+        },
+        clock,
+      );
+    const both = await Promise.all([open(), open()]);
+    expect(both.map((result) => result.ok)).toEqual([true, false]);
+    expect(reads).toBe(1);
     await runtime.close();
   });
 

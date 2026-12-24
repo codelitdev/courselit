@@ -59,6 +59,11 @@ type MembershipInput = {
   joiningReason?: string;
   rejectionReason?: string | null;
   sessionId?: string | null;
+  /**
+   * When a new request began, if not now: a payment that opens one passes the
+   * time it is recorded at, so it counts as this request's payment.
+   */
+  requestedAt?: Date;
   isIncludedInPlan?: boolean;
   parentMembershipId?: string | null;
 };
@@ -177,6 +182,10 @@ export async function upsertLearnerMembership(
       input.sessionId !== undefined ? input.sessionId : existing?.sessionId ?? null,
     isIncludedInPlan: included,
     parentMembershipId: input.parentMembershipId ?? null,
+    requestedAt:
+      input.status === "pending" && existing?.status !== "pending"
+        ? (input.requestedAt ?? now)
+        : (existing?.requestedAt ?? null),
     updatedAt: now,
   };
   if (existing && banInForce(existing, now)) {

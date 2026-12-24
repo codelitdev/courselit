@@ -4240,10 +4240,31 @@ export const contactFilterItemSchema = z.union([
 ]);
 export type ContactFilter = z.infer<typeof contactFilterItemSchema>;
 
+/** Far more conditions than the filter editor is ever used with. */
+export const MAX_CONTACT_FILTERS = 500;
+
+const contactFilterListSchema = z
+  .array(contactFilterItemSchema)
+  .max(MAX_CONTACT_FILTERS);
+
 export const contactFilterSetSchema = z.object({
   version: z.literal(1).default(1),
   aggregator: z.enum(["and", "or"]),
-  filters: z.array(contactFilterItemSchema),
+  // An array checks every item even when it is too long, and each condition is
+  // tried against every kind of filter, so the length is checked first.
+  filters: z.preprocess((value, ctx) => {
+    if (Array.isArray(value) && value.length > MAX_CONTACT_FILTERS) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.too_big,
+        type: "array",
+        maximum: MAX_CONTACT_FILTERS,
+        inclusive: true,
+        fatal: true,
+      });
+      return z.NEVER;
+    }
+    return value;
+  }, contactFilterListSchema) as unknown as typeof contactFilterListSchema,
 });
 export type ContactFilterSet = z.infer<typeof contactFilterSetSchema>;
 

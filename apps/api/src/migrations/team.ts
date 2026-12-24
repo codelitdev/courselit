@@ -273,7 +273,7 @@ export async function importLegacyTeam(
         else counts.alreadyMapped += 1;
         continue;
       }
-      if (account.status !== "active") {
+      if (account.status !== "active" || record.active === false) {
         addRejection(sourceId, "member_deactivated");
         continue;
       }

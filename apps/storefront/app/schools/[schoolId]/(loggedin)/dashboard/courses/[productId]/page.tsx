@@ -35,7 +35,7 @@ import {
   LearnerLabel,
   LearnerSkeleton,
 } from "@/components/themed-page-builder";
-import { courseAccessAction } from "@/lib/course-access-action";
+import { courseAccessAction, enrollmentNeedsCheckout } from "@/lib/course-access-action";
 import {
   checkoutMarketingConsentBody,
   marketingConsentLabel,
@@ -45,6 +45,7 @@ import { useSchoolBrand, useSchoolThemeStyle } from "@/lib/school-theme-context"
 
 type Product = {
   id: string;
+  slug: string;
   kind: "course" | "download";
   title: string;
   description: string;
@@ -211,6 +212,15 @@ export default function CoursePage() {
     if (!response.ok) {
       if (response.status === 401) {
         window.location.assign("/login");
+        return;
+      }
+      if (
+        enrollmentNeedsCheckout(
+          response.status,
+          await response.json().catch(() => null),
+        )
+      ) {
+        window.location.assign(`/p/${encodeURIComponent(product?.slug ?? productId)}`);
         return;
       }
       setError(t("access.enrollFailed"));

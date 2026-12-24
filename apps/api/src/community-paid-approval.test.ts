@@ -856,6 +856,72 @@ describe.serial("paid join requests: unpaid, late, failed and withdrawn", () => 
     await setup.runtime.close();
   });
 
+  it("keeps what an earlier membership paid when a new request is withdrawn", async () => {
+    const setup = await setUp();
+    await payToJoin(setup);
+    const joined = await communityMembership(setup);
+    expect(await decide(setup, joined.publicId, { status: "active" })).toMatchObject({
+      status: 200,
+    });
+    // The membership has run its course.
+    await setup.runtime.db
+      .update(schema.learnerMemberships)
+      .set({ status: "expired" })
+      .where(eq(schema.learnerMemberships.id, joined.id));
+    await setup.runtime.db
+      .update(schema.communitySubscriptions)
+      .set({ status: "expired" });
+
+    setup.runtime.clock = freezeRuntimeClock(new Date("2026-03-11T00:00:00.000Z"));
+    const again = await startCheckout(setup, "Back for more");
+    expect(again.status).toBe(201);
+    expect((await communityMembership(setup)).status).toBe("pending");
+    // The new request hasn't been paid for, so staff can't approve it yet.
+    expect(await decide(setup, joined.publicId, { status: "active" })).toMatchObject({
+      status: 409,
+      body: { details: { reason: "payment_not_received" } },
+    });
+    expect(await withdraw(setup)).toMatchObject({ status: 200, body: { left: true } });
+    expect(setup.provider.refunds).toHaveLength(0);
+    expect(await paymentRow(setup, "pi_first")).toMatchObject({ status: "succeeded" });
+
+    // Paying for the new request makes that payment, and only it, refundable.
+    const third = await startCheckout(setup, "Third time");
+    expect(
+      await webhook(setup, "evt-second-payment", "payment.succeeded", {
+        ...paid((third.body as { id: string }).id, "pi_second"),
+        subscription_id: "sub_second_request",
+      }),
+    ).toMatchObject({ status: 200 });
+    expect(await withdraw(setup)).toMatchObject({ status: 200, body: { left: true } });
+    expect(setup.provider.refunds).toEqual([
+      expect.objectContaining({ providerPaymentId: "pi_second", amountMinor: 1000 }),
+    ]);
+    await setup.runtime.close();
+  });
+
+  it("refunds a payment that arrives after its request was withdrawn, and one made before another checkout", async () => {
+    const setup = await setUp();
+    const checkout = await startCheckout(setup, "In a hurry");
+    expect(await withdraw(setup)).toMatchObject({ status: 200 });
+    expect(
+      await webhook(
+        setup,
+        "evt-late",
+        "payment.succeeded",
+        paid((checkout.body as { id: string }).id, "pi_late"),
+      ),
+    ).toMatchObject({ status: 200 });
+    expect((await communityMembership(setup)).status).toBe("pending");
+    // Another checkout started meanwhile is part of the same request.
+    expect((await startCheckout(setup, "Trying again")).status).toBe(201);
+    expect(await withdraw(setup)).toMatchObject({ status: 200, body: { left: true } });
+    expect(setup.provider.refunds).toEqual([
+      expect.objectContaining({ providerPaymentId: "pi_late" }),
+    ]);
+    await setup.runtime.close();
+  });
+
   it("withdraws an unpaid paid-plan request without calling the provider", async () => {
     const setup = await setUp();
     await startCheckout(setup, "Changed my mind");

@@ -62,7 +62,7 @@
     "drizzle-orm": "0.45.2",
     "express": "4.22.3",
     "express-rate-limit": "^7.5.0",
-    "fflate": "0.4.9",
+    "fflate": "0.8.4",
     "medialit": "0.10.0",
     "nodemailer": "^10.0.1",
     "pg": "8.23.0",
