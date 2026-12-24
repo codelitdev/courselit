@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { createSchool } from "./schools.js";
 import { seedWorld } from "./seed.js";
@@ -131,7 +132,7 @@ describe("sending through the service", () => {
           eq(schema.schoolIntegrations.provider, "sendlit"),
         ),
       );
-    return { runtime, clock, schoolId: school!.id };
+    return { runtime, clock, world, schoolId: school!.id };
   }
 
   function mockService(state: {
@@ -181,6 +182,61 @@ describe("sending through the service", () => {
         expect(String(result.error.safeDetails?.reason)).toContain("Start writing here");
       }
       expect(state.started).toHaveLength(0);
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("only lets an API key change a sequence that isn't running", async () => {
+    const { runtime, world, schoolId } = await setup();
+    const state = {
+      sequence: {} as Record<string, unknown>,
+      started: [] as string[],
+      patched: [] as unknown[],
+    };
+    mockService(state);
+    try {
+      const [school] = await runtime.db
+        .select({ publicId: schema.schools.publicId })
+        .from(schema.schools)
+        .where(eq(schema.schools.id, schoolId));
+      const session = {
+        cookie: world.owner.sessionCookie,
+        "x-school-id": school!.publicId,
+      };
+      const created = await dispatch(runtime, {
+        method: "POST",
+        path: "/v1/api-keys",
+        headers: session,
+        body: { name: "Mail", permissions: ["contacts:read", "contacts:write"] },
+      });
+      const apiKey = { "x-api-key": (created.body as { key: string }).key };
+      const edit = (headers: Record<string, string>) =>
+        dispatch(runtime, {
+          method: "PATCH",
+          path: "/v1/school/mails/sequences/seq_1/emails/e1",
+          headers,
+          body: { subject: "Changed" },
+        });
+
+      state.sequence = { sequenceId: "seq_1", type: "sequence", status: "active", emails: [email()] };
+      expect((await edit(apiKey)).status).toBe(409);
+      for (const [method, path, body] of [
+        ["PATCH", "/v1/school/mails/sequences/seq_1", { title: "Changed" }],
+        [
+          "POST",
+          "/v1/school/mails/sequences/seq_1/emails",
+          { subject: "Another", templateId: "system:blank" },
+        ],
+      ] as const) {
+        expect((await dispatch(runtime, { method, path, headers: apiKey, body })).status).toBe(409);
+      }
+      expect(state.patched).toHaveLength(0);
+      expect((await edit(session)).status).toBe(200);
+
+      state.sequence = { ...state.sequence, status: "paused" };
+      expect((await edit(apiKey)).status).toBe(200);
+      expect(state.patched).toHaveLength(2);
     } finally {
       await runtime.close();
     }

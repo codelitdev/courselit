@@ -83,6 +83,7 @@ Click the trash button on a key's row, then **Revoke key** in the **Revoke API k
 For safety, API keys can't perform some actions even if the key has the matching permission:
 
 - Sending broadcasts or starting sequences.
+- Changing a sequence while it is running. Pause it first.
 - Changing payment gateway settings or code injection.
 - Anything on the team, API keys or billing pages.
 

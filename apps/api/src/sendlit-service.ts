@@ -879,6 +879,29 @@ export async function addSequenceEmail(
   );
 }
 
+/**
+ * Refuses to change a sequence that is being sent. API keys can't start a
+ * sequence, so they can't change what a running one sends either; drafts and
+ * paused sequences stay editable.
+ */
+export async function runningSequenceRefusal(
+  db: AppDb,
+  schoolId: string,
+  clock: Clock,
+  sequenceId: string,
+  config?: SendLitConfig,
+): Promise<PlatformError | null> {
+  const sequence = await getSequence(db, schoolId, clock, sequenceId, config);
+  if (!sequence.ok) return sequence.error;
+  return sequence.value.status === "active"
+    ? createPlatformError("conflict", {
+        safeDetails: {
+          reason: "This sequence is running. Pause it before changing it with an API key.",
+        },
+      })
+    : null;
+}
+
 export async function updateSequenceEmail(
   db: AppDb,
   schoolId: string,

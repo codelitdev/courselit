@@ -563,6 +563,7 @@ import {
   startSequence,
   updateMailingSettings,
   updateSequence,
+  runningSequenceRefusal,
   updateSequenceEmail,
   updateTemplate,
 } from "./sendlit-service.js";
@@ -4602,6 +4603,15 @@ async function dispatchRequest(
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
       }
+        if (context.credential.kind === "api_key") {
+          const refusal = await runningSequenceRefusal(
+            deps.db,
+            context.tenantId!,
+            deps.clock,
+            sequenceId,
+          );
+          if (refusal) return errorResponse(refusal);
+        }
       if (request.method === "DELETE") {
         const result = await deleteSequenceEmail(
           deps.db,
@@ -4639,6 +4649,15 @@ async function dispatchRequest(
         : errorResponse(result.error);
     }
 
+      if (context.credential.kind === "api_key") {
+        const refusal = await runningSequenceRefusal(
+          deps.db,
+          context.tenantId!,
+          deps.clock,
+          sequenceId,
+        );
+        if (refusal) return errorResponse(refusal);
+      }
     const sequenceMatch = /^\/v1\/school\/mails\/sequences\/([^/]+)$/.exec(path);
     if (sequenceMatch) {
       const sequenceId = decodeURIComponent(sequenceMatch[1]!);
@@ -4676,6 +4695,15 @@ async function dispatchRequest(
           : errorResponse(result.error);
       }
       if (request.method === "DELETE") {
+        if (context.credential.kind === "api_key") {
+          const refusal = await runningSequenceRefusal(
+            deps.db,
+            context.tenantId!,
+            deps.clock,
+            sequenceId,
+          );
+          if (refusal) return errorResponse(refusal);
+        }
         if (!context.permissions.has("contacts:write")) {
           return errorResponse(createPlatformError("forbidden"));
         }
