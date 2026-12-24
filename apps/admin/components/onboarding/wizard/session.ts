@@ -23,6 +23,15 @@ export function markResumePrompted(): void {
   }
 }
 
+/**
+ * Whether a first page load may be sent to the Resume dialog. Only the overview
+ * is: any other address was opened on purpose. The wizard itself opens some in
+ * new tabs, which start without the "already offered" flag.
+ */
+export function resumeOfferedAt(path: string): boolean {
+  return path === "/";
+}
+
 /** Remembers which school's plan checkout started from the manage picker. */
 export const MANAGED_CHECKOUT_KEY = "courselit.onboarding.managed-checkout";
 
