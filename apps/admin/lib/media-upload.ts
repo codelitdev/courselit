@@ -11,6 +11,10 @@ export type MediaUploadAuthorization = {
   uploadFields?: Record<string, string>;
 };
 
+/** The upload client's own errors name servers and request IDs, so say it plainly. */
+export const UPLOAD_FAILED_MESSAGE =
+  "The file couldn't be uploaded. Check your connection and try again.";
+
 function mediaIdFromTusResponse(payload: {
   lastResponse: { getHeader(name: string): string | null | undefined };
 }): string {
@@ -101,7 +105,10 @@ export function uploadAuthorizedMedia(
       onProgress: (bytesUploaded, bytesTotal) => {
         input.onProgress?.((bytesUploaded / bytesTotal) * 100);
       },
-      onError: reject,
+      onError: (error) => {
+        console.error("Upload failed", error);
+        reject(new Error(UPLOAD_FAILED_MESSAGE));
+      },
       onSuccess: (payload) => {
         try {
           input.onProgress?.(100);
