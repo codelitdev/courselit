@@ -10,6 +10,7 @@
     "rate_limited": "Zu viele Versuche. Warte einen Moment und versuche es erneut."
   },
   "reasons": {
+    "invalid_content": "Dieser Text enthält ein Bild, das hier nicht verwendet werden kann. Entferne es und versuche es erneut.",
     "expired": "Das ist abgelaufen. Beginne von vorn.",
     "already_member": "Du hast bereits Zugang.",
     "sign_in_method_disabled": "Diese Anmeldemethode ist hier nicht verfügbar.",

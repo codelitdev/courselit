@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { z } from "zod";
 import { useLearnerSession } from "@/components/communities/learner-community";
+import { CommunityContentBoundary } from "@/components/communities/community-content-boundary";
 import { LearnerCommunityMembershipBar } from "@/components/communities/learner-community-membership";
 import {
   LearnerGamificationChip,
@@ -315,12 +316,21 @@ function PostContent({
   const richText = communityContentForReaders(value, mentions);
   if (richText) {
     return (
-      <TextRenderer
-        json={richText}
-        theme={theme}
-        labels={labels}
-        className={`text-base leading-7 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg ${className ?? ""}`}
-      />
+      <CommunityContentBoundary
+        value={value}
+        fallback={(text) => (
+          <LearnerText2 className={`whitespace-pre-wrap leading-7 ${className ?? ""}`}>
+            {text}
+          </LearnerText2>
+        )}
+      >
+        <TextRenderer
+          json={richText}
+          theme={theme}
+          labels={labels}
+          className={`text-base leading-7 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg ${className ?? ""}`}
+        />
+      </CommunityContentBoundary>
     );
   }
   return (

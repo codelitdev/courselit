@@ -958,6 +958,7 @@ async function dispatchRequest(
         {
           token,
           productPublicId: decodeURIComponent(previewLessonMediaMatch[1]!),
+          schoolPublicId: headerSchoolId(request.headers),
         },
         deps.clock,
       );
@@ -995,6 +996,7 @@ async function dispatchRequest(
         {
           token,
           productPublicId: decodeURIComponent(previewReadMatch[1]!),
+          schoolPublicId: headerSchoolId(request.headers),
         },
         deps.clock,
       );

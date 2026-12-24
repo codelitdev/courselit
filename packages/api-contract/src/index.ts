@@ -98,6 +98,7 @@ import {
 } from "./quiz.js";
 import { schoolNameSchema } from "./school-name.js";
 import { isReservedSubdomain } from "./school-subdomain.js";
+import { hasValidThemeColors } from "./website-theme.js";
 import { youtubeVideoId } from "./youtube.js";
 
 const c = initContract();
@@ -1392,16 +1393,19 @@ export const updateSchoolWebsiteBrandingBodySchema = z
     themeId: z.string().nullable().optional(),
   })
   .strict();
+const websiteThemeStyleSchema = z
+  .record(z.string(), z.unknown())
+  .refine(hasValidThemeColors, "Theme colors and shadows must be plain CSS values.");
 export const createSchoolWebsiteThemeBodySchema = z
   .object({
     name: z.string().min(1),
-    style: z.record(z.string(), z.unknown()),
+    style: websiteThemeStyleSchema,
   })
   .strict();
 export const updateSchoolWebsiteThemeBodySchema = z
   .object({
     name: z.string().min(1).optional(),
-    style: z.record(z.string(), z.unknown()).optional(),
+    style: websiteThemeStyleSchema.optional(),
   })
   .strict();
 export const websiteBlogSchema = websiteContentSummarySchema.extend({
@@ -2321,6 +2325,8 @@ export const lessonMediaDerivativeSchema = z.object({
 
 export const learnerLessonMediaSchema = z.object({
   id: z.string(),
+  /** The type of the lesson that uses the media. */
+  lessonType: lessonTypeSchema,
   url: z.string().url(),
   thumbnailUrl: z.string().url().nullable(),
   fileName: z.string(),

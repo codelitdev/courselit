@@ -549,3 +549,88 @@ describe("mentions in posts and comments", () => {
     ).toHaveLength(1);
   });
 });
+
+describe("the shape of posts and comments", () => {
+  const text = { type: "paragraph", content: [{ type: "text", text: "@hello" }] };
+  const image = (src: string) => ({ type: "image", attrs: { src } });
+  const content = (...nodes: unknown[]) => JSON.stringify({ type: "doc", content: nodes });
+  const refused = { status: 400, body: { details: { reason: "invalid_content" } } };
+  const malformed = [
+    content(text, null),
+    content({ type: "text", text: "@x", marks: {} }),
+    content({ type: "paragraph", content: [{ text: "x" }] }),
+  ];
+  const elsewhere = "https://elsewhere.example/a.png";
+  const write = (method: string, path: string, body: Record<string, unknown>) =>
+    request(method, path, people.dave!.headers, body);
+
+  it("refuses documents readers couldn't open, and images from elsewhere", async () => {
+    const postId = await post("dave", hangoutSpaceId, content(text));
+    const { id: commentId } = await comment("dave", postId, content(text));
+    for (const bad of [...malformed, content(text, image(elsewhere))]) {
+      for (const response of [
+        await write("POST", `/v1/learner/spaces/${hangoutSpaceId}/posts`, { title: "T", content: bad }),
+        await write("PATCH", `/v1/learner/community-posts/${postId}`, { content: bad }),
+        await write("POST", `/v1/learner/community-posts/${postId}/comments`, { content: bad }),
+        await write("PATCH", `/v1/learner/community-comments/${commentId}`, { content: bad }),
+      ]) {
+        expect(response).toMatchObject(refused);
+      }
+    }
+    for (const bad of malformed) {
+      expect(
+        await request("POST", "/v1/community-post-drafts", admin, {
+          spaceId: hangoutSpaceId,
+          content: bad,
+        }),
+      ).toMatchObject(refused);
+    }
+  });
+
+  it("accepts the school's own images, and keeps ones a post already had", async () => {
+    const canonicalUrl = "https://cdn.example/school/a.png";
+    await runtime.db.insert(schema.media).values({
+      id: crypto.randomUUID(),
+      publicId: "med_own_image",
+      schoolId: world.schoolA.id,
+      mediaLitId: "own-image",
+      canonicalUrl,
+      fileName: "a.png",
+      mimeType: "image/png",
+      byteSize: 10,
+      kind: "image",
+      accessPolicy: "public",
+      purpose: "community",
+      status: "active",
+      createdAt: runtime.clock.now(),
+      updatedAt: runtime.clock.now(),
+    } as typeof schema.media.$inferInsert);
+    const postId = await post("dave", hangoutSpaceId, content(text, image(canonicalUrl)));
+
+    // Written before images were checked.
+    await runtime.db
+      .update(schema.communityPosts)
+      .set({ content: content(text, image(elsewhere)) })
+      .where(eq(schema.communityPosts.publicId, postId));
+    const edited = content(text, text, image(elsewhere));
+    const saved = await write("PATCH", `/v1/learner/community-posts/${postId}`, { content: edited });
+    expect(saved.status).toBe(200);
+  });
+
+  it("still lists comments when a stored one is malformed", async () => {
+    const postId = await post("dave", hangoutSpaceId, content(text));
+    const { id } = await comment("dave", postId, content(text));
+    for (const bad of malformed) {
+      await runtime.db
+        .update(schema.communityComments)
+        .set({ content: bad })
+        .where(eq(schema.communityComments.publicId, id));
+      const list = await request(
+        "GET",
+        `/v1/learner/community-posts/${postId}/comments`,
+        people.dave!.headers,
+      );
+      expect(list.status).toBe(200);
+    }
+  });
+});

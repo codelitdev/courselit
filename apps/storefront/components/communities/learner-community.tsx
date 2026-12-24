@@ -107,6 +107,7 @@ import {
   withVideo,
 } from "./learner-youtube-picker";
 import { editedNote } from "@/lib/community-edited";
+import { CommunityContentBoundary } from "./community-content-boundary";
 import { LearnerRichTextEditor } from "./learner-rich-text-editor";
 import {
   communityContentForReaders,
@@ -542,12 +543,17 @@ function CommunityDescription({
   const richText = communityContentForReaders(value, mentions);
   if (richText) {
     return (
-      <TextRenderer
-        json={richText}
-        theme={theme}
-        className={className}
-        labels={textEditorLabels}
-      />
+      <CommunityContentBoundary
+        value={value}
+        fallback={(text) => <LearnerText2 className={className}>{text}</LearnerText2>}
+      >
+        <TextRenderer
+          json={richText}
+          theme={theme}
+          className={className}
+          labels={textEditorLabels}
+        />
+      </CommunityContentBoundary>
     );
   }
   return <LearnerText2 className={className}>{value}</LearnerText2>;

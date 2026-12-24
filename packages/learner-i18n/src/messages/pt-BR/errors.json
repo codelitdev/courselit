@@ -10,6 +10,7 @@
     "rate_limited": "Muitas tentativas. Aguarde um momento e tente novamente."
   },
   "reasons": {
+    "invalid_content": "Este texto tem uma imagem que não pode ser usada aqui. Remova-a e tente novamente.",
     "expired": "Isto expirou. Comece de novo.",
     "already_member": "Você já tem acesso.",
     "sign_in_method_disabled": "Este método de acesso não está disponível aqui.",

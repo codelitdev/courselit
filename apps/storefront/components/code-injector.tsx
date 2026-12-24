@@ -143,7 +143,7 @@ function useConsentConfig(
       necessaryCookies: [
         { name: "courselit.learner.session", description: descriptions.session },
         {
-          name: "courselit.login.nonce, courselit.learner_google_request",
+          name: "__Host-courselit.login.nonce, courselit.login.nonce, courselit.learner_google_request",
           description: descriptions.signIn,
         },
         { name: CONSENT_COOKIE, description: descriptions.consent },

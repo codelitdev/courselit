@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import type { LearnerConversationItem } from "@/components/communities/learner-messages";
+import { CommunityContentBoundary } from "@/components/communities/community-content-boundary";
 import { LearnerRichTextEditor } from "@/components/communities/learner-rich-text-editor";
 import { refreshLearnerUnreadMessages } from "@/components/communities/use-learner-unread-messages";
 import { CourseLitLoading, CourseLitLoadingIcon } from "@/components/course-lit-loader";
@@ -486,7 +487,9 @@ function MessageBubble({
   const format = useFormatter();
   const theme = useSchoolThemeStyle();
   const labels = useTextEditorLabels();
-  const richText = message.removed ? null : communityContentForReaders(message.content);
+  const richText = message.removed
+    ? null
+    : communityContentForReaders(message.content, [], { textOnly: true });
   return (
     <LearnerCard className="max-w-[85%]">
       <LearnerCardContent className="grid gap-1 px-4 py-3">
@@ -495,12 +498,19 @@ function MessageBubble({
             {t("removed")}
           </LearnerText2>
         ) : richText ? (
-          <TextRenderer
-            json={richText}
-            theme={theme}
-            labels={labels}
-            className="break-words"
-          />
+          <CommunityContentBoundary
+            value={message.content}
+            fallback={(text) => (
+              <LearnerText2 className="whitespace-pre-wrap break-words">{text}</LearnerText2>
+            )}
+          >
+            <TextRenderer
+              json={richText}
+              theme={theme}
+              labels={labels}
+              className="break-words"
+            />
+          </CommunityContentBoundary>
         ) : (
           <LearnerText2 className="whitespace-pre-wrap break-words">
             {message.content}

@@ -88104,6 +88104,14 @@
                     "id": {
                       "type": "string"
                     },
+                    "lessonType": {
+                      "type": "string",
+                      "enum": [
+                        "page",
+                        "scorm",
+                        "file"
+                      ]
+                    },
                     "url": {
                       "type": "string",
                       "format": "uri"
@@ -88204,6 +88212,7 @@
                   },
                   "required": [
                     "id",
+                    "lessonType",
                     "url",
                     "thumbnailUrl",
                     "fileName",
@@ -88430,6 +88439,14 @@
                     "id": {
                       "type": "string"
                     },
+                    "lessonType": {
+                      "type": "string",
+                      "enum": [
+                        "page",
+                        "scorm",
+                        "file"
+                      ]
+                    },
                     "url": {
                       "type": "string",
                       "format": "uri"
@@ -88530,6 +88547,7 @@
                   },
                   "required": [
                     "id",
+                    "lessonType",
                     "url",
                     "thumbnailUrl",
                     "fileName",
@@ -88773,6 +88791,14 @@
                     "id": {
                       "type": "string"
                     },
+                    "lessonType": {
+                      "type": "string",
+                      "enum": [
+                        "page",
+                        "scorm",
+                        "file"
+                      ]
+                    },
                     "url": {
                       "type": "string",
                       "format": "uri"
@@ -88873,6 +88899,7 @@
                   },
                   "required": [
                     "id",
+                    "lessonType",
                     "url",
                     "thumbnailUrl",
                     "fileName",
@@ -89108,6 +89135,14 @@
                     "id": {
                       "type": "string"
                     },
+                    "lessonType": {
+                      "type": "string",
+                      "enum": [
+                        "page",
+                        "scorm",
+                        "file"
+                      ]
+                    },
                     "url": {
                       "type": "string",
                       "format": "uri"
@@ -89208,6 +89243,7 @@
                   },
                   "required": [
                     "id",
+                    "lessonType",
                     "url",
                     "thumbnailUrl",
                     "fileName",

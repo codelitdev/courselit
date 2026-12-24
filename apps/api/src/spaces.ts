@@ -20,6 +20,7 @@ import {
   isSpaceIconName,
   type MediaRef,
 } from "@courselit/api-contract";
+import { isWellFormedCommunityContent } from "@courselit/api-contract/community-content";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import {
   decodeFeedCursor,
@@ -52,6 +53,7 @@ import { communityRestrictionForAccount } from "./community-moderation.js";
 import * as schema from "./db/schema/index.js";
 import { upsertLearnerMembership } from "./learner-memberships.js";
 import {
+  communityContentAccepted,
   mediaIdsForRichTextContent,
   reconcileMediaReferencesInTransaction,
 } from "./media.js";
@@ -1064,6 +1066,13 @@ export async function persistSpacePost(
 ): Promise<Result<PersistedSpacePost>> {
   const title = input.title.trim();
   if (!title) return validation("invalid_title");
+  // A team member's post may show images from elsewhere; a learner's may not.
+  if (
+    author.kind === "learner"
+      ? !(await communityContentAccepted(db, author.schoolId, input.content))
+      : !isWellFormedCommunityContent(input.content)
+  )
+    return validation("invalid_content");
   const poll = input.poll ? newCommunityPoll(input.poll, clock) : null;
   if (poll && !poll.ok) return poll;
   const community = await schoolCommunity(db, author.schoolId);

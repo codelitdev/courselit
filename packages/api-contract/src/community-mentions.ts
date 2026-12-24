@@ -60,10 +60,11 @@ export function mentionProfileIdFromHref(href: unknown): string | null {
 }
 
 function mentionLinkId(node: MentionNode): string | null {
-  if (node.type !== "text" || typeof node.text !== "string") return null;
+  if (!node || typeof node !== "object" || node.type !== "text" || typeof node.text !== "string") return null;
   if (!node.text.startsWith("@")) return null;
-  for (const mark of node.marks ?? []) {
-    if (mark.type !== "link") continue;
+  if (!Array.isArray(node.marks)) return null;
+  for (const mark of node.marks) {
+    if (mark?.type !== "link") continue;
     const id = mentionProfileIdFromHref(mark.attrs?.href);
     if (id) return id;
   }
@@ -162,7 +163,7 @@ export function renderMentions<T extends MentionDoc>(
     if (id) {
       const member = byId.get(id);
       const others = (node.marks ?? []).filter(
-        (mark) => mark.type !== "link" && mark.type !== "bold",
+        (mark) => mark && mark.type !== "link" && mark.type !== "bold",
       );
       const marks: MentionMark[] = [{ type: "bold" }, ...others];
       if (member?.profileVisible) {
@@ -170,7 +171,7 @@ export function renderMentions<T extends MentionDoc>(
       }
       return { ...node, text: member ? `@${member.name}` : node.text, marks };
     }
-    if (Array.isArray(node.content)) {
+    if (Array.isArray(node?.content)) {
       return { ...node, content: node.content.map(visit) };
     }
     return node;

@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { forwardedForHeaders } from "@/lib/forwarded-for";
+import { isSecureRequest, loginNonceCookies } from "@/lib/login-nonce";
 
 const API_URL = (process.env.API_URL ?? "http://127.0.0.1:4000").replace(/\/$/, "");
-const LOGIN_NONCE_COOKIE = "courselit.login.nonce";
 
 /**
  * Start single sign-on. This site keeps a random nonce in a cookie and
@@ -19,9 +19,7 @@ export async function GET(
     request.headers.get("host") || request.headers.get("x-forwarded-host") || "";
   const next = request.nextUrl.searchParams.get("next") ?? "/dashboard";
   const nonce = randomBytes(32).toString("base64url");
-  const secure =
-    request.headers.get("x-forwarded-proto") === "https" ||
-    request.nextUrl.protocol === "https:";
+  const secure = isSecureRequest(request);
   const failure = new URL(
     "/login",
     host ? `${secure ? "https" : "http"}://${host}` : request.nextUrl.origin,
@@ -46,13 +44,7 @@ export async function GET(
     return NextResponse.redirect(failure, 303);
   }
   const redirect = NextResponse.redirect(body.url, 303);
-  redirect.cookies.set(LOGIN_NONCE_COOKIE, nonce, {
-    httpOnly: true,
-    secure,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 10 * 60,
-  });
+  for (const cookie of loginNonceCookies(nonce, secure)) redirect.cookies.set(cookie);
   redirect.headers.set("Cache-Control", "no-store");
   return redirect;
 }

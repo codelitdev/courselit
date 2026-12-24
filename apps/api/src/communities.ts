@@ -123,6 +123,7 @@ import {
 } from "./learner-memberships.js";
 import {
   type MediaKind,
+  communityContentAccepted,
   mediaIdsForRichTextContent,
   mediaRefFromCatalog,
   normalizeMediaRef,
@@ -476,6 +477,15 @@ function adminCan(context: AdminContext, permission: CourseLitPermission): boole
 
 function communityContext(context: AdminContext): { schoolId: string } | null {
   return context.tenantId ? { schoolId: context.tenantId } : null;
+}
+
+function invalidContent(): Result<never> {
+  return {
+    ok: false,
+    error: createPlatformError("validation_failed", {
+      safeDetails: { reason: "invalid_content" },
+    }),
+  };
 }
 
 export function communityContentHasText(value: string): boolean {
@@ -5228,6 +5238,16 @@ export async function updatePost(
   if (!community[0]) return notFound();
   if (!next.title || !communityContentHasText(next.content))
     return { ok: false, error: createPlatformError("validation_failed") };
+  if (
+    input.content !== undefined &&
+    !(await communityContentAccepted(
+      db,
+      school.schoolId,
+      input.content,
+      existing.content,
+    ))
+  )
+    return invalidContent();
   const mediaBefore =
     input.mediaIds === undefined
       ? []
@@ -5690,6 +5710,8 @@ export async function createComment(
     return commentsLocked();
   if (input.content.length > 20_000 || !communityContentHasText(input.content))
     return { ok: false, error: createPlatformError("validation_failed") };
+  if (!(await communityContentAccepted(db, school.schoolId, input.content)))
+    return invalidContent();
   let parentCommentId: string | null = null;
   let parentLearnerId: string | null = null;
   if (input.parentCommentId) {
@@ -5829,6 +5851,8 @@ export async function updateComment(
   if (await mutedIn(db, schoolId, viewer, spaceId, clock.now())) return muted();
   if (input.content.length > 20_000 || !communityContentHasText(input.content))
     return { ok: false, error: createPlatformError("validation_failed") };
+  if (!(await communityContentAccepted(db, schoolId, input.content, existing.content)))
+    return invalidContent();
   const mediaBefore =
     input.mediaIds === undefined
       ? []
