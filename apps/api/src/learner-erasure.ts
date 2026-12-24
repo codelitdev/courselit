@@ -517,6 +517,7 @@ async function scrubSchoolRecords(
     displayName: string;
     currentJobId: string | null;
   },
+  now: Date,
 ): Promise<void> {
   const names = [input.email, input.displayName.trim()].filter(
     (name) => name.length >= 3,
@@ -583,6 +584,17 @@ async function scrubSchoolRecords(
       and(
         eq(schema.invitations.schoolId, input.schoolId),
         sql`lower(${schema.invitations.normalizedEmail}) = lower(${input.email})`,
+      ),
+    );
+  // Open invitations this person sent end with their account.
+  await tx
+    .update(schema.invitations)
+    .set({ status: "revoked", revokedAt: now, updatedAt: now })
+    .where(
+      and(
+        eq(schema.invitations.schoolId, input.schoolId),
+        eq(schema.invitations.invitedBySchoolAccountId, input.accountId),
+        eq(schema.invitations.status, "pending"),
       ),
     );
   // Throttling records hold the learner's email (sign-in codes, keyed by the
@@ -764,6 +776,7 @@ export async function eraseLearnerAccount(
       displayName: account.displayName,
       currentJobId: input.currentJobId ?? null,
     },
+    now,
   );
 
   await tx.delete(schema.schoolAccounts).where(eq(schema.schoolAccounts.id, account.id));

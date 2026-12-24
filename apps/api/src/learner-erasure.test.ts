@@ -1217,6 +1217,19 @@ describe.serial("other traces of an erased learner", () => {
       createdAt: now,
       updatedAt: now,
     });
+    // One they sent while they were on the team.
+    await runtime.db.insert(schema.invitations).values({
+      id: uuidv7(clock),
+      publicId: createPublicId("inv", clock),
+      schoolId: world.schoolA.id,
+      email: "invited-by-them@example.com",
+      normalizedEmail: "invited-by-them@example.com",
+      invitedBySchoolAccountId: learner.accountId,
+      tokenDigest: "sent-digest",
+      expiresAt: new Date("2030-01-01T00:00:00.000Z"),
+      createdAt: now,
+      updatedAt: now,
+    });
     const overviewBefore = (
       await dispatch(runtime, {
         method: "GET",
@@ -1277,6 +1290,12 @@ describe.serial("other traces of an erased learner", () => {
         .from(schema.invitations)
         .where(eq(schema.invitations.email, email)),
     ).toHaveLength(0);
+    expect(
+      await runtime.db
+        .select({ status: schema.invitations.status })
+        .from(schema.invitations)
+        .where(eq(schema.invitations.email, "invited-by-them@example.com")),
+    ).toEqual([{ status: "revoked" }]);
 
     const rateLimits = await runtime.db.select().from(schema.rateLimitEvents);
     expect(textOf(rateLimits)).not.toContain(email);
