@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { metadataForPublicPage } from "./public-page-metadata";
-import { appleTouchIconPath } from "./pwa";
+import type { PublicSettings } from "./courselit-public";
+import { fallbackSocialImage, metadataForPublicPage } from "./public-page-metadata";
+import { appleTouchIconPath, pwaIconPath, pwaIconVersion } from "./pwa";
 
 describe("metadataForPublicPage", () => {
   it("formats homepage title as 'title | subtitle' and sets favicon icon", () => {
@@ -70,7 +71,25 @@ describe("metadataForPublicPage", () => {
       shortcut: "/icon.svg",
       apple: appleTouchIconPath(settings),
     });
-    expect(metadata.openGraph?.images).toEqual([{ url: "/icon.svg" }]);
+    // Sharing apps don't preview SVGs, so the card gets a PNG.
+    expect(metadata.openGraph?.images).toEqual([
+      { url: pwaIconPath("512", pwaIconVersion(settings)) },
+    ]);
+  });
+
+  it("shares a PNG instead of an SVG logo, and other logos as they are", () => {
+    const withLogo = (logo: Record<string, unknown>) =>
+      ({ title: "Anita School", logo }) as unknown as PublicSettings;
+    expect(
+      fallbackSocialImage(withLogo({ url: "https://cdn.example/l", mimeType: "image/svg+xml" })),
+    ).toStartWith("/pwa-icon/512?v=");
+    expect(fallbackSocialImage(withLogo({ url: "https://cdn.example/l.svg?x=1" }))).toStartWith(
+      "/pwa-icon/512?v=",
+    );
+    expect(fallbackSocialImage(withLogo({ url: "https://cdn.example/l.png" }))).toBe(
+      "https://cdn.example/l.png",
+    );
+    expect(fallbackSocialImage(null)).toStartWith("/pwa-icon/512?v=");
   });
 
   it("formats other public pages as 'page title | title'", () => {

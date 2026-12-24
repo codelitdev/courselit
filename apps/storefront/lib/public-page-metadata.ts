@@ -1,14 +1,28 @@
 import { ogLocaleFor } from "@courselit/learner-i18n/locales";
 import type { Metadata } from "next";
 import type { PublicPage, PublicSettings } from "./courselit-public";
-import { appleTouchIconPath } from "./pwa";
+import { appleTouchIconPath, pwaIconPath, pwaIconVersion } from "./pwa";
 import {
+  DEFAULT_SITE_LOGO_URL,
   siteLogoUrl as siteLogoUrlFor,
   siteTitle as siteTitleFor,
 } from "./site-branding";
 
 function imageUrl(image: { url?: unknown } | null): string | undefined {
   return typeof image?.url === "string" && image.url.trim() ? image.url : undefined;
+}
+
+/**
+ * The picture link previews fall back to: the school's logo, or a PNG of its
+ * icon when the logo is missing or an SVG, which most apps don't preview.
+ */
+export function fallbackSocialImage(settings?: PublicSettings | null): string {
+  const logoUrl = siteLogoUrlFor(settings);
+  const isSvg =
+    logoUrl === DEFAULT_SITE_LOGO_URL ||
+    settings?.logo?.mimeType === "image/svg+xml" ||
+    /\.svg(\?|#|$)/i.test(logoUrl);
+  return isSvg ? pwaIconPath("512", pwaIconVersion(settings)) : logoUrl;
 }
 
 export function metadataForPublicPage(
@@ -42,7 +56,7 @@ export function metadataForPublicPage(
   const description = rawDescription || siteSubtitle;
 
   const siteLogoUrl = siteLogoUrlFor(settings);
-  const socialImage = imageUrl(page?.socialImage ?? null) || siteLogoUrl;
+  const socialImage = imageUrl(page?.socialImage ?? null) || fallbackSocialImage(settings);
   const robots =
     page?.robotsAllowed === null || page?.robotsAllowed === undefined
       ? undefined
@@ -70,10 +84,8 @@ export function metadataForPublicPage(
       description,
       type: "website",
       locale: ogLocaleFor(settings?.locale),
-      ...(socialImage ? { images: [{ url: socialImage }] } : {}),
+      images: [{ url: socialImage }],
     },
-    twitter: socialImage
-      ? { card: "summary_large_image", images: [socialImage] }
-      : undefined,
+    twitter: { card: "summary_large_image", images: [socialImage] },
   };
 }

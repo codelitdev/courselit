@@ -64,9 +64,9 @@ export async function generateMetadata({
 }) {
   const { schoolId } = await params;
   const settings = await getSettings(schoolId);
-  const metadataBase = settings?.canonicalHost
-    ? new URL(`https://${settings.canonicalHost}`)
-    : undefined;
+  // The custom domain or the school's subdomain. Without it, Next.js resolves
+  // sharing images against its own localhost address.
+  const metadataBase = settings?.siteOrigin ? new URL(settings.siteOrigin) : undefined;
   const title = siteTitle(settings);
   const subtitle = settings?.subtitle?.trim();
   const logoUrl = siteLogoUrl(settings);
