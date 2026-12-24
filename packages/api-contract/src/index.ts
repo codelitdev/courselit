@@ -2349,10 +2349,12 @@ export const learnerLessonMediaSchema = z.object({
 });
 
 export const scormRuntimeStateSchema = z.record(z.string(), z.unknown());
+/** SCORM 2004 lets a package keep 64,000 characters of resume data. */
+export const SCORM_VALUE_MAX_LENGTH = 64_000;
 export const scormRuntimeUpdateBodySchema = z.union([
   z.object({
     updates: z
-      .record(z.string().min(1).max(255), z.string().max(4096))
+      .record(z.string().min(1).max(255), z.string().max(SCORM_VALUE_MAX_LENGTH))
       .refine(
         (updates) =>
           Object.keys(updates).length > 0 && Object.keys(updates).length <= 100,
@@ -2360,7 +2362,7 @@ export const scormRuntimeUpdateBodySchema = z.union([
   }),
   z.object({
     element: z.string().min(1).max(255),
-    value: z.string().max(4096),
+    value: z.string().max(SCORM_VALUE_MAX_LENGTH),
   }),
 ]);
 export const scormPackageInfoSchema = z.object({

@@ -7,34 +7,12 @@ import {
   LearnerText2,
 } from "@/components/themed-page-builder";
 import { learnerHeaders } from "@/lib/school";
-
-type ScormState = Record<string, unknown>;
-
-function isUnsafeKey(key: string) {
-  return key === "__proto__" || key === "constructor" || key === "prototype";
-}
-
-function getNestedValue(state: ScormState, path: string): unknown {
-  return path.split(".").reduce<unknown>((current, key) => {
-    if (isUnsafeKey(key) || !current || typeof current !== "object") return undefined;
-    return (current as Record<string, unknown>)[key];
-  }, state);
-}
-
-function setNestedValue(state: ScormState, path: string, value: string) {
-  const parts = path.split(".");
-  if (parts.length === 0 || parts.some(isUnsafeKey)) return false;
-  let current: Record<string, unknown> = state;
-  for (const [index, part] of parts.slice(0, -1).entries()) {
-    const next = current[part];
-    if (!next || typeof next !== "object" || Array.isArray(next)) {
-      current[part] = /^\d+$/.test(parts[index + 1]!) ? [] : {};
-    }
-    current = current[part] as Record<string, unknown>;
-  }
-  current[parts[parts.length - 1]!] = value;
-  return true;
-}
+import {
+  createScormApis,
+  getNestedValue,
+  type ScormState,
+  setNestedValue,
+} from "@/lib/scorm-runtime";
 
 export function ScormViewer({
   productId,
@@ -81,27 +59,6 @@ export function ScormViewer({
     }, 500);
   }, [forceFlush]);
 
-  const getValue = useCallback((element: string) => {
-    if (!sessionActive.current) return "";
-    const value = getNestedValue(scormState.current, element);
-    return value === undefined || value === null ? "" : String(value);
-  }, []);
-
-  const setValue = useCallback(
-    (element: string, value: string) => {
-      if (!sessionActive.current) return "false";
-      let safeValue = value;
-      if (element === "cmi.suspend_data" || element === "cmi.core.suspend_data") {
-        safeValue = value.slice(0, 4096);
-      }
-      if (!setNestedValue(scormState.current, element, safeValue)) return "false";
-      pendingUpdates.current.set(element, safeValue);
-      scheduleCommit();
-      return "true";
-    },
-    [scheduleCommit],
-  );
-
   useEffect(() => {
     let active = true;
     void fetch(runtimeUrl, {
@@ -146,61 +103,20 @@ export function ScormViewer({
 
   useEffect(() => {
     if (!isDataLoaded) return;
-    const finish = async (terminateElement: "cmi.core.exit" | "cmi.exit") => {
-      setNestedValue(scormState.current, terminateElement, "suspend");
-      pendingUpdates.current.set(terminateElement, "suspend");
-      await forceFlush();
-      sessionActive.current = false;
-    };
-    const api = {
-      LMSInitialize: () => {
-        sessionActive.current = true;
-        return "true";
-      },
-      LMSGetValue: getValue,
-      LMSSetValue: setValue,
-      LMSCommit: () => {
-        void forceFlush();
-        return "true";
-      },
-      LMSFinish: async () => {
-        if (getNestedValue(scormState.current, "cmi.core.lesson_status") === "not attempted") {
-          setNestedValue(scormState.current, "cmi.core.lesson_status", "completed");
-          pendingUpdates.current.set("cmi.core.lesson_status", "completed");
-        }
-        await finish("cmi.core.exit");
-        return "true";
-      },
-      LMSGetLastError: () => "0",
-      LMSGetErrorString: () => "",
-      LMSGetDiagnostic: () => "",
-    };
-    const api2004 = {
-      Initialize: () => {
-        sessionActive.current = true;
-        return "true";
-      },
-      GetValue: getValue,
-      SetValue: setValue,
-      Commit: () => {
-        void forceFlush();
-        return "true";
-      },
-      Terminate: async () => {
-        await finish("cmi.exit");
-        return "true";
-      },
-      GetLastError: () => "0",
-      GetErrorString: () => "",
-      GetDiagnostic: () => "",
-    };
+    const { api, api2004 } = createScormApis({
+      state: scormState,
+      pendingUpdates: pendingUpdates.current,
+      session: sessionActive,
+      flush: () => void forceFlush(),
+      scheduleCommit,
+    });
     (window as unknown as { API?: unknown }).API = api;
     (window as unknown as { API_1484_11?: unknown }).API_1484_11 = api2004;
     return () => {
       delete (window as unknown as { API?: unknown }).API;
       delete (window as unknown as { API_1484_11?: unknown }).API_1484_11;
     };
-  }, [forceFlush, getValue, isDataLoaded, setValue]);
+  }, [forceFlush, isDataLoaded, scheduleCommit]);
 
   useEffect(() => {
     const onUnload = () => {
