@@ -95,6 +95,16 @@ describe.serial("product preview grants", () => {
     expect(grant.status).toBe(201);
     const token = (grant.body as { token: string }).token;
 
+    // The site showing the preview names its school; it must be the product's.
+    const onSite = (schoolId: string) =>
+      dispatch(runtime, {
+        method: "GET",
+        path: `/v1/preview/products/${world.noteA.publicId}`,
+        headers: { "x-preview-token": token, "x-school-id": schoolId },
+      });
+    expect((await onSite(world.schoolA.publicId)).status).toBe(200);
+    expect((await onSite(world.schoolB.publicId)).status).toBe(404);
+
     const invalid = await dispatch(runtime, {
       method: "GET",
       path: `/v1/preview/products/${world.noteA.publicId}`,

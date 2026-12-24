@@ -100,7 +100,12 @@ export async function createPreviewGrant(
 
 export async function readPreviewProduct(
   db: AppDb,
-  input: { token: string; productPublicId: string },
+  input: {
+    token: string;
+    productPublicId: string;
+    /** The school whose site shows the preview; the product must be its own. */
+    schoolPublicId?: string | null;
+  },
   clock: Clock,
 ): Promise<
   { ok: true; value: LearnerProductDetailDto } | { ok: false; error: PlatformError }
@@ -122,6 +127,9 @@ export async function readPreviewProduct(
         eq(schema.previewGrants.tokenDigest, digestToken(token)),
         eq(schema.products.publicId, input.productPublicId),
         eq(schema.products.schoolId, schema.previewGrants.schoolId),
+        input.schoolPublicId
+          ? eq(schema.schools.publicId, input.schoolPublicId)
+          : undefined,
         gt(schema.previewGrants.expiresAt, now),
         isNull(schema.previewGrants.revokedAt),
       ),
