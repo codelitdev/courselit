@@ -81,6 +81,7 @@ import {
   type PaymentWebhookScope,
 } from "./payments.js";
 import { purchasablePlans, schoolAcceptsPayments } from "./payment-readiness.js";
+import { subscriptionPaymentEffect } from "./ended-subscriptions.js";
 import { nextRefundedAmount } from "./revenue.js";
 import { amountMinorForPlan } from "./storefront.js";
 import type { AppDb } from "./types.js";
@@ -2067,6 +2068,18 @@ export async function processCommunityPaymentEvent(
         throw new Error("payment_amount_mismatch");
       }
       const discount = paymentDiscount(eventCheckout.attempt, amount);
+      const effect = await subscriptionPaymentEffect(
+        db,
+        {
+          checkout: "community",
+          attemptId: eventCheckout.attempt.id,
+          plan: eventCheckout.plan,
+          providerPaymentId: paymentId,
+          providerSubscriptionId: stringValue(data.subscription_id),
+          providerInvoiceId: stringValue(data.invoice_id),
+        },
+        paymentProvider,
+      );
       await db.transaction(async (tx) => {
         const current = (
           await tx
@@ -2108,26 +2121,7 @@ export async function processCommunityPaymentEvent(
         if (payment && (payment.status === "refunded" || payment.status === "disputed")) {
           return;
         }
-        // A renewal of billing a plan change replaced (its cancellation
-        // failed or hadn't reached the gateway yet) is recorded, but never
-        // moves the member back to the old plan.
-        const replacedBilling = Boolean(
-          (
-            await tx
-              .select({ id: schema.communitySubscriptions.id })
-              .from(schema.communitySubscriptions)
-              .where(
-                and(
-                  eq(schema.communitySubscriptions.checkoutId, current.id),
-                  isNotNull(schema.communitySubscriptions.supersededByCheckoutId),
-                ),
-              )
-              .limit(1)
-          )[0],
-        );
-        // A learner erased since the checkout began is gone: the payment is
-        // still recorded (money moved), but there is nobody to grant access to.
-        const previousMembership = current.schoolAccountId && !replacedBilling
+        const recordedMembership = current.schoolAccountId
           ? await findLearnerMembership(tx as unknown as AppDb, {
               schoolId: current.schoolId,
               schoolAccountId: current.schoolAccountId,
@@ -2135,6 +2129,33 @@ export async function processCommunityPaymentEvent(
               entityId: eventCheckout.community.publicId,
             })
           : null;
+        // A late payment for a subscription that is over is only recorded: no
+        // later event would end the access it gave. One for a request staff
+        // turned away is refunded below, as usual.
+        const endedBilling =
+          effect === "ended" && recordedMembership?.status !== "rejected";
+        // A renewal of billing a plan change replaced (its cancellation
+        // failed or hadn't reached the gateway yet) is recorded, but never
+        // moves the member back to the old plan.
+        const recordOnly =
+          endedBilling ||
+          Boolean(
+            (
+              await tx
+                .select({ id: schema.communitySubscriptions.id })
+                .from(schema.communitySubscriptions)
+                .where(
+                  and(
+                    eq(schema.communitySubscriptions.checkoutId, current.id),
+                    isNotNull(schema.communitySubscriptions.supersededByCheckoutId),
+                  ),
+                )
+                .limit(1)
+            )[0],
+          );
+        // A learner erased since the checkout began is gone: the payment is
+        // still recorded (money moved), but there is nobody to grant access to.
+        const previousMembership = recordOnly ? null : recordedMembership;
         // Paying doesn't let a learner skip "Only people I approve": the
         // request waits, paid, for staff (rejecting it refunds the payment).
         const membershipStatus = communityJoinStatus({
@@ -2146,29 +2167,31 @@ export async function processCommunityPaymentEvent(
         const movingPlan =
           current.status !== "paid" &&
           communityPlanChange(previousMembership, eventCheckout.plan) === "allowed";
-        const learnerMembership = current.schoolAccountId && !replacedBilling
-          ? await upsertLearnerMembership(
-              tx as unknown as AppDb,
-              {
-                schoolId: current.schoolId,
-                learnerId: current.schoolAccountId,
-                entityType: "community",
-                entityId: eventCheckout.community.publicId,
-                paymentPlanId: eventCheckout.plan.publicId,
-                status: membershipStatus,
-                // A member changing plans keeps their role.
-                role:
-                  previousMembership?.status === "active" && membershipStatus === "active"
-                    ? previousMembership.role
-                    : membershipStatus === "active"
-                      ? "post"
-                      : "comment",
-                sessionId: current.publicId,
-                requestedAt: now,
-              },
-              clock,
-            )
-          : null;
+        const learnerMembership =
+          current.schoolAccountId && !recordOnly
+            ? await upsertLearnerMembership(
+                tx as unknown as AppDb,
+                {
+                  schoolId: current.schoolId,
+                  learnerId: current.schoolAccountId,
+                  entityType: "community",
+                  entityId: eventCheckout.community.publicId,
+                  paymentPlanId: eventCheckout.plan.publicId,
+                  status: membershipStatus,
+                  // A member changing plans keeps their role.
+                  role:
+                    previousMembership?.status === "active" &&
+                    membershipStatus === "active"
+                      ? previousMembership.role
+                      : membershipStatus === "active"
+                        ? "post"
+                        : "comment",
+                  sessionId: current.publicId,
+                  requestedAt: now,
+                },
+                clock,
+              )
+            : null;
         if (learnerMembership?.status === "rejected") {
           rejectedMembershipId = learnerMembership.id;
         }
@@ -2190,7 +2213,7 @@ export async function processCommunityPaymentEvent(
           );
         }
         const paymentMembershipId =
-          learnerMembership?.id ?? (replacedBilling ? current.membershipId : null);
+          learnerMembership?.id ?? (recordOnly ? current.membershipId : null);
         if (learnerMembership && current.membershipId !== learnerMembership.id) {
           await tx
             .update(schema.communityCheckoutAttempts)
@@ -2301,7 +2324,14 @@ export async function processCommunityPaymentEvent(
             clock,
           );
         }
-        if (current.status !== "paid" && current.schoolAccountId && !replacedBilling) {
+        if (recordOnly) {
+          if (current.status !== "paid") {
+            await tx
+              .update(schema.communityCheckoutAttempts)
+              .set({ status: "paid", updatedAt: now, completedAt: now })
+              .where(eq(schema.communityCheckoutAttempts.id, current.id));
+          }
+        } else if (current.status !== "paid" && current.schoolAccountId) {
           await activateCommunityPlan(
             tx as unknown as AppDb,
             {
@@ -2347,16 +2377,17 @@ export async function processCommunityPaymentEvent(
           );
         }
         // The first payment after a free trial converts it.
-        await tx
-          .update(schema.communitySubscriptions)
-          .set({ trialConvertedAt: now, updatedAt: now })
-          .where(
-            and(
-              eq(schema.communitySubscriptions.checkoutId, current.id),
-              isNotNull(schema.communitySubscriptions.trialEndsAt),
-              isNull(schema.communitySubscriptions.trialConvertedAt),
-            ),
-          );
+        if (!endedBilling)
+          await tx
+            .update(schema.communitySubscriptions)
+            .set({ trialConvertedAt: now, updatedAt: now })
+            .where(
+              and(
+                eq(schema.communitySubscriptions.checkoutId, current.id),
+                isNotNull(schema.communitySubscriptions.trialEndsAt),
+                isNull(schema.communitySubscriptions.trialConvertedAt),
+              ),
+            );
         if (isNewPayment && current.schoolAccountId) {
           await recordActivity(
             tx as unknown as AppDb,
@@ -2398,8 +2429,25 @@ export async function processCommunityPaymentEvent(
                   .limit(1)
               )[0]?.id ?? null
             : null);
-        let subscription: Awaited<ReturnType<typeof ensureCommunitySubscription>> | null = null;
-        if (subscriptionId && recurringPlan) {
+        let subscription: Awaited<
+          ReturnType<typeof ensureCommunitySubscription>
+        > | null = null;
+        if (subscriptionId && recurringPlan && !endedBilling) {
+          if (effect === "resumed") {
+            // Recorded as ended, but the provider still runs it.
+            await tx
+              .update(schema.communitySubscriptions)
+              .set({ status: "active", cancelAt: null, updatedAt: now })
+              .where(
+                and(
+                  eq(schema.communitySubscriptions.checkoutId, current.id),
+                  eq(
+                    schema.communitySubscriptions.providerSubscriptionId,
+                    subscriptionId,
+                  ),
+                ),
+              );
+          }
           subscription = await ensureCommunitySubscription(
             tx as unknown as AppDb,
             scope,

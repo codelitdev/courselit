@@ -83,6 +83,7 @@ import {
 } from "./purchase-notifications.js";
 import { assertRateLimit } from "./rate-limit.js";
 import { webhookSchoolCandidates } from "./payment-webhook-routing.js";
+import { subscriptionPaymentEffect } from "./ended-subscriptions.js";
 import { nextRefundedAmount } from "./revenue.js";
 import {
   type TrialCapability,
@@ -2435,6 +2436,19 @@ async function processPaymentEvent(
     }
     const discount = paymentDiscount(eventCheckout.attempt, amount);
     const now = clock.now();
+    const effect = await subscriptionPaymentEffect(
+      db,
+      {
+        checkout: "storefront",
+        attemptId: eventCheckout.attempt.id,
+        plan: eventCheckout.plan,
+        providerPaymentId: paymentId,
+        providerSubscriptionId: stringValue(data.subscription_id),
+        providerInvoiceId: stringValue(data.invoice_id),
+      },
+      paymentProvider,
+    );
+    const givesAccess = effect !== "ended";
     await db.transaction(async (tx) => {
       const current = (
         await tx
@@ -2480,44 +2494,50 @@ async function processPaymentEvent(
       }
       // A learner erased since the checkout began is gone: the payment is
       // still recorded (money moved), but there is nobody to grant access to.
-      const membership = current.schoolAccountId
-        ? await upsertLearnerMembership(
-            tx as unknown as AppDb,
-            {
-              schoolId: current.schoolId,
-              schoolAccountId: current.schoolAccountId,
-              entityType: "product",
-              entityId: eventCheckout.product.publicId,
-              paymentPlanId: eventCheckout.plan.publicId,
-              status: "active",
-              sessionId: current.publicId,
-            },
-            clock,
-          )
-        : null;
+      // A late payment for a subscription that is over is only recorded too:
+      // no later event would end the access it gave.
+      const membership =
+        current.schoolAccountId && givesAccess
+          ? await upsertLearnerMembership(
+              tx as unknown as AppDb,
+              {
+                schoolId: current.schoolId,
+                schoolAccountId: current.schoolAccountId,
+                entityType: "product",
+                entityId: eventCheckout.product.publicId,
+                paymentPlanId: eventCheckout.plan.publicId,
+                status: "active",
+                sessionId: current.publicId,
+              },
+              clock,
+            )
+          : null;
       if (membership && current.membershipId !== membership.id) {
         await tx
           .update(schema.storefrontCheckoutAttempts)
           .set({ membershipId: membership.id, updatedAt: now })
           .where(eq(schema.storefrontCheckoutAttempts.id, current.id));
       }
-      await activateAddOn(
-        tx as unknown as AppDb,
-        {
-          ref: { checkout: "storefront", attemptId: current.id },
-          schoolId: current.schoolId,
-          schoolAccountId: current.schoolAccountId,
-          attemptPublicId: current.publicId,
-          recordPurchase: isNewPayment,
-        },
-        clock,
-      );
+      if (givesAccess)
+        await activateAddOn(
+          tx as unknown as AppDb,
+          {
+            ref: { checkout: "storefront", attemptId: current.id },
+            schoolId: current.schoolId,
+            schoolAccountId: current.schoolAccountId,
+            attemptPublicId: current.publicId,
+            recordPurchase: isNewPayment,
+          },
+          clock,
+        );
+      const paymentMembershipId =
+        membership?.id ?? (givesAccess ? null : current.membershipId);
       if (!payment) {
         payment = {
           id: uuidv7(clock),
           publicId: createPublicId("pay", clock),
           checkoutId: current.id,
-          membershipId: membership?.id ?? null,
+          membershipId: paymentMembershipId,
           providerPaymentId: paymentId,
           kind:
             eventCheckout.plan.kind === "subscription"
@@ -2564,7 +2584,7 @@ async function processPaymentEvent(
           .update(schema.storefrontInvoices)
           .set({
             paymentId: payment.id,
-            membershipId: membership?.id ?? null,
+            membershipId: paymentMembershipId,
             providerInvoiceId:
               stringValue(data.invoice_id) ?? invoice.providerInvoiceId,
             status: "paid",
@@ -2580,7 +2600,7 @@ async function processPaymentEvent(
           publicId: createPublicId("inv", clock),
           paymentId: payment.id,
           checkoutId: current.id,
-          membershipId: membership?.id ?? null,
+          membershipId: paymentMembershipId,
           providerInvoiceId: stringValue(data.invoice_id),
           status: "paid",
           currency,
@@ -2693,8 +2713,9 @@ async function processPaymentEvent(
             updatedAt: now,
           };
           await tx.insert(schema.storefrontSubscriptions).values(subscription);
-        } else {
-          const recovered = subscription.status === "past_due";
+        } else if (givesAccess) {
+          // `resumed`: recorded as ended, but the provider still runs it.
+          const recovered = subscription.status === "past_due" || effect === "resumed";
           const converted = isUnconvertedTrial(subscription);
           if (currentPeriodEnd || recovered || converted) {
             const changes = {
@@ -2702,6 +2723,7 @@ async function processPaymentEvent(
               // A successful charge after a failed one (a renewal, or the
               // first charge after a trial) restores the subscription.
               ...(recovered ? { status: "active" as const } : {}),
+              ...(effect === "resumed" ? { cancelAt: null } : {}),
               // The first charge after a free trial converts it.
               ...(converted ? { trialConvertedAt: now } : {}),
               updatedAt: now,
