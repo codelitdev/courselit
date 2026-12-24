@@ -19,9 +19,11 @@ import {
 export function RecentSignInDialog({
   open,
   onOpenChange,
+  description = "Changing how learners sign in needs a recent sign-in. Sign in again, then repeat the change.",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  description?: string;
 }) {
   const [working, setWorking] = useState(false);
 
@@ -40,9 +42,7 @@ export function RecentSignInDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Sign in again to continue</DialogTitle>
-          <DialogDescription>
-            Changing how learners sign in needs a recent sign-in. Sign in again, then repeat the change.
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

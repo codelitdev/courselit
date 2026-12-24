@@ -16,7 +16,7 @@ Only the school **owner** can create, see and revoke API keys. The **API keys** 
 
 ### Open API keys
 
-Go to **Settings** then **API keys** and click **Create API key**.
+Go to **Settings** then **API keys** and click **Create API key**. If you signed in more than 10 minutes ago, CourseLit asks you to sign in again before it creates the key.
 
 </Step>
 

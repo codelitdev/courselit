@@ -3354,7 +3354,8 @@ async function dispatchRequest(
     );
     if (credentialDenied) return errorResponse(credentialDenied);
     // Operations such as handing over a school need a fresh sign-in, so a
-    // stolen or long-lived session can't run them on its own.
+    // stolen or long-lived session can't run them on its own. The credential
+    // gate above already refused every other kind the operation doesn't allow.
     const operationPolicy = getOperationPolicy(
       resolveOperationId(request.method, path) ?? "",
     );
@@ -3362,12 +3363,8 @@ async function dispatchRequest(
       operationPolicy &&
       "recentAuthentication" in operationPolicy &&
       operationPolicy.recentAuthentication &&
-      (auth.credential.kind !== "session" ||
-        !(await hasRecentAuthentication(
-          deps.auth,
-          requestHeaders(request),
-          deps.clock,
-        )))
+      auth.credential.kind === "session" &&
+      !(await hasRecentAuthentication(deps.auth, requestHeaders(request), deps.clock))
     ) {
       return errorResponse(
         createPlatformError("forbidden", {

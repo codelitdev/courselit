@@ -7,7 +7,8 @@ import { fromNodeHeaders } from "better-auth/node";
 import type { AdminAuth } from "./better-auth.js";
 
 /** How long after signing in a browser session may run an operation whose
- * policy asks for recent authentication (handing over a school). Billing
+ * policy asks for recent authentication (handing over a school, changing the
+ * payment gateway, creating an API key). Billing
  * actions don't: they run on a single-use grant instead. */
 export const RECENT_AUTHENTICATION_MS = 10 * 60 * 1000;
 
