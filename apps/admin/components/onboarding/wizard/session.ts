@@ -32,6 +32,19 @@ export function resumeOfferedAt(path: string): boolean {
   return path === "/";
 }
 
+/**
+ * The query to keep after a plan checkout, or null when there is nothing to
+ * remove. The payment provider adds the buyer's email and its own ids to the
+ * return address; the wizard needs only `checkout=return`, which also makes a
+ * refresh work.
+ */
+export function checkoutReturnQuery(search: string): string | null {
+  const params = new URLSearchParams(search);
+  if (params.get("checkout") !== "return") return null;
+  const kept = "?checkout=return";
+  return search === kept ? null : kept;
+}
+
 /** Remembers which school's plan checkout started from the manage picker. */
 export const MANAGED_CHECKOUT_KEY = "courselit.onboarding.managed-checkout";
 

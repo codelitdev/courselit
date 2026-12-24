@@ -349,7 +349,7 @@ export function SchoolStep({
           </label>
           <div
             className={cn(
-              "flex items-stretch overflow-hidden rounded-[var(--radius)] border border-input bg-card focus-within:border-ring focus-within:shadow-[0_0_0_3px_var(--primary-soft)]",
+              "flex flex-wrap items-stretch overflow-hidden rounded-[var(--radius)] border border-input bg-card focus-within:border-ring focus-within:shadow-[0_0_0_3px_var(--primary-soft)]",
               badAddress && "border-destructive",
               // Matches a disabled Input.
               (disabled || locked) && "cursor-not-allowed bg-muted opacity-50",
@@ -358,7 +358,7 @@ export function SchoolStep({
             <input
               id="f-sub"
               data-slot="input-bare"
-              className="h-10 min-w-0 flex-1 bg-transparent px-3 font-mono text-sm outline-none disabled:cursor-not-allowed"
+              className="h-10 min-w-[13rem] flex-[999] bg-transparent px-3 font-mono text-sm outline-none disabled:cursor-not-allowed"
               autoCapitalize="off"
               spellCheck={false}
               value={data.subdomain}
@@ -367,7 +367,9 @@ export function SchoolStep({
               disabled={disabled || locked}
               onChange={(event) => onSubdomain(event.target.value)}
             />
-            <span className="grid place-items-center border-l border-input bg-muted/50 px-3 font-mono text-[13px] text-muted-foreground">
+            {/* A long domain moves under the input instead of squeezing it. The box
+                clips the border that would double its own edge. */}
+            <span className="-ml-px -mt-px flex min-h-10 min-w-0 flex-1 basis-auto items-center border-l border-t border-input bg-muted/50 px-3 font-mono text-[13px] text-muted-foreground">
               .{siteDomain}
             </span>
           </div>
