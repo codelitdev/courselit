@@ -842,6 +842,17 @@ export async function dispatch(
   return response;
 }
 
+/** Whether any text in a JSON body holds a NUL character. */
+function hasNulCharacter(value: unknown): boolean {
+  if (typeof value === "string") return value.includes("\0");
+  if (!value || typeof value !== "object") return false;
+  if (Array.isArray(value)) return value.some(hasNulCharacter);
+  if (ArrayBuffer.isView(value)) return false;
+  return Object.entries(value).some(
+    ([key, item]) => key.includes("\0") || hasNulCharacter(item),
+  );
+}
+
 async function dispatchRequest(
   deps: DispatchDeps,
   request: IncomingRequest,
@@ -853,6 +864,14 @@ async function dispatchRequest(
     const [pathPart, queryString] = request.path.split("?", 2);
     const path = pathPart ?? request.path;
     const query = new URLSearchParams(queryString ?? "");
+    // Postgres can't store a NUL character in text, so no field accepts one.
+    if (hasNulCharacter(request.body) || request.path.includes("%00")) {
+      return errorResponse(
+        createPlatformError("validation_failed", {
+          safeDetails: { reason: "invalid_characters" },
+        }),
+      );
+    }
     if (request.method === "GET" && path === "/health") {
       return {
         status: 200,
