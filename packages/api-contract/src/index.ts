@@ -4,6 +4,7 @@ import { z } from "zod";
 import { buildMcpParityManifest } from "./mcp-parity.js";
 import { MAX_TRIAL_DAYS } from "./payment-trials.js";
 import { UNAVAILABLE_PAGE_BLOCKS } from "./page-blocks.js";
+import { SCORM_VALUE_MAX_LENGTH } from "./scorm.js";
 import { COURSELIT_PERMISSIONS } from "./team-permissions.js";
 
 export * from "./learner-avatar.js";
@@ -19,6 +20,7 @@ export * from "./safe-redirect.js";
 export * from "./school-branding.js";
 export * from "./school-name.js";
 export * from "./school-subdomain.js";
+export * from "./scorm.js";
 export * from "./space-icons.js";
 export * from "./team-permissions.js";
 export * from "./youtube.js";
@@ -2349,8 +2351,6 @@ export const learnerLessonMediaSchema = z.object({
 });
 
 export const scormRuntimeStateSchema = z.record(z.string(), z.unknown());
-/** SCORM 2004 lets a package keep 64,000 characters of resume data. */
-export const SCORM_VALUE_MAX_LENGTH = 64_000;
 export const scormRuntimeUpdateBodySchema = z.union([
   z.object({
     updates: z

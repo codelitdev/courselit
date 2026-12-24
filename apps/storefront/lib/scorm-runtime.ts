@@ -1,4 +1,4 @@
-import { SCORM_VALUE_MAX_LENGTH } from "@courselit/api-contract";
+import { SCORM_VALUE_MAX_LENGTH } from "@courselit/api-contract/scorm";
 
 export type ScormState = Record<string, unknown>;
 
