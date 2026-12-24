@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { createLearnerTranslator, getLearnerMessages } from "@courselit/learner-i18n";
 import { renderToString } from "react-dom/server";
 import { IntlProvider } from "use-intl";
+import { hasAvailableFile } from "@/components/download-product-action";
 import { DownloadProductFiles } from "@/components/download-product-files";
 import { type LearnerLesson, mediaFileButtonLabel } from "@/components/lesson-viewer";
 import { SchoolProvider } from "@/components/school-context";
@@ -45,6 +46,14 @@ describe("DownloadProductFiles", () => {
     ]);
     expect(html).toContain("This file unlocks on Jan 15, 2027");
     expect(html).not.toContain("This lesson unlocks");
+  });
+});
+
+describe("hasAvailableFile", () => {
+  it("offers the archive only once a file can be downloaded", () => {
+    expect(hasAvailableFile(undefined)).toBe(false);
+    expect(hasAvailableFile([{ mediaId: null }, {}])).toBe(false);
+    expect(hasAvailableFile([{ mediaId: null }, { mediaId: "med_1" }])).toBe(true);
   });
 });
 

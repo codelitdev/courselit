@@ -9,7 +9,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { CourseLitLoading } from "@/components/course-lit-loader";
-import { DownloadProductAction } from "@/components/download-product-action";
+import {
+  DownloadProductAction,
+  hasAvailableFile,
+} from "@/components/download-product-action";
 import { useTextEditorLabels } from "@/components/frontlit-labels";
 import {
   CourseViewerShell,
@@ -364,7 +367,9 @@ function CourseOverview({
           <LearnerText2 className="text-muted-foreground">
             {t("overview.downloadOwned")}
           </LearnerText2>
-          <DownloadProductAction productId={product.id} />
+          {hasAvailableFile(product.lessons) ? (
+            <DownloadProductAction productId={product.id} />
+          ) : null}
         </div>
       ) : null}
 
@@ -459,7 +464,10 @@ function LessonPage({
       <LearnerCard>
         <LearnerCardContent className="grid gap-6">
           <LearnerHeader1>{lesson.title}</LearnerHeader1>
-          {product.kind === "download" && product.enrolled && !previewToken ? (
+          {product.kind === "download" &&
+          product.enrolled &&
+          !previewToken &&
+          hasAvailableFile(product.lessons) ? (
             <DownloadProductAction productId={product.id} />
           ) : null}
           {locked ? (

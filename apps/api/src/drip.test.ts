@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { lessonUnlockAt } from "./catalog.js";
+import { lessonUnlockAt, lessonUnlockedFor } from "./catalog.js";
 import { dispatch } from "./test-learner-auth.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
@@ -191,5 +191,38 @@ describe.serial("lesson drip access", () => {
       content: textDoc("Available later"),
     });
     await runtime.close();
+  });
+});
+
+describe("whether a lesson has unlocked", () => {
+  const started = new Date("2026-01-01T00:00:00.000Z");
+  const day = (count: number) => new Date(started.getTime() + count * 86_400_000);
+  const lesson = {
+    sectionId: "s1",
+    requiresEnrollment: true,
+    dripDelaySeconds: null,
+    dripAt: null,
+  };
+  const section = {
+    id: "s1",
+    dripEnabled: true,
+    dripType: "relative-date",
+    dripDelaySeconds: 2 * 86_400,
+    dripAt: null,
+  } as unknown as Parameters<typeof lessonUnlockedFor>[1][number];
+
+  it("waits for its section and its own date", () => {
+    expect(lessonUnlockedFor(lesson, [section], started, day(1))).toBe(false);
+    expect(lessonUnlockedFor(lesson, [section], started, day(2))).toBe(true);
+    const later = { ...lesson, dripAt: day(5) };
+    expect(lessonUnlockedFor(later, [section], started, day(4))).toBe(false);
+    expect(lessonUnlockedFor(later, [section], started, day(5))).toBe(true);
+  });
+
+  it("is open without a schedule, and public lessons wait only for their section", () => {
+    expect(lessonUnlockedFor({ ...lesson, sectionId: null }, [], started, started)).toBe(true);
+    const open = { ...lesson, requiresEnrollment: false, dripAt: day(9) };
+    expect(lessonUnlockedFor(open, [section], started, day(1))).toBe(false);
+    expect(lessonUnlockedFor(open, [section], started, day(2))).toBe(true);
   });
 });

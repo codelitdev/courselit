@@ -18,7 +18,10 @@ import { useTextEditorLabels } from "@/components/frontlit-labels";
 import { usePriceText } from "@/components/use-price-text";
 import { useLearnerSessionState } from "@/components/auth/learner-session";
 import { CourseSpaceDiscussion } from "@/components/course-space-discussion";
-import { DownloadProductAction } from "@/components/download-product-action";
+import {
+  DownloadProductAction,
+  hasAvailableFile,
+} from "@/components/download-product-action";
 import { DownloadProductFiles } from "@/components/download-product-files";
 import { UpcomingEvents } from "@/components/events/upcoming-events";
 import type { CourseViewerProduct } from "@/components/layout/course-viewer-sidebar";
@@ -336,7 +339,10 @@ export default function CoursePage() {
             {loading ? <LearnerSkeleton className="h-10 w-40" /> : null}
             {!previewToken ? (
               <>
-                {product?.kind === "download" && me && product.enrolled ? (
+                {product?.kind === "download" &&
+                me &&
+                product.enrolled &&
+                hasAvailableFile(product.lessons) ? (
                   <DownloadProductAction productId={productId} />
                 ) : null}
                 {accessAction === "plans" ? (
