@@ -25,6 +25,9 @@ export function testEmailError(status: number, body: ErrorBody): string {
   if (details?.reason === "school_unavailable") {
     return "Your school needs a plan before it can send test emails.";
   }
+  if (details?.reason?.endsWith("quota_exhausted")) {
+    return "Your school has no marketing emails left on its plan, so it can't send a test.";
+  }
   if (status === 429) return "You've sent too many tests for now. Try again later.";
   return details?.reason || body?.message || "Unable to send the test email.";
 }

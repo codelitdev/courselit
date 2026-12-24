@@ -20,6 +20,14 @@ describe("testEmailError", () => {
     );
   });
 
+  it("says when the plan's marketing emails are used up", () => {
+    expect(
+      testEmailError(429, { details: { reason: "organization_team_quota_exhausted" } }),
+    ).toBe(
+      "Your school has no marketing emails left on its plan, so it can't send a test.",
+    );
+  });
+
   it("passes on what else went wrong", () => {
     expect(testEmailError(429, null)).toBe(
       "You've sent too many tests for now. Try again later.",
