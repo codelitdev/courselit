@@ -17,6 +17,7 @@ import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { queueSendLitContactSync } from "./contacts.js";
 import { parsePermissions } from "./permissions.js";
+import { enqueuePlanFeatureSync } from "./plan-features.js";
 import type { AppDb } from "./types.js";
 
 type Ctx = PlatformRequestContext<string, string, CourseLitPermission>;
@@ -613,6 +614,9 @@ export async function transferSchoolOwnership(
       reason: "team.ownership_transferred",
       clock,
     });
+
+    // Points replies to the school's marketing email at the new owner.
+    await enqueuePlanFeatureSync(tx as unknown as AppDb, schoolId, clock);
 
     await tx.insert(schema.auditEvents).values({
       id: uuidv7(clock),

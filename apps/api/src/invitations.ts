@@ -278,6 +278,10 @@ export async function resendInvitation(
       .set({
         tokenDigest: digestToken(token),
         expiresAt,
+        // The inviter's account is gone, so whoever resends it takes over.
+        ...(invitation.invitedBySchoolAccountId
+          ? {}
+          : { invitedBySchoolAccountId: actor.schoolAccount.id }),
         updatedAt: now,
       })
       .where(eq(schema.invitations.id, invitation.id));
@@ -484,39 +488,40 @@ export async function acceptTeamInvitation(
       return { ok: false as const, error: createPlatformError("forbidden") };
     }
 
-    // 2. Recheck inviter eligibility if inviter was recorded
-    if (invitation.invitedBySchoolAccountId) {
-      const inviterRows = await tx
-        .select()
-        .from(schema.memberships)
-        .where(
-          and(
-            eq(schema.memberships.schoolId, invitation.schoolId),
-            eq(schema.memberships.schoolAccountId, invitation.invitedBySchoolAccountId),
-          ),
-        )
-        .limit(1);
-      const inviterMembership = inviterRows[0];
-      if (!inviterMembership) {
+    // 2. Recheck inviter eligibility. An inviter whose account is gone can't
+    // vouch for anyone; another team member can resend the invitation.
+    const inviterRows = invitation.invitedBySchoolAccountId
+      ? await tx
+          .select()
+          .from(schema.memberships)
+          .where(
+            and(
+              eq(schema.memberships.schoolId, invitation.schoolId),
+              eq(schema.memberships.schoolAccountId, invitation.invitedBySchoolAccountId),
+            ),
+          )
+          .limit(1)
+      : [];
+    const inviterMembership = inviterRows[0];
+    if (!inviterMembership) {
+      return {
+        ok: false as const,
+        error: createPlatformError("conflict", {
+          safeDetails: { reason: "inviter_ineligible" },
+        }),
+      };
+    }
+    if (!inviterMembership.isOwner) {
+      const inviterEffective = computeEffectiveCourseLitPermissions(inviterMembership.permissions);
+      const delegable = new Set(filterDelegableCourseLitPermissions(inviterEffective, false));
+      const proposed = computeEffectiveCourseLitPermissions(invitation.permissions);
+      if (proposed.some((p) => !delegable.has(p))) {
         return {
           ok: false as const,
           error: createPlatformError("conflict", {
             safeDetails: { reason: "inviter_ineligible" },
           }),
         };
-      }
-      if (!inviterMembership.isOwner) {
-        const inviterEffective = computeEffectiveCourseLitPermissions(inviterMembership.permissions);
-        const delegable = new Set(filterDelegableCourseLitPermissions(inviterEffective, false));
-        const proposed = computeEffectiveCourseLitPermissions(invitation.permissions);
-        if (proposed.some((p) => !delegable.has(p))) {
-          return {
-            ok: false as const,
-            error: createPlatformError("conflict", {
-              safeDetails: { reason: "inviter_ineligible" },
-            }),
-          };
-        }
       }
     }
 

@@ -4,7 +4,12 @@ import { type Clock, createPlatformError, type PlatformError, uuidv7 } from "@co
 import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { digestToken } from "./learners.js";
-import { createSchoolAuthTicket, originForHost, safeNextPath } from "./learner-sign-in.js";
+import {
+  createSchoolAuthTicket,
+  originForHost,
+  returnOriginServesSchool,
+  safeNextPath,
+} from "./learner-sign-in.js";
 import { linkSsoIdentity } from "./learner-sso.js";
 import { schoolHasFeature } from "./plan-features.js";
 import { assertRateLimit } from "./rate-limit.js";
@@ -398,6 +403,9 @@ export async function completeSsoResponse(
     return { kind: "redirect", url: failureUrl(request) };
   }
 
+  if (!(await returnOriginServesSchool(db, request.returnOrigin, connection.schoolId))) {
+    return failed("return_host_disconnected");
+  }
   if (!assertion.email) return failed("sso_invalid_email");
   const linked = await linkSsoIdentity(
     db,

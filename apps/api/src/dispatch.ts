@@ -563,6 +563,7 @@ import {
   startSequence,
   updateMailingSettings,
   updateSequence,
+  runningSequenceRefusal,
   updateSequenceEmail,
   updateTemplate,
 } from "./sendlit-service.js";
@@ -654,6 +655,14 @@ import {
 } from "./coupons.js";
 
 export type { DispatchDeps };
+
+/** The caller's network address, as the HTTP edge resolved it. */
+function clientIpFrom(
+  headers: Record<string, string | string[] | undefined>,
+): string | null {
+  const value = headers[CLIENT_IP_HEADER];
+  return (Array.isArray(value) ? value[0] : value) ?? null;
+}
 
 /**
  * Records the "email me about other courses" box a learner submitted at
@@ -1564,13 +1573,12 @@ async function dispatchRequest(
       if (!schoolPublicId) return errorResponse(createPlatformError("tenant_required"));
       const human = await verifyCaptcha(request.headers);
       if (!human.ok) return errorResponse(human.error);
-      const clientIp = request.headers[CLIENT_IP_HEADER];
       const result = await requestLearnerEmailCode(
         deps.db,
         {
           schoolPublicId,
           email: parsed.data.email,
-          clientIp: (Array.isArray(clientIp) ? clientIp[0] : clientIp) ?? null,
+          clientIp: clientIpFrom(request.headers),
         },
         deps.clock,
       );
@@ -1586,7 +1594,12 @@ async function dispatchRequest(
       const requestId = requestIdFrom(request, deps);
       const result = await verifyLearnerEmailCode(
         deps.db,
-        { schoolPublicId, email: parsed.data.email, code: parsed.data.code },
+        {
+          schoolPublicId,
+          email: parsed.data.email,
+          code: parsed.data.code,
+          clientIp: clientIpFrom(request.headers),
+        },
         deps.clock,
       );
       if (!result.ok) return errorResponse(result.error);
@@ -3352,7 +3365,8 @@ async function dispatchRequest(
     );
     if (credentialDenied) return errorResponse(credentialDenied);
     // Operations such as handing over a school need a fresh sign-in, so a
-    // stolen or long-lived session can't run them on its own.
+    // stolen or long-lived session can't run them on its own. The credential
+    // gate above already refused every other kind the operation doesn't allow.
     const operationPolicy = getOperationPolicy(
       resolveOperationId(request.method, path) ?? "",
     );
@@ -3360,12 +3374,8 @@ async function dispatchRequest(
       operationPolicy &&
       "recentAuthentication" in operationPolicy &&
       operationPolicy.recentAuthentication &&
-      (auth.credential.kind !== "session" ||
-        !(await hasRecentAuthentication(
-          deps.auth,
-          requestHeaders(request),
-          deps.clock,
-        )))
+      auth.credential.kind === "session" &&
+      !(await hasRecentAuthentication(deps.auth, requestHeaders(request), deps.clock))
     ) {
       return errorResponse(
         createPlatformError("forbidden", {
@@ -4602,6 +4612,15 @@ async function dispatchRequest(
         if (!parsed.success) {
           return errorResponse(createPlatformError("validation_failed"));
         }
+        if (context.credential.kind === "api_key") {
+          const refusal = await runningSequenceRefusal(
+            deps.db,
+            context.tenantId!,
+            deps.clock,
+            sequenceId,
+          );
+          if (refusal) return errorResponse(refusal);
+        }
         const result = await updateSequenceEmail(
           deps.db,
           context.tenantId!,
@@ -4639,6 +4658,15 @@ async function dispatchRequest(
       if (!parsed.success) {
         return errorResponse(createPlatformError("validation_failed"));
       }
+      if (context.credential.kind === "api_key") {
+        const refusal = await runningSequenceRefusal(
+          deps.db,
+          context.tenantId!,
+          deps.clock,
+          sequenceId,
+        );
+        if (refusal) return errorResponse(refusal);
+      }
       const result = await addSequenceEmail(
         deps.db,
         context.tenantId!,
@@ -4675,6 +4703,15 @@ async function dispatchRequest(
         const parsed = updateMailSequenceBodySchema.safeParse(request.body ?? {});
         if (!parsed.success) {
           return errorResponse(createPlatformError("validation_failed"));
+        }
+        if (context.credential.kind === "api_key") {
+          const refusal = await runningSequenceRefusal(
+            deps.db,
+            context.tenantId!,
+            deps.clock,
+            sequenceId,
+          );
+          if (refusal) return errorResponse(refusal);
         }
         const result = await updateSequence(
           deps.db,
@@ -5981,6 +6018,7 @@ async function dispatchRequest(
             principalId: context.principalId,
             requestId: context.requestId,
             permissions: context.permissions,
+            isOwner: school.value.isOwner,
           },
           contactId,
           parsed.data,
@@ -6002,6 +6040,7 @@ async function dispatchRequest(
             principalId: context.principalId,
             requestId: context.requestId,
             permissions: context.permissions,
+            isOwner: school.value.isOwner,
           },
           contactId,
           deps.clock,

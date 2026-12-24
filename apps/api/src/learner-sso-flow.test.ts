@@ -203,6 +203,26 @@ describe.serial("learner SSO sign-in flow", () => {
     }
   });
 
+  it("doesn't return to a website address the school lost during the sign-in", async () => {
+    const t = await ssoSetup();
+    try {
+      const { token, requestId } = await t.startSignIn();
+      await t.runtime.db
+        .update(schema.schoolHosts)
+        .set({ hostname: "moved-away" })
+        .where(eq(schema.schoolHosts.schoolId, t.world.schoolA.id));
+      await t.runtime.db
+        .update(schema.schools)
+        .set({ subdomain: "moved-away" })
+        .where(eq(schema.schools.id, t.world.schoolA.id));
+      const acs = await t.acs(t.response(requestId!), token!);
+      expect(ticketFrom(acs.headers.get("location"))).toBeNull();
+      expect(await count(t.runtime, schema.schoolAuthTickets)).toBe(0);
+    } finally {
+      await t.close();
+    }
+  });
+
   it("changing the certificate mid-flight refuses the response", async () => {
     const t = await ssoSetup();
     try {

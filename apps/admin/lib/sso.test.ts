@@ -38,6 +38,7 @@ const connection = (overrides: Partial<SsoConnection> = {}): SsoConnection => ({
   status: "draft",
   displayName: "Acme",
   enforcement: "optional",
+  enforcementHeld: false,
   maxSessionMinutes: null,
   idpEntityId: "https://idp.acme.com",
   idpSsoUrl: "https://idp.acme.com/sso",

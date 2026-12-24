@@ -527,6 +527,7 @@ async function scrubSchoolRecords(
     displayName: string;
     currentJobId: string | null;
   },
+  now: Date,
 ): Promise<void> {
   const { email } = input;
   // Digest items waiting for a daily email copy the notification's words.
@@ -612,6 +613,17 @@ async function scrubSchoolRecords(
         sql`lower(${schema.invitations.normalizedEmail}) = lower(${input.email})`,
       ),
     );
+  // Open invitations this person sent end with their account.
+  await tx
+    .update(schema.invitations)
+    .set({ status: "revoked", revokedAt: now, updatedAt: now })
+    .where(
+      and(
+        eq(schema.invitations.schoolId, input.schoolId),
+        eq(schema.invitations.invitedBySchoolAccountId, input.accountId),
+        eq(schema.invitations.status, "pending"),
+      ),
+    );
   // Throttling records hold the learner's email (sign-in codes, keyed by the
   // requesting IP address) or their account id (uploads). They only matter
   // for a short window, so they go rather than being rewritten.
@@ -691,7 +703,14 @@ export async function deleteAuthUserIfUnused(
       const inner = savepoint as unknown as AppDb;
       await inner
         .delete(schema.verification)
-        .where(sql`lower(${schema.verification.identifier}) = lower(${input.email})`);
+        .where(
+          or(
+            sql`lower(${schema.verification.identifier}) = lower(${input.email})`,
+            // The counters of staff-code-limits.ts end in the address.
+            sql`(${schema.verification.identifier} LIKE 'staff-code-%'
+              AND right(${schema.verification.identifier}, length(${input.email}) + 1) = ':' || lower(${input.email}))`,
+          ),
+        );
       await inner.delete(schema.user).where(eq(schema.user.id, input.userId));
     });
     return true;
@@ -791,6 +810,7 @@ export async function eraseLearnerAccount(
       displayName: account.displayName,
       currentJobId: input.currentJobId ?? null,
     },
+    now,
   );
 
   await tx.delete(schema.schoolAccounts).where(eq(schema.schoolAccounts.id, account.id));

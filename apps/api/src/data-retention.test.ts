@@ -260,6 +260,7 @@ describe("data retention", () => {
       digestItemDays: 30,
       finishedJobDays: 30,
       counterDays: 7,
+      signInAddressDays: 90,
       expiredCredentialDays: 7,
     });
   });

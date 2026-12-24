@@ -47,6 +47,8 @@ Click **Check DNS**. Each record is marked **Detected**, **Not detected** or **N
 
 DNS changes can take time to spread. If the records aren't detected yet, wait a while and click **Check DNS** again.
 
+Keep both records in place after the domain is connected. CourseLit checks them about once a week. If it finds neither record on repeated checks, the school's owner gets an email with the records to add. If they are still missing about two weeks later, the domain stops opening your website until you add them and click **Check DNS** again. Your default domain keeps working.
+
 ## Remove a custom domain
 
 Click **Remove domain** and confirm in the **Remove custom domain?** dialog. The domain stops serving your website, and your default domain remains available. To use a different domain, remove the current one first, then add the new one.

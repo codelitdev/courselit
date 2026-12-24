@@ -616,7 +616,11 @@ export function SsoConnectionSettings({ connectionId }: { connectionId: string }
         <CardHeader>
           <CardTitle>6. Turn it on</CardTitle>
           <CardDescription>
-            {isActive ? "SSO is on. Learners see the sign-in button." : "Learners can use SSO once the connection is on."}
+            {isActive
+              ? "SSO is on. Learners see the sign-in button."
+              : connection.enforcementHeld
+                ? "SSO is still required for your verified domains. Learners on them can't sign in until you test the connection and turn it on, or make SSO optional."
+                : "Learners can use SSO once the connection is on."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -666,6 +670,9 @@ export function SsoConnectionSettings({ connectionId }: { connectionId: string }
             <DialogDescription>
               These changes put the connection back to draft and sign out learners who used SSO. Test it again before
               turning it on.
+              {isActive && connection.enforcement === "required_for_domains"
+                ? " SSO stays required for your verified domains, so learners on them can't sign in until you turn it on again or make SSO optional."
+                : ""}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

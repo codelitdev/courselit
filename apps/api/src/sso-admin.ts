@@ -125,6 +125,7 @@ export async function toConnectionDto(
     status: connection.status,
     displayName: connection.displayName,
     enforcement: connection.enforcement,
+    enforcementHeld: connection.enforcementHeld,
     maxSessionMinutes: connection.maxSessionMinutes,
     idpEntityId: connection.idpEntityId,
     idpSsoUrl: connection.idpSsoUrl,
@@ -351,9 +352,17 @@ export async function updateSsoConnection(
     (connection.status === "active" ||
       connection.status === "suspended" ||
       connection.status === "disabled");
+  // A requirement in force stays in force while the new settings wait for a
+  // test, until the owner turns the connection on or off or makes SSO optional.
+  const enforcementHeld =
+    enforcement === "required_for_domains" &&
+    connection.enforcement === "required_for_domains" &&
+    ((backToDraft && connection.status === "active") ||
+      (connection.status === "draft" && connection.enforcementHeld));
   const [updated] = await ctx.db
     .update(schema.schoolSsoConnections)
     .set({
+      enforcementHeld,
       displayName: body.displayName ?? connection.displayName,
       enforcement,
       maxSessionMinutes:
@@ -384,7 +393,7 @@ export async function updateSsoConnection(
       ctx,
       updated!,
       "connection.updated",
-      `Changed ${changed.join(", ")}${backToDraft ? "; the connection went back to draft and must be tested again" : ""}`,
+      `Changed ${changed.join(", ")}${backToDraft ? `; the connection went back to draft and must be tested again${enforcementHeld ? ". SSO stays required for your verified domains until you turn it on again, so learners on them can't sign in" : ""}` : ""}`,
       { changed, backToDraft },
     );
   }
@@ -673,12 +682,22 @@ export async function activateSsoConnection(
   try {
     [activated] = await ctx.db
       .update(schema.schoolSsoConnections)
-      .set({ status: "active", updatedAt: ctx.clock.now() })
+      .set({ status: "active", enforcementHeld: false, updatedAt: ctx.clock.now() })
       .where(eq(schema.schoolSsoConnections.id, connection.id))
       .returning();
   } catch {
     return conflict("another_connection_active");
   }
+  // Turning this one on replaces any other connection's waiting requirement.
+  await ctx.db
+    .update(schema.schoolSsoConnections)
+    .set({ enforcementHeld: false })
+    .where(
+      and(
+        eq(schema.schoolSsoConnections.schoolId, ctx.schoolId),
+        eq(schema.schoolSsoConnections.enforcementHeld, true),
+      ),
+    );
   if (activated!.enforcement === "required_for_domains") {
     await endNonSsoSessionsForEnforcedDomains(ctx.db, connection.id);
   }
@@ -694,7 +713,7 @@ export async function disableSsoConnection(
   if (!connection) return notFound();
   const [disabled] = await ctx.db
     .update(schema.schoolSsoConnections)
-    .set({ status: "disabled", updatedAt: ctx.clock.now() })
+    .set({ status: "disabled", enforcementHeld: false, updatedAt: ctx.clock.now() })
     .where(eq(schema.schoolSsoConnections.id, connection.id))
     .returning();
   await ctx.db

@@ -14,6 +14,7 @@ import { NOTIFICATION_FANOUT_JOB } from "./notification-fanout.js";
 import { runNotificationFanoutJob } from "./notification-fanout-jobs.js";
 import { DELETE_MEDIA_ASSET_JOB, runDeleteMediaAssetJob } from "./learner-erasure.js";
 import { schoolsWithSendLitTeams, syncMarketingQuota } from "./marketing-quota.js";
+import { recheckCustomDomains } from "./school-hosts.js";
 import { evaluateSchoolLifecycle, schoolsForLifecycleSweep } from "./school-lifecycle.js";
 import { schoolsWithSsoConnections, syncPlanFeatures } from "./plan-features.js";
 import { SSO_DOMAIN_LABEL, ssoDnsResolver } from "./sso-admin.js";
@@ -241,7 +242,7 @@ export async function recheckSsoDomains(
 /**
  * Starts the SSO background work on the worker: platform jobs every few
  * seconds, and an hourly sweep that runs cleanup, the weekly domain re-check
- * (self-limiting by `last_checked_at`), cookie consent log retention and the
+ * and the same for custom domains (both self-limiting by `last_checked_at`), cookie consent log retention and the
  * daily plan sync.
  */
 export function startSsoJobs(options: {
@@ -290,6 +291,11 @@ export function startSsoJobs(options: {
       await recheckSsoDomains(db, clock, { logger });
     } catch (error) {
       fail("domain_recheck", error);
+    }
+    try {
+      await recheckCustomDomains(db, clock);
+    } catch (error) {
+      fail("custom_domain_recheck", error);
     }
     try {
       await sweepSchoolLifecycles(db, billing, clock, mode, logger);

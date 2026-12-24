@@ -1,6 +1,6 @@
 import { createMcpServerKit, type McpServerKit } from "@codelitdev/mcp-server-kit";
 import { createPlatformError, readOrCreateRequestId } from "@codelitdev/platform";
-import { mcpParityManifest } from "@courselit/api-contract";
+import { contract, mcpParityManifest } from "@courselit/api-contract";
 import { authenticateMcpRequest } from "./auth/authenticate.js";
 import {
   authorizeOperationCredential,
@@ -15,6 +15,7 @@ import { mediaTools } from "./mcp-tools/media.js";
 import { operationTools } from "./mcp-tools/operations.js";
 import { productTools } from "./mcp-tools/products.js";
 import { headerSchoolId, resolveSchoolContext } from "./school-context.js";
+import { schoolStateAllows, schoolStateError } from "./school-state.js";
 
 export type { Ctx } from "./mcp-tools/context.js";
 
@@ -34,11 +35,13 @@ export const MCP_TOOL_OPERATIONS: ReadonlyMap<string, readonly string[]> = new M
   ["apply_course_outline", ["listSections", "createSection", "createLesson"]],
 ]);
 
+const operationMethods = contract as unknown as Record<string, { method: string }>;
+
 /**
  * Applies the same fail-closed operation policy as the REST dispatcher to an
  * MCP tool: a tool with no mapped operation, or any of whose operations does
- * not allow the caller's credential kind or permissions, is refused before its
- * handler runs.
+ * not allow the caller's credential kind or permissions, or the school's
+ * current state, is refused before its handler runs.
  */
 export function guardMcpTool(tool: CourseLitMcpTool): CourseLitMcpTool {
   const operationIds = MCP_TOOL_OPERATIONS.get(tool.name) ?? [];
@@ -62,6 +65,18 @@ export function guardMcpTool(tool: CourseLitMcpTool): CourseLitMcpTool {
         // required permissions are enforced here rather than by the dispatcher.
         if (!operationPermissionsAllow(operationId, input.context)) {
           return { error: createPlatformError("forbidden") };
+        }
+        // After permissions, as in the dispatcher, so a refusal never tells
+        // someone without access what state the school is in.
+        if (
+          !schoolStateAllows({
+            status: input.context.schoolStatus,
+            actor: input.context.isOwner ? "owner" : "team",
+            method: operationMethods[operationId]?.method ?? "POST",
+            operationId,
+          })
+        ) {
+          return { error: schoolStateError(input.context.schoolStatus) };
         }
       }
       return tool.handler(input);
@@ -117,6 +132,7 @@ export function createCourseLitMcp(deps: DispatchDeps): McpServerKit<Ctx> {
           credential: credential.credential,
           permissions: school.value.permissions,
           publicSchoolId: school.value.publicId,
+          schoolStatus: school.value.status,
           isOwner: school.value.isOwner,
         },
       };

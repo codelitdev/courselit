@@ -209,6 +209,9 @@ export async function seedWorld(runtime: Runtime, clock: Clock): Promise<SeededW
   const member = await signUp(runtime, "Member", "member@example.com");
   const outsider = await signUp(runtime, "Outsider", "outsider@example.com");
   const oauthToken = await mintOAuthToken(runtime, owner.sessionCookie);
+  // Better Auth stamps sessions with the real time; under the runtime's own
+  // clock they should count as a recent sign-in.
+  await runtime.db.update(schema.session).set({ createdAt: now });
 
   const schoolAId = SEEDED_TENANT_A_ID;
   const schoolBId = SEEDED_TENANT_B_ID;

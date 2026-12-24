@@ -246,6 +246,13 @@
       "when": 1798108832152,
       "tag": "0034_webhook_event_school",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798111941866,
+      "tag": "0035_custom_domain_checks",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
+import { connectionConfigDigest } from "./sso-config.js";
 import { idpKeys, rotatedKeys } from "./sso-protocol/test-idp.js";
 import { bareCertificate, ownerHeaders, ssoSetup, type SsoSetup } from "./test-sso-flow.js";
 import { seedRealLearner } from "./test-sso.js";
@@ -174,6 +175,41 @@ describe.serial("SSO management operations", () => {
         expect(await sessionCount(t, "email")).toBeGreaterThan(0);
       }
       expect(emailer.session.sessionId).toBeTruthy();
+    } finally {
+      await t.close();
+    }
+  });
+
+  it("keeps requiring SSO while changed settings wait for a test, until the owner decides", async () => {
+    const t = await ssoSetup({ enforcement: "required_for_domains" });
+    try {
+      const path = `/v1/sso/connections/${t.connection.publicId}`;
+      const change = (n: number) => call(t, "PATCH", path, { idpSsoUrl: `https://idp.example/${n}` });
+      const reactivate = () =>
+        t.runtime.db
+          .update(schema.schoolSsoConnections)
+          .set({ status: "active", enforcement: "required_for_domains", enforcementHeld: false });
+      expect((await change(1)).body).toMatchObject({ status: "draft", enforcementHeld: true });
+      // Later edits of the draft keep it.
+      expect((await change(2)).body).toMatchObject({ status: "draft", enforcementHeld: true });
+      expect((await call(t, "PATCH", path, { enforcement: "optional" })).body).toMatchObject({
+        enforcementHeld: false,
+      });
+      // Requiring SSO on a draft requires nothing until it is turned on.
+      expect(
+        (await call(t, "PATCH", path, { enforcement: "required_for_domains" })).body,
+      ).toMatchObject({ status: "draft", enforcementHeld: false });
+
+      await reactivate();
+      expect((await change(3)).body).toMatchObject({ enforcementHeld: true });
+      const [draft] = await t.runtime.db.select().from(schema.schoolSsoConnections);
+      await t.runtime.db
+        .update(schema.schoolSsoConnections)
+        .set({ testedAt: t.clock.now(), testedConfigDigest: connectionConfigDigest(draft!) });
+      expect((await call(t, "POST", `${path}/activate`, {})).body).toMatchObject({
+        status: "active",
+        enforcementHeld: false,
+      });
     } finally {
       await t.close();
     }

@@ -34,6 +34,7 @@ import {
   requestContactDataExport,
   saveContactDataFile,
 } from "@/lib/contact-data-export";
+import { contactErrorMessage } from "@/lib/contact-errors";
 import { contactSubscriptionLabel } from "@/lib/contact-filters";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 
@@ -223,10 +224,12 @@ export function ContactEditor({ contactId }: { contactId: string }) {
           },
         );
         if (!response.ok) {
-          const body = (await response.json().catch(() => null)) as {
-            message?: string;
-          } | null;
-          throw new Error(body?.message ?? "Unable to save contact profile.");
+          throw new Error(
+            contactErrorMessage(
+              await response.json().catch(() => null),
+              "Unable to save contact profile.",
+            ),
+          );
         }
         updatedContact = (await response.json()) as Contact;
       }
@@ -298,7 +301,14 @@ export function ContactEditor({ contactId }: { contactId: string }) {
           headers: { "x-school-id": school.id },
         },
       );
-      if (!response.ok) throw new Error("Unable to remove contact.");
+      if (!response.ok) {
+        throw new Error(
+          contactErrorMessage(
+            await response.json().catch(() => null),
+            "Unable to remove contact.",
+          ),
+        );
+      }
       router.push("/contacts");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to remove contact.");

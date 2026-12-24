@@ -4,7 +4,12 @@ import { emailDomainOf } from "./sso-email.js";
 import type { AppDb } from "./types.js";
 
 export type SignInMethod = "email" | "google" | "sso";
-export type SignInPolicyDenial = "sso_required" | "sign_in_method_disabled";
+/** `sso_unavailable`: the address has to use SSO, which is waiting to be turned
+ * on again after a settings change, so there is no way in right now. */
+export type SignInPolicyDenial =
+  | "sso_required"
+  | "sso_unavailable"
+  | "sign_in_method_disabled";
 export type SignInPolicyResult =
   | { allowed: true }
   | { allowed: false; reason: SignInPolicyDenial };
@@ -29,6 +34,44 @@ export async function activeSsoConnection(db: AppDb, schoolId: string) {
     )
     .limit(1);
   return connection ?? null;
+}
+
+/**
+ * A connection that required SSO until its settings changed and that waits to
+ * be tested and turned on again. Its requirement stays in force meanwhile.
+ */
+async function heldSsoConnections(db: AppDb, schoolId: string) {
+  return db
+    .select({ id: schema.schoolSsoConnections.id })
+    .from(schema.schoolSsoConnections)
+    .where(
+      and(
+        eq(schema.schoolSsoConnections.schoolId, schoolId),
+        eq(schema.schoolSsoConnections.status, "draft"),
+        eq(schema.schoolSsoConnections.enforcement, "required_for_domains"),
+        eq(schema.schoolSsoConnections.enforcementHeld, true),
+      ),
+    );
+}
+
+/** Whether an email is the school owner's own account. */
+async function isSchoolOwnerEmail(
+  db: AppDb,
+  schoolId: string,
+  email: string,
+): Promise<boolean> {
+  const [owner] = await db
+    .select({ email: schema.schoolAccounts.email })
+    .from(schema.memberships)
+    .innerJoin(
+      schema.schoolAccounts,
+      eq(schema.schoolAccounts.id, schema.memberships.schoolAccountId),
+    )
+    .where(
+      and(eq(schema.memberships.schoolId, schoolId), eq(schema.memberships.isOwner, true)),
+    )
+    .limit(1);
+  return owner?.email.trim().toLowerCase() === email.trim().toLowerCase();
 }
 
 /**
@@ -91,6 +134,8 @@ export async function isVerifiedSsoDomainEmail(
  * - When the active connection requires SSO for its verified domains, an
  *   address in one of them can only sign in with SSO. Pass `email` whenever
  *   it is known; Google's start endpoint can't know it yet.
+ * - That requirement survives a settings change that sends the connection back
+ *   to draft. Only the school's owner can use another method until then.
  */
 export async function sessionMethodAllowed(
   db: AppDb,
@@ -117,6 +162,17 @@ export async function sessionMethodAllowed(
     (await isVerifiedSsoDomainEmail(db, connection.id, input.email))
   ) {
     return { allowed: false, reason: "sso_required" };
+  }
+  if (!connection && input.email) {
+    for (const held of await heldSsoConnections(db, input.school.id)) {
+      if (
+        (await isVerifiedSsoDomainEmail(db, held.id, input.email)) &&
+        (await ssoEnforcementApplies(db, input.school.id)) &&
+        !(await isSchoolOwnerEmail(db, input.school.id, input.email))
+      ) {
+        return { allowed: false, reason: "sso_unavailable" };
+      }
+    }
   }
   const usable = new Set<SignInMethod>();
   for (const method of input.school.loginMethods) {

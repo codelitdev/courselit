@@ -26,7 +26,13 @@ import {
   Users,
 } from "lucide-react";
 import type { SchoolPaymentSettings } from "@courselit/api-contract";
-import { missingPaymentKeys, type PaymentKeyField } from "@/lib/payment-keys";
+import {
+  missingPaymentKeys,
+  type PaymentKeyField,
+  paymentSettingsChanged,
+} from "@/lib/payment-keys";
+import { errorReason, RECENT_AUTHENTICATION_REASON } from "@/lib/sso";
+import { RecentSignInDialog } from "@/components/settings/recent-sign-in-dialog";
 import {
   type PlatformSectionNavGroup,
   type PlatformSectionNavItem,
@@ -219,6 +225,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
   const [schoolId, setSchoolId] = useState<string | null>(null);
   const [isOwner, setIsOwner] = useState(false);
   const [canManageSchool, setCanManageSchool] = useState(false);
+  const [paymentReauthOpen, setPaymentReauthOpen] = useState(false);
   // Payment settings need commerce:manage. Until the school's permissions
   // load, Payments stays the default so owners don't see the page jump.
   const [canManagePayments, setCanManagePayments] = useState<boolean | null>(null);
@@ -282,6 +289,13 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
       });
   }, []);
 
+  /** Whether a payment settings response asks for a recent sign-in. */
+  async function needsRecentSignIn(response: Response): Promise<boolean> {
+    if (response.status !== 403) return false;
+    const body = await response.clone().json().catch(() => null);
+    return errorReason(body) === RECENT_AUTHENTICATION_REASON;
+  }
+
   function clearPaymentKeyError(field: PaymentKeyField) {
     setPaymentKeyErrors((errors) => {
       if (!errors[field]) return errors;
@@ -302,6 +316,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
         body: JSON.stringify({ [paymentMethod]: {} }),
       });
       if (response.ok) setPaymentSettings((await response.json()) as SchoolPaymentSettings);
+      else if (await needsRecentSignIn(response)) setPaymentReauthOpen(true);
     } finally {
       setWebhookRetrying(false);
     }
@@ -356,6 +371,17 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
           } : undefined,
         }),
       });
+      if (await needsRecentSignIn(paymentResponse)) {
+        // Only the currency changed, and that is saved: nothing to repeat.
+        const changed = paymentSettingsChanged(
+          paymentMethod,
+          { stripeKey, stripeSecret, razorpayKey, razorpaySecret },
+          paymentSettings,
+        );
+        if (changed) setPaymentReauthOpen(true);
+        else setCurrencySaved(true);
+        return;
+      }
       if (!paymentResponse.ok) {
         const paymentBody = (await paymentResponse.json().catch(() => null)) as { message?: string } | null;
         throw new Error(paymentBody?.message ?? "Unable to save payment settings.");
@@ -373,12 +399,17 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
 
   async function resetPaymentMethod() {
     if (!schoolId) return;
-    await fetch("/api/v1/school/payment-settings", {
+    const response = await fetch("/api/v1/school/payment-settings", {
       method: "PATCH",
       credentials: "include",
       headers: { "content-type": "application/json", "x-school-id": schoolId },
       body: JSON.stringify({ provider: null }),
     });
+    if (await needsRecentSignIn(response)) {
+      setResetOpen(false);
+      setPaymentReauthOpen(true);
+      return;
+    }
     setPaymentMethod("");
     setResetOpen(false);
   }
@@ -874,6 +905,11 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
         
 
 
+        <RecentSignInDialog
+          open={paymentReauthOpen}
+          onOpenChange={setPaymentReauthOpen}
+          description="Changing how your school takes payments needs a recent sign-in. Sign in again, then repeat the change."
+        />
         <Dialog open={resetOpen} onOpenChange={setResetOpen}>
           <DialogContent>
             <DialogHeader>

@@ -14,6 +14,7 @@ export function useAuthText(): AuthText {
       googleFailed: t("googleFailed"),
       ssoFailed: t("ssoFailed"),
       ssoRequired: t("ssoRequired"),
+      ssoUnavailable: t("ssoUnavailable"),
       emailSignInDisabled: t("emailSignInDisabled"),
       rateLimited: t("rateLimited"),
       rateLimitedSeconds: (seconds: number) => t("rateLimitedSeconds", { seconds }),

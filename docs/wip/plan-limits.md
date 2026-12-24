@@ -631,9 +631,9 @@ returns the standard rate-limit error. The caps on platform mail alert at
 
 | What | Limit | Requirement |
 |---|---|---|
-| Learner sign-in codes | 5 per address per hour, 50 per school per hour, 20 per IP per hour | S14 |
+| Learner sign-in codes | 5 per address and IP per hour, 50 per school per hour for addresses without an account there, 20 per IP per hour | S14 |
 | Lead-magnet delivery | 3 per address per day, 100 per school per day, 20 per IP per hour | S14 |
-| Learner sign-in codes, platform-wide | 10 per address per hour, across all schools | S28 |
+| Learner sign-in codes, platform-wide | 10 per address per hour, across all schools; a learner asking from where they signed in before is not held to it | S28 |
 | Lead-magnet delivery, platform-wide | 10 per address per day, across all schools | S28 |
 | Platform transactional mail per school | trial 200 a day, Pro 2,000, Business 10,000 | S14 |
 | Community notification email per school | trial 500 a day, Pro 5,000, Business 25,000; after that, in-app only | S22 |

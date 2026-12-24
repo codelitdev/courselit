@@ -364,3 +364,34 @@ describe.serial("sso enforcement", () => {
     await runtime.close();
   });
 });
+
+describe.serial("an SSO requirement waiting for new settings", () => {
+  it("still applies to its domains, but never to the school's owner", async () => {
+    const { runtime, world, clock, allowed } = await setup();
+    const connection = await seedSsoConnection(runtime.db, clock, {
+      schoolId: world.schoolA.id,
+      status: "draft",
+      enforcement: "required_for_domains",
+      domains: ["acme.com", "example.com"],
+    });
+    // A draft that never was in force requires nothing.
+    expect((await allowed("email", "someone@acme.com")).allowed).toBe(true);
+
+    const hold = (enforcementHeld: boolean) =>
+      runtime.db
+        .update(schema.schoolSsoConnections)
+        .set({ enforcementHeld })
+        .where(eq(schema.schoolSsoConnections.id, connection.id));
+    await hold(true);
+    expect(await allowed("email", "someone@acme.com")).toEqual({
+      allowed: false,
+      reason: "sso_unavailable",
+    });
+    expect((await allowed("email", "someone@elsewhere.com")).allowed).toBe(true);
+    expect((await allowed("email", world.member.email)).allowed).toBe(false);
+    expect((await allowed("email", world.owner.email)).allowed).toBe(true);
+    await hold(false);
+    expect((await allowed("email", "someone@acme.com")).allowed).toBe(true);
+    await runtime.close();
+  });
+});

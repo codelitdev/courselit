@@ -30,6 +30,9 @@ async function errorMessage(
   if (reason === "sso_required") {
     throw new SignInRefusedError(reason, text.ssoRequired);
   }
+  if (reason === "sso_unavailable") {
+    throw new SignInRefusedError(reason, text.ssoUnavailable);
+  }
   if (reason === "sign_in_method_disabled") {
     throw new SignInRefusedError(reason, text.emailSignInDisabled);
   }

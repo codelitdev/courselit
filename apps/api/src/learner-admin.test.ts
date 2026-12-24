@@ -242,6 +242,7 @@ describe.serial("admin learner management", () => {
     // The clock is frozen, so clear the first code instead of waiting out the
     // resend cooldown.
     await runtime.db.delete(schema.schoolLoginCodes);
+    await runtime.db.delete(schema.rateLimitEvents);
     const secondSignIn = await signInWithCode();
     expect(secondSignIn.status).toBe(200);
     const restoredCookie = secondSignIn.headers?.["Set-Cookie"]?.split(";", 1)[0];

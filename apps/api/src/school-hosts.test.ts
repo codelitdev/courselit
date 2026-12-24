@@ -5,7 +5,15 @@ import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { listSchoolsForUser, resolveSchoolByHost, storefrontOriginForHost } from "./schools.js";
 import { seedWorld } from "./seed.js";
-import { customDomainConfig, type DnsResolver } from "./school-hosts.js";
+import {
+  createSchoolCustomHost,
+  customDomainConfig,
+  type DnsResolver,
+  HOST_FAILURES_BEFORE_NOTICE,
+  HOST_FAILURES_BEFORE_UNVERIFIED,
+  recheckCustomDomains,
+  verifySchoolCustomHost,
+} from "./school-hosts.js";
 
 type DnsRecords = {
   txt: Record<string, string[][]>;
@@ -345,7 +353,8 @@ describe.serial("school custom host lifecycle", () => {
       body: { hostname: "courses.example.com" },
     });
     expect(created.status).toBe(201);
-    const duplicate = await dispatch(runtime, {
+    // A claim nobody proved doesn't keep the domain from another school.
+    const claim = await dispatch(runtime, {
       method: "POST",
       path: "/v1/school/hosts",
       headers: {
@@ -354,11 +363,7 @@ describe.serial("school custom host lifecycle", () => {
       },
       body: { hostname: "COURSES.EXAMPLE.COM" },
     });
-    expect(duplicate.status).toBe(409);
-    expect(duplicate.body).toMatchObject({
-      code: "conflict",
-      details: { reason: "hostname_taken" },
-    });
+    expect(claim.status).toBe(201);
 
     const primary = await dispatch(runtime, {
       method: "DELETE",
@@ -375,5 +380,163 @@ describe.serial("school custom host lifecycle", () => {
     });
     expect(await resolveSchoolByHost(runtime.db, "not-a-real-school")).toBeNull();
     await runtime.close();
+  });
+});
+
+describe.serial("custom domain ownership", () => {
+  const HOST = "learn.example.com";
+  const PLATFORM_IP = "192.0.2.10";
+  const WEEK = 7 * 24 * 60 * 60 * 1000;
+
+  async function setup() {
+    let at = new Date("2026-03-01T00:00:00.000Z").getTime();
+    const clock = { now: () => new Date(at) };
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    const dns = stubDns(runtime);
+    const config = customDomainConfig();
+    dns.a[config.cnameTarget] = [PLATFORM_IP];
+    const input = (schoolId: string) => ({
+      schoolId,
+      actorId: world.owner.id,
+      hostname: HOST,
+      requestId: "req",
+    });
+    const add = async (schoolId: string) => {
+      const created = await createSchoolCustomHost(runtime.db, input(schoolId), clock);
+      if (!created.ok) throw new Error("host_not_added");
+      return created.value.verification.value;
+    };
+    const verify = (schoolId: string) =>
+      verifySchoolCustomHost(runtime.db, input(schoolId), clock, {
+        resolver: runtime.dnsResolver,
+      });
+    const connect = async (schoolId: string) => {
+      const token = await add(schoolId);
+      dns.txt[`_courselit-verification.${HOST}`] = [[token]];
+      dns.cname[HOST] = [config.cnameTarget];
+      const verified = await verify(schoolId);
+      if (!verified.ok || verified.value.verificationStatus !== "verified") {
+        throw new Error("host_not_verified");
+      }
+    };
+    const recheck = () =>
+      recheckCustomDomains(runtime.db, clock, { resolver: runtime.dnsResolver });
+    const nextWeek = () => {
+      at += WEEK;
+    };
+    const hostEmails = async () =>
+      (await runtime.db.select().from(schema.integrationOutboxJobs)).filter((job) =>
+        JSON.stringify(job.payload).includes("custom-domain-"),
+      ).length;
+    const servedBy = async () => (await resolveSchoolByHost(runtime.db, HOST))?.id ?? null;
+    return { runtime, world, dns, config, add, verify, connect, recheck, nextWeek, hostEmails, servedBy };
+  }
+
+  it("gives the domain to the school whose DNS records are in place", async () => {
+    const t = await setup();
+    await t.add(t.world.schoolB.id);
+    await t.connect(t.world.schoolA.id);
+    expect(await t.servedBy()).toBe(t.world.schoolA.id);
+
+    // The other claim can't replace a verified one, even with its own record.
+    const [other] = (await t.runtime.db.select().from(schema.schoolHosts)).filter(
+      (row) => row.hostname === HOST && row.schoolId === t.world.schoolB.id,
+    );
+    t.dns.txt[`_courselit-verification.${HOST}`]!.push([other!.verificationToken!]);
+    expect(await t.verify(t.world.schoolB.id)).toMatchObject({
+      ok: false,
+      error: { safeDetails: { reason: "hostname_taken" } },
+    });
+
+    // A deleted school gives the domain up.
+    await t.runtime.db
+      .update(schema.schools)
+      .set({ status: "deleted" })
+      .where(eq(schema.schools.id, t.world.schoolA.id));
+    expect(await t.verify(t.world.schoolB.id)).toMatchObject({ ok: true });
+    expect(await t.servedBy()).toBe(t.world.schoolB.id);
+    await t.runtime.close();
+  });
+
+  it("stops following an endless CNAME chain", async () => {
+    const t = await setup();
+    const token = await t.add(t.world.schoolA.id);
+    t.dns.txt[`_courselit-verification.${HOST}`] = [[token]];
+    let lookups = 0;
+    const resolver: DnsResolver = {
+      ...t.runtime.dnsResolver!,
+      resolveCname: async () => [`hop-${++lookups}.example.com`],
+    };
+    const result = await verifySchoolCustomHost(
+      t.runtime.db,
+      { schoolId: t.world.schoolA.id, actorId: "u", hostname: HOST, requestId: "req" },
+      { now: () => new Date() },
+      { resolver },
+    );
+    expect(result).toMatchObject({ ok: true, value: { verificationStatus: "unverified" } });
+    expect(lookups).toBeLessThan(20);
+    await t.runtime.close();
+  });
+
+  it("keeps a domain without its TXT record while it still points here", async () => {
+    const t = await setup();
+    await t.connect(t.world.schoolA.id);
+    delete t.dns.txt[`_courselit-verification.${HOST}`];
+    for (let week = 0; week < HOST_FAILURES_BEFORE_UNVERIFIED + 2; week += 1) {
+      t.nextWeek();
+      expect(await t.recheck()).toEqual({ checked: 1, notified: 0, unverified: 0 });
+    }
+    // Pointing here with an A record counts too.
+    delete t.dns.cname[HOST];
+    t.dns.a[HOST] = [PLATFORM_IP];
+    t.nextWeek();
+    await t.recheck();
+    expect(await t.servedBy()).toBe(t.world.schoolA.id);
+    expect(await t.hostEmails()).toBe(0);
+    await t.runtime.close();
+  });
+
+  it("changes nothing while DNS can't be reached from this server", async () => {
+    const t = await setup();
+    await t.connect(t.world.schoolA.id);
+    t.dns.txt = {};
+    t.dns.cname = {};
+    t.dns.a = {};
+    for (let week = 0; week < HOST_FAILURES_BEFORE_UNVERIFIED + 2; week += 1) {
+      t.nextWeek();
+      expect((await t.recheck()).unverified).toBe(0);
+    }
+    expect(await t.servedBy()).toBe(t.world.schoolA.id);
+    await t.runtime.close();
+  });
+
+  it("warns the owner first and disconnects a domain that moved away weeks later", async () => {
+    const t = await setup();
+    await t.connect(t.world.schoolA.id);
+    const cname = t.dns.cname[HOST]!;
+    delete t.dns.txt[`_courselit-verification.${HOST}`];
+    delete t.dns.cname[HOST];
+
+    // A single failure is forgotten once the records are back.
+    t.nextWeek();
+    expect(await t.recheck()).toEqual({ checked: 1, notified: 0, unverified: 0 });
+    // Running again the same week doesn't count twice.
+    expect((await t.recheck()).checked).toBe(0);
+    t.dns.cname[HOST] = cname;
+    t.nextWeek();
+    await t.recheck();
+    delete t.dns.cname[HOST];
+
+    for (let failure = 1; failure <= HOST_FAILURES_BEFORE_UNVERIFIED; failure += 1) {
+      expect(await t.servedBy()).toBe(t.world.schoolA.id);
+      t.nextWeek();
+      const result = await t.recheck();
+      expect(result.notified).toBe(failure === HOST_FAILURES_BEFORE_NOTICE ? 1 : 0);
+      expect(result.unverified).toBe(failure === HOST_FAILURES_BEFORE_UNVERIFIED ? 1 : 0);
+    }
+    expect(await t.servedBy()).toBeNull();
+    expect(await t.hostEmails()).toBe(2);
+    await t.runtime.close();
   });
 });

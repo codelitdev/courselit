@@ -51,7 +51,7 @@ Stripe's payment page shows your Stripe account's public business name. To show 
 
 ### Click Save
 
-CourseLit saves the currency and your keys, and then sets up the provider's payment confirmation for you. **Currency saved.** appears when it is done.
+CourseLit saves the currency and your keys, and then sets up the provider's payment confirmation for you. **Currency saved.** appears when it is done. If you signed in more than 10 minutes ago, CourseLit asks you to sign in again before it changes the payment provider or its keys.
 
 </Step>
 
