@@ -41,6 +41,9 @@ import {
   type CheckoutCommunityOffer,
   checkoutSessionTarget,
   productCheckoutPlans,
+  rememberCheckoutProduct,
+  rememberedCheckoutProduct,
+  visibleCheckoutPlans,
 } from "@/lib/checkout-community-plans";
 import {
   clearCouponCookie,
@@ -82,7 +85,6 @@ import { asksJoiningReason, checkoutAwaitsApproval } from "@/lib/community-membe
 import { useLearnerErrorMessage } from "@/lib/learner-errors";
 import {
   communityCheckoutAccess,
-  upgradeCheckoutPlans,
   upgradeEndsRecurringBilling,
 } from "@/lib/locked-spaces";
 import { formatPlanPrice, formatPrice, isFreePlan } from "@/lib/price";
@@ -426,6 +428,10 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   const [communityOffer, setCommunityOffer] = useState<CheckoutCommunityOffer | null>(
     null,
   );
+  /** The product this checkout began at, kept when a community plan is picked. */
+  const [productId, setProductId] = useState<string | null>(null);
+  /** All of the community's plans, to describe the one an upgrade leaves. */
+  const [communityPlans, setCommunityPlans] = useState<Plan[]>([]);
   // Until the plans arrive an empty list means "still loading", not "nothing
   // to buy"; telling visitors it isn't available yet sent them away.
   const [plansLoaded, setPlansLoaded] = useState(false);
@@ -477,13 +483,20 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
       );
       if (!response.ok) {
         if (response.status === 404) {
-          setExpiredRestartPath(checkoutRestartPath(rememberedResource(checkoutSessionId)));
+          setExpiredRestartPath(
+            checkoutRestartPath(rememberedResource(checkoutSessionId)),
+          );
         }
         throw new Error(t("errors.sessionExpired"));
       }
       const nextSession = (await response.json()) as CheckoutSession;
       rememberResource(checkoutSessionId, nextSession);
       setSession(nextSession);
+      setProductId(
+        nextSession.resourceType === "product"
+          ? nextSession.resourceId
+          : rememberedCheckoutProduct(checkoutSessionId),
+      );
       setSelectedPlanId((current) => current ?? nextSession.planId);
       return nextSession;
     },
@@ -554,41 +567,34 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
       resourceType === "product"
         ? publicApiPath(schoolId, `/products/${encodeURIComponent(resourceId)}`)
         : publicApiPath(schoolId, `/communities/${encodeURIComponent(resourceId)}`);
-    const plansPath =
-      resourceType === "product"
-        ? publicApiPath(schoolId, `/products/${encodeURIComponent(resourceId)}/plans`)
-        : publicApiPath(
-            schoolId,
-            `/communities/${encodeURIComponent(resourceId)}/plans`,
-          );
+    const plansPath = productId
+      ? publicApiPath(schoolId, `/products/${encodeURIComponent(productId)}/plans`)
+      : publicApiPath(schoolId, `/communities/${encodeURIComponent(resourceId)}/plans`);
     // Like the sales page, a product's checkout also offers the community
     // plans that include the product. Without a public community it's none.
-    const communityPlansLoad: Promise<{ id: string; plans: Plan[] } | null> =
-      resourceType === "product"
-        ? Promise.all([
-            fetch(publicApiPath(schoolId, "/communities/community"), {
-              credentials: "include",
-              cache: "no-store",
-              headers: learnerHeaders(),
-            }),
-            fetch(publicApiPath(schoolId, "/communities/community/plans"), {
-              credentials: "include",
-              cache: "no-store",
-              headers: learnerHeaders(),
-            }),
-          ])
-            .then(async ([communityResponse, communityPlansResponse]) => {
-              if (!communityResponse.ok || !communityPlansResponse.ok) return null;
-              const community = (await communityResponse.json()) as { id?: string };
-              const body = (await communityPlansResponse.json()) as {
-                items?: Array<Plan & { includedProducts?: string[] }>;
-              };
-              return community.id
-                ? { id: community.id, plans: body.items ?? [] }
-                : null;
-            })
-            .catch(() => null)
-        : Promise.resolve(null);
+    const communityPlansLoad: Promise<{ id: string; plans: Plan[] } | null> = productId
+      ? Promise.all([
+          fetch(publicApiPath(schoolId, "/communities/community"), {
+            credentials: "include",
+            cache: "no-store",
+            headers: learnerHeaders(),
+          }),
+          fetch(publicApiPath(schoolId, "/communities/community/plans"), {
+            credentials: "include",
+            cache: "no-store",
+            headers: learnerHeaders(),
+          }),
+        ])
+          .then(async ([communityResponse, communityPlansResponse]) => {
+            if (!communityResponse.ok || !communityPlansResponse.ok) return null;
+            const community = (await communityResponse.json()) as { id?: string };
+            const body = (await communityPlansResponse.json()) as {
+              items?: Array<Plan & { includedProducts?: string[] }>;
+            };
+            return community.id ? { id: community.id, plans: body.items ?? [] } : null;
+          })
+          .catch(() => null)
+      : Promise.resolve(null);
     void Promise.all([
       fetch(resourcePath, {
         credentials: "include",
@@ -619,6 +625,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
           });
           if (session.resourceType === "product") {
             setMembershipStatus(resource.enrolled ? "active" : null);
+            setUpgradeFromPlanId(null);
           } else {
             const access = communityCheckoutAccess({
               membership: resource.membership,
@@ -633,8 +640,9 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
           ? ((await plansResponse.json()) as { items?: Plan[] }).items
           : undefined;
         const ownPlans = own?.length ? own : [fallbackPlan(session)];
-        if (community) {
-          const offered = productCheckoutPlans(resourceId, ownPlans, community.plans);
+        setCommunityPlans(community?.plans ?? []);
+        if (community && productId) {
+          const offered = productCheckoutPlans(productId, ownPlans, community.plans);
           setPlans(offered.plans);
           setCommunityOffer(
             offered.communityPlanIds.length
@@ -655,7 +663,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     return () => {
       active = false;
     };
-  }, [schoolId, resourceType, resourceId]);
+  }, [schoolId, resourceType, resourceId, productId]);
 
   useEffect(() => {
     if (!session?.checkoutId || session.checkoutStatus !== "pending") return;
@@ -829,12 +837,15 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
       headers: learnerHeaders({ "content-type": "application/json" }),
       body: JSON.stringify({
         // A community plan offered at a product's checkout switches it to the community.
-        ...checkoutSessionTarget(session, plan.id, communityOffer),
+        ...checkoutSessionTarget(session, plan.id, communityOffer, productId),
         planId: plan.id,
       }),
     });
     if (!response.ok) throw new Error(t("errors.selectPlanFailed"));
     const nextSession = (await response.json()) as CheckoutSession;
+    if (productId && nextSession.resourceType === "community") {
+      rememberCheckoutProduct(nextSession.id, productId);
+    }
     // The learner's code follows them to the new plan, where it applies.
     setSession(nextSession);
     setSelectedPlanId(nextSession.planId);
@@ -997,7 +1008,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   }
 
   // An upgrading member picks among the paid plans other than their own.
-  const visiblePlans = upgradeCheckoutPlans(plans, upgradeFromPlanId);
+  const visiblePlans = visibleCheckoutPlans(plans, communityOffer, upgradeFromPlanId);
   const signedIn = learnerKnown;
   const view = checkoutRenderState({
     sessionSettled: !loading,
@@ -1188,7 +1199,10 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
           {upgradeFromPlanId ? (
             <Text2 theme={theme} className="text-muted-foreground">
               {t(
-                upgradeEndsRecurringBilling(plans, upgradeFromPlanId)
+                upgradeEndsRecurringBilling(
+                  communityPlans.length ? communityPlans : plans,
+                  upgradeFromPlanId,
+                )
                   ? "upgradeNoticeRecurring"
                   : "upgradeNotice",
               )}
