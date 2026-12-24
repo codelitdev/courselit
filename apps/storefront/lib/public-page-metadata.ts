@@ -1,6 +1,6 @@
 import { ogLocaleFor } from "@courselit/learner-i18n/locales";
 import type { Metadata } from "next";
-import type { PublicPage, PublicSettings } from "./courselit-public";
+import type { PublicArticle, PublicPage, PublicSettings } from "./courselit-public";
 import { appleTouchIconPath, pwaIconPath, pwaIconVersion } from "./pwa";
 import {
   DEFAULT_SITE_LOGO_URL,
@@ -56,7 +56,8 @@ export function metadataForPublicPage(
   const description = rawDescription || siteSubtitle;
 
   const siteLogoUrl = siteLogoUrlFor(settings);
-  const socialImage = imageUrl(page?.socialImage ?? null) || fallbackSocialImage(settings);
+  const socialImage =
+    imageUrl(page?.socialImage ?? null) || fallbackSocialImage(settings);
   const robots =
     page?.robotsAllowed === null || page?.robotsAllowed === undefined
       ? undefined
@@ -87,5 +88,33 @@ export function metadataForPublicPage(
       images: [{ url: socialImage }],
     },
     twitter: { card: "summary_large_image", images: [socialImage] },
+  };
+}
+
+/**
+ * A blog post's search description and link preview: its excerpt and featured
+ * image, else the site's. The layout adds the site's name to the title.
+ */
+export function metadataForArticle(
+  article: Pick<PublicArticle, "title" | "slug" | "excerpt" | "featuredImage">,
+  settings?: PublicSettings | null,
+): Metadata {
+  const title = article.title?.trim() || article.slug;
+  const description =
+    article.excerpt?.trim() || settings?.subtitle?.trim() || undefined;
+  const image =
+    imageUrl(article.featuredImage ?? null) || fallbackSocialImage(settings);
+  return {
+    title,
+    description,
+    alternates: { types: { "application/rss+xml": "/blog/rss.xml" } },
+    openGraph: {
+      title,
+      description,
+      type: "article",
+      locale: ogLocaleFor(settings?.locale),
+      images: [{ url: image }],
+    },
+    twitter: { card: "summary_large_image", images: [image] },
   };
 }

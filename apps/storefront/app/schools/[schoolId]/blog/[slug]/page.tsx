@@ -9,9 +9,8 @@ import {
   listPublicArticles,
 } from "@/lib/courselit-public";
 import { getStorefrontTranslator } from "@/lib/i18n";
+import { metadataForArticle } from "@/lib/public-page-metadata";
 import { articleJsonLd } from "@/lib/structured-data";
-
-const RSS_ALTERNATE = { types: { "application/rss+xml": "/blog/rss.xml" } };
 
 interface Props {
   params: Promise<{ schoolId: string; slug: string }>;
@@ -27,7 +26,7 @@ async function loadBlogArticle(slug: string, schoolId: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { schoolId, slug } = await params;
   const article = await loadBlogArticle(slug, schoolId);
-  if (article) return { title: article.title ?? article.slug, alternates: RSS_ALTERNATE };
+  if (article) return metadataForArticle(article, await getSettings(schoolId));
   const { t } = await getStorefrontTranslator(schoolId);
   return { title: t("catalog.metadata.postNotFound") };
 }
