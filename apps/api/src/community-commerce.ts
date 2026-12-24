@@ -535,6 +535,37 @@ export async function grantIncludedProducts(
   }
 }
 
+/**
+ * Ends a member's products from the plan they moved off. Runs after the new
+ * plan's products are granted, which moves the ones both plans include over.
+ */
+async function revokeReplacedPlanProducts(
+  tx: AppDb,
+  membershipId: string,
+  planPublicId: string,
+  clock: Clock,
+) {
+  const included = await tx
+    .select({
+      id: schema.learnerMemberships.id,
+      paymentPlanId: schema.learnerMemberships.paymentPlanId,
+    })
+    .from(schema.learnerMemberships)
+    .where(
+      and(
+        eq(schema.learnerMemberships.parentMembershipId, membershipId),
+        eq(schema.learnerMemberships.isIncludedInPlan, true),
+        eq(schema.learnerMemberships.status, "active"),
+      ),
+    );
+  for (const row of included) {
+    if (row.paymentPlanId === planPublicId) continue;
+    await revokeLearnerMembership(tx, row.id, "expired", clock, {
+      cancelSubscription: false,
+    });
+  }
+}
+
 async function stageCommunityMembership(
   db: AppDb,
   context: CommunityCheckoutContext,
@@ -604,6 +635,12 @@ async function fulfillFreeCheckout(
           updatedAt: now,
         })
         .where(eq(schema.learnerMemberships.id, learnerMembership.id));
+      await revokeReplacedPlanProducts(
+        tx as unknown as AppDb,
+        learnerMembership.id,
+        plan.publicId,
+        clock,
+      );
       await supersedeCommunitySubscriptions(
         tx as unknown as AppDb,
         {
@@ -885,10 +922,17 @@ export async function startLearnerCommunityCheckout(
       (selected.plan.kind === "subscription" || selected.plan.kind === "installment") &&
       existingLearnerMembership.subscriptionId
     ) {
-      await db
-        .update(schema.learnerMemberships)
-        .set({ status: "expired", updatedAt: clock.now() })
-        .where(eq(schema.learnerMemberships.id, existingLearnerMembership.id));
+      // The products that came with the plan end with it: the new checkout
+      // takes the membership over, so no later event would end them.
+      await db.transaction((tx) =>
+        revokeLearnerMembership(
+          tx as unknown as AppDb,
+          existingLearnerMembership.id,
+          "expired",
+          clock,
+          { cancelSubscription: false },
+        ),
+      );
       existingLearnerMembership.status = "expired";
     }
   }
@@ -2257,6 +2301,14 @@ export async function processCommunityPaymentEvent(
             "",
             { firstPayment: true },
           );
+          if (learnerMembership && movingPlan) {
+            await revokeReplacedPlanProducts(
+              tx as unknown as AppDb,
+              learnerMembership.id,
+              eventCheckout.plan.publicId,
+              clock,
+            );
+          }
           await tx
             .update(schema.communityCheckoutAttempts)
             .set({ status: "paid", updatedAt: now, completedAt: now })
