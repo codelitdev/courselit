@@ -1284,6 +1284,52 @@ describe.serial("other traces of an erased learner", () => {
     expect(textOf(rateLimits)).toContain("someone-else@example.com");
   }, 60_000);
 
+  it("rewrites the name only where it stands alone in text people read", async () => {
+    const learner = await payingLearner("odd-name@example.com", "schoolAccountId");
+    const now = clock.now();
+    const seedJob = async (type: string, payload: Record<string, unknown>) => {
+      const id = uuidv7(clock);
+      await runtime.db.insert(schema.integrationOutboxJobs).values({
+        id,
+        schoolId: world.schoolA.id,
+        provider: type === "send_system_email" ? "system" : "sendlit",
+        type: type as never,
+        payload,
+        status: "done",
+        nextAttemptAt: now,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return id;
+    };
+    const syncPayload = { schoolAccountId: "someone-else" };
+    const syncId = await seedJob("sync_sendlit_contact", syncPayload);
+    const mailId = await seedJob("send_system_email", {
+      to: "owner@example.com",
+      subject: "schoolAccountId bought a course",
+      text: "schoolAccountId bought it. See https://x.test/schoolAccountId/1",
+      html: '<p class="schoolAccountId">schoolAccountId bought it. notschoolAccountId</p>',
+    });
+
+    await deleteLearner(learner);
+    await runEraseJob();
+
+    const payloadOf = async (id: string) =>
+      (
+        await runtime.db
+          .select({ payload: schema.integrationOutboxJobs.payload })
+          .from(schema.integrationOutboxJobs)
+          .where(eq(schema.integrationOutboxJobs.id, id))
+      )[0]?.payload;
+    expect(await payloadOf(syncId)).toEqual(syncPayload);
+    expect(await payloadOf(mailId)).toEqual({
+      to: "owner@example.com",
+      subject: "A learner bought a course",
+      text: "A learner bought it. See https://x.test/schoolAccountId/1",
+      html: '<p class="schoolAccountId">A learner bought it. notschoolAccountId</p>',
+    });
+  }, 60_000);
+
   it("leaves no row with the learner's email or name in the database", async () => {
     const email = "nothing-left@example.com";
     const name = "Nothing Left";
