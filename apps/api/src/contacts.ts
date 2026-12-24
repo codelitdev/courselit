@@ -18,6 +18,10 @@ import type {
   UpdateContactBody,
   UpdateContactMarketingBody,
 } from "@courselit/api-contract";
+import {
+  computeEffectiveCourseLitPermissions,
+  filterDelegableCourseLitPermissions,
+} from "@courselit/api-contract/team-permissions";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { ActivityType, recordActivity } from "./activities.js";
 import {
@@ -84,10 +88,56 @@ export type AdminContactContext = {
   principalId: string;
   requestId: string;
   permissions: ReadonlySet<CourseLitPermission>;
+  /** Whether the caller owns the school. */
+  isOwner?: boolean;
 };
 
 function getSchoolId(ctx: AdminContactContext): string | null {
   return ctx.schoolId ?? ctx.tenantId ?? null;
+}
+
+/**
+ * Team members are contacts too. Taking away or giving back a team member's
+ * account follows the Team page's rules: it needs `members:manage` and no
+ * permission the caller lacks, and never applies to the owner. Null when the
+ * contact isn't on the team, or the caller may go ahead.
+ */
+async function teamMemberRefusal(
+  db: AppDb,
+  ctx: AdminContactContext,
+  input: { schoolId: string; schoolAccountId: string; ownerReason: string },
+): Promise<PlatformError | null> {
+  const [membership] = await db
+    .select({
+      isOwner: schema.memberships.isOwner,
+      permissions: schema.memberships.permissions,
+    })
+    .from(schema.memberships)
+    .where(
+      and(
+        eq(schema.memberships.schoolId, input.schoolId),
+        eq(schema.memberships.schoolAccountId, input.schoolAccountId),
+      ),
+    )
+    .limit(1);
+  if (!membership) return null;
+  if (membership.isOwner) {
+    return createPlatformError("forbidden", {
+      safeDetails: { reason: input.ownerReason },
+    });
+  }
+  const refused = createPlatformError("forbidden", {
+    safeDetails: { reason: "contact_is_team_member" },
+  });
+  if (!ctx.permissions.has("members:manage")) return refused;
+  const delegable = new Set(
+    filterDelegableCourseLitPermissions([...ctx.permissions], ctx.isOwner),
+  );
+  return computeEffectiveCourseLitPermissions(membership.permissions).some(
+    (permission) => !delegable.has(permission),
+  )
+    ? refused
+    : null;
 }
 
 export type SyncSendLitContactPayload = {
@@ -1380,6 +1430,23 @@ export async function updateContact(
     return { ok: false, error: createPlatformError("not_found") };
   }
 
+  if (body.status !== undefined && body.status !== account.status) {
+    const refusal = await teamMemberRefusal(db, ctx, {
+      schoolId,
+      schoolAccountId: account.id,
+      ownerReason: "cannot_deactivate_school_owner",
+    });
+    if (refusal) return { ok: false, error: refusal };
+    if (account.userId === ctx.principalId) {
+      return {
+        ok: false,
+        error: createPlatformError("forbidden", {
+          safeDetails: { reason: "cannot_deactivate_own_account" },
+        }),
+      };
+    }
+  }
+
   const now = clock.now();
   const updates: Partial<typeof schema.schoolAccounts.$inferInsert> = {
     updatedAt: now,
@@ -1582,27 +1649,14 @@ export async function deleteContact(
     return { ok: false, error: createPlatformError("not_found") };
   }
 
-  // Reject deletion of a school owner until ownership has been transferred
-  const [ownerMembership] = await db
-    .select({ id: schema.memberships.id })
-    .from(schema.memberships)
-    .where(
-      and(
-        eq(schema.memberships.schoolId, schoolId),
-        eq(schema.memberships.schoolAccountId, account.id),
-        eq(schema.memberships.isOwner, true),
-      ),
-    )
-    .limit(1);
-
-  if (ownerMembership) {
-    return {
-      ok: false,
-      error: createPlatformError("forbidden", {
-        safeDetails: { reason: "cannot_delete_school_owner" },
-      }),
-    };
-  }
+  // The owner has to hand over the school first; other team members can only
+  // be deleted by someone who may remove them from the team.
+  const refusal = await teamMemberRefusal(db, ctx, {
+    schoolId,
+    schoolAccountId: account.id,
+    ownerReason: "cannot_delete_school_owner",
+  });
+  if (refusal) return { ok: false, error: refusal };
 
   // Stop community billing at the payment provider before anything changes,
   // so a failed cancellation leaves the contact untouched.

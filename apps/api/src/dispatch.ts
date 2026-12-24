@@ -6009,6 +6009,7 @@ async function dispatchRequest(
         const result = await listContactSegments(deps.db, {
           schoolId: context.tenantId,
           publicSchoolId: school.value.publicId,
+            isOwner: school.value.isOwner,
           principalId: context.principalId,
           requestId: context.requestId,
           permissions: context.permissions,
@@ -6030,6 +6031,7 @@ async function dispatchRequest(
           {
             schoolId: context.tenantId,
             publicSchoolId: school.value.publicId,
+            isOwner: school.value.isOwner,
             principalId: context.principalId,
             requestId: context.requestId,
             permissions: context.permissions,
