@@ -231,7 +231,7 @@ export function AiAssistantSettings() {
         <CardHeader>
           <CardTitle>Connected assistants</CardTitle>
           <CardDescription>
-            Disconnecting stops access within an hour. Anything an assistant
+            Disconnecting stops access at once. Anything an assistant
             already created stays.
           </CardDescription>
         </CardHeader>
