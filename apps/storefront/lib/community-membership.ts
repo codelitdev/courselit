@@ -4,6 +4,7 @@ export type CommunityWithViewerMembership = {
   membership?: {
     status?: string;
     paymentReceived?: boolean;
+    awaitingPayment?: boolean;
     paymentPlanId?: string | null;
   } | null;
 };
@@ -65,7 +66,7 @@ export function pendingCommunityRequest(
     name: community.name,
     paid,
     unpaidPlanId:
-      !paid && community.membership.paymentReceived === false && planId && paidPlanIds.has(planId)
+      requestMayAwaitPayment(community) && planId && paidPlanIds.has(planId)
         ? planId
         : null,
   };
@@ -77,7 +78,7 @@ export function requestMayAwaitPayment(
 ): boolean {
   return (
     community?.membership?.status === "pending" &&
-    community.membership.paymentReceived === false &&
+    community.membership.awaitingPayment === true &&
     Boolean(community.membership.paymentPlanId)
   );
 }

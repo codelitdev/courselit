@@ -78,6 +78,7 @@ import {
   learnerCommunityBillingMap,
   markCommunitySubscriptionsCancelled,
   paidCommunityRequestIds,
+  settledCommunityRequestIds,
   refundableCommunityPayments,
   refundAndStopCommunityMembershipBilling,
   refundCommunityPaymentsAtProvider,
@@ -2427,6 +2428,12 @@ export async function getCommunity(
           membership.id,
         )
       : undefined;
+  const awaitingPayment =
+    membership?.status === "pending"
+      ? (await communityRequestsAwaitingPayment(db, school.schoolId, [membership])).has(
+          membership.id,
+        )
+      : undefined;
   const membersCount = await activeCommunityMemberCount(db, school.schoolId, row.id);
   const postsCount = await communityPostCount(db, school.schoolId, row.id);
   return {
@@ -2442,6 +2449,7 @@ export async function getCommunity(
               publicId,
             ),
             ...(paymentReceived === undefined ? {} : { paymentReceived }),
+            ...(awaitingPayment === undefined ? {} : { awaitingPayment }),
           }
         : null,
       await communityFeaturedImageFor(db, school.schoolId, row.id),
@@ -3108,7 +3116,6 @@ export async function communityRequestsAwaitingPayment(
   db: AppDb,
   schoolId: string,
   requests: Array<{ id: string; paymentPlanId: string | null }>,
-  paidRequestIds?: Set<string>,
 ): Promise<Set<string>> {
   const planIds = [
     ...new Set(
@@ -3132,15 +3139,13 @@ export async function communityRequestsAwaitingPayment(
   const onPaidPlan = requests.filter(
     (request) => request.paymentPlanId && paidPlans.has(request.paymentPlanId),
   );
-  const paid =
-    paidRequestIds ??
-    (await paidCommunityRequestIds(
-      db,
-      schoolId,
-      onPaidPlan.map((request) => request.id),
-    ));
+  const settled = await settledCommunityRequestIds(
+    db,
+    schoolId,
+    onPaidPlan.map((request) => request.id),
+  );
   return new Set(
-    onPaidPlan.filter((request) => !paid.has(request.id)).map((request) => request.id),
+    onPaidPlan.filter((request) => !settled.has(request.id)).map((request) => request.id),
   );
 }
 
@@ -3358,7 +3363,6 @@ async function adminCommunityMemberDtos(
     db,
     schoolId,
     pending,
-    paidRequestIds,
   );
   const [stats, profiles, trials] = await Promise.all([
     communityMemberStats(db, schoolId, community.id, accountIds),

@@ -5,7 +5,7 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, desc, eq, exists, gt, gte, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, exists, gte, inArray, isNull, ne, or } from "drizzle-orm";
 import { revokeAddOn } from "./checkout-add-on.js";
 import * as schema from "./db/schema/index.js";
 import {
@@ -382,18 +382,18 @@ export type RefundableCommunityPayment = {
 };
 
 /**
- * The money community memberships have paid that hasn't been given back:
- * succeeded provider payments (free joins record a zero payment) with
- * something left to refund. Only payments of the current request count: a
- * learner who was a member before and asks to join again reuses the same
- * membership, and what they paid for the earlier one has been used.
+ * The payments of community memberships that succeeded, zero ones included (a
+ * free join, or a code that takes everything off). Only payments of the
+ * current request count: a learner who was a member before and asks to join
+ * again reuses the same membership, and what they paid for the earlier one
+ * has been used.
  */
-export async function refundableCommunityPayments(
+async function succeededCommunityPayments(
   db: AppDb,
   input: { schoolId: string; membershipIds: string[] },
 ): Promise<RefundableCommunityPayment[]> {
   if (input.membershipIds.length === 0) return [];
-  const rows = await db
+  return db
     .select({
       payment: schema.communityPayments,
       checkout: schema.communityCheckoutAttempts,
@@ -419,28 +419,31 @@ export async function refundableCommunityPayments(
           ),
         ),
         eq(schema.communityPayments.status, "succeeded"),
-        ne(schema.communityCheckoutAttempts.provider, "free"),
-        gt(schema.communityPayments.amountMinor, 0),
       ),
     );
-  return rows.filter(
-    (row) => row.payment.amountMinor > row.payment.refundedAmountMinor,
-  );
 }
 
 /**
- * Join requests, among `membershipIds`, that have paid for the plan they ask
- * to join on (a community that approves its members holds paid joins until
- * staff decide). A payment for another plan, or for an earlier membership,
- * doesn't count.
+ * The money community memberships have paid that hasn't been given back:
+ * provider payments of the current request with something left to refund.
  */
-export async function paidCommunityRequestIds(
+export async function refundableCommunityPayments(
   db: AppDb,
-  schoolId: string,
-  membershipIds: string[],
+  input: { schoolId: string; membershipIds: string[] },
+): Promise<RefundableCommunityPayment[]> {
+  return (await succeededCommunityPayments(db, input)).filter(
+    ({ payment, checkout }) =>
+      checkout.provider !== "free" && payment.amountMinor > payment.refundedAmountMinor,
+  );
+}
+
+/** The memberships, among these payments', with one for the plan they ask to join on. */
+async function requestsPaidOnTheirPlan(
+  db: AppDb,
+  payments: RefundableCommunityPayment[],
 ): Promise<Set<string>> {
-  const payments = await refundableCommunityPayments(db, { schoolId, membershipIds });
-  if (payments.length === 0) return new Set();
+  const membershipIds = [...new Set(payments.map((row) => row.payment.membershipId!))];
+  if (membershipIds.length === 0) return new Set();
   const requestedPlans = await db
     .select({
       membershipId: schema.learnerMemberships.id,
@@ -460,6 +463,44 @@ export async function paidCommunityRequestIds(
     payments
       .filter((row) => planOf.get(row.payment.membershipId!) === row.checkout.planId)
       .map((row) => row.payment.membershipId!),
+  );
+}
+
+/**
+ * Join requests, among `membershipIds`, that have paid for the plan they ask
+ * to join on (a community that approves its members holds paid joins until
+ * staff decide). A payment for another plan, or for an earlier membership,
+ * doesn't count.
+ */
+export async function paidCommunityRequestIds(
+  db: AppDb,
+  schoolId: string,
+  membershipIds: string[],
+): Promise<Set<string>> {
+  return requestsPaidOnTheirPlan(
+    db,
+    await refundableCommunityPayments(db, { schoolId, membershipIds }),
+  );
+}
+
+/**
+ * Join requests, among `membershipIds`, with nothing left to pay on the plan
+ * they ask to join on: paid for, or the discount code took the whole payment
+ * off. Staff can approve these. Unlike `paidCommunityRequestIds`, not all of
+ * them have money to give back.
+ */
+export async function settledCommunityRequestIds(
+  db: AppDb,
+  schoolId: string,
+  membershipIds: string[],
+): Promise<Set<string>> {
+  const payments = await succeededCommunityPayments(db, { schoolId, membershipIds });
+  return requestsPaidOnTheirPlan(
+    db,
+    payments.filter(
+      ({ payment }) =>
+        payment.amountMinor === 0 || payment.amountMinor > payment.refundedAmountMinor,
+    ),
   );
 }
 
