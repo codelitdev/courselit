@@ -140,7 +140,8 @@ export function CommunityWelcomeSettingsCard({
           Emailed to each new member when they join, from your school, and shown once on
           Home the first time they visit. Leave a blank line between paragraphs. Leave
           it empty to send nothing. Pin a &quot;Start here&quot; post in a space to keep
-          it on top of that space.
+          it on top of that space. During a trial, or without a plan, links are left out
+          of the email; members still see them on Home.
         </p>
         <SaveRow
           dirty={dirty}
