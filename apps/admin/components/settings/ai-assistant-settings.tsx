@@ -299,8 +299,9 @@ export function AiAssistantSettings() {
           <DialogHeader>
             <DialogTitle>Disconnect {toDisconnect?.name}?</DialogTitle>
             <DialogDescription>
-              {toDisconnect?.name} will lose access to your school at once. Courses, lessons and contacts it created stay as they
-              are. You can connect it again any time.
+              {toDisconnect?.name} will lose access to your school at once.
+              Courses, lessons and contacts it created stay as they are. You
+              can connect it again any time.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
