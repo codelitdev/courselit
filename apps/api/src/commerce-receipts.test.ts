@@ -463,6 +463,28 @@ describe.serial("commerce: receipts", () => {
     await setup.runtime.close();
   });
 
+  it("still sends a renewal's receipt while the school is suspended", async () => {
+    const setup = await setUp();
+    const learner = await signUp(setup.runtime, setup.world, "charged@example.com");
+    const checkoutId = await buy(setup, learner, "pay_before_suspension");
+    await setup.runtime.db
+      .update(schema.schools)
+      .set({ status: "suspended" })
+      .where(eq(schema.schools.id, setup.world.schoolA.id));
+    const renewal = await webhook(
+      setup.runtime,
+      "evt-while-suspended",
+      paid(checkoutId, "pay_while_suspended"),
+    );
+    expect(renewal.status).toBe(200);
+    const receipts = await receiptsTo(setup.runtime, "charged@example.com");
+    expect(receipts.map((receipt) => receipt.payload.subject)).toEqual([
+      "Your receipt for Paid course | School A",
+      "Payment received for Paid course | School A",
+    ]);
+    await setup.runtime.close();
+  });
+
   it("sends a receipt and a sale alert for a paid community join", async () => {
     const setup = await setUp();
     const [community] = await setup.runtime.db

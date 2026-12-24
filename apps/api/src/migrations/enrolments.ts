@@ -27,6 +27,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import type { AppDb } from "../types.js";
 import { markLearnerRegistered } from "./learners.js";
+import { mappedInSchool } from "./scope.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
 const MEMBERSHIPS = "memberships";
@@ -148,6 +149,8 @@ export async function importLegacyEnrolments(
     clock: Clock;
     mode?: "dry_run" | "apply";
     sourceSystem?: string;
+    /** Refer only to records imported into this school (see scope.ts). */
+    schoolId?: string;
   },
 ): Promise<EnrolmentImportResult> {
   const now = input.clock.now();
@@ -191,7 +194,7 @@ export async function importLegacyEnrolments(
     counts.rejected += 1;
     rejectionByCode[code] = (rejectionByCode[code] ?? 0) + 1;
   };
-  const mapping = async (collection: string, sourceId: string, targetTable: string) => {
+  const mapping = async (collection: string, sourceId: string, targetTable: string, schoolId?: string) => {
     const [row] = await db
       .select({ targetId: schema.migrationMappings.targetId })
       .from(schema.migrationMappings)
@@ -201,6 +204,7 @@ export async function importLegacyEnrolments(
           eq(schema.migrationMappings.sourceCollection, collection),
           eq(schema.migrationMappings.sourceId, sourceId),
           eq(schema.migrationMappings.targetTable, targetTable),
+          mappedInSchool(schoolId),
         ),
       )
       .limit(1);
@@ -220,7 +224,7 @@ export async function importLegacyEnrolments(
     });
   const accountOf = async (userId: string | null) => {
     if (!userId) return null;
-    const accountId = await mapping("users", userId, "school_accounts");
+    const accountId = await mapping("users", userId, "school_accounts", input.schoolId);
     if (!accountId) return null;
     const [account] = await db
       .select({ id: schema.schoolAccounts.id, schoolId: schema.schoolAccounts.schoolId })

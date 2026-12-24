@@ -24,6 +24,7 @@ import {
   type HeldMailOutcome,
   recordHeldPlatformMail,
 } from "./platform-mail-held.js";
+import { schoolSendsMail } from "./school-state.js";
 import { senderName } from "./sendlit-sender.js";
 import type { MailStream } from "./system-mail.js";
 import type { AppDb } from "./types.js";
@@ -84,13 +85,16 @@ export async function queueSchoolEmails(
       name: schema.schools.name,
       locale: schema.schools.locale,
       subdomain: schema.schools.subdomain,
+      status: schema.schools.status,
       lastPlan: schema.schools.lastPlan,
       hideCourseLitBranding: schema.schools.hideCourseLitBranding,
     })
     .from(schema.schools)
     .where(eq(schema.schools.id, schoolId))
     .limit(1);
-  if (!school) return payloads.map(() => "skipped");
+  if (!school || !schoolSendsMail(school.status, stream)) {
+    return payloads.map(() => "skipped");
+  }
 
   let used = 0;
   let cap = 0;

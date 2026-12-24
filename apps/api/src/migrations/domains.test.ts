@@ -58,7 +58,7 @@ describe.serial("legacy domain migration", () => {
     await runtime.close();
   });
 
-  it("applies an owner-matched domain, preserves custom host state, and is idempotent", async () => {
+  it("applies an owner-matched domain, asks for its custom domains to be verified, and is idempotent", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });
     const world = await seedWorld(runtime, clock);
@@ -79,7 +79,6 @@ describe.serial("legacy domain migration", () => {
       name: "pending-school",
       email: world.owner.email,
       customDomain: "pending.imported.example",
-      customDomainVerified: false,
     };
 
     const first = await importLegacyDomains(runtime.db, {
@@ -88,7 +87,10 @@ describe.serial("legacy domain migration", () => {
       records: [record, pendingRecord],
     });
     expect(first.counts).toMatchObject({ seen: 2, ready: 2, imported: 2, rejected: 0 });
-    expect(first.verificationChallenges).toHaveLength(1);
+    expect(first.verificationChallenges.map(({ hostname }) => hostname)).toEqual([
+      "learn.imported.example",
+      "pending.imported.example",
+    ]);
 
     const schools = await runtime.db
       .select()
@@ -102,9 +104,11 @@ describe.serial("legacy domain migration", () => {
       locale: "en",
       currency: "INR",
     });
-    expect(await resolveSchoolByHost(runtime.db, "learn.imported.example")).toMatchObject({
+    expect(await resolveSchoolByHost(runtime.db, "imported-school.localhost")).toMatchObject({
       id: school.id,
     });
+    // Whatever the record says of it, a custom domain is verified here first.
+    expect(await resolveSchoolByHost(runtime.db, "learn.imported.example")).toBeNull();
     expect(await resolveSchoolByHost(runtime.db, "pending.imported.example")).toBeNull();
     const pendingHosts = await runtime.db
       .select()
@@ -131,7 +135,8 @@ describe.serial("legacy domain migration", () => {
         expect.objectContaining({
           hostname: "learn.imported.example",
           kind: "custom",
-          verificationStatus: "verified",
+          verificationStatus: "unverified",
+          verificationToken: expect.stringMatching(/^[0-9a-f]{32}$/),
           isPrimary: false,
         }),
       ]),

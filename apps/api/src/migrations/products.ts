@@ -18,6 +18,7 @@ import {
   type V0Media,
   v0ScormPackage,
 } from "./v0-media.js";
+import { mappedInSchool } from "./scope.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
 const COURSE_COLLECTION = "courses";
@@ -701,22 +702,24 @@ export function readLegacyProductExport(path: string): LegacyProductExport {
 }
 
 /**
- * The creator's account: `creatorId` is either an account ID, or the v0 user
- * ID of someone the import has mapped to an account.
+ * A v0 author's account: a user ID that already exists here, or the v0 user
+ * ID the import mapped (the school's owner, for example). With `schoolId`,
+ * only a user mapped into that school.
  */
-/** A v0 author's account: a user ID that already exists here, or the v0
- * user ID the import mapped (the school's owner, for example). */
 export async function resolveCreator(
   db: AppDb,
   sourceSystem: string,
   creatorId: string,
+  schoolId?: string,
 ): Promise<Array<{ id: string }>> {
-  const direct = await db
-    .select({ id: schema.user.id })
-    .from(schema.user)
-    .where(eq(schema.user.id, creatorId))
-    .limit(1);
-  if (direct[0]) return direct;
+  if (!schoolId) {
+    const direct = await db
+      .select({ id: schema.user.id })
+      .from(schema.user)
+      .where(eq(schema.user.id, creatorId))
+      .limit(1);
+    if (direct[0]) return direct;
+  }
   const [mapped] = await db
     .select({ targetId: schema.migrationMappings.targetId })
     .from(schema.migrationMappings)
@@ -726,6 +729,7 @@ export async function resolveCreator(
         eq(schema.migrationMappings.sourceCollection, "users"),
         eq(schema.migrationMappings.sourceId, creatorId),
         eq(schema.migrationMappings.targetTable, "user"),
+        mappedInSchool(schoolId),
       ),
     )
     .limit(1);
@@ -745,6 +749,8 @@ export async function importLegacyProducts(
     clock: Clock;
     mode?: "dry_run" | "apply";
     sourceSystem?: string;
+    /** Refer only to records imported into this school (see scope.ts). */
+    schoolId?: string;
   },
 ): Promise<ProductImportResult> {
   const now = input.clock.now();
@@ -841,6 +847,7 @@ export async function importLegacyProducts(
             eq(schema.migrationMappings.sourceCollection, "domains"),
             eq(schema.migrationMappings.sourceId, product.domainId),
             eq(schema.migrationMappings.targetTable, "schools"),
+            mappedInSchool(input.schoolId),
           ),
         )
         .limit(1);
@@ -853,7 +860,7 @@ export async function importLegacyProducts(
         );
         continue;
       }
-      const creator = await resolveCreator(db, sourceSystem, product.creatorId);
+      const creator = await resolveCreator(db, sourceSystem, product.creatorId, input.schoolId);
       const creatorUserId = creator[0]?.id;
       if (!creatorUserId) {
         addRejection(

@@ -535,7 +535,9 @@ async function communitySpaceNameTaken(
 /**
  * The community space with this name, created if the school has none, open to
  * the community's members. Imports use it to put a legacy discussion
- * category's posts in a space of the same name.
+ * category's posts in a space of the same name. With `open: false` nobody is
+ * given access: a new space is the staff's only, and an existing one keeps
+ * the access it has.
  */
 export async function ensureCommunitySpace(
   db: AppDb,
@@ -543,6 +545,7 @@ export async function ensureCommunitySpace(
   communityPublicId: string,
   rawName: string,
   clock: Clock,
+  options: { open?: boolean } = {},
 ): Promise<string> {
   const name = rawName.trim().replace(/\s+/g, " ").slice(0, 100) || "General";
   const rows = await db
@@ -576,6 +579,7 @@ export async function ensureCommunitySpace(
       updatedAt: now,
     });
   }
+  if (options.open === false) return spaceId;
   const [unlock] = await db
     .select({ id: schema.spaceUnlocks.id })
     .from(schema.spaceUnlocks)

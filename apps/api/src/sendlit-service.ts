@@ -48,6 +48,7 @@ import {
   updateSendLitSegment,
   updateSendLitSequence,
   updateSendLitSequenceEmail,
+  updateSendLitTeamQuota,
   updateSendLitTemplate,
   type SendLitConfig,
   type SendLitContact,
@@ -73,6 +74,7 @@ import {
   type EmailReadinessProblem,
 } from "./email-readiness.js";
 import { fromSendLitTrigger, toSendLitTrigger } from "./mail-triggers.js";
+import { enqueuePlanFeatureSync } from "./plan-features.js";
 import type { AppDb } from "./types.js";
 import {
   decryptIntegrationSecret,
@@ -178,17 +180,17 @@ export async function ensureSendLitTeam(
     )
     .limit(1);
 
-  if (
-    existing?.status === "ready" &&
-    existing.encryptedTeamKey &&
-    existing.remoteTeamId
-  ) {
+  let teamApiKey: string | null = null;
+  if (existing?.encryptedTeamKey && existing.remoteTeamId) {
     try {
-      const teamApiKey = decryptIntegrationSecret(existing.encryptedTeamKey);
-      return { teamId: existing.remoteTeamId, teamApiKey, server: existing.server };
+      teamApiKey = decryptIntegrationSecret(existing.encryptedTeamKey);
     } catch {
       // Key decryption failed; proceed to rotate
     }
+  }
+  const wasReady = existing?.status === "ready";
+  if (wasReady && teamApiKey && existing.remoteTeamId) {
+    return { teamId: existing.remoteTeamId, teamApiKey, server: existing.server };
   }
 
   if (!config.server || !config.provisioningApiKey) {
@@ -197,7 +199,6 @@ export async function ensureSendLitTeam(
 
   const attemptAt = clock.now();
   let remoteTeamId = existing?.remoteTeamId ?? null;
-  let teamApiKey: string | null = null;
 
   if (!remoteTeamId) {
     const provisioned = await provisionSendLitTeam(
@@ -205,6 +206,9 @@ export async function ensureSendLitTeam(
         externalId: school.publicId,
         name: school.name,
         sender: await loadSchoolSender(db, school),
+        // Set to 0 below, before the team is used; only a positive quota is
+        // accepted here (see `provisionOneSendLitSchool`).
+        quota: { monthlyLimit: 1 },
       },
       { config },
     );
@@ -229,7 +233,10 @@ export async function ensureSendLitTeam(
     );
   }
 
+  // Save the team before setting it up, so a failure below keeps its key and
+  // the next attempt resumes with it.
   const encryptedKey = encryptIntegrationSecret(teamApiKey);
+  const status = wasReady ? "ready" : "provisioning";
   if (existing) {
     await db
       .update(schema.schoolIntegrations)
@@ -237,9 +244,9 @@ export async function ensureSendLitTeam(
         server: config.server,
         remoteTeamId,
         encryptedTeamKey: encryptedKey,
-        status: "ready",
+        status,
         lastAttemptAt: attemptAt,
-        lastSuccessfulSyncAt: attemptAt,
+        ...(wasReady ? { lastSuccessfulSyncAt: attemptAt } : {}),
         lastError: null,
         updatedAt: attemptAt,
       })
@@ -258,26 +265,49 @@ export async function ensureSendLitTeam(
       externalId: school.publicId,
       remoteTeamId,
       encryptedTeamKey: encryptedKey,
-      status: "ready",
+      status,
       lastAttemptAt: attemptAt,
-      lastSuccessfulSyncAt: attemptAt,
       lastError: null,
       createdAt: attemptAt,
       updatedAt: attemptAt,
     });
   }
 
-  // Mark outbox job as done if pending
-  await db
-    .update(schema.integrationOutboxJobs)
-    .set({ status: "done", updatedAt: clock.now(), lastError: null })
-    .where(
-      and(
-        eq(schema.integrationOutboxJobs.schoolId, school.schoolId),
-        eq(schema.integrationOutboxJobs.provider, "sendlit"),
-        eq(schema.integrationOutboxJobs.type, "provision_sendlit"),
-      ),
-    );
+  // No marketing sends until the plan sync, queued with the ready mark, sets
+  // the school's real allowance. A team already in use keeps the one it has.
+  if (!wasReady) {
+    await updateSendLitTeamQuota(remoteTeamId, { monthlyLimit: 0 }, { config });
+  }
+  await db.transaction(async (transaction) => {
+    const tx = transaction as unknown as AppDb;
+    if (!wasReady) {
+      await tx
+        .update(schema.schoolIntegrations)
+        .set({
+          status: "ready",
+          lastSuccessfulSyncAt: clock.now(),
+          updatedAt: clock.now(),
+        })
+        .where(
+          and(
+            eq(schema.schoolIntegrations.schoolId, school.schoolId),
+            eq(schema.schoolIntegrations.provider, "sendlit"),
+          ),
+        );
+      await enqueuePlanFeatureSync(tx, school.schoolId, clock);
+    }
+    // Mark outbox job as done if pending
+    await tx
+      .update(schema.integrationOutboxJobs)
+      .set({ status: "done", updatedAt: clock.now(), lastError: null })
+      .where(
+        and(
+          eq(schema.integrationOutboxJobs.schoolId, school.schoolId),
+          eq(schema.integrationOutboxJobs.provider, "sendlit"),
+          eq(schema.integrationOutboxJobs.type, "provision_sendlit"),
+        ),
+      );
+  });
 
   return { teamId: remoteTeamId, teamApiKey, server: config.server };
 }

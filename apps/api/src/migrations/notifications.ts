@@ -3,6 +3,7 @@ import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { and, eq, or } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import type { AppDb } from "../types.js";
+import { mappedInSchool } from "./scope.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
 const NOTIFICATION_COLLECTION = "notifications";
@@ -189,13 +190,19 @@ async function learnerTarget(
   db: AppDb,
   sourceSystem: string,
   sourceUserId: string | null,
+  schoolId?: string,
 ): Promise<{ id: string; schoolId: string } | null> {
   if (!sourceUserId) return null;
   if (isUuid(sourceUserId)) {
     const direct = await db
       .select({ id: schema.schoolAccounts.id, schoolId: schema.schoolAccounts.schoolId })
       .from(schema.schoolAccounts)
-      .where(eq(schema.schoolAccounts.id, sourceUserId))
+      .where(
+        and(
+          eq(schema.schoolAccounts.id, sourceUserId),
+          schoolId ? eq(schema.schoolAccounts.schoolId, schoolId) : undefined,
+        ),
+      )
       .limit(1);
     if (direct[0]) return direct[0];
   }
@@ -208,6 +215,7 @@ async function learnerTarget(
         eq(schema.migrationMappings.sourceCollection, "users"),
         eq(schema.migrationMappings.sourceId, sourceUserId),
         or(eq(schema.migrationMappings.targetTable, "school_accounts"), eq(schema.migrationMappings.targetTable, "learners")),
+        mappedInSchool(schoolId),
       ),
     )
     .limit(1);
@@ -243,6 +251,8 @@ export async function importLegacyNotifications(
     clock: Clock;
     mode?: "dry_run" | "apply";
     sourceSystem?: string;
+    /** Refer only to records imported into this school (see scope.ts). */
+    schoolId?: string;
     retentionSince?: Date;
   },
 ): Promise<NotificationImportResult> {
@@ -339,7 +349,7 @@ export async function importLegacyNotifications(
         addRejection(rejection(NOTIFICATION_COLLECTION, sourceId, "unsupported_type", { type: stringValue(record.activityType ?? record.type) }));
         continue;
       }
-      const learner = await learnerTarget(db, sourceSystem, sourceIdFor(record, "forUserId", "learnerId", "userId"));
+      const learner = await learnerTarget(db, sourceSystem, sourceIdFor(record, "forUserId", "learnerId", "userId"), input.schoolId);
       if (!learner) {
         addRejection(rejection(NOTIFICATION_COLLECTION, sourceId, "learner_mapping_missing"));
         continue;
@@ -396,7 +406,7 @@ export async function importLegacyNotifications(
         continue;
       }
       seen.add(key);
-      const learner = await learnerTarget(db, sourceSystem, userId);
+      const learner = await learnerTarget(db, sourceSystem, userId, input.schoolId);
       if (!learner) {
         addRejection(rejection(PREFERENCE_COLLECTION, sourceId, "learner_mapping_missing"));
         continue;

@@ -126,7 +126,14 @@ export function createExpressApp(deps: DispatchDeps): Express {
   );
   // Better Auth limits sign-in and code requests itself; its 429s name the
   // wait in `X-Retry-After`, mirrored here to the standard `Retry-After`.
-  app.all(`${AUTH_BASE_PATH}/*`, (req, res, next) => {
+  // It reads bodies of any size, so they are read here first, up to the same
+  // limit as the API's, and handed over as they came.
+  const readAuthBody = express.raw({ type: () => true, limit: JSON_BODY_LIMIT });
+  app.all(`${AUTH_BASE_PATH}/*`, readAuthBody, (req, res, next) => {
+    req.body =
+      Buffer.isBuffer(req.body) && req.body.length > 0
+        ? req.body.toString("utf8")
+        : undefined;
     authNodeHandler(req, mirrorBetterAuthRetryAfter(res)).catch(next);
   });
   registerLearnerGoogleRoutes(app, deps);

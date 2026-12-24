@@ -63,7 +63,7 @@ function bundle(overrides: Record<string, unknown[]> = {}, domainId = DOMAIN_ID)
         subscribedToUpdates: false,
       },
     ],
-    emaildeliveries: [{ _id: { $oid: "65a000000000000000000020" }, domain: { $oid: DOMAIN_ID } }],
+    emaildeliveries: [{ _id: { $oid: "65a000000000000000000020" }, domain: { $oid: domainId } }],
     memberships: [
       { _id: { $oid: "65a000000000000000000030" }, entityType: "course", entityId: "c1" },
     ],
@@ -307,6 +307,87 @@ describe.serial("school import from a bundle", () => {
     expect(await users("learner@example.com")).toEqual([]);
   });
 
+  it("blocks a bundle holding another school's records", async () => {
+    const { clock, db, schools } = await setup();
+    const report = await importSchoolBundle(db, {
+      bundle: bundle({
+        notifications: [{ _id: { $oid: "65a000000000000000000040" }, domain: { $oid: "65a0000000000000000000ff" } }],
+      }),
+      clock,
+      mode: "apply",
+      oneSchool: false,
+    });
+    expect(report.status).toBe("blocked");
+    expect(report.blocking.map((item) => item.code)).toEqual(["records_of_another_school"]);
+    expect(await schools()).toEqual([]);
+  });
+
+  it("changes nothing in a school imported before, whatever records it names", async () => {
+    const { clock, db } = await setup();
+    const firstId = "65a0000000000000000000ff";
+    const first = await importSchoolBundle(db, {
+      bundle: bundle({
+        domains: [{ _id: { $oid: firstId }, name: "first-school", email: "first@example.com" }],
+        users: [
+          { userId: "first-owner", domain: { $oid: firstId }, email: "first@example.com", permissions: ["site:manage"] },
+          { userId: "first-learner", domain: { $oid: firstId }, email: "learner@first.example", permissions: ["course:enroll"] },
+        ],
+        communities: [{ communityId: "first-community", domain: { $oid: firstId }, name: "First", enabled: true }],
+      }, firstId),
+      clock,
+      mode: "apply",
+      oneSchool: false,
+    });
+    expect(first.status).toBe("imported");
+    const state = async () => ({
+      team: await db.select().from(schema.memberships),
+      plans: await db.select().from(schema.storefrontPlans),
+      memberships: await db.select().from(schema.learnerMemberships),
+      preferences: await db.select().from(schema.learnerNotificationPreferences),
+      accounts: await db.select().from(schema.schoolAccounts),
+    });
+    const before = await state();
+
+    const report = await importSchoolBundle(db, {
+      bundle: bundle({
+        paymentplans: [{ planId: "stray-plan", entityId: "first-community", entityType: "community", name: "Free", type: "free" }],
+        memberships: [
+          { membershipId: "stray-enrolment", entityId: "c1", entityType: "course", userId: "first-learner", status: "active" },
+        ],
+        notificationpreferences: [{ _id: { $oid: "65a000000000000000000041" }, userId: "first-learner", activityType: "community_post_created", channels: [] }],
+      }),
+      clock,
+      mode: "apply",
+      oneSchool: false,
+    });
+    expect(report.status).toBe("imported");
+    const rejected = Object.assign({}, ...report.steps.map((step) => step.rejectionByCode));
+    expect(rejected).toMatchObject({ source_reference_missing: 1, learner_mapping_missing: 1 });
+    const after = await state();
+    const firstSchool = before.accounts[0]!.schoolId;
+    for (const name of ["team", "plans", "memberships", "preferences", "accounts"] as const) {
+      const rows: Array<{ schoolId: string }> = after[name];
+      expect(rows.filter((row) => row.schoolId === firstSchool)).toEqual(before[name]);
+    }
+
+    // Naming one of its people as this school's own, even twice, imports nothing.
+    const person = (id: string) => ({ _id: { $oid: id }, userId: "first-learner", email: "x@example.com", permissions: ["site:manage"] });
+    const again = await importSchoolBundle(db, {
+      bundle: bundle({
+        domains: [{ _id: { $oid: "65a0000000000000000000ee" }, name: "third-school", email: "third@example.com" }],
+        users: [person("65a000000000000000000050"), person("65a000000000000000000051")],
+        memberships: [
+          { membershipId: "stray-membership", entityId: "first-community", entityType: "community", userId: "first-learner", status: "active", role: "moderate" },
+        ],
+      }, "65a0000000000000000000ee"),
+      clock,
+      mode: "apply",
+      oneSchool: false,
+    });
+    expect(again.blocking.map((item) => item.code)).toEqual(["verification_failed"]);
+    expect(await state()).toEqual(after);
+  });
+
   it("gives the school another address with --subdomain, keeping v0's name as its files' group", async () => {
     const { clock, db, schools } = await setup();
     await importSchoolBundle(db, {
@@ -477,6 +558,75 @@ describe.serial("school import's media check", () => {
     expect(rows).toEqual([
       { group: "moved-school", url: "https://cdn.medialit.example/logo-1" },
     ]);
+  });
+
+  it("with other schools here, takes only files of the v0 school's group or of none", async () => {
+    const { clock, db } = await setup();
+    const otherId = "65a0000000000000000000ff";
+    const logo = (mediaId: string) => ({ mediaId, file: `https://media.example/${mediaId}`, thumbnail: `https://media.example/${mediaId}/thumb`, mimeType: "image/png", access: "public" });
+    const mediaLit = mediaLitHolding({ "other-logo": "other-school", "logo-1": "moved-school", "cover-1": "other-school", "shared-1": null, "loose-1": null });
+    const run = (source: Bundle) => importSchoolBundle(db, { bundle: source, clock, mode: "apply", oneSchool: false, mediaLit });
+    await run(bundle({
+      domains: [{ _id: { $oid: otherId }, name: "other-school", email: "someone@example.com", settings: { logo: logo("shared-1") } }],
+      users: [],
+    }, otherId));
+
+    const course = (number: number, mediaId: string, access = "public") => ({
+      ...COVERED_COURSE,
+      _id: { $oid: `65a0000000000000000001${number}` },
+      courseId: `course-${number}`,
+      slug: `course-${number}`,
+      featuredImage: { ...logo(mediaId), access },
+    });
+    const report = await run(bundle({ courses: [course(10, "cover-1"), course(11, "shared-1"), course(12, "loose-1")] }));
+    expect(report.status).toBe("imported");
+    expect(report.steps.find((step) => step.name === "media")?.counts).toEqual({ checked: 4, found: 2, missing: 2 });
+    const [school] = await db.select({ id: schema.schools.id }).from(schema.schools).where(eq(schema.schools.subdomain, "moved-school"));
+    const rows = await db
+      .select({ id: schema.media.mediaLitId, group: schema.media.mediaLitGroup, url: schema.media.canonicalUrl, thumbnail: schema.media.thumbnailUrl })
+      .from(schema.media)
+      .where(eq(schema.media.schoolId, school!.id));
+    expect(rows.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { id: "cover-1", group: null, url: "https://medialit.invalid/cover-1", thumbnail: null },
+      { id: "logo-1", group: "moved-school", url: "https://cdn.medialit.example/logo-1", thumbnail: null },
+      { id: "loose-1", group: "moved-school", url: "https://cdn.medialit.example/loose-1", thumbnail: null },
+      { id: "shared-1", group: null, url: "https://medialit.invalid/shared-1", thumbnail: null },
+    ]);
+  });
+
+  it("keeps the bundle's URL of a file MediaLit can't describe only on MediaLit's own address", async () => {
+    const run = async (file: string) => {
+      const { clock, db } = await setup();
+      const holding = mediaLitHolding({ "logo-1": "moved-school" });
+      const report = await importSchoolBundle(db, {
+        bundle: bundle({
+          courses: [{ ...COVERED_COURSE, featuredImage: { ...COVERED_COURSE.featuredImage, file, thumbnail: "https://elsewhere.example/thumb" } }],
+        }),
+        clock,
+        mode: "apply",
+        oneSchool: true,
+        mediaLit: {
+          getAsset: async (input: { schoolId: string; mediaLitId: string }) => {
+            if (input.mediaLitId === "cover-1") throw new Error("medialit_invalid_size");
+            return holding.getAsset(input);
+          },
+        },
+      });
+      expect(report.status).toBe("imported");
+      const [cover] = await db
+        .select({ url: schema.media.canonicalUrl, thumbnail: schema.media.thumbnailUrl })
+        .from(schema.media)
+        .where(eq(schema.media.mediaLitId, "cover-1"));
+      return cover;
+    };
+    expect(await run("https://cdn.medialit.example/cover-1/main.png")).toEqual({
+      url: "https://cdn.medialit.example/cover-1/main.png",
+      thumbnail: null,
+    });
+    expect(await run("https://elsewhere.example/cover-1")).toEqual({
+      url: "https://medialit.invalid/cover-1",
+      thumbnail: null,
+    });
   });
 
   it("warns about a few missing files and imports the rest", async () => {
