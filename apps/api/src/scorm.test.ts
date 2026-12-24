@@ -324,6 +324,22 @@ describe.serial("SCORM runtime", () => {
     });
     expect(unsafe.status).toBe(400);
 
+    for (const [length, status] of [
+      [64_001, 400],
+      [64_000, 200],
+    ] as const) {
+      const resumeData = await dispatch(runtime, {
+        method: "POST",
+        path: `/v1/learner/products/${productId}/lessons/${lessonId}/scorm/runtime`,
+        headers: {
+          cookie: learnerCookie,
+          "x-school-id": world.schoolA.publicId,
+        },
+        body: { updates: { "cmi.suspend_data": "x".repeat(length) } },
+      });
+      expect(resumeData.status).toBe(status);
+    }
+
     const states = await runtime.db
       .select()
       .from(schema.scormRuntimeStates)
@@ -340,7 +356,9 @@ describe.serial("SCORM runtime", () => {
         ),
       );
     expect(states).toHaveLength(1);
-    expect(states[0]?.state).toMatchObject({ cmi: { suspend_data: "chapter-1" } });
+    expect(states[0]?.state).toMatchObject({
+      cmi: { suspend_data: "x".repeat(64_000) },
+    });
     await runtime.close();
   });
 });

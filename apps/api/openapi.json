@@ -89678,7 +89678,7 @@
                         "type": "object",
                         "additionalProperties": {
                           "type": "string",
-                          "maxLength": 4096
+                          "maxLength": 64000
                         }
                       }
                     },
@@ -89696,7 +89696,7 @@
                       },
                       "value": {
                         "type": "string",
-                        "maxLength": 4096
+                        "maxLength": 64000
                       }
                     },
                     "required": [

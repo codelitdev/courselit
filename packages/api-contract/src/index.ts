@@ -4,6 +4,7 @@ import { z } from "zod";
 import { buildMcpParityManifest } from "./mcp-parity.js";
 import { MAX_TRIAL_DAYS } from "./payment-trials.js";
 import { UNAVAILABLE_PAGE_BLOCKS } from "./page-blocks.js";
+import { SCORM_VALUE_MAX_LENGTH } from "./scorm.js";
 import { COURSELIT_PERMISSIONS } from "./team-permissions.js";
 
 export * from "./learner-avatar.js";
@@ -19,6 +20,7 @@ export * from "./safe-redirect.js";
 export * from "./school-branding.js";
 export * from "./school-name.js";
 export * from "./school-subdomain.js";
+export * from "./scorm.js";
 export * from "./space-icons.js";
 export * from "./team-permissions.js";
 export * from "./youtube.js";
@@ -2352,7 +2354,7 @@ export const scormRuntimeStateSchema = z.record(z.string(), z.unknown());
 export const scormRuntimeUpdateBodySchema = z.union([
   z.object({
     updates: z
-      .record(z.string().min(1).max(255), z.string().max(4096))
+      .record(z.string().min(1).max(255), z.string().max(SCORM_VALUE_MAX_LENGTH))
       .refine(
         (updates) =>
           Object.keys(updates).length > 0 && Object.keys(updates).length <= 100,
@@ -2360,7 +2362,7 @@ export const scormRuntimeUpdateBodySchema = z.union([
   }),
   z.object({
     element: z.string().min(1).max(255),
-    value: z.string().max(4096),
+    value: z.string().max(SCORM_VALUE_MAX_LENGTH),
   }),
 ]);
 export const scormPackageInfoSchema = z.object({

@@ -12,6 +12,10 @@
       "types": "./src/learner-avatar.ts",
       "import": "./src/learner-avatar.ts"
     },
+    "./scorm": {
+      "types": "./src/scorm.ts",
+      "import": "./src/scorm.ts"
+    },
     "./school-branding": {
       "types": "./src/school-branding.ts",
       "import": "./src/school-branding.ts"

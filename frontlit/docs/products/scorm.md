@@ -17,6 +17,7 @@ SCORM lessons you already added keep playing. If you try to replace a package, y
 - Export your content as a SCORM 1.2 or SCORM 2004 package in ZIP format.
 - Keep the package under 300 MB.
 - The package must contain an `imsmanifest.xml` file with an entry point (a launch file) listed in it.
+- Upload only packages you trust. A package runs its own code in the browser of every learner who opens it, on your school's site.
 
 ## Add a SCORM lesson
 
