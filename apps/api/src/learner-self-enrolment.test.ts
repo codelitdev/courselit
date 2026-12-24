@@ -1,0 +1,142 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { eq } from "drizzle-orm";
+import * as schema from "./db/schema/index.js";
+import { MemoryPaymentProvider } from "./test-payment-provider.js";
+import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
+import { seedWorld } from "./seed.js";
+import { dispatch } from "./test-learner-auth.js";
+
+const clock = freezeRuntimeClock(new Date("2026-03-05T00:00:00.000Z"));
+let runtime: Awaited<ReturnType<typeof createPgliteRuntime>>;
+let world: Awaited<ReturnType<typeof seedWorld>>;
+let staff: Record<string, string>;
+let learner: Record<string, string>;
+
+async function course(title: string, plans: Array<Record<string, unknown>>) {
+  const created = await dispatch(runtime, {
+    method: "POST",
+    path: "/v1/products",
+    headers: staff,
+    body: { title },
+  });
+  const id = (created.body as { id: string }).id;
+  const planIds: string[] = [];
+  for (const plan of plans) {
+    const added = await dispatch(runtime, {
+      method: "POST",
+      path: `/v1/products/${id}/plans`,
+      headers: staff,
+      body: plan,
+    });
+    expect(added.status).toBe(201);
+    planIds.push((added.body as { id: string }).id);
+  }
+  await runtime.db
+    .update(schema.products)
+    .set({ status: "published" })
+    .where(eq(schema.products.publicId, id));
+  return { id, planIds };
+}
+
+const enrol = (productId: string) =>
+  dispatch(runtime, {
+    method: "POST",
+    path: "/v1/learner/memberships",
+    headers: learner,
+    body: { productId },
+  });
+
+const memberships = (productId: string) =>
+  runtime.db
+    .select()
+    .from(schema.learnerMemberships)
+    .where(eq(schema.learnerMemberships.entityId, productId));
+
+const FREE = { name: "Free access", kind: "free", amountMinor: 0 };
+const PAID = { name: "Lifetime", kind: "one_time", amountMinor: 5000 };
+
+describe.serial("learners enrolling themselves", () => {
+  beforeAll(async () => {
+    runtime = await createPgliteRuntime({
+      clock,
+      paymentProvider: new MemoryPaymentProvider(),
+    });
+    world = await seedWorld(runtime, clock);
+    staff = {
+      cookie: world.owner.sessionCookie,
+      "x-school-id": world.schoolA.publicId,
+    };
+    const signedUp = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/learner/auth/sign-up",
+      headers: {},
+      body: {
+        schoolId: world.schoolA.publicId,
+        email: "enrols@example.com",
+        password: "learner-password-1",
+        name: "Enrols",
+      },
+    });
+    learner = {
+      cookie: signedUp.headers!["Set-Cookie"]!.split(";", 1)[0]!,
+      "x-school-id": world.schoolA.publicId,
+    };
+  });
+  afterAll(() => runtime.close());
+
+  it("sends them to checkout for a product that is only sold", async () => {
+    const { id } = await course("Paid only", [PAID]);
+    expect(await enrol(id)).toMatchObject({
+      status: 409,
+      body: { details: { reason: "checkout_required" } },
+    });
+    expect(await memberships(id)).toEqual([]);
+  });
+
+  it("enrols them on the free plan, also when paid plans exist", async () => {
+    const { id, planIds } = await course("Free and paid", [PAID, FREE]);
+    expect((await enrol(id)).status).toBe(201);
+    expect(await memberships(id)).toMatchObject([
+      { status: "active", paymentPlanId: planIds[1] },
+    ]);
+  });
+
+  it("enrols them in a product without plans", async () => {
+    const { id } = await course("No plans", []);
+    expect((await enrol(id)).status).toBe(201);
+    expect(await memberships(id)).toMatchObject([
+      { status: "active", paymentPlanId: null },
+    ]);
+  });
+
+  it("leaves access they already have as it is", async () => {
+    const { id } = await course("Bought before", []);
+    expect((await enrol(id)).status).toBe(201);
+    const plan = await dispatch(runtime, {
+      method: "POST",
+      path: `/v1/products/${id}/plans`,
+      headers: staff,
+      body: PAID,
+    });
+    expect(plan.status).toBe(201);
+    const before = await memberships(id);
+    expect((await enrol(id)).status).toBe(201);
+    expect(await memberships(id)).toMatchObject([
+      { status: "active", paymentPlanId: before[0]!.paymentPlanId },
+    ]);
+  });
+
+  it("keeps out a learner staff turned away", async () => {
+    const { id } = await course("Turned away", [FREE]);
+    expect((await enrol(id)).status).toBe(201);
+    await runtime.db
+      .update(schema.learnerMemberships)
+      .set({ status: "rejected" })
+      .where(eq(schema.learnerMemberships.entityId, id));
+    expect(await enrol(id)).toMatchObject({
+      status: 409,
+      body: { details: { reason: "membership_rejected" } },
+    });
+    expect(await memberships(id)).toMatchObject([{ status: "rejected" }]);
+  });
+});
