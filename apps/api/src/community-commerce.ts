@@ -21,6 +21,7 @@ import {
 import { insertMainCheckoutItem } from "./checkout-items.js";
 import {
   canReplaceCommunitySubscriptions,
+  paidCommunityRequestIds,
   cancelSupersededCommunitySubscriptions,
   refundAndStopCommunityMembershipBilling,
   replacedCommunitySubscriptions,
@@ -1054,8 +1055,18 @@ export async function startLearnerCommunityCheckout(
   // A member moving to another plan keeps the one they have until the new
   // one is paid for: their membership isn't staged as a pending request, and
   // a failed payment leaves it alone (this checkout doesn't own it).
+  // Nor is a request that is already paid for: it stays on the plan the
+  // learner paid for unless they pay for this one too.
+  const keepsPaidRequest =
+    !pricing.free &&
+    existingLearnerMembership?.status === "pending" &&
+    (
+      await paidCommunityRequestIds(db, context.schoolId, [
+        existingLearnerMembership.id,
+      ])
+    ).size > 0;
   const learnerMembership =
-    planChange === "allowed" && existingLearnerMembership
+    (planChange === "allowed" || keepsPaidRequest) && existingLearnerMembership
       ? existingLearnerMembership
       : await stageCommunityMembership(
           db,
