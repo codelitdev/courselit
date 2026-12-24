@@ -444,6 +444,7 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
               : t("emails.receipt.subjectPaid", { item }),
       ...rendered,
       idempotencyKey: `receipt:${purchase.paymentPublicId}`,
+      aboutCharge: !free,
     },
     clock,
   );
@@ -1541,6 +1542,7 @@ export async function queueTrialReminderEmail(
       subject: t("emails.trialReminder.subject", { item, date }),
       ...rendered,
       idempotencyKey: `trial-reminder:${subscription.id}`,
+      aboutCharge: trial.requiresPaymentMethod,
     },
     clock,
   );

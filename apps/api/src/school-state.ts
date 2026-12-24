@@ -103,10 +103,17 @@ export function schoolStateAllows(input: {
 /**
  * Whether mail of a stream goes out for a school in `status`. An offline
  * school sends its learners nothing; sign-in codes and mail to its owner and
- * team (billing notices, invites, alerts) always go.
+ * team (billing notices, invites, alerts) always go. A suspended school's
+ * learners can still be charged for their subscriptions, so mail about a
+ * charge (`aboutCharge`) reaches them too.
  */
-export function schoolSendsMail(status: SchoolStatus, stream: MailStream): boolean {
+export function schoolSendsMail(
+  status: SchoolStatus,
+  stream: MailStream,
+  aboutCharge = false,
+): boolean {
   if (stream === "staff" || stream === "sign_in") return true;
+  if (status === "suspended" && aboutCharge) return true;
   switch (status) {
     case "active":
     case "maintenance":

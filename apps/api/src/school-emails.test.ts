@@ -216,7 +216,10 @@ describe("school emails", () => {
       .update(schema.schools)
       .set({ status: "suspended" })
       .where(eq(schema.schools.id, schoolId));
-    expect(await queueSchoolEmail(runtime.db, schoolId, mail("receipt"), clock)).toBe("skipped");
+    expect(await queueSchoolEmail(runtime.db, schoolId, mail("welcome"), clock)).toBe("skipped");
+    expect(
+      await queueSchoolEmail(runtime.db, schoolId, { ...mail("receipt"), aboutCharge: true }, clock),
+    ).toBe("queued");
     expect(await queueSchoolEmails(runtime.db, schoolId, [mail("batch")], clock)).toEqual(["skipped"]);
     expect(await queueSchoolEmail(runtime.db, schoolId, mail("billing"), clock, "staff")).toBe("queued");
     expect(await queueSchoolEmail(runtime.db, schoolId, mail("code"), clock, "sign_in")).toBe("queued");
@@ -227,7 +230,11 @@ describe("school emails", () => {
         return "console";
       });
     }
-    expect(sent.sort()).toEqual(["billing@example.com", "code@example.com"]);
+    expect(sent.sort()).toEqual([
+      "billing@example.com",
+      "code@example.com",
+      "receipt@example.com",
+    ]);
     const [early] = (await runtime.db.select().from(schema.integrationOutboxJobs)).filter(
       (job) => (job.payload as { to?: string }).to === "early@example.com",
     );

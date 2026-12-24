@@ -1060,7 +1060,7 @@ async function deliverSystemEmailJob(
       .from(schema.schools)
       .where(eq(schema.schools.id, job.schoolId))
       .limit(1);
-    if (school && !schoolSendsMail(school.status, payload.stream ?? "transactional")) {
+    if (school && !schoolSendsMail(school.status, payload.stream ?? "transactional", payload.aboutCharge)) {
       await db
         .update(schema.integrationOutboxJobs)
         .set({ status: "done", lastError: "school_offline", updatedAt: clock.now() })

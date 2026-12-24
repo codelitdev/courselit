@@ -42,6 +42,9 @@ export type SendSchoolEmailPayload = {
    * Stored as an ISO string.
    */
   expiresAt?: Date | string;
+  /** Tells a learner about money taken, or about to be: it goes out even
+   * while the school is suspended (`schoolSendsMail`). */
+  aboutCharge?: boolean;
   /** Extra headers, e.g. `List-Unsubscribe` on learner notification mail. */
   headers?: Record<string, string>;
 };
@@ -334,7 +337,7 @@ export async function queueSchoolEmail(
     .from(schema.schools)
     .where(eq(schema.schools.id, schoolId))
     .limit(1);
-  if (!school || !schoolSendsMail(school.status, stream)) return "skipped";
+  if (!school || !schoolSendsMail(school.status, stream, payload.aboutCharge)) return "skipped";
 
   const expiresAt = emailExpiry(payload);
   // Already too late to be useful: not a cap's doing, so nothing to report.

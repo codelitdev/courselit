@@ -156,4 +156,11 @@ describe("schoolSendsMail", () => {
       SCHOOL_STATUSES.filter((status) => schoolSendsMail(status, "notifications")).sort(),
     ).toEqual(sending);
   });
+
+  it("tells a suspended school's learners about their charges", () => {
+    expect(schoolSendsMail("suspended", "transactional", true)).toBe(true);
+    for (const status of ["pending_checkout", "imported", "deleted"] as const) {
+      expect(schoolSendsMail(status, "transactional", true)).toBe(false);
+    }
+  });
 });
