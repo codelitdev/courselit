@@ -1,6 +1,6 @@
 import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { createLearnerTranslator } from "@courselit/learner-i18n";
-import { and, count, eq, gte, inArray, ne } from "drizzle-orm";
+import { and, count, eq, gte, inArray } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { schoolSiteUrl } from "./membership-events.js";
 import {
@@ -247,8 +247,8 @@ export type LearnerNotificationEmail = {
 
 /**
  * `queueNotificationEmail` for many learners of one school: emails each
- * notification to its recipient, skipping accounts that are gone or being
- * deleted. Callers check each recipient's email preference first.
+ * notification to its recipient, skipping accounts that aren't active. Callers
+ * check each recipient's email preference first.
  */
 export async function queueLearnerNotificationEmails(
   db: AppDb,
@@ -267,7 +267,7 @@ export async function queueLearnerNotificationEmails(
         and(
           eq(schema.schoolAccounts.schoolId, schoolId),
           inArray(schema.schoolAccounts.id, accountIds.slice(i, i + EMAIL_BATCH_SIZE)),
-          ne(schema.schoolAccounts.status, "deletion_pending"),
+          eq(schema.schoolAccounts.status, "active"),
         ),
       );
     for (const row of rows) recipients.set(row.id, row.email);
