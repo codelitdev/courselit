@@ -924,17 +924,6 @@ async function dispatchRequest(
         : errorResponse(webhook.error);
     }
 
-    const certificateVerificationMatch = /^\/v1\/certificates\/([^/]+)$/.exec(path);
-    if (request.method === "GET" && certificateVerificationMatch) {
-      const certificate = await verifyCertificate(
-        deps.db,
-        decodeURIComponent(certificateVerificationMatch[1]!),
-      );
-      return certificate
-        ? { status: 200, body: certificate }
-        : errorResponse(createPlatformError("not_found"));
-    }
-
     if (path === "/mcp") {
       const mcp = mcpFor(deps);
       const result = await mcp.handle({
@@ -1209,6 +1198,12 @@ async function dispatchRequest(
             blockAiTraining: school.blockAiTraining,
             checkoutMarketingBox: checkoutMarketingBoxOf(school.checkoutMarketingBox),
           });
+        }
+        if ((routeMatch = /^\/certificates\/([^/]+)$/.exec(route))) {
+          const certificate = await verifyCertificate(deps.db, school.id, segment(1));
+          return certificate
+            ? ok(certificate)
+            : errorResponse(createPlatformError("not_found"));
         }
         if (route === "/site/sitemap") {
           return ok(await getPublicSitemap(deps.db, school.id));

@@ -8626,8 +8626,8 @@ export const contract = c.router({
   },
   verifyCertificate: {
     method: "GET",
-    path: "/v1/certificates/:verificationId",
-    pathParams: z.object({ verificationId: z.string() }),
+    path: "/v1/public/:schoolId/certificates/:verificationId",
+    pathParams: z.object({ schoolId: z.string(), verificationId: z.string() }),
     responses: {
       200: certificateVerificationSchema,
       404: platformErrorSchema,

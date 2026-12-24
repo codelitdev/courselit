@@ -105687,12 +105687,20 @@
         "security": []
       }
     },
-    "/v1/certificates/{verificationId}": {
+    "/v1/public/{schoolId}/certificates/{verificationId}": {
       "get": {
         "tags": [
           "Certificates"
         ],
         "parameters": [
+          {
+            "name": "schoolId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "verificationId",
             "in": "path",
