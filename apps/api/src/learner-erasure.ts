@@ -676,7 +676,14 @@ export async function deleteAuthUserIfUnused(
       const inner = savepoint as unknown as AppDb;
       await inner
         .delete(schema.verification)
-        .where(sql`lower(${schema.verification.identifier}) = lower(${input.email})`);
+        .where(
+          or(
+            sql`lower(${schema.verification.identifier}) = lower(${input.email})`,
+            // The counters of staff-code-limits.ts end in the address.
+            sql`(${schema.verification.identifier} LIKE 'staff-code-%'
+              AND right(${schema.verification.identifier}, length(${input.email}) + 1) = ':' || lower(${input.email}))`,
+          ),
+        );
       await inner.delete(schema.user).where(eq(schema.user.id, input.userId));
     });
     return true;

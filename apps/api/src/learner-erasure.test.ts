@@ -491,14 +491,22 @@ describe.serial("the login record of an erased learner", () => {
       createdAt: clock.now(),
       updatedAt: clock.now(),
     });
-    await runtime.db.insert(schema.verification).values({
-      id: uuidv7(clock),
-      identifier: "gone-user@example.com",
-      value: "a-code",
-      expiresAt: new Date("2030-01-01T00:00:00.000Z"),
-      createdAt: clock.now(),
-      updatedAt: clock.now(),
-    });
+    const identifiers = [
+      "gone-user@example.com",
+      "staff-code-send:gone-user@example.com",
+      "staff-code-verify:192.0.2.7:gone-user@example.com",
+      "staff-code-send:not-gone-user@example.com",
+    ];
+    await runtime.db.insert(schema.verification).values(
+      identifiers.map((identifier) => ({
+        id: uuidv7(clock),
+        identifier,
+        value: "a-code",
+        expiresAt: new Date("2030-01-01T00:00:00.000Z"),
+        createdAt: clock.now(),
+        updatedAt: clock.now(),
+      })),
+    );
     await deleteLearner(learner);
     await runEraseJob();
 
@@ -512,10 +520,10 @@ describe.serial("the login record of an erased learner", () => {
     ).toHaveLength(0);
     expect(
       await runtime.db
-        .select()
+        .select({ identifier: schema.verification.identifier })
         .from(schema.verification)
-        .where(eq(schema.verification.identifier, "gone-user@example.com")),
-    ).toHaveLength(0);
+        .where(inArray(schema.verification.identifier, identifiers)),
+    ).toEqual([{ identifier: "staff-code-send:not-gone-user@example.com" }]);
   }, 60_000);
 
   it("keeps the user while they still have a school account in another school", async () => {
