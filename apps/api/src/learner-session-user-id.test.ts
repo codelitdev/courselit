@@ -22,6 +22,8 @@ const ALLOWED_READS: Record<string, number> = {
   "learners.ts": 1,
   // admin team screens comparing team accounts with the signed-in admin
   "team.ts": 2,
+  // admin contacts screen: nobody deactivates their own account
+  "contacts.ts": 1,
   // reading a school account's own user inside one school (shadow-user check)
   "learner-sso.ts": 1,
   // erasing a learner: finds the login to delete once no school account uses it
