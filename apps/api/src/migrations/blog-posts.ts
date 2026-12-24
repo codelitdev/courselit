@@ -25,6 +25,7 @@ import {
 } from "./lesson-pages.js";
 import { resolveCreator } from "./products.js";
 import { catalogV0Media, parseV0Image } from "./v0-media.js";
+import { mappedInSchool } from "./scope.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
 const COURSE_COLLECTION = "courses";
@@ -204,6 +205,8 @@ export async function importLegacyBlogPosts(
     clock: Clock;
     mode?: "dry_run" | "apply";
     sourceSystem?: string;
+    /** Refer only to records imported into this school (see scope.ts). */
+    schoolId?: string;
   },
 ): Promise<BlogImportResult> {
   const now = input.clock.now();
@@ -299,6 +302,7 @@ export async function importLegacyBlogPosts(
             eq(schema.migrationMappings.sourceCollection, "domains"),
             eq(schema.migrationMappings.sourceId, post.domainId),
             eq(schema.migrationMappings.targetTable, "schools"),
+            mappedInSchool(input.schoolId),
           ),
         )
         .limit(1);
@@ -318,7 +322,7 @@ export async function importLegacyBlogPosts(
 
       // A post keeps its author when v0's user moved; otherwise it has none.
       const [creator] = post.creatorId
-        ? await resolveCreator(db, sourceSystem, post.creatorId)
+        ? await resolveCreator(db, sourceSystem, post.creatorId, input.schoolId)
         : [];
       const [author] = creator
         ? await db

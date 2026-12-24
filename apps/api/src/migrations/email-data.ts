@@ -26,6 +26,7 @@ import * as schema from "../db/schema/index.js";
 import { toSendLitFilter } from "../contact-filters.js";
 import { toSendLitTrigger } from "../mail-triggers.js";
 import type { SendLitSegmentFilter } from "../sendlit-client.js";
+import { mappedInSchool } from "./scope.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
 
@@ -720,6 +721,7 @@ export async function importLegacyEmailData(
           eq(schema.migrationMappings.sourceCollection, "users"),
           inArray(schema.migrationMappings.sourceId, [...tagsByUser.keys()]),
           inArray(schema.migrationMappings.targetTable, ["school_accounts", "learners"]),
+          mappedInSchool(input.schoolId),
         ),
       );
     const tagsByAccount = new Map<string, Set<string>>();

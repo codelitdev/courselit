@@ -20,6 +20,7 @@ import { type Clock, createPublicId, uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import type { AppDb } from "../types.js";
+import { mappedInSchool } from "./scope.js";
 
 const SOURCE_SYSTEM = "courselit-mongo";
 const INVOICES = "invoices";
@@ -121,6 +122,8 @@ export async function importLegacyInvoices(
     clock: Clock;
     mode?: "dry_run" | "apply";
     sourceSystem?: string;
+    /** Refer only to records imported into this school (see scope.ts). */
+    schoolId?: string;
   },
 ): Promise<InvoiceImportResult> {
   const now = input.clock.now();
@@ -159,7 +162,7 @@ export async function importLegacyInvoices(
     counts.rejected += 1;
     rejectionByCode[code] = (rejectionByCode[code] ?? 0) + 1;
   };
-  const mapping = async (collection: string, sourceId: string, targetTable: string) => {
+  const mapping = async (collection: string, sourceId: string, targetTable: string, schoolId?: string) => {
     const [row] = await db
       .select({ targetId: schema.migrationMappings.targetId })
       .from(schema.migrationMappings)
@@ -169,6 +172,7 @@ export async function importLegacyInvoices(
           eq(schema.migrationMappings.sourceCollection, collection),
           eq(schema.migrationMappings.sourceId, sourceId),
           eq(schema.migrationMappings.targetTable, targetTable),
+          mappedInSchool(schoolId),
         ),
       )
       .limit(1);
@@ -245,8 +249,8 @@ export async function importLegacyInvoices(
       // The enrolments step maps course memberships under v0's collection
       // name; the communities step uses its own.
       const membershipTarget = v0MembershipId
-        ? ((await mapping("memberships", v0MembershipId, "learnerMemberships")) ??
-          (await mapping("communityMemberships", v0MembershipId, "learnerMemberships")))
+        ? ((await mapping("memberships", v0MembershipId, "learnerMemberships", input.schoolId)) ??
+          (await mapping("communityMemberships", v0MembershipId, "learnerMemberships", input.schoolId)))
         : null;
       const [membership] = membershipTarget
         ? await db
