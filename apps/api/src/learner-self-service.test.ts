@@ -9,6 +9,7 @@ import * as schema from "./db/schema/index.js";
 import { LEARNER_SELF_EXPORT_RATE_LIMIT } from "./learner-data-export.js";
 import {
   ACCOUNT_DELETION_REQUESTED_NOTIFICATION_TYPE,
+  DELETION_REQUEST_RATE_LIMIT,
   DELETION_REQUEST_REMINDER_MS,
   requestLearnerAccountDeletion,
 } from "./learner-deletion-request.js";
@@ -277,6 +278,32 @@ describe.serial("learner account deletion request", () => {
       "Account deletion requested again",
     );
     expect(await deletionNotifications(member.schoolAccountId)).toHaveLength(1);
+  });
+
+  it("lets the learner ask again a few times a day, and always withdraw", async () => {
+    const { owner } = await teamAccounts();
+    const learner = await signUp("back-and-forth@example.com", "Back Forth");
+    const send = (method: "POST" | "DELETE") =>
+      dispatch(runtime, {
+        method,
+        path: "/v1/learner/me/deletion-request",
+        headers: learner.headers,
+        body: {},
+      });
+    const before = (await deletionNotifications(owner.schoolAccountId)).length;
+    // Two at once count as one.
+    const both = await Promise.all([send("POST"), send("POST")]);
+    expect(both.map((response) => response.status)).toEqual([200, 200]);
+    expect(await deletionNotifications(owner.schoolAccountId)).toHaveLength(before + 1);
+    expect((await send("DELETE")).status).toBe(200);
+    for (let index = 1; index < DELETION_REQUEST_RATE_LIMIT.limit; index += 1) {
+      expect((await send("POST")).status).toBe(200);
+      expect((await send("DELETE")).status).toBe(200);
+    }
+    const told = (await deletionNotifications(owner.schoolAccountId)).length;
+    expect((await send("POST")).status).toBe(429);
+    expect((await send("DELETE")).status).toBe(200);
+    expect(await deletionNotifications(owner.schoolAccountId)).toHaveLength(told);
   });
 
   it("lets the learner withdraw the request, and tells the team", async () => {

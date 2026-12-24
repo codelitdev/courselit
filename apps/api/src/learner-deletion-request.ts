@@ -9,6 +9,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { createAdminNotification } from "./notifications.js";
 import { parsePermissions } from "./permissions.js";
+import { assertRateLimit } from "./rate-limit.js";
 import { isSchoolOwnerAccount } from "./storefront-plan.js";
 import type { AppDb } from "./types.js";
 
@@ -21,6 +22,12 @@ export const ACCOUNT_DELETION_REQUESTED_NOTIFICATION_TYPE =
  * is told again, so a request the team missed can be sent once more.
  */
 export const DELETION_REQUEST_REMINDER_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Withdrawing a request lets the learner ask again at once, a few times a day.
+ * Withdrawing itself is never refused.
+ */
+export const DELETION_REQUEST_RATE_LIMIT = { windowMs: 24 * 60 * 60 * 1000, limit: 3 };
 
 type Account = typeof schema.schoolAccounts.$inferSelect;
 
@@ -96,25 +103,42 @@ export async function requestLearnerAccountDeletion(
     };
   }
   const now = clock.now();
-  const previous = account.deletionRequestedAt;
-  if (previous && now.getTime() - previous.getTime() < DELETION_REQUEST_REMINDER_MS) {
-    return { ok: true, value: { deletionRequestedAt: serializeDate(previous) } };
-  }
-
   return db.transaction(async (tx) => {
-    const [updated] = await tx
-      .update(schema.schoolAccounts)
-      .set({ deletionRequestedAt: now })
+    // Locked, so of two requests at once the second sees the first.
+    const [current] = await tx
+      .select({ deletionRequestedAt: schema.schoolAccounts.deletionRequestedAt })
+      .from(schema.schoolAccounts)
       .where(
         and(
           eq(schema.schoolAccounts.id, account.id),
           eq(schema.schoolAccounts.schoolId, schoolId),
         ),
       )
-      .returning({ id: schema.schoolAccounts.id });
-    if (!updated) {
+      .for("update");
+    if (!current) {
       return { ok: false as const, error: createPlatformError("unauthenticated") };
     }
+    const previous = current.deletionRequestedAt;
+    if (previous && now.getTime() - previous.getTime() < DELETION_REQUEST_REMINDER_MS) {
+      return { ok: true as const, value: { deletionRequestedAt: serializeDate(previous) } };
+    }
+    const limited = await assertRateLimit(
+      tx as unknown as AppDb,
+      {
+        schoolId,
+        userId: account.id,
+        scope: "account_deletion",
+        action: "request",
+        subjectId: account.id,
+        ...DELETION_REQUEST_RATE_LIMIT,
+      },
+      clock,
+    );
+    if (!limited.ok) return limited;
+    await tx
+      .update(schema.schoolAccounts)
+      .set({ deletionRequestedAt: now })
+      .where(eq(schema.schoolAccounts.id, account.id));
     await tx.insert(schema.auditEvents).values({
       id: uuidv7(clock),
       schoolId,

@@ -8479,6 +8479,7 @@ export const contract = c.router({
       401: platformErrorSchema,
       403: platformErrorSchema,
       409: platformErrorSchema,
+      429: platformErrorSchema,
     },
   },
   cancelLearnerAccountDeletionRequest: {
