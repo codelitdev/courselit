@@ -51,6 +51,12 @@ export const learnerMemberships = pgTable(
     joiningReason: text("joining_reason").notNull().default(""),
     rejectionReason: text("rejection_reason"),
     sessionId: text("session_id"),
+    /**
+     * When the current request to join began: set each time the membership
+     * starts waiting for approval or payment. Payments made before it belong
+     * to an earlier membership that was already used.
+     */
+    requestedAt: timestamp("requested_at", { withTimezone: true }),
     isIncludedInPlan: boolean("is_included_in_plan").notNull().default(false),
     parentMembershipId: uuid("parent_membership_id"),
     /**

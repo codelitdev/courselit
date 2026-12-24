@@ -5,7 +5,7 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, desc, eq, exists, gt, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, exists, gt, gte, inArray, isNull, ne, or } from "drizzle-orm";
 import { revokeAddOn } from "./checkout-add-on.js";
 import * as schema from "./db/schema/index.js";
 import {
@@ -384,7 +384,9 @@ export type RefundableCommunityPayment = {
 /**
  * The money community memberships have paid that hasn't been given back:
  * succeeded provider payments (free joins record a zero payment) with
- * something left to refund.
+ * something left to refund. Only payments of the current request count: a
+ * learner who was a member before and asks to join again reuses the same
+ * membership, and what they paid for the earlier one has been used.
  */
 export async function refundableCommunityPayments(
   db: AppDb,
@@ -401,10 +403,21 @@ export async function refundableCommunityPayments(
       schema.communityCheckoutAttempts,
       eq(schema.communityCheckoutAttempts.id, schema.communityPayments.checkoutId),
     )
+    .innerJoin(
+      schema.learnerMemberships,
+      eq(schema.learnerMemberships.id, schema.communityPayments.membershipId),
+    )
     .where(
       and(
         eq(schema.communityCheckoutAttempts.schoolId, input.schoolId),
         inArray(schema.communityPayments.membershipId, input.membershipIds),
+        or(
+          isNull(schema.learnerMemberships.requestedAt),
+          gte(
+            schema.communityPayments.createdAt,
+            schema.learnerMemberships.requestedAt,
+          ),
+        ),
         eq(schema.communityPayments.status, "succeeded"),
         ne(schema.communityCheckoutAttempts.provider, "free"),
         gt(schema.communityPayments.amountMinor, 0),
