@@ -30,6 +30,9 @@ import { communityPlanToDto } from "./community-plans.js";
 import { capabilityFromSettings, publicTrialFields } from "./plan-trials.js";
 import {
   acceptedPaymentAmounts,
+  assertCouponUsesLeft,
+  CouponLimitReachedError,
+  couponRefused,
   checkoutDiscountValues,
   gatewayPricing,
   withAddOn,
@@ -581,6 +584,7 @@ async function fulfillFreeCheckout(
     )[0];
     if (!current) throw new Error("community_checkout_missing");
     if (current.status === "paid") return current;
+    await assertCouponUsesLeft(tx as unknown as AppDb, current);
     const learnerMembership = await activateCommunityPlan(
       tx as unknown as AppDb,
       context,
@@ -1036,15 +1040,30 @@ export async function startLearnerCommunityCheckout(
       )
     : null;
   if (pricing.free) {
-    const paid = await fulfillFreeCheckout(
-      db,
-      linkedRow,
-      selected.community,
-      selected.plan,
-      { ...context },
-      clock,
-      { planChange: planChange === "allowed" },
-    );
+    let paid: CommunityCheckoutRow;
+    try {
+      paid = await fulfillFreeCheckout(
+        db,
+        linkedRow,
+        selected.community,
+        selected.plan,
+        { ...context },
+        clock,
+        { planChange: planChange === "allowed" },
+      );
+    } catch (caught) {
+      if (!(caught instanceof CouponLimitReachedError)) throw caught;
+      await db
+        .update(schema.communityCheckoutAttempts)
+        .set({ status: "failed", updatedAt: clock.now(), completedAt: clock.now() })
+        .where(eq(schema.communityCheckoutAttempts.id, row.id));
+      await unstageLearnerMembership(
+        db,
+        learnerMembership.id,
+        existingLearnerMembership,
+      );
+      return couponRefused(caught.reason);
+    }
     if (planChange === "allowed") {
       await cancelSupersededCommunitySubscriptions(
         db,

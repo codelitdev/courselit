@@ -34,6 +34,8 @@ import {
 import { ActivityType, recordActivity } from "./activities.js";
 import {
   acceptedPaymentAmounts,
+  assertCouponUsesLeft,
+  CouponLimitReachedError,
   type CouponRow,
   checkoutCouponDto,
   checkoutDiscountValues,
@@ -1410,6 +1412,7 @@ async function fulfillFreeCheckout(
     )[0];
     if (!current) throw new Error("storefront_checkout_missing");
     if (current.status === "paid") return current;
+    await assertCouponUsesLeft(tx as unknown as AppDb, current);
     const membership = await upsertLearnerMembership(
       tx as unknown as AppDb,
       {
@@ -1866,14 +1869,22 @@ export async function startLearnerCheckout(
       )
     : null;
   if (pricing.free) {
-    const paid = await fulfillFreeCheckout(
-      db,
-      linkedRow,
-      selected.product,
-      selected.plan,
-      context,
-      clock,
-    );
+    let paid: CheckoutRow;
+    try {
+      paid = await fulfillFreeCheckout(
+        db,
+        linkedRow,
+        selected.product,
+        selected.plan,
+        context,
+        clock,
+      );
+    } catch (caught) {
+      if (!(caught instanceof CouponLimitReachedError)) throw caught;
+      await markCheckoutFailed(db, row.id, clock);
+      await unstageLearnerMembership(db, membership.id, existingMembership);
+      return couponRefused(caught.reason);
+    }
     await notifyPaymentSucceeded(
       db,
       { resourceType: "product", providerPaymentId: `free_${paid.publicId}` },
