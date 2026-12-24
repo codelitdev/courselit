@@ -43,12 +43,25 @@ describe("SSO start route", () => {
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("https://idp.example/sso?req=1");
     expect(response.headers.get("cache-control")).toBe("no-store");
-    const cookie = response.cookies.get("courselit.login.nonce");
+    const cookie = response.cookies.get("__Host-courselit.login.nonce");
     expect(cookie?.value).toBe(sent[0].body.nonce);
     expect(cookie?.httpOnly).toBe(true);
     expect(cookie?.secure).toBe(true);
     expect(cookie?.sameSite).toBe("lax");
     expect(cookie?.maxAge).toBe(600);
+  });
+
+  it("keeps the plain cookie name on http localhost", async () => {
+    globalThis.fetch = (async () =>
+      Response.json({ url: "https://idp.example/" })) as unknown as typeof fetch;
+    const response = await GET(
+      new NextRequest("http://localhost:3002/auth/sso", {
+        headers: { host: "localhost:3002" },
+      }),
+      { params: Promise.resolve({ schoolId: "sch_school" }) },
+    );
+    expect(response.cookies.getAll()).toHaveLength(1);
+    expect(response.cookies.get("courselit.login.nonce")?.secure).toBeFalsy();
   });
 
   it("defaults next to /dashboard", async () => {

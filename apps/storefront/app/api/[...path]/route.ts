@@ -1,4 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
+import {
+  clearLoginNonceHeaders,
+  isSecureRequest,
+  LOGIN_NONCE_COOKIE,
+  readLoginNonce,
+} from "@/lib/login-nonce";
+import { readBodyWithin } from "@/lib/request-body";
 import { isCrossOriginWrite } from "@/lib/request-origin";
 import { resolveSchoolForRequest } from "@/lib/school-resolution";
 
@@ -35,14 +42,15 @@ async function proxy(
     const headers = new Headers(request.headers);
     headers.delete("host");
     // The browser never names the school: learner routes get it from the
-    // request host below, public routes carry it in the path.
+    // request host below, public routes carry it in the path. A preview must
+    // be of this school's product, so it names the host's school too.
     headers.delete("x-school-id");
     headers.delete("x-tenant-id");
     headers.delete("x-forwarded-host");
     // The API resolves the client address from the forwarded chain, which is
     // passed through unchanged. A browser must never set the internal header.
     headers.delete(CLIENT_IP_HEADER);
-    if (path[1] === "learner" || isTicketConsume) {
+    if (path[1] === "learner" || path[1] === "preview" || isTicketConsume) {
       const resolution = await resolveSchoolForRequest(request);
       if (resolution.status === "unavailable") {
         return NextResponse.json(
@@ -67,18 +75,21 @@ async function proxy(
     // Only this school's own cookies reach the API: the learner session, and
     // the sign-in nonce when redeeming a ticket.
     const rawCookie = request.headers.get("cookie");
-    const cookies = (rawCookie ?? "")
+    const sent = (rawCookie ?? "")
       .split(";")
       .map((part) => part.trim())
-      .filter(Boolean)
-      .filter((part) => {
-        const name = part.split("=", 1)[0];
-        return (
-          name === "courselit.learner.session" ||
-          name === "__Host-courselit.learner.session" ||
-          (isTicketConsume && name === "courselit.login.nonce")
-        );
-      });
+      .filter(Boolean);
+    const cookies = sent.filter((part) => {
+      const name = part.split("=", 1)[0];
+      return (
+        name === "courselit.learner.session" ||
+        name === "__Host-courselit.learner.session"
+      );
+    });
+    // The API knows the nonce by its plain name, whatever this site called it.
+    const secure = isSecureRequest(request);
+    const nonce = isTicketConsume ? readLoginNonce(sent, secure) : null;
+    if (nonce) cookies.push(`${LOGIN_NONCE_COOKIE}=${nonce}`);
     if (cookies.length > 0) {
       headers.set("cookie", cookies.join("; "));
     } else {
@@ -86,7 +97,18 @@ async function proxy(
     }
     let body: BodyInit | undefined;
     if (request.method !== "GET" && request.method !== "HEAD") {
-      body = await request.text();
+      const read = await readBodyWithin(request);
+      if (!read) {
+        return NextResponse.json(
+          {
+            code: "validation_failed",
+            message: "The request body is too large.",
+            details: { reason: "body_too_large" },
+          },
+          { status: 413 },
+        );
+      }
+      body = read;
     }
     const response = await fetch(target, {
       method: request.method,
@@ -111,10 +133,9 @@ async function proxy(
       outputHeaders.append("set-cookie", cookie);
     }
     if (isTicketConsume) {
-      outputHeaders.append(
-        "set-cookie",
-        "courselit.login.nonce=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0",
-      );
+      for (const cookie of clearLoginNonceHeaders(secure)) {
+        outputHeaders.append("set-cookie", cookie);
+      }
     }
     // A Response for 204, 205 or 304 must have a null body; even an empty
     // buffer makes the constructor throw.
