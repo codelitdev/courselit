@@ -1,0 +1,5 @@
+ALTER TABLE "storefront_webhook_events" DROP CONSTRAINT "storefront_webhook_events_provider_event_id_unique";--> statement-breakpoint
+ALTER TABLE "storefront_webhook_events" ADD COLUMN "school_id" uuid;--> statement-breakpoint
+ALTER TABLE "storefront_webhook_events" ADD CONSTRAINT "storefront_webhook_events_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "storefront_webhook_events_school_event_uidx" ON "storefront_webhook_events" USING btree ("provider_event_id","provider","school_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "storefront_webhook_events_unscoped_event_uidx" ON "storefront_webhook_events" USING btree ("provider_event_id") WHERE "storefront_webhook_events"."school_id" IS NULL;

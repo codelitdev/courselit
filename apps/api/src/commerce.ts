@@ -82,6 +82,7 @@ import {
   notifyTrialStarted,
 } from "./purchase-notifications.js";
 import { assertRateLimit } from "./rate-limit.js";
+import { webhookSchoolCandidates } from "./payment-webhook-routing.js";
 import { nextRefundedAmount } from "./revenue.js";
 import {
   type TrialCapability,
@@ -3103,138 +3104,6 @@ async function findRefundedPayment(
   return null;
 }
 
-function webhookMetadata(value: unknown): Record<string, string> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const object = value as Record<string, unknown>;
-  const result: Record<string, string> = {};
-  for (const key of ["metadata", "custom_data", "notes"]) {
-    const candidate = object[key];
-    if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
-      for (const [name, item] of Object.entries(candidate)) {
-        if (typeof item === "string") result[name] = item;
-      }
-    }
-  }
-  for (const child of Object.values(object)) {
-    if (child && typeof child === "object") Object.assign(result, webhookMetadata(child));
-  }
-  return result;
-}
-
-async function webhookSchoolId(db: AppDb, rawBody: string): Promise<string | null> {
-  let parsed: unknown;
-  try { parsed = JSON.parse(rawBody); } catch { return null; }
-  const meta = webhookMetadata(parsed);
-  if (meta.courselit_school_id) {
-    const rows = await db.select({ id: schema.schools.id }).from(schema.schools).where(eq(schema.schools.publicId, meta.courselit_school_id)).limit(1);
-    if (rows[0]) return rows[0].id;
-  }
-  const checkoutId = meta.courselit_checkout_id ?? meta.courselit_community_checkout_id;
-  if (checkoutId) {
-    const storefront = await db.select({ schoolId: schema.storefrontCheckoutAttempts.schoolId }).from(schema.storefrontCheckoutAttempts).where(eq(schema.storefrontCheckoutAttempts.publicId, checkoutId)).limit(1);
-    if (storefront[0]) return storefront[0].schoolId;
-    const community = await db.select({ schoolId: schema.communityCheckoutAttempts.schoolId }).from(schema.communityCheckoutAttempts).where(eq(schema.communityCheckoutAttempts.publicId, checkoutId)).limit(1);
-    if (community[0]) return community[0].schoolId;
-  }
-  const ids = new Set<string>();
-  const collectProviderIds = (value: unknown) => {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return;
-    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-      if (["payment_id", "payment_intent", "order_id", "transaction_id", "subscription_id"].includes(key) && typeof item === "string") ids.add(item);
-      if (item && typeof item === "object") collectProviderIds(item);
-    }
-  };
-  collectProviderIds(parsed);
-  for (const providerPaymentId of ids) {
-    const payment = await db.select({ schoolId: schema.storefrontCheckoutAttempts.schoolId }).from(schema.storefrontPayments)
-      .innerJoin(schema.storefrontCheckoutAttempts, eq(schema.storefrontCheckoutAttempts.id, schema.storefrontPayments.checkoutId))
-      .where(eq(schema.storefrontPayments.providerPaymentId, providerPaymentId)).limit(1);
-    if (payment[0]) return payment[0].schoolId;
-    const communityPayment = await db.select({ schoolId: schema.communityCheckoutAttempts.schoolId }).from(schema.communityPayments)
-      .innerJoin(schema.communityCheckoutAttempts, eq(schema.communityCheckoutAttempts.id, schema.communityPayments.checkoutId))
-      .where(eq(schema.communityPayments.providerPaymentId, providerPaymentId)).limit(1);
-    if (communityPayment[0]) return communityPayment[0].schoolId;
-    const storefrontSubscription = await db
-      .select({ schoolId: schema.storefrontCheckoutAttempts.schoolId })
-      .from(schema.storefrontSubscriptions)
-      .innerJoin(
-        schema.storefrontCheckoutAttempts,
-        eq(
-          schema.storefrontCheckoutAttempts.id,
-          schema.storefrontSubscriptions.checkoutId,
-        ),
-      )
-      .where(
-        eq(schema.storefrontSubscriptions.providerSubscriptionId, providerPaymentId),
-      )
-      .limit(1);
-    if (storefrontSubscription[0]) return storefrontSubscription[0].schoolId;
-    const communitySubscription = await db
-      .select({ schoolId: schema.communityCheckoutAttempts.schoolId })
-      .from(schema.communitySubscriptions)
-      .innerJoin(
-        schema.communityCheckoutAttempts,
-        eq(
-          schema.communityCheckoutAttempts.id,
-          schema.communitySubscriptions.checkoutId,
-        ),
-      )
-      .where(
-        eq(schema.communitySubscriptions.providerSubscriptionId, providerPaymentId),
-      )
-      .limit(1);
-    if (communitySubscription[0]) return communitySubscription[0].schoolId;
-    // A Razorpay order or subscription id is the checkout's provider id; events
-    // such as `payment.captured` carry only that, without notes.
-    const storefrontCheckout = await db
-      .select({ schoolId: schema.storefrontCheckoutAttempts.schoolId })
-      .from(schema.storefrontCheckoutAttempts)
-      .where(eq(schema.storefrontCheckoutAttempts.providerCheckoutId, providerPaymentId))
-      .limit(1);
-    if (storefrontCheckout[0]) return storefrontCheckout[0].schoolId;
-    const communityCheckout = await db
-      .select({ schoolId: schema.communityCheckoutAttempts.schoolId })
-      .from(schema.communityCheckoutAttempts)
-      .where(eq(schema.communityCheckoutAttempts.providerCheckoutId, providerPaymentId))
-      .limit(1);
-    if (communityCheckout[0]) return communityCheckout[0].schoolId;
-  }
-  // A Stripe charge for a subscription's first invoice carries neither
-  // metadata nor the id its payment was recorded under, only the invoice.
-  const invoiceIds = new Set<string>();
-  const collectInvoiceIds = (value: unknown) => {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return;
-    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-      if ((key === "invoice" || key === "invoice_id") && typeof item === "string") invoiceIds.add(item);
-      if (item && typeof item === "object") collectInvoiceIds(item);
-    }
-  };
-  collectInvoiceIds(parsed);
-  for (const providerInvoiceId of invoiceIds) {
-    const storefrontInvoice = await db
-      .select({ schoolId: schema.storefrontCheckoutAttempts.schoolId })
-      .from(schema.storefrontInvoices)
-      .innerJoin(
-        schema.storefrontCheckoutAttempts,
-        eq(schema.storefrontCheckoutAttempts.id, schema.storefrontInvoices.checkoutId),
-      )
-      .where(eq(schema.storefrontInvoices.providerInvoiceId, providerInvoiceId))
-      .limit(1);
-    if (storefrontInvoice[0]) return storefrontInvoice[0].schoolId;
-    const communityInvoice = await db
-      .select({ schoolId: schema.communityCheckoutAttempts.schoolId })
-      .from(schema.communityInvoices)
-      .innerJoin(
-        schema.communityCheckoutAttempts,
-        eq(schema.communityCheckoutAttempts.id, schema.communityInvoices.checkoutId),
-      )
-      .where(eq(schema.communityInvoices.providerInvoiceId, providerInvoiceId))
-      .limit(1);
-    if (communityInvoice[0]) return communityInvoice[0].schoolId;
-  }
-  return null;
-}
-
 /** How long an unmatched Stripe dispute is retried (see receivePaymentWebhook). */
 const UNMATCHED_DISPUTE_RETRY_MS = 24 * 60 * 60 * 1000;
 
@@ -3255,6 +3124,97 @@ function recentStripeDispute(rawBody: string, clock: Clock): boolean {
   );
 }
 
+/**
+ * How long a delivery may take to process. One still unfinished after that
+ * was cut short (the process stopped, as in a deploy) and is processed again.
+ */
+const WEBHOOK_PROCESSING_MS = 5 * 60 * 1000;
+
+/**
+ * Records a verified event, once per school and provider account. A repeat of
+ * one that was handled is a duplicate; one that failed (e.g. the payment
+ * provider's API was briefly down) or was cut short is claimed again rather
+ * than swallowed, or the learner pays and never gets access.
+ */
+async function claimWebhookEvent(
+  db: AppDb,
+  input: {
+    schoolId: string;
+    provider: "stripe" | "razorpay";
+    event: NormalizedPaymentEvent;
+    rawBody: string;
+  },
+  clock: Clock,
+): Promise<
+  | { outcome: "claimed"; id: string }
+  | { outcome: "duplicate" }
+  | { outcome: "in_progress" }
+> {
+  const events = schema.storefrontWebhookEvents;
+  const receivedAt = clock.now();
+  const rows = await db
+    .select({ id: events.id, status: events.status, receivedAt: events.receivedAt })
+    .from(events)
+    .where(
+      and(
+        eq(events.providerEventId, input.event.eventId),
+        eq(events.provider, input.provider),
+        or(
+          eq(events.schoolId, input.schoolId),
+          // Recorded before events carried their school: the same body is the
+          // same event. Anything else is processed, which repeats safely.
+          and(isNull(events.schoolId), eq(events.payload, input.rawBody)),
+        ),
+      ),
+    )
+    .limit(2);
+  if (rows.some((row) => row.status === "processed" || row.status === "ignored")) {
+    return { outcome: "duplicate" };
+  }
+  const existing = rows[0];
+  if (existing) {
+    if (
+      existing.status === "received" &&
+      receivedAt.getTime() - existing.receivedAt.getTime() < WEBHOOK_PROCESSING_MS
+    ) {
+      return { outcome: "in_progress" };
+    }
+    const [claimed] = await db
+      .update(events)
+      .set({ status: "received", error: null, receivedAt, processedAt: null })
+      .where(
+        and(
+          eq(events.id, existing.id),
+          eq(events.status, existing.status),
+          eq(events.receivedAt, existing.receivedAt),
+        ),
+      )
+      .returning({ id: events.id });
+    return claimed
+      ? { outcome: "claimed", id: claimed.id }
+      : { outcome: "in_progress" };
+  }
+  const [inserted] = await db
+    .insert(events)
+    .values({
+      id: uuidv7(clock),
+      schoolId: input.schoolId,
+      provider: input.provider,
+      providerEventId: input.event.eventId,
+      eventType: input.event.eventType,
+      payload: input.rawBody,
+      status: "received",
+      error: null,
+      receivedAt,
+      processedAt: null,
+    })
+    .onConflictDoNothing()
+    .returning({ id: events.id });
+  return inserted
+    ? { outcome: "claimed", id: inserted.id }
+    : { outcome: "in_progress" };
+}
+
 export async function receivePaymentWebhook(
   db: AppDb,
   providerName: "stripe" | "razorpay",
@@ -3271,8 +3231,8 @@ export async function receivePaymentWebhook(
   // account may serve other apps too), or names a provider the school never
   // set up, is acknowledged and dropped: failing it would only make the
   // provider retry it for days and eventually switch the endpoint off.
-  const schoolId = await webhookSchoolId(db, rawBody);
-  if (!schoolId) {
+  const candidates = await webhookSchoolCandidates(db, rawBody);
+  if (candidates.length === 0) {
     // Stripe can open a dispute the moment a charge succeeds, before the
     // checkout's completion has recorded the payment it disputes. The
     // dispute carries no CourseLit metadata, so until then it can't be
@@ -3283,47 +3243,60 @@ export async function receivePaymentWebhook(
     }
     return { ok: true, duplicate: false, status: "ignored" };
   }
-  const provider = await getConfiguredPaymentProvider(db, schoolId, providerName, paymentProviderOverride);
-  if (!provider) return { ok: true, duplicate: false, status: "ignored" };
-  let event: NormalizedPaymentEvent;
-  try {
-    provider.verifyWebhook(rawBody, headers, clock.now());
-    event = provider.parseWebhook(rawBody, headers);
-  } catch (caught) {
+  // The event belongs to the school whose secret signed it, whichever of the
+  // schools its contents point to comes first.
+  let accepted: {
+    schoolId: string;
+    provider: PaymentProvider;
+    event: NormalizedPaymentEvent;
+  } | null = null;
+  const refusals: Array<{ school: string; error: string }> = [];
+  for (const candidate of candidates) {
+    const configured = await getConfiguredPaymentProvider(
+      db,
+      candidate,
+      providerName,
+      paymentProviderOverride,
+    );
+    if (!configured) continue;
+    try {
+      configured.verifyWebhook(rawBody, headers, clock.now());
+      accepted = {
+        schoolId: candidate,
+        provider: configured,
+        event: configured.parseWebhook(rawBody, headers),
+      };
+      break;
+    } catch (caught) {
+      refusals.push({
+        school: candidate,
+        error: caught instanceof Error ? caught.message : String(caught),
+      });
+    }
+  }
+  if (!accepted) {
+    if (refusals.length === 0) return { ok: true, duplicate: false, status: "ignored" };
     console.warn("[CourseLit] Payment webhook rejected", {
       provider: providerName,
-      school: schoolId,
+      refusals,
       requestId,
-      error: caught instanceof Error ? caught.message : String(caught),
     });
     return error("unauthenticated");
   }
-  const existing = await db.select({ id: schema.storefrontWebhookEvents.id, status: schema.storefrontWebhookEvents.status }).from(schema.storefrontWebhookEvents).where(eq(schema.storefrontWebhookEvents.providerEventId, event.eventId)).limit(1);
-  const receivedAt = clock.now();
-  // A provider redelivers an event we failed to process (e.g. the payment
-  // provider API was briefly down); process it again rather than swallowing
-  // it as a duplicate, or the learner pays and never gets access.
-  const retryingFailed = existing[0]?.status === "failed";
-  if (existing[0] && !retryingFailed) return { ok: true, duplicate: true, status: "processed" };
-  if (retryingFailed) {
-    const claimed = await db
-      .update(schema.storefrontWebhookEvents)
-      .set({ status: "received", error: null, receivedAt, processedAt: null })
-      .where(and(eq(schema.storefrontWebhookEvents.id, existing[0]!.id), eq(schema.storefrontWebhookEvents.status, "failed")))
-      .returning({ id: schema.storefrontWebhookEvents.id });
-    if (!claimed[0]) return { ok: true, duplicate: true, status: "processed" };
-  } else {
-    try {
-      await db.insert(schema.storefrontWebhookEvents).values({
-        id: uuidv7(clock), provider: providerName, providerEventId: event.eventId,
-        eventType: event.eventType, payload: rawBody, status: "received", error: null,
-        receivedAt, processedAt: null,
-      });
-    } catch (caught) {
-      if (String(caught).includes("storefront_webhook_events_provider_event_id_key")) return { ok: true, duplicate: true, status: "processed" };
-      throw caught;
-    }
-  }
+  const { schoolId, provider } = accepted;
+  let event = accepted.event;
+  const claim = await claimWebhookEvent(
+    db,
+    { schoolId, provider: providerName, event, rawBody },
+    clock,
+  );
+  if (claim.outcome === "duplicate")
+    return { ok: true, duplicate: true, status: "processed" };
+  // Another delivery is being processed. Acknowledging this one would lose
+  // the event if that one never finishes, so the provider is asked to retry.
+  if (claim.outcome === "in_progress")
+    return error("conflict", { reason: "webhook_in_progress" });
+  const claimed = eq(schema.storefrontWebhookEvents.id, claim.id);
   try {
     if (provider.completeWebhookEvent) event = await provider.completeWebhookEvent(event);
     const scope: PaymentWebhookScope = { schoolId, provider: providerName };
@@ -3336,19 +3309,31 @@ export async function receivePaymentWebhook(
       requestId,
       provider,
     );
-    const status = communityStatus ?? await processPaymentEvent(
-      db,
-      scope,
-      event.eventType,
-      event.data,
-      clock,
-      requestId,
-      provider,
-    );
-    await db.update(schema.storefrontWebhookEvents).set({ status, processedAt: clock.now() }).where(eq(schema.storefrontWebhookEvents.providerEventId, event.eventId));
+    const status =
+      communityStatus ??
+      (await processPaymentEvent(
+        db,
+        scope,
+        event.eventType,
+        event.data,
+        clock,
+        requestId,
+        provider,
+      ));
+    await db
+      .update(schema.storefrontWebhookEvents)
+      .set({ status, processedAt: clock.now() })
+      .where(claimed);
     return { ok: true, duplicate: false, status };
   } catch (caught) {
-    await db.update(schema.storefrontWebhookEvents).set({ status: "failed", error: caught instanceof Error ? caught.message : "webhook_processing_failed", processedAt: clock.now() }).where(eq(schema.storefrontWebhookEvents.providerEventId, event.eventId));
+    await db
+      .update(schema.storefrontWebhookEvents)
+      .set({
+        status: "failed",
+        error: caught instanceof Error ? caught.message : "webhook_processing_failed",
+        processedAt: clock.now(),
+      })
+      .where(claimed);
     return error("validation_failed", { reason: "webhook_processing_failed" });
   }
 }
