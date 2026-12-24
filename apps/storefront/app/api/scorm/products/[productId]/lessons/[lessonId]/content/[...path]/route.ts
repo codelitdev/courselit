@@ -1,10 +1,10 @@
-import { unzipSync } from "fflate";
 import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { forwardedForHeaders } from "@/lib/forwarded-for";
 import { resolveSchoolForRequest } from "@/lib/school-resolution";
+import { extractZip } from "@/lib/scorm-extract";
 
 const API_URL = (process.env.API_URL ?? "http://127.0.0.1:4000").replace(/\/$/, "");
 const LEARNER_SESSION_COOKIE = "courselit.learner.session";
@@ -47,15 +47,6 @@ function safeRequestedPath(value: string): string | null {
     return null;
   }
   return segments.join("/");
-}
-
-function safeZipPath(value: string): string | null {
-  if (!value || value.includes("\\") || value.startsWith("/") || /^[a-zA-Z]:/.test(value)) {
-    return null;
-  }
-  const segments = value.split("/").filter((segment) => segment && segment !== ".");
-  if (segments.some((segment) => segment === "..") || segments.length === 0) return null;
-  return segments.join(path.sep);
 }
 
 async function findFileCaseInsensitive(baseDir: string, requestedPath: string) {
@@ -114,19 +105,7 @@ async function extractPackage(mediaId: string, url: string): Promise<void> {
     if (contentLength > MAX_PACKAGE_BYTES) throw new Error("scorm_package_too_large");
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes.byteLength > MAX_PACKAGE_BYTES) throw new Error("scorm_package_too_large");
-    const files = unzipSync(bytes);
-    await mkdir(packageDir, { recursive: true });
-    const resolvedRoot = path.resolve(packageDir);
-    for (const [entryName, content] of Object.entries(files) as Array<
-      [string, Uint8Array]
-    >) {
-      const safePath = safeZipPath(entryName);
-      if (!safePath) continue;
-      const destination = path.resolve(packageDir, safePath);
-      if (!destination.startsWith(`${resolvedRoot}${path.sep}`)) continue;
-      await mkdir(path.dirname(destination), { recursive: true });
-      await writeFile(destination, content);
-    }
+    await extractZip(bytes, packageDir);
     await writeFile(marker, new Date().toISOString());
   } finally {
     const { unlink } = await import("node:fs/promises");
