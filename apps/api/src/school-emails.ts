@@ -443,6 +443,11 @@ async function loadSchool(
   return school ? { name: school.name, i18n: createLearnerTranslator(school.locale) } : null;
 }
 
+/**
+ * The account an email is for, or null when it isn't active: a deactivated
+ * account can't sign in, and one being deleted is on its way out. Receipts and
+ * other mail about money don't go through here.
+ */
 async function loadRecipient(db: AppDb, schoolId: string, schoolAccountId: string) {
   const [account] = await db
     .select({
@@ -457,7 +462,7 @@ async function loadRecipient(db: AppDb, schoolId: string, schoolAccountId: strin
       ),
     )
     .limit(1);
-  if (!account || account.status === "deletion_pending") return null;
+  if (account?.status !== "active") return null;
   return account;
 }
 

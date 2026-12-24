@@ -162,6 +162,7 @@
     "cancelling": "Cancelando…",
     "requestError": "Não foi possível enviar seu pedido. Tente novamente.",
     "requestOwnerError": "Você é dono desta escola, então sua conta não pode ser excluída. Transfira a propriedade primeiro.",
+    "requestRateLimited": "Você já enviou e retirou seu pedido várias vezes hoje. Tente novamente amanhã.",
     "cancelError": "Não foi possível cancelar seu pedido. Tente novamente.",
     "confirmTitle": "Pedir a exclusão da sua conta?",
     "confirmBody": "A escola será avisada. Depois que ela excluir sua conta, você perde seus cursos, comunidades, progresso e certificados, e isso não pode ser desfeito. Baixe seus dados antes se quiser uma cópia.",

@@ -247,6 +247,38 @@ describe.serial("digital downloads", () => {
     const both = await Promise.all([open(), open()]);
     expect(both.map((result) => result.ok)).toEqual([true, false]);
     expect(reads).toBe(1);
+
+    // A file on a schedule joins the archive when it unlocks.
+    const unlockAt = (offsetMs: number) =>
+      runtime.db
+        .update(schema.lessons)
+        .set({ dripAt: new Date(clock.now().getTime() + offsetMs) });
+    await unlockAt(60_000);
+    const files = async () => {
+      const next = await dispatch(runtime, {
+        method: "POST",
+        path: `/v1/learner/products/${productId}/download`,
+        headers: { cookie: learnerCookie, "x-school-id": world.schoolA.publicId },
+        body: {},
+      });
+      const result = await serveLearnerDownload(
+        runtime.db,
+        mediaLit,
+        {
+          schoolId: world.schoolA.id,
+          learnerId: session.value.learner.id,
+          token: (next.body as { token: string }).token,
+          requestId: "download-scheduled",
+          fetchAsset: async () => new TextEncoder().encode("hello"),
+        },
+        clock,
+      );
+      if (!result.ok) throw new Error("download_failed");
+      return result.value.kind === "zip" ? Object.keys(unzipSync(result.value.bytes)) : [];
+    };
+    expect(await files()).toEqual([]);
+    await unlockAt(0);
+    expect(await files()).toEqual(["files/handout.txt"]);
     await runtime.close();
   });
 

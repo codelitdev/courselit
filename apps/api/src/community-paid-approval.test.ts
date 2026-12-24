@@ -261,6 +261,9 @@ describe("communityJoinStatus", () => {
     expect(communityJoinStatus({ autoAcceptMembers: false, previousStatus: "rejected" })).toBe(
       "rejected",
     );
+    expect(communityJoinStatus({ autoAcceptMembers: true, previousStatus: "rejected" })).toBe(
+      "rejected",
+    );
   });
 });
 
@@ -599,6 +602,102 @@ async function askToJoinFree(setup: Setup) {
   });
   expect(checkout.status).toBe(201);
 }
+
+describe.serial("payments for someone staff turned away or suspended", () => {
+  it("refunds a late payment instead of letting them in where members join freely", async () => {
+    const setup = await setUp();
+    const checkoutId = ((await startCheckout(setup, "Hello")).body as { id: string }).id;
+    const { publicId } = await communityMembership(setup);
+    await dispatch(setup.runtime, {
+      method: "PATCH",
+      path: `/v1/communities/${setup.communityId}`,
+      headers: setup.adminHeaders,
+      body: { autoAcceptMembers: true },
+    });
+    await decide(setup, publicId, { status: "rejected", rejectionReason: "Not a fit" });
+
+    expect(
+      await webhook(setup, "evt-late", "payment.succeeded", paid(checkoutId, "pi_late")),
+    ).toMatchObject({ status: 200 });
+    expect((await communityMembership(setup)).status).toBe("rejected");
+    expect(await learnerSpaces(setup)).toBe(0);
+    expect(setup.provider.refunds).toEqual([
+      expect.objectContaining({ providerPaymentId: "pi_late" }),
+    ]);
+    await setup.runtime.close();
+  });
+
+  it("stays rejected when a payment of the open checkout fails", async () => {
+    const setup = await setUp();
+    const checkoutId = ((await startCheckout(setup, "Hello")).body as { id: string }).id;
+    const { publicId } = await communityMembership(setup);
+    await decide(setup, publicId, { status: "rejected", rejectionReason: "Not a fit" });
+    expect(
+      await webhook(setup, "evt-failed", "payment.failed", paid(checkoutId, "pi_failed")),
+    ).toMatchObject({ status: 200 });
+    expect((await communityMembership(setup)).status).toBe("rejected");
+    await setup.runtime.close();
+  });
+
+  it("cancels a past-due subscription when staff remove the member", async () => {
+    const setup = await setUp();
+    const checkoutId = await payToJoin(setup);
+    const { publicId } = await communityMembership(setup);
+    await decide(setup, publicId, { status: "active" });
+    const pastDue = {
+      subscription_id: SUBSCRIPTION_ID,
+      status: "past_due",
+      metadata: { courselit_community_checkout_id: checkoutId },
+    };
+    expect(
+      await webhook(setup, "evt-past-due", "subscription.past_due", pastDue),
+    ).toMatchObject({ status: 200 });
+    expect((await communityMembership(setup)).status).toBe("payment_failed");
+
+    // Saving nothing new about them leaves the billing alone.
+    await decide(setup, publicId, { role: "member" });
+    expect(setup.provider.cancelledSubscriptions).toEqual([]);
+
+    expect(
+      await decide(setup, publicId, { status: "rejected", rejectionReason: "Removed" }),
+    ).toMatchObject({ status: 200 });
+    expect(setup.provider.cancelledSubscriptions).toEqual([SUBSCRIPTION_ID]);
+
+    // The provider's own notice of the cancellation doesn't lift the rejection.
+    await webhook(setup, "evt-cancelled", "subscription.cancelled", {
+      ...pastDue,
+      status: "cancelled",
+    });
+    expect((await communityMembership(setup)).status).toBe("rejected");
+    await setup.runtime.close();
+  });
+
+  it("returns a suspended request to waiting after a failed renewal", async () => {
+    const setup = await setUp();
+    const checkoutId = await payToJoin(setup);
+    const { id } = await communityMembership(setup);
+    await setup.runtime.db
+      .update(schema.learnerMemberships)
+      .set({
+        status: "banned",
+        statusBeforeBan: "pending",
+        bannedUntil: new Date("2026-03-12T00:00:00.000Z"),
+      })
+      .where(eq(schema.learnerMemberships.id, id));
+    expect(
+      await webhook(setup, "evt-past-due", "subscription.past_due", {
+        subscription_id: SUBSCRIPTION_ID,
+        status: "past_due",
+        metadata: { courselit_community_checkout_id: checkoutId },
+      }),
+    ).toMatchObject({ status: 200 });
+    expect(await communityMembership(setup)).toMatchObject({
+      status: "banned",
+      statusBeforeBan: "pending",
+    });
+    await setup.runtime.close();
+  });
+});
 
 describe.serial("paid join requests: unpaid, late, failed and withdrawn", () => {
   it("won't approve a paid-plan request whose payment never arrived", async () => {

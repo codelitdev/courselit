@@ -269,7 +269,7 @@ describe.serial("certificates", () => {
 
     const verified = await dispatch(runtime, {
       method: "GET",
-      path: `/v1/certificates/${verificationId}`,
+      path: `/v1/public/${world.schoolA.publicId}/certificates/${verificationId}`,
       headers: {},
     });
     expect(verified.status).toBe(200);
@@ -306,7 +306,7 @@ describe.serial("certificates", () => {
 
     const verifiedWithBlankTemplate = await dispatch(runtime, {
       method: "GET",
-      path: `/v1/certificates/${verificationId}`,
+      path: `/v1/public/${world.schoolA.publicId}/certificates/${verificationId}`,
       headers: {},
     });
     expect(verifiedWithBlankTemplate.status).toBe(200);
@@ -326,7 +326,7 @@ describe.serial("certificates", () => {
 
     const verifiedByCertificateId = await dispatch(runtime, {
       method: "GET",
-      path: `/v1/certificates/${certificateId}`,
+      path: `/v1/public/${world.schoolA.publicId}/certificates/${certificateId}`,
       headers: {},
     });
     expect(verifiedByCertificateId.status).toBe(200);
@@ -334,6 +334,16 @@ describe.serial("certificates", () => {
       id: certificateId,
       verificationId,
     });
+
+    // Another school's website doesn't vouch for it.
+    for (const id of [verificationId, certificateId]) {
+      const elsewhere = await dispatch(runtime, {
+        method: "GET",
+        path: `/v1/public/${world.schoolB.publicId}/certificates/${id}`,
+        headers: {},
+      });
+      expect(elsewhere.status).toBe(404);
+    }
 
     const otherSchoolTemplates = await dispatch(runtime, {
       method: "GET",

@@ -162,6 +162,7 @@
     "cancelling": "Cancelling…",
     "requestError": "Unable to send your request. Try again.",
     "requestOwnerError": "You own this school, so your account can't be deleted. Transfer ownership first.",
+    "requestRateLimited": "You've asked and withdrawn several times today. Try again tomorrow.",
     "cancelError": "Unable to cancel your request. Try again.",
     "confirmTitle": "Ask to delete your account?",
     "confirmBody": "The school will be told. Once they delete your account, you lose your courses, communities, progress and certificates, and this can't be undone. Download your data first if you want a copy.",

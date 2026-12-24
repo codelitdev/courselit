@@ -3,6 +3,7 @@ import { type Clock, createPlatformError, serializeDate, uuidv7 } from "@codelit
 import { and, asc, eq, gt } from "drizzle-orm";
 import { ActivityType, recordActivity } from "./activities.js";
 import { createKeyedQueue, withArchiveSlot, zipFiles } from "./archive-build.js";
+import { lessonUnlockedFor } from "./catalog.js";
 import * as schema from "./db/schema/index.js";
 import { isAssetOfMedia, type MediaLitClient } from "./media.js";
 import type { AppDb } from "./types.js";
@@ -208,8 +209,22 @@ async function buildLearnerDownload(
   const row = rows[0];
   if (!row) return { ok: false, error: createPlatformError("not_found") };
 
-  const lessons = await db
-    .select({ id: schema.lessons.id, position: schema.lessons.position })
+  // Files on a schedule stay out of the archive until they unlock, as on the
+  // product's page.
+  const sections = await db
+    .select()
+    .from(schema.productSections)
+    .where(eq(schema.productSections.productId, row.product.id))
+    .orderBy(asc(schema.productSections.position));
+  const published = await db
+    .select({
+      id: schema.lessons.id,
+      position: schema.lessons.position,
+      sectionId: schema.lessons.sectionId,
+      requiresEnrollment: schema.lessons.requiresEnrollment,
+      dripDelaySeconds: schema.lessons.dripDelaySeconds,
+      dripAt: schema.lessons.dripAt,
+    })
     .from(schema.lessons)
     .where(
       and(
@@ -219,6 +234,9 @@ async function buildLearnerDownload(
       ),
     )
     .orderBy(asc(schema.lessons.position), asc(schema.lessons.id));
+  const lessons = published.filter((lesson) =>
+    lessonUnlockedFor(lesson, sections, row.membership.createdAt, now),
+  );
   if (lessons.length === 0) {
     return { ok: true, value: { kind: "empty", message: "digital_download_no_files" } };
   }

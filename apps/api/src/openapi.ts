@@ -114,6 +114,7 @@ function tagForPath(path: string | undefined): OpenApiTag {
   if (/^\/v1\/public\/[^/]+\/checkout-sessions(?:\/|$)/.test(path)) {
     return "Storefront & Payments";
   }
+  if (/^\/v1\/public\/[^/]+\/certificates\//.test(path)) return "Certificates";
   if (isPathOrChild(path, "/v1/public")) return "Public Website";
   if (
     isPathOrChild(path, "/v1/school/website") ||
@@ -131,7 +132,6 @@ function tagForPath(path: string | undefined): OpenApiTag {
   }
   if (isPathOrChild(path, "/v1/billing")) return "Platform Billing";
   if (
-    isPathOrChild(path, "/v1/certificates") ||
     isPathOrChild(path, "/v1/certificate-templates")
   ) {
     return "Certificates";

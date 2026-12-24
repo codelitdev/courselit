@@ -162,6 +162,7 @@
     "cancelling": "Annullamento…",
     "requestError": "Impossibile inviare la tua richiesta. Riprova.",
     "requestOwnerError": "Sei il proprietario di questa scuola, quindi il tuo account non può essere eliminato. Trasferisci prima la proprietà.",
+    "requestRateLimited": "Oggi hai già inviato e ritirato la richiesta più volte. Riprova domani.",
     "cancelError": "Impossibile annullare la tua richiesta. Riprova.",
     "confirmTitle": "Chiedere di eliminare il tuo account?",
     "confirmBody": "La scuola verrà avvisata. Una volta eliminato il tuo account, perderai corsi, community, progressi e certificati, e l'operazione non può essere annullata. Scarica prima i tuoi dati se ne vuoi una copia.",

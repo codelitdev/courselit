@@ -162,6 +162,7 @@
     "cancelling": "Cancelando…",
     "requestError": "No se pudo enviar tu solicitud. Inténtalo de nuevo.",
     "requestOwnerError": "Eres dueño de esta escuela, así que tu cuenta no se puede eliminar. Primero transfiere la propiedad.",
+    "requestRateLimited": "Hoy ya enviaste y retiraste tu solicitud varias veces. Inténtalo mañana.",
     "cancelError": "No se pudo cancelar tu solicitud. Inténtalo de nuevo.",
     "confirmTitle": "¿Pedir que se elimine tu cuenta?",
     "confirmBody": "Se avisará a la escuela. Cuando elimine tu cuenta, perderás tus cursos, comunidades, progreso y certificados, y no se podrá deshacer. Descarga tus datos antes si quieres una copia.",

@@ -1228,6 +1228,8 @@ export async function ensureLearnerProductMembership(
     joiningReason?: string;
     rejectionReason?: string | null;
     sessionId?: string | null;
+    subscriptionId?: string | null;
+    subscriptionMethod?: string | null;
     isIncludedInPlan?: boolean;
     parentMembershipId?: string | null;
     requestId: string;
@@ -1249,6 +1251,8 @@ export async function ensureLearnerProductMembership(
       joiningReason: input.joiningReason,
       rejectionReason: input.rejectionReason,
       sessionId: input.sessionId,
+      subscriptionId: input.subscriptionId,
+      subscriptionMethod: input.subscriptionMethod,
       isIncludedInPlan: input.isIncludedInPlan,
       parentMembershipId: input.parentMembershipId,
     },
@@ -1375,6 +1379,11 @@ export async function ensureLearnerProductMembershipForPublicSignup(
         ...input,
         product,
         paymentPlanId,
+        // Free access belongs to no checkout: one left unpaid, or a
+        // subscription that ended, no longer has a say in it.
+        ...(existing?.status === "active"
+          ? {}
+          : { sessionId: null, subscriptionId: null, subscriptionMethod: null }),
       },
       clock,
     );

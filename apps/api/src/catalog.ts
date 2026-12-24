@@ -620,6 +620,28 @@ export function sectionUnlockAt(
   return sectionUnlockTimes(rows, enrollmentStartedAt).get(sectionId) ?? null;
 }
 
+/**
+ * Whether a published lesson, and the section it sits in, have unlocked for
+ * someone whose access started at `accessStartedAt`. `sections` are all of the
+ * product's sections, in order.
+ */
+export function lessonUnlockedFor(
+  lesson: Pick<
+    typeof schema.lessons.$inferSelect,
+    "sectionId" | "requiresEnrollment" | "dripDelaySeconds" | "dripAt"
+  >,
+  sections: (typeof schema.productSections.$inferSelect)[],
+  accessStartedAt: Date,
+  now: Date,
+): boolean {
+  const section = sections.find((candidate) => candidate.id === lesson.sectionId);
+  const sectionAt = section ? sectionUnlockAt(sections, section.id, accessStartedAt) : null;
+  if (section?.dripEnabled && (!sectionAt || sectionAt > now)) return false;
+  if (!lesson.requiresEnrollment) return true;
+  const lessonAt = lessonUnlockAt(lesson, accessStartedAt);
+  return (!lessonAt || lessonAt <= now) && (!sectionAt || sectionAt <= now);
+}
+
 export async function getProduct(
   db: AppDb,
   school: { schoolId: string; publicId: string },

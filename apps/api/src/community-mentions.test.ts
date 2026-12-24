@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mentionTextNode } from "@courselit/api-contract/community-mentions";
 import { and, eq } from "drizzle-orm";
+import { MENTION_EMAILS_PER_RECIPIENT_HOUR } from "./community-mentions.js";
 import * as schema from "./db/schema/index.js";
 import { DIGEST_NOTIFICATION_TYPES, holdsForDigest } from "./notification-digest.js";
 import { runQueuedNotificationFanouts } from "./notification-fanout-jobs.js";
@@ -423,6 +424,84 @@ describe("mention notifications", () => {
         ),
       );
     expect(held).toHaveLength(1);
+  });
+});
+
+describe("who hears about a comment", () => {
+  it("leaves out people who can no longer open the space", async () => {
+    const postId = await post("dave", hangoutSpaceId, "Thread");
+    await comment("carol", postId, "Following along");
+    const commentNotes = async (key: string) =>
+      (
+        await runtime.db
+          .select()
+          .from(schema.notifications)
+          .where(eq(schema.notifications.schoolAccountId, await accountIdOf(key)))
+      ).filter((row) => row.href?.includes(postId)).length;
+    await comment("bob", postId, "First");
+    expect(await commentNotes("carol")).toBe(1);
+    const carolMembership = and(
+      eq(schema.learnerMemberships.schoolAccountId, await accountIdOf("carol")),
+      eq(schema.learnerMemberships.entityType, "community"),
+    );
+    await runtime.db
+      .update(schema.learnerMemberships)
+      .set({ status: "expired" })
+      .where(carolMembership);
+    const before = await commentNotes("dave");
+    await comment("bob", postId, "Second");
+    await runtime.db
+      .update(schema.learnerMemberships)
+      .set({ status: "active" })
+      .where(carolMembership);
+    expect(await commentNotes("carol")).toBe(1);
+    expect(await commentNotes("dave")).toBe(before + 1);
+  });
+});
+
+describe("mention emails", () => {
+  const mentionEmails = async (key: string) => {
+    const notes = new Set(
+      (await mentionNotifications(key)).map((row) => `notification:${row.publicId}`),
+    );
+    const jobs = await runtime.db.select().from(schema.integrationOutboxJobs);
+    return jobs.filter((job) =>
+      notes.has((job.payload as { idempotencyKey?: string }).idempotencyKey ?? ""),
+    ).length;
+  };
+
+  it("stop after a few an hour from one member, and carry on in the app", async () => {
+    const postId = await post("erin", hangoutSpaceId, "Busy thread");
+    const total = MENTION_EMAILS_PER_RECIPIENT_HOUR + 2;
+    for (const key of ["owner", "alice"]) {
+      const [notes, emails] = [await mentionCount(key), await mentionEmails(key)];
+      for (let index = 0; index < total; index += 1) {
+        await comment("erin", postId, doc("Hey ", `@${key}`));
+      }
+      expect(await mentionCount(key)).toBe(notes + total);
+      expect(await mentionEmails(key)).toBe(emails + MENTION_EMAILS_PER_RECIPIENT_HOUR);
+    }
+  });
+
+  it("don't go to a deactivated account", async () => {
+    const accountId = await accountIdOf("dave");
+    const setStatus = (status: "active" | "deactivated") =>
+      runtime.db
+        .update(schema.schoolAccounts)
+        .set({ status })
+        .where(eq(schema.schoolAccounts.id, accountId));
+    const queued = async () =>
+      (await runtime.db.select().from(schema.integrationOutboxJobs)).filter(
+        (job) => (job.payload as { to?: string }).to === "dave@mentions.test",
+      ).length;
+    const postId = await post("dave", hangoutSpaceId, "Before I go");
+    const before = await queued();
+    await setStatus("deactivated");
+    await comment("fay", postId, "A comment on your post");
+    await setStatus("active");
+    expect(await queued()).toBe(before);
+    await comment("fay", postId, "Another comment on your post");
+    expect(await queued()).toBe(before + 1);
   });
 });
 

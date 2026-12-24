@@ -677,8 +677,11 @@ export async function listLearnerCertificates(
   );
 }
 
+/** Looks a certificate up for the website of `schoolId`, the school that must
+ * have issued it. */
 export async function verifyCertificate(
   db: AppDb,
+  schoolId: string,
   verificationId: string,
 ): Promise<CertificateVerificationDto | null> {
   const rows = await db
@@ -711,6 +714,7 @@ export async function verifyCertificate(
           eq(schema.certificates.verificationId, verificationId),
           eq(schema.certificates.publicId, verificationId),
         ),
+        eq(schema.certificates.schoolId, schoolId),
         isNull(schema.certificates.revokedAt),
       ),
     )

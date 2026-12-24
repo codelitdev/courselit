@@ -23,6 +23,28 @@ describe("comment threads", () => {
     ).toBe("z");
   });
 
+  it("reads a very deep chain of replies once per comment", () => {
+    const chain = Array.from({ length: 20_000 }, (_, index) => ({
+      id: `r${index}`,
+      parentCommentId: index === 0 ? null : `r${index - 1}`,
+      createdAt: at(index),
+    }));
+    // Newest first, so every walk could go all the way up.
+    const started = performance.now();
+    const roots = commentRoots([...chain].reverse());
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(new Set(roots.values())).toEqual(new Set(["r0"]));
+    expect(roots.size).toBe(chain.length);
+  });
+
+  it("does not hang on comments that reply to each other", () => {
+    const loop = [
+      { id: "x", parentCommentId: "y", createdAt: at(1) },
+      { id: "y", parentCommentId: "x", createdAt: at(2) },
+    ];
+    expect(commentRoots(loop).size).toBe(2);
+  });
+
   it("pages whole threads in order, forwards, backwards and from an anchor", () => {
     const first = commentThreadPage(rows, { limit: 2 });
     expect(first.ids).toEqual(["a", "a1", "a1x", "b", "b1"]);

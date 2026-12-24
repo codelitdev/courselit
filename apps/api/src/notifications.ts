@@ -162,6 +162,8 @@ export async function createAdminNotification(
     href?: string | null;
     /** Richer content for the email than the in-app title and body. */
     email?: NotificationEmailContent;
+    /** Show it in the app only, whatever the recipient's email preference. */
+    skipEmail?: boolean;
   },
   clock: Clock,
 ) {
@@ -198,7 +200,10 @@ export async function createAdminNotification(
     readAt: null,
     createdAt: now,
   };
-  if (effectiveEmailEnabled("staff", input.type, preference?.emailEnabled)) {
+  if (
+    !input.skipEmail &&
+    effectiveEmailEnabled("staff", input.type, preference?.emailEnabled)
+  ) {
     await queueNotificationEmail(
       db,
       {
@@ -390,6 +395,8 @@ export type LearnerNotificationInput = {
   detail?: string | null;
   /** How the email competes for the school's daily cap; by type when unset. */
   emailPriority?: NotificationEmailPriority;
+  /** Show it in the app (and the daily digest) only, without an email of its own. */
+  skipEmail?: boolean;
 };
 
 export type CreatedLearnerNotifications = {
@@ -507,7 +514,7 @@ export async function createLearnerNotifications(
         digestedAt: null,
         included: null,
       });
-    } else if (emailEnabled) {
+    } else if (emailEnabled && !input.skipEmail) {
       emails.push({
         schoolAccountId: input.schoolAccountId,
         notificationId: row.publicId,

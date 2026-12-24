@@ -35,7 +35,8 @@ export async function activeCommunitySubscriptions(
     | { schoolId: string; schoolAccountId?: string; communityId: string },
 ): Promise<ActiveCommunitySubscription[]> {
   const conditions = [
-    eq(schema.communitySubscriptions.status, "active"),
+    // A past-due subscription still bills: the provider retries the charge.
+    inArray(schema.communitySubscriptions.status, ["active", "past_due"]),
     eq(schema.communityCheckoutAttempts.schoolId, input.schoolId),
   ];
   if (input.schoolAccountId) {

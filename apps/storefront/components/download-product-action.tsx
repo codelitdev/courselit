@@ -6,6 +6,14 @@ import { useTranslations } from "use-intl";
 import { LearnerButton, LearnerText2 } from "@/components/themed-page-builder";
 import { learnerHeaders } from "@/lib/school";
 
+/** Whether a download product has a file the learner can get now: one that is
+ * locked until a later date has no media yet. */
+export function hasAvailableFile(
+  lessons: readonly { mediaId?: string | null }[] | null | undefined,
+): boolean {
+  return Boolean(lessons?.some((lesson) => lesson.mediaId));
+}
+
 /** Prepares a fresh download link for a digital download the learner owns
  * and starts the download. Every learner path to a purchased download
  * product renders this. */

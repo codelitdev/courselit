@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { CourseLitLoading } from "@/components/course-lit-loader";
 import { CourseLitBadgeStrip } from "@/components/courselit-badge";
+import { publicApiPath, useSchoolId } from "@/components/school-context";
 import { useSignedInVisitor } from "@/components/use-header-account";
 import {
   LearnerButton as Button,
@@ -36,14 +37,19 @@ export default function CertificateVerificationPage() {
   const t = useTranslations("certificates");
   const format = useFormatter();
   const params = useParams<{ verificationId: string }>();
+  const schoolId = useSchoolId();
   const [certificate, setCertificate] = useState<Certificate | null>(null);
   const [state, setState] = useState<"loading" | "found" | "missing">("loading");
   const signedIn = useSignedInVisitor();
 
   useEffect(() => {
-    void fetch(`/api/v1/certificates/${encodeURIComponent(params.verificationId)}`, {
-      cache: "no-store",
-    }).then(async (response) => {
+    void fetch(
+      publicApiPath(
+        schoolId,
+        `/certificates/${encodeURIComponent(params.verificationId)}`,
+      ),
+      { cache: "no-store" },
+    ).then(async (response) => {
       if (!response.ok) {
         setState("missing");
         return;
@@ -51,7 +57,7 @@ export default function CertificateVerificationPage() {
       setCertificate((await response.json()) as Certificate);
       setState("found");
     });
-  }, [params.verificationId]);
+  }, [schoolId, params.verificationId]);
 
   return (
     <main className="certificate-page">

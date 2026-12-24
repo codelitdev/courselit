@@ -156,6 +156,24 @@ describe.serial("learners enrolling themselves", () => {
     ]);
   });
 
+  it("leaves nothing of an unpaid checkout behind", async () => {
+    const { id, planIds } = await course("Changed their mind", [FREE, PAID]);
+    const checkout = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/learner/checkout",
+      headers: { ...learner, "idempotency-key": "changed-mind" },
+      body: { planId: planIds[1] },
+    });
+    expect(checkout.status).toBe(201);
+    expect(await memberships(id)).toMatchObject([
+      { status: "pending", paymentPlanId: planIds[1] },
+    ]);
+    expect((await enrol(id)).status).toBe(201);
+    expect(await memberships(id)).toMatchObject([
+      { status: "active", paymentPlanId: planIds[0], sessionId: null, subscriptionId: null },
+    ]);
+  });
+
   it("keeps out a learner staff turned away", async () => {
     const { id } = await course("Turned away", [FREE]);
     expect((await enrol(id)).status).toBe(201);
