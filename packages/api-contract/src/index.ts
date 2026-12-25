@@ -4375,10 +4375,17 @@ export const importContactsResultSchema = z.object({
 });
 export type ImportContactsResult = z.infer<typeof importContactsResultSchema>;
 
+/** A contact's photo: an image in the school's media library, by its ID. */
+export const contactAvatarInputSchema = z
+  .object({ mediaId: z.string().min(1) })
+  .describe(
+    "A public PNG, JPEG or WebP image in the school's media library. Its address comes from the library; any address sent is ignored.",
+  );
+
 export const updateContactBodySchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
   bio: z.string().max(2000).optional(),
-  avatar: mediaRefSchema.nullable().optional(),
+  avatar: contactAvatarInputSchema.nullable().optional(),
   status: z.enum(["active", "deactivated"]).optional(),
 });
 export type UpdateContactBody = z.infer<typeof updateContactBodySchema>;

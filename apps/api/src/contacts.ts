@@ -23,6 +23,7 @@ import {
   filterDelegableCourseLitPermissions,
 } from "@courselit/api-contract/team-permissions";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { schoolAvatar } from "./account-images.js";
 import { ActivityType, recordActivity } from "./activities.js";
 import {
   activeCommunitySubscriptions,
@@ -1494,13 +1495,27 @@ export async function updateContact(
     }
   }
 
+  let avatar: typeof account.avatar | undefined;
+  if (body.avatar === null) avatar = null;
+  else if (body.avatar && body.avatar.mediaId !== account.avatar?.mediaId) {
+    avatar = await schoolAvatar(db, { schoolId, mediaId: body.avatar.mediaId });
+    if (!avatar) {
+      return {
+        ok: false,
+        error: createPlatformError("validation_failed", {
+          safeDetails: { reason: "avatar_media_not_found" },
+        }),
+      };
+    }
+  }
+
   const now = clock.now();
   const updates: Partial<typeof schema.schoolAccounts.$inferInsert> = {
     updatedAt: now,
   };
   if (body.name !== undefined) updates.displayName = body.name.trim();
   if (body.bio !== undefined) updates.bio = body.bio.trim();
-  if (body.avatar !== undefined) updates.avatar = body.avatar;
+  if (avatar !== undefined) updates.avatar = avatar;
   if (body.status !== undefined) updates.status = body.status;
 
   const [updated] = await db

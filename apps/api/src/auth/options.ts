@@ -6,12 +6,13 @@ import {
   sessionCookieName,
 } from "@codelitdev/oauth-server-kit/better-auth";
 import { createCimdClientDiscovery } from "@better-auth/cimd";
-import { createAuthMiddleware, getIP } from "better-auth/api";
+import { createAuthMiddleware, getIP, getSessionFromCtx } from "better-auth/api";
 import { captcha, emailOTP } from "better-auth/plugins";
 import { jwt } from "better-auth/plugins/jwt";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import type { BetterAuthOptions } from "better-auth";
 import type { AppDb } from "../types.js";
+import { assertUserPictureAllowed, isGooglePictureUrl } from "../account-images.js";
 import { escapeHtml, sendSystemMail } from "../system-mail.js";
 import { CAPTCHA_AUTH_ENDPOINTS, captchaSettings } from "../captcha.js";
 import { fetchClientMetadataResource } from "./cimd-fetch.js";
@@ -152,8 +153,13 @@ export function buildBetterAuthOptions(input: {
       user: {
         create: {
           // Also covers Google sign-ups, which skip the email-code endpoints.
-          before: async (user: { email: string }) => {
+          before: async (user: { email: string; image?: string | null }) => {
             assertStaffSignUpAllowed(user.email);
+            // The email-code sign-up takes a picture address from the client.
+            // Nobody has uploads yet, so only Google's can be real.
+            if (user.image && !isGooglePictureUrl(user.image)) {
+              return { data: { image: null } };
+            }
           },
           after: async (user: { id: string }, context?: { path?: string } | null) => {
             trackProductEvent({
@@ -179,6 +185,12 @@ export function buildBetterAuthOptions(input: {
     },
     hooks: {
       before: createAuthMiddleware(async (context) => {
+        if (context.path === "/update-user" && input.db) {
+          const image = (context.body as { image?: unknown } | undefined)?.image;
+          // Better Auth itself refuses the request without a session.
+          const session = image ? await getSessionFromCtx(context) : null;
+          if (session) await assertUserPictureAllowed(input.db, session.user, image);
+        }
         const email = (context.body as { email?: unknown } | undefined)?.email;
         if (typeof email !== "string") return;
         // Refuse a new account on a disposable domain before its sign-in code
