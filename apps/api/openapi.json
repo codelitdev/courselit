@@ -100337,11 +100337,6 @@
                     "type": "string",
                     "nullable": true
                   },
-                  "image": {
-                    "type": "string",
-                    "format": "uri",
-                    "nullable": true
-                  },
                   "bio": {
                     "type": "string",
                     "maxLength": 2000
