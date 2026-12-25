@@ -414,6 +414,20 @@ describe("SendLit Service", () => {
       });
       expect(updatedSeqEmail.ok).toBe(true);
 
+      const delayedSeqEmail = await updateSequenceEmail(runtime.db, schoolId, clock, "seq_1", "em_1", {
+        delayHours: 24,
+      });
+      expect(delayedSeqEmail.ok).toBe(true);
+      expect(
+        fetchCalls
+          .filter(
+            (call) =>
+              call.url.endsWith("/sequences/seq_1/emails/em_1") &&
+              call.method === "PATCH",
+          )
+          .at(-1)?.body,
+      ).toEqual({ delayInMillis: 24 * 3600 * 1000 });
+
       const started = await startSequence(runtime.db, schoolId, clock, "seq_1");
       expect(started.ok).toBe(true);
 
