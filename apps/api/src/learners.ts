@@ -12,6 +12,7 @@ import { ActivityType, recordActivity } from "./activities.js";
 import { lessonUnlockAt, sectionUnlockAt } from "./catalog.js";
 import { issueCertificateIfComplete } from "./certificates.js";
 import * as schema from "./db/schema/index.js";
+import { isUniqueViolation } from "./db/unique-violation.js";
 import { normalizeEmail } from "./invitations.js";
 import {
   activeProductMembership,
@@ -1467,18 +1468,30 @@ export async function signUpForLeadMagnet(
     entityType: "product",
     entityId: product.publicId,
   });
-  const granted = await ensureLearnerProductMembershipForPublicSignup(
-    db,
-    {
-      schoolId: input.schoolId,
-      publicSchoolId: input.publicSchoolId,
-      schoolAccountId: account.id,
-      actorId: account.publicId,
-      productPublicId: product.publicId,
-      requestId: input.requestId,
-    },
-    clock,
-  );
+  let granted: Awaited<
+    ReturnType<typeof ensureLearnerProductMembershipForPublicSignup>
+  >;
+  try {
+    granted = await ensureLearnerProductMembershipForPublicSignup(
+      db,
+      {
+        schoolId: input.schoolId,
+        publicSchoolId: input.publicSchoolId,
+        schoolAccountId: account.id,
+        actorId: account.publicId,
+        productPublicId: product.publicId,
+        requestId: input.requestId,
+      },
+      clock,
+    );
+  } catch (error) {
+    // The form was submitted twice at once: the other request gave the
+    // access and sends the email.
+    if (isUniqueViolation(error, "learner_memberships_direct_entity_uidx")) {
+      return { ok: true, value: { email: subscribed.value.email } };
+    }
+    throw error;
+  }
   if (!granted.ok) return granted;
   // Only a new enrolment alerts the team; signing up again doesn't.
   if (!existing) {

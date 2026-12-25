@@ -611,23 +611,33 @@ export async function subscribeNewsletter(
         createdAt: now,
         updatedAt: now,
       })
+      // A double-submitted form signs the same person up twice at once: the
+      // later request carries on with the row the first one made.
+      .onConflictDoNothing()
       .returning();
-    user = created[0];
+    user =
+      created[0] ??
+      (
+        await db.select().from(schema.user).where(eq(schema.user.email, email)).limit(1)
+      )[0];
+    if (!user) return { ok: false, error: createPlatformError("internal_error") };
   }
 
   // Find existing school account
-  let account = (
-    await db
-      .select()
-      .from(schema.schoolAccounts)
-      .where(
-        and(
-          eq(schema.schoolAccounts.schoolId, input.schoolId),
-          eq(schema.schoolAccounts.email, email),
-        ),
-      )
-      .limit(1)
-  )[0];
+  const findAccount = async () =>
+    (
+      await db
+        .select()
+        .from(schema.schoolAccounts)
+        .where(
+          and(
+            eq(schema.schoolAccounts.schoolId, input.schoolId),
+            eq(schema.schoolAccounts.email, email),
+          ),
+        )
+        .limit(1)
+    )[0];
+  let account = await findAccount();
 
   let newlyCreated = false;
   if (account) {
@@ -647,7 +657,6 @@ export async function subscribeNewsletter(
       account = updated[0];
     }
   } else {
-    newlyCreated = true;
     const publicId = createPublicId(CONTACT_PUBLIC_ID_PREFIX, input.clock);
     const created = await db
       .insert(schema.schoolAccounts)
@@ -666,8 +675,11 @@ export async function subscribeNewsletter(
         createdAt: now,
         updatedAt: now,
       })
+      .onConflictDoNothing()
       .returning();
-    account = created[0];
+    newlyCreated = created.length > 0;
+    account = created[0] ?? (await findAccount());
+    if (!account) return { ok: false, error: createPlatformError("internal_error") };
   }
 
   if (!confirmationForm) {
