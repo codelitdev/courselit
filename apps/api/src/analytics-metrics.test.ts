@@ -111,11 +111,15 @@ describe("courseCompletionEvents", () => {
     );
   });
 
-  it("keeps counting certificate holders after the course gains a lesson", () => {
-    const certificates = [{ personId: "done", issuedAt: current }];
+  it("keeps counting recorded finishers once after the course gains a lesson", () => {
+    // Finishing the added lesson too doesn't move the date they first finished.
+    const recorded = [
+      { personId: "done", finishedAt: new Date(current.getTime() + 1_000) },
+      { personId: "done", finishedAt: current },
+    ];
     for (const publishedLessonIds of [["l1", "l2"], ["l1", "l2", "l3"], []]) {
       expect(
-        courseCompletionEvents({ publishedLessonIds, memberships, progress, certificates }),
+        courseCompletionEvents({ publishedLessonIds, memberships, progress, recorded }),
       ).toEqual([{ date: current, value: 1 }]);
     }
   });

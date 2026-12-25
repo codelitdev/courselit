@@ -487,6 +487,35 @@ export async function updateCertificateTemplate(
   });
 }
 
+/** Whether a membership has completed every published lesson of a course. */
+export async function hasFinishedCourse(
+  db: AppDb,
+  input: { schoolId: string; productId: string; membershipId: string },
+): Promise<boolean> {
+  const lessons = await db
+    .select({ id: schema.lessons.id })
+    .from(schema.lessons)
+    .where(
+      and(
+        eq(schema.lessons.schoolId, input.schoolId),
+        eq(schema.lessons.productId, input.productId),
+        eq(schema.lessons.status, "published"),
+      ),
+    );
+  if (lessons.length === 0) return false;
+  const progress = await db
+    .select({ lessonId: schema.lessonProgress.lessonId })
+    .from(schema.lessonProgress)
+    .where(
+      and(
+        eq(schema.lessonProgress.membershipId, input.membershipId),
+        isNotNull(schema.lessonProgress.completedAt),
+      ),
+    );
+  const completed = new Set(progress.map((row) => row.lessonId));
+  return lessons.every((lesson) => completed.has(lesson.id));
+}
+
 export async function issueCertificateIfComplete(
   db: AppDb,
   input: {
@@ -521,28 +550,7 @@ export async function issueCertificateIfComplete(
   if (product[0].kind !== "course") {
     return { courseCompleted: false, certificateId: null };
   }
-  const lessons = await db
-    .select({ id: schema.lessons.id })
-    .from(schema.lessons)
-    .where(
-      and(
-        eq(schema.lessons.schoolId, input.schoolId),
-        eq(schema.lessons.productId, input.productId),
-        eq(schema.lessons.status, "published"),
-      ),
-    );
-  if (lessons.length === 0) return { courseCompleted: false, certificateId: null };
-  const progress = await db
-    .select({ lessonId: schema.lessonProgress.lessonId })
-    .from(schema.lessonProgress)
-    .where(
-      and(
-        eq(schema.lessonProgress.membershipId, input.membershipId),
-        isNotNull(schema.lessonProgress.completedAt),
-      ),
-    );
-  const completed = new Set(progress.map((row) => row.lessonId));
-  if (!lessons.every((lesson) => completed.has(lesson.id))) {
+  if (!(await hasFinishedCourse(db, input))) {
     return { courseCompleted: false, certificateId: null };
   }
   if (!product[0].certificate) return { courseCompleted: true, certificateId: null };

@@ -63,11 +63,16 @@ function dedupeKey(input: RecordActivityInput, id: string): string {
   return createHash("sha256").update(payload).digest("hex");
 }
 
-/** Record an activity without coupling it to notifications or external jobs. */
+/**
+ * Record an activity without coupling it to notifications or external jobs.
+ * `imported` marks one that happened before the school moved here, which is
+ * no new event for product analytics.
+ */
 export async function recordActivity(
   db: AppDb,
   input: RecordActivityInput,
   clock: Clock,
+  options: { imported?: boolean } = {},
 ): Promise<void> {
   const now = clock.now();
   const id = uuidv7(clock);
@@ -87,7 +92,8 @@ export async function recordActivity(
     .onConflictDoNothing({ target: schema.activities.dedupeKey })
     .returning({ id: schema.activities.id });
   // A repeat (same dedupe key) is not a new event for product analytics either.
-  const event = inserted.length ? productEventForActivity(input.type) : null;
+  const event =
+    inserted.length && !options.imported ? productEventForActivity(input.type) : null;
   if (event) {
     const metadata = input.metadata ?? {};
     await trackSchoolEvent(db, input.schoolId, {

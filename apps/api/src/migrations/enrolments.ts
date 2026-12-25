@@ -26,6 +26,8 @@ import { type Clock, createPublicId, uuidv7 } from "@codelitdev/platform";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import type { AppDb } from "../types.js";
+import { ActivityType, recordActivity } from "../activities.js";
+import { hasFinishedCourse } from "../certificates.js";
 import { markLearnerRegistered } from "./learners.js";
 import { mappedInSchool } from "./scope.js";
 
@@ -235,7 +237,11 @@ export async function importLegacyEnrolments(
   };
   const productOf = async (schoolId: string, publicId: string) => {
     const [product] = await db
-      .select({ id: schema.products.id, publicId: schema.products.publicId })
+      .select({
+        id: schema.products.id,
+        publicId: schema.products.publicId,
+        kind: schema.products.kind,
+      })
       .from(schema.products)
       .where(and(eq(schema.products.schoolId, schoolId), eq(schema.products.publicId, publicId)))
       .limit(1);
@@ -427,6 +433,27 @@ export async function importLegacyEnrolments(
           .onConflictDoNothing()
           .returning({ id: schema.lessonProgress.id });
         counts.lessonsCompleted += inserted.length;
+      }
+      const finished =
+        product.kind === "course" &&
+        (await hasFinishedCourse(db, {
+          schoolId: account.schoolId,
+          productId: product.id,
+          membershipId: membershipId!,
+        }));
+      if (finished) {
+        // Keeps them counted as finished when the course gains lessons later.
+        await recordActivity(
+          db,
+          {
+            schoolId: account.schoolId,
+            actorId: account.id,
+            type: ActivityType.COURSE_COMPLETED,
+            entityId: product.publicId,
+          },
+          { now: () => progressAt },
+          { imported: true },
+        );
       }
       const scormLessons = asRecord(asRecord(purchase.scormData)?.lessons) ?? {};
       for (const [lessonSourceId, rawState] of Object.entries(scormLessons)) {
