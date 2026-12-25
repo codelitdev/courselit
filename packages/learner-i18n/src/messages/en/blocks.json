@@ -28,6 +28,7 @@
   "signUpUnavailable": "Sign-up is not available here.",
   "signUpFailed": "Unable to sign you up. Check your email and try again.",
   "checkoutUnavailable": "Checkout is not available here.",
+  "schoolReadOnly": "This school isn't accepting new members or purchases right now.",
   "checkoutFailed": "Unable to start checkout.",
   "checkoutSessionFailed": "Unable to create checkout session.",
   "unableToContinue": "Unable to continue.",

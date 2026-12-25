@@ -54,6 +54,7 @@ import {
   communityPlansIncludingProduct,
 } from "@/lib/community-plans";
 import { lessonForwardHref } from "@/lib/course-viewer-nav";
+import { checkoutRefusal, useLearnerErrorMessage } from "@/lib/learner-errors";
 import { requestLessonCompletion, tracksLessonCompletion } from "@/lib/lesson-completion";
 import { lessonLockState } from "@/lib/lesson-lock";
 import { lessonPageHasQuiz } from "@/lib/lesson-page";
@@ -210,6 +211,7 @@ function AccessActions({
   onSelectedPlanIdChange?: (planId: string) => void;
 }) {
   const t = useTranslations("course");
+  const errorText = useLearnerErrorMessage();
   const formatPlan = useFormatPlan();
   const schoolId = useSchoolId();
   const [internalSelectedPlanId, setInternalSelectedPlanId] = useState<string | null>(
@@ -240,7 +242,15 @@ function AccessActions({
           );
           return;
         }
-        onError(t("access.checkoutFailed"));
+        onError(
+          errorText(
+            checkoutRefusal(
+              response.status,
+              await response.json().catch(() => null),
+              t("access.checkoutFailed"),
+            ),
+          ),
+        );
         return;
       }
       const body = (await response.json()) as { id?: string };

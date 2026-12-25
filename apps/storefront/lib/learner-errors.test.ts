@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { getLearnerMessages, type LearnerLocale } from "@courselit/learner-i18n";
 import { createTranslator } from "use-intl";
-import { learnerErrorMessage } from "./learner-errors";
+import { checkoutRefusal, learnerErrorMessage } from "./learner-errors";
 import { RequestError } from "./request-json";
 
 function errorsTranslator(locale: LearnerLocale) {
@@ -33,5 +33,33 @@ describe("learnerErrorMessage", () => {
     const t = errorsTranslator("fr");
     expect(learnerErrorMessage(t, new Error("Code invalide"))).toBe("Code invalide");
     expect(learnerErrorMessage(t, "nope")).toBe("Une erreur s’est produite. Veuillez réessayer.");
+  });
+});
+
+describe("a read-only school (#1286)", () => {
+  const body = {
+    code: "forbidden",
+    message: "The requested action is not permitted.",
+    details: { reason: "school_read_only" },
+  };
+
+  it("says so in every language, instead of 'no access'", () => {
+    for (const locale of ["en", "es", "fr", "de", "pt-BR", "it"] as const) {
+      const t = errorsTranslator(locale);
+      const message = learnerErrorMessage(t, checkoutRefusal(403, body, "Failed"));
+      expect(message).toBe(t("reasons.school_read_only"));
+      expect(message).not.toBe(t("codes.forbidden"));
+    }
+  });
+
+  it("keeps the screen's own message for other refusals", () => {
+    const t = errorsTranslator("en");
+    const other = { code: "conflict", details: { reason: "plan_archived" } };
+    expect(learnerErrorMessage(t, checkoutRefusal(409, other, "Unable to start checkout."))).toBe(
+      "Unable to start checkout.",
+    );
+    expect(learnerErrorMessage(t, checkoutRefusal(502, null, "Unable to start checkout."))).toBe(
+      "Unable to start checkout.",
+    );
   });
 });

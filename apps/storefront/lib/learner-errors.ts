@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useTranslations } from "use-intl";
-import { RequestError } from "./request-json";
+import { RequestError, requestErrorFrom } from "./request-json";
 
 /** Translator over the `errors` namespace: `useTranslations("errors")`. */
 type ErrorsTranslate = {
@@ -37,6 +37,15 @@ export function learnerErrorMessage(
   if (error instanceof TypeError) return t("network");
   if (error instanceof Error && error.message) return error.message;
   return fallback ?? t("generic");
+}
+
+/**
+ * The error for a checkout the API refused. A read-only school keeps its own
+ * reason, so the learner reads why (#1286); anything else is `message`.
+ */
+export function checkoutRefusal(status: number, body: unknown, message: string): Error {
+  const error = requestErrorFrom(status, body);
+  return error.reason === "school_read_only" ? error : new Error(message);
 }
 
 /** `learnerErrorMessage` bound to the school's language, for client components. */
