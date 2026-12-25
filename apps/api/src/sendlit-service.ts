@@ -995,7 +995,12 @@ export async function updateSequenceEmail(
           if (problem) throw new EmailNotReadyError(problem, emailId, null);
         }
       }
-      return updateSendLitSequenceEmail(auth.teamApiKey, sequenceId, emailId, input as SendLitUpdateSequenceEmailInput, {
+      const { delayHours, ...rest } = input;
+      const update = { ...rest } as SendLitUpdateSequenceEmailInput;
+      if (update.delayInMillis === undefined && delayHours !== undefined) {
+        update.delayInMillis = delayHours * 3600 * 1000;
+      }
+      return updateSendLitSequenceEmail(auth.teamApiKey, sequenceId, emailId, update, {
         config: cfg,
       });
     },
