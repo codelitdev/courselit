@@ -111,6 +111,19 @@ describe("courseCompletionEvents", () => {
     );
   });
 
+  it("keeps counting recorded finishers once after the course gains a lesson", () => {
+    // Finishing the added lesson too doesn't move the date they first finished.
+    const recorded = [
+      { personId: "done", finishedAt: new Date(current.getTime() + 1_000) },
+      { personId: "done", finishedAt: current },
+    ];
+    for (const publishedLessonIds of [["l1", "l2"], ["l1", "l2", "l3"], []]) {
+      expect(
+        courseCompletionEvents({ publishedLessonIds, memberships, progress, recorded }),
+      ).toEqual([{ date: current, value: 1 }]);
+    }
+  });
+
   it("counts a person once across their direct and plan-included memberships", () => {
     const events = courseCompletionEvents({
       publishedLessonIds: ["l1"],

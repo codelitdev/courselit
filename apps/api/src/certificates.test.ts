@@ -85,6 +85,81 @@ describe.serial("certificates", () => {
     await runtime.close();
   });
 
+  it("keeps counting a finisher of a course without certificates when it gains a lesson", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-02T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    const headers = {
+      cookie: world.owner.sessionCookie,
+      "x-school-id": world.schoolA.publicId,
+    };
+    const send = async (
+      method: "GET" | "POST" | "PATCH",
+      path: string,
+      body?: unknown,
+      as: Record<string, string> = headers,
+    ) => {
+      const response = await dispatch(runtime, { method, path, headers: as, body });
+      expect(response.status).toBeLessThan(300);
+      return response;
+    };
+    const product = await send("POST", "/v1/products", { title: "No certificate" });
+    const productId = (product.body as { id: string }).id;
+    await send("POST", `/v1/products/${productId}/plans`, {
+      name: "Free access",
+      kind: "free",
+      amountMinor: 0,
+    });
+    await send("PATCH", `/v1/products/${productId}`, { status: "published" });
+    const addLesson = async (title: string) => {
+      const lesson = await send("POST", `/v1/products/${productId}/lessons`, {
+        title,
+        content: textDoc("Read this"),
+      });
+      const { id } = lesson.body as { id: string };
+      await send("PATCH", `/v1/lessons/${id}`, { status: "published" });
+      return id;
+    };
+    const completions = async () => {
+      const response = await send("GET", `/v1/products/${productId}/analytics?range=7d`);
+      return (response.body as { completions: { count: number } }).completions.count;
+    };
+
+    const first = await addLesson("First");
+    const signedUp = await send(
+      "POST",
+      "/v1/learner/auth/sign-up",
+      {
+        schoolId: world.schoolA.publicId,
+        email: "finisher@example.com",
+        password: "learner-password-1",
+        name: "Finisher",
+      },
+      { "x-school-id": world.schoolA.publicId },
+    );
+    const learner = {
+      cookie: signedUp.headers?.["Set-Cookie"] as string,
+      "x-school-id": world.schoolA.publicId,
+    };
+    await send("POST", "/v1/learner/memberships", { productId }, learner);
+    expect(await completions()).toBe(0);
+    const done = await send("POST", `/v1/learner/lessons/${first}/complete`, {}, learner);
+    expect(done.body).toMatchObject({ courseCompleted: true, certificateId: null });
+    expect(await completions()).toBe(1);
+
+    const second = await addLesson("Second");
+    expect(await completions()).toBe(1);
+    await send("POST", `/v1/learner/lessons/${second}/complete`, {}, learner);
+    expect(await completions()).toBe(1);
+
+    // Someone whose account is gone no longer counts.
+    await runtime.db
+      .delete(schema.schoolAccounts)
+      .where(eq(schema.schoolAccounts.email, "finisher@example.com"));
+    expect(await completions()).toBe(0);
+    await runtime.close();
+  });
+
   it("issues one certificate when the learner completes every published lesson", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-02T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });

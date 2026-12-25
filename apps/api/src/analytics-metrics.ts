@@ -169,6 +169,9 @@ export async function productCustomerRows(
  * One completion per person who has finished every published lesson of a
  * course (the rule that issues the certificate), dated when they finished
  * the last of them. Draft lessons don't count: learners can't see them.
+ * `recorded` holds what was saved when someone finished (their completion
+ * activity, their certificate), so they still count after the course gains
+ * lessons.
  */
 export function courseCompletionEvents(input: {
   publishedLessonIds: readonly string[];
@@ -178,8 +181,8 @@ export function courseCompletionEvents(input: {
     lessonId: string;
     completedAt: Date | null;
   }>;
+  recorded?: ReadonlyArray<{ personId: string; finishedAt: Date }>;
 }): AnalyticsEvent[] {
-  if (input.publishedLessonIds.length === 0) return [];
   const published = new Set(input.publishedLessonIds);
   const byMembership = new Map<string, Map<string, Date>>();
   for (const row of input.progress) {
@@ -190,18 +193,19 @@ export function courseCompletionEvents(input: {
     byMembership.set(row.membershipId, lessons);
   }
   const completedAtByPerson = new Map<string, Date>();
+  const addCompletion = (personId: string, finishedAt: Date) => {
+    const earlier = completedAtByPerson.get(personId);
+    if (!earlier || finishedAt < earlier) completedAtByPerson.set(personId, finishedAt);
+  };
+  for (const row of input.recorded ?? []) addCompletion(row.personId, row.finishedAt);
   for (const membership of input.memberships) {
     const lessons = byMembership.get(membership.id);
-    if (!lessons || lessons.size < published.size) continue;
+    if (published.size === 0 || !lessons || lessons.size < published.size) continue;
     let finishedAt: Date | null = null;
     for (const date of lessons.values()) {
       if (!finishedAt || date > finishedAt) finishedAt = date;
     }
-    if (!finishedAt) continue;
-    const earlier = completedAtByPerson.get(membership.personId);
-    if (!earlier || finishedAt < earlier) {
-      completedAtByPerson.set(membership.personId, finishedAt);
-    }
+    if (finishedAt) addCompletion(membership.personId, finishedAt);
   }
   return [...completedAtByPerson.values()].map((date) => ({ date, value: 1 }));
 }

@@ -1,6 +1,7 @@
-import { and, eq, gte, isNotNull } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull } from "drizzle-orm";
 import { createPlatformError, type Clock, type PlatformError } from "@codelitdev/platform";
 import * as schema from "./db/schema/index.js";
+import { ActivityType } from "./activity-types.js";
 import type { CourseLitPermission } from "./permissions.js";
 import { type OrderBumpActivity, productOrderBumpActivity, productSales } from "./checkout-items.js";
 import type { AppDb } from "./types.js";
@@ -203,6 +204,34 @@ export async function getProductAnalytics(
         isNotNull(schema.lessonProgress.completedAt),
       ),
     );
+  const certificateRows = await db
+    .select({
+      personId: schema.certificates.schoolAccountId,
+      finishedAt: schema.certificates.issuedAt,
+    })
+    .from(schema.certificates)
+    .where(
+      and(
+        eq(schema.certificates.schoolId, ctx.tenantId),
+        eq(schema.certificates.productId, product.id),
+        isNull(schema.certificates.revokedAt),
+      ),
+    );
+  const completionRows = await db
+    .select({
+      personId: schema.activities.actorId,
+      finishedAt: schema.activities.createdAt,
+    })
+    .from(schema.activities)
+    .where(
+      and(
+        eq(schema.activities.schoolId, ctx.tenantId),
+        eq(schema.activities.type, ActivityType.COURSE_COMPLETED),
+        eq(schema.activities.entityId, product.publicId),
+      ),
+    );
+  // Activities outlive a deleted account; its other progress doesn't count either.
+  const members = new Set(membershipRows.map((row) => row.personId));
   const downloadRows = await db
     .select({ date: schema.auditEvents.createdAt })
     .from(schema.auditEvents)
@@ -222,6 +251,10 @@ export async function getProductAnalytics(
           publishedLessonIds: lessonRows.map((lesson) => lesson.id),
           memberships: membershipRows,
           progress: progressRows,
+          recorded: [
+            ...certificateRows,
+            ...completionRows.filter((row) => members.has(row.personId)),
+          ],
         })
       : [];
 

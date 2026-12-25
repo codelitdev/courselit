@@ -1015,6 +1015,52 @@ describe.serial("school import's enrolments", () => {
     ...fields,
   });
 
+  it("records that a learner had finished a course before the move", async () => {
+    const { clock, db } = await setup();
+    const purchases = (completedLessons: string[]) => [
+      { courseId: "course-1", completedLessons, updatedAt: "2025-04-01T00:00:00.000Z" },
+    ];
+    const completed: Record<string, string[]> = {
+      "learner-user": ["lesson-1", "lesson-2"],
+      "unsubscribed-user": ["lesson-1"],
+    };
+    const users = (bundle().collections.get("users") ?? []).map((user) => {
+      const lessons = completed[(user as { userId: string }).userId];
+      return lessons ? { ...(user as object), purchases: purchases(lessons) } : user;
+    });
+    const text = { type: "text", content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }] } };
+    await importSchoolBundle(db, {
+      bundle: bundle({
+        users,
+        courses: [course],
+        lessons: [lesson("lesson-1", text), lesson("lesson-2", text)],
+        paymentplans: [plan("course-plan", { entityId: "course-1", entityType: "course" })],
+        memberships: [
+          membership("enrolment-1", { entityType: "course", entityId: "course-1", paymentPlanId: "course-plan" }),
+          membership("enrolment-2", { entityType: "course", entityId: "course-1", paymentPlanId: "course-plan", userId: "unsubscribed-user" }),
+        ],
+      }),
+      clock,
+      mode: "apply",
+      oneSchool: true,
+    });
+    const [learner] = await db
+      .select({ id: schema.schoolAccounts.id })
+      .from(schema.schoolAccounts)
+      .where(eq(schema.schoolAccounts.publicId, "learner-user"));
+    const recorded = await db
+      .select({
+        actorId: schema.activities.actorId,
+        entityId: schema.activities.entityId,
+        createdAt: schema.activities.createdAt,
+      })
+      .from(schema.activities)
+      .where(eq(schema.activities.type, "course_completed"));
+    expect(recorded).toEqual([
+      { actorId: learner!.id, entityId: "course-1", createdAt: new Date("2025-04-01T00:00:00.000Z") },
+    ]);
+  });
+
   it("moves enrolments with their progress, quiz attempts and certificates", async () => {
     const { clock, db } = await setup();
     const base = bundle();
