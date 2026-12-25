@@ -20,6 +20,7 @@ import { communityEmailDigest } from "./community-moderation.js";
 import * as schema from "./db/schema/index.js";
 import type { CommunityModerationAction } from "./db/schema/index.js";
 import { banInForce, muteInForce } from "./learner-memberships.js";
+import { queueMembershipContactSync } from "./membership-events.js";
 import { type CourseLitPermission, parsePermissions } from "./permissions.js";
 import type { AppDb } from "./types.js";
 
@@ -487,6 +488,12 @@ async function moderate(
         clock,
       );
     }
+    await queueMembershipContactSync(txDb, {
+      membership: existing,
+      previousStatus: existing.status,
+      nextStatus: next.status,
+      clock,
+    });
   });
 
   const [members, subscriptions] = await Promise.all([
