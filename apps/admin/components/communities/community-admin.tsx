@@ -58,6 +58,7 @@ import {
   type StorefrontPlan,
 } from "./community-shared";
 import { inviteErrorMessage } from "@/lib/invite-errors";
+import { planPriceErrorMessage } from "@/lib/plan-price";
 import { trialErrorMessage } from "@/lib/plan-trial";
 
 export type CommunityManageSection =
@@ -89,6 +90,8 @@ function communityApiErrorMessage(error: ApiError | null, fallback: string) {
   if (draft) return draft;
   const trial = trialErrorMessage(error?.details);
   if (trial) return trial;
+  const price = planPriceErrorMessage(error?.details);
+  if (price) return price;
   return inviteErrorMessage(error, fallback);
 }
 

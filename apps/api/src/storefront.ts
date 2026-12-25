@@ -10,8 +10,7 @@ import { majorToMinor, minorToMajor, priceDecimals } from "@courselit/api-contra
 import { and, asc, eq, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import {
-  isPaidPlanKind,
-  paymentProviderRequiredForPlan,
+  planPriceProblem,
   purchasablePlans,
   schoolAcceptsPayments,
 } from "./payment-readiness.js";
@@ -632,12 +631,11 @@ export async function createPlan(
   const currency = await loadSchoolCurrency(db, ctx.tenantId!);
   const checked = validatePlan(input, { currency });
   if (!checked.ok) return checked;
-  if (
-    isPaidPlanKind(checked.value.kind) &&
-    !(await schoolAcceptsPayments(db, ctx.tenantId!, paymentProviderOverride))
-  ) {
-    return { ok: false, error: paymentProviderRequiredForPlan() };
-  }
+  const priceProblem = await planPriceProblem(db, ctx.tenantId!, checked.value, {
+    currency,
+    paymentProviderOverride,
+  });
+  if (priceProblem) return { ok: false, error: priceProblem };
   const trial = resolvePlanTrial(input, {
     kind: checked.value.kind,
     current: null,
@@ -877,12 +875,12 @@ export async function updatePlan(
   };
   const checked = validatePlan(candidate, { currency });
   if (!checked.ok) return { ok: false as const, error: checked.error };
-  if (
-    isPaidPlanKind(checked.value.kind) &&
-    !(await schoolAcceptsPayments(db, ctx.tenantId!, paymentProviderOverride))
-  ) {
-    return { ok: false as const, error: paymentProviderRequiredForPlan() };
-  }
+  const priceProblem = await planPriceProblem(db, ctx.tenantId!, checked.value, {
+    currency,
+    current: row.plan,
+    paymentProviderOverride,
+  });
+  if (priceProblem) return { ok: false as const, error: priceProblem };
   // Trials apply to new sign-ups only: a learner's trial length is fixed
   // on their checkout attempt when it starts.
   const trial = resolvePlanTrial(input, {

@@ -48,6 +48,7 @@ import { ANALYTICS_RANGES, type AnalyticsRange } from "@/lib/analytics";
 import { GO_LIVE_REASON_MESSAGES } from "@/lib/go-live-errors";
 import { INVITE_LIMIT_COPY } from "@/lib/invite-errors";
 import { ORDER_BUMP_REASON_MESSAGES } from "@/lib/order-bump";
+import { planPriceErrorMessage } from "@/lib/plan-price";
 import { TRIAL_REASON_MESSAGES, trialErrorMessage } from "@/lib/plan-trial";
 import {
   canGoLive,
@@ -183,6 +184,7 @@ export function ProductWorkspace({
         const reason = body?.details?.reason;
         throw new Error(
           trialErrorMessage(body?.details) ??
+            planPriceErrorMessage(body?.details) ??
             (reason && REASON_MESSAGES[reason]) ??
             body?.message ??
             "The request could not be completed.",
