@@ -10,6 +10,7 @@ import { majorToMinor, minorToMajor, priceDecimals } from "@courselit/api-contra
 import { and, asc, eq, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import {
+  isPaidPlanKind,
   planPriceProblem,
   purchasablePlans,
   schoolAcceptsPayments,
@@ -468,6 +469,19 @@ function duplicatePlanError(): { ok: false; error: PlatformError } {
   };
 }
 
+/**
+ * A lead magnet gives its product away through its one free plan and stops
+ * taking sign-ups when that changes, so the switch has to go off first.
+ */
+function leadMagnetPlanError(): { ok: false; error: PlatformError } {
+  return {
+    ok: false,
+    error: createPlatformError("conflict", {
+      safeDetails: { reason: "lead_magnet_needs_only_free_plan" },
+    }),
+  };
+}
+
 function isDuplicatePlan(
   candidate: NormalizedPlan,
   existing: typeof schema.storefrontPlans.$inferSelect,
@@ -680,6 +694,12 @@ export async function createPlan(
             eq(schema.storefrontPlans.status, "active"),
           ),
         );
+      if (
+        product.leadMagnet &&
+        (isPaidPlanKind(checked.value.kind) || existingPlans.length > 0)
+      ) {
+        return leadMagnetPlanError();
+      }
       if (existingPlans.some((plan) => isDuplicatePlan(checked.value, plan, currency))) {
         return duplicatePlanError();
       }
@@ -881,6 +901,13 @@ export async function updatePlan(
     paymentProviderOverride,
   });
   if (priceProblem) return { ok: false as const, error: priceProblem };
+  if (
+    row.product.leadMagnet &&
+    isPaidPlanKind(checked.value.kind) &&
+    !isPaidPlanKind(row.plan.kind)
+  ) {
+    return leadMagnetPlanError();
+  }
   // Trials apply to new sign-ups only: a learner's trial length is fixed
   // on their checkout attempt when it starts.
   const trial = resolvePlanTrial(input, {

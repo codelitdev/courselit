@@ -94,6 +94,8 @@ const REASON_MESSAGES: Record<string, string> = {
   default_plan_cannot_be_archived:
     "The default payment plan cannot be archived. Select another default first.",
   duplicate_payment_plan: "A payment plan with this type and frequency already exists.",
+  lead_magnet_needs_only_free_plan:
+    "A lead magnet can only have its free plan. Switch Lead magnet off to add or change plans.",
   included_products_not_allowed: "Product payment plans cannot include other products.",
   product_financial_history:
     "This product has financial history and cannot be deleted.",
