@@ -39,8 +39,11 @@ const BUILT_IN_THEME_IDS = new Set([
   "terminal",
 ]);
 
-/** Storefront routes that an ordinary page must never shadow. */
-const RESERVED_PAGE_SLUGS = new Set([
+/**
+ * Top-level storefront routes, which win over a page at the same address. A test
+ * checks this list against the routes in apps/storefront/app/schools/[schoolId].
+ */
+export const RESERVED_PAGE_SLUGS: ReadonlySet<string> = new Set([
   "blog",
   "products",
   "communities",
@@ -51,6 +54,17 @@ const RESERVED_PAGE_SLUGS = new Set([
   "dashboard",
   "course",
   "p",
+  "product",
+  "events",
+  "certificates",
+  "newsletter",
+  "unsubscribe",
+  "auth",
+  "api",
+  "schools",
+  "agent-markdown",
+  "pwa-icon",
+  "pwa-offline",
 ]);
 
 const MAX_SLUG_LENGTH = 200;

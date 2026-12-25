@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { readdirSync } from "node:fs";
 import { and, eq } from "drizzle-orm";
 import { storefrontOriginForHost } from "./schools.js";
 import * as schema from "./db/schema/index.js";
@@ -6,6 +7,7 @@ import { dispatch } from "./dispatch.js";
 import { MemoryMediaLitClient } from "./media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
+import { RESERVED_PAGE_SLUGS } from "./website.js";
 
 type Runtime = Awaited<ReturnType<typeof createPgliteRuntime>>;
 type World = Awaited<ReturnType<typeof seedWorld>>;
@@ -340,11 +342,26 @@ describe.serial("school website", () => {
     }
   });
 
+  it("reserves every top-level storefront route (#1304)", () => {
+    const routes = readdirSync(
+      new URL("../../storefront/app/schools/[schoolId]/", import.meta.url),
+      { withFileTypes: true },
+    )
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      // Route groups and the catch-all have no address, and a page's never has a dot.
+      .filter((name) => !/[([.]/.test(name));
+    expect(routes).toContain("events");
+    expect(routes.filter((name) => !RESERVED_PAGE_SLUGS.has(name))).toEqual([]);
+  });
+
   it("keeps page slugs out of product, community, and system routes", async () => {
     const { runtime, admin } = await setup();
     try {
       const created = await admin("POST", "/v1/school/website/pages", { name: "Blog" });
       expect(created.body).toMatchObject({ slug: "blog-2" });
+      const events = await admin("POST", "/v1/school/website/pages", { name: "Events" });
+      expect(events.body).toMatchObject({ slug: "events-2" });
       const pageId = (created.body as { id: string }).id;
 
       for (const slug of ["seed-product", "community", "terms"]) {
