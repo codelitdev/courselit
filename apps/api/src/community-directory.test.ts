@@ -307,7 +307,7 @@ describe("community member directory", () => {
     expect(listed).not.toContain("Erin Expired");
     // And they can't look either.
     for (const who of ["carol", "dave", "erin", "outsider"]) {
-      expect((await directory(learners[who]!.headers)).status).toBe(403);
+      expect((await directory(learners[who]!.headers)).status).toBe(404);
       expect(
         (
           await request(
@@ -316,7 +316,7 @@ describe("community member directory", () => {
             learners[who]!.headers,
           )
         ).status,
-      ).toBe(403);
+      ).toBe(404);
     }
     expect(
       (
