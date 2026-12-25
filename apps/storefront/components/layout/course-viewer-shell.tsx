@@ -134,7 +134,8 @@ export function CourseViewerShell({
         homeHref={exitHref}
         entryPoint={entryPoint}
       />
-      <SidebarInset>
+      {/* min-w-0: a long title shortens beside the sidebar instead of pushing the page out of view. */}
+      <SidebarInset className="min-w-0">
         <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b px-4">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <SidebarTrigger className="-ml-1 shrink-0" label={tLayout("toggleSidebar")} />
@@ -166,7 +167,7 @@ export function CourseViewerShell({
               ) : null}
             </nav>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {previewToken ? (
               <LearnerBadge variant="secondary">{t("shell.preview")}</LearnerBadge>
             ) : null}
