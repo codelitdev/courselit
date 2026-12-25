@@ -16,6 +16,7 @@ type MediaLitResponse = {
   fileName?: unknown;
   mimeType?: unknown;
   size?: unknown;
+  access?: unknown;
   group?: unknown;
   file?: unknown;
   thumbnail?: unknown;
@@ -24,6 +25,8 @@ type MediaLitResponse = {
 
 const DERIVATIVE_STATUSES = ["queued", "processing", "ready", "failed"] as const;
 const PLAYER_DERIVATIVES = ["hls", "mp4", "captions"] as const;
+
+const UPLOAD_HEAD_TIMEOUT_MS = 15_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
@@ -105,6 +108,10 @@ function assetFromResponse(value: unknown): MediaLitAsset {
     byteSize: requiredNumber(response.size, "size"),
     width: null,
     height: null,
+    accessPolicy:
+      response.access === "public" || response.access === "private"
+        ? response.access
+        : null,
     ...(derivatives ? { derivatives } : {}),
   };
 }
@@ -205,6 +212,22 @@ export class HttpMediaLitClient implements MediaLitClient {
   async inspectUpload(input: { schoolId: string; uploadId: string }) {
     // The upload id is MediaLit's media id; `get` also returns unsealed media.
     return this.getAsset({ schoolId: input.schoolId, mediaLitId: input.uploadId });
+  }
+
+  async readUploadHead(input: { upload: MediaLitAsset; maxBytes: number }) {
+    const response = await fetch(input.upload.canonicalUrl, {
+      headers: { range: `bytes=0-${input.maxBytes - 1}` },
+      signal: AbortSignal.timeout(UPLOAD_HEAD_TIMEOUT_MS),
+    });
+    if (!response.ok || !response.body) throw new Error("medialit_upload_read_failed");
+    // A server that ignores the range sends the whole file: stop reading then.
+    const head = Buffer.alloc(input.maxBytes);
+    let length = 0;
+    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+      length += Buffer.from(chunk).copy(head, length);
+      if (length >= input.maxBytes) break;
+    }
+    return head.subarray(0, length);
   }
 
   async discardUpload(input: { schoolId: string; uploadId: string }) {

@@ -9,6 +9,8 @@ export type MediaUploadAuthorization = {
   uploadMethod: "PUT" | "POST";
   uploadHeaders?: Record<string, string>;
   uploadFields?: Record<string, string>;
+  /** Sent back unchanged to save the upload. */
+  authorizationToken: string;
 };
 
 /** The upload client's own errors name servers and request IDs, so say it plainly. */

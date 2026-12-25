@@ -12,6 +12,7 @@ import {
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
+import { uploadIds } from "./test-media.js";
 
 type Lesson = {
   id: string;
@@ -46,7 +47,7 @@ async function setup(billingMode: "cloud" | "oss" = "cloud") {
     });
     expect(authorization.status).toBe(201);
     const finalized = await call("POST", "/v1/media", {
-      uploadId: (authorization.body as { uploadId: string }).uploadId,
+      ...uploadIds(authorization.body),
       accessPolicy: "private",
     });
     expect(finalized.status).toBe(201);

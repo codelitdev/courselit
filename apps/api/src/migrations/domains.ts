@@ -7,6 +7,7 @@ import {
   uuidv7,
 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
+import { userPicture } from "../account-images.js";
 import * as schema from "../db/schema/index.js";
 import { OWNER_PERMISSIONS, serializePermissions } from "../permissions.js";
 import { CONTACT_PUBLIC_ID_PREFIX, SCHOOL_PUBLIC_ID_PREFIX } from "../public-id-prefixes.js";
@@ -532,7 +533,10 @@ export async function importLegacyDomains(
           userId: ownerId,
           email: ownerEmail,
           displayName: ownerName,
-          avatar: ownerUser?.image ? { url: ownerUser.image } : null,
+          avatar: await userPicture(tx as unknown as AppDb, {
+            userId: ownerId,
+            image: ownerUser?.image,
+          }),
           status: "active",
           createdAt: domain.createdAt,
           updatedAt: domain.updatedAt,

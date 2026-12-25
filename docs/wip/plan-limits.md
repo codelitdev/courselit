@@ -388,6 +388,13 @@ need to test analytics, pixels and chat widgets before they pay.
 - Never decide this from a query parameter, a cookie the visitor controls
   or a shared cache. Pages rendered with injected code are never shared
   between visitors in a cache.
+- HTML and script embeds on pages follow the same rule: without
+  `code_injection`, the public page endpoint (`/v1/public/:id/site/pages`)
+  leaves the whole block out for everyone, the owner included. URL embeds
+  stay. The block stays saved, shows in the page editor with a note, and
+  goes live with a paid plan.
+- The plan-change job and the lifecycle sweep clear the storefront's cached
+  pages, so the change shows without waiting for the cache to expire.
 
 ### SCORM and the audit log
 

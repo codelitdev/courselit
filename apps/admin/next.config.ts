@@ -14,6 +14,18 @@ const nextConfig: NextConfig = {
     .map((origin) => origin.trim())
     .filter(Boolean),
   outputFileTracingRoot: monorepoRoot,
+  // No page of the admin is ever shown in a frame, its own included.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+    ];
+  },
   transpilePackages: [
     "@codelitdev/design-system",
     "@courselit/components-library",

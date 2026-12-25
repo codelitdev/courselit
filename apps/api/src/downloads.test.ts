@@ -32,6 +32,9 @@ describe.serial("digital downloads", () => {
       inspectUpload: async () => {
         throw new Error("not_used");
       },
+      readUploadHead: async () => {
+        throw new Error("not_used");
+      },
       discardUpload: async () => {
         throw new Error("not_used");
       },

@@ -282,7 +282,7 @@ export function BrandingSettings() {
             purpose="school_branding"
             media={logo}
             onChange={saveLogo}
-            accept="image/*"
+            accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif,image/avif"
             accessPolicy="public"
             allowUnsplash={false}
             maxUploadBytes={SCHOOL_BRANDING_IMAGE_MAX_BYTES}

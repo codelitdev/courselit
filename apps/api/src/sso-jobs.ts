@@ -23,6 +23,7 @@ import { createDomainVerification, type DnsResolver } from "@codelitdev/platform
 import type { AppDb } from "./types.js";
 import type { MediaLitClient } from "./media.js";
 import { pruneReservations, sweepUnusedLearnerUploads } from "./storage.js";
+import type { StorefrontCache } from "./storefront-cache.js";
 import { sweepUsageWarnings } from "./usage.js";
 
 type Billing = Pick<BillingEngine, "hasFeature" | "commercialState">;
@@ -30,6 +31,24 @@ type Billing = Pick<BillingEngine, "hasFeature" | "commercialState">;
 /** Failed weekly checks in a row before a domain stops counting as verified. */
 export const DOMAIN_FAILURES_BEFORE_UNVERIFIED = 3;
 const DOMAIN_RECHECK_INTERVAL_MS = 6.5 * 24 * 60 * 60 * 1000;
+
+/**
+ * Has the storefront drop its cached copy of a school whose plan changed: the
+ * plan decides whether its code and the CourseLit badge are public.
+ */
+async function clearStorefront(
+  db: AppDb,
+  storefrontCache: StorefrontCache | undefined,
+  schoolId: string,
+): Promise<void> {
+  if (!storefrontCache) return;
+  const [school] = await db
+    .select({ publicId: schema.schools.publicId })
+    .from(schema.schools)
+    .where(eq(schema.schools.id, schoolId))
+    .limit(1);
+  if (school) storefrontCache.invalidateSchool(school.publicId);
+}
 
 /**
  * Drain the platform jobs the billing hook and SendLit provisioning queued
@@ -46,6 +65,7 @@ export async function processPlatformJobs(
   logger: Logger,
   mode: "cloud" | "oss" = "cloud",
   mediaLit?: MediaLitClient,
+  storefrontCache?: StorefrontCache,
 ): Promise<number> {
   let processed = 0;
   while (
@@ -69,6 +89,8 @@ export async function processPlatformJobs(
       // before SSO and the SendLit quota follow them.
       const lifecycle = await evaluateSchoolLifecycle({ db, billing, mode, clock }, job.schoolId);
       if (lifecycle === "unknown") throw new Error("billing_unavailable");
+      // Before the syncs below, so one that fails doesn't keep old pages up.
+      await clearStorefront(db, storefrontCache, job.schoolId);
       await syncPlanFeatures(db, billing, job.schoolId, clock);
       await syncMarketingQuota({ db, billing, mode, clock }, job.schoolId);
     })
@@ -89,12 +111,15 @@ export async function sweepSchoolLifecycles(
   clock: Clock,
   mode: "cloud" | "oss",
   logger?: Logger,
+  storefrontCache?: StorefrontCache,
 ): Promise<number> {
   let changed = 0;
   for (const schoolId of await schoolsForLifecycleSweep(db)) {
     try {
       const action = await evaluateSchoolLifecycle({ db, billing, mode, clock }, schoolId);
-      if (action !== "unchanged" && action !== "skipped") changed += 1;
+      if (action === "unchanged" || action === "skipped") continue;
+      changed += 1;
+      if (action !== "unknown") await clearStorefront(db, storefrontCache, schoolId);
     } catch (error) {
       logger?.warn(
         { schoolId, error: error instanceof Error ? error.message : String(error) },
@@ -253,6 +278,7 @@ export function startSsoJobs(options: {
   billingMode?: "cloud" | "oss";
   /** For storage cleanup; skipped when absent. */
   mediaLit?: MediaLitClient;
+  storefrontCache?: StorefrontCache;
   onError?: (task: string, error: unknown) => void;
 }): () => void {
   const { db, billing, clock, logger } = options;
@@ -272,7 +298,7 @@ export function startSsoJobs(options: {
     if (jobsRunning || stopped) return;
     jobsRunning = true;
     try {
-      await processPlatformJobs(db, billing, clock, logger, mode, options.mediaLit);
+      await processPlatformJobs(db, billing, clock, logger, mode, options.mediaLit, options.storefrontCache);
     } catch (error) {
       fail("platform_jobs", error);
     } finally {
@@ -298,7 +324,7 @@ export function startSsoJobs(options: {
       fail("custom_domain_recheck", error);
     }
     try {
-      await sweepSchoolLifecycles(db, billing, clock, mode, logger);
+      await sweepSchoolLifecycles(db, billing, clock, mode, logger, options.storefrontCache);
     } catch (error) {
       fail("lifecycle_sweep", error);
     }

@@ -16,6 +16,7 @@ import { type LearnerLocale, resolveLearnerLocale } from "@courselit/learner-i18
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { newCodeSnippetId, normalizeCodeSnippets } from "./code-snippets.js";
 import { refreshCookieConsentRevision } from "./cookie-consent.js";
+import { userPicture } from "./account-images.js";
 import * as schema from "./db/schema/index.js";
 import type { SchoolStatus } from "./db/schema/schools.js";
 import { normalizeEmail } from "./invitations.js";
@@ -318,7 +319,10 @@ export async function createSchool(
       email: normalizeEmail(ownerEmail),
       displayName: ownerName,
       bio: "",
-      avatar: owner?.image ? { url: owner.image } : null,
+      avatar: await userPicture(tx as unknown as AppDb, {
+        userId: input.principalId,
+        image: owner?.image,
+      }),
       status: "active",
       createdAt: now,
       updatedAt: now,

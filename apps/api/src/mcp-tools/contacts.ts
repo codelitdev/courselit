@@ -1,4 +1,4 @@
-import { mediaRefSchema } from "@courselit/api-contract";
+import { contactAvatarInputSchema } from "@courselit/api-contract";
 import { z } from "zod";
 import {
   deleteContact,
@@ -59,7 +59,7 @@ export const contactTools: McpToolModule = (deps) => [
       contactId: z.string(),
       name: z.string().trim().min(1).max(200).optional(),
       bio: z.string().max(2000).optional(),
-      avatar: mediaRefSchema.nullable().optional(),
+      avatar: contactAvatarInputSchema.nullable().optional(),
       status: z.enum(["active", "deactivated"]).optional(),
     }),
     async handler({ context, args }) {
@@ -67,7 +67,7 @@ export const contactTools: McpToolModule = (deps) => [
         contactId: string;
         name?: string;
         bio?: string;
-        avatar?: any;
+        avatar?: { mediaId: string } | null;
         status?: "active" | "deactivated";
       };
       const result = await updateContact(deps.db, context, contactId, body, deps.clock);

@@ -138,7 +138,15 @@ export default function AccountPage() {
       });
 
       if (!response.ok) {
-        throw new Error("Unable to save profile changes.");
+        const body = (await response.json().catch(() => null)) as {
+          code?: string;
+          message?: string;
+        } | null;
+        throw new Error(
+          body?.code === "PICTURE_NOT_ALLOWED" && body.message
+            ? body.message
+            : "Unable to save profile changes.",
+        );
       }
 
       initialValuesRef.current = {

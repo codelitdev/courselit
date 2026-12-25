@@ -140,6 +140,12 @@ export function uploadErrorMessage(
   if (reason === "billing_unavailable") {
     return "Uploads are paused for a moment. Try again shortly.";
   }
+  if (reason === "unsupported_media_type" || reason === "unsupported_avatar_type") {
+    return "This type of file can't be used here. For an image, choose a PNG, JPEG, WebP, GIF or AVIF file.";
+  }
+  if (reason === "media_content_mismatch") {
+    return "This file isn't what its name says it is. Open it, save it again as the right type, then upload it.";
+  }
   const brandingMessage = brandingImageErrorMessage(reason);
   if (brandingMessage) return brandingMessage;
   return typeof body?.message === "string" && body.message.trim()
@@ -187,9 +193,9 @@ export async function uploadCourseLitMedia(
     headers,
     body: JSON.stringify({
       uploadId,
+      authorizationToken: authorization.authorizationToken,
       altText: (meta.alt ?? "").slice(0, 1000),
       caption: (meta.title ?? "").slice(0, 2000),
-      accessPolicy: options.accessPolicy,
     }),
   });
   await throwResponseError(finalizedResponse, "Unable to register the uploaded media.");

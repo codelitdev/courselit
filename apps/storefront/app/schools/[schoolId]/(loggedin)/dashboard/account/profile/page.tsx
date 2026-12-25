@@ -122,7 +122,6 @@ export default function AccountPage() {
 
   async function savePhoto(
     nextAvatarMediaId: string | null,
-    nextAvatarSrc: string | null,
     previous: { avatarMediaId: string | null; image: string | null },
   ) {
     const nextName = name.trim();
@@ -141,7 +140,6 @@ export default function AccountPage() {
         body: JSON.stringify({
           name: nextName,
           avatarMediaId: nextAvatarMediaId,
-          image: nextAvatarSrc,
         }),
       });
       setName(updated.name);
@@ -168,7 +166,7 @@ export default function AccountPage() {
     setAvatarSrc(selected.media.url);
     setPhotoError(null);
     setPhotoDialogOpen(false);
-    await savePhoto(selected.media.id, selected.media.url, previous);
+    await savePhoto(selected.media.id, previous);
   }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
@@ -196,8 +194,6 @@ export default function AccountPage() {
         method: "PATCH",
         body: JSON.stringify({
           name: nextName,
-          avatarMediaId,
-          image: avatarSrc,
           bio,
           headline: headline.trim(),
           location: location.trim(),
@@ -360,7 +356,7 @@ export default function AccountPage() {
                     const previous = { avatarMediaId, image: avatarSrc };
                     setAvatarMediaId(null);
                     setAvatarSrc(null);
-                    void savePhoto(null, null, previous);
+                    void savePhoto(null, previous);
                   }}
                 >
                   <Trash2 />

@@ -11,6 +11,7 @@ import { and, asc, eq, gt, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { ActivityType, recordActivity } from "./activities.js";
 import { lessonUnlockAt, sectionUnlockAt } from "./catalog.js";
 import { issueCertificateIfComplete } from "./certificates.js";
+import { uploadedAvatar, userPicture } from "./account-images.js";
 import * as schema from "./db/schema/index.js";
 import { isUniqueViolation } from "./db/unique-violation.js";
 import { normalizeEmail } from "./invitations.js";
@@ -749,13 +750,10 @@ export async function ensureSchoolAccount(
     )
     .limit(1);
   const now = input.clock.now();
+  const picture = input.avatar === undefined ? await userPicture(db, input) : null;
   if (byEmail[0]) {
     const avatar =
-      input.avatar !== undefined
-        ? input.avatar
-        : input.image
-          ? { url: input.image }
-          : byEmail[0].avatar;
+      input.avatar !== undefined ? input.avatar : (picture ?? byEmail[0].avatar);
     const previousUserId = byEmail[0].userId;
     return db.transaction(async (transaction) => {
       const tx = transaction as unknown as AppDb;
@@ -789,12 +787,7 @@ export async function ensureSchoolAccount(
   }
   const publicId = createPublicId(CONTACT_PUBLIC_ID_PREFIX, input.clock);
   const name = input.displayName?.trim() || learnerNameFromEmail(email);
-  const avatar =
-    input.avatar !== undefined
-      ? input.avatar
-      : input.image
-        ? { url: input.image }
-        : null;
+  const avatar = input.avatar !== undefined ? input.avatar : picture;
   const inserted = await db
     .insert(schema.schoolAccounts)
     .values({
@@ -1992,7 +1985,7 @@ export async function updateLearnerProfile(
   session: LearnerSession,
   input: {
     name?: string;
-    image?: string | null;
+    /** A photo this learner uploaded; null removes theirs. */
     avatarMediaId?: string | null;
     bio?: string;
     headline?: string;
@@ -2023,6 +2016,20 @@ export async function updateLearnerProfile(
         )))
   ) {
     return { ok: false, error: createPlatformError("validation_failed") };
+  }
+  const currentAvatarId = session.schoolAccount.avatar?.mediaId;
+  let avatar: { mediaId: string; url: string } | null | undefined;
+  if (input.avatarMediaId === null) avatar = null;
+  else if (
+    input.avatarMediaId !== undefined &&
+    input.avatarMediaId !== currentAvatarId
+  ) {
+    avatar = await uploadedAvatar(db, {
+      schoolId: session.school.id,
+      schoolAccountId: session.schoolAccount.id,
+      mediaId: input.avatarMediaId,
+    });
+    if (!avatar) return { ok: false, error: createPlatformError("not_found") };
   }
 
   // Apply the marketing choice first through the same path admins use, so the
@@ -2061,16 +2068,7 @@ export async function updateLearnerProfile(
         url: link.url.trim(),
       }));
     }
-    if (input.image !== undefined || input.avatarMediaId !== undefined) {
-      const existingAvatar = session.schoolAccount.avatar;
-      const mediaId =
-        input.avatarMediaId !== undefined
-          ? input.avatarMediaId
-          : existingAvatar?.mediaId;
-      const url =
-        input.image !== undefined ? input.image : (existingAvatar?.url ?? null);
-      updates.avatar = url ? { url, ...(mediaId ? { mediaId } : {}) } : null;
-    }
+    if (avatar !== undefined) updates.avatar = avatar;
 
     const updated = await tx
       .update(schema.schoolAccounts)

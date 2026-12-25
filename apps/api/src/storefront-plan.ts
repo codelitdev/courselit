@@ -10,7 +10,8 @@ import type { AppDb } from "./types.js";
  * - the "Powered by CourseLit" badge shows unless the school hid it and its
  *   plan includes `remove_branding`;
  * - injected code is public only with `code_injection`. Without it (a trial)
- *   only the owner sees it, through its own authenticated call (S25).
+ *   only the owner sees it, through its own authenticated call (S25), and
+ *   pages leave out their HTML and script embeds.
  */
 export async function storefrontPlanFlags(
   deps: { db: AppDb; billing: Billing; now: Date },

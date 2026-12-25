@@ -82,6 +82,7 @@ try {
     billing: runtime.billing.billing,
     billingMode: runtime.billingMode,
     mediaLit: runtime.mediaLit,
+    storefrontCache: runtime.storefrontCache,
     clock: runtime.clock,
     logger: observability.logger,
     onError: (task, error) =>

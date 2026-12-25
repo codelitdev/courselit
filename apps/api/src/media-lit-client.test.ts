@@ -142,6 +142,7 @@ describe("MediaLit HTTP client", () => {
       byteSize: originalSize,
       width: null,
       height: null,
+      accessPolicy: "public",
     });
 
     // Sealing converts to WebP, so the finalized asset differs from the
@@ -161,6 +162,7 @@ describe("MediaLit HTTP client", () => {
       byteSize: webpSize,
       width: null,
       height: null,
+      accessPolicy: "public",
     });
 
     expect(
@@ -188,6 +190,33 @@ describe("MediaLit HTTP client", () => {
     ]);
   });
 
+  it("reads only the start of an upload, even when the range is ignored", async () => {
+    let range: string | null = null;
+    globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
+      range = new Headers(init?.headers).get("range");
+      return new Response(new Uint8Array(10_000).fill(7));
+    }) as unknown as typeof fetch;
+    const upload = {
+      mediaLitId: mediaId,
+      group: "school-internal-id",
+      canonicalUrl: "https://cdn.example/signed",
+      thumbnailUrl: null,
+      fileName: "cover.png",
+      mimeType: "image/png",
+      byteSize: 10_000,
+      width: null,
+      height: null,
+    };
+    const head = await client().readUploadHead({ upload, maxBytes: 4096 });
+    expect(range as string | null).toBe("bytes=0-4095");
+    expect(head).toHaveLength(4096);
+
+    globalThis.fetch = (async () => new Response("no", { status: 403 })) as unknown as typeof fetch;
+    await expect(
+      client().readUploadHead({ upload, maxBytes: 4096 }),
+    ).rejects.toThrow("medialit_upload_read_failed");
+  });
+
   it("finalizes media whose conversion failed with the kept original", async () => {
     recordCalls((url) =>
       url.endsWith(`/media/seal/${mediaId}`)
@@ -210,6 +239,7 @@ describe("MediaLit HTTP client", () => {
       byteSize: originalSize,
       width: null,
       height: null,
+      accessPolicy: "public",
     });
   });
 

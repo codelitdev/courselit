@@ -5,6 +5,7 @@ import { MemoryMediaLitClient, STAFF_MEDIA_PROCESSING } from "./media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
+import { uploadIds } from "./test-media.js";
 
 function cookieFrom(headers?: Record<string, string>) {
   const header = headers?.["Set-Cookie"];
@@ -57,7 +58,7 @@ describe.serial("per-media lesson reads (L5)", () => {
         path: "/v1/media",
         headers,
         body: {
-          uploadId: (authorization.body as { uploadId: string }).uploadId,
+          ...uploadIds(authorization.body),
           accessPolicy,
         },
       });
@@ -270,7 +271,7 @@ describe.serial("per-media lesson reads (L5)", () => {
       path: "/v1/media",
       headers,
       body: {
-        uploadId: (authorization.body as { uploadId: string }).uploadId,
+        ...uploadIds(authorization.body),
         accessPolicy: "public",
       },
     });

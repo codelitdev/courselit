@@ -84,6 +84,7 @@ import {
   learnerVerifyEmailCodeBodySchema,
   learnerAvatarMediaFinalizeBodySchema,
   learnerCommunityMediaAuthorizationBodySchema,
+  learnerCommunityMediaFinalizeBodySchema,
   learnerCommunityMediaListQuerySchema,
   learnerGifSearchQuerySchema,
   mentionSuggestionsQuerySchema,
@@ -165,6 +166,7 @@ import {
   setPlanOrderBumpBodySchema,
   upsertProductCertificateTemplateBodySchema,
   verifySchoolHostBodySchema,
+  isCodeEmbed,
 } from "@courselit/api-contract";
 import { resolveLearnerLocale } from "@courselit/learner-i18n/locales";
 import { lessonContentFormat } from "@courselit/lesson-content";
@@ -1251,7 +1253,20 @@ async function dispatchRequest(
             slug,
             deps.clock,
           );
-          return page ? ok(page) : errorResponse(createPlatformError("not_found"));
+          if (!page) return errorResponse(createPlatformError("not_found"));
+          // Like the code snippets above: this response is public and cached for
+          // everyone, so code the plan doesn't make public never goes in it. The
+          // plan is only read for the few pages that hold such a block.
+          if (!page.layout.some(isCodeEmbed)) return ok(page);
+          const flags = await storefrontPlanFlags(
+            { db: deps.db, billing: deps.billing.billing, now: deps.clock.now() },
+            school.id,
+          );
+          return ok(
+            flags.publicCodeInjection
+              ? page
+              : { ...page, layout: page.layout.filter((block) => !isCodeEmbed(block)) },
+          );
         }
         if (route === "/site/blogs") {
           return ok(await listPublishedBlogPosts(deps.db, school.id));
@@ -1856,7 +1871,7 @@ async function dispatchRequest(
           : errorResponse(result.error);
       }
       if (request.method === "POST" && path === "/v1/learner/community-media") {
-        const parsed = finalizeMediaUploadBodySchema.safeParse(request.body ?? {});
+        const parsed = learnerCommunityMediaFinalizeBodySchema.safeParse(request.body ?? {});
         if (!parsed.success) {
           return errorResponse(createPlatformError("validation_failed"));
         }

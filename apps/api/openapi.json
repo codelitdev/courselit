@@ -44958,14 +44958,6 @@
                     "default": "",
                     "type": "string",
                     "maxLength": 2000
-                  },
-                  "accessPolicy": {
-                    "default": "private",
-                    "type": "string",
-                    "enum": [
-                      "public",
-                      "private"
-                    ]
                   }
                 },
                 "required": [
@@ -63531,50 +63523,12 @@
                       "mediaId": {
                         "type": "string",
                         "minLength": 1
-                      },
-                      "url": {
-                        "type": "string",
-                        "format": "uri"
-                      },
-                      "thumbnailUrl": {
-                        "type": "string",
-                        "format": "uri",
-                        "nullable": true
-                      },
-                      "alt": {
-                        "type": "string",
-                        "maxLength": 1000
-                      },
-                      "fileName": {
-                        "type": "string",
-                        "maxLength": 255
-                      },
-                      "mimeType": {
-                        "type": "string",
-                        "maxLength": 200
-                      },
-                      "byteSize": {
-                        "type": "integer",
-                        "minimum": 0
-                      },
-                      "title": {
-                        "type": "string",
-                        "maxLength": 2000
-                      },
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "image",
-                          "video",
-                          "audio",
-                          "document",
-                          "other"
-                        ]
                       }
                     },
                     "required": [
-                      "url"
+                      "mediaId"
                     ],
+                    "description": "A public PNG, JPEG or WebP image in the school's media library. Its address comes from the library; any address sent is ignored.",
                     "nullable": true
                   },
                   "status": {
@@ -95941,6 +95895,9 @@
                     },
                     "expiresAt": {
                       "type": "string"
+                    },
+                    "authorizationToken": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -95950,7 +95907,8 @@
                     "uploadMethod",
                     "uploadHeaders",
                     "uploadFields",
-                    "expiresAt"
+                    "expiresAt",
+                    "authorizationToken"
                   ]
                 }
               }
@@ -96154,6 +96112,11 @@
                     "minLength": 1,
                     "maxLength": 255
                   },
+                  "authorizationToken": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
                   "altText": {
                     "default": "",
                     "type": "string",
@@ -96165,7 +96128,6 @@
                     "maxLength": 2000
                   },
                   "accessPolicy": {
-                    "default": "private",
                     "type": "string",
                     "enum": [
                       "public",
@@ -96174,7 +96136,8 @@
                   }
                 },
                 "required": [
-                  "uploadId"
+                  "uploadId",
+                  "authorizationToken"
                 ]
               }
             }
@@ -100334,11 +100297,6 @@
                   },
                   "avatarMediaId": {
                     "type": "string",
-                    "nullable": true
-                  },
-                  "image": {
-                    "type": "string",
-                    "format": "uri",
                     "nullable": true
                   },
                   "bio": {

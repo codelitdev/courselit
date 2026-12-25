@@ -8,6 +8,7 @@ import { type MediaLitClient, MemoryMediaLitClient } from "./media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { parseScormManifest } from "./scorm.js";
 import { seedWorld } from "./seed.js";
+import { uploadIds } from "./test-media.js";
 
 function cookieFrom(headers?: Record<string, string>) {
   const header = headers?.["Set-Cookie"];
@@ -66,6 +67,7 @@ describe.serial("SCORM runtime", () => {
       authorizeUpload: (input) => memoryMediaLit.authorizeUpload(input),
       finalizeUpload: (input) => memoryMediaLit.finalizeUpload(input),
       inspectUpload: (input) => memoryMediaLit.inspectUpload(input),
+      readUploadHead: (input) => memoryMediaLit.readUploadHead(input),
       discardUpload: (input) => memoryMediaLit.discardUpload(input),
       getAsset: async (input) => ({
         ...(await memoryMediaLit.getAsset(input)),
@@ -98,7 +100,7 @@ describe.serial("SCORM runtime", () => {
         path: "/v1/media",
         headers,
         body: {
-          uploadId: (authorization.body as { uploadId: string }).uploadId,
+          ...uploadIds(authorization.body),
           accessPolicy: "private",
         },
       });
