@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import type { PublicSettings } from "./courselit-public";
-import { fallbackSocialImage, metadataForPublicPage } from "./public-page-metadata";
+import {
+  fallbackSocialImage,
+  metadataForArticle,
+  metadataForPublicPage,
+} from "./public-page-metadata";
 import { appleTouchIconPath, pwaIconPath, pwaIconVersion } from "./pwa";
 
 describe("metadataForPublicPage", () => {
@@ -81,11 +85,13 @@ describe("metadataForPublicPage", () => {
     const withLogo = (logo: Record<string, unknown>) =>
       ({ title: "Anita School", logo }) as unknown as PublicSettings;
     expect(
-      fallbackSocialImage(withLogo({ url: "https://cdn.example/l", mimeType: "image/svg+xml" })),
+      fallbackSocialImage(
+        withLogo({ url: "https://cdn.example/l", mimeType: "image/svg+xml" }),
+      ),
     ).toStartWith("/pwa-icon/512?v=");
-    expect(fallbackSocialImage(withLogo({ url: "https://cdn.example/l.svg?x=1" }))).toStartWith(
-      "/pwa-icon/512?v=",
-    );
+    expect(
+      fallbackSocialImage(withLogo({ url: "https://cdn.example/l.svg?x=1" })),
+    ).toStartWith("/pwa-icon/512?v=");
     expect(fallbackSocialImage(withLogo({ url: "https://cdn.example/l.png" }))).toBe(
       "https://cdn.example/l.png",
     );
@@ -217,5 +223,46 @@ describe("metadataForPublicPage", () => {
     expect(metadataForPublicPage(null, "Home", base, true).openGraph).toMatchObject({
       locale: "en_US",
     });
+  });
+});
+
+describe("metadataForArticle", () => {
+  const settings = {
+    title: "Anita School",
+    subtitle: "Just a school",
+    logo: null,
+  } as PublicSettings;
+
+  it("describes and pictures a post with its own excerpt and featured image (#1303)", () => {
+    const metadata = metadataForArticle(
+      {
+        title: "Why breaks help",
+        slug: "why-breaks-help",
+        excerpt: "Two minutes each hour.",
+        featuredImage: { url: "https://cdn.example/break.png" },
+      },
+      settings,
+    );
+    expect(metadata.title).toBe("Why breaks help");
+    expect(metadata.description).toBe("Two minutes each hour.");
+    expect(metadata.openGraph).toMatchObject({
+      description: "Two minutes each hour.",
+      images: [{ url: "https://cdn.example/break.png" }],
+    });
+    expect(metadata.twitter).toMatchObject({
+      images: ["https://cdn.example/break.png"],
+    });
+  });
+
+  it("falls back to the site's subtitle and picture", () => {
+    const metadata = metadataForArticle(
+      { title: null, slug: "untitled", excerpt: " ", featuredImage: null },
+      settings,
+    );
+    expect(metadata.title).toBe("untitled");
+    expect(metadata.description).toBe("Just a school");
+    expect(metadata.openGraph?.images).toEqual([
+      { url: fallbackSocialImage(settings) },
+    ]);
   });
 });
