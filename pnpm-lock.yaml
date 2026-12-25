@@ -11,7 +11,7 @@ overrides:
   form-data: ^4.0.6
   '@aws-sdk/core>fast-xml-parser': ^4.5.7
   '@grpc/proto-loader>protobufjs': ^7.6.6
-  axios: ^1.21.1
+  axios: ^1.23.0
   fast-uri: ^3.1.9
   kysely: 0.28.17
   lodash: 4.18.1
@@ -6631,8 +6631,8 @@ packages:
     resolution: {integrity: sha512-Xm7bpRXnDSX2YE2YFfBk2FnF0ep6tmG7xPh8iHee8MIcrgq762Nkce856dYtJYLkuIoYZvGfTs/PbZhideTcEg==}
     engines: {node: '>=4'}
 
-  axios@1.21.1:
-    resolution: {integrity: sha512-6eI5Q/Y4u/Um9dDlsRoq5pY2rxnUTv+L4PpLitnbk/i4jb3MxLZ5CsN5Ih3IysbeRYK4pR+P7qfMsOQl9fwwFQ==}
+  axios@1.23.0:
+    resolution: {integrity: sha512-S/cGPf+AbgUwF3JU0/oGMEcYCKIcO7srHhHN+Y72g1cP/3pk/S0a7jF8plEXjc+d4QxmTshmK3m7tvSYnEYuCQ==}
 
   axobject-query@4.1.0:
     resolution: {integrity: sha512-qIj0G9wZbMGNLjLmg1PT6v2mE9AH2zlnADJD/2tC6E00hgmhUOfEB6greHPAfLRSufHqROIUTkw6E+M3lH0PTQ==}
@@ -18025,7 +18025,7 @@ snapshots:
       '@swagger-api/apidom-core': 1.14.0
       '@swagger-api/apidom-error': 1.14.0
       '@types/ramda': 0.30.2
-      axios: 1.21.1
+      axios: 1.23.0
       minimatch: 10.2.6
       ramda: 0.30.1
       ramda-adjunct: 5.1.0(ramda@0.30.1)
@@ -19585,7 +19585,7 @@ snapshots:
 
   axe-core@4.10.3: {}
 
-  axios@1.21.1:
+  axios@1.23.0:
     dependencies:
       follow-redirects: 1.16.3(debug@4.4.1)
       form-data: 4.0.6
@@ -24706,7 +24706,7 @@ snapshots:
 
   razorpay@2.9.8:
     dependencies:
-      axios: 1.21.1
+      axios: 1.23.0
     transitivePeerDependencies:
       - debug
       - supports-color
