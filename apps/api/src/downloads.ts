@@ -30,14 +30,40 @@ function generatedToken(): string {
   return randomBytes(64).toString("hex");
 }
 
-function safeFileName(value: string, fallback: string): string {
+/** Slashes, control and text-direction characters, and what Windows refuses. */
+const UNSAFE_FILE_NAME_CHARACTERS =
+  /[\\/<>:"|?*\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+/** What most file systems allow for one name, less room for a "-2" suffix. */
+const MAX_FILE_NAME_BYTES = 240;
+
+export function safeFileName(value: string, fallback: string): string {
   const normalized = value
-    .replace(/[\\/\0]/g, "-")
-    .replace(/[^a-zA-Z0-9._() -]/g, "-")
+    .normalize("NFC")
+    .replace(UNSAFE_FILE_NAME_CHARACTERS, "-")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^\.+$/, "");
-  return (normalized || fallback).slice(0, 240);
+  let name = "";
+  let bytes = 0;
+  for (const character of normalized || fallback) {
+    bytes += Buffer.byteLength(character);
+    if (bytes > MAX_FILE_NAME_BYTES) break;
+    name += character;
+  }
+  return name;
+}
+
+/**
+ * Names a download for the browser. Headers only hold plain English letters,
+ * so the real name goes in `filename*` (RFC 6266) beside a plain one.
+ */
+export function attachmentDisposition(fileName: string): string {
+  const plain = fileName.replace(/[^\x20-\x7e]/g, "-").replace(/["\\%]/g, "-");
+  const encoded = encodeURIComponent(fileName).replace(
+    /['()*]/g,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `attachment; filename="${plain}"; filename*=UTF-8''${encoded}`;
 }
 
 function safeArchiveName(value: string): string {

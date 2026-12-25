@@ -21,7 +21,7 @@ import swaggerUi from "swagger-ui-express";
 import { AUTH_BASE_PATH, MCP_SCOPES_SUPPORTED } from "./auth/options.js";
 import type { DispatchDeps } from "./deps.js";
 import { dispatch } from "./dispatch.js";
-import { serveLearnerDownload } from "./downloads.js";
+import { attachmentDisposition, serveLearnerDownload } from "./downloads.js";
 import { registerLearnerGoogleRoutes } from "./learner-google-routes.js";
 import { registerLearnerSsoRoutes } from "./learner-sso-routes.js";
 import {
@@ -363,7 +363,7 @@ export function createExpressApp(deps: DispatchDeps): Express {
       res.setHeader("Content-Type", "application/zip");
       res.setHeader(
         "Content-Disposition",
-        `attachment; filename="${result.value.fileName.replace(/"/g, "")}"`,
+        attachmentDisposition(result.value.fileName),
       );
       res.status(200).send(Buffer.from(result.value.bytes));
     } catch (error) {
