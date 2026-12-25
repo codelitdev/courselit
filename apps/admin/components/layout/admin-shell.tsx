@@ -16,7 +16,7 @@ import { CourseLitLoadingIcon } from "@/components/loading";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
-import { shouldOfferResume } from "@/components/onboarding/wizard/session";
+import { resumeOfferedAt, shouldOfferResume } from "@/components/onboarding/wizard/session";
 import {
   persistInvitationToken,
   readInvitationTokenFromHash,
@@ -225,7 +225,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           return;
         }
         // First load of a session: an owner with an unfinished setup is offered
-        // the Resume dialog. Team members never see the wizard.
+        // the Resume dialog, unless they opened a specific page, such as the payment
+        // settings the wizard opens in a new tab. Team members never see the wizard.
         const selectedSchool = items.find((item) => item.selected) ?? items[0];
         setObservedSchool(selectedSchool?.id);
         const path = window.location.pathname;
@@ -247,6 +248,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             } catch {
               // Without sessionStorage the prompt is skipped to avoid nagging.
             }
+          }
+          if (!prompted && resumeOfferedAt(path)) {
             try {
               const onboardingResponse = await fetch("/api/v1/school/onboarding", {
                 credentials: "include",

@@ -1,7 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { markManagedCheckout, shouldOfferResume, takeManagedCheckout } from "./session";
+import {
+  markManagedCheckout,
+  resumeOfferedAt,
+  shouldOfferResume,
+  takeManagedCheckout,
+} from "./session";
 
 describe("offering to resume setup", () => {
+  it("offers it on the overview only, never over a page opened on purpose (#1282)", () => {
+    expect(resumeOfferedAt("/")).toBe(true);
+    expect(resumeOfferedAt("/settings/payment")).toBe(false);
+    expect(resumeOfferedAt("/products")).toBe(false);
+  });
+
   it("offers it while setup is under way", () => {
     expect(
       shouldOfferResume({ status: "in_progress", resumePromptHidden: false }),
