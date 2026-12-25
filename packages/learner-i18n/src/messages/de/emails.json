@@ -61,6 +61,7 @@
     "trialConvertedBody": "Deine kostenlose Testphase für {item} ist vorbei und dein Abo hat begonnen. Vielen Dank für deine Zahlung!",
     "item": "Artikel: {item} ({plan})",
     "itemWithAmount": "Artikel: {item} ({plan}), {amount}",
+    "included": "In deinem Plan enthalten: {items}",
     "amount": "Betrag: {amount}",
     "date": "Datum: {date}",
     "orderNumber": "Bestellnummer: {order}",

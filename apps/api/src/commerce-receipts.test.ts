@@ -505,6 +505,7 @@ describe.serial("commerce: receipts", () => {
         type: "onetime",
         amountMinor: 4000,
         providerProductId: "community-once",
+        includedProducts: [setup.productId],
       },
     });
     expect(plan.status).toBe(201);
@@ -536,9 +537,18 @@ describe.serial("commerce: receipts", () => {
     const receipts = await receiptsTo(setup.runtime, "joiner@example.com");
     expect(receipts).toHaveLength(1);
     expect(receipts[0]!.payload.text).toContain("$40.00");
+    expect(receipts[0]!.payload.text).toContain("Included with your plan: Paid course");
     expect(await saleNotifications(setup.runtime, setup.world.owner.email)).toEqual([
       { title: `New paid member: ${community!.name}`, href: "/community/memberships" },
     ]);
+
+    // A renewal lists the plan only.
+    const renewal = structuredClone(event);
+    renewal.data.payment_id = "pay_community_renewal";
+    expect((await webhook(setup.runtime, "evt-community-renewal", renewal)).status).toBe(200);
+    const all = await receiptsTo(setup.runtime, "joiner@example.com");
+    expect(all).toHaveLength(2);
+    expect(all[1]!.payload.text).not.toContain("Included with your plan");
     await setup.runtime.close();
   });
 });

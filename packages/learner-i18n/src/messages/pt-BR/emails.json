@@ -61,6 +61,7 @@
     "trialConvertedBody": "Seu teste grátis de {item} terminou e sua assinatura começou. Obrigado pelo seu pagamento!",
     "item": "Item: {item} ({plan})",
     "itemWithAmount": "Item: {item} ({plan}), {amount}",
+    "included": "Incluído no seu plano: {items}",
     "amount": "Valor: {amount}",
     "date": "Data: {date}",
     "orderNumber": "Número do pedido: {order}",
