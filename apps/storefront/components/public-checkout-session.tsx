@@ -73,6 +73,7 @@ import {
   thankYouResourceName,
   thankYouTitleKey,
 } from "@/lib/checkout-thank-you";
+import { checkoutTotal } from "@/lib/checkout-total";
 import {
   type CheckoutTrialState,
   checkoutTrialNotes,
@@ -283,6 +284,7 @@ async function openResource(session: CheckoutSession, schoolId: string) {
 function CheckoutStatusView({
   session,
   resourceTitle,
+  plan,
   membershipStatus,
   autoAcceptMembers,
   error,
@@ -292,6 +294,8 @@ function CheckoutStatusView({
   session: CheckoutSession;
   /** The product or community title, once loaded. */
   resourceTitle: string | null;
+  /** The plan bought, once loaded, for the products it includes. */
+  plan: Plan | undefined;
   membershipStatus: MembershipStatus;
   /** A community's admission setting, once loaded. */
   autoAcceptMembers: boolean | undefined;
@@ -343,6 +347,12 @@ function CheckoutStatusView({
         <Text2 theme={theme} className="text-muted-foreground">
           {t(isPaid ? "addOnIncluded" : "addOnInOrder", { product: addOn.title })}
         </Text2>
+      ) : null}
+      {isPaid && !awaitingApproval ? (
+        <IncludedProducts
+          products={plan?.includedProductSummaries}
+          all={plan?.includesAllProducts}
+        />
       ) : null}
       {error ? (
         <Text2 theme={theme} className="text-destructive">
@@ -1071,6 +1081,21 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   const orderBump = visibleOrderBump(session, { sessionMatchesPlan });
   const itemLines = sessionMatchesPlan ? summaryItemLines(session) : [];
 
+  const summary = checkoutTotal(
+    selectedPlan && !sessionMatchesPlan
+      ? { ...selectedPlan, laterAmountMinor: null, hasAddOn: false }
+      : {
+          type: session.planType,
+          amountMinor: session.amountMinor,
+          currency: session.currency,
+          billingInterval: session.billingInterval,
+          installmentCount: session.installmentCount,
+          laterAmountMinor: session.laterAmountMinor,
+          hasAddOn: session.items.some((item) => item.kind === "add_on"),
+        },
+    priceText,
+  );
+
   const submitLabel = checkoutSubmitLabel({
     busy,
     resourceType: session.resourceType,
@@ -1124,6 +1149,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
       <CheckoutStatusView
         session={session}
         resourceTitle={product?.title ?? null}
+        plan={plans.find((plan) => plan.id === session.planId)}
         membershipStatus={membershipStatus}
         autoAcceptMembers={product?.autoAcceptMembers}
         error={error}
@@ -1370,9 +1396,20 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
                       </Caption>
                     </span>
                     <Text2 theme={theme} component="span">
-                      {formatPrice(line.amountMinor, session.currency, {
-                        text: priceText,
-                      })}
+                      {line.kind === "main"
+                        ? formatPlanPrice(
+                            {
+                              type: session.planType,
+                              amountMinor: line.amountMinor,
+                              currency: session.currency,
+                              billingInterval: session.billingInterval,
+                              installmentCount: session.installmentCount,
+                            },
+                            { text: priceText },
+                          )
+                        : formatPrice(line.amountMinor, session.currency, {
+                            text: priceText,
+                          })}
                     </Text2>
                   </li>
                 ))}
@@ -1429,20 +1466,19 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
                 </Caption>
               </div>
               <Text2 theme={theme} component="span" className="text-lg font-semibold">
-                {selectedPlan && !sessionMatchesPlan
-                  ? formatPrice(selectedPlan.amountMinor, selectedPlan.currency, {
-                      text: priceText,
+                {startsTrial(trial)
+                  ? // Nothing is due today: "$0.00", not "Free".
+                    formatMoney(dueTodayMinor(session, trial), session.currency, {
+                      locale: priceText.locale,
                     })
-                  : startsTrial(trial)
-                    ? // Nothing is due today: "$0.00", not "Free".
-                      formatMoney(dueTodayMinor(session, trial), session.currency, {
-                        locale: priceText.locale,
-                      })
-                    : formatPrice(session.amountMinor, session.currency, {
-                        text: priceText,
-                      })}
+                  : summary.total}
               </Text2>
             </div>
+            {summary.terms ? (
+              <Text2 theme={theme} component="span" className="font-semibold">
+                {summary.terms}
+              </Text2>
+            ) : null}
             {trial.kind === "available" ? (
               <Text2 theme={theme} component="span" className="font-semibold">
                 {formatPlanPrice(

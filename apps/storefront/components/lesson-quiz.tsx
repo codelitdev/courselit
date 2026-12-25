@@ -188,7 +188,9 @@ export function LessonQuiz({
         {evaluation ? (
           <div role="status" className="flex flex-wrap items-center gap-2">
             {result?.kind === "graded" ? (
-              <LearnerBadge variant={result.pass ? "default" : "destructive"}>
+              // "Correct answer" is `secondary` too. The primary color can be
+              // close to the destructive red, as in the Classic theme.
+              <LearnerBadge variant={result.pass ? "secondary" : "destructive"}>
                 {result.pass ? t("quiz.passed") : t("quiz.notPassed")}
               </LearnerBadge>
             ) : null}

@@ -96,6 +96,7 @@ import {
   WirePreview,
 } from "./previews";
 import {
+  checkoutReturnQuery,
   markManagedCheckout,
   markResumePrompted,
   shouldOfferResume,
@@ -363,6 +364,12 @@ export function SetupWizard({
     },
     [persist],
   );
+
+  // Keep the buyer's email and payment ids out of the address and the history.
+  useEffect(() => {
+    const query = checkoutReturnQuery(window.location.search);
+    if (query) window.history.replaceState(null, "", `/onboarding/setup${query}`);
+  }, []);
 
   // -------------------------------------------------------------- bootstrap
   useEffect(() => {

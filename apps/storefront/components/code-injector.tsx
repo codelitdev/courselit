@@ -23,6 +23,7 @@ import {
 import { readSignedInHint } from "@/lib/header-account";
 import { learnerHeaders } from "@/lib/school";
 import { useSchoolThemeStyle } from "@/lib/school-theme-context";
+import { useCookieBannerShown } from "./cookie-settings-link";
 import { usePageBuilderLabels } from "./frontlit-labels";
 
 const LINKED_KEY = "courselit-consent-linked";
@@ -98,6 +99,7 @@ export function CodeInjector({
     cookieConsent: cookieConsent ?? null,
   };
   const consent = cookieConsentActive(code.cookieConsent) ? code.cookieConsent : null;
+  useCookieBannerShown(consent !== null);
 
   const theme = useSchoolThemeStyle();
   const labels = usePageBuilderLabels();

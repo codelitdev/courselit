@@ -228,6 +228,14 @@ describe("community report notifications", () => {
     });
 
     const postId = await t.post(author.headers, t.generalId);
+    const own = await dispatch(t.runtime, {
+      method: "POST",
+      path: `/v1/learner/spaces/${t.generalId}/reports`,
+      headers: author.headers,
+      body: { contentType: "post", contentId: postId, reason: "Mine" },
+    });
+    expect(own.status).toBe(409);
+    expect(own.body).toMatchObject({ details: { reason: "own_content" } });
     await t.report(reporter.headers, t.generalId, {
       contentType: "post",
       contentId: postId,

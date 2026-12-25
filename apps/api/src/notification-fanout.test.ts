@@ -305,6 +305,11 @@ async function oldNotifyMentions(input: {
     ).map((row) => row.id),
   );
   const { t } = await schoolLearnerTranslator(runtime.db, schoolId);
+  const [authorRow] = await runtime.db
+    .select({ name: schema.schoolAccounts.displayName })
+    .from(schema.schoolAccounts)
+    .where(eq(schema.schoolAccounts.id, input.authorAccountId));
+  const author = authorRow!.name;
   for (const schoolAccountId of input.mentioned) {
     if (schoolAccountId === input.authorAccountId) continue;
     const access = await accessibleSpaceIds(runtime.db, schoolId, schoolAccountId, "email");
@@ -318,8 +323,8 @@ async function oldNotifyMentions(input: {
           type: "community_mention",
           title: "You were mentioned",
           body: input.comment
-            ? `You were mentioned in a comment on “${input.post.title}”.`
-            : `You were mentioned in “${input.post.title}”.`,
+            ? `${author} mentioned you in a comment on “${input.post.title}”.`
+            : `${author} mentioned you in “${input.post.title}”.`,
           href: siteUrl ? `${siteUrl}${learnerHref}` : null,
         },
         clock,
@@ -332,8 +337,14 @@ async function oldNotifyMentions(input: {
           type: "community_mention",
           title: t("emails.learnerNotifications.mentionTitle"),
           body: input.comment
-            ? t("emails.learnerNotifications.mentionCommentBody", { post: input.post.title })
-            : t("emails.learnerNotifications.mentionPostBody", { post: input.post.title }),
+            ? t("emails.learnerNotifications.mentionCommentByAuthorBody", {
+                author,
+                post: input.post.title,
+              })
+            : t("emails.learnerNotifications.mentionPostByAuthorBody", {
+                author,
+                post: input.post.title,
+              }),
           href: learnerHref,
         },
         clock,

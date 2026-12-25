@@ -6265,6 +6265,14 @@ export async function createReport(
   const spaceId = await postSpaceId(db, entity.postId);
   if (!(await canReadCommunity(db, school.schoolId, community.id, viewer, spaceId)))
     return notFound();
+  if (entity.authorId === viewer.learnerId) {
+    return {
+      ok: false,
+      error: createPlatformError("conflict", {
+        safeDetails: { reason: "own_content" },
+      }),
+    };
+  }
   const identity: Identity = {
     kind: "learner",
     id: viewer.learnerId,

@@ -611,7 +611,12 @@ export function TeamSettings({ schoolId }: { schoolId: string | null }) {
               </Button>
               <Button
                 type="submit"
-                disabled={inviting || !inviteEmail.trim() || !invitePreset}
+                disabled={
+                  inviting ||
+                  !inviteEmail.trim() ||
+                  !invitePreset ||
+                  invitePermissions.length === 0
+                }
               >
                 {inviting ? "Inviting…" : "Send invitation"}
               </Button>

@@ -326,6 +326,9 @@ describe("mention notifications", () => {
     const ownerNotes = await mentionNotifications("owner");
     expect(ownerNotes).toHaveLength(1);
     expect(ownerNotes[0]!.title).toBe("You were mentioned");
+    // Both say who it was.
+    expect(carolNote!.body).toStartWith("Bob Builder mentioned you in “");
+    expect(ownerNotes[0]!.body).toStartWith("Bob Builder mentioned you in “");
 
     // Bob can't read the lounge.
     await post("alice", loungeSpaceId, doc("Psst ", "@bob"));

@@ -383,6 +383,50 @@ describe.serial("school custom host lifecycle", () => {
   });
 });
 
+describe.serial("addresses that can't be a custom domain", () => {
+  it("refuses IP addresses and the platform's own hosts", async () => {
+    const clock = { now: () => new Date("2026-03-01T00:00:00.000Z") };
+    const runtime = await createPgliteRuntime({ clock });
+    const before = {
+      PLATFORM_SITE_DOMAIN: process.env.PLATFORM_SITE_DOMAIN,
+      WEB_ORIGIN: process.env.WEB_ORIGIN,
+    };
+    process.env.PLATFORM_SITE_DOMAIN = "schools.test";
+    process.env.WEB_ORIGIN = "https://admin.platform.test";
+    try {
+      const world = await seedWorld(runtime, clock);
+      const add = (hostname: string) =>
+        createSchoolCustomHost(
+          runtime.db,
+          {
+            schoolId: world.schoolA.id,
+            actorId: world.owner.id,
+            hostname,
+            requestId: "req",
+          },
+          clock,
+        );
+      for (const ip of ["1.2.3.4", "0x7f.1"]) {
+        expect((await add(ip)).ok).toBe(false);
+      }
+      for (const hostname of ["app.schools.test", "admin.platform.test"]) {
+        const refused = await add(hostname);
+        expect(refused).toMatchObject({
+          ok: false,
+          error: { safeDetails: { reason: "platform_domain" } },
+        });
+      }
+      expect((await add("learn4.example.com")).ok).toBe(true);
+    } finally {
+      for (const [name, value] of Object.entries(before)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      await runtime.close();
+    }
+  });
+});
+
 describe.serial("custom domain ownership", () => {
   const HOST = "learn.example.com";
   const PLATFORM_IP = "192.0.2.10";

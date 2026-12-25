@@ -4572,7 +4572,8 @@ export const leadMagnetSignUpBodySchema = z.object({
 });
 export type LeadMagnetSignUpBody = z.infer<typeof leadMagnetSignUpBodySchema>;
 export const updateLearnerProfileBodySchema = z.object({
-  name: z.string().trim().min(1).max(200),
+  /** Left out, the learner keeps their current name. */
+  name: z.string().trim().min(1).max(200).optional(),
   avatarMediaId: z.string().nullable().optional(),
   image: z.string().url().nullable().optional(),
   bio: z.string().max(2_000).optional(),

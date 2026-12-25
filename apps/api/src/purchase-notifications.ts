@@ -7,6 +7,7 @@ import {
   desc,
   eq,
   gt,
+  inArray,
   isNotNull,
   lte,
   ne,
@@ -77,7 +78,30 @@ type Purchase = {
   planName: string;
   /** The plan's own line and the add-on the learner ticked, if they did. */
   lines: { main: CheckoutItemLine; addOn: CheckoutItemLine | null };
+  /** What a community plan includes: every product, or these. */
+  included?: "all" | string[];
 };
+
+/** Titles of the published products a community plan includes, in its order. */
+async function planIncludes(
+  tx: AppDb,
+  plan: typeof schema.storefrontPlans.$inferSelect,
+): Promise<"all" | string[]> {
+  if (plan.includesAllProducts) return "all";
+  if (plan.includedProducts.length === 0) return [];
+  const rows = await tx
+    .select({ id: schema.products.publicId, title: schema.products.title })
+    .from(schema.products)
+    .where(
+      and(
+        eq(schema.products.schoolId, plan.schoolId),
+        eq(schema.products.status, "published"),
+        inArray(schema.products.publicId, plan.includedProducts),
+      ),
+    );
+  const titles = new Map(rows.map((row) => [row.id, row.title]));
+  return [...new Set(plan.includedProducts)].flatMap((id) => titles.get(id) ?? []);
+}
 
 async function purchaseLines(
   tx: AppDb,
@@ -310,6 +334,7 @@ async function claimCommunityPayment(
       { checkout: "community", attemptId: row.attempt.id },
       { title: row.community.name, planName: row.plan.name, amountMinor: payment.amountMinor },
     ),
+    included: await planIncludes(tx, row.plan),
   };
 }
 
@@ -354,6 +379,7 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
   const addOn = purchase.renewal ? null : purchase.lines.addOn;
   const lineAmount = (line: CheckoutItemLine) =>
     formatMoney(line.amountMinor - line.discountAmountMinor, purchase.currency, { locale });
+  const included = purchase.renewal ? [] : (purchase.included ?? []);
   const details = [
     ...(addOn
       ? [purchase.lines.main, addOn].map((line) =>
@@ -364,6 +390,11 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
           }),
         )
       : [t("emails.receipt.item", { item, plan: purchase.planName })]),
+    ...(included === "all"
+      ? [t("checkout.everyProductIncluded")]
+      : included.length
+        ? [t("emails.receipt.included", { items: format.list(included) })]
+        : []),
     t("emails.receipt.amount", { amount }),
     t("emails.receipt.date", {
       date: format.dateTime(purchase.occurredAt, { dateStyle: "long", timeZone: "UTC" }),

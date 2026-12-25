@@ -144,6 +144,27 @@ describe.serial("learner profile", () => {
       subscribed: false,
     });
 
+    // Leaving the name out keeps it; an empty one is still refused.
+    const headline = await dispatch(runtime, {
+      method: "PATCH",
+      path: "/v1/learner/me",
+      headers: { cookie },
+      body: { headline: "Yoga teacher" },
+    });
+    expect(headline.status).toBe(200);
+    expect(headline.body).toMatchObject({
+      name: "Renamed Learner",
+      headline: "Yoga teacher",
+      bio: "I like learning.",
+    });
+    const blankName = await dispatch(runtime, {
+      method: "PATCH",
+      path: "/v1/learner/me",
+      headers: { cookie },
+      body: { name: "  " },
+    });
+    expect(blankName.status).toBe(400);
+
     const me = await dispatch(runtime, {
       method: "GET",
       path: "/v1/learner/me",

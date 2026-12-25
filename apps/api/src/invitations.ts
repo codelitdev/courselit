@@ -68,6 +68,15 @@ export async function createInvitation(
     return { ok: false, error: createPlatformError("forbidden") };
   }
 
+  if (input.permissions.length === 0) {
+    return {
+      ok: false,
+      error: createPlatformError("validation_failed", {
+        safeDetails: { reason: "permissions_required" },
+      }),
+    };
+  }
+
   const normalized = normalizeEmail(input.email);
   const effectivePermissions = computeEffectiveCourseLitPermissions(input.permissions);
 

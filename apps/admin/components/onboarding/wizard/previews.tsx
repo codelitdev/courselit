@@ -98,7 +98,8 @@ function ThemedSite({ themeId, children }: { themeId: string; children: ReactNod
       <style dangerouslySetInnerHTML={{ __html: css }} />
       <div
         data-wizard-theme={scope}
-        className="min-h-full bg-background text-foreground"
+        // The preview pane is narrower than the window, so layouts follow its width.
+        className="@container min-h-full bg-background text-foreground"
       >
         {children}
       </div>
@@ -297,7 +298,7 @@ function ProductBody({ data, schoolName: name }: { data: WizardData; schoolName:
   return (
     <>
       <SiteHeader data={data} schoolName={schoolName} right={t("signIn")} />
-      <div className="grid gap-6 px-6 py-8 md:grid-cols-[1fr_200px]">
+      <div className="grid gap-6 px-6 py-8 @md:grid-cols-[minmax(0,1fr)_200px]">
         <div className="flex flex-col gap-3">
           {cover?.url ? (
             <PageCardImage

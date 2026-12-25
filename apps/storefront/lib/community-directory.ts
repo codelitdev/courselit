@@ -131,8 +131,8 @@ export type DirectoryUnavailable = "off" | "forbidden" | "error";
 
 /**
  * Why the directory (or a profile in it) could not be shown, from a failed
- * request: 404 means the directory is off (or the member isn't in it), 403
- * that the viewer isn't a member.
+ * request: 404 means the directory is off, the member isn't in it or the
+ * viewer isn't a member; 403 that the viewer may not use it.
  */
 export function directoryUnavailableReason(error: unknown): DirectoryUnavailable {
   const status =

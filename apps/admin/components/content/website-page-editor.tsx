@@ -3,6 +3,7 @@
 import {
   BANNER_BLOCK,
   type CourseLitCommunityPreview,
+  type CourseLitHomeOffer,
   type CourseLitProductPreview,
   PRODUCT_CURRICULUM_BLOCK,
   registerCourseLitBlocks,
@@ -15,6 +16,7 @@ import { courseLitBlockStarterSettings } from "@courselit/page-blocks/starter";
 import { COURSELIT_SYSTEM_THEMES } from "@courselit/page-blocks/theme";
 import { MediaUploaderProvider } from "@frontlit/media-uploader";
 import { PageBuilder, type PageBuilderState } from "@frontlit/page-builder/builder";
+import type { PageBuilderLinkProps } from "@frontlit/page-builder/components";
 import type {
   Theme as BuilderTheme,
   WidgetInstance,
@@ -31,6 +33,7 @@ import { Button } from "@/components/ui/codelit/button";
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
 import { useCourseLitMediaUploader } from "@/lib/course-media-uploader";
+import { loadHomeOffers } from "@/lib/home-offers";
 import {
   contentStatusLabel,
   resolveEditorRedirect,
@@ -47,6 +50,23 @@ import {
 } from "@/lib/website-theme";
 
 registerCourseLitBlocks();
+
+/** A site link in the editor: clicking it selects its block, it never opens. */
+function InertSiteLink({ href, children, style, className, onClick }: PageBuilderLinkProps) {
+  return (
+    <a
+      href={href}
+      style={style}
+      className={className}
+      onClick={(event) => {
+        event.preventDefault();
+        onClick?.(event);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
 
 function normalizeSalesLayout(
   layout: WidgetInstance[] | null | undefined,
@@ -186,6 +206,20 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
       )
       .catch(() => undefined);
   }, []);
+
+  // The homepage's blocks show the school's offers, as on the live site.
+  const isHomepage = page?.slug === "";
+  const [homeOffers, setHomeOffers] = useState<CourseLitHomeOffer[] | null>(null);
+  useEffect(() => {
+    if (!isHomepage || !schoolId) return;
+    let active = true;
+    void loadHomeOffers(schoolId).then((offers) => {
+      if (active) setHomeOffers(offers);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isHomepage, schoolId]);
 
   useSetBreadcrumb([
     { label: "Pages", href: redirectTo },
@@ -563,6 +597,9 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
                     siteSubtitle: siteBranding.subtitle,
                     siteLogoUrl: siteBranding.logoUrl,
                     siteLogoAlt: siteBranding.logoAlt,
+                    ...(isHomepage && homeOffers
+                      ? { courseLitHome: { offers: homeOffers } }
+                      : {}),
                     ...(salesPreview
                       ? {
                           courseLitSalesData: {
@@ -583,6 +620,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
                   }}
                   blockStarterSettings={courseLitBlockStarterSettings()}
                   allowThemeEditing
+                  linkComponent={InertSiteLink}
                   onChange={(state) => void handleChange(state)}
                 />
               </LearnerIntlPreview>

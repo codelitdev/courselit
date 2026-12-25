@@ -37,6 +37,7 @@ import { assertRateLimit } from "./rate-limit.js";
 import type { SignInMethod } from "./sign-in-policy.js";
 import { accessibleSpaceIds, accessibleSpaceIdsForAccounts } from "./space-access.js";
 import type { AppDb } from "./types.js";
+import { mentionNotificationBody } from "./notification-content.js";
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: PlatformError };
 
@@ -420,6 +421,14 @@ export async function notifyCommunityMentions(
     clock,
   );
 
+  const [authorAccount] = source.authorAccountId
+    ? await db
+        .select({ name: schema.schoolAccounts.displayName })
+        .from(schema.schoolAccounts)
+        .where(eq(schema.schoolAccounts.id, source.authorAccountId))
+        .limit(1)
+    : [];
+  const author = authorAccount?.name.trim() || null;
   const staffNotified = notified.filter((id) => staff.has(id));
   if (staffNotified.length > 0) {
     // The admin app has no post view, so staff go to the post on the site.
@@ -431,9 +440,7 @@ export async function notifyCommunityMentions(
         {
           type: COMMUNITY_MENTION_NOTIFICATION_TYPE,
           title: "You were mentioned",
-          body: source.comment
-            ? `You were mentioned in a comment on “${source.post.title}”.`
-            : `You were mentioned in “${source.post.title}”.`,
+          body: `${author ? `${author} mentioned you` : "You were mentioned"} in ${source.comment ? "a comment on " : ""}“${source.post.title}”.`,
           href: siteUrl ? `${siteUrl}${learnerHref}` : null,
           skipEmail: !emailed.has(schoolAccountId),
         },
@@ -443,21 +450,19 @@ export async function notifyCommunityMentions(
   }
   const learners = notified.filter((id) => !staff.has(id));
   if (learners.length > 0) {
-    const { t } = await schoolLearnerTranslator(db, source.schoolId);
+    const translator = await schoolLearnerTranslator(db, source.schoolId);
     const created = await createLearnerNotifications(
       db,
       source.schoolId,
       learners.map((schoolAccountId) => ({
         schoolAccountId,
         type: COMMUNITY_MENTION_NOTIFICATION_TYPE,
-        title: t("emails.learnerNotifications.mentionTitle"),
-        body: source.comment
-          ? t("emails.learnerNotifications.mentionCommentBody", {
-              post: source.post.title,
-            })
-          : t("emails.learnerNotifications.mentionPostBody", {
-              post: source.post.title,
-            }),
+        title: translator.t("emails.learnerNotifications.mentionTitle"),
+        body: mentionNotificationBody(translator, {
+          inComment: Boolean(source.comment),
+          author,
+          post: source.post.title,
+        }),
         href: learnerHref,
         skipEmail: !emailed.has(schoolAccountId),
       })),

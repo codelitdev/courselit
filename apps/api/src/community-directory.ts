@@ -335,6 +335,19 @@ async function communityForMember(
   return { ok: true, value: { community, team, member: Boolean(membership) } };
 }
 
+/**
+ * The same, for reading other members. Someone who isn't a member gets the
+ * answer they would get with the directory off, so it doesn't tell them more.
+ */
+async function communityForDirectory(
+  db: AppDb,
+  viewer: DirectoryViewer,
+  communityId: string,
+): ReturnType<typeof communityForMember> {
+  const access = await communityForMember(db, viewer, communityId);
+  return !access.ok && access.error.code === "forbidden" ? notFound() : access;
+}
+
 // ---------------------------------------------------------------------------
 // Directory population
 // ---------------------------------------------------------------------------
@@ -705,7 +718,7 @@ export async function listCommunityDirectory(
     };
   }>
 > {
-  const access = await communityForMember(db, viewer, communityId);
+  const access = await communityForDirectory(db, viewer, communityId);
   if (!access.ok) return access;
   const { community, team } = access.value;
   if (!community.directoryEnabled) return notFound();
@@ -795,7 +808,7 @@ export async function getCommunityMemberProfile(
   communityId: string,
   memberId: string,
 ): Promise<Result<CommunityMemberProfileDto>> {
-  const access = await communityForMember(db, viewer, communityId);
+  const access = await communityForDirectory(db, viewer, communityId);
   if (!access.ok) return access;
   const { community } = access.value;
   if (!community.directoryEnabled) return notFound();

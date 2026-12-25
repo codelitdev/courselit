@@ -1991,7 +1991,7 @@ export async function updateLearnerProfile(
   db: AppDb,
   session: LearnerSession,
   input: {
-    name: string;
+    name?: string;
     image?: string | null;
     avatarMediaId?: string | null;
     bio?: string;
@@ -2006,8 +2006,8 @@ export async function updateLearnerProfile(
   requestId: string,
   sendLit?: SendLitConfig,
 ): Promise<{ ok: true; value: LearnerDto } | { ok: false; error: PlatformError }> {
-  const name = input.name.trim();
-  if (!name || name.length > 200) {
+  const name = input.name?.trim();
+  if (name !== undefined && (!name || name.length > 200)) {
     return { ok: false, error: createPlatformError("validation_failed") };
   }
   if ((input.bio ?? "").length > 2_000) {
@@ -2050,7 +2050,8 @@ export async function updateLearnerProfile(
     const updates: Partial<typeof schema.schoolAccounts.$inferInsert> = {
       updatedAt: now,
     };
-    if (name !== session.schoolAccount.displayName) updates.displayName = name;
+    if (name !== undefined && name !== session.schoolAccount.displayName)
+      updates.displayName = name;
     if (input.bio !== undefined) updates.bio = input.bio.trim();
     if (input.headline !== undefined) updates.headline = input.headline.trim();
     if (input.location !== undefined) updates.location = input.location.trim();

@@ -9,7 +9,7 @@ import {
 import { and, eq, isNull, lt, ne, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { queueSchoolEmail, renderSchoolEmail } from "./school-emails.js";
-import { normalizeCustomHostname } from "./school-host.js";
+import { normalizeCustomHostname, platformSubdomainFromHost } from "./school-host.js";
 import { adminOrigin } from "./school-lifecycle.js";
 import { schoolOwnerEmail } from "./sso-events.js";
 import type { AppDb } from "./types.js";
@@ -248,6 +248,17 @@ function isUniqueViolation(error: unknown): boolean {
   return candidate?.code === "23505" || candidate?.cause?.code === "23505";
 }
 
+/**
+ * An address the platform itself answers on: a school's own subdomain, or the
+ * admin's and the API's hosts. None can be a school's custom domain.
+ */
+function isPlatformHostname(hostname: string): boolean {
+  if (platformSubdomainFromHost(hostname)) return true;
+  return [process.env.WEB_ORIGIN, process.env.PUBLIC_API_URL].some(
+    (url) => url && URL.canParse(url) && new URL(url).hostname === hostname,
+  );
+}
+
 /** A school has at most one custom domain. Attaching issues a TXT token the
  * owner publishes in DNS before verification. */
 export async function createSchoolCustomHost(
@@ -266,6 +277,15 @@ export async function createSchoolCustomHost(
   const hostname = normalizeCustomHostname(input.hostname);
   if (!hostname) {
     return { ok: false, error: createPlatformError("validation_failed") };
+  }
+
+  if (isPlatformHostname(hostname)) {
+    return {
+      ok: false,
+      error: createPlatformError("validation_failed", {
+        safeDetails: { reason: "platform_domain" },
+      }),
+    };
   }
 
   const claimed = await verifiedElsewhere(db, hostname, input.schoolId);

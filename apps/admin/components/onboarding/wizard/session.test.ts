@@ -1,10 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
+  checkoutReturnQuery,
   markManagedCheckout,
   resumeOfferedAt,
   shouldOfferResume,
   takeManagedCheckout,
 } from "./session";
+
+describe("the address after a plan checkout", () => {
+  it("drops what the payment provider added", () => {
+    expect(
+      checkoutReturnQuery(
+        "?checkout=return&subscription_id=sub_1&payment_id=pay_1&status=active&email=a%40b.co",
+      ),
+    ).toBe("?checkout=return");
+  });
+
+  it("leaves other addresses alone", () => {
+    expect(checkoutReturnQuery("?checkout=return")).toBeNull();
+    expect(checkoutReturnQuery("?new=1&email=a%40b.co")).toBeNull();
+    expect(checkoutReturnQuery("")).toBeNull();
+  });
+});
 
 describe("offering to resume setup", () => {
   it("offers it on the overview only, never over a page opened on purpose (#1282)", () => {

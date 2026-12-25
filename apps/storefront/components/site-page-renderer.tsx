@@ -16,6 +16,7 @@ import { useLayoutWithCookieSettings } from "./cookie-settings-link";
 import { CourseLitBadgeStrip } from "./courselit-badge";
 import { usePageBuilderLabels } from "./frontlit-labels";
 import { salesProductToCheck } from "@/lib/sales-visitor";
+import { THEME_MODE_KEY } from "@/lib/theme-mode";
 import {
   layoutHasAccountEntry,
   useHeaderForVisitor,
@@ -24,8 +25,6 @@ import {
 } from "./use-header-account";
 
 registerCourseLitBlocks();
-
-export const LEARNER_THEME_MODE_KEY = "courselit-learner-theme-mode";
 
 /** Header, footer and block links prefetch on intent, not on sight. */
 function SiteLink(props: PageBuilderLinkProps) {
@@ -79,7 +78,7 @@ export function SitePageRenderer({
           if (mode === "light" || mode === "dark") {
             setMode(mode);
             try {
-              window.localStorage.setItem(LEARNER_THEME_MODE_KEY, mode);
+              window.localStorage.setItem(THEME_MODE_KEY, mode);
             } catch {
               // Local storage may be restricted
             }

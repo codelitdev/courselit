@@ -297,9 +297,9 @@ function PreviewBrowser({
     >
       <div className="flex h-10 items-center gap-2 border-b border-border bg-muted/50 px-3">
         <span className="flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 py-0.5 text-xs text-muted-foreground">
-          <Lock aria-hidden className="size-3" />
+          <Lock aria-hidden className="size-3 shrink-0" />
           <b className="truncate font-semibold text-foreground">{url}</b>
-          {path}
+          {path ? <span className="max-w-1/2 shrink-0 truncate">{path}</span> : null}
         </span>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">{children}</div>

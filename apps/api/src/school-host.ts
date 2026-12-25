@@ -62,7 +62,9 @@ export function normalizeCustomHostname(value: string): string | null {
       hostname.length > 253 ||
       hostname
         .split(".")
-        .some((label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+        .some((label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) ||
+      // Only an IP address ends in a number.
+      /\.\d+$/.test(hostname)
     ) {
       return null;
     }

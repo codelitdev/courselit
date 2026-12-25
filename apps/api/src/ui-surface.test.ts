@@ -698,7 +698,7 @@ describe("admin and learner surfaces", () => {
     expect(themeProvider).toContain("codeSnippets");
     expect(home).not.toContain('window.location.replace("/login")');
     expect(publicPage).not.toContain('window.location.replace("/login")');
-    expect(surface).toContain("LEARNER_THEME_MODE_KEY");
+    expect(surface).toContain("THEME_MODE_KEY");
     expect(surface).toContain("localStorage.setItem");
     expect(surface).toContain("onThemeModeChange");
     expect(dashboard).toContain("<LearnerFeed");

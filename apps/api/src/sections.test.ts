@@ -40,6 +40,20 @@ describe.serial("product sections", () => {
         sections: kind === "course" ? [] : [{ title: "First section", position: 1 }],
         lessons: [],
       });
+      const second = await dispatch(runtime, {
+        method: "POST",
+        path: `/v1/products/${productId}/sections`,
+        headers,
+        body: { title: "Another section" },
+      });
+      if (kind === "course") {
+        expect(second.status).toBe(201);
+      } else {
+        expect(second.status).toBe(400);
+        expect(second.body).toMatchObject({
+          details: { reason: "download_single_section" },
+        });
+      }
     }
 
     await runtime.close();
