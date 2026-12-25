@@ -46,6 +46,15 @@ describe("uploadErrorMessage", () => {
     expect(message).not.toContain("0 bytes");
   });
 
+  it("says why a file of the wrong type is refused", () => {
+    expect(
+      uploadErrorMessage({ details: { reason: "unsupported_media_type" } }, "x"),
+    ).toContain("can't be used here");
+    expect(
+      uploadErrorMessage({ details: { reason: "media_content_mismatch" } }, "x"),
+    ).toContain("isn't what its name says");
+  });
+
   it("names the branding image limit when a logo is refused", () => {
     for (const reason of ["file_too_large", "logo_too_large"]) {
       expect(uploadErrorMessage({ details: { reason } }, "x")).toBe(

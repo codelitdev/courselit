@@ -4,12 +4,13 @@ import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import {
-  isLearnerCommunityMime,
   LEARNER_MEDIA_PROCESSING,
   MemoryMediaLitClient,
 } from "./media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
+import { signMediaUploadToken } from "./media-upload-token.js";
+import { uploadIds } from "./test-media.js";
 import { signInLearner } from "./test-learner-auth.js";
 import {
   LEARNER_UPLOADS_PER_HOUR,
@@ -87,17 +88,6 @@ describe("storageRefusal: the plan's largest upload", () => {
   });
 });
 
-describe("isLearnerCommunityMime", () => {
-  it("allows images, video, audio and PDFs only (S24)", () => {
-    for (const type of ["image/png", "video/mp4", "audio/mpeg", "application/pdf"]) {
-      expect(isLearnerCommunityMime(type)).toBe(true);
-    }
-    for (const type of ["text/html", "application/zip", "application/x-msdownload"]) {
-      expect(isLearnerCommunityMime(type)).toBe(false);
-    }
-  });
-});
-
 type ConvertOnSeal = ConstructorParameters<typeof MemoryMediaLitClient>[1];
 
 async function setup(mediaLitOptions?: ConvertOnSeal) {
@@ -134,12 +124,12 @@ const authorize = (t: Setup, headers: Record<string, string>, byteSize: number) 
     },
   });
 
-const finalize = (t: Setup, headers: Record<string, string>, uploadId: string) =>
+const finalize = (t: Setup, headers: Record<string, string>, upload: unknown) =>
   dispatch(t.runtime, {
     method: "POST",
     path: "/v1/media",
     headers,
-    body: { uploadId, altText: "", caption: "", accessPolicy: "private" },
+    body: { ...uploadIds(upload), altText: "", caption: "" },
   });
 
 const gateFor = (t: Setup, clock = t.clock) =>
@@ -227,7 +217,7 @@ describe("storage on courselit.app (S1)", () => {
       const second = await authorize(t, t.ownerB, trialShare(0.4));
       expect(second.status).toBe(403);
       expect(reason(second.body)).toBe("plan_limit_reached");
-      expect((await finalize(t, t.ownerB, uploadIdOf(first.body))).status).toBe(201);
+      expect((await finalize(t, t.ownerB, first.body)).status).toBe(201);
     } finally {
       await t.runtime.close();
     }
@@ -252,11 +242,11 @@ describe("storage on courselit.app (S1)", () => {
         createdAt: t.clock.now(),
         updatedAt: t.clock.now(),
       });
-      const refused = await finalize(t, t.ownerB, uploadIdOf(upload.body));
+      const refused = await finalize(t, t.ownerB, upload.body);
       expect(refused.status).toBe(403);
       expect(reason(refused.body)).toBe("plan_limit_reached");
       // The upload was discarded, so it can't be finalized later.
-      const again = await finalize(t, t.ownerB, uploadIdOf(upload.body));
+      const again = await finalize(t, t.ownerB, upload.body);
       expect(reason(again.body)).toBe("upload_not_ready");
     } finally {
       await t.runtime.close();
@@ -268,16 +258,23 @@ describe("storage on courselit.app (S1)", () => {
     try {
       const upload = await authorize(t, t.ownerB, 1 * MB);
       const ownerA = { cookie: t.world.owner.sessionCookie, "x-school-id": t.world.schoolA.publicId };
-      const stolen = await finalize(t, ownerA, uploadIdOf(upload.body));
+      const stolen = await finalize(t, ownerA, {
+        ...uploadIds(upload.body),
+        authorizationToken: signMediaUploadToken(
+          t.world.schoolA.id,
+          { purpose: "product_content", accessPolicy: "private" },
+          t.clock.now(),
+        ),
+      });
       expect(reason(stolen.body)).toBe("media_school_mismatch");
       // Nor an upload MediaLit names no school for.
       const inspect = t.mediaLit.inspectUpload.bind(t.mediaLit);
       t.mediaLit.inspectUpload = async (input) => ({ ...(await inspect(input)), group: null });
-      const unnamed = await finalize(t, t.ownerB, uploadIdOf(upload.body));
+      const unnamed = await finalize(t, t.ownerB, upload.body);
       expect(reason(unnamed.body)).toBe("media_school_mismatch");
       t.mediaLit.inspectUpload = inspect;
       // Neither sealed nor deleted: the right school still finalizes it.
-      expect((await finalize(t, t.ownerB, uploadIdOf(upload.body))).status).toBe(201);
+      expect((await finalize(t, t.ownerB, upload.body)).status).toBe(201);
     } finally {
       await t.runtime.close();
     }
@@ -391,7 +388,7 @@ describe("storage counts the sealed size (MediaLit converts to WebP at seal)", (
     try {
       const upload = await authorizePng(t, t.ownerB, 8 * MB);
       expect(upload.status).toBe(201);
-      const saved = await finalize(t, t.ownerB, uploadIdOf(upload.body));
+      const saved = await finalize(t, t.ownerB, upload.body);
       expect(saved.status).toBe(201);
       expect(saved.body).toMatchObject({
         fileName: "main.webp",
@@ -419,7 +416,7 @@ describe("storage counts the sealed size (MediaLit converts to WebP at seal)", (
     const t = await setup(webpOnSeal((bytes) => bytes * 2));
     try {
       const upload = await authorizePng(t, t.ownerB, 4 * MB);
-      const saved = await finalize(t, t.ownerB, uploadIdOf(upload.body));
+      const saved = await finalize(t, t.ownerB, upload.body);
       expect(saved.status).toBe(201);
       expect(saved.body).toMatchObject({ mimeType: "image/webp", byteSize: 8 * MB });
       expect((await schoolBRows(t))[0]?.byteSize).toBe(8 * MB);
@@ -438,7 +435,7 @@ describe("storage counts the sealed size (MediaLit converts to WebP at seal)", (
       // The original fits (0.4 + 0.5), so it is admitted and sealed.
       const upload = await authorizePng(t, t.ownerB, trialShare(0.5));
       expect(upload.status).toBe(201);
-      const refused = await finalize(t, t.ownerB, uploadIdOf(upload.body));
+      const refused = await finalize(t, t.ownerB, upload.body);
       expect(refused.status).toBe(403);
       expect(reason(refused.body)).toBe("plan_limit_reached");
       // No row for it, and MediaLit no longer has the sealed asset.

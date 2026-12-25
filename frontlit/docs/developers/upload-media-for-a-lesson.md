@@ -37,6 +37,17 @@ curl -X POST "$COURSELIT_API_URL/v1/media/upload-authorizations" \
 | `purpose` | What the file is for. One of `lesson_media`, `lesson_content`, `product_artwork`, `product_content`, `downloadable_file`, `blog_artwork`, `website_page`, `school_branding`, `community_artwork`, `community_content`, `learner_avatar` or `certificate_template` |
 | `accessPolicy` | `private`, the default, or `public`. Use `private` for course content, which learners can only reach with access to the product. |
 
+The purpose decides which files are accepted:
+
+| Purpose | Files |
+| --- | --- |
+| `product_artwork`, `blog_artwork`, `community_artwork`, `school_branding`, `website_page`, `certificate_template` | PNG, JPEG, WebP, GIF and AVIF images. `school_branding` also takes SVG, up to 2 MB. |
+| `learner_avatar` | PNG, JPEG and WebP images up to 2 MB |
+| `community_content` | Images, video, audio and PDF |
+| `lesson_media`, `lesson_content`, `product_content`, `downloadable_file` | Any file when `private`. When `public`, only images, video, audio and PDF. |
+
+Any other file is refused with `unsupported_media_type`, `unsupported_branding_type`, `unsupported_avatar_type` or `unsupported_community_media_type`.
+
 The response is `201` and tells you where and how to upload. The values shown here are placeholders. The authorization expires after 10 minutes.
 
 ```json
@@ -47,7 +58,8 @@ The response is `201` and tells you where and how to upload. The values shown he
   "uploadMethod": "POST",
   "uploadHeaders": { "header-name": "header-value" },
   "uploadFields": { "field-name": "field-value" },
-  "expiresAt": "2026-11-13T09:41:00.000Z"
+  "expiresAt": "2026-11-13T09:41:00.000Z",
+  "authorizationToken": "AUTHORIZATION_TOKEN"
 }
 ```
 
@@ -90,7 +102,7 @@ upload.start();
 
 For a `direct` upload, the JSON response of the upload service contains `mediaId`.
 
-Keep the `mediaId` the upload service returns. The next step needs it.
+Keep the `mediaId` the upload service returns, and the `authorizationToken` from the first step. The next step needs both.
 
 </Step>
 
@@ -98,7 +110,7 @@ Keep the `mediaId` the upload service returns. The next step needs it.
 
 ### Register the upload
 
-Send the `mediaId` the upload service returned as `uploadId`. The API checks the stored file and adds it to the media library.
+Send the `mediaId` the upload service returned as `uploadId`, with the `authorizationToken` from the first step. The token carries the purpose and access you asked for, and it is valid for 24 hours. The API checks the stored file and adds it to the media library.
 
 ```bash
 curl -X POST "$COURSELIT_API_URL/v1/media" \
@@ -108,9 +120,11 @@ curl -X POST "$COURSELIT_API_URL/v1/media" \
     "uploadId": "MEDIA_ID_FROM_THE_UPLOAD_SERVICE",
     "altText": "",
     "caption": "Welcome video",
-    "accessPolicy": "private"
+    "authorizationToken": "AUTHORIZATION_TOKEN"
   }'
 ```
+
+A file whose content doesn't match its type fails with `media_content_mismatch`, and one stored with another access than you asked for fails with `media_access_mismatch`. A refused file is deleted, so start again from the first step.
 
 The response is `201` with the library item. Its `id` is the media ID to use in CourseLit.
 

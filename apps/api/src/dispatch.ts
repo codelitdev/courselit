@@ -84,6 +84,7 @@ import {
   learnerVerifyEmailCodeBodySchema,
   learnerAvatarMediaFinalizeBodySchema,
   learnerCommunityMediaAuthorizationBodySchema,
+  learnerCommunityMediaFinalizeBodySchema,
   learnerCommunityMediaListQuerySchema,
   learnerGifSearchQuerySchema,
   mentionSuggestionsQuerySchema,
@@ -1856,7 +1857,7 @@ async function dispatchRequest(
           : errorResponse(result.error);
       }
       if (request.method === "POST" && path === "/v1/learner/community-media") {
-        const parsed = finalizeMediaUploadBodySchema.safeParse(request.body ?? {});
+        const parsed = learnerCommunityMediaFinalizeBodySchema.safeParse(request.body ?? {});
         if (!parsed.success) {
           return errorResponse(createPlatformError("validation_failed"));
         }

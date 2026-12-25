@@ -35,7 +35,7 @@ export function MediaField({
   purpose,
   media,
   onChange,
-  accept = "image/*",
+  accept = "image/png,image/jpeg,image/webp,image/gif,image/avif",
   accessPolicy = "public",
   allowUnsplash = false,
   disabled = false,

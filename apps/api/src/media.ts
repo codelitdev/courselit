@@ -8,12 +8,7 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import {
-  LEARNER_AVATAR_MAX_BYTES,
-  LEARNER_AVATAR_MIME_TYPES,
-  type MediaRef,
-  SCHOOL_BRANDING_IMAGE_MAX_BYTES,
-} from "@courselit/api-contract";
+import type { MediaRef } from "@courselit/api-contract";
 import {
   and,
   asc,
@@ -31,6 +26,19 @@ import {
   isWellFormedCommunityContent,
 } from "@courselit/api-contract/community-content";
 import * as schema from "./db/schema/index.js";
+import {
+  contentMatchesType,
+  MEDIA_HEAD_BYTES,
+  maxBytesForPurpose,
+  mayBePublic,
+  mediaTypeAllowed,
+  needsContentCheck,
+} from "./media-types.js";
+import {
+  type MediaUploadGrant,
+  signMediaUploadToken,
+  verifyMediaUploadToken,
+} from "./media-upload-token.js";
 import type { CourseLitPermission } from "./permissions.js";
 import type { AppDb } from "./types.js";
 import type { StorageGate, Uploader } from "./storage.js";
@@ -144,6 +152,8 @@ export type MediaLitAsset = {
   byteSize: number;
   width: number | null;
   height: number | null;
+  /** Who MediaLit serves the file to; null when it doesn't say. */
+  accessPolicy?: MediaAccessPolicy | null;
   /** What MediaLit made of a video or audio file so far, when it reports it. */
   derivatives?: MediaLitDerivatives;
 };
@@ -211,6 +221,11 @@ export type MediaLitClient = {
    * group, so nothing may be sealed or deleted before the group is checked.
    */
   inspectUpload(input: { schoolId: string; uploadId: string }): Promise<MediaLitAsset>;
+  /**
+   * The first bytes of an inspected upload. MediaLit repeats the type the
+   * browser declared, so CourseLit checks the bytes itself.
+   */
+  readUploadHead(input: { upload: MediaLitAsset; maxBytes: number }): Promise<Uint8Array>;
   /** Deletes an upload that won't be kept. Only after `inspectUpload` matched the group. */
   discardUpload(input: { schoolId: string; uploadId: string }): Promise<void>;
   finalizeUpload(input: {
@@ -221,6 +236,21 @@ export type MediaLitClient = {
   getAsset(input: { schoolId: string; mediaLitId: string }): Promise<MediaLitAsset>;
   deleteAsset(input: { schoolId: string; mediaLitId: string }): Promise<void>;
 };
+
+/** How each kind of file starts, for the local provider. */
+const SAMPLE_HEADS: readonly (readonly [string, Uint8Array])[] = (
+  [
+    ["image/png", "\x89PNG\r\n\x1a\n"],
+    ["image/jp", "\xff\xd8\xff\xe0"],
+    ["image/gif", "GIF89a"],
+    ["image/webp", "RIFF\0\0\0\0WEBP"],
+    ["image/avif", "\0\0\0\x1cftypavif"],
+    ["image/svg+xml", '<svg xmlns="http://www.w3.org/2000/svg"></svg>'],
+    ["application/pdf", "%PDF-1.7"],
+    ["video/", "\0\0\0\x20ftypisom"],
+    ["audio/", "ID3"],
+  ] as const
+).map(([type, head]) => [type, Buffer.from(head, "latin1")] as const);
 
 /**
  * Local/test provider. The production API injects the MediaLit adapter at its
@@ -255,6 +285,7 @@ export class MemoryMediaLitClient implements MediaLitClient {
       expiresAt: Date;
     }
   >();
+  private readonly uploadBytes = new Map<string, Uint8Array>();
   private readonly assets = new Map<string, MediaLitAsset>();
   private readonly processing = new Map<string, MediaLitProcessing>();
 
@@ -295,7 +326,34 @@ export class MemoryMediaLitClient implements MediaLitClient {
       byteSize: upload.byteSize,
       width: null,
       height: null,
+      accessPolicy: upload.accessPolicy,
     };
+  }
+
+  /** Nothing is really uploaded here, so by default an upload has the bytes
+   * its type promises. */
+  async readUploadHead(input: { upload: MediaLitAsset; maxBytes: number }) {
+    const bytes =
+      this.uploadBytes.get(input.upload.mediaLitId) ??
+      SAMPLE_HEADS.find(([type]) => input.upload.mimeType.startsWith(type))?.[1] ??
+      new Uint8Array();
+    return bytes.subarray(0, input.maxBytes);
+  }
+
+  /** Sets what an upload really contains, for tests. */
+  setUploadBytes(uploadId: string, bytes: Uint8Array): void {
+    this.uploadBytes.set(uploadId, bytes);
+  }
+
+  /** Models a browser that sends the media service something other than what
+   * was authorized, for tests. */
+  changeUpload(
+    uploadId: string,
+    change: { mimeType?: string; byteSize?: number; accessPolicy?: MediaAccessPolicy },
+  ): void {
+    const upload = this.uploads.get(uploadId);
+    if (!upload) throw new Error("media_upload_invalid_or_expired");
+    this.uploads.set(uploadId, { ...upload, ...change });
   }
 
   async discardUpload(input: { schoolId: string; uploadId: string }) {
@@ -334,6 +392,7 @@ export class MemoryMediaLitClient implements MediaLitClient {
       byteSize: sealed.byteSize,
       width: null,
       height: null,
+      accessPolicy: upload.accessPolicy,
     };
     this.assets.set(mediaLitId, asset);
     this.processing.set(mediaLitId, input.processing);
@@ -408,6 +467,11 @@ export type UploadAuthorizationDto = {
   uploadHeaders: Record<string, string>;
   uploadFields: Record<string, string>;
   expiresAt: string;
+};
+
+/** Staff also get what the upload was authorized for, signed, to save it with. */
+export type StaffUploadAuthorizationDto = UploadAuthorizationDto & {
+  authorizationToken: string;
 };
 
 export type LearnerMediaViewer = {
@@ -821,8 +885,9 @@ async function inspectAdmitSeal(
     schoolId: string;
     uploadId: string;
     uploader: Uploader;
-    /** Why the asset can't be used, or null. */
-    check: (asset: MediaLitAsset) => string | null;
+    /** What the upload was authorized for. The media service took the file,
+     * its type and its access from the browser, so all are checked again. */
+    grant: MediaUploadGrant;
   },
 ): Promise<
   | { ok: true; asset: MediaLitAsset; holdId: string }
@@ -868,7 +933,24 @@ async function inspectAdmitSeal(
     client
       .discardUpload({ schoolId: input.schoolId, uploadId: input.uploadId })
       .catch(() => {});
-  const rejected = input.check(pending);
+  let rejected = assetRejection(pending, input.grant);
+  const maxBytes = maxBytesForPurpose(input.grant.purpose);
+  if (!rejected && maxBytes !== null && pending.byteSize > maxBytes) {
+    rejected = "file_too_large";
+  }
+  const { purpose, accessPolicy } = input.grant;
+  if (!rejected && needsContentCheck(pending.mimeType, purpose, accessPolicy)) {
+    let head: Uint8Array;
+    try {
+      head = await client.readUploadHead({ upload: pending, maxBytes: MEDIA_HEAD_BYTES });
+    } catch {
+      // Not the file's fault: it stays, so saving it can be tried again.
+      return notReady;
+    }
+    if (!contentMatchesType(head, pending.mimeType, purpose, accessPolicy)) {
+      rejected = "media_content_mismatch";
+    }
+  }
   if (rejected) {
     await discard();
     return invalid(rejected);
@@ -892,9 +974,15 @@ async function inspectAdmitSeal(
     await gate.release(admitted.holdId);
     return notReady;
   }
-  const sealedRejection =
-    asset.group !== input.schoolId ? "media_school_mismatch" : input.check(asset);
+  if (asset.group !== input.schoolId) {
+    await gate.release(admitted.holdId);
+    return invalid("media_school_mismatch");
+  }
+  const sealedRejection = assetRejection(asset, input.grant);
   if (sealedRejection) {
+    await client
+      .deleteAsset({ schoolId: input.schoolId, mediaLitId: asset.mediaLitId })
+      .catch(() => {});
     await gate.release(admitted.holdId);
     return invalid(sealedRejection);
   }
@@ -931,6 +1019,35 @@ function assetIsComplete(asset: MediaLitAsset): boolean {
   );
 }
 
+function unsupportedTypeReason(purpose: MediaResourceType): string {
+  if (purpose === "school_branding") return "unsupported_branding_type";
+  if (purpose === "learner_avatar") return "unsupported_avatar_type";
+  if (purpose === "community_content") return "unsupported_community_media_type";
+  return "unsupported_media_type";
+}
+
+/** Why a file can't be uploaded for this purpose, going by what the client
+ * says about it, or null. */
+function declaredFileRefusal(
+  file: { mimeType: string; byteSize: number },
+  grant: MediaUploadGrant,
+): string | null {
+  if (!mediaTypeAllowed(file.mimeType, grant.purpose, grant.accessPolicy)) {
+    return unsupportedTypeReason(grant.purpose);
+  }
+  const maxBytes = maxBytesForPurpose(grant.purpose);
+  return maxBytes !== null && file.byteSize > maxBytes ? "file_too_large" : null;
+}
+
+/** Why a stored file isn't what was authorized, or null. */
+function assetRejection(asset: MediaLitAsset, grant: MediaUploadGrant): string | null {
+  if (!assetIsComplete(asset)) return "invalid_media_asset";
+  if (!mediaTypeAllowed(asset.mimeType, grant.purpose, grant.accessPolicy)) {
+    return unsupportedTypeReason(grant.purpose);
+  }
+  return asset.accessPolicy === grant.accessPolicy ? null : "media_access_mismatch";
+}
+
 export async function authorizeMediaUpload(
   ctx: Ctx,
   client: MediaLitClient,
@@ -944,7 +1061,7 @@ export async function authorizeMediaUpload(
     accessPolicy: MediaAccessPolicy;
   },
 ): Promise<
-  { ok: true; value: UploadAuthorizationDto } | { ok: false; error: PlatformError }
+  { ok: true; value: StaffUploadAuthorizationDto } | { ok: false; error: PlatformError }
 > {
   if (!has(ctx, "media:write")) {
     return { ok: false, error: createPlatformError("forbidden") };
@@ -957,14 +1074,8 @@ export async function authorizeMediaUpload(
   if (!Number.isSafeInteger(input.byteSize) || input.byteSize < 1) {
     return invalid("invalid_file_size");
   }
-  if (input.purpose === "school_branding") {
-    if (kindForMime(input.mimeType) !== "image") {
-      return invalid("unsupported_branding_type");
-    }
-    if (input.byteSize > SCHOOL_BRANDING_IMAGE_MAX_BYTES) {
-      return invalid("file_too_large");
-    }
-  }
+  const refusal = declaredFileRefusal(input, input);
+  if (refusal) return invalid(refusal);
   const refused = await gate.reserve(ctx.tenantId!, { kind: "staff" }, input.byteSize);
   if (refused) return { ok: false, error: refused };
   const expiresAt = new Date(clock.now().getTime() + 10 * 60 * 1000);
@@ -984,6 +1095,7 @@ export async function authorizeMediaUpload(
         uploadHeaders: authorization.uploadHeaders,
         uploadFields: authorization.uploadFields,
         expiresAt: serializeDate(authorization.expiresAt),
+        authorizationToken: signMediaUploadToken(ctx.tenantId!, input, clock.now()),
       },
     };
   } catch {
@@ -1000,19 +1112,31 @@ export async function finalizeMediaUpload(
   clock: Clock,
   input: {
     uploadId: string;
+    /** From `authorizeMediaUpload`: decides the purpose and the access. */
+    authorizationToken: string;
     altText: string;
     caption: string;
-    accessPolicy: MediaAccessPolicy;
+    /** Optional; anything but the authorized access is refused. */
+    accessPolicy?: MediaAccessPolicy;
   },
 ): Promise<{ ok: true; value: MediaDto } | { ok: false; error: PlatformError }> {
   if (!has(ctx, "media:write")) {
     return { ok: false, error: createPlatformError("forbidden") };
   }
+  const grant = verifyMediaUploadToken(
+    input.authorizationToken,
+    ctx.tenantId!,
+    clock.now(),
+  );
+  if (!grant) return invalid("invalid_upload_authorization");
+  if (input.accessPolicy !== undefined && input.accessPolicy !== grant.accessPolicy) {
+    return invalid("media_access_mismatch");
+  }
   const sealed = await inspectAdmitSeal(db, client, gate, {
     schoolId: ctx.tenantId!,
     uploadId: input.uploadId,
     uploader: { kind: "staff" },
-    check: (candidate) => (assetIsComplete(candidate) ? null : "invalid_media_asset"),
+    grant,
   });
   if (!sealed.ok) return sealed;
   const asset = sealed.asset;
@@ -1053,7 +1177,7 @@ export async function finalizeMediaUpload(
       category: "library" as const,
       altText: input.altText,
       caption: input.caption,
-      accessPolicy: input.accessPolicy,
+      accessPolicy: grant.accessPolicy,
       status: "active" as const,
       createdBy: ctx.principalId,
       createdBySchoolAccountId: null,
@@ -1093,16 +1217,16 @@ export async function finalizeMediaUpload(
 
 const COMMUNITY_MEDIA_KINDS: readonly MediaKind[] = ["image", "video", "document"];
 
-/** What learners may upload to a community: images, video, audio and PDFs (S24). */
-export function isLearnerCommunityMime(mimeType: string): boolean {
-  const type = mimeType.toLowerCase();
-  return (
-    type.startsWith("image/") ||
-    type.startsWith("video/") ||
-    type.startsWith("audio/") ||
-    type === "application/pdf"
-  );
-}
+/** What learners' own uploads are for: always private in a community,
+ * whatever the client asks for (S24), and public for a profile photo. */
+const LEARNER_COMMUNITY_GRANT: MediaUploadGrant = {
+  purpose: "community_content",
+  accessPolicy: "private",
+};
+const LEARNER_AVATAR_GRANT: MediaUploadGrant = {
+  purpose: "learner_avatar",
+  accessPolicy: "public",
+};
 
 function isCommunityMediaKind(kind: MediaKind): boolean {
   return COMMUNITY_MEDIA_KINDS.includes(kind);
@@ -1126,9 +1250,8 @@ export async function authorizeLearnerCommunityMediaUpload(
     return invalid("invalid_file_name");
   if (!input.mimeType.trim() || input.mimeType.length > 200)
     return invalid("invalid_mime_type");
-  if (!isLearnerCommunityMime(input.mimeType)) {
-    return invalid("unsupported_community_media_type");
-  }
+  const refusal = declaredFileRefusal(input, LEARNER_COMMUNITY_GRANT);
+  if (refusal) return invalid(refusal);
   if (
     !Number.isSafeInteger(input.byteSize) ||
     input.byteSize < 1 ||
@@ -1146,9 +1269,7 @@ export async function authorizeLearnerCommunityMediaUpload(
   try {
     const authorization = await client.authorizeUpload({
       ...input,
-      purpose: "community_content",
-      // Always private, whatever the client asks for (S24).
-      accessPolicy: "private",
+      ...LEARNER_COMMUNITY_GRANT,
       schoolId: viewer.schoolId,
       expiresAt,
     });
@@ -1184,15 +1305,11 @@ export async function authorizeLearnerAvatarUpload(
   if (!input.mimeType.trim() || input.mimeType.length > 200) {
     return invalid("invalid_mime_type");
   }
-  if (
-    !(LEARNER_AVATAR_MIME_TYPES as readonly string[]).includes(input.mimeType.toLowerCase())
-  ) {
-    return invalid("unsupported_avatar_type");
-  }
   if (!Number.isSafeInteger(input.byteSize) || input.byteSize < 1) {
     return invalid("invalid_file_size");
   }
-  if (input.byteSize > LEARNER_AVATAR_MAX_BYTES) return invalid("file_too_large");
+  const refusal = declaredFileRefusal(input, LEARNER_AVATAR_GRANT);
+  if (refusal) return invalid(refusal);
   const refused = await gate.reserve(
     viewer.schoolId,
     { kind: "learner", schoolAccountId: viewer.schoolAccountId ?? viewer.learnerId },
@@ -1203,8 +1320,7 @@ export async function authorizeLearnerAvatarUpload(
   try {
     const authorization = await client.authorizeUpload({
       ...input,
-      purpose: "learner_avatar",
-      accessPolicy: "public",
+      ...LEARNER_AVATAR_GRANT,
       schoolId: viewer.schoolId,
       expiresAt,
     });
@@ -1239,10 +1355,7 @@ export async function finalizeLearnerAvatarUpload(
     schoolId: viewer.schoolId,
     uploadId: input.uploadId,
     uploader: { kind: "learner", schoolAccountId: viewer.schoolAccountId ?? viewer.learnerId },
-    check: (candidate) =>
-      assetIsComplete(candidate) && kindForMime(candidate.mimeType) === "image"
-        ? null
-        : "invalid_avatar_asset",
+    grant: LEARNER_AVATAR_GRANT,
   });
   if (!sealed.ok) return sealed;
   const asset = sealed.asset;
@@ -1329,21 +1442,13 @@ export async function finalizeLearnerCommunityMediaUpload(
   gate: StorageGate,
   clock: Clock,
   requestId: string,
-  input: {
-    uploadId: string;
-    altText: string;
-    caption: string;
-    accessPolicy: MediaAccessPolicy;
-  },
+  input: { uploadId: string; altText: string; caption: string },
 ): Promise<{ ok: true; value: MediaDto } | { ok: false; error: PlatformError }> {
   const sealed = await inspectAdmitSeal(db, client, gate, {
     schoolId: viewer.schoolId,
     uploadId: input.uploadId,
     uploader: { kind: "learner", schoolAccountId: viewer.schoolAccountId ?? viewer.learnerId },
-    check: (candidate) =>
-      assetIsComplete(candidate) && isLearnerCommunityMime(candidate.mimeType)
-        ? null
-        : "invalid_community_media_asset",
+    grant: LEARNER_COMMUNITY_GRANT,
   });
   if (!sealed.ok) return sealed;
   const asset = sealed.asset;
@@ -1574,6 +1679,13 @@ export async function updateMedia(
   return db.transaction(async (tx) => {
     const row = await mediaForSchool(tx as AppDb, ctx.tenantId!, mediaPublicId);
     if (!row) return { ok: false as const, error: createPlatformError("not_found") };
+    if (
+      input.accessPolicy === "public" &&
+      row.accessPolicy !== "public" &&
+      !mayBePublic(row.mimeType)
+    ) {
+      return invalid("unsupported_public_type");
+    }
     const now = clock.now();
     const next = {
       altText: input.altText ?? row.altText,

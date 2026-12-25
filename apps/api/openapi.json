@@ -44958,14 +44958,6 @@
                     "default": "",
                     "type": "string",
                     "maxLength": 2000
-                  },
-                  "accessPolicy": {
-                    "default": "private",
-                    "type": "string",
-                    "enum": [
-                      "public",
-                      "private"
-                    ]
                   }
                 },
                 "required": [
@@ -95941,6 +95933,9 @@
                     },
                     "expiresAt": {
                       "type": "string"
+                    },
+                    "authorizationToken": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -95950,7 +95945,8 @@
                     "uploadMethod",
                     "uploadHeaders",
                     "uploadFields",
-                    "expiresAt"
+                    "expiresAt",
+                    "authorizationToken"
                   ]
                 }
               }
@@ -96154,6 +96150,11 @@
                     "minLength": 1,
                     "maxLength": 255
                   },
+                  "authorizationToken": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
                   "altText": {
                     "default": "",
                     "type": "string",
@@ -96165,7 +96166,6 @@
                     "maxLength": 2000
                   },
                   "accessPolicy": {
-                    "default": "private",
                     "type": "string",
                     "enum": [
                       "public",
@@ -96174,7 +96174,8 @@
                   }
                 },
                 "required": [
-                  "uploadId"
+                  "uploadId",
+                  "authorizationToken"
                 ]
               }
             }

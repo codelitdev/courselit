@@ -106,7 +106,6 @@ export function useLearnerCommunityMediaUploader(): MediaUploaderAdapters<Learne
             uploadId,
             altText: (meta.alt ?? "").slice(0, 1000),
             caption: (meta.title ?? "").slice(0, 2000),
-            accessPolicy: "private",
           }),
         });
         await throwResponseError(

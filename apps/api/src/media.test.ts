@@ -9,6 +9,7 @@ import { type MediaLitAsset, MemoryMediaLitClient } from "./media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
+import { uploadIds } from "./test-media.js";
 
 function cookieFrom(headers?: Record<string, string>) {
   const header = headers?.["Set-Cookie"];
@@ -51,17 +52,18 @@ describe.serial("media library", () => {
         mimeType: "image/png",
         byteSize: 2048,
         purpose: "product_artwork",
+        accessPolicy: "public",
       },
     });
     expect(authorization.status).toBe(201);
-    const uploadId = (authorization.body as { uploadId: string }).uploadId;
-    expect(uploadId).toStartWith("upload_");
+    const saved = uploadIds(authorization.body);
+    expect(saved.uploadId).toStartWith("upload_");
 
     const finalized = await dispatch(runtime, {
       method: "POST",
       path: "/v1/media",
       headers,
-      body: { uploadId, altText: "Course cover", accessPolicy: "public" },
+      body: { ...saved, altText: "Course cover", accessPolicy: "public" },
     });
     expect(finalized.status).toBe(201);
     const media = finalized.body as {
@@ -115,7 +117,7 @@ describe.serial("media library", () => {
       path: "/v1/media",
       headers,
       body: {
-        uploadId: (videoAuthorization.body as { uploadId: string }).uploadId,
+        ...uploadIds(videoAuthorization.body),
         accessPolicy: "private",
       },
     });
@@ -387,7 +389,7 @@ describe.serial("media library", () => {
       path: "/v1/media",
       headers: adminHeaders,
       body: {
-        uploadId: (authorization.body as { uploadId: string }).uploadId,
+        ...uploadIds(authorization.body),
         accessPolicy: "private",
       },
     });
@@ -519,7 +521,7 @@ describe.serial("media library", () => {
           path: "/v1/media",
           headers,
           body: {
-            uploadId: (authorization.body as { uploadId: string }).uploadId,
+            ...uploadIds(authorization.body),
             accessPolicy: "public",
           },
         });
@@ -637,7 +639,7 @@ describe.serial("media library", () => {
       path: "/v1/learner/profile-media",
       headers: { cookie: learnerCookie, "x-school-id": world.schoolA.publicId },
       body: {
-        uploadId: (authorization.body as { uploadId: string }).uploadId,
+        ...uploadIds(authorization.body),
         altText: "Profile photo",
       },
     });
@@ -701,7 +703,7 @@ describe.serial("media library", () => {
         fileName: "handbook.pdf",
         mimeType: "application/pdf",
         byteSize: 4096,
-        purpose: "product_artwork",
+        purpose: "downloadable_file",
         accessPolicy: "private",
       },
     });
@@ -711,7 +713,7 @@ describe.serial("media library", () => {
       path: "/v1/media",
       headers: staff,
       body: {
-        uploadId: (authorized.body as { uploadId: string }).uploadId,
+        ...uploadIds(authorized.body),
         altText: "",
         caption: "",
         accessPolicy: "private",
@@ -802,7 +804,7 @@ describe.serial("media library", () => {
       method: "POST",
       path: "/v1/media",
       headers: ownerHeaders,
-      body: { uploadId: (authorization.body as { uploadId: string }).uploadId },
+      body: uploadIds(authorization.body),
     });
     const mediaId = (media.body as { id: string }).id;
 

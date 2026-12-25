@@ -1931,6 +1931,10 @@ export const mediaUploadAuthorizationSchema = z.object({
   uploadFields: z.record(z.string(), z.string()),
   expiresAt: z.string(),
 });
+export const staffMediaUploadAuthorizationSchema = mediaUploadAuthorizationSchema.extend({
+  /** What the upload was authorized for. Send it back to save the upload. */
+  authorizationToken: z.string(),
+});
 export const authorizeMediaUploadBodySchema = z.object({
   fileName: z.string().trim().min(1).max(255),
   mimeType: z.string().trim().min(1).max(200),
@@ -1940,9 +1944,17 @@ export const authorizeMediaUploadBodySchema = z.object({
 });
 export const finalizeMediaUploadBodySchema = z.object({
   uploadId: z.string().trim().min(1).max(255),
+  /** From the upload authorization. It decides the file's purpose and access. */
+  authorizationToken: z.string().trim().min(1).max(500),
   altText: z.string().max(1_000).default(""),
   caption: z.string().max(2_000).default(""),
-  accessPolicy: z.enum(["public", "private"]).default("private"),
+  /** Optional: the authorized access. Any other value is refused. */
+  accessPolicy: z.enum(["public", "private"]).optional(),
+});
+export const learnerCommunityMediaFinalizeBodySchema = z.object({
+  uploadId: z.string().trim().min(1).max(255),
+  altText: z.string().max(1_000).default(""),
+  caption: z.string().max(2_000).default(""),
 });
 export const learnerCommunityMediaAuthorizationBodySchema = z.object({
   fileName: z.string().trim().min(1).max(255),
@@ -6511,7 +6523,7 @@ export const contract = c.router({
   finalizeLearnerCommunityMediaUpload: {
     method: "POST",
     path: "/v1/learner/community-media",
-    body: finalizeMediaUploadBodySchema,
+    body: learnerCommunityMediaFinalizeBodySchema,
     responses: {
       201: mediaSchema,
       400: platformErrorSchema,
@@ -8246,7 +8258,7 @@ export const contract = c.router({
     path: "/v1/media/upload-authorizations",
     body: authorizeMediaUploadBodySchema,
     responses: {
-      201: mediaUploadAuthorizationSchema,
+      201: staffMediaUploadAuthorizationSchema,
       400: platformErrorSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
