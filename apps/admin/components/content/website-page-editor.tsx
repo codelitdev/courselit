@@ -1,5 +1,6 @@
 "use client";
 
+import { isCodeEmbed } from "@courselit/api-contract/page-blocks";
 import {
   BANNER_BLOCK,
   type CourseLitCommunityPreview,
@@ -34,6 +35,7 @@ import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
 import { useCourseLitMediaUploader } from "@/lib/course-media-uploader";
 import { loadHomeOffers } from "@/lib/home-offers";
+import { usePlanFeatures } from "@/lib/plan-features";
 import {
   contentStatusLabel,
   resolveEditorRedirect,
@@ -485,6 +487,11 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
   const hasDraftChanges =
     page?.status !== "published" || Boolean(page?.sharedWidgetsHaveChanges);
 
+  // Without `code_injection` (a trial) the public site leaves these blocks out.
+  const hiddenCodeEmbeds =
+    !usePlanFeatures(schoolId).has("code_injection") &&
+    Boolean((page?.draftLayout ?? page?.layout)?.some(isCodeEmbed));
+
   return (
     <AuthGate>
       <div
@@ -568,6 +575,15 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
               </p>
             ) : null}
           </div>
+        ) : null}
+        {hiddenCodeEmbeds ? (
+          <p
+            className="shrink-0 border-b px-4 py-2 text-sm text-muted-foreground"
+            role="status"
+          >
+            During your free trial, HTML and script embeds show only here in the editor.
+            They go live for everyone with a paid plan.
+          </p>
         ) : null}
         {page && schoolId ? (
           <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
