@@ -40,6 +40,7 @@ import {
   fetchBillingCatalog,
   fetchPaymentsConnected,
   getOnboarding,
+  getSchoolStatus,
   newUploadingFile,
   patchOnboarding,
   publishOffer,
@@ -116,6 +117,7 @@ import {
   resolveSetupEntry,
   schoolAlreadyLive,
   schoolGoesLive,
+  siteSwitchingOn,
 } from "@/lib/plan-picker";
 import { storefrontUrl } from "@/lib/storefront-url";
 import { setObservedSchool } from "@/components/browser-observability";
@@ -543,6 +545,32 @@ export function SetupWizard({
       clearTimeout(timer);
     };
   }, [data.subdomain, step, creating, school]);
+
+  // --------------------------------------------------------- site switched on
+  // After the checkout a background job switches the site on. Look until it
+  // has, so "is live" is only said once visitors can open it.
+  const switchingOn = siteSwitchingOn({ online: siteOnline, schoolStatus: school?.status });
+  const waitingSchoolId =
+    switchingOn && (step === "live" || goingLive) ? (school?.id ?? null) : null;
+  useEffect(() => {
+    if (!waitingSchoolId) return;
+    let active = true;
+    const look = () =>
+      void getSchoolStatus(waitingSchoolId)
+        .then((status) => {
+          if (!active || !status) return;
+          setSchool((current) =>
+            current && current.status !== status ? { ...current, status } : current,
+          );
+        })
+        .catch(() => undefined);
+    look();
+    const timer = setInterval(look, 5000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [waitingSchoolId]);
 
   // ------------------------------------------------------- payments connected
   const recheckPayments = useCallback(async (): Promise<boolean | null> => {
@@ -1225,7 +1253,9 @@ export function SetupWizard({
               ? "Ready to go live"
             : "Live preview";
     if (step === "live")
-      previewBadge = siteOnline ? (
+      previewBadge = switchingOn ? (
+        <StatusBadge tone="wait">Switching on</StatusBadge>
+      ) : siteOnline ? (
         <StatusBadge tone="ok">Live</StatusBadge>
       ) : (
         <StatusBadge tone="wait">Not live yet</StatusBadge>
@@ -1233,7 +1263,9 @@ export function SetupWizard({
     // Back from checkout, once going live finishes the preview says what the
     // main panel says, not the picker's "Not live yet" (#1208).
     else if (step === "plan" && inGoingLive && liveReady)
-      previewBadge = siteOnline ? (
+      previewBadge = switchingOn ? (
+        <StatusBadge tone="wait">Switching on</StatusBadge>
+      ) : siteOnline ? (
         <StatusBadge tone="ok">Live</StatusBadge>
       ) : (
         <StatusBadge tone="wait">Not live yet</StatusBadge>
@@ -1295,7 +1327,9 @@ export function SetupWizard({
     if (inGoingLive && liveReady) {
       setLiveReady(false);
       setGoingLive(false);
-      toast.success(siteOnline ? `${schoolName} is live` : `${schoolName} is saved`);
+      toast.success(
+        siteOnline && !switchingOn ? `${schoolName} is live` : `${schoolName} is saved`,
+      );
       goTo("live");
       return;
     }
@@ -1350,6 +1384,7 @@ export function SetupWizard({
           paidConfirmed={paidConfirmed}
           trialEndsAt={trialEndsAt}
           online={siteOnline}
+          switchingOn={switchingOn}
           planSummary={planSummary}
           onRetry={(key) => void runGoingLive(key as LiveKey)}
         />
@@ -1450,6 +1485,7 @@ export function SetupWizard({
             data={data}
             schoolName={schoolName}
             online={siteOnline}
+            switchingOn={switchingOn}
             choosePlanHref={CHOOSE_PLAN_HREF}
             siteUrl={siteUrl}
             aiConnected={aiEverConnected}

@@ -1528,6 +1528,7 @@ export function SetupStep({
   paidConfirmed,
   trialEndsAt = null,
   online = true,
+  switchingOn = false,
   planSummary,
   onRetry,
 }: {
@@ -1540,6 +1541,8 @@ export function SetupStep({
   trialEndsAt?: string | null;
   /** False while the school waits for a CourseLit plan: it isn't going live. */
   online?: boolean;
+  /** The plan is in place, but the site isn't up yet. */
+  switchingOn?: boolean;
   planSummary: string;
   onRetry: (key: string) => void;
 }) {
@@ -1555,7 +1558,7 @@ export function SetupStep({
         eyebrow={online ? "Going live" : "Saving your setup"}
         title={
           allDone
-            ? online
+            ? online && !switchingOn
               ? `${schoolName} is live`
               : `${schoolName} is set up`
             : failed
@@ -1569,9 +1572,11 @@ export function SetupStep({
               : "Everything else is ready. Try again, or carry on and finish it from your dashboard."
             : !online
               ? `We're saving everything you've entered. ${schoolName} goes online once you pick a CourseLit plan.`
-              : allDone
-                ? "Everything you entered is online. Continue to see your site."
-                : "We're putting everything you've entered online. It goes live as soon as this finishes."
+              : allDone && switchingOn
+                ? "Everything you entered is saved. We're switching your site on, which can take a few minutes."
+                : allDone
+                  ? "Everything you entered is online. Continue to see your site."
+                  : "We're putting everything you've entered online. It goes live as soon as this finishes."
         }
       />
       <ProgressList rows={rows} onRetry={onRetry} />
@@ -1591,6 +1596,7 @@ export function LiveStep({
   data,
   schoolName,
   online = true,
+  switchingOn = false,
   choosePlanHref,
   siteUrl,
   aiConnected,
@@ -1601,6 +1607,8 @@ export function LiveStep({
   schoolName: string;
   /** False while the school waits for a CourseLit plan: it is offline. */
   online?: boolean;
+  /** The plan is in place, but the site isn't up yet. */
+  switchingOn?: boolean;
   /** Where to pick that plan. */
   choosePlanHref: string;
   siteUrl: string;
@@ -1612,11 +1620,11 @@ export function LiveStep({
   const sharePath = offerSharePath(data);
   const shareUrl = `${siteUrl.replace(/\/$/, "")}${sharePath}`;
   const later = laterItems(data, online);
-  const header = liveStepCopy(data, schoolName, online);
+  const header = liveStepCopy(data, schoolName, online, switchingOn);
   return (
     <>
       <div className="flex flex-col gap-4">
-        {online ? (
+        {online && !switchingOn ? (
           <span className="grid size-14 place-items-center rounded-full bg-[oklch(0.56_0.13_150/0.12)] text-[oklch(0.44_0.12_150)]">
             <Check aria-hidden className="size-7" strokeWidth={2.4} />
           </span>
@@ -1654,7 +1662,7 @@ export function LiveStep({
           hint={
             !offerIsLive(data)
               ? `This link works once ${offerTitleInSentence(data)} has a price.`
-              : online
+              : online && !switchingOn
                 ? undefined
                 : "This link works once your site is live."
           }

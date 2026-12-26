@@ -980,18 +980,27 @@ export function offerIsLive(data: WizardData): boolean {
 /**
  * The "You're live" step's heading. A school whose CourseLit plan isn't in
  * place yet (an additional school waits in `pending_checkout`) is offline, so
- * it never says "is live" (see `schoolGoesLive`).
+ * it never says "is live" (see `schoolGoesLive`). Neither does one that is
+ * still being switched on (`siteSwitchingOn`).
  */
 export function liveStepCopy(
   data: WizardData,
   schoolName: string,
   online: boolean,
+  switchingOn = false,
 ): { eyebrow: string; title: string; sub: string } {
   if (!online) {
     return {
       eyebrow: "Saved",
       title: `${schoolName} isn't live yet`,
       sub: "Everything you entered is saved. Your site stays offline until you pick a CourseLit plan.",
+    };
+  }
+  if (switchingOn) {
+    return {
+      eyebrow: "Almost live",
+      title: `${schoolName} is almost live`,
+      sub: "We're switching your site on. It can take a few minutes, and this page tells you when it's ready.",
     };
   }
   return { eyebrow: "You're live", title: `${schoolName} is live`, sub: liveSubtitle(data) };

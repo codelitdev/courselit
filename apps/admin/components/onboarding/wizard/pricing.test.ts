@@ -214,6 +214,16 @@ describe("live step copy", () => {
   });
 });
 
+describe("liveStepCopy while the site is switched on", () => {
+  it("says the site is on its way, not live", () => {
+    const copy = liveStepCopy(course({ offer: null }), "Inkwell", true, true);
+    expect(copy.title).toBe("Inkwell is almost live");
+    expect(`${copy.eyebrow} ${copy.title} ${copy.sub}`).not.toMatch(
+      /is live|is up|You're live|pick a CourseLit plan/,
+    );
+  });
+});
+
 describe("offerSavedToast", () => {
   it("says a paid offer without a price stays hidden (#1011)", () => {
     const hidden = { ...course({ price: "paid", refs: {} }), offer: "community" as const };

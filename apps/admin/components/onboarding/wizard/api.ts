@@ -169,6 +169,12 @@ export const createSchool = (body: {
   currency: string;
 }) => request<CreatedSchool>("/api/v1/schools", { method: "POST", body });
 
+/** `active` once the school's site is up; null when the school isn't listed. */
+export const getSchoolStatus = (schoolId: string): Promise<string | null> =>
+  request<{ items?: Array<{ id: string; status?: string }> }>("/api/v1/schools").then(
+    (body) => body.items?.find((item) => item.id === schoolId)?.status ?? null,
+  );
+
 export const selectSchool = (schoolId: string) =>
   request<void>("/api/school/select", { method: "POST", body: { schoolId } });
 
