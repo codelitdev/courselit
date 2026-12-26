@@ -78,7 +78,7 @@ The **On send, tag contact** setting adds or removes one tag on the contact when
 
 ## Save, activate and pause
 
-Edits are not saved in the background. Click **Save** to keep them. If you try to leave with unsaved changes, the browser asks you first, and some actions such as **Activate** and **Edit content** save them for you.
+Edits are not saved in the background. Click **Save** to keep them. If you try to leave with unsaved changes, you are asked first, and some actions such as **Activate** and **Edit content** save them for you.
 
 Click **Activate** to start the sequence. Click **Pause** to stop it. While it is paused, nobody new enters.
 

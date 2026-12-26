@@ -442,8 +442,8 @@ export function MailSequenceEditor({ sequenceId }: { sequenceId: string }) {
     setHasUnsavedChanges(true);
   }
 
-  // Leaving the page would drop unsaved edits; let the browser ask first.
-  useUnsavedChangesWarning(hasUnsavedChanges);
+  // Leaving the page would drop unsaved edits; ask first.
+  useUnsavedChangesWarning(hasUnsavedChanges, saveChanges);
 
   function updateMetadata(patch: Partial<SequenceDocument>) {
     const current = sequenceRef.current;

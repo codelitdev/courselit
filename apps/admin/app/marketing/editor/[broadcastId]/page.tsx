@@ -124,7 +124,6 @@ export default function EmailBroadcastEditorPage({
   // Edits are kept until Save (or Send, Schedule or Send test, which save
   // first); nothing is saved in the background.
   const [dirty, setDirty] = useState(false);
-  useUnsavedChangesWarning(dirty);
 
   const futureDeliveryDate = getFutureBroadcastDeliveryDate(sequence);
   const isScheduledBroadcast = !isSequenceEmailEditor && isBroadcastScheduled(sequence);
@@ -306,6 +305,8 @@ export default function EmailBroadcastEditorPage({
       sequence?.title,
     ],
   );
+
+  useUnsavedChangesWarning(dirty, () => save(true));
 
   const handleBodyChange = useCallback((newEmail: Email) => {
     bodyRef.current = newEmail;

@@ -10,6 +10,7 @@ import type { CurrentAccount } from "@/components/layout/nav-user";
 import type { School } from "@/components/layout/team-switcher";
 import { NotificationsBell } from "@/components/notifications/notifications-bell";
 import { SchoolStateBanner } from "@/components/layout/school-state-banner";
+import { UnsavedChangesGuard } from "@/components/mails/unsaved-changes";
 import { PermissionDeniedFeedback } from "@/components/permission-denied-feedback";
 import { SupportChatProvider } from "@/components/support-chat";
 import { CourseLitLoadingIcon } from "@/components/loading";
@@ -299,6 +300,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <SupportChatProvider schoolId={supportSchoolId}>
         <BreadcrumbProvider>
           <Toaster />
+          <UnsavedChangesGuard />
           <PermissionDeniedFeedback />
           {isFullScreen ? (
             <div

@@ -11,6 +11,7 @@ import { WritingEditorDocumentHeader } from "@/components/content/writing-editor
 import { WritingEditorShell } from "@/components/content/writing-editor-shell";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { CourseLitLoading } from "@/components/loading";
+import { useUnsavedChangesWarning } from "@/components/mails/unsaved-changes";
 import { RichTextEditor } from "@/components/products/rich-text-editor";
 import { Button } from "@/components/ui/codelit/button";
 import {
@@ -159,9 +160,8 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
       });
     return () => {
       active = false;
-      for (const timer of Object.values(timersRef.current)) {
-        if (timer) clearTimeout(timer);
-      }
+      // Save what was typed just before leaving.
+      flushFields();
     };
   }, [blogId, saves]);
 
@@ -170,6 +170,15 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
     draftRef.current = nextDraft;
     setDraft(nextDraft);
   }
+
+  // Edits save in the background; ask only about those that couldn't be saved.
+  useUnsavedChangesWarning(
+    excerptTooLong || Object.keys(saveErrors).length > 0,
+    async () => {
+      flushTyping();
+      return (await saves.flush()) && !excerptTooLong;
+    },
+  );
 
   function saveField(field: keyof BlogDraft) {
     const current = draftRef.current;
@@ -197,13 +206,18 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
     }, 600);
   }
 
-  /** Hands over edits still waiting for a pause in typing. */
-  function flushTyping() {
+  /** Saves the fields still waiting for a pause in typing. */
+  function flushFields() {
     for (const field of Object.keys(timersRef.current) as Array<keyof BlogDraft>) {
       clearTimeout(timersRef.current[field]);
       delete timersRef.current[field];
       saveField(field);
     }
+  }
+
+  /** Hands over every edit still waiting for a pause in typing. */
+  function flushTyping() {
+    flushFields();
     flushEditor.current();
   }
 

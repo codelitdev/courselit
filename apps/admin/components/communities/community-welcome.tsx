@@ -58,7 +58,7 @@ export function CommunityWelcomeSettingsCard({
   }, [path, request]);
 
   const dirty = settings ? welcomeMessageDirty(settings.message, message) : false;
-  useUnsavedChangesWarning(dirty);
+  useUnsavedChangesWarning(dirty, saveMessage);
 
   async function save(
     key: NonNullable<typeof saving>,
@@ -84,13 +84,14 @@ export function CommunityWelcomeSettingsCard({
   }
 
   async function saveMessage() {
-    if (!dirty) return;
+    if (!dirty) return false;
     const updated = await save(
       "message",
       { message },
       welcomeMessageSavedNotice(message),
     );
     if (updated) setMessage(updated.message);
+    return updated !== null;
   }
 
   if (loadError) {

@@ -138,7 +138,7 @@ export function ProductSettings({
     titleDraft.trim() !== product.title ||
     slugDraft.trim() !== product.slug ||
     descriptionDraft !== product.description;
-  useUnsavedChangesWarning(detailsDirty);
+  useUnsavedChangesWarning(detailsDirty, saveDetails);
 
   useEffect(() => {
     let active = true;
@@ -159,10 +159,9 @@ export function ProductSettings({
   const hasExactlyOneFreePlan =
     activePlans.length === 1 && activePlans[0]?.kind === "free";
 
-  async function saveDetails(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function saveDetails(): Promise<boolean> {
     if (!detailsDirty || !titleDraft.trim() || !slugDraft.trim() || savingDetails)
-      return;
+      return false;
     setSavingDetails(true);
     try {
       const saved = await request<Product>(
@@ -181,8 +180,10 @@ export function ProductSettings({
       setTitleDraft(drafts.title);
       setSlugDraft(drafts.slug);
       toast.success("Details saved");
+      return true;
     } catch (caught) {
       toast.error(errorText(caught, "Unable to save the details."));
+      return false;
     } finally {
       setSavingDetails(false);
     }
@@ -252,7 +253,12 @@ export function ProductSettings({
   return (
     <div className="space-y-4">
       <WorkspaceCard id="set-details" highlighted={highlighted === "set-details"}>
-        <form onSubmit={saveDetails}>
+        <form
+          onSubmit={(event: FormEvent<HTMLFormElement>) => {
+            event.preventDefault();
+            void saveDetails();
+          }}
+        >
           <CardHead
             title="Details"
             description="Shown on the sales page and in search results."

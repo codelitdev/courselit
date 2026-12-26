@@ -31,6 +31,7 @@ import { SaveErrorBar } from "@/components/content/save-error-bar";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { LearnerIntlPreview } from "@/components/learner-intl-preview";
 import { CourseLitLoading } from "@/components/loading";
+import { useUnsavedChangesWarning } from "@/components/mails/unsaved-changes";
 import { Button } from "@/components/ui/codelit/button";
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
@@ -65,6 +66,7 @@ function InertSiteLink({
 }: PageBuilderLinkProps) {
   return (
     <a
+      data-inert-link
       href={href}
       style={style}
       className={className}
@@ -166,6 +168,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     errors: saveErrors,
   } = useDraftSaves((_part, value) => saveState(value as PageBuilderState));
   const saving = savingSlug || savingState;
+  useUnsavedChangesWarning(Object.keys(saveErrors).length > 0, saves.flush);
   const [publishing, setPublishing] = useState(false);
   const [resetKey, setResetKey] = useState(0);
   const [initialTheme, setInitialTheme] = useState<BuilderTheme | undefined>(undefined);
