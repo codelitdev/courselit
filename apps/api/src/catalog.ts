@@ -1210,29 +1210,7 @@ export async function updateLesson(
         mediaInternalId = media[0].id;
         mediaPublicId = media[0].publicId;
       }
-      await tx
-        .delete(schema.mediaReferences)
-        .where(
-          and(
-            eq(schema.mediaReferences.schoolId, ctx.tenantId!),
-            eq(schema.mediaReferences.resourceType, "lesson_media"),
-            eq(schema.mediaReferences.resourceInternalId, row.id),
-          ),
-        );
-      if (mediaInternalId) {
-        await tx.insert(schema.mediaReferences).values({
-          id: uuidv7(clock),
-          schoolId: ctx.tenantId!,
-          mediaId: mediaInternalId,
-          resourceType: "lesson_media",
-          resourceInternalId: row.id,
-          resourcePublicId: row.publicId,
-          parentResourceInternalId: null,
-          parentResourcePublicId: null,
-          createdAt: now,
-          updatedAt: now,
-        });
-      }
+      await replaceLessonMedia(tx, row, mediaInternalId, clock);
     } else {
       const media = await tx
         .select({ publicId: schema.media.publicId })
@@ -1306,6 +1284,38 @@ export async function updateLesson(
       ok: true as const,
       value: lessonDetailToDto({ ...row, ...next }, sectionPublicId, mediaPublicId),
     };
+  });
+}
+
+/** Makes `mediaInternalId` the lesson's own file, or leaves it without one. */
+export async function replaceLessonMedia(
+  tx: AppDb,
+  lesson: Pick<typeof schema.lessons.$inferSelect, "id" | "publicId" | "schoolId">,
+  mediaInternalId: string | null,
+  clock: Clock,
+): Promise<void> {
+  await tx
+    .delete(schema.mediaReferences)
+    .where(
+      and(
+        eq(schema.mediaReferences.schoolId, lesson.schoolId),
+        eq(schema.mediaReferences.resourceType, "lesson_media"),
+        eq(schema.mediaReferences.resourceInternalId, lesson.id),
+      ),
+    );
+  if (!mediaInternalId) return;
+  const now = clock.now();
+  await tx.insert(schema.mediaReferences).values({
+    id: uuidv7(clock),
+    schoolId: lesson.schoolId,
+    mediaId: mediaInternalId,
+    resourceType: "lesson_media",
+    resourceInternalId: lesson.id,
+    resourcePublicId: lesson.publicId,
+    parentResourceInternalId: null,
+    parentResourcePublicId: null,
+    createdAt: now,
+    updatedAt: now,
   });
 }
 

@@ -233,6 +233,65 @@ describe.serial("SCORM runtime", () => {
     }
   });
 
+  it("makes the processed package the lesson's own file, replacing an earlier one", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const packageBytes = zipSync({
+      "imsmanifest.xml": new TextEncoder().encode(`<?xml version="1.0"?>
+        <manifest identifier="course">
+          <organizations default="org-1">
+            <organization identifier="org-1"><title>Safety</title>
+              <item identifier="item-1" identifierref="resource-1"><title>Start</title></item>
+            </organization>
+          </organizations>
+          <resources><resource identifier="resource-1" href="start.html" /></resources>
+        </manifest>`),
+      "start.html": new TextEncoder().encode("<h1>Start</h1>"),
+    });
+    const mediaLit = Object.assign(new MemoryMediaLitClient(() => clock.now()), {
+      getAsset: async () => ({
+        canonicalUrl: `data:application/zip;base64,${Buffer.from(packageBytes).toString("base64")}`,
+        byteSize: packageBytes.byteLength,
+      }),
+    }) as unknown as MediaLitClient;
+    const runtime = await createPgliteRuntime({ clock, mediaLit, billingMode: "oss" });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const send = (method: string, path: string, body?: unknown) =>
+        dispatch(runtime, {
+          method,
+          path,
+          headers: {
+            cookie: world.owner.sessionCookie,
+            "x-school-id": world.schoolA.publicId,
+          },
+          body,
+        });
+      const created = await send(
+        "POST",
+        `/v1/products/${world.noteA.publicId}/lessons`,
+        { title: "Package", type: "scorm" },
+      );
+      const lesson = `/v1/lessons/${(created.body as { id: string }).id}`;
+      for (let round = 0; round < 2; round += 1) {
+        const mediaId = await addPackage(runtime, world);
+        expect(
+          await send("POST", `${lesson}/scorm/process`, { mediaId }),
+        ).toMatchObject({
+          status: 200,
+          body: { success: true },
+        });
+        expect(await send("GET", lesson)).toMatchObject({
+          status: 200,
+          body: { mediaId, content: { mediaId, launchUrl: "start.html" } },
+        });
+        expect(await runtime.db.select().from(schema.mediaReferences)).toHaveLength(1);
+      }
+      expect((await send("PATCH", lesson, { status: "published" })).status).toBe(200);
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("persists production-compatible runtime state per learner enrollment", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     // OSS mode: SCORM is on every plan there (cloud gating has its own tests).
