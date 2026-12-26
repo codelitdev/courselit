@@ -73,6 +73,8 @@ function migratedPgliteDataDir(): Promise<Blob> {
     const template = new PGlite();
     try {
       await migrate(drizzle(template), { migrationsFolder });
+      // Without it, every copy would replay the migrations from the WAL.
+      await template.exec("CHECKPOINT");
       return await template.dumpDataDir("none");
     } finally {
       await template.close();
