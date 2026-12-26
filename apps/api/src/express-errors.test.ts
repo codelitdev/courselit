@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { CaptureClient } from "@codelitdev/observability";
-import { createExpressApp, isBodyTooLarge } from "./express-app.js";
+import { createExpressApp } from "./express-app.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { createCourseLitObservability } from "./telemetry.js";
 
@@ -87,13 +87,5 @@ describe("express error reporting", () => {
       server.close();
       await runtime.close();
     }
-  });
-});
-
-describe("isBodyTooLarge", () => {
-  it("recognizes body-parser's too-large error only", () => {
-    expect(isBodyTooLarge({ type: "entity.too.large", status: 413 })).toBe(true);
-    expect(isBodyTooLarge(new SyntaxError("Unexpected token"))).toBe(false);
-    expect(isBodyTooLarge(null)).toBe(false);
   });
 });

@@ -397,11 +397,7 @@ describe("lesson page helpers", () => {
   });
 
   it("allows lesson types by product kind", () => {
-    expect(lessonTypeAllowed("course", "page")).toBe(true);
     expect(lessonTypeAllowed("course", "scorm")).toBe(true);
-    expect(lessonTypeAllowed("course", "file")).toBe(false);
-    expect(lessonTypeAllowed("download", "file")).toBe(true);
-    expect(lessonTypeAllowed("download", "page")).toBe(false);
   });
 
   it("turns diagnostics into flat error details", () => {

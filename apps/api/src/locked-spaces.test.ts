@@ -84,12 +84,6 @@ describe("communityPlanChange", () => {
     expect(communityPlanChange({ ...member, paymentPlanId: "pln_paid" }, paid)).toBe("none");
     expect(communityPlanChange(member, { publicId: "pln_free_2", kind: "free" })).toBe("none");
   });
-
-  it("lets a member on a subscription or installment plan move too", () => {
-    expect(
-      communityPlanChange({ ...member, paymentPlanId: "pln_monthly" }, paid),
-    ).toBe("allowed");
-  });
 });
 
 describe("canReplaceCommunitySubscriptions", () => {

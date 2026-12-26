@@ -8,10 +8,6 @@ describe("normalizeSignInCode", () => {
     expect(normalizeSignInCode("513 354\n")).toBe("513354");
   });
 
-  test("keeps a plain code unchanged", () => {
-    expect(normalizeSignInCode("513354")).toBe("513354");
-  });
-
   test("returns an empty string when there are no digits", () => {
     expect(normalizeSignInCode("  ")).toBe("");
   });

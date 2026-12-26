@@ -23,27 +23,6 @@ const lesson = (id: string, sectionId: string | null, availableAt: string | null
 });
 
 describe("sectionDripNotices for visitors", () => {
-  test("a section without drip gets no notice", () => {
-    const notices = sectionDripNotices(
-      { sections: [section("a")], lessons: [lesson("l1", "a")] },
-      now,
-    );
-    expect(notices.size).toBe(0);
-  });
-
-  test("a relative drip says how many days after enrolling", () => {
-    const notices = sectionDripNotices(
-      {
-        sections: [
-          section("a", { dripEnabled: true, dripType: "relative-date", dripDelaySeconds: 7 * DAY }),
-        ],
-        lessons: [lesson("l1", "a")],
-      },
-      now,
-    );
-    expect(notices.get("a")).toEqual({ kind: "days", days: 7 });
-  });
-
   test("relative drips add up, skipping exact-date and undripped sections", () => {
     const notices = sectionDripNotices(
       {

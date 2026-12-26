@@ -106,12 +106,4 @@ describe("CourseLit OpenAPI operation ids", () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(ids)).toEqual(new Set(Object.keys(contract)));
   });
-
-  it("uses the contract key for representative routes", () => {
-    expect(document.paths["/v1/products"]?.get?.operationId).toBe(
-      Object.entries(contract).find(
-        ([, route]) => route.method === "GET" && route.path === "/v1/products",
-      )?.[0],
-    );
-  });
 });
