@@ -4,6 +4,7 @@ import {
   captureAndMapException,
   createPlatformError,
   healthReport,
+  type PlatformError,
   type PlatformRequestContext,
   readinessReport,
   readOrCreateRequestId,
@@ -168,6 +169,7 @@ import {
   verifySchoolHostBodySchema,
   isCodeEmbed,
 } from "@courselit/api-contract";
+import { isSchoolCurrency } from "@courselit/api-contract/money";
 import { resolveLearnerLocale } from "@courselit/learner-i18n/locales";
 import { lessonContentFormat } from "@courselit/lesson-content";
 import { and, eq, isNull } from "drizzle-orm";
@@ -768,6 +770,13 @@ function decryptStoredProviderSecret(value: string | undefined, secret: string) 
   } catch {
     return "";
   }
+}
+
+/** The refusal of a currency code no school can sell in. */
+function currencyNotSupported(): PlatformError {
+  return createPlatformError("validation_failed", {
+    safeDetails: { reason: "currency_not_supported" },
+  });
 }
 
 function requestIdFrom(request: IncomingRequest, deps: DispatchDeps) {
@@ -3488,6 +3497,9 @@ async function dispatchRequest(
       if (!parsed.success) {
         return errorResponse(createPlatformError("validation_failed"));
       }
+      if (!isSchoolCurrency(parsed.data.currency)) {
+        return errorResponse(currencyNotSupported());
+      }
       // A classic-app school's subdomain is taken. Checked here, not in
       // createSchool, so staff imports of classic schools still work.
       if ((await legacySubdomainsAmong([parsed.data.subdomain])).size > 0) {
@@ -4135,6 +4147,9 @@ async function dispatchRequest(
       const parsed = updateSchoolBodySchema.safeParse(request.body ?? {});
       if (!parsed.success) {
         return errorResponse(createPlatformError("validation_failed"));
+      }
+      if (parsed.data.currency && !isSchoolCurrency(parsed.data.currency)) {
+        return errorResponse(currencyNotSupported());
       }
       // Removing the badge needs a paid plan (or OSS); a trial can't.
       if (

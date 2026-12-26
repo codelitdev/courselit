@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
+import { eq } from "drizzle-orm";
+import * as schema from "./db/schema/index.js";
+import { dispatch } from "./dispatch.js";
 import { fromStripeAmount, toStripeAmount } from "./payments.js";
+import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
+import { seedWorld } from "./seed.js";
 import { amountMinorForPlan, validatePlan } from "./storefront.js";
 
 const row = (amounts: { oneTimeAmount: number | null; amountMinor: number }) => ({
@@ -79,5 +84,49 @@ describe("Stripe amounts", () => {
     expect(toStripeAmount(1050, "USD")).toBe(1050);
     expect(toStripeAmount(10250, "KWD")).toBe(10250);
     expect(fromStripeAmount(1000, "JPY")).toBe(1000);
+  });
+});
+
+describe("a school's currency", () => {
+  it("refuses a code that isn't a currency (#1340)", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const send = (method: string, path: string, body: unknown) =>
+        dispatch(runtime, {
+          method,
+          path,
+          headers: {
+            cookie: world.owner.sessionCookie,
+            "x-school-id": world.schoolA.publicId,
+          },
+          body,
+        });
+      const settings = `/v1/schools/${world.schoolA.publicId}`;
+      const newSchool = { name: "Coins", subdomain: "coins-school" };
+      for (const refused of [
+        await send("PATCH", settings, { currency: "ZZZ" }),
+        await send("POST", "/v1/schools", { ...newSchool, currency: "ZZZ" }),
+      ]) {
+        expect(refused.status).toBe(400);
+        expect(refused.body).toMatchObject({
+          code: "validation_failed",
+          details: { reason: "currency_not_supported" },
+        });
+      }
+      expect((await send("PATCH", settings, { currency: "inr" })).status).toBe(200);
+      // Other settings don't touch the currency.
+      expect((await send("PATCH", settings, { hideFromSearch: true })).status).toBe(200);
+      const [school] = await runtime.db
+        .select({ currency: schema.schools.currency })
+        .from(schema.schools)
+        .where(eq(schema.schools.id, world.schoolA.id));
+      expect(school!.currency).toBe("INR");
+      const created = await send("POST", "/v1/schools", { ...newSchool, currency: "eur" });
+      expect(created.status).toBe(201);
+    } finally {
+      await runtime.close();
+    }
   });
 });
