@@ -92,10 +92,11 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  globalThis.fetch = saved.fetch;
   if (saved.server === undefined) delete process.env.SENDLIT_SERVER;
   else process.env.SENDLIT_SERVER = saved.server;
+  // Closing puts back the fetch the runtime was made with, which is the fake.
   await runtime.close();
+  globalThis.fetch = saved.fetch;
 });
 
 const call = (method: string, path: string, body?: unknown) =>
