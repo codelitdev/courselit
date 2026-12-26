@@ -461,6 +461,40 @@ describe.serial("school team memberships and permissions", () => {
     await runtime.close();
   });
 
+  it.each([
+    "/v1/school/team/invitations",
+    "/v1/invitations",
+  ])("%s refuses text that isn't an email address (#1331)", async (path) => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const invite = (email: string) =>
+        dispatch(runtime, {
+          method: "POST",
+          path,
+          headers: {
+            cookie: world.owner.sessionCookie,
+            "x-school-id": world.schoolA.publicId,
+          },
+          body: { email, permissions: ["products:read"] },
+        });
+      for (const email of ["nope", "a b@@x", "", "a@b"]) {
+        const refused = await invite(email);
+        expect(refused.status).toBe(400);
+        expect(refused.body).toMatchObject({ code: "validation_failed" });
+      }
+      // Spaces around an address are still dropped, as before.
+      expect((await invite(" New.Member@Example.com ")).status).toBe(201);
+      const pending = await runtime.db
+        .select({ email: schema.invitations.normalizedEmail })
+        .from(schema.invitations);
+      expect(pending).toEqual([{ email: "new.member@example.com" }]);
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("handles team invitation lifecycle: create, resend, preview, and reject", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });

@@ -7171,8 +7171,11 @@ async function dispatchRequest(
           }
         | undefined;
       const permissions = Array.isArray(input?.permissions) ? input.permissions : [];
+      const email = contract.createInvitation.body.shape.email.safeParse(
+        typeof input?.email === "string" ? input.email.trim() : undefined,
+      );
       if (
-        typeof input?.email !== "string" ||
+        !email.success ||
         !permissions.every(
           (value): value is CourseLitPermission =>
             typeof value === "string" &&
@@ -7187,9 +7190,9 @@ async function dispatchRequest(
         deps.db,
         context,
         {
-          email: input.email,
+          email: email.data,
           permissions,
-          presetId: typeof input.presetId === "string" ? input.presetId : undefined,
+          presetId: typeof input?.presetId === "string" ? input.presetId : undefined,
         },
         deps.clock,
       );
@@ -7200,7 +7203,7 @@ async function dispatchRequest(
           userId: context.principalId,
           schoolId: school.value.publicId,
         });
-        await emailTeamInvitation({ ...result, email: input.email.trim().toLowerCase() });
+        await emailTeamInvitation({ ...result, email: email.data.toLowerCase() });
       }
       return result.ok ? { status: 201, body: result } : errorResponse(result.error);
     }
