@@ -54,9 +54,11 @@ import * as schema from "./db/schema/index.js";
 import { upsertLearnerMembership } from "./learner-memberships.js";
 import {
   communityContentAccepted,
+  communityMediaToAttach,
   mediaIdsForRichTextContent,
   reconcileMediaReferencesInTransaction,
 } from "./media.js";
+import { withStoredMediaLinks } from "./media-links.js";
 import {
   createLearnerNotifications,
   createSchoolAdminNotifications,
@@ -1070,6 +1072,16 @@ export async function persistSpacePost(
 ): Promise<Result<PersistedSpacePost>> {
   const title = input.title.trim();
   if (!title) return validation("invalid_title");
+  const content = await withStoredMediaLinks(
+    db,
+    {
+      schoolId: author.schoolId,
+      learnerAccountId: author.kind === "learner" ? author.schoolAccountId : null,
+      resourceInternalId: null,
+    },
+    input.content,
+  );
+  input = { ...input, content };
   // A team member's post may show images from elsewhere; a learner's may not.
   if (
     author.kind === "learner"
@@ -1102,13 +1114,16 @@ export async function persistSpacePost(
     createdAt: now,
     updatedAt: now,
   };
+  const attach = await communityMediaToAttach(db, {
+    schoolId: author.schoolId,
+    learnerAccountId: author.kind === "learner" ? author.schoolAccountId : null,
+    resourceInternalId: row.id,
+    chosen: input.mediaIds ?? [],
+    inText: await mediaIdsForRichTextContent(db, author.schoolId, input.content),
+  });
+  if (!attach.ok) return attach;
+  const mediaIds = attach.value;
   await db.insert(schema.communityPosts).values(row);
-  const richTextMediaIds = await mediaIdsForRichTextContent(
-    db,
-    author.schoolId,
-    input.content,
-  );
-  const mediaIds = [...new Set([...(input.mediaIds ?? []), ...richTextMediaIds])];
   if (mediaIds.length > 0) {
     const references = await reconcileMediaReferencesInTransaction(
       db,

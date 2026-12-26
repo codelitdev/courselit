@@ -17,6 +17,7 @@ import {
   eq,
   ilike,
   inArray,
+  isNotNull,
   lt,
   notExists,
   or,
@@ -811,6 +812,56 @@ export async function mediaIdsForRichTextContent(
       ),
     );
   return rows.map((row) => row.publicId);
+}
+
+/**
+ * The files to attach to a post or comment: the ones its author chose plus the
+ * images in its text. A learner attaches only their own uploads and what is
+ * already on the post or comment; knowing another file's ID is not enough,
+ * because attaching a file hands out its link. Choosing any other file is
+ * refused, and another person's image in the text is shown but not attached.
+ * Pass a null `learnerAccountId` for the school's team, who may attach any
+ * file of the school.
+ */
+export async function communityMediaToAttach(
+  db: AppDb,
+  input: {
+    schoolId: string;
+    learnerAccountId: string | null;
+    resourceInternalId: string;
+    chosen: readonly string[];
+    inText: readonly string[];
+  },
+): Promise<{ ok: true; value: string[] } | { ok: false; error: PlatformError }> {
+  const ids = [...new Set([...input.chosen, ...input.inText])];
+  if (input.learnerAccountId === null || ids.length === 0) return { ok: true, value: ids };
+  const rows = await db
+    .selectDistinct({ publicId: schema.media.publicId })
+    .from(schema.media)
+    .leftJoin(
+      schema.mediaReferences,
+      and(
+        eq(schema.mediaReferences.mediaId, schema.media.id),
+        eq(schema.mediaReferences.schoolId, input.schoolId),
+        eq(schema.mediaReferences.resourceType, "community_content"),
+        eq(schema.mediaReferences.resourceInternalId, input.resourceInternalId),
+      ),
+    )
+    .where(
+      and(
+        eq(schema.media.schoolId, input.schoolId),
+        inArray(schema.media.publicId, ids),
+        or(
+          eq(schema.media.createdBySchoolAccountId, input.learnerAccountId),
+          isNotNull(schema.mediaReferences.id),
+        ),
+      ),
+    );
+  const allowed = new Set(rows.map((row) => row.publicId));
+  if (input.chosen.some((id) => !allowed.has(id))) {
+    return { ok: false, error: createPlatformError("not_found") };
+  }
+  return { ok: true, value: ids.filter((id) => allowed.has(id)) };
 }
 
 /**
