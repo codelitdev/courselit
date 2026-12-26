@@ -98,7 +98,7 @@ function courseLitTools(deps: DispatchDeps): CourseLitMcpTool[] {
     .map((tool) => ({
       ...tool,
       handler: (input: Parameters<typeof tool.handler>[0]) =>
-        withMediaLinkClient(deps.mediaLit, () => tool.handler(input)),
+        withMediaLinkClient(deps, () => tool.handler(input)),
     }))
     .map(guardMcpTool);
 }

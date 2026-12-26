@@ -125,12 +125,13 @@ import {
 import {
   type MediaKind,
   communityContentAccepted,
+  communityMediaToAttach,
   mediaIdsForRichTextContent,
   mediaRefFromCatalog,
   normalizeMediaRef,
   reconcileMediaReferencesInTransaction,
 } from "./media.js";
-import { withFreshLinks } from "./media-links.js";
+import { withFreshLinks, withStoredMediaLinks } from "./media-links.js";
 import { privateArtworkRefusal } from "./public-artwork.js";
 import {
   createLearnerNotification,
@@ -825,10 +826,9 @@ async function communityMediaMap(
     )
     .orderBy(asc(schema.mediaReferences.createdAt), asc(schema.mediaReferences.id));
   const media = new Map<string, CommunityMediaDto[]>();
-  const files = await withFreshLinks(rows.map((row) => row.media));
-  for (const [index, row] of rows.entries()) {
+  for (const row of rows) {
     const items = media.get(row.reference.resourceInternalId) ?? [];
-    items.push(communityMediaToDto(files[index]!));
+    items.push(communityMediaToDto(row.media));
     media.set(row.reference.resourceInternalId, items);
   }
   return media;
@@ -4961,6 +4961,18 @@ export async function updatePost(
   if (pollEdit && !pollEdit.ok) return pollEdit;
   const pollChanged = input.poll !== undefined && pollEdit?.ok === true && pollEdit.value.changed;
   const now = clock.now();
+  if (input.content !== undefined) {
+    const content = await withStoredMediaLinks(
+      db,
+      {
+        schoolId: school.schoolId,
+        learnerAccountId: viewer.kind === "learner" ? viewer.learnerId : null,
+        resourceInternalId: existing.id,
+      },
+      input.content,
+    );
+    input = { ...input, content };
+  }
   const next = {
     title: input.title?.trim() ?? existing.title,
     content: input.content ?? existing.content,
@@ -5035,10 +5047,18 @@ export async function updatePost(
             ) ?? []
           ).map((media) => media.id)
         : input.mediaIds;
+    const attach = await communityMediaToAttach(db, {
+      schoolId: school.schoolId,
+      learnerAccountId: viewer.kind === "learner" ? viewer.learnerId : null,
+      resourceInternalId: existing.id,
+      chosen: currentMediaIds,
+      inText: richTextMediaIds,
+    });
+    if (!attach.ok) return attach;
     const references = await reconcileCommunityMedia(
       db,
       school.schoolId,
-      [...new Set([...currentMediaIds, ...richTextMediaIds])],
+      attach.value,
       existing.id,
       existing.publicId,
       clock,
@@ -5466,6 +5486,16 @@ export async function createComment(
     return commentsLocked();
   if (input.content.length > 20_000 || !communityContentHasText(input.content))
     return { ok: false, error: createPlatformError("validation_failed") };
+  const content = await withStoredMediaLinks(
+    db,
+    {
+      schoolId: school.schoolId,
+      learnerAccountId: viewer.learnerId,
+      resourceInternalId: null,
+    },
+    input.content,
+  );
+  input = { ...input, content };
   if (!(await communityContentAccepted(db, school.schoolId, input.content)))
     return invalidContent();
   let parentCommentId: string | null = null;
@@ -5496,13 +5526,16 @@ export async function createComment(
     createdAt: now,
     updatedAt: now,
   };
+  const attach = await communityMediaToAttach(db, {
+    schoolId: school.schoolId,
+    learnerAccountId: viewer.learnerId,
+    resourceInternalId: row.id,
+    chosen: input.mediaIds ?? [],
+    inText: await mediaIdsForRichTextContent(db, school.schoolId, input.content),
+  });
+  if (!attach.ok) return attach;
+  const mediaIds = attach.value;
   await db.insert(schema.communityComments).values(row);
-  const richTextMediaIds = await mediaIdsForRichTextContent(
-    db,
-    school.schoolId,
-    input.content,
-  );
-  const mediaIds = [...new Set([...(input.mediaIds ?? []), ...richTextMediaIds])];
   if (mediaIds.length > 0) {
     const references = await reconcileCommunityMedia(
       db,
@@ -5607,6 +5640,16 @@ export async function updateComment(
   if (await mutedIn(db, schoolId, viewer, spaceId, clock.now())) return muted();
   if (input.content.length > 20_000 || !communityContentHasText(input.content))
     return { ok: false, error: createPlatformError("validation_failed") };
+  const content = await withStoredMediaLinks(
+    db,
+    {
+      schoolId,
+      learnerAccountId: viewer.kind === "learner" ? viewer.learnerId : null,
+      resourceInternalId: existing.id,
+    },
+    input.content,
+  );
+  input = { ...input, content };
   if (!(await communityContentAccepted(db, schoolId, input.content, existing.content)))
     return invalidContent();
   const mediaBefore =
@@ -5635,10 +5678,18 @@ export async function updateComment(
             []
           ).map((media) => media.id)
         : input.mediaIds;
+    const attach = await communityMediaToAttach(db, {
+      schoolId,
+      learnerAccountId: viewer.kind === "learner" ? viewer.learnerId : null,
+      resourceInternalId: existing.id,
+      chosen: currentMediaIds,
+      inText: richTextMediaIds,
+    });
+    if (!attach.ok) return attach;
     const references = await reconcileCommunityMedia(
       db,
       schoolId,
-      [...new Set([...currentMediaIds, ...richTextMediaIds])],
+      attach.value,
       existing.id,
       existing.publicId,
       clock,
