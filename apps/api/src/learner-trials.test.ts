@@ -262,6 +262,20 @@ describe.serial("trial usage", () => {
       expect((await usages()).map((u) => u.status)).toEqual(["used"]);
     });
 
+    it(`shares one reservation between ${kind} checkouts started at once`, async () => {
+      const planId = await plan(entity(), "subscription");
+      const refs = [
+        await attempt(entity(), planId),
+        await attempt(entity(), planId),
+      ];
+      expect(
+        await Promise.all(
+          refs.map((ref) => reserveTrialUsage(runtime.db, entity(), ref, clock)),
+        ),
+      ).toEqual([true, true]);
+      expect(await usages()).toHaveLength(1);
+    });
+
     it(`lets a new ${kind} checkout take over an abandoned reservation`, async () => {
       const planId = await plan(entity(), "subscription");
       const first = await attempt(entity(), planId);

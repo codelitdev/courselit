@@ -12,6 +12,7 @@ import {
 } from "@courselit/api-contract";
 import { and, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { isUniqueViolation } from "./db/unique-violation.js";
 import type { AppDb } from "./types.js";
 
 /** The product or community a learner would trial. */
@@ -273,7 +274,7 @@ export async function reserveTrialUsage(
       return true;
     } catch (caught) {
       // A parallel checkout reserved first; read its row and take it over.
-      if (!String(caught).includes("learner_trial_usages_live_uidx")) throw caught;
+      if (!isUniqueViolation(caught, "learner_trial_usages_live_uidx")) throw caught;
     }
   }
   return false;

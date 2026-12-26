@@ -16,6 +16,12 @@ describe("isUniqueViolation", () => {
     expect(isUniqueViolation(pgError, "community_reports_public_id_unique")).toBe(false);
   });
 
+  it("matches a group of constraints by pattern", () => {
+    const plan = { code: "23505", constraint: "storefront_plans_active_free_type_uidx" };
+    expect(isUniqueViolation(plan, /^storefront_plans_active_/)).toBe(true);
+    expect(isUniqueViolation(pgError, /^storefront_plans_active_/)).toBe(false);
+  });
+
   it("is false for other errors", () => {
     expect(isUniqueViolation(new Error("boom"))).toBe(false);
     expect(isUniqueViolation({ code: "23503" })).toBe(false);
