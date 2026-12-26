@@ -291,8 +291,9 @@ describe("newsletter double opt-in", () => {
         t.clock,
         { config: t.config },
       );
-      expect(listed.items.map((item) => item.email)).toEqual(["fan@example.com"]);
-      expect(listed.items[0]!.marketing.subscribed).toBe(true);
+      if (!listed.ok) throw new Error("Listing contacts failed");
+      expect(listed.value.items.map((item) => item.email)).toEqual(["fan@example.com"]);
+      expect(listed.value.items[0]!.marketing.subscribed).toBe(true);
       const [linked] = await t.runtime.db
         .select()
         .from(schema.schoolAccounts)

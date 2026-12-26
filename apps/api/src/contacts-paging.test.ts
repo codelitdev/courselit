@@ -66,7 +66,7 @@ describe("contact list paging", () => {
         const result = await listContacts(runtime.db, ctx, { page, rowsPerPage: 50 }, clock, {
           config,
         });
-        expect(result.total).toBe(120);
+        expect(result.ok && result.value.total).toBe(120);
       }
       // SendLit skips (offset - 1) * rowsPerPage rows: `offset` is the page.
       expect(requested.map((url) => url.searchParams.get("offset"))).toEqual(["1", "2", "3"]);

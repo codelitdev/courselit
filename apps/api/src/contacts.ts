@@ -18,6 +18,7 @@ import type {
   UpdateContactBody,
   UpdateContactMarketingBody,
 } from "@courselit/api-contract";
+import { contactFilterSetSchema } from "@courselit/api-contract";
 import {
   computeEffectiveCourseLitPermissions,
   filterDelegableCourseLitPermissions,
@@ -746,7 +747,24 @@ export async function subscribeNewsletter(
 }
 
 /**
- * List contacts for a school.
+ * A contact list filter from the query string in the mailing service's
+ * format. Null when it can't be read, `undefined` when it filters nothing.
+ */
+function readContactFilterQuery(filter: string | undefined): string | null | undefined {
+  if (!filter) return undefined;
+  try {
+    const parsed = contactFilterSetSchema.parse(JSON.parse(filter));
+    if (parsed.filters.length === 0) return undefined;
+    return JSON.stringify(toSendLitFilter(parsed));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * List contacts for a school. During a mailing service outage CourseLit's own
+ * database answers, but only for a list without a segment or filter: those
+ * can't be applied here, and leaving them out would return everyone.
  */
 export async function listContacts(
   db: AppDb,
@@ -760,28 +778,26 @@ export async function listContacts(
   },
   clock: Clock,
   options: { config?: SendLitConfig } = {},
-): Promise<{ items: Contact[]; total: number }> {
+): Promise<
+  | { ok: true; value: { items: Contact[]; total: number } }
+  | { ok: false; error: PlatformError }
+> {
   const schoolId = getSchoolId(ctx);
   if (!schoolId) {
-    return { items: [], total: 0 };
+    return { ok: true, value: { items: [], total: 0 } };
   }
+
+  const wireFilterString = readContactFilterQuery(query.filter);
+  if (wireFilterString === null) {
+    return { ok: false, error: createPlatformError("validation_failed") };
+  }
+  const narrowed = Boolean(query.segmentId || wireFilterString);
 
   const teamApiKey = await getSendLitTeamApiKey(db, schoolId);
   const cfg = options.config ?? sendLitConfig();
 
   // If SendLit is ready, query SendLit for filtered/segmented contacts
   if (teamApiKey && cfg.server) {
-    let wireFilterString: string | undefined;
-    if (query.filter) {
-      try {
-        const parsed = JSON.parse(query.filter);
-        const sendLitWire = toSendLitFilter(parsed);
-        wireFilterString = JSON.stringify(sendLitWire);
-      } catch {
-        // Fall back without filter if invalid
-      }
-    }
-
     try {
       const sendlitResult = await listSendLitContacts(
         teamApiKey,
@@ -797,7 +813,7 @@ export async function listContacts(
       );
 
       if (sendlitResult.items.length === 0) {
-        return { items: [], total: sendlitResult.total };
+        return { ok: true, value: { items: [], total: sendlitResult.total } };
       }
 
       const sendlitContactIds = sendlitResult.items.map((i) => i.contactId);
@@ -837,10 +853,30 @@ export async function listContacts(
         }
       }
 
-      return { items, total: sendlitResult.total };
-    } catch {
+      return { ok: true, value: { items, total: sendlitResult.total } };
+    } catch (err) {
+      if (narrowed) {
+        const status = err instanceof SendLitApiError ? err.status : undefined;
+        return {
+          ok: false,
+          error: createPlatformError(
+            status === 404 && query.segmentId
+              ? "not_found"
+              : status === 400
+                ? "validation_failed"
+                : "internal_error",
+          ),
+        };
+      }
       // If SendLit call fails, fall back to local query
     }
+  } else if (narrowed) {
+    return {
+      ok: false,
+      error: createPlatformError("conflict", {
+        safeDetails: { reason: "email_not_ready" },
+      }),
+    };
   }
 
   // Local query fallback when SendLit is offline/not configured
@@ -871,7 +907,7 @@ export async function listContacts(
     .offset(offset);
 
   const items = accounts.map((acc) => toContactDto(acc, ctx.publicSchoolId));
-  return { items, total };
+  return { ok: true, value: { items, total } };
 }
 
 /**

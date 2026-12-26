@@ -5909,7 +5909,9 @@ async function dispatchRequest(
         parsed.data,
         deps.clock,
       );
-      return { status: 200, body: result };
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
     }
 
     if (request.method === "POST" && path === "/v1/contacts/filter-preview") {
