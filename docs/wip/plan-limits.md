@@ -819,7 +819,7 @@ school through a `checkoutAttemptId` made on the server.
   4. Owner-only code injection during a trial (section 4).
   5. Schools stay on `<slug>.courselit.app`. Admin and learner sessions
      already use `__Host-` cookies, so a school's site can't plant cookies
-     on `app.courselit.app`.
+     on `dash.courselit.app`.
   6. Live payments are **not** blocked during a trial.
   7. A small record kept for 12 months after deletion. This belongs to the
      deletion change.
