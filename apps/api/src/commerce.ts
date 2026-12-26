@@ -951,6 +951,14 @@ export async function getCheckoutSession(
   };
 }
 
+/** Whether a learner has started this checkout and the caller isn't them. */
+function claimedByAnother(
+  session: typeof schema.storefrontCheckoutSessions.$inferSelect,
+  learnerId: string | undefined,
+): boolean {
+  return Boolean(session.schoolAccountId) && session.schoolAccountId !== learnerId;
+}
+
 const COUPON_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
 const COUPON_ATTEMPT_LIMIT = 30;
 
@@ -988,6 +996,9 @@ export async function applyCheckoutSessionCoupon(
   ) {
     await expireCheckoutSession(db, row.session, clock);
     return error("not_found");
+  }
+  if (claimedByAnother(row.session, input.learnerId)) {
+    return error("conflict", { reason: "checkout_session_already_claimed" });
   }
   if (row.session.status !== "open" || row.attempt || row.communityAttempt) {
     return error("conflict", { reason: "checkout_session_started" });
@@ -1087,6 +1098,9 @@ export async function removeCheckoutSessionCoupon(
     input.learnerId,
   );
   if (!row) return error("not_found");
+  if (claimedByAnother(row.session, input.learnerId)) {
+    return error("conflict", { reason: "checkout_session_already_claimed" });
+  }
   if (row.session.status !== "open" || row.attempt || row.communityAttempt) {
     return error("conflict", { reason: "checkout_session_started" });
   }
@@ -1142,6 +1156,9 @@ async function toggleCheckoutSessionOrderBump(
   ) {
     await expireCheckoutSession(db, row.session, clock);
     return error("not_found");
+  }
+  if (claimedByAnother(row.session, input.learnerId)) {
+    return error("conflict", { reason: "checkout_session_already_claimed" });
   }
   if (row.session.status !== "open" || row.attempt || row.communityAttempt) {
     return error("conflict", { reason: "checkout_session_started" });
