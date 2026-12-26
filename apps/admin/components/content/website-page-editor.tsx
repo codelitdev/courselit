@@ -148,6 +148,16 @@ function normalizeSalesLayout(
   return normalized;
 }
 
+/**
+ * The page builder reports an edit half a second after it is made and has no way
+ * to ask for it sooner, so an edit made just before a click arrives after it.
+ */
+const BUILDER_REPORT_DELAY_MS = 600;
+
+function lastBuilderEdit(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, BUILDER_REPORT_DELAY_MS));
+}
+
 export function WebsitePageEditor({ pageId }: { pageId: string }) {
   const searchParams = useSearchParams();
   const redirectTo = resolveEditorRedirect(
@@ -475,6 +485,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     setError(null);
     setNotice(null);
     try {
+      await lastBuilderEdit();
       // The save error says why; publishing now would leave these edits out.
       if (!(await saves.flush())) return;
       const published = await websiteRequest<WebsitePage>(
@@ -496,6 +507,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     setError(null);
     setNotice(null);
     try {
+      await lastBuilderEdit();
       // Let a save in flight land first, so it can't recreate the draft.
       await saves.flush();
       const reverted = await websiteRequest<WebsitePage>(
