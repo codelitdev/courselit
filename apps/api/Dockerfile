@@ -3,10 +3,10 @@
 # reverse) is several times slower. Production dependencies, which may carry
 # native binaries, are installed for the target platform (prod-deps), and the
 # runner is the target platform.
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.4-alpine AS base
+FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-alpine AS base
 WORKDIR /app
 
-FROM oven/bun:1.4.4-alpine AS target-base
+FROM oven/bun:1.5.0-alpine AS target-base
 WORKDIR /app
 
 FROM base AS deps

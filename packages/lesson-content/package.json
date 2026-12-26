@@ -11,7 +11,7 @@
   },
   "scripts": {
     "test": "bun test",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "bun check -p tsconfig.json",
     "lint": "biome lint ."
   },
   "dependencies": {
@@ -19,7 +19,7 @@
     "@frontlit/text-editor": "0.3.2"
   },
   "devDependencies": {
-    "@types/bun": "1.4.4",
+    "@types/bun": "1.5.0",
     "typescript": "5.9.3"
   }
 }

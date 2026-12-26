@@ -106,7 +106,7 @@ Not sure which to pick? Compare [Cloud and self-hosted](https://courselit.app/do
 
 This section gets CourseLit running on your computer so you can change the code.
 
-**Requirements:** [Bun](https://bun.sh) 1.4.1 or newer, [Docker](https://docs.docker.com/get-docker/), and a MediaLit API key for uploads (free at [medialit.cloud](https://medialit.cloud), or from your own MediaLit server). We develop on Linux; on Windows, use WSL.
+**Requirements:** [Bun](https://bun.sh) 1.5.0 or newer, [Docker](https://docs.docker.com/get-docker/), and a MediaLit API key for uploads (free at [medialit.cloud](https://medialit.cloud), or from your own MediaLit server). We develop on Linux; on Windows, use WSL.
 
 ### 1. Install
 

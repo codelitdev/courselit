@@ -3,9 +3,9 @@
   "private": true,
   "version": "0.80.0-alpha.6",
   "type": "module",
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.5.0",
   "engines": {
-    "bun": ">=1.4.1"
+    "bun": ">=1.5.0"
   },
   "workspaces": [
     "apps/*",
@@ -29,7 +29,7 @@
     "@biomejs/biome": "2.5.12",
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
-    "@types/bun": "1.4.4",
+    "@types/bun": "1.5.0",
     "husky": "9.1.7",
     "puppeteer": "^25.11.0"
   },
