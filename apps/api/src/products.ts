@@ -818,6 +818,15 @@ export async function updateProduct(
     const privacy = input.privacy ?? row.privacy;
     const leadMagnet = input.leadMagnet ?? row.leadMagnet;
     const certificate = input.certificate ?? row.certificate;
+    // Only when turning it on, so a course saved as one before still saves other edits.
+    if (input.leadMagnet && !row.leadMagnet && row.kind !== "download") {
+      return {
+        ok: false as const,
+        error: createPlatformError("validation_failed", {
+          safeDetails: { reason: "lead_magnet_invalid_settings" },
+        }),
+      };
+    }
     if (leadMagnet && row.kind === "download") {
       const freePlans = await tx
         .select({ id: schema.storefrontPlans.id })

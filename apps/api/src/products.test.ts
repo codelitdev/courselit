@@ -610,4 +610,37 @@ describe.serial("product listing", () => {
 
     await runtime.close();
   });
+
+  it("refuses to make a course a lead magnet (#1343)", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });
+    const world = await seedWorld(runtime, clock);
+    const patch = (body: Record<string, unknown>) =>
+      dispatch(runtime, {
+        method: "PATCH",
+        path: `/v1/products/${world.noteA.publicId}`,
+        headers: {
+          cookie: world.owner.sessionCookie,
+          "x-school-id": world.schoolA.publicId,
+        },
+        body,
+      });
+    const refused = await patch({ leadMagnet: true });
+    expect(refused.status).toBe(400);
+    expect(refused.body).toMatchObject({
+      details: { reason: "lead_magnet_invalid_settings" },
+    });
+
+    // A course saved as one before can still be edited, and switched off.
+    await runtime.db
+      .update(schema.products)
+      .set({ leadMagnet: true })
+      .where(eq(schema.products.publicId, world.noteA.publicId));
+    expect((await patch({ title: "Renamed", leadMagnet: true })).status).toBe(200);
+    const off = await patch({ leadMagnet: false });
+    expect(off.status).toBe(200);
+    expect(off.body).toMatchObject({ title: "Renamed", leadMagnet: false });
+
+    await runtime.close();
+  });
 });
