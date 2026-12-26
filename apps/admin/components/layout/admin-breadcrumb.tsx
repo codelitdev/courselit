@@ -117,11 +117,6 @@ export function getFallbackBreadcrumbs(pathname: string): BreadcrumbItemType[] {
     return [{ label: "Contacts", href: "/contacts" }, { label: "Contact Details" }];
   }
 
-  // Certificates
-  if (clean.startsWith("/certificates")) {
-    return [{ label: "Certificates" }];
-  }
-
   if (clean === "/support") {
     return [{ label: "Support" }];
   }
