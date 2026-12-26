@@ -69,6 +69,8 @@
     }
   },
   "freePlan": "Free plan",
+  "installmentTerms": "{interval, select, year {{count, plural, one {# yearly payment} other {# yearly payments}}} other {{count, plural, one {# monthly payment} other {# monthly payments}}}} of {price}, {total} in total. Payments stop after the last one.",
+  "installmentTermsDiscounted": "{interval, select, year {{count, plural, one {# yearly payment} other {# yearly payments}}} other {{count, plural, one {# monthly payment} other {# monthly payments}}}}, {total} in total with your discount. Payments stop after the last one.",
   "paymentSubmitted": "Payment submitted. We’ll update access after confirmation.",
   "paymentProcessing": "Your payment is processing. This page will update automatically.",
   "access": {

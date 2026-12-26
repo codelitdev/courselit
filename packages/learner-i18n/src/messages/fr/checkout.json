@@ -69,6 +69,8 @@
     }
   },
   "freePlan": "Formule gratuite",
+  "installmentTerms": "{interval, select, year {{count, plural, one {# paiement annuel} other {# paiements annuels}}} other {{count, plural, one {# paiement mensuel} other {# paiements mensuels}}}} de {price}, soit {total} au total. Aucun prélèvement après le dernier.",
+  "installmentTermsDiscounted": "{interval, select, year {{count, plural, one {# paiement annuel} other {# paiements annuels}}} other {{count, plural, one {# paiement mensuel} other {# paiements mensuels}}}}, soit {total} au total avec votre réduction. Aucun prélèvement après le dernier.",
   "paymentSubmitted": "Paiement envoyé. Votre accès sera mis à jour après confirmation.",
   "paymentProcessing": "Votre paiement est en cours de traitement. Cette page se mettra à jour automatiquement.",
   "access": {

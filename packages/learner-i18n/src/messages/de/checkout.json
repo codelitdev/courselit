@@ -69,6 +69,8 @@
     }
   },
   "freePlan": "Kostenloser Tarif",
+  "installmentTerms": "{interval, select, year {{count, plural, one {# jährliche Zahlung} other {# jährliche Zahlungen}}} other {{count, plural, one {# monatliche Zahlung} other {# monatliche Zahlungen}}}} von {price}, insgesamt {total}. Nach der letzten Zahlung wird nichts mehr abgebucht.",
+  "installmentTermsDiscounted": "{interval, select, year {{count, plural, one {# jährliche Zahlung} other {# jährliche Zahlungen}}} other {{count, plural, one {# monatliche Zahlung} other {# monatliche Zahlungen}}}}, mit deinem Rabatt insgesamt {total}. Nach der letzten Zahlung wird nichts mehr abgebucht.",
   "paymentSubmitted": "Zahlung übermittelt. Wir schalten deinen Zugang nach der Bestätigung frei.",
   "paymentProcessing": "Deine Zahlung wird verarbeitet. Diese Seite aktualisiert sich automatisch.",
   "access": {

@@ -1,11 +1,12 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { resolveLearnerLocale } from "@courselit/learner-i18n";
+import { createLearnerTranslator, resolveLearnerLocale } from "@courselit/learner-i18n";
 import {
   PAYMENT_TRIAL_CAPABILITIES,
   TRIAL_METADATA_KEY,
   trialRefusal,
   type TrialCapability,
 } from "@courselit/api-contract";
+import { formatMoney } from "@courselit/api-contract/money";
 import { paymentWebhookUrl } from "./payment-webhooks.js";
 import { decryptIntegrationSecret } from "./utils/integration-secrets.js";
 import type { AppDb } from "./types.js";
@@ -354,6 +355,32 @@ export function paidReturnUrl(returnUrl: string): string {
 }
 
 /**
+ * What an installment plan costs in all, for the provider's payment page: it
+ * reads like a subscription without an end otherwise (#1371). With a discount
+ * on only the first payments no single price holds, so only their number and
+ * the total are named. Null for other plans.
+ */
+export function installmentTerms(input: PaymentCheckoutInput): string | null {
+  const { kind, amountMinor, billingInterval, installmentCount } = input.paymentPlan;
+  if (kind !== "installment" || !installmentCount) return null;
+  const { t, locale } = createLearnerTranslator(input.locale);
+  const money = (minor: number) => formatMoney(minor, input.currency, { locale });
+  const { discount } = input;
+  const discountTotal = discount
+    ? Math.min(discount.amountOffMinor, amountMinor) *
+      Math.min(discount.payments, installmentCount)
+    : 0;
+  const values = {
+    interval: billingInterval === "year" ? "year" : "month",
+    count: installmentCount,
+    total: money(amountMinor * installmentCount - discountTotal),
+  };
+  return discountTotal > 0
+    ? t("checkout.installmentTermsDiscounted", values)
+    : t("checkout.installmentTerms", { ...values, price: money(amountMinor) });
+}
+
+/**
  * The form fields of a Stripe Checkout session for a school's sale, on the
  * school's own Stripe account. Stripe's page header always shows the account's
  * public business name (a Stripe account setting, not a session field), so the
@@ -368,6 +395,7 @@ export function stripeCheckoutSessionParams(
     input.paymentPlan.kind === "subscription" || input.paymentPlan.kind === "installment";
   const schoolName = input.schoolName?.trim();
   const metadata = trialCheckoutMetadata(input, PAYMENT_TRIAL_CAPABILITIES.stripe);
+  const terms = installmentTerms(input);
   return {
     mode: recurring ? "subscription" : "payment",
     success_url: paidReturnUrl(input.returnUrl),
@@ -381,6 +409,7 @@ export function stripeCheckoutSessionParams(
     // reject a payment the learner already made. CourseLit's own
     // discount codes are priced on the server and arrive as `couponId`.
     ...(couponId ? { "discounts[0][coupon]": couponId } : {}),
+    ...(terms ? { "custom_text[submit][message]": terms } : {}),
     "line_items[0][quantity]": 1,
     "line_items[0][price_data][currency]": input.currency.toLowerCase(),
     "line_items[0][price_data][unit_amount]": toStripeAmount(

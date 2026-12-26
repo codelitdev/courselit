@@ -69,6 +69,8 @@
     }
   },
   "freePlan": "Plano gratuito",
+  "installmentTerms": "{interval, select, year {{count, plural, one {# pagamento anual} other {# pagamentos anuais}}} other {{count, plural, one {# pagamento mensal} other {# pagamentos mensais}}}} de {price}, {total} no total. Não há mais cobranças após o último.",
+  "installmentTermsDiscounted": "{interval, select, year {{count, plural, one {# pagamento anual} other {# pagamentos anuais}}} other {{count, plural, one {# pagamento mensal} other {# pagamentos mensais}}}}, {total} no total com o seu desconto. Não há mais cobranças após o último.",
   "paymentSubmitted": "Pagamento enviado. Vamos atualizar seu acesso após a confirmação.",
   "paymentProcessing": "Seu pagamento está sendo processado. Esta página será atualizada automaticamente.",
   "access": {

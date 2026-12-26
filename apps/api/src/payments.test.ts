@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "bun:test";
 import {
   paymentProviderFromSettings,
+  installmentTerms,
   paidReturnUrl,
   stripeCheckoutSessionParams,
   type PaymentCheckoutInput,
@@ -375,6 +376,59 @@ describe("stripeCheckoutSessionParams", () => {
     expect(params["subscription_data[metadata][courselit_checkout_id]"]).toBe("chk_test");
     expect(params["subscription_data[metadata][courselit_installment_count]"]).toBe(3);
     expect("payment_intent_data[metadata][courselit_checkout_id]" in params).toBe(false);
+  });
+});
+
+describe("installmentTerms", () => {
+  const installments = (overrides: Record<string, unknown> = {}) => ({
+    ...checkoutInput,
+    currency: "USD",
+    locale: "en",
+    paymentPlan: {
+      ...checkoutInput.paymentPlan,
+      kind: "installment" as const,
+      amountMinor: 700,
+      installmentCount: 3,
+      billingInterval: "month" as const,
+    },
+    ...overrides,
+  });
+
+  it("names the payments and their total on Stripe's page, changing nothing else", () => {
+    const params = stripeCheckoutSessionParams(installments());
+    expect(params["custom_text[submit][message]"]).toBe(
+      "3 monthly payments of $7.00, $21.00 in total. Payments stop after the last one.",
+    );
+    expect(params["line_items[0][price_data][unit_amount]"]).toBe(700);
+    expect(params["line_items[0][price_data][recurring][interval]"]).toBe("month");
+  });
+
+  it("takes a discount on the first payments off the total", () => {
+    const discount = (payments: number, amountOffMinor = 200) =>
+      installmentTerms(installments({ discount: { code: "A", amountOffMinor, payments } }));
+    expect(discount(1)).toStartWith("3 monthly payments, $19.00 in total with your discount.");
+    expect(discount(2)).toContain("$17.00 in total");
+    // The first payment free.
+    expect(discount(1, 700)).toContain("$14.00 in total");
+  });
+
+  it("follows the school's language and yearly payments", () => {
+    expect(installmentTerms(installments({ locale: "fr", currency: "EUR" }))).toMatch(
+      /^3 paiements mensuels de 7,00\s€, soit 21,00\s€ au total\./,
+    );
+    const yearly = installments();
+    yearly.paymentPlan.billingInterval = "year" as never;
+    expect(installmentTerms(yearly)).toStartWith("3 yearly payments of $7.00");
+  });
+
+  it("says nothing for plans that aren't paid in installments", () => {
+    expect(installmentTerms(checkoutInput)).toBeNull();
+    const subscription = installments();
+    subscription.paymentPlan.kind = "subscription" as never;
+    expect(installmentTerms(subscription)).toBeNull();
+    expect("custom_text[submit][message]" in stripeCheckoutSessionParams(checkoutInput)).toBe(
+      false,
+    );
   });
 });
 
