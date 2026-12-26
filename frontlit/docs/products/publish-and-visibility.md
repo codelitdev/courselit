@@ -82,6 +82,10 @@ Open the **More actions** menu and choose **Take course offline** (or **Take dow
 
 When the product is offline, select **Go live again** in the product header to republish it. The product comes back with the same plans and content.
 
+## A live product that nobody can join
+
+A live product can lose its last way to join, for example when a community plan stops including it. Overview then says that nobody can join it and offers **Add a plan**. The product stays live and listed until you add a plan or take it offline.
+
 ## Draft and live lessons
 
 A live product still hides its draft lessons from learners. If a live course has draft lessons, Overview shows how many and offers **Review drafts**. See [Sections and lessons](/docs/products/sections-and-lessons).

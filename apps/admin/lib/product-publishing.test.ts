@@ -11,6 +11,7 @@ import {
   hasDescription,
   launchChecklist,
   lessonCounts,
+  liveWithoutWayToJoin,
   lessonMeta,
   lessonShortLabel,
   nextSectionName,
@@ -141,6 +142,24 @@ describe("launchChecklist", () => {
       lessons: [lesson("a", "published")],
     });
     expect(both.find((s) => s.key === "plans")?.detail).toBe("1 plan.");
+  });
+
+  it("flags a live product that lost its last way to join", () => {
+    const without = launchChecklist({
+      ...base,
+      plans: [{ status: "archived", kind: "free" }],
+      lessons: [lesson("a", "published")],
+    });
+    expect(liveWithoutWayToJoin("live", without)).toBe(true);
+    expect(liveWithoutWayToJoin("draft", without)).toBe(false);
+    expect(liveWithoutWayToJoin("offline", without)).toBe(false);
+    const viaCommunity = launchChecklist({ ...base, includedInCommunityPlan: true });
+    expect(liveWithoutWayToJoin("live", viaCommunity)).toBe(false);
+    const ownPlan = launchChecklist({
+      ...base,
+      plans: [{ status: "active", kind: "free" }],
+    });
+    expect(liveWithoutWayToJoin("live", ownPlan)).toBe(false);
   });
 
   it("tracks the optional extras", () => {

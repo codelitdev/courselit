@@ -103,6 +103,7 @@ export function ProductOverview({
   phase,
   steps,
   readyToLaunch,
+  nobodyCanJoin,
   canWrite,
   productRoot,
   analyticsRange,
@@ -119,6 +120,8 @@ export function ProductOverview({
   phase: ProductPhase;
   steps: ChecklistStep[];
   readyToLaunch: boolean;
+  /** Live, but no active plan and no community plan includes it. */
+  nobodyCanJoin: boolean;
   canWrite: boolean;
   productRoot: string;
   analyticsRange: AnalyticsRange;
@@ -259,6 +262,19 @@ export function ProductOverview({
 
   const main = (
     <div className="min-w-0 space-y-4">
+      {nobodyCanJoin ? (
+        <Note
+          tone="warn"
+          action={
+            <Button asChild variant="outline" size="sm">
+              <Link href={checklistHref(productRoot, "plans")}>Add a plan</Link>
+            </Button>
+          }
+        >
+          <b>Nobody can join this {word}.</b> It has no active payment plan, and no
+          community plan includes it.
+        </Note>
+      ) : null}
       {!isDownload && counts.drafts > 0 ? (
         <Note
           tone="warn"

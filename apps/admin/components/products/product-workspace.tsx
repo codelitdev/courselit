@@ -55,6 +55,7 @@ import {
   coursePreviewPath,
   launchChecklist,
   lessonCounts,
+  liveWithoutWayToJoin,
   PHASE_LABEL,
   type ProductPhase,
   plural,
@@ -644,6 +645,8 @@ export function ProductWorkspace({
             phase={phase}
             steps={steps}
             readyToLaunch={readyToLaunch}
+            // Plans that failed to load don't count as missing.
+            nobodyCanJoin={!loadError && liveWithoutWayToJoin(phase, steps)}
             canWrite={canWriteProducts}
             productRoot={productRoot}
             analyticsRange={analyticsRange}
