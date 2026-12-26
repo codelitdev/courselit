@@ -40,9 +40,9 @@ type TypeTest = (type: string) => boolean;
 const WEB_IMAGE: TypeTest = (type) => /^image\/(?:png|jpe?g|webp|gif|avif)$/.test(type);
 const AVATAR_IMAGE: TypeTest = (type) =>
   (LEARNER_AVATAR_MIME_TYPES as readonly string[]).includes(type);
-/** What members share in a community (S24): images, video, audio and PDFs. */
+/** What members share in a community (S24): images, video and PDFs. */
 const COMMUNITY_MEDIA: TypeTest = (type) =>
-  /^(?:image|video|audio)\/[a-z0-9.+-]+$/.test(type) || type === "application/pdf";
+  /^(?:image|video)\/[a-z0-9.+-]+$/.test(type) || type === "application/pdf";
 /** What course and product content may show to everyone. */
 const PUBLIC_CONTENT: TypeTest = (type) =>
   WEB_IMAGE(type) ||
