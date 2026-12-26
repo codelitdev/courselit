@@ -24,6 +24,7 @@ import {
   listPublicProducts,
 } from "@/lib/courselit-public";
 import { catalogProducts } from "@/lib/catalog-products";
+import { hasVisitorContent } from "@/lib/empty-blocks";
 
 export type PublicSystemRoute =
   | "blog"
@@ -181,7 +182,7 @@ export async function PublicSitePage({
             (instance) => instance.name === "header" || instance.name === "footer",
           )
         : (resolvedPage?.layout ?? []);
-  const baseLayout: WidgetInstance[] = chromeLayout;
+  const baseLayout: WidgetInstance[] = chromeLayout.filter(hasVisitorContent);
   const publishedLegal: Record<string, boolean> = {
     "/terms": Boolean(termsPage),
     "/privacy": Boolean(privacyPage),
