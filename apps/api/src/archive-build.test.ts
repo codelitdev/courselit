@@ -64,4 +64,22 @@ describe("archive building", () => {
     expect(new TextDecoder().decode(files["files/a.txt"])).toBe("hello");
     expect(files["files/b.bin"]).toEqual(large);
   });
+
+  it("stores files that are compressed already", async () => {
+    const content = new Uint8Array(1_000_000).fill(7);
+    const zipped = await zipFiles({
+      "files/video.MP4": content,
+      "files/notes.txt": content,
+    });
+    const sizes: Record<string, number> = {};
+    const files = unzipSync(zipped, {
+      filter: (file) => {
+        sizes[file.name] = file.size;
+        return true;
+      },
+    });
+    expect(sizes["files/video.MP4"]).toBe(content.length);
+    expect(sizes["files/notes.txt"]).toBeLessThan(content.length / 100);
+    expect(files["files/video.MP4"]).toEqual(content);
+  });
 });
