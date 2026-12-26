@@ -4,6 +4,7 @@ import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
+import { mergePlanPrice } from "./storefront.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
 
 describe.serial("storefront plans", () => {
@@ -340,5 +341,214 @@ describe.serial("storefront plans", () => {
     });
     expect(crossSchool.status).toBe(404);
     await runtime.close();
+  });
+});
+
+describe("changing a plan's price (#1378)", () => {
+  it("saves every spelling of a new price, or says why not", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-05T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({
+      clock,
+      paymentProvider: new MemoryPaymentProvider(),
+    });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const send = (method: string, path: string, body: unknown) =>
+        dispatch(runtime, {
+          method,
+          path,
+          headers: {
+            cookie: world.owner.sessionCookie,
+            "x-school-id": world.schoolA.publicId,
+          },
+          body,
+        });
+      const [community] = await runtime.db
+        .select()
+        .from(schema.communities)
+        .where(eq(schema.communities.schoolId, world.schoolA.id));
+      for (const [plans, patch] of [
+        [`/v1/products/${world.noteA.publicId}/plans`, "/v1/plans"],
+        [`/v1/communities/${community!.publicId}/plans`, "/v1/community-plans"],
+      ]) {
+        const plan = async (body: Record<string, unknown>) => {
+          const created = await send("POST", plans!, { name: "Plan", ...body });
+          expect(created.status).toBe(201);
+          const { id } = created.body as { id: string };
+          return (change: unknown) => send("PATCH", `${patch}/${id}`, change);
+        };
+
+        const oneTime = await plan({ kind: "one_time", amountMinor: 2000 });
+        expect((await oneTime({ amountMinor: 2500 })).body).toMatchObject({
+          amountMinor: 2500,
+          oneTimeAmount: 25,
+        });
+        expect((await oneTime({ name: "Renamed" })).body).toMatchObject({
+          amountMinor: 2500,
+        });
+
+        const split = await plan({
+          kind: "installment",
+          amountMinor: 2000,
+          installmentCount: 3,
+        });
+        expect((await split({ amountMinor: 2500 })).body).toMatchObject({
+          amountMinor: 2500,
+          installmentCount: 3,
+        });
+        expect((await split({ installmentCount: 4 })).body).toMatchObject({
+          amountMinor: 2500,
+          installmentCount: 4,
+          emiTotalInstallments: 4,
+        });
+
+        const monthly = await plan({
+          kind: "subscription",
+          billingInterval: "month",
+          amountMinor: 900,
+        });
+        expect((await monthly({ amountMinor: 1100 })).body).toMatchObject({
+          amountMinor: 1100,
+          billingInterval: "month",
+        });
+        const priceless = await monthly({ billingInterval: "year" });
+        expect(priceless.status).toBe(400);
+        expect(priceless.body).toMatchObject({
+          details: { reason: "amount_required_for_billing_interval" },
+        });
+        expect(
+          (await monthly({ billingInterval: "year", amountMinor: 9900 })).body,
+        ).toMatchObject({
+          amountMinor: 9900,
+          billingInterval: "year",
+          subscriptionMonthlyAmount: null,
+          subscriptionYearlyAmount: 99,
+        });
+        // The admin's form sends every field.
+        expect(
+          (
+            await monthly({
+              kind: "subscription",
+              oneTimeAmount: null,
+              emiAmount: null,
+              emiTotalInstallments: null,
+              subscriptionMonthlyAmount: 12,
+              subscriptionYearlyAmount: null,
+              amountMinor: 1200,
+              billingInterval: "month",
+              installmentCount: null,
+            })
+          ).body,
+        ).toMatchObject({ amountMinor: 1200, billingInterval: "month" });
+      }
+    } finally {
+      await runtime.close();
+    }
+  });
+});
+
+describe("mergePlanPrice", () => {
+  const plan = {
+    kind: "one_time" as const,
+    amountMinor: 0,
+    oneTimeAmount: null,
+    emiAmount: null,
+    emiTotalInstallments: null,
+    subscriptionMonthlyAmount: null,
+    subscriptionYearlyAmount: null,
+    billingInterval: null,
+    installmentCount: null,
+  };
+  const oneTime = { ...plan, oneTimeAmount: 20, amountMinor: 2000 };
+  const monthly = {
+    ...plan,
+    kind: "subscription" as const,
+    subscriptionMonthlyAmount: 9,
+    amountMinor: 900,
+    billingInterval: "month" as const,
+  };
+  const split = {
+    ...plan,
+    kind: "installment" as const,
+    emiAmount: 20,
+    emiTotalInstallments: 3,
+    installmentCount: 3,
+    amountMinor: 2000,
+    billingInterval: "month" as const,
+  };
+  const merged = (...args: Parameters<typeof mergePlanPrice>) => {
+    const result = mergePlanPrice(...args);
+    if (!result.ok) throw new Error(result.error.code);
+    return result.value;
+  };
+
+  it("keeps the plan's own price when none is sent", () => {
+    expect(merged({}, oneTime, "onetime", "USD").oneTimeAmount).toBe(20);
+    expect(merged({}, split, "emi", "USD")).toMatchObject({
+      emiAmount: 20,
+      emiTotalInstallments: 3,
+    });
+    expect(merged({ billingInterval: "month" }, monthly, "subscription", "USD")).toMatchObject(
+      { subscriptionMonthlyAmount: 9, billingInterval: "month" },
+    );
+  });
+
+  it("leaves the plan's own amount out when only the alternative is sent", () => {
+    expect(merged({ amountMinor: 2500 }, oneTime, "onetime", "USD")).toMatchObject({
+      oneTimeAmount: undefined,
+      amountMinor: 2500,
+    });
+    expect(merged({ installmentCount: 4 }, split, "emi", "USD")).toMatchObject({
+      emiAmount: 20,
+      emiTotalInstallments: undefined,
+      installmentCount: 4,
+    });
+    // Null isn't a count, so the plan's own stays.
+    expect(
+      merged({ installmentCount: null }, split, "emi", "USD").emiTotalInstallments,
+    ).toBe(3);
+  });
+
+  it("prefers a major-unit amount that is sent", () => {
+    expect(
+      merged({ oneTimeAmount: 30, amountMinor: 2500 }, oneTime, "onetime", "USD")
+        .oneTimeAmount,
+    ).toBe(30);
+  });
+
+  it("drops the old interval's price when the interval changes", () => {
+    expect(
+      merged(
+        { subscriptionYearlyAmount: 99, billingInterval: "year" },
+        monthly,
+        "subscription",
+        "USD",
+      ),
+    ).toMatchObject({
+      subscriptionMonthlyAmount: undefined,
+      subscriptionYearlyAmount: 99,
+      billingInterval: "year",
+    });
+    expect(
+      mergePlanPrice({ billingInterval: "year" }, monthly, "subscription", "USD").ok,
+    ).toBe(false);
+  });
+
+  it("reads the interval of an older plan from its amount", () => {
+    const yearly = {
+      ...monthly,
+      subscriptionMonthlyAmount: null,
+      subscriptionYearlyAmount: 99,
+      billingInterval: null,
+    };
+    expect(merged({}, yearly, "subscription", "USD").billingInterval).toBe("year");
+  });
+
+  it("carries nothing over to another type of plan", () => {
+    expect(merged({ amountMinor: 500 }, oneTime, "subscription", "USD")).toEqual({
+      amountMinor: 500,
+      billingInterval: null,
+      installmentCount: null,
+    });
   });
 });
