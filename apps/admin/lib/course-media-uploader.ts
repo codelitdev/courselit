@@ -169,6 +169,9 @@ export async function uploadCourseLitMedia(
   meta: MediaUploadMeta,
   callbacks: CourseLitMediaUploadCallbacks = {},
 ): Promise<CourseLitMedia> {
+  if (file.size === 0) {
+    throw new Error("This file is empty. Choose a file that has something in it.");
+  }
   const headers = requestHeaders(options.schoolId);
   const authorizationResponse = await fetch("/api/v1/media/upload-authorizations", {
     method: "POST",

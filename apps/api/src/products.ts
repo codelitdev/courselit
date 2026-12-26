@@ -33,6 +33,8 @@ import {
   normalizeMediaRef,
   reconcileMediaReferencesInTransaction,
 } from "./media.js";
+import { withFreshLink } from "./media-links.js";
+import { privateArtworkRefusal } from "./public-artwork.js";
 import { removeSchoolTeamMember } from "./team.js";
 import type { CourseLitPermission } from "./permissions.js";
 import { resourceSlugTaken } from "./resource-slugs.js";
@@ -101,7 +103,7 @@ export async function productFeaturedImageFor(
     )
     .limit(1);
   const media = rows[0]?.media;
-  if (media) return mediaRefFromCatalog(media);
+  if (media) return mediaRefFromCatalog(await withFreshLink(media));
   const stored = normalizeMediaRef(row.featuredImage);
   return stored?.mediaId ? null : stored;
 }
@@ -768,6 +770,13 @@ export async function updateProduct(
     }
     let featuredImage: MediaRef | null | undefined;
     if (input.featuredImage !== undefined) {
+      const refusal = await privateArtworkRefusal(
+        tx as AppDb,
+        ctx.tenantId!,
+        [input.featuredImage],
+        [row.featuredImage, await productFeaturedImageFor(tx as AppDb, row)],
+      );
+      if (refusal) return { ok: false as const, error: refusal };
       let selectedMedia: typeof schema.media.$inferSelect | null = null;
       if (input.featuredImage?.mediaId) {
         const media = await tx
@@ -812,7 +821,7 @@ export async function updateProduct(
           createdAt: now,
           updatedAt: now,
         });
-        featuredImage = mediaRefFromCatalog(selectedMedia);
+        featuredImage = mediaRefFromCatalog(await withFreshLink(selectedMedia));
       } else {
         featuredImage = normalizeMediaRef(input.featuredImage);
       }

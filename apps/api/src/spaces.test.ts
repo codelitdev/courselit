@@ -6,6 +6,7 @@ import { runQueuedNotificationFanouts } from "./notification-fanout-jobs.js";
 import { dispatch } from "./test-learner-auth.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
+import { accessibleSpaceIds, courseDiscussionReach } from "./space-access.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
 import { ensureLiveLesson } from "./test-live-lesson.js";
 
@@ -14,6 +15,17 @@ function learnerCookie(response: { headers?: Record<string, string> }) {
   if (!value) throw new Error("missing_learner_cookie");
   return value.split(";", 1)[0]!;
 }
+
+describe("course discussion reach", () => {
+  it("opens to learners only while the course is published with discussions on", () => {
+    const reach = (discussions: boolean, status: "draft" | "published") =>
+      courseDiscussionReach({ discussions, status });
+    expect(reach(true, "published")).toEqual({ learners: true, team: true });
+    expect(reach(true, "draft")).toEqual({ learners: false, team: true });
+    expect(reach(false, "published")).toEqual({ learners: false, team: false });
+    expect(reach(false, "draft")).toEqual({ learners: false, team: false });
+  });
+});
 
 describe.serial("school spaces and included products", () => {
   it("provisions one community and a General space, enforces last-space delete, follow, feed, and included unlock matching", async () => {
@@ -84,12 +96,12 @@ describe.serial("school spaces and included products", () => {
       details: { reason: "last_space" },
     });
 
-    const collectionGone = await dispatch(runtime, {
-      method: "GET",
-      path: "/v1/communities",
-      headers: adminHeaders,
-    });
-    expect(collectionGone.status).toBe(404);
+    // A school has one community: there is no collection, so its address is
+    // refused like any other the API doesn't have (#1337).
+    for (const path of ["/v1/communities", "/v1/no-such-address"]) {
+      const gone = await dispatch(runtime, { method: "GET", path, headers: adminHeaders });
+      expect(gone.status).toBe(403);
+    }
 
     const created = await dispatch(runtime, {
       method: "POST",
@@ -698,6 +710,84 @@ describe.serial("school spaces and included products", () => {
       ),
     ).toEqual({ [course.id]: productId, [general.id]: null });
 
+    // Taking the course offline closes its discussion to learners, wherever
+    // its posts show; the team keeps it, and going live again reopens it.
+    const learnerCall = async (method: "GET" | "POST", path: string, body?: unknown) =>
+      dispatch(runtime, { method, path, headers: learnerHeaders, body });
+    const coursePost = await learnerCall("POST", `/v1/learner/spaces/${course.id}/posts`, {
+      title: "Granulation question",
+      content: "Which paper?",
+    });
+    expect(coursePost.status).toBe(201);
+    const coursePostId = (coursePost.body as { id: string }).id;
+    const learnerSees = async () => {
+      const post = { title: "Another", content: "One more" };
+      const comment = { content: "A comment" };
+      const [feed, search, posted, commented, read] = [
+        await learnerCall("GET", "/v1/learner/feed"),
+        await learnerCall("GET", "/v1/learner/feed/search?q=granulation"),
+        await learnerCall("POST", `/v1/learner/spaces/${course.id}/posts`, post),
+        await learnerCall("POST", `/v1/learner/community-posts/${coursePostId}/comments`, comment),
+        await learnerCall("GET", `/v1/learner/feed?spaceId=${course.id}`),
+      ];
+      const has = (response: { body?: unknown }) =>
+        JSON.stringify(response.body).includes(coursePostId);
+      return {
+        feed: has(feed),
+        search: has(search),
+        post: posted.status,
+        comment: commented.status,
+        space: read.status,
+      };
+    };
+    const [owner] = await runtime.db
+      .select({ id: schema.memberships.schoolAccountId })
+      .from(schema.memberships)
+      .where(
+        and(
+          eq(schema.memberships.schoolId, world.schoolA.id),
+          eq(schema.memberships.isOwner, true),
+        ),
+      );
+    const [courseSpace] = await runtime.db
+      .select({ id: schema.spaces.id })
+      .from(schema.spaces)
+      .where(eq(schema.spaces.publicId, course.id));
+    const setStatus = async (status: "draft" | "published") => {
+      const response = await dispatch(runtime, {
+        method: "PATCH",
+        path: `/v1/products/${productId}`,
+        headers: adminHeaders,
+        body: { status },
+      });
+      expect(response.status).toBe(200);
+    };
+    const open = { feed: true, search: true, post: 201, comment: 201, space: 200 };
+    expect(await learnerSees()).toEqual(open);
+    await setStatus("draft");
+    expect(await learnerSpaceIds()).toEqual([general.id]);
+    expect(await learnerSees()).toEqual({
+      feed: false,
+      search: false,
+      post: 404,
+      comment: 403,
+      space: 404,
+    });
+    expect(
+      (await accessibleSpaceIds(runtime.db, world.schoolA.id, owner!.id!, "email")).has(
+        courseSpace!.id,
+      ),
+    ).toBe(true);
+    const teamPost = await dispatch(runtime, {
+      method: "POST",
+      path: `/v1/spaces/${course.id}/posts`,
+      headers: adminHeaders,
+      body: { title: "Back soon", content: "The course is being updated" },
+    });
+    expect(teamPost.status).toBe(201);
+    await setStatus("published");
+    expect(await learnerSees()).toEqual(open);
+
     // The course's space is not the Spaces screen's to read, edit or delete.
     for (const request of [
       { method: "GET" as const, body: undefined },
@@ -868,6 +958,11 @@ describe.serial("school spaces and included products", () => {
     const welcomeId = (posted.body as { id: string }).id;
 
     // A buyer posts in the course and reports the team member's post.
+    // Learners reach the discussion once the course is live.
+    await runtime.db
+      .update(schema.products)
+      .set({ status: "published" })
+      .where(eq(schema.products.publicId, productId));
     const buyerSignUp = await dispatch(runtime, {
       method: "POST",
       path: "/v1/learner/auth/sign-up",

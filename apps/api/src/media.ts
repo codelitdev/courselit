@@ -27,6 +27,12 @@ import {
 } from "@courselit/api-contract/community-content";
 import * as schema from "./db/schema/index.js";
 import {
+  linkWithoutSignature,
+  mediaLinkIn,
+  withFreshLink,
+  withFreshLinks,
+} from "./media-links.js";
+import {
   contentMatchesType,
   MEDIA_HEAD_BYTES,
   maxBytesForPurpose,
@@ -718,7 +724,7 @@ export async function syncMediaReferencesForContent(
   const { mediaIds, urls } = collectMediaCandidates(input.values);
   const conditions = [];
   if (mediaIds.length > 0) conditions.push(inArray(schema.media.publicId, mediaIds));
-  if (urls.length > 0) conditions.push(inArray(schema.media.canonicalUrl, urls));
+  if (urls.length > 0) conditions.push(mediaLinkIn(urls));
   const mediaRows =
     conditions.length === 0
       ? []
@@ -800,7 +806,7 @@ export async function mediaIdsForRichTextContent(
 
   const sourceConditions = [];
   if (sources.size > 0) {
-    sourceConditions.push(inArray(schema.media.canonicalUrl, [...sources]));
+    sourceConditions.push(mediaLinkIn([...sources]));
   }
   if (mediaIds.size > 0) {
     sourceConditions.push(inArray(schema.media.publicId, [...mediaIds]));
@@ -844,14 +850,13 @@ export async function communityContentAccepted(
       and(
         eq(schema.media.schoolId, schoolId),
         eq(schema.media.status, "active"),
-        or(
-          inArray(schema.media.canonicalUrl, urls),
-          inArray(schema.media.thumbnailUrl, urls),
-        ),
+        or(mediaLinkIn(urls), inArray(schema.media.thumbnailUrl, urls)),
       ),
     );
-  const known = new Set(rows.flatMap((row) => [row.url, row.thumbnailUrl]));
-  return urls.every((url) => known.has(url));
+  const known = new Set(
+    rows.flatMap((row) => [linkWithoutSignature(row.url), row.thumbnailUrl]),
+  );
+  return urls.every((url) => known.has(url) || known.has(linkWithoutSignature(url)));
 }
 
 async function mediaForSchool(
@@ -1575,7 +1580,7 @@ export async function listLearnerCommunityMedia(
     .where(and(...conditions))
     .orderBy(desc(schema.media.createdAt), desc(schema.media.id))
     .limit(input.limit + 1);
-  const page = rows.slice(0, input.limit);
+  const page = await withFreshLinks(rows.slice(0, input.limit));
   const counts = await Promise.all(
     page.map((row) => usageCount(db, viewer.schoolId, row.id)),
   );
@@ -1641,7 +1646,7 @@ export async function listMedia(
     .where(and(...conditions))
     .orderBy(desc(schema.media.createdAt), desc(schema.media.id))
     .limit(input.limit + 1);
-  const page = rows.slice(0, input.limit);
+  const page = await withFreshLinks(rows.slice(0, input.limit));
   const counts = await Promise.all(
     page.map((row) => usageCount(db, ctx.tenantId!, row.id)),
   );
@@ -1668,7 +1673,11 @@ export async function getMedia(
   if (!row) return { ok: false, error: createPlatformError("not_found") };
   return {
     ok: true,
-    value: toDto(row, publicSchoolId, await usageCount(db, ctx.tenantId!, row.id)),
+    value: toDto(
+      await withFreshLink(row),
+      publicSchoolId,
+      await usageCount(db, ctx.tenantId!, row.id),
+    ),
   };
 }
 
@@ -1683,7 +1692,7 @@ export async function updateMedia(
   if (!has(ctx, "media:write")) {
     return { ok: false, error: createPlatformError("forbidden") };
   }
-  return db.transaction(async (tx) => {
+  const updated = await db.transaction(async (tx) => {
     const row = await mediaForSchool(tx as AppDb, ctx.tenantId!, mediaPublicId);
     if (!row) return { ok: false as const, error: createPlatformError("not_found") };
     if (
@@ -1711,15 +1720,17 @@ export async function updateMedia(
       requestId: ctx.requestId,
       createdAt: now,
     });
-    return {
-      ok: true as const,
-      value: toDto(
-        { ...row, ...next },
-        publicSchoolId,
-        await usageCount(tx as AppDb, ctx.tenantId!, row.id),
-      ),
-    };
+    return { ok: true as const, value: { ...row, ...next } };
   });
+  if (!updated.ok) return updated;
+  return {
+    ok: true,
+    value: toDto(
+      await withFreshLink(updated.value),
+      publicSchoolId,
+      await usageCount(db, ctx.tenantId!, updated.value.id),
+    ),
+  };
 }
 
 export async function listMediaReferences(

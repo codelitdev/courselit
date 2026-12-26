@@ -20,6 +20,8 @@ import {
   normalizeMediaRef,
   syncMediaReferencesForContent,
 } from "./media.js";
+import { withFreshRefs } from "./media-links.js";
+import { privateArtworkRefusal } from "./public-artwork.js";
 import { withoutSampleCopy } from "./page-block-copy.js";
 import type { AppDb } from "./types.js";
 
@@ -519,13 +521,17 @@ export type WebsiteBrandingDto = {
   themeId: string | null;
 };
 
-function toBrandingDto(
+async function toBrandingDto(
+  db: AppDb,
   settings: typeof schema.websiteSettings.$inferSelect,
-): WebsiteBrandingDto {
+): Promise<WebsiteBrandingDto> {
+  const [logo] = await withFreshRefs(db, settings.schoolId, [
+    normalizeMediaRef(settings.logo),
+  ]);
   return {
     title: settings.title,
     subtitle: settings.subtitle,
-    logo: normalizeMediaRef(settings.logo),
+    logo: logo!,
     themeId: settings.themeId,
   };
 }
@@ -581,7 +587,7 @@ export async function getWebsiteBranding(
   schoolId: string,
   clock: Clock,
 ): Promise<WebsiteBrandingDto> {
-  return toBrandingDto(await loadSettings(db, schoolId, clock));
+  return toBrandingDto(db, await loadSettings(db, schoolId, clock));
 }
 
 /** A logo from the media library must be an image within the branding limit. */
@@ -640,7 +646,7 @@ export async function updateWebsiteBranding(
       .where(eq(schema.websiteSettings.schoolId, schoolId))
       .returning();
     await syncBrandingMediaReferences(tx as AppDb, updated!, clock);
-    return { ok: true as const, value: toBrandingDto(updated!) };
+    return { ok: true as const, value: await toBrandingDto(tx as AppDb, updated!) };
   });
 }
 
@@ -668,7 +674,7 @@ export async function getPublicWebsiteSettings(
       .limit(1);
     theme = row?.style ?? null;
   }
-  const branding = toBrandingDto(settings);
+  const branding = await toBrandingDto(db, settings);
   // Like main, and like the admin's branding form, a school without a site
   // title is titled with its name, so the header and page titles never go blank.
   if (!branding.title?.trim()) {
@@ -853,6 +859,10 @@ async function toPageDto(
       };
     }
   }
+  const [socialImage, draftSocialImage] = await withFreshRefs(db, row.schoolId, [
+    normalizeMediaRef(row.socialImage),
+    normalizeMediaRef(row.draftSocialImage),
+  ]);
   return {
     ...toPageSummary(row, settings),
     pageId: row.publicId,
@@ -861,12 +871,12 @@ async function toPageDto(
     layout: hydrateLayout(row.layout, settings.sharedWidgets),
     title: row.title,
     description: row.description,
-    socialImage: normalizeMediaRef(row.socialImage),
+    socialImage: socialImage!,
     robotsAllowed: row.robotsAllowed,
     draftLayout: hydrateLayout(row.draftLayout, settings.draftSharedWidgets),
     draftTitle: row.draftTitle,
     draftDescription: row.draftDescription,
-    draftSocialImage: normalizeMediaRef(row.draftSocialImage),
+    draftSocialImage: draftSocialImage!,
     draftRobotsAllowed: row.draftRobotsAllowed,
     createdAt: row.createdAt.toISOString(),
     ...salesResource,
@@ -1264,6 +1274,9 @@ export async function getPublishedWebsitePage(
   if (!row) return null;
   const settings = await loadSettings(db, schoolId, clock);
   const page = row.page;
+  const [socialImage] = await withFreshRefs(db, schoolId, [
+    normalizeMediaRef(page.socialImage),
+  ]);
   return {
     pageId: page.publicId,
     name: page.name,
@@ -1271,7 +1284,7 @@ export async function getPublishedWebsitePage(
     layout: hydrateLayout(page.layout, settings.sharedWidgets),
     title: page.title,
     description: page.description,
-    socialImage: normalizeMediaRef(page.socialImage),
+    socialImage: socialImage!,
     robotsAllowed: page.robotsAllowed,
     publishedAt: page.publishedAt?.toISOString() ?? null,
     updatedAt: page.updatedAt.toISOString(),
@@ -1510,6 +1523,33 @@ function toBlogDto(row: BlogRow): BlogPostDto {
   };
 }
 
+/** Blog posts with featured image links that work now (see `media-links.ts`). */
+async function withFreshImages<T extends { featuredImage?: MediaRef | null }>(
+  db: AppDb,
+  schoolId: string,
+  posts: T[],
+): Promise<T[]> {
+  const images = await withFreshRefs(
+    db,
+    schoolId,
+    posts.map((post) => post.featuredImage ?? null),
+  );
+  return posts.map((post, index) => ({ ...post, featuredImage: images[index]! }));
+}
+
+async function blogDto(db: AppDb, row: BlogRow): Promise<BlogPostDto> {
+  const dto = toBlogDto(row);
+  const [featuredImage, draftFeaturedImage] = await withFreshRefs(db, row.schoolId, [
+    dto.featuredImage ?? null,
+    dto.draftFeaturedImage,
+  ]);
+  return {
+    ...dto,
+    featuredImage: featuredImage!,
+    draftFeaturedImage: draftFeaturedImage!,
+  };
+}
+
 async function findBlogPost(
   db: AppDb,
   schoolId: string,
@@ -1550,7 +1590,7 @@ export async function listBlogPosts(
     .from(schema.blogPosts)
     .where(eq(schema.blogPosts.schoolId, schoolId))
     .orderBy(desc(schema.blogPosts.updatedAt));
-  return rows.map(toBlogSummary);
+  return withFreshImages(db, schoolId, rows.map(toBlogSummary));
 }
 
 export async function createBlogPost(
@@ -1603,7 +1643,7 @@ export async function getBlogPost(
   blogId: string,
 ): Promise<Result<BlogPostDto>> {
   const row = await findBlogPost(db, schoolId, blogId);
-  return row ? { ok: true, value: toBlogDto(row) } : notFound();
+  return row ? { ok: true, value: await blogDto(db, row) } : notFound();
 }
 
 export type UpdateBlogPostInput = Partial<{
@@ -1626,6 +1666,13 @@ export async function updateBlogPost(
 ): Promise<Result<BlogPostDto>> {
   const existing = await findBlogPost(db, schoolId, blogId);
   if (!existing) return notFound();
+  const refusal = await privateArtworkRefusal(
+    db,
+    schoolId,
+    [patch.featuredImage],
+    [existing.draftFeaturedImage, existing.featuredImage],
+  );
+  if (refusal) return { ok: false, error: refusal };
   let slug: string | undefined;
   if (patch.slug !== undefined) {
     slug = slugify(patch.slug);
@@ -1654,7 +1701,7 @@ export async function updateBlogPost(
         .where(eq(schema.blogPosts.id, existing.id))
         .returning();
       await syncBlogMediaReferences(tx as AppDb, row!, clock);
-      return { ok: true as const, value: toBlogDto(row!) };
+      return { ok: true as const, value: await blogDto(tx as AppDb, row!) };
     });
   } catch (error) {
     if (slug !== undefined && isUniqueViolation(error)) return conflict("slug_taken");
@@ -1721,7 +1768,7 @@ export async function publishBlogPost(
       .where(eq(schema.blogPosts.id, existing.id))
       .returning();
     await syncBlogMediaReferences(tx as AppDb, row!, clock);
-    return { ok: true as const, value: toBlogDto(row!) };
+    return { ok: true as const, value: await blogDto(tx as AppDb, row!) };
   });
 }
 
@@ -1738,13 +1785,13 @@ export async function unpublishBlogPost(
 ): Promise<Result<BlogPostDto>> {
   const existing = await findBlogPost(db, schoolId, blogId);
   if (!existing) return notFound();
-  if (!existing.publishedAt) return { ok: true, value: toBlogDto(existing) };
+  if (!existing.publishedAt) return { ok: true, value: await blogDto(db, existing) };
   const [row] = await db
     .update(schema.blogPosts)
     .set({ publishedAt: null, updatedAt: clock.now() })
     .where(eq(schema.blogPosts.id, existing.id))
     .returning();
-  return { ok: true, value: toBlogDto(row!) };
+  return { ok: true, value: await blogDto(db, row!) };
 }
 
 export async function deleteBlogPost(
@@ -1782,7 +1829,7 @@ export async function discardBlogPostDraft(
 ): Promise<Result<BlogPostDto>> {
   const existing = await findBlogPost(db, schoolId, blogId);
   if (!existing) return notFound();
-  if (!existing.publishedAt) return { ok: true, value: toBlogDto(existing) };
+  if (!existing.publishedAt) return { ok: true, value: await blogDto(db, existing) };
   return db.transaction(async (tx) => {
     const [row] = await tx
       .update(schema.blogPosts)
@@ -1797,7 +1844,7 @@ export async function discardBlogPostDraft(
       .where(eq(schema.blogPosts.id, existing.id))
       .returning();
     await syncBlogMediaReferences(tx as AppDb, row!, clock);
-    return { ok: true as const, value: toBlogDto(row!) };
+    return { ok: true as const, value: await blogDto(tx as AppDb, row!) };
   });
 }
 
@@ -1859,7 +1906,10 @@ export async function listPublishedBlogPosts(
       and(eq(schema.blogPosts.schoolId, schoolId), isNotNull(schema.blogPosts.publishedAt)),
     )
     .orderBy(desc(schema.blogPosts.publishedAt));
-  return { items: rows.map(toPublicBlogDto), total: rows.length };
+  return {
+    items: await withFreshImages(db, schoolId, rows.map(toPublicBlogDto)),
+    total: rows.length,
+  };
 }
 
 export async function getPublishedBlogPost(
@@ -1882,7 +1932,8 @@ export async function getPublishedBlogPost(
       ),
     )
     .limit(1);
-  return row ? toPublicBlogDto(row) : null;
+  if (!row) return null;
+  return (await withFreshImages(db, schoolId, [toPublicBlogDto(row)]))[0]!;
 }
 
 // ---------------------------------------------------------------------------

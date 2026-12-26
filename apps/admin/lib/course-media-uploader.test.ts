@@ -1,5 +1,28 @@
 import { describe, expect, it } from "bun:test";
-import { uploadErrorMessage } from "./course-media-uploader";
+import { uploadCourseLitMedia, uploadErrorMessage } from "./course-media-uploader";
+
+describe("uploadCourseLitMedia", () => {
+  it("says an empty file is empty, without asking the API (#1393)", async () => {
+    const realFetch = globalThis.fetch;
+    let asked = false;
+    globalThis.fetch = (async () => {
+      asked = true;
+      return Response.json({});
+    }) as unknown as typeof fetch;
+    try {
+      await expect(
+        uploadCourseLitMedia(
+          { schoolId: "sch_1", purpose: "downloadable_file", accessPolicy: "private" },
+          new File([], "guide.pdf"),
+          { fileName: "guide.pdf" },
+        ),
+      ).rejects.toThrow("This file is empty");
+      expect(asked).toBe(false);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});
 
 describe("uploadErrorMessage", () => {
   it("explains a full plan and falls back to the API's message", () => {

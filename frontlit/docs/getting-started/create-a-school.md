@@ -65,7 +65,9 @@ The form depends on your choice.
 | A download | **Title**, **Description**, **Files** and a **Price**. A free download asks learners to sign in to get it. |
 | Free download for emails | **Title**, **Description** and **Files**. It is always free: visitors enter their email to get it, join your contacts and receive an email with the download. That email is part of the download, so it is sent during your trial too. |
 
-Choose **Free** to publish the offer when your school goes live. A course also needs a first lesson with text or a video: without one it stays a draft until you add a live lesson. If you choose **Paid**, the wizard does not take the price: it stays hidden from your site until you connect payments and add a payment plan from your dashboard.
+Choose **Free** to publish the offer when your school goes live. A course also needs a first lesson with text or a video: without one it stays a draft until you add a live lesson. A download needs at least one file to go live. If you choose **Paid**, the wizard does not take the price: it stays hidden from your site until you connect payments and add a payment plan from your dashboard.
+
+On hosted CourseLit, a school can upload files once it has a plan. If your school doesn't have one yet, the wizard lets you finish this step without files: a download is saved as a draft, and you add its files, a cover image, a lesson video or your logo from your dashboard after choosing a plan.
 
 If you prefer to build in a chat with an AI assistant, this step also offers a way to connect one. See [Set up your first offer with an AI assistant](/docs/setup).
 

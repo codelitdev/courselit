@@ -173,7 +173,9 @@ curl -X POST "$COURSELIT_API_URL/v1/products/$PRODUCT_ID/lessons" \
 
 If the file doesn't match its block, the call fails with `lesson_media_type_mismatch`. A media ID that isn't in the school's library fails with `lesson_media_not_found`. A SCORM lesson takes its package as `mediaId` instead.
 
-To use an image as a product image, send `featuredImage` in the product update with the library item's `id` as `mediaId` and its `canonicalUrl` as `url`. The file must be an image.
+The `canonicalUrl` of a private file works for about an hour. Read the file again to get a new one.
+
+A product image is shown to everyone, so it can't be the private file you uploaded here. Upload the image again with `purpose` set to `product_artwork` and `accessPolicy` set to `public`. Then send `featuredImage` in the product update with that library item's `id` as `mediaId` and its `canonicalUrl` as `url`. A private file fails with `private_media_not_allowed`.
 
 </Step>
 

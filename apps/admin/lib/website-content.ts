@@ -1,6 +1,7 @@
 import type { MediaRef } from "@courselit/api-contract";
 import { safeRedirectPath } from "@courselit/api-contract/safe-redirect";
 import type { TextEditorContent } from "@frontlit/text-editor";
+import { PRIVATE_IMAGE_MESSAGE } from "./private-image";
 
 export type WebsiteContentStatus = "draft" | "published" | "published_with_changes";
 
@@ -72,6 +73,7 @@ export type WebsiteBlog = {
 
 const REASONS: Record<string, string> = {
   body_too_large: "This is too long to save. Shorten it or split it in two.",
+  private_media_not_allowed: PRIVATE_IMAGE_MESSAGE,
   blog_content_required: "This post is empty. Write something before you publish it.",
 };
 

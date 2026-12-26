@@ -78,7 +78,7 @@ This is a summary, not a full list. The assistant sees every tool with its descr
 | Learner access | `grant_learner_membership` |
 | Contacts and segments | `list_contacts`, `get_contact`, `create_contact`, `update_contact`, `update_contact_marketing`, `list_contact_consent`, `list_contact_segments`, `create_contact_segment`, `list_contact_tags` |
 | Email | `list_mail_sequences`, `create_mail_sequence`, `create_mail_sequence_email`, `list_mail_templates`, `start_mail_sequence` |
-| Communities | `list_communities`, `create_community`, `list_community_members`, `list_community_posts`, `create_community_plan`, `list_spaces`, `create_space`, `create_space_post` |
+| Communities | `get_school_community`, `update_community`, `list_community_members`, `list_community_posts`, `create_community_plan`, `list_spaces`, `create_space`, `create_space_post` |
 | School website | `list_school_website_pages`, `update_school_website_page`, `publish_school_website_page`, `list_school_website_blogs`, `update_school_website_branding` |
 | Media | `list_media`, `get_media`, `update_media`, `list_media_references`, `search_unsplash`, `delete_media` |
 | Certificates | `list_certificate_templates`, `create_certificate_template`, `upsert_product_certificate_template` |
