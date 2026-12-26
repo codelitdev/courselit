@@ -214,6 +214,7 @@ import {
   verifyCertificate,
 } from "./certificates.js";
 import { hasCodeSnippets } from "./code-snippets.js";
+import { checkoutReturnUrl } from "./checkout-return.js";
 import {
   applyCheckoutSessionCoupon,
   createCheckoutSession,
@@ -2571,6 +2572,13 @@ async function dispatchRequest(
             }),
           );
         }
+        const returnUrl = await checkoutReturnUrl(
+          deps.db,
+          learnerAuth.value.school.id,
+          parsed.data.returnUrl,
+          `${deps.auth.webOrigin.replace(/\/$/, "")}/community/checkout/complete`,
+        );
+        if (!returnUrl.ok) return errorResponse(returnUrl.error);
         const result = await startLearnerCommunityCheckout(
           deps.db,
           {
@@ -2588,9 +2596,7 @@ async function dispatchRequest(
             joiningReason: parsed.data.joiningReason,
             idempotencyKey,
             couponCode: parsed.data.couponCode,
-            returnUrl:
-              parsed.data.returnUrl ??
-              `${deps.auth.webOrigin.replace(/\/$/, "")}/community/checkout/complete`,
+            returnUrl: returnUrl.value,
           },
           deps.clock,
           deps.paymentProvider,
@@ -3247,8 +3253,13 @@ async function dispatchRequest(
         if (!parsed.success) {
           return errorResponse(createPlatformError("validation_failed"));
         }
-        const returnUrl =
-          parsed.data.returnUrl ?? `${deps.auth.webOrigin.replace(/\/$/, "")}/checkout`;
+        const returnUrl = await checkoutReturnUrl(
+          deps.db,
+          learnerAuth.value.school.id,
+          parsed.data.returnUrl,
+          `${deps.auth.webOrigin.replace(/\/$/, "")}/checkout`,
+        );
+        if (!returnUrl.ok) return errorResponse(returnUrl.error);
         const result = await startCheckoutSession(
           deps.db,
           {
@@ -3262,7 +3273,7 @@ async function dispatchRequest(
           },
           {
             sessionPublicId: decodeURIComponent(checkoutSessionStartMatch[1]!),
-            returnUrl,
+            returnUrl: returnUrl.value,
             joiningReason: parsed.data.joiningReason,
           },
           deps.clock,
@@ -3298,9 +3309,13 @@ async function dispatchRequest(
             }),
           );
         }
-        const returnUrl =
-          parsed.data.returnUrl ??
-          `${deps.auth.webOrigin.replace(/\/$/, "")}/checkout/complete`;
+        const returnUrl = await checkoutReturnUrl(
+          deps.db,
+          learnerAuth.value.school.id,
+          parsed.data.returnUrl,
+          `${deps.auth.webOrigin.replace(/\/$/, "")}/checkout/complete`,
+        );
+        if (!returnUrl.ok) return errorResponse(returnUrl.error);
         const result = await startLearnerCheckout(
           deps.db,
           {
@@ -3315,7 +3330,7 @@ async function dispatchRequest(
           {
             planPublicId: parsed.data.planId,
             idempotencyKey,
-            returnUrl,
+            returnUrl: returnUrl.value,
             couponCode: parsed.data.couponCode,
           },
           deps.clock,
