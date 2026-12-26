@@ -1082,6 +1082,89 @@ describe.serial("payment webhooks: Stripe products", () => {
     await env.runtime.close();
   });
 
+  it("leaves the subscription theirs when staff give a learner access", async () => {
+    const env = await setup("stripe");
+    const sale = await buyProduct(env, "subscription");
+    await env.deliver(
+      stripeEvent(
+        "checkout.session.completed",
+        stripeSession(sale.metadata, AMOUNTS.subscription, {
+          subscription: "sub_grant",
+          invoice: "in_grant1",
+        }),
+      ),
+    );
+    const [account] = await env.runtime.db
+      .select({ email: schema.schoolAccounts.email })
+      .from(schema.schoolAccounts)
+      .where(
+        eq(
+          schema.schoolAccounts.id,
+          (await productState(env, sale.productId)).membership!.schoolAccountId,
+        ),
+      );
+    const grant = () =>
+      dispatch(env.runtime, {
+        method: "POST",
+        path: "/v1/memberships",
+        headers: env.admin,
+        body: { productId: sale.productId, email: account!.email },
+      });
+    const billing = async () => {
+      const { membership, subscription } = await productState(env, sale.productId);
+      return {
+        plan: membership?.paymentPlanId,
+        session: membership?.sessionId,
+        linked: membership?.subscriptionId,
+        subscription: subscription?.status,
+      };
+    };
+    // Paying normally: nothing changes.
+    const paying = await billing();
+    expect((await grant()).status).toBe(201);
+    expect(await billing()).toEqual(paying);
+
+    // A failed renewal the provider keeps retrying: access, same billing.
+    await env.deliver(
+      stripeEvent(
+        "customer.subscription.updated",
+        stripeSubscription(sale.metadata, "sub_grant", "past_due"),
+      ),
+    );
+    expect((await grant()).status).toBe(201);
+    const state = await productState(env, sale.productId);
+    expect(state.membership?.status).toBe("active");
+    expect(await billing()).toEqual({ ...paying, subscription: "past_due" });
+    expect(subscriptionCancelCalls()).toEqual([]);
+    const again = await dispatch(env.runtime, {
+      method: "POST",
+      path: "/v1/learner/checkout",
+      headers: { ...sale.learner.headers, "idempotency-key": "buy-again-granted" },
+      body: { planId: sale.planId, returnUrl: "http://localhost:3000/checkout/complete" },
+    });
+    expect(again).toMatchObject({
+      status: 409,
+      body: { details: { reason: "subscription_past_due" } },
+    });
+
+    // Once it is over, a grant is free access that belongs to no subscription.
+    await env.deliver(
+      stripeEvent(
+        "customer.subscription.deleted",
+        stripeSubscription(sale.metadata, "sub_grant", "canceled"),
+      ),
+    );
+    expect((await productState(env, sale.productId)).membership?.status).toBe("expired");
+    expect((await grant()).status).toBe(201);
+    expect((await productState(env, sale.productId)).membership).toMatchObject({
+      status: "active",
+      paymentPlanId: null,
+      sessionId: null,
+      subscriptionId: null,
+    });
+    await env.runtime.close();
+  });
+
   it("revokes on past_due and deleted subscriptions", async () => {
     const env = await setup("stripe");
     const sale = await buyProduct(env, "subscription");

@@ -1681,9 +1681,10 @@ export async function startLearnerCheckout(
   // A subscription whose renewal failed stays open at the provider, which
   // keeps retrying it. Buying the product again would start a second
   // subscription beside it and charge the learner twice once a retry goes
-  // through (#1210).
+  // through (#1210). Staff may have given the learner access meanwhile.
   if (
-    existingMembership?.status === "payment_failed" &&
+    (existingMembership?.status === "payment_failed" ||
+      existingMembership?.status === "active") &&
     existingMembership.subscriptionId &&
     (await productSubscriptionPastDue(
       db,
