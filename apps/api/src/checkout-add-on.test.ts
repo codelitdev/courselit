@@ -13,6 +13,7 @@ import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import type { SendSchoolEmailPayload } from "./school-emails.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 /** Runtimes the tests open, closed after each test. */
 const openRuntimes: Runtime[] = [];
@@ -59,6 +60,7 @@ async function product(env: Env, title: string, amountMinor: number) {
     body: oneTime(amountMinor),
   });
   expect(plan.status).toBe(201);
+  await ensureLiveLesson(env.runtime, productId);
   const published = await dispatch(env.runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,

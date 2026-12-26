@@ -8,17 +8,17 @@ import type { MediaRef } from "@courselit/api-contract";
 import { formatMoney, majorToMinor, priceDecimals } from "@courselit/api-contract/money";
 import { schoolNameSchema } from "@courselit/api-contract/school-name";
 import { slugify } from "@courselit/api-contract/slugs";
+import {
+  LEARNER_LOCALE_LABELS,
+  LEARNER_LOCALES,
+  resolveLearnerLocale,
+} from "@courselit/learner-i18n/locales";
 import currencyList from "@/data/currencies.json";
 import {
   type CreatorProfile,
   emptyCreatorProfile,
   parseCreatorProfile,
 } from "@/lib/creator-profile";
-import {
-  LEARNER_LOCALE_LABELS,
-  LEARNER_LOCALES,
-  resolveLearnerLocale,
-} from "@courselit/learner-i18n/locales";
 
 export type WizardStep =
   | "about"
@@ -931,7 +931,20 @@ export function offerSavedToast(data: WizardData): string {
   const title = offerTitleOr(data);
   return isHiddenPaidOffer(data)
     ? `${title} is saved as a draft. Add a price and publish it from your dashboard`
-    : `${title} is saved. It goes live with your school`;
+    : data.offer === "course" && !wantsCourseLesson(data)
+      ? `${title} is saved. It goes live with your school once it has a live lesson`
+      : `${title} is saved. It goes live with your school`;
+}
+
+/** Whether the course step has a first lesson with something in it, saved live. */
+export function wantsCourseLesson(data: Pick<WizardData, "course">): boolean {
+  const { lessonKind, lessonBody, video } = data.course;
+  return lessonKind === "video" ? Boolean(video?.mediaId) : Boolean(lessonBody.trim());
+}
+
+/** A course that stayed a draft because it has no live lesson (#1353). */
+export function courseWaitsForLesson(data: WizardData): boolean {
+  return data.offer === "course" && data.refs.published === false && !isHiddenPaidOffer(data);
 }
 
 /** A paid offer that goes live without a price: it is saved, hidden. */
@@ -993,6 +1006,9 @@ export function liveSubtitle(data: WizardData): string {
   if (!data.offer) {
     return "Your site is up. Add your first course, community or download from the dashboard.";
   }
+  if (courseWaitsForLesson(data)) {
+    return `Your site is up. ${title} is saved as a draft. Add a live lesson to publish it.`;
+  }
   if (!offerIsLive(data)) {
     return `Your site is up. ${title} appears once you connect payments and add a price.`;
   }
@@ -1004,7 +1020,9 @@ export function liveSubtitle(data: WizardData): string {
 export function laterItems(data: WizardData, online = true): string[] {
   const items: string[] = [];
   if (!online) items.push("Pick a CourseLit plan to put your site online");
-  if (data.offer && !offerIsLive(data)) {
+  if (courseWaitsForLesson(data)) {
+    items.push(`Add a live lesson to publish ${offerTitleInSentence(data)}`);
+  } else if (data.offer && !offerIsLive(data)) {
     items.push(
       `Connect payments and add a price to publish ${offerTitleInSentence(data)}`,
     );

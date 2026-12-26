@@ -5,6 +5,7 @@ import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 describe.serial("product listing", () => {
   it("requires an active payment plan before publishing", async () => {
@@ -24,6 +25,7 @@ describe.serial("product listing", () => {
     expect(created.status).toBe(201);
     const productId = (created.body as { id: string }).id;
 
+    await ensureLiveLesson(runtime, productId);
     const withoutPlan = await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
@@ -483,6 +485,7 @@ describe.serial("product listing", () => {
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
     expect(freePlan.status).toBe(201);
+    await ensureLiveLesson(runtime, world.noteA.publicId);
     const published = await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${world.noteA.publicId}`,

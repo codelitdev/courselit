@@ -12,6 +12,7 @@ import { MarketingConsentSource } from "./marketing-consent.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 const WORDING = "Email me about other courses from School A";
 
@@ -37,6 +38,7 @@ async function checkoutWorld() {
     body: { name: "Free access", kind: "free", amountMinor: 0 },
   });
   const planId = (plan.body as { id: string }).id;
+  await ensureLiveLesson(runtime, productId);
   await dispatch(runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,

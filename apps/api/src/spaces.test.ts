@@ -7,6 +7,7 @@ import { dispatch } from "./test-learner-auth.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 function learnerCookie(response: { headers?: Record<string, string> }) {
   const value = response.headers?.["Set-Cookie"];
@@ -99,6 +100,7 @@ describe.serial("school spaces and included products", () => {
     expect(created.status).toBe(201);
     const productId = (created.body as { id: string }).id;
 
+    await ensureLiveLesson(runtime, productId);
     const publishWithout = await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
@@ -115,6 +117,7 @@ describe.serial("school spaces and included products", () => {
       .update(schema.storefrontPlans)
       .set({ includesAllProducts: true })
       .where(eq(schema.storefrontPlans.publicId, "pln_test_community"));
+    await ensureLiveLesson(runtime, productId);
     const published = await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
@@ -568,6 +571,7 @@ describe.serial("school spaces and included products", () => {
       body: { name: "One-off", kind: "one_time", oneTimeAmount: 2000 },
     });
     expect(plan.status).toBe(201);
+    await ensureLiveLesson(runtime, productId);
     const published = await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,

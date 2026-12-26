@@ -31,6 +31,7 @@
     "continueLearning": "Continuer",
     "startLearning": "Commencer",
     "viewCourse": "Voir le cours",
+    "noLessonsYet": "Il n'y a pas encore de leçons ici. Revenez plus tard.",
     "previewMode": "Mode aperçu",
     "openDiscussions": "Ouvrir les discussions"
   },

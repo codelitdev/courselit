@@ -8,6 +8,7 @@ import { MemoryMediaLitClient } from "./media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { RESERVED_PAGE_SLUGS } from "./website.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 type Runtime = Awaited<ReturnType<typeof createPgliteRuntime>>;
 type World = Awaited<ReturnType<typeof seedWorld>>;
@@ -585,6 +586,7 @@ describe.serial("school website", () => {
         kind: "free",
         amountMinor: 0,
       });
+      await ensureLiveLesson(runtime, productId);
       const published = await admin("PATCH", `/v1/products/${productId}`, {
         status: "published",
         privacy: "unlisted",

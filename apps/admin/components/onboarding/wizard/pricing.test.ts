@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { paidPlanBody } from "./api";
 import {
+  courseWaitsForLesson,
   desiredPlan,
   emptyWizardData,
   isHiddenPaidOffer,
@@ -196,6 +197,29 @@ describe("live copy", () => {
   });
 });
 
+describe("a course without a live lesson (#1353)", () => {
+  it("says the draft waits for a lesson, not a price", () => {
+    const waiting = course({ refs: { published: false } });
+    expect(courseWaitsForLesson(waiting)).toBe(true);
+    expect(liveSubtitle(waiting)).toContain("Add a live lesson to publish it");
+    expect(laterItems(waiting)).toEqual([
+      "Add a live lesson to publish Watercolour basics",
+    ]);
+    expect(courseWaitsForLesson(course({ refs: { published: true } }))).toBe(false);
+    expect(courseWaitsForLesson(course({ price: "paid", refs: { published: false } }))).toBe(
+      false,
+    );
+  });
+
+  it("doesn't promise to publish a course saved without a lesson", () => {
+    const empty = course();
+    empty.course = { ...empty.course, lessonKind: "text", lessonBody: " " };
+    expect(offerSavedToast(empty)).toContain("once it has a live lesson");
+    empty.course = { ...empty.course, lessonBody: "Hello" };
+    expect(offerSavedToast(empty)).toEndWith("It goes live with your school");
+  });
+});
+
 describe("live step copy", () => {
   it("says the school is live when it is online", () => {
     const copy = liveStepCopy(course({ offer: null }), "Inkwell", true);
@@ -223,11 +247,13 @@ describe("offerSavedToast", () => {
   });
 
   it("says a free or priced offer goes live with the school", () => {
-    expect(offerSavedToast(course())).toBe(
+    const free = course();
+    free.course = { ...free.course, lessonKind: "text", lessonBody: "Hello" };
+    expect(offerSavedToast(free)).toBe(
       "Watercolour basics is saved. It goes live with your school",
     );
     expect(
-      offerSavedToast(course({ price: "paid", refs: { planId: "p1", planKind: "paid" } })),
+      offerSavedToast({ ...free, price: "paid", refs: { planId: "p1", planKind: "paid" } }),
     ).toContain("goes live with your school");
   });
 });

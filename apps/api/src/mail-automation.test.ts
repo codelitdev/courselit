@@ -13,6 +13,7 @@ import { fromSendLitTrigger, toSendLitTrigger } from "./mail-triggers.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 const sendLitConfig = {
   server: "http://sendlit.test",
@@ -55,6 +56,7 @@ async function setUp() {
     headers: adminHeaders,
     body: { name: "Free access", kind: "free", amountMinor: 0 },
   });
+  await ensureLiveLesson(runtime, productId);
   await dispatch(runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,

@@ -16,6 +16,7 @@ import { createPgliteRuntime, type Runtime } from "./runtime.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 /** Runtimes the tests open, closed after each test. */
 const openRuntimes: Runtime[] = [];
@@ -239,6 +240,7 @@ async function createProduct(
     body: planBody,
   });
   expect(created.status).toBe(201);
+  await ensureLiveLesson(env.runtime, productId);
   const published = await dispatch(env.runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,

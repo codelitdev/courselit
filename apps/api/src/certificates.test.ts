@@ -6,6 +6,7 @@ import { dispatch } from "./test-learner-auth.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { textDoc } from "./test-content.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 describe.serial("certificates", () => {
   it("saves one media asset when it is used for both certificate image roles", async () => {
@@ -110,7 +111,9 @@ describe.serial("certificates", () => {
       kind: "free",
       amountMinor: 0,
     });
+    const removePlaceholder = await ensureLiveLesson(runtime, productId);
     await send("PATCH", `/v1/products/${productId}`, { status: "published" });
+    await removePlaceholder();
     const addLesson = async (title: string) => {
       const lesson = await send("POST", `/v1/products/${productId}/lessons`, {
         title,
@@ -184,12 +187,14 @@ describe.serial("certificates", () => {
       headers: adminHeaders,
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
+    const removePlaceholder = await ensureLiveLesson(runtime, productId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
       headers: adminHeaders,
       body: { status: "published", certificate: true },
     });
+    await removePlaceholder();
     const productTemplate = await dispatch(runtime, {
       method: "PUT",
       path: `/v1/products/${productId}/certificate-template`,

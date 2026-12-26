@@ -29,6 +29,7 @@ import {
   type UploadedFile,
   uploadedToMediaRef,
   type WizardData,
+  wantsCourseLesson,
 } from "./flow";
 
 export class ApiError extends Error {
@@ -558,8 +559,7 @@ async function saveCourseLesson(
   emit: (refs: OfferRefs) => void,
 ) {
   const { lessonKind, lessonTitle, lessonBody, video } = data.course;
-  const wantsLesson =
-    lessonKind === "video" ? Boolean(video?.mediaId) : Boolean(lessonBody.trim());
+  const wantsLesson = wantsCourseLesson(data);
   const title = lessonTitle.trim() || defaultContentName(data.locale, "firstLesson");
 
   if (refs.lessonId && (!wantsLesson || refs.lessonType !== lessonKind)) {
@@ -769,8 +769,8 @@ export async function saveOffer(
 
 /**
  * "Going live": a free offer, or a paid one with its price, is published; a
- * paid offer without a price stays a hidden draft. Returns whether it was
- * published.
+ * paid offer without a price, or a course without a live lesson, stays a hidden
+ * draft. Returns whether it was published.
  */
 export async function publishOffer(schoolId: string, data: WizardData): Promise<boolean> {
   if (!data.offer || !offerPublishable(data)) return false;
@@ -796,11 +796,18 @@ export async function publishOffer(schoolId: string, data: WizardData): Promise<
         () => undefined,
       );
     }
-    await request(`/api/v1/products/${encodeURIComponent(productId)}`, {
-      method: "PATCH",
-      schoolId,
-      body: { status: "published", privacy: "public" },
-    });
+    try {
+      await request(`/api/v1/products/${encodeURIComponent(productId)}`, {
+        method: "PATCH",
+        schoolId,
+        body: { status: "published", privacy: "public" },
+      });
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.reason === "course_lessons_required") {
+        return false;
+      }
+      throw caught;
+    }
   } else {
     return false;
   }

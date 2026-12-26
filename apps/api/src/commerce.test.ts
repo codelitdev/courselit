@@ -6,6 +6,7 @@ import { dispatch } from "./test-learner-auth.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 function paymentEvent(id: string, event: unknown) {
   const rawBody = JSON.stringify(event);
@@ -38,6 +39,7 @@ describe.serial("storefront commerce", () => {
       headers: adminHeaders,
       body: { name: "Publication access", kind: "free", amountMinor: 0 },
     });
+    await ensureLiveLesson(runtime, productId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
@@ -255,6 +257,7 @@ describe.serial("storefront commerce", () => {
       headers: adminHeaders,
       body: { name: "Publication access", kind: "free", amountMinor: 0 },
     });
+    await ensureLiveLesson(runtime, productId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
@@ -344,6 +347,7 @@ describe.serial("storefront commerce", () => {
       body: { name: "Free", kind: "free", amountMinor: 0 },
     });
     const planId = (plan.body as { id: string }).id;
+    await ensureLiveLesson(runtime, productId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
@@ -451,6 +455,7 @@ describe.serial("storefront commerce", () => {
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
     const planId = (plan.body as { id: string }).id;
+    await ensureLiveLesson(runtime, productId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,

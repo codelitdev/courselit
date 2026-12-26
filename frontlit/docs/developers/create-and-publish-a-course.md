@@ -184,7 +184,7 @@ curl -X PATCH "$COURSELIT_API_URL/v1/products/$PRODUCT_ID" \
   -d '{ "status": "published", "privacy": "public" }'
 ```
 
-If the product has no active payment plan, the call fails with `400`, the code `validation_failed` and `details.reason` set to `payment_plan_required`. Add a plan and try again.
+If the product has no active payment plan, the call fails with `400`, the code `validation_failed` and `details.reason` set to `payment_plan_required`. Add a plan and try again. If none of the course's lessons is published, the reason is `course_lessons_required`.
 
 Learners only see lessons that are published, and only once the product itself is published.
 

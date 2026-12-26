@@ -6,6 +6,7 @@ import { createAdminAuth } from "./auth/better-auth.js";
 import { composeOAuthProviderOptions } from "./auth/oauth.js";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./test-learner-auth.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 import { createExpressApp } from "./express-app.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
@@ -722,6 +723,7 @@ describe.serial("reference API adapters", () => {
       },
     );
     expect(freePlan.status).toBe(201);
+    await ensureLiveLesson(runtime, world.noteA.publicId);
     const patched = await fetch(
       `http://127.0.0.1:${address.port}/v1/products/${world.noteA.publicId}`,
       {

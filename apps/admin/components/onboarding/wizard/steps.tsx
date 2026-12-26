@@ -79,6 +79,7 @@ import {
   type JoinMode,
   LANGUAGES,
   laterItems,
+  courseWaitsForLesson,
   liveStepCopy,
   type OfferChoice,
   type OfferSuggestion,
@@ -1652,9 +1653,11 @@ export function LiveStep({
         <FieldBlock
           label={shareLabel(data.offer)}
           hint={
-            !offerIsLive(data)
-              ? `This link works once ${offerTitleInSentence(data)} has a price.`
-              : online
+            courseWaitsForLesson(data)
+              ? `This link works once ${offerTitleInSentence(data)} is published.`
+              : !offerIsLive(data)
+                ? `This link works once ${offerTitleInSentence(data)} has a price.`
+                : online
                 ? undefined
                 : "This link works once your site is live."
           }

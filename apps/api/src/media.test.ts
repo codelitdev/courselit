@@ -10,6 +10,7 @@ import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import { uploadIds } from "./test-media.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 function cookieFrom(headers?: Record<string, string>) {
   const header = headers?.["Set-Cookie"];
@@ -403,12 +404,14 @@ describe.serial("media library", () => {
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
     expect(freePlan.status).toBe(201);
+    const removePlaceholder = await ensureLiveLesson(runtime, world.noteA.publicId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${world.noteA.publicId}`,
       headers: adminHeaders,
       body: { status: "published" },
     });
+    await removePlaceholder();
     const lesson = await dispatch(runtime, {
       method: "POST",
       path: `/v1/products/${world.noteA.publicId}/lessons`,

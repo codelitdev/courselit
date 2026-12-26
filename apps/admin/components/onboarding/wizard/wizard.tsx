@@ -57,6 +57,7 @@ import {
   emptyWizardData,
   type FieldErrors,
   hasUploadsInFlight,
+  courseWaitsForLesson,
   isHiddenPaidOffer,
   isPaidOffer,
   isValidSubdomain,
@@ -1169,7 +1170,9 @@ export function SetupWizard({
         name: offerTitleOr(data) || "Your offer",
         desc: isHiddenPaidOffer(data)
           ? "Saved as a draft. Add a price to publish it"
-          : "Its sales page",
+          : courseWaitsForLesson(data)
+            ? "Saved as a draft. Add a live lesson to publish it"
+            : "Its sales page",
       },
     };
     return { key, ...base[key], state: liveRows[key] };

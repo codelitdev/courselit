@@ -11,6 +11,7 @@ import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { parseScormManifest } from "./scorm.js";
 import { seedWorld } from "./seed.js";
 import { uploadIds } from "./test-media.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 function cookieFrom(headers?: Record<string, string>) {
   const header = headers?.["Set-Cookie"];
@@ -317,6 +318,7 @@ describe.serial("SCORM runtime", () => {
       },
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
+    const removePlaceholder = await ensureLiveLesson(runtime, productId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
@@ -326,6 +328,7 @@ describe.serial("SCORM runtime", () => {
       },
       body: { status: "published" },
     });
+    await removePlaceholder();
     const mediaId = await addPackage(runtime, world);
     const lesson = await dispatch(runtime, {
       method: "POST",

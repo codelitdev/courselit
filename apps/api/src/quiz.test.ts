@@ -7,6 +7,7 @@ import { QUIZ_EVALUATION_RATE_LIMIT } from "./quiz.js";
 import { createPgliteRuntime } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 function quizAttrs() {
   return {
@@ -82,12 +83,14 @@ async function setup(options: { enroll?: boolean } = {}) {
     headers: adminHeaders,
     body: { name: "Free access", kind: "free", amountMinor: 0 },
   });
+  const removePlaceholder = await ensureLiveLesson(runtime, productId);
   await dispatch(runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,
     headers: adminHeaders,
     body: { status: "published" },
   });
+  await removePlaceholder();
   const lesson = await dispatch(runtime, {
     method: "POST",
     path: `/v1/products/${productId}/lessons`,

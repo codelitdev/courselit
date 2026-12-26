@@ -25,6 +25,7 @@ import { type SeededWorld, seedWorld } from "./seed.js";
 import { textDoc } from "./test-content.js";
 import { dispatch } from "./test-learner-auth.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 type Clock = ReturnType<typeof freezeRuntimeClock>;
 
@@ -185,12 +186,14 @@ beforeAll(async () => {
     headers: admin,
     body: { name: "Publication access", kind: "free", amountMinor: 0 },
   });
+  const removePlaceholder = await ensureLiveLesson(runtime, productPublicId);
   await dispatch(runtime, {
     method: "PATCH",
     path: `/v1/products/${productPublicId}`,
     headers: admin,
     body: { status: "published", certificate: true },
   });
+  await removePlaceholder();
   const lesson = await dispatch(runtime, {
     method: "POST",
     path: `/v1/products/${productPublicId}/lessons`,

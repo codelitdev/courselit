@@ -5,6 +5,7 @@ import { dispatch } from "./test-learner-auth.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 function learnerCookie(response: { headers?: Record<string, string> }) {
   const value = response.headers?.["Set-Cookie"];
@@ -64,6 +65,7 @@ describe.serial("learner memberships", () => {
     });
     expect(plan.status).toBe(201);
     const planId = (plan.body as { id: string }).id;
+    await ensureLiveLesson(runtime, productId);
     expect(
       await dispatch(runtime, {
         method: "PATCH",
@@ -190,6 +192,7 @@ describe.serial("learner memberships", () => {
       body: { name: "Free product access", kind: "free", amountMinor: 0 },
     });
     const productPlanId = (productPlan.body as { id: string }).id;
+    await ensureLiveLesson(runtime, productId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
@@ -307,6 +310,7 @@ describe.serial("learner memberships", () => {
       headers: adminHeaders,
       body: { name: "Free", kind: "free", amountMinor: 0 },
     });
+    await ensureLiveLesson(runtime, productId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,

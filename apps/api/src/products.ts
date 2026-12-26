@@ -603,9 +603,9 @@ export async function includedInActiveCommunityPlan(
 
 /**
  * What still stops a product from going live beyond having a plan, matching
- * the admin's launch checklist: a download needs at least one live file, and
- * without a payment provider only a free plan (its own, or a free community
- * plan that includes it) lets anyone in.
+ * the admin's launch checklist: a course needs at least one live lesson and a
+ * download one live file, and without a payment provider only a free plan (its
+ * own, or a free community plan that includes it) lets anyone in.
  */
 export async function goLiveBlocker(
   db: AppDb,
@@ -613,23 +613,27 @@ export async function goLiveBlocker(
   product: { id: string; publicId: string; kind: "course" | "download" },
   paymentProviderOverride?: PaymentProvider,
 ): Promise<PlatformError | null> {
-  if (product.kind === "download") {
-    const files = await db
-      .select({ id: schema.lessons.id })
-      .from(schema.lessons)
-      .where(
-        and(
-          eq(schema.lessons.schoolId, schoolId),
-          eq(schema.lessons.productId, product.id),
-          eq(schema.lessons.status, "published"),
-        ),
-      )
-      .limit(1);
-    if (!files[0]) {
-      return createPlatformError("validation_failed", {
-        safeDetails: { reason: "download_files_required" },
-      });
-    }
+  // A download's files are lessons too.
+  const [liveLesson] = await db
+    .select({ id: schema.lessons.id })
+    .from(schema.lessons)
+    .where(
+      and(
+        eq(schema.lessons.schoolId, schoolId),
+        eq(schema.lessons.productId, product.id),
+        eq(schema.lessons.status, "published"),
+      ),
+    )
+    .limit(1);
+  if (!liveLesson) {
+    return createPlatformError("validation_failed", {
+      safeDetails: {
+        reason:
+          product.kind === "download"
+            ? "download_files_required"
+            : "course_lessons_required",
+      },
+    });
   }
   if (await schoolAcceptsPayments(db, schoolId, paymentProviderOverride)) return null;
   const freePlans = await db

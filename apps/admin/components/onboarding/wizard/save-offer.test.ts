@@ -176,6 +176,30 @@ describe("publishOffer", () => {
     });
   });
 
+  const failPublish = (reason: string) => {
+    mockApi();
+    const next = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === "PATCH"
+        ? Response.json({ message: "No", details: { reason } }, { status: 400 })
+        : next(input, init)) as typeof fetch;
+  };
+  const freeCourse = {
+    ...emptyWizardData(),
+    offer: "course" as const,
+    refs: { productId: "prd_1" },
+  };
+
+  it("leaves a course without a live lesson a draft (#1353)", async () => {
+    failPublish("course_lessons_required");
+    expect(await publishOffer("sch_1", freeCourse)).toBe(false);
+  });
+
+  it("still fails for any other refusal", async () => {
+    failPublish("payment_plan_required");
+    await expect(publishOffer("sch_1", freeCourse)).rejects.toThrow("No");
+  });
+
   it("reports nothing published when the offer was never saved", async () => {
     mockApi();
     expect(

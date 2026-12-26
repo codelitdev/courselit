@@ -12,6 +12,7 @@ import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { addLiveDownloadFile } from "./test-download-files.js";
 import { signInLearner } from "./test-learner-auth.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
 
@@ -199,6 +200,7 @@ describe.serial("product plans without a payment provider", () => {
     const t = await setup();
     try {
       const productId = await createProduct(t);
+      await ensureLiveLesson(t.runtime, productId);
       for (const body of [PAID_PLAN, INSTALLMENT_PLAN]) {
         const refused = await addPlan(t, productId, body);
         expect(refused.status).toBe(409);
@@ -244,6 +246,7 @@ describe.serial("product plans without a payment provider", () => {
     const t = await setup({ override: true });
     try {
       const productId = await createProduct(t);
+      await ensureLiveLesson(t.runtime, productId);
       expect((await addPlan(t, productId, PAID_PLAN)).status).toBe(201);
     } finally {
       await t.runtime.close();
@@ -256,6 +259,7 @@ describe.serial("going live", () => {
     const t = await setup();
     try {
       const productId = await createProduct(t);
+      await ensureLiveLesson(t.runtime, productId);
       await insertPaidPlan(t, "product", productId);
       const refused = await publish(t, productId);
       expect(refused.status).toBe(400);
@@ -273,6 +277,7 @@ describe.serial("going live", () => {
     const t = await setup();
     try {
       const productId = await createProduct(t);
+      await ensureLiveLesson(t.runtime, productId);
       await insertPaidPlan(t, "product", productId);
       await connectStripe(t);
       expect((await publish(t, productId)).status).toBe(200);
@@ -285,6 +290,7 @@ describe.serial("going live", () => {
     const t = await setup();
     try {
       const productId = await createProduct(t);
+      await ensureLiveLesson(t.runtime, productId);
       await insertPaidPlan(t, "product", productId);
       await connectStripe(t);
       expect((await publish(t, productId)).status).toBe(200);
@@ -334,11 +340,27 @@ describe.serial("going live", () => {
     }
   });
 
-  it("does not ask a course for files", async () => {
+  it("needs a live lesson before a course goes live (#1353)", async () => {
     const t = await setup();
     try {
       const productId = await createProduct(t, "course");
       expect((await addPlan(t, productId, FREE_PLAN)).status).toBe(201);
+      const empty = await publish(t, productId);
+      expect(empty.status).toBe(400);
+      expect(reason(empty)).toBe("course_lessons_required");
+
+      const lesson = await dispatch(t.runtime, {
+        method: "POST",
+        path: `/v1/products/${productId}/lessons`,
+        headers: t.headers,
+        body: { title: "Welcome", type: "page" },
+      });
+      expect(lesson.status).toBe(201);
+      const draftOnly = await publish(t, productId);
+      expect(draftOnly.status).toBe(400);
+      expect(reason(draftOnly)).toBe("course_lessons_required");
+
+      await ensureLiveLesson(t.runtime, productId);
       expect((await publish(t, productId)).status).toBe(200);
     } finally {
       await t.runtime.close();
@@ -481,6 +503,7 @@ describe.serial("community plans without a payment provider", () => {
     const t = await setup();
     try {
       const productId = await createProduct(t);
+      await ensureLiveLesson(t.runtime, productId);
       expect((await addPlan(t, productId, FREE_PLAN)).status).toBe(201);
       const paidId = await insertPaidPlan(t, "product", productId);
       expect((await publish(t, productId)).status).toBe(200);

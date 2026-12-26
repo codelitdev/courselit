@@ -6,6 +6,7 @@ import { dispatch } from "./test-learner-auth.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { requestLearnerEmailCode } from "./learner-sign-in.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 describe.serial("admin learner management", () => {
   it("ports product customer invitations as an admin enrollment grant", async () => {
@@ -30,6 +31,7 @@ describe.serial("admin learner management", () => {
       headers: adminHeaders,
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
+    await ensureLiveLesson(runtime, productId);
     const published = await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,

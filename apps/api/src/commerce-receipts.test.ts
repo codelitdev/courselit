@@ -18,6 +18,7 @@ import type { SystemMailMessage } from "./system-mail.js";
 import { dispatch } from "./test-learner-auth.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 const RETURN_URL = "http://localhost:3000/checkout/complete";
 
@@ -72,6 +73,7 @@ async function setUp(
   if (options.kind === "download") {
     await addLiveDownloadFile(runtime.db, clock, productId);
   }
+  await ensureLiveLesson(runtime, productId);
   const published = await dispatch(runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,
