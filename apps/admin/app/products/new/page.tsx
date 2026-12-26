@@ -1,5 +1,6 @@
 "use client";
 
+import { slugify } from "@courselit/api-contract/slugs";
 import { BookOpen, Download } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,7 +18,6 @@ import {
   type NewProductKind,
   newProductBody,
   newProductNextHint,
-  productSlugPreview,
   storefrontLinkPrefix,
 } from "@/lib/new-product";
 import { hasSchoolPermission } from "@/lib/school-permissions";
@@ -109,7 +109,7 @@ export default function NewProductPage() {
   const isCourse = kind === "course";
   const hasTitle = Boolean(title.trim());
   const missingTitle = tried && !hasTitle;
-  const slug = productSlugPreview(title) || "your-product";
+  const slug = slugify(title) || "your-product";
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

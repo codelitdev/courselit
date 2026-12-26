@@ -7,6 +7,7 @@ import {
 } from "@codelitdev/platform";
 import { isUniqueViolation } from "./db/unique-violation.js";
 import { type MediaRef, SCHOOL_BRANDING_IMAGE_MAX_BYTES } from "@courselit/api-contract";
+import { slugify } from "@courselit/api-contract/slugs";
 import { blockDefaults } from "@frontlit/page-builder/schema";
 import { and, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
@@ -67,7 +68,6 @@ export const RESERVED_PAGE_SLUGS: ReadonlySet<string> = new Set([
   "pwa-offline",
 ]);
 
-const MAX_SLUG_LENGTH = 200;
 const EMPTY_RICH_TEXT = { type: "doc", content: [] } as const;
 
 export type WebsiteContentStatus = "draft" | "published" | "published_with_changes";
@@ -352,20 +352,6 @@ export function deriveBlogStatus(
     !sameJson(post.featuredImage, post.draftFeaturedImage) ||
     !sameJson(post.meta ?? {}, post.draftMeta ?? {});
   return hasChanges ? "published_with_changes" : "published";
-}
-
-// ---------------------------------------------------------------------------
-// Slugs
-// ---------------------------------------------------------------------------
-
-export function slugify(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, MAX_SLUG_LENGTH)
-    .replace(/-+$/g, "");
 }
 
 function invalid(reason: string): { ok: false; error: PlatformError } {

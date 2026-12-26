@@ -8,6 +8,7 @@ import {
   uuidv7,
 } from "@codelitdev/platform";
 import type { MediaRef } from "@courselit/api-contract";
+import { slugify } from "@courselit/api-contract/slugs";
 import {
   and,
   arrayContains,
@@ -406,7 +407,9 @@ export async function createProduct(
   const now = clock.now();
   const publicId = createPublicId("prd", clock);
   const requestedSlug = input.slug?.trim();
-  const slug = slugify(requestedSlug || input.title, requestedSlug ? "" : publicId);
+  const slug =
+    slugify(requestedSlug || input.title) ||
+    (requestedSlug ? "" : `product-${publicId.slice(-8).toLowerCase()}`);
   if (!slug) {
     return {
       ok: false,
@@ -693,7 +696,7 @@ export async function updateProduct(
     if (!row) {
       return { ok: false as const, error: createPlatformError("not_found") };
     }
-    const nextSlug = input.slug ? slugify(input.slug, "") : row.slug;
+    const nextSlug = input.slug ? slugify(input.slug) : row.slug;
     if (input.slug && !nextSlug) {
       return {
         ok: false as const,
@@ -1130,17 +1133,6 @@ export async function deleteProduct(
     clock,
   );
   return { ok: true, value: result.value };
-}
-
-function slugify(title: string, fallback: string): string {
-  const slug = title
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 200)
-    .replace(/-$/g, "");
-  return slug || (fallback ? `product-${fallback.slice(-8).toLowerCase()}` : "");
 }
 
 export async function countOwners(db: AppDb, schoolId: string): Promise<number> {

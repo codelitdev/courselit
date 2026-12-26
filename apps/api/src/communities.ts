@@ -105,6 +105,7 @@ import {
   editedCommunityPoll,
   saveCommunityPollVote,
 } from "./community-polls.js";
+import { slugify } from "@courselit/api-contract/slugs";
 import type { MentionedMember } from "@courselit/api-contract/community-mentions";
 import { ensureLearnerAccountByEmail } from "./learners.js";
 import { queueCommunityInviteEmail } from "./school-emails.js";
@@ -513,17 +514,6 @@ export function communityContentHasText(value: string): boolean {
   } catch {
     return true;
   }
-}
-
-function slugify(name: string, publicId: string): string {
-  const slug = name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 120)
-    .replace(/-$/g, "");
-  return slug || `community-${publicId.slice(-8).toLowerCase()}`;
 }
 
 function encodeCursor(date: Date, id: string): string {
@@ -2276,7 +2266,10 @@ export async function createCommunity(
     return { ok: false, error: createPlatformError("validation_failed") };
   }
   const publicId = createPublicId("com", clock);
-  const slug = input.slug?.trim() || slugify(name, publicId);
+  const slug =
+    input.slug?.trim() ||
+    slugify(name, 120) ||
+    `community-${publicId.slice(-8).toLowerCase()}`;
   const now = clock.now();
   try {
     return await db.transaction(async (tx) => {

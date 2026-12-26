@@ -72,6 +72,47 @@ describe.serial("product listing", () => {
     await runtime.close();
   });
 
+  it("keeps the letters under accents in new addresses", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const slugOf = async (path: string, body: Record<string, unknown>) => {
+        const created = await dispatch(runtime, {
+          method: "POST",
+          path,
+          headers: {
+            cookie: world.owner.sessionCookie,
+            "x-school-id": world.schoolA.publicId,
+          },
+          body,
+        });
+        expect(created.status).toBe(201);
+        return (created.body as { slug: string }).slug;
+      };
+      expect(await slugOf("/v1/products", { title: "Übung im Café" })).toBe(
+        "ubung-im-cafe",
+      );
+      expect(await slugOf("/v1/school/website/pages", { name: "Über uns" })).toBe(
+        "uber-uns",
+      );
+      expect(await slugOf("/v1/school/website/blogs", { title: "Größe & Süße" })).toBe(
+        "grosse-susse",
+      );
+      expect(await slugOf("/v1/spaces", { name: "Straße" })).toBe("strasse");
+      // Nothing Latin to use: the address falls back to the kind and an id.
+      expect(await slugOf("/v1/products", { title: "日本語" })).toMatch(
+        /^product-[a-z0-9]{8}$/,
+      );
+      expect(await slugOf("/v1/school/website/pages", { name: "日本語" })).toBe("page");
+      expect(await slugOf("/v1/spaces", { name: "日本語" })).toMatch(
+        /^space-[a-z0-9]{8}$/,
+      );
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("names a new download's section and free plan in the school's language", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });

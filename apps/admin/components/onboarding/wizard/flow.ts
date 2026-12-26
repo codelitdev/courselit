@@ -7,6 +7,7 @@
 import type { MediaRef } from "@courselit/api-contract";
 import { formatMoney, majorToMinor, priceDecimals } from "@courselit/api-contract/money";
 import { schoolNameSchema } from "@courselit/api-contract/school-name";
+import { slugify } from "@courselit/api-contract/slugs";
 import currencyList from "@/data/currencies.json";
 import {
   type CreatorProfile,
@@ -180,19 +181,9 @@ export function isValidSubdomain(value: string): boolean {
   return SUBDOMAIN_RE.test(value);
 }
 
-/** Apostrophes join a word ("Lena's" is "lenas", not "lena-s"). */
-const APOSTROPHES = /['’ʼ]/g;
-
-export function slugify(value: string, max = 63): string {
-  return String(value ?? "")
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(APOSTROPHES, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, max)
-    .replace(/-+$/g, "");
+/** The subdomain suggested for a school's name. */
+export function subdomainFromName(name: string): string {
+  return slugify(name, 63);
 }
 
 /**
@@ -668,7 +659,7 @@ export function offerSharePath(data: WizardData): string {
   if (data.offer === "course" || data.offer === "download") {
     const slug =
       data.refs.productSlug ||
-      slugify(offerTitle(data), 200) ||
+      slugify(offerTitle(data)) ||
       (data.offer === "course" ? "your-course" : "your-download");
     return `/p/${slug}`;
   }

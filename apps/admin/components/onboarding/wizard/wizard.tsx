@@ -76,10 +76,10 @@ import {
   sanitizeSubdomainInput,
   serializeDraft,
   showsPlanStep,
-  slugify,
   stepperGroupDone,
   stepperGroups,
   stepperIndex,
+  subdomainFromName,
   suggestOffer,
   toServerStep,
   type UploadedFile,
@@ -704,7 +704,7 @@ export function SetupWizard({
   function setSchoolName(value: string) {
     const current = dataRef.current;
     const next: Partial<WizardData> = { school: value };
-    if (!current.subdomainTouched) next.subdomain = slugify(value);
+    if (!current.subdomainTouched) next.subdomain = subdomainFromName(value);
     patch(next);
   }
 

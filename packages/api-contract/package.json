@@ -48,6 +48,10 @@
       "types": "./src/school-name.ts",
       "import": "./src/school-name.ts"
     },
+    "./slugs": {
+      "types": "./src/slugs.ts",
+      "import": "./src/slugs.ts"
+    },
     "./school-subdomain": {
       "types": "./src/school-subdomain.ts",
       "import": "./src/school-subdomain.ts"

@@ -24,6 +24,7 @@
  * - Blocks 1.0 doesn't have are left out, with a warning.
  */
 import { type Clock, createPublicId, uuidv7 } from "@codelitdev/platform";
+import { slugify } from "@courselit/api-contract/slugs";
 import { blockDefaults } from "@frontlit/page-builder/schema";
 import { and, eq } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
@@ -35,7 +36,6 @@ import {
   WEBSITE_THEME_PUBLIC_ID_PREFIX,
   ensureSalesPage,
   pageSlugTaken,
-  slugify,
   uniqueSlug,
   WEBSITE_PAGE_PUBLIC_ID_PREFIX,
 } from "../website.js";

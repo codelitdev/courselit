@@ -23,7 +23,7 @@ import {
   resumeRows,
   sanitizeSubdomainInput,
   serializeDraft,
-  slugify,
+  subdomainFromName,
   showsPlanStep,
   stepperGroups,
   stepperIndex,
@@ -115,16 +115,11 @@ describe("subdomain rules", () => {
     expect(isValidSubdomain("a".repeat(63))).toBe(true);
   });
 
-  it("slugifies school names", () => {
-    expect(slugify("Inkwell Studio")).toBe("inkwell-studio");
-    expect(slugify("  Café  Münster!! ")).toBe("cafe-munster");
-    expect(slugify("---")).toBe("");
-    expect(slugify("a".repeat(80)).length).toBe(63);
-  });
-
-  it("joins words across apostrophes", () => {
-    expect(slugify("Lena's Template Shop")).toBe("lenas-template-shop");
-    expect(slugify("Lena’s Template Shop")).toBe("lenas-template-shop");
+  it("suggests a subdomain from the school's name", () => {
+    expect(subdomainFromName("  Café  Münster!! ")).toBe("cafe-munster");
+    expect(subdomainFromName("Lena’s Template Shop")).toBe("lenas-template-shop");
+    expect(subdomainFromName("---")).toBe("");
+    expect(subdomainFromName("a".repeat(80)).length).toBe(63);
   });
 
   it("sanitizes typed subdomains", () => {
