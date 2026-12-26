@@ -227,4 +227,38 @@ describe.serial("product customers", () => {
 
     await runtime.close();
   });
+
+  it("counts a customer once on the products list, as the customers list does", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-05T15:30:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock });
+    const world = await seedWorld(runtime, clock);
+    // One person has the product twice: directly and through a plan.
+    const both = await addCustomer(runtime, clock, world, "both@example.com");
+    await addPlanAccess(runtime, clock, world, both.accountId);
+    await addCustomer(runtime, clock, world, "direct@example.com");
+    const get = async (path: string) =>
+      (
+        await dispatch(runtime, {
+          method: "GET",
+          path,
+          headers: {
+            cookie: world.owner.sessionCookie,
+            "x-school-id": world.schoolA.publicId,
+          },
+        })
+      ).body;
+
+    const customers = (await get(
+      `/v1/products/${world.noteA.publicId}/customers`,
+    )) as { total: number };
+    const products = (await get("/v1/products")) as {
+      items: Array<{ id: string; customers: number }>;
+    };
+    expect(customers.total).toBe(2);
+    expect(
+      products.items.find((item) => item.id === world.noteA.publicId)?.customers,
+    ).toBe(2);
+
+    await runtime.close();
+  });
 });

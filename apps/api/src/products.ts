@@ -12,7 +12,7 @@ import {
   and,
   arrayContains,
   asc,
-  count,
+  countDistinct,
   desc,
   eq,
   inArray,
@@ -200,7 +200,9 @@ export async function listProducts(
       : db
           .select({
             productId: schema.learnerMemberships.entityId,
-            count: count(schema.learnerMemberships.id),
+            // People, not memberships: someone can have a product directly and
+            // through a community plan.
+            count: countDistinct(schema.learnerMemberships.schoolAccountId),
           })
           .from(schema.learnerMemberships)
           .where(
