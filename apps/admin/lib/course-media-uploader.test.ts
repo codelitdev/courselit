@@ -6,6 +6,9 @@ describe("uploadErrorMessage", () => {
     expect(
       uploadErrorMessage({ details: { reason: "plan_limit_reached" } }, "x"),
     ).toContain("out of storage");
+    expect(
+      uploadErrorMessage({ details: { reason: "uploads_unavailable" } }, "x"),
+    ).toContain("unavailable right now");
     expect(uploadErrorMessage({ message: "Nope" }, "x")).toBe("Nope");
     expect(uploadErrorMessage(null, "Unable.")).toBe("Unable.");
   });

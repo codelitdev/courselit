@@ -533,6 +533,13 @@ function invalid(reason: string): { ok: false; error: PlatformError } {
   };
 }
 
+/** The media service didn't answer, or refused to authorize an upload. */
+function uploadsUnavailable(): PlatformError {
+  return createPlatformError("internal_error", {
+    safeDetails: { reason: "uploads_unavailable" },
+  });
+}
+
 function decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
   try {
     const value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as {
@@ -1099,7 +1106,7 @@ export async function authorizeMediaUpload(
       },
     };
   } catch {
-    return { ok: false, error: createPlatformError("internal_error") };
+    return { ok: false, error: uploadsUnavailable() };
   }
 }
 
@@ -1286,7 +1293,7 @@ export async function authorizeLearnerCommunityMediaUpload(
       },
     };
   } catch {
-    return { ok: false, error: createPlatformError("internal_error") };
+    return { ok: false, error: uploadsUnavailable() };
   }
 }
 
@@ -1337,7 +1344,7 @@ export async function authorizeLearnerAvatarUpload(
       },
     };
   } catch {
-    return { ok: false, error: createPlatformError("internal_error") };
+    return { ok: false, error: uploadsUnavailable() };
   }
 }
 

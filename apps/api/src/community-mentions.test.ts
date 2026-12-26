@@ -265,6 +265,20 @@ describe("the @ picker", () => {
     expect(await suggestedNames("bob", "%")).toEqual([]);
   });
 
+  it("leaves out people who left the community, whatever they wrote in it", async () => {
+    const setStatus = async (status: "active" | "expired") =>
+      runtime.db
+        .update(schema.learnerMemberships)
+        .set({ status })
+        .where(
+          eq(schema.learnerMemberships.schoolAccountId, await accountIdOf("carol")),
+        );
+    await setStatus("expired");
+    expect(await suggestedNames("bob", "car")).toEqual([]);
+    await setStatus("active");
+    expect(await suggestedNames("bob", "car")).toEqual(["Carol Cook"]);
+  });
+
   it("adds members listed in the directory, only while it is on", async () => {
     expect(
       (

@@ -140,6 +140,7 @@ import {
   mailSequenceListQuerySchema,
   mailSequenceSubscribersQuerySchema,
   mailTemplateBodySchema,
+  mailTemplateListQuerySchema,
   updateMailingSettingsBodySchema,
   updateNewsletterSignupSettingsBodySchema,
   updateMailSequenceBodySchema,
@@ -308,6 +309,8 @@ import {
   recordCheckoutMarketingConsent,
   subscribeNewsletter,
   updateContact,
+  contactPageIsValid,
+  contactTagsAreValid,
   updateContactMarketing,
   createContact,
   importContacts,
@@ -4753,6 +4756,14 @@ async function dispatchRequest(
             ),
           );
         }
+        // A sequence without a title can't be started.
+        if (parsed.data.title === "") {
+          return errorResponse(
+            createPlatformError("validation_failed", {
+              safeDetails: { reason: "title_required" },
+            }),
+          );
+        }
         if (context.credential.kind === "api_key") {
           const refusal = await runningSequenceRefusal(
             deps.db,
@@ -4804,11 +4815,19 @@ async function dispatchRequest(
         if (!context.permissions.has("contacts:read")) {
           return errorResponse(createPlatformError("forbidden"));
         }
-        const result = await listTemplates(deps.db, context.tenantId!, deps.clock, {
+        const parsed = mailTemplateListQuerySchema.safeParse({
           search: query.get("search") ?? undefined,
-          cursor: query.get("cursor") ?? undefined,
-          limit: query.get("limit") ? Number(query.get("limit")) : undefined,
+          limit: query.get("limit") || undefined,
         });
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await listTemplates(
+          deps.db,
+          context.tenantId!,
+          deps.clock,
+          parsed.data,
+        );
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
@@ -4875,6 +4894,17 @@ async function dispatchRequest(
         const parsed = mailTemplateBodySchema.safeParse(request.body ?? {});
         if (!parsed.success) {
           return errorResponse(createPlatformError("validation_failed"));
+        }
+        // Only the title (or name) and content of a template can change.
+        const fixedField = (["purpose", "thumbnail"] as const).find(
+          (field) => parsed.data[field] !== undefined,
+        );
+        if (fixedField) {
+          return errorResponse(
+            createPlatformError("validation_failed", {
+              safeDetails: { reason: "template_field_not_editable", field: fixedField },
+            }),
+          );
         }
         const result = await updateTemplate(
           deps.db,
@@ -5894,7 +5924,7 @@ async function dispatchRequest(
         page: query.get("page") ?? undefined,
         rowsPerPage: query.get("rowsPerPage") ?? undefined,
       });
-      if (!parsed.success) {
+      if (!parsed.success || !contactPageIsValid(parsed.data)) {
         return errorResponse(createPlatformError("validation_failed"));
       }
       const result = await listContacts(
@@ -5945,7 +5975,7 @@ async function dispatchRequest(
       }
       const contactId = decodeURIComponent(contactMarketingMatch[1]!);
       const parsed = updateContactMarketingBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success) {
+      if (!parsed.success || !contactTagsAreValid(parsed.data.tags)) {
         return errorResponse(createPlatformError("validation_failed"));
       }
       const result = await updateContactMarketing(
@@ -6153,6 +6183,9 @@ async function dispatchRequest(
       const rowsPerPage = query.get("rowsPerPage")
         ? Number(query.get("rowsPerPage"))
         : 20;
+      if (!contactPageIsValid({ page, rowsPerPage })) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
       const result = await getContactSegmentMembers(
         deps.db,
         {
