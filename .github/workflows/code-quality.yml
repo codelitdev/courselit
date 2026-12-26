@@ -17,8 +17,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  quality:
+  # `quality` at the end is the required check. The jobs it waits for run side
+  # by side, so a pull request waits for the slowest one, not for their sum.
+  scope:
     runs-on: ubuntu-latest
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -27,9 +31,6 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
-      - run: bun install --frozen-lockfile
-      # Skipping happens per step, not with `paths` filters: this job is a
-      # required check, and a filtered-out workflow would leave it pending.
       - id: scope
         name: Decide what to run
         env:
@@ -41,22 +42,83 @@ jobs:
           fi
           echo "Scope: $scope"
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: scope
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      # Also checks an edited bun.lock, which is most of what a release changes.
+      - run: bun install --frozen-lockfile
       - run: bun test ./scripts
       - run: bun run --filter '!@courselit/api' test
-      - name: API tests
-        if: steps.scope.outputs.scope == 'full'
-        run: bun run --filter @courselit/api test
       # The API tests that read the admin's and storefront's source.
       - name: API tests that cover the other apps
-        if: steps.scope.outputs.scope == 'no-api'
+        if: needs.scope.outputs.scope == 'no-api'
         working-directory: apps/api
         run: bun test --timeout 60000 src/ui-surface.test.ts src/commerce-receipts.test.ts src/website.test.ts
-      # `docs` and `release` runs need only the fast tests above (and, for a
-      # release, the frozen-lockfile install that checks the edited bun.lock).
+      # `docs` and `release` runs need only the fast tests above.
       - run: bun run typecheck
-        if: steps.scope.outputs.scope == 'full' || steps.scope.outputs.scope == 'no-api'
-      - run: bun run build
-        if: steps.scope.outputs.scope == 'full' || steps.scope.outputs.scope == 'no-api'
+        if: needs.scope.outputs.scope == 'full' || needs.scope.outputs.scope == 'no-api'
+      - run: bun run --filter courselit build
+        if: needs.scope.outputs.scope == 'full' || needs.scope.outputs.scope == 'no-api'
+
+  api-tests:
+    needs: scope
+    if: needs.scope.outputs.scope == 'full'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run test --shard=${{ matrix.shard }}/3
+        working-directory: apps/api
+
+  # The API and the contract have nothing to build: their `build` scripts are
+  # the type check that `checks` runs.
+  build:
+    needs: scope
+    if: needs.scope.outputs.scope == 'full' || needs.scope.outputs.scope == 'no-api'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [admin, storefront]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run --filter @courselit/${{ matrix.app }} build
+
+  quality:
+    # Runs even when a job above failed or was skipped: a required check that
+    # is itself skipped counts as passed.
+    if: always()
+    needs: [scope, checks, api-tests, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or wasn't needed
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          CHECKS: ${{ needs.checks.result }}
+          API_TESTS: ${{ needs.api-tests.result }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          echo "scope=$SCOPE checks=$CHECKS api-tests=$API_TESTS build=$BUILD"
+          [ "$SCOPE" = success ]
+          [ "$CHECKS" = success ]
+          for result in "$API_TESTS" "$BUILD"; do
+            [ "$result" = success ] || [ "$result" = skipped ]
+          done
 
   commit-messages:
     # Every commit in a pull request must follow Conventional Commits; see
