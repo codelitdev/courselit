@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.json --noEmit",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "bun test --timeout 60000 --parallel=4 --no-isolate src",
-    "test:conformance": "bun test --timeout 60000 src -t \"platform conformance\"",
+    "test:conformance": "bun test --timeout 60000 $(grep -rl \"platform conformance\" src --include='*.test.ts') -t \"platform conformance\"",
     "lint": "biome lint .",
     "start": "bun src/main.ts",
     "worker": "bun src/worker.ts",

@@ -55,7 +55,9 @@ jobs:
       # release, the frozen-lockfile install that checks the edited bun.lock).
       - run: bun run typecheck
         if: steps.scope.outputs.scope == 'full' || steps.scope.outputs.scope == 'no-api'
-      - run: bun run build
+      # The API and its contract have no build output: their `build` is the
+      # typecheck above.
+      - run: bun run --filter '!@courselit/api' --filter '!@courselit/api-contract' build
         if: steps.scope.outputs.scope == 'full' || steps.scope.outputs.scope == 'no-api'
 
   commit-messages:
