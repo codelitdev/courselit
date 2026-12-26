@@ -278,6 +278,7 @@ export default function ContactsPage() {
           <ContactFilterBuilder
             value={filter}
             filterDefinitions={filterDefinitions}
+            searchPlaceholder="Search by name or email"
             onChange={(next) => {
               setSelectedSegmentId("");
               applyFilter(next);

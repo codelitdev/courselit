@@ -102,6 +102,11 @@ const REASON_MESSAGES: Record<string, string> = {
   slug_taken: "Another product or page already uses this link.",
 };
 
+/** The link is taken: the teacher picks another one, no support needed. */
+export function isSlugTaken(caught: unknown): boolean {
+  return caught instanceof Error && caught.message === REASON_MESSAGES.slug_taken;
+}
+
 export function errorText(caught: unknown, fallback: string) {
   return caught instanceof Error ? caught.message : fallback;
 }

@@ -245,21 +245,46 @@ export function getFallbackBreadcrumbs(pathname: string): BreadcrumbItemType[] {
   return [];
 }
 
-export function AdminBreadcrumb() {
-  const explicitItems = useBreadcrumbItems();
-  const pathname = usePathname();
+// If explicit items exist, use them. If explicit items only have 1 generic entry
+// but fallback has deeper navigation hierarchy, prefer fallback.
+function shownBreadcrumbs(pathname: string, explicitItems: BreadcrumbItemType[]) {
   const fallback = getFallbackBreadcrumbs(pathname);
+  return explicitItems.length > 1
+    ? explicitItems
+    : fallback.length > explicitItems.length
+      ? fallback
+      : explicitItems.length === 1
+        ? explicitItems
+        : fallback;
+}
 
-  // If explicit items exist, use them. If explicit items only have 1 generic entry
-  // but fallback has deeper navigation hierarchy, prefer fallback.
-  const items =
-    explicitItems.length > 1
-      ? explicitItems
-      : fallback.length > explicitItems.length
-        ? fallback
-        : explicitItems.length === 1
-          ? explicitItems
-          : fallback;
+const ADMIN_TITLE = "CourseLit admin";
+
+/**
+ * The browser tab's title: the page and what it belongs to, from the same
+ * trail as the breadcrumb ("Content · My course | CourseLit admin"), else the
+ * area the address names.
+ */
+export function adminPageTitle(
+  pathname: string,
+  explicitItems: BreadcrumbItemType[],
+): string {
+  const labels = shownBreadcrumbs(pathname, explicitItems).map((item) => item.label);
+  const area = pathname.split("/").filter(Boolean)[0]?.replaceAll("-", " ");
+  const page = labels.length
+    ? labels.slice(-2).reverse().join(" · ")
+    : area
+      ? area.charAt(0).toUpperCase() + area.slice(1)
+      : "";
+  return page ? `${page} | ${ADMIN_TITLE}` : ADMIN_TITLE;
+}
+
+export function AdminPageTitle() {
+  return <title>{adminPageTitle(usePathname(), useBreadcrumbItems())}</title>;
+}
+
+export function AdminBreadcrumb() {
+  const items = shownBreadcrumbs(usePathname(), useBreadcrumbItems());
 
   if (items.length === 0) return null;
 

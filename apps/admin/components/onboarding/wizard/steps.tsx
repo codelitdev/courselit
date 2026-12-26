@@ -1045,9 +1045,9 @@ export function BuildStep({
           />
           <section className="flex flex-col gap-3 border-t border-border pt-5">
             <FieldBlock
-              label="Welcome message"
+              label="Welcome banner"
               htmlFor="m-wel"
-              aside="New members see this first"
+              aside="Pinned to the top of the community"
             >
               <Textarea
                 id="m-wel"

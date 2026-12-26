@@ -379,7 +379,7 @@ export function WirePreview({ data, fullUrl }: { data: WizardData; fullUrl: stri
       path: "/join",
       rows: ["Introductions", "Questions", "Show your work"],
       block: false,
-      note: "Next: who can join, the price and a welcome message. About two minutes.",
+      note: "Next: who can join, the price and a welcome banner. About two minutes.",
     },
     download: {
       cap: "Download page",

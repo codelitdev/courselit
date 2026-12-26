@@ -2,7 +2,11 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AdminBreadcrumb } from "@/components/layout/admin-breadcrumb";
+import {
+  AdminBreadcrumb,
+  AdminPageTitle,
+  adminPageTitle,
+} from "@/components/layout/admin-breadcrumb";
 import { AdminShellContext } from "@/components/layout/admin-shell-context";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { BreadcrumbProvider } from "@/components/layout/breadcrumb-context";
@@ -16,6 +20,7 @@ import { CourseLitLoadingIcon } from "@/components/loading";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
+import { isSchoolOptional } from "@/lib/school-optional";
 import { resumeOfferedAt, shouldOfferResume } from "@/components/onboarding/wizard/session";
 import {
   persistInvitationToken,
@@ -24,13 +29,6 @@ import {
 import { setObservedSchool } from "../browser-observability";
 
 const RESUME_PROMPTED_KEY = "courselit.onboarding.resume-prompted";
-
-const SCHOOL_OPTIONAL_PREFIXES = [
-  "/schools",
-  "/onboarding/setup",
-  "/invitations/accept",
-  "/team-invitations",
-];
 
 function ShellLoadingOverlay({
   label,
@@ -72,9 +70,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const isFullScreenTeamInvitation = /^\/team-invitations\/[^/]+\/?$/.test(
     pathname,
   );
-  const schoolOptional = SCHOOL_OPTIONAL_PREFIXES.some((prefix) =>
-    pathname.startsWith(prefix),
-  );
+  const schoolOptional = isSchoolOptional(pathname);
   const bypassAuthentication = isLoginPage || isFullScreenTeamInvitation;
   const accessScope = bypassAuthentication
     ? "public"
@@ -291,13 +287,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, [accessScope, bypassAuthentication, router, schoolOptional]);
 
   if (isLoginPage) {
-    return <>{children}</>;
+    return (
+      <>
+        <title>{adminPageTitle(pathname, [])}</title>
+        {children}
+      </>
+    );
   }
 
   return (
     <AdminShellContext.Provider value={shellContext}>
       <SupportChatProvider schoolId={supportSchoolId}>
         <BreadcrumbProvider>
+          <AdminPageTitle />
           <Toaster />
           <PermissionDeniedFeedback />
           {isFullScreen ? (

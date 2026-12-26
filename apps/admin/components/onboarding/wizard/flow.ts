@@ -7,6 +7,7 @@
 import type { MediaRef } from "@courselit/api-contract";
 import { formatMoney, majorToMinor, priceDecimals } from "@courselit/api-contract/money";
 import { schoolNameSchema } from "@courselit/api-contract/school-name";
+import { createLearnerTranslator } from "@courselit/learner-i18n";
 import currencyList from "@/data/currencies.json";
 import {
   type CreatorProfile,
@@ -94,7 +95,8 @@ export function stepperGroups(
  * Whether the step bar shows "Plan". A school on its trial (or already paid)
  * skips the plan picker, so showing the step would promise one that never
  * comes: a first school always gets the trial, and once a school exists its
- * own status decides. The step stays while the wizard is on it.
+ * own status decides. The step stays once the wizard has been on it, so the
+ * count doesn't drop from "5 of 5" to "4 of 4" on the last screen.
  */
 export function showsPlanStep(env: {
   hosted: boolean;
@@ -102,9 +104,11 @@ export function showsPlanStep(env: {
   schoolKnown: boolean;
   siteOnline: boolean;
   step: WizardStep;
+  /** The wizard has shown the step, so the last screen keeps counting it. */
+  planVisited?: boolean;
 }): boolean {
   if (!env.hosted) return false;
-  if (env.step === "plan") return true;
+  if (env.step === "plan" || env.planVisited) return true;
   return env.schoolKnown ? !env.siteOnline : !env.firstRun;
 }
 
@@ -823,11 +827,13 @@ export function pickOfferPatch(
   }
   const name = options.schoolName.trim() || "your school";
   if (offer === "community" && !current.community.name) {
+    // Stored as the school's own content, so in the school's language.
+    const { t } = createLearnerTranslator(current.locale);
     next.community = {
       ...current.community,
-      name: `${name} community`,
-      description: `A place for ${name} members to share their work, ask questions and learn together.`,
-      welcome: "Welcome in! Start by saying hello and sharing what you'd like to work on.",
+      name: t("layout.siteDefaults.communityName", { school: name }),
+      description: t("layout.siteDefaults.communityDescription", { school: name }),
+      welcome: t("layout.siteDefaults.communityWelcome"),
     };
   }
   return next;

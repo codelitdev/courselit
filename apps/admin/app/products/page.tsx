@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/codelit/tooltip";
 import { AuthGate } from "../../components/auth-gate";
 import { formatMinorCurrency } from "@/lib/analytics";
+import { countNoun } from "@/lib/count-noun";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 
 type ProductFilter = "all" | ProductKind;
@@ -96,7 +97,8 @@ function ProductCard({
         </span>
         <span className="inline-flex items-center gap-1.5">
           <Users className="size-4" />
-          {(product.customers ?? 0).toLocaleString()} customers
+          {(product.customers ?? 0).toLocaleString()}{" "}
+          {countNoun(product.customers ?? 0, "customer")}
         </span>
       </div>
     </FeaturedCard>

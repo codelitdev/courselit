@@ -23,6 +23,23 @@ describe("formToBody (#1102)", () => {
     );
     expect(checked.ok && checked.body).toMatchObject({ code: "LAUNCH20", percentOff: 20 });
   });
+
+  it("refuses a new code that has already ended, but lets an existing one end", () => {
+    const form = {
+      ...EMPTY_COUPON_FORM,
+      code: "LAUNCH20",
+      percentOff: "20",
+      endsAt: "2026-03-10T15:00",
+    };
+    const later = new Date("2026-04-01T00:00:00.000Z");
+    const earlier = new Date("2026-03-01T00:00:00.000Z");
+    const expired = formToBody(form, "USD", { creating: true, now: later });
+    expect(!expired.ok && expired.errors).toEqual({
+      endsAt: "The end date has already passed.",
+    });
+    expect(formToBody(form, "USD", { creating: true, now: earlier }).ok).toBe(true);
+    expect(formToBody(form, "USD", { creating: false, now: later }).ok).toBe(true);
+  });
 });
 
 describe("couponFieldsOf", () => {

@@ -40,6 +40,7 @@ import type { Product, School, StorefrontPlan } from "./product-types";
 import { AccentBadge, CardBody, CardHead, Note, WorkspaceCard } from "./product-ui";
 import {
   errorText,
+  isSlugTaken,
   kindWord,
   type ProductDetail,
   type WorkspaceRequest,
@@ -182,7 +183,10 @@ export function ProductSettings({
       setSlugDraft(drafts.slug);
       toast.success("Details saved");
     } catch (caught) {
-      toast.error(errorText(caught, "Unable to save the details."));
+      toast.error(
+        errorText(caught, "Unable to save the details."),
+        isSlugTaken(caught) ? { action: undefined } : undefined,
+      );
     } finally {
       setSavingDetails(false);
     }

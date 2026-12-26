@@ -6,6 +6,7 @@ import {
   type EventForm,
   eventFormToBody,
   eventListQuery,
+  eventPublishWarnings,
   eventTimeSummary,
   eventToForm,
   scheduleTimeZone,
@@ -170,5 +171,26 @@ describe("eventListQuery and timeZoneOptions", () => {
     const zones = timeZoneOptions("Europe/Berlin");
     expect(zones).toContain("Europe/Berlin");
     expect(zones).toContain("UTC");
+  });
+});
+
+describe("eventPublishWarnings", () => {
+  const before = new Date("2026-03-01T00:00:00.000Z");
+  const after = new Date("2026-03-11T00:00:00.000Z");
+
+  it("says when the event has already ended", () => {
+    expect(eventPublishWarnings(event, after)).toEqual(["This event has already ended."]);
+  });
+
+  it("says when an upcoming event has no join link", () => {
+    expect(eventPublishWarnings({ ...event, joinUrl: null }, before)).toEqual([
+      "It has no join link yet, so people won't see how to join online.",
+    ]);
+  });
+
+  it("is quiet for an upcoming event with a link", () => {
+    expect(eventPublishWarnings({ ...event, joinUrl: "https://zoom.us/j/1" }, before)).toEqual(
+      [],
+    );
   });
 });
