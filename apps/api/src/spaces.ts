@@ -54,6 +54,7 @@ import * as schema from "./db/schema/index.js";
 import { upsertLearnerMembership } from "./learner-memberships.js";
 import {
   communityContentAccepted,
+  communityMediaToAttach,
   mediaIdsForRichTextContent,
   reconcileMediaReferencesInTransaction,
 } from "./media.js";
@@ -1102,13 +1103,16 @@ export async function persistSpacePost(
     createdAt: now,
     updatedAt: now,
   };
+  const attach = await communityMediaToAttach(db, {
+    schoolId: author.schoolId,
+    learnerAccountId: author.kind === "learner" ? author.schoolAccountId : null,
+    resourceInternalId: row.id,
+    chosen: input.mediaIds ?? [],
+    inText: await mediaIdsForRichTextContent(db, author.schoolId, input.content),
+  });
+  if (!attach.ok) return attach;
+  const mediaIds = attach.value;
   await db.insert(schema.communityPosts).values(row);
-  const richTextMediaIds = await mediaIdsForRichTextContent(
-    db,
-    author.schoolId,
-    input.content,
-  );
-  const mediaIds = [...new Set([...(input.mediaIds ?? []), ...richTextMediaIds])];
   if (mediaIds.length > 0) {
     const references = await reconcileMediaReferencesInTransaction(
       db,

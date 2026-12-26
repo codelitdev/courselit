@@ -126,6 +126,7 @@ import {
 import {
   type MediaKind,
   communityContentAccepted,
+  communityMediaToAttach,
   mediaIdsForRichTextContent,
   mediaRefFromCatalog,
   normalizeMediaRef,
@@ -5270,10 +5271,18 @@ export async function updatePost(
             ) ?? []
           ).map((media) => media.id)
         : input.mediaIds;
+    const attach = await communityMediaToAttach(db, {
+      schoolId: school.schoolId,
+      learnerAccountId: viewer.kind === "learner" ? viewer.learnerId : null,
+      resourceInternalId: existing.id,
+      chosen: currentMediaIds,
+      inText: richTextMediaIds,
+    });
+    if (!attach.ok) return attach;
     const references = await reconcileCommunityMedia(
       db,
       school.schoolId,
-      [...new Set([...currentMediaIds, ...richTextMediaIds])],
+      attach.value,
       existing.id,
       existing.publicId,
       clock,
@@ -5731,13 +5740,16 @@ export async function createComment(
     createdAt: now,
     updatedAt: now,
   };
+  const attach = await communityMediaToAttach(db, {
+    schoolId: school.schoolId,
+    learnerAccountId: viewer.learnerId,
+    resourceInternalId: row.id,
+    chosen: input.mediaIds ?? [],
+    inText: await mediaIdsForRichTextContent(db, school.schoolId, input.content),
+  });
+  if (!attach.ok) return attach;
+  const mediaIds = attach.value;
   await db.insert(schema.communityComments).values(row);
-  const richTextMediaIds = await mediaIdsForRichTextContent(
-    db,
-    school.schoolId,
-    input.content,
-  );
-  const mediaIds = [...new Set([...(input.mediaIds ?? []), ...richTextMediaIds])];
   if (mediaIds.length > 0) {
     const references = await reconcileCommunityMedia(
       db,
@@ -5870,10 +5882,18 @@ export async function updateComment(
             []
           ).map((media) => media.id)
         : input.mediaIds;
+    const attach = await communityMediaToAttach(db, {
+      schoolId,
+      learnerAccountId: viewer.kind === "learner" ? viewer.learnerId : null,
+      resourceInternalId: existing.id,
+      chosen: currentMediaIds,
+      inText: richTextMediaIds,
+    });
+    if (!attach.ok) return attach;
     const references = await reconcileCommunityMedia(
       db,
       schoolId,
-      [...new Set([...currentMediaIds, ...richTextMediaIds])],
+      attach.value,
       existing.id,
       existing.publicId,
       clock,
