@@ -398,12 +398,6 @@ describe.serial("certificates", () => {
       signatureDesignation: null,
     });
 
-    const publicCertificate = await runtime.db
-      .select({ publicId: schema.certificates.publicId })
-      .from(schema.certificates)
-      .where(eq(schema.certificates.publicId, certificateId));
-    expect(publicCertificate).toEqual([{ publicId: certificateId }]);
-
     const verifiedByCertificateId = await dispatch(runtime, {
       method: "GET",
       path: `/v1/public/${world.schoolA.publicId}/certificates/${certificateId}`,

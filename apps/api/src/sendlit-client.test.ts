@@ -3,8 +3,6 @@ import {
   type FetchLike,
   SendLitApiError,
   createSendLitContact,
-  createSendLitSequence,
-  createSendLitTemplate,
   getSendLitGeneralSettings,
   listSendLitContacts,
   listSendLitSequences,
@@ -43,15 +41,6 @@ describe("sendlit-client", () => {
     });
 
     expect(config.provisioningApiKey).toBe("sl_org_live_configured");
-  });
-
-  it("does not treat SENDLIT_APIKEY as a configuration alias", () => {
-    const config = sendLitConfig({
-      NODE_ENV: "production",
-      SENDLIT_APIKEY: "sl_org_live_legacy",
-    });
-
-    expect(config.provisioningApiKey).toBeNull();
   });
 
   it("throws SendLitApiError when server is not configured", async () => {

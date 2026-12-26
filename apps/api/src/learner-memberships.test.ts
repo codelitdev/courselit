@@ -280,12 +280,6 @@ describe.serial("learner memberships", () => {
     expect(afterLeave.find((row) => row.entityType === "community")?.status).toBe("expired");
     expect(afterLeave.find((row) => row.isIncludedInPlan)?.status).toBe("expired");
     expect(afterLeave.find((row) => row.entityType === "product" && !row.isIncludedInPlan)?.status).toBe("active");
-
-    expect(
-      afterLeave.find(
-        (row) => row.entityType === "product" && !row.isIncludedInPlan,
-      )?.status,
-    ).toBe("active");
     await runtime.close();
   });
 

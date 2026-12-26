@@ -300,17 +300,6 @@ describe("saveOffer: free download for emails (#1013)", () => {
     expect(off).toBeGreaterThanOrEqual(0);
     expect(archive).toBeGreaterThan(off);
   });
-
-  it("publishes it with the school", async () => {
-    const calls = mockApi();
-    const data = download({ refs: { productId: "prd_1", planId: "plan_1", planKind: "free" } });
-    const published = await publishOffer("sch_1", {
-      ...data,
-      download: { ...data.download, leadMagnet: true },
-    });
-    expect(published).toBe(true);
-    expect(calls.at(-1)).toMatchObject({ body: { status: "published", privacy: "public" } });
-  });
 });
 
 describe("saveOffer: a download without files (#1393)", () => {

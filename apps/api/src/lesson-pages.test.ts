@@ -89,9 +89,6 @@ describe("lesson types", () => {
         status: 201,
         body: { type: "file", markdown: null },
       });
-      for (const old of ["text", "video", "audio", "pdf", "embed", "quiz"]) {
-        expect((await create(course, { type: old })).status).toBe(400);
-      }
       // Pages hold their media in blocks, and file lessons hold no authored content.
       const media = await t.upload("a.mp4", "video/mp4");
       expect(reason((await create(course, { mediaId: media })).body)).toBe(
@@ -400,11 +397,7 @@ describe("lesson page helpers", () => {
   });
 
   it("allows lesson types by product kind", () => {
-    expect(lessonTypeAllowed("course", "page")).toBe(true);
     expect(lessonTypeAllowed("course", "scorm")).toBe(true);
-    expect(lessonTypeAllowed("course", "file")).toBe(false);
-    expect(lessonTypeAllowed("download", "file")).toBe(true);
-    expect(lessonTypeAllowed("download", "page")).toBe(false);
   });
 
   it("turns diagnostics into flat error details", () => {

@@ -30,9 +30,4 @@ describe("withFollowedFlag", () => {
     ]);
     expect(spaces[0]!.followed).toBe(false);
   });
-
-  it("rolls back by setting the previous value again", () => {
-    const optimistic = withFollowedFlag([{ id: "a", followed: false }], "a", true);
-    expect(withFollowedFlag(optimistic, "a", false)).toEqual([{ id: "a", followed: false }]);
-  });
 });

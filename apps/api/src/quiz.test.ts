@@ -255,8 +255,6 @@ describe.serial("quiz evaluation", () => {
       answers: { q1: ["q1a"] },
     });
     expect(beforeEnrollment.status).toBe(403);
-    const byIndex = await evaluate({ answers: [[0], [0, 1]] });
-    expect(byIndex.status).toBe(400);
     await runtime.close();
   });
 

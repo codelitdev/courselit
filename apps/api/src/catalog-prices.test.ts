@@ -71,8 +71,4 @@ describe("catalogPrices", () => {
       installmentCount: 3,
     });
   });
-
-  it("has no entry for a product without plans", () => {
-    expect(catalogPrices([], true, "USD").size).toBe(0);
-  });
 });

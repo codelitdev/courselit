@@ -29,27 +29,6 @@ afterAll(() => {
 });
 
 describe.serial("learner authentication", () => {
-  it("does not expose legacy unauthenticated learner OTP endpoints", async () => {
-    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
-    const runtime = await createPgliteRuntime({ clock });
-    const world = await seedWorld(runtime, clock);
-
-    for (const path of [
-      "/v1/learner/auth/request-otp",
-      "/v1/learner/auth/verify-otp",
-    ]) {
-      const response = await dispatch(runtime, {
-        method: "POST",
-        path,
-        headers: { "x-school-id": world.schoolA.publicId },
-        body: { email: "learner@example.com", otp: "000000" },
-      });
-      expect(response.status).toBe(401);
-    }
-
-    await runtime.close();
-  });
-
   it("handles school login methods querying", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });

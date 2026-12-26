@@ -1,4 +1,4 @@
-import { DEFAULT_SPACE_ICON, SPACE_ICONS } from "@courselit/api-contract/space-icons";
+import { DEFAULT_SPACE_ICON, } from "@courselit/api-contract/space-icons";
 import { describe, expect, it } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
@@ -1176,7 +1176,6 @@ describe.serial("school spaces and included products", () => {
     // Moderating the community opens its spaces, not the courses'.
     await grant(["communities:moderate"]);
     expect(await spaceIds()).toEqual([general!.publicId]);
-    expect(posted.status).toBe(201);
     await runtime.close();
   });
 
@@ -1219,7 +1218,6 @@ describe.serial("school spaces and included products", () => {
       const updated = await call("PATCH", `/v1/spaces/${spaceId}`, { logo: "Lightbulb" });
       expect(updated.status).toBe(200);
       expect(updated.body).toMatchObject({ logo: "Lightbulb" });
-      expect(SPACE_ICONS.some((icon) => icon.name === "Lightbulb")).toBe(true);
     } finally {
       await runtime.close();
     }

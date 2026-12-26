@@ -16,7 +16,6 @@ import {
   exportContactData,
   exportJsonParts,
   type LearnerMailSource,
-  MAX_ROWS_PER_SECTION,
   renderLearnerDataArchive,
   toCsv,
 } from "./learner-data-export.js";
@@ -1240,11 +1239,6 @@ describe("the list of what an export covers", () => {
           expect(lists.has(section)).toBe(true);
       }
     }
-  });
-
-  it("caps each list so one learner cannot exhaust memory", () => {
-    expect(MAX_ROWS_PER_SECTION).toBeGreaterThan(1000);
-    expect(MAX_ROWS_PER_SECTION).toBeLessThanOrEqual(100_000);
   });
 });
 

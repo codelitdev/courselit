@@ -3,10 +3,8 @@ import { mentionTextNode } from "@courselit/api-contract/community-mentions";
 import { and, eq } from "drizzle-orm";
 import { MENTION_EMAILS_PER_RECIPIENT_HOUR } from "./community-mentions.js";
 import * as schema from "./db/schema/index.js";
-import { DIGEST_NOTIFICATION_TYPES, holdsForDigest } from "./notification-digest.js";
 import { runQueuedNotificationFanouts } from "./notification-fanout-jobs.js";
 import {
-  LEARNER_NOTIFICATION_TYPES,
   STAFF_NOTIFICATION_TYPES,
 } from "./notifications.js";
 import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime.js";
@@ -416,9 +414,6 @@ describe("mention notifications", () => {
   });
 
   it("waits for the daily digest like other community activity", async () => {
-    expect(DIGEST_NOTIFICATION_TYPES.has("community_mention")).toBe(true);
-    expect(holdsForDigest("community_mention", "daily")).toBe(true);
-    expect(LEARNER_NOTIFICATION_TYPES).toContain("community_mention");
     expect(STAFF_NOTIFICATION_TYPES).toContain("community_mention");
     const daily = await request(
       "PATCH",

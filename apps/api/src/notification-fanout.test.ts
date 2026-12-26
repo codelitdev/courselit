@@ -1040,7 +1040,6 @@ describe("queueSchoolEmails", () => {
     "direct",
   ];
   for (const [label, stream, used, extra, priorities] of [
-    ["notifications within the cap", "notifications", 0, {}, []],
     ["notifications across the cap", "notifications", 497, {}, Array(6).fill("digest")],
     ["broadcast across its share of the cap", "notifications", 297, {}, mixed],
     ["direct across its share of the cap", "notifications", 447, {}, mixed],

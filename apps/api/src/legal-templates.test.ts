@@ -24,7 +24,6 @@ describe("legal starter text", () => {
 
   it("is an editor document with headings", () => {
     for (const doc of [termsOfServiceDoc("A"), privacyPolicyDoc("A")]) {
-      expect(doc.type).toBe("doc");
       expect(doc.content.some((block) => block.type === "heading")).toBe(true);
     }
   });

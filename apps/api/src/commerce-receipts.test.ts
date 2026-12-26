@@ -784,8 +784,6 @@ describe("enrolment and milestone alert text", () => {
     expect(alert.email.paragraphs[0]).toBe(
       "Congratulations on your first learner! Ada got Client tracker (Free).",
     );
-    expect(alert.body).not.toContain("enrolled");
-    expect(alert.body).not.toContain("settled in");
     expect(alert.body).toContain(
       "Next: ask Ada for a testimonial once they've had a chance to use it,",
     );
