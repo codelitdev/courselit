@@ -7,6 +7,7 @@ import { seedWorld } from "./seed.js";
 import {
   jsonResponse,
   sendLitContact,
+  sendLitSegment,
 } from "./sendlit-test-support.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
 
@@ -207,5 +208,28 @@ describe("previewing a contact filter (#1338)", () => {
     expect((await call("POST", "/v1/contacts/filter-preview", body)).status).toBe(200);
     respond = () => jsonResponse({ error: "down" }, 503);
     expect((await call("POST", "/v1/contacts/filter-preview", body)).status).toBe(500);
+  });
+});
+
+describe("saving a segment under a name in use (#1339)", () => {
+  const body = { name: "VIP", filter: { aggregator: "and", filters: [] } };
+
+  it.each([
+    ["creating", "POST", "/v1/contact-segments", 201],
+    ["renaming", "PATCH", "/v1/contact-segments/seg_1", 200],
+  ] as const)("%s answers 409 with a reason", async (_name, method, path, ok) => {
+    respond = () =>
+      jsonResponse({ error: "A segment with this name already exists" }, 409);
+    const taken = await call(method, path, body);
+    expect(taken.status).toBe(409);
+    expect(taken.body).toMatchObject({
+      code: "conflict",
+      details: { reason: "segment_name_taken" },
+    });
+
+    respond = () => jsonResponse({ error: "down" }, 503);
+    expect((await call(method, path, body)).status).toBe(500);
+    respond = () => jsonResponse(sendLitSegment({ name: "VIP" }), ok);
+    expect((await call(method, path, body)).status).toBe(ok);
   });
 });

@@ -2029,6 +2029,19 @@ export async function listContactSegments(
   }
 }
 
+/** Why the mailing service didn't save a segment. */
+function segmentSaveError(err: unknown): PlatformError {
+  if (err instanceof SendLitApiError) {
+    if (err.status === 404) return createPlatformError("not_found");
+    if (err.status === 409) {
+      return createPlatformError("conflict", {
+        safeDetails: { reason: "segment_name_taken" },
+      });
+    }
+  }
+  return createPlatformError("internal_error");
+}
+
 /**
  * Create a saved contact segment in SendLit.
  */
@@ -2077,7 +2090,7 @@ export async function createContactSegment(
       },
     };
   } catch (err) {
-    return { ok: false, error: createPlatformError("internal_error") };
+    return { ok: false, error: segmentSaveError(err) };
   }
 }
 
@@ -2178,10 +2191,7 @@ export async function updateContactSegment(
       },
     };
   } catch (err) {
-    if (err instanceof SendLitApiError && err.status === 404) {
-      return { ok: false, error: createPlatformError("not_found") };
-    }
-    return { ok: false, error: createPlatformError("internal_error") };
+    return { ok: false, error: segmentSaveError(err) };
   }
 }
 
