@@ -29,8 +29,37 @@ const ZERO_DECIMAL = new Set([
 /** ISO 4217 currencies with three decimals. */
 const THREE_DECIMAL = new Set(["BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"]);
 
+/**
+ * The currencies a school can sell in, as the admin's currency list offers
+ * them (`apps/admin/data/currencies.json`; a test there compares the two).
+ */
+const SCHOOL_CURRENCIES: ReadonlySet<string> = new Set(
+  `
+  AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB
+  BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP
+  DZD EGP ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HRK HTG HUF
+  IDR ILS INR IQD ISK JMD JOD JPY KES KGS KHR KMF KRW KWD KYD KZT LAK LBP LKR
+  LRD LSL MAD MDL MGA MKD MMK MNT MOP MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK
+  NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SEK
+  SGD SHP SLE SOS SRD SSP STD SVC SZL THB TJS TND TOP TRY TTD TWD TZS UAH UGX
+  USD UYU UZS VND VUV WST XAF XCD XOF XPF YER ZAR ZMW
+  `
+    .trim()
+    .split(/\s+/),
+);
+
 function normalize(currency: string): string {
   return currency.trim().toUpperCase();
+}
+
+/** Every currency a school can sell in, by ISO 4217 code. */
+export function schoolCurrencies(): string[] {
+  return [...SCHOOL_CURRENCIES];
+}
+
+/** Whether a school can sell in this currency. */
+export function isSchoolCurrency(currency: string): boolean {
+  return SCHOOL_CURRENCIES.has(normalize(currency));
 }
 
 /** Digits after the decimal point in the currency's minor unit. */

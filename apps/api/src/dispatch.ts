@@ -4,6 +4,7 @@ import {
   captureAndMapException,
   createPlatformError,
   healthReport,
+  type PlatformError,
   type PlatformRequestContext,
   readinessReport,
   readOrCreateRequestId,
@@ -169,6 +170,7 @@ import {
   verifySchoolHostBodySchema,
   isCodeEmbed,
 } from "@courselit/api-contract";
+import { isSchoolCurrency } from "@courselit/api-contract/money";
 import { resolveLearnerLocale } from "@courselit/learner-i18n/locales";
 import { lessonContentFormat } from "@courselit/lesson-content";
 import { and, eq, isNull } from "drizzle-orm";
@@ -771,6 +773,13 @@ function decryptStoredProviderSecret(value: string | undefined, secret: string) 
   } catch {
     return "";
   }
+}
+
+/** The refusal of a currency code no school can sell in. */
+function currencyNotSupported(): PlatformError {
+  return createPlatformError("validation_failed", {
+    safeDetails: { reason: "currency_not_supported" },
+  });
 }
 
 function requestIdFrom(request: IncomingRequest, deps: DispatchDeps) {
@@ -3491,6 +3500,9 @@ async function dispatchRequest(
       if (!parsed.success) {
         return errorResponse(createPlatformError("validation_failed"));
       }
+      if (!isSchoolCurrency(parsed.data.currency)) {
+        return errorResponse(currencyNotSupported());
+      }
       // A classic-app school's subdomain is taken. Checked here, not in
       // createSchool, so staff imports of classic schools still work.
       if ((await legacySubdomainsAmong([parsed.data.subdomain])).size > 0) {
@@ -4138,6 +4150,9 @@ async function dispatchRequest(
       const parsed = updateSchoolBodySchema.safeParse(request.body ?? {});
       if (!parsed.success) {
         return errorResponse(createPlatformError("validation_failed"));
+      }
+      if (parsed.data.currency && !isSchoolCurrency(parsed.data.currency)) {
+        return errorResponse(currencyNotSupported());
       }
       // Removing the badge needs a paid plan (or OSS); a trial can't.
       if (
@@ -5575,6 +5590,9 @@ async function dispatchRequest(
         decodeURIComponent(communityPostMatch[1]!),
         deps.clock,
       );
+      if (result.ok) {
+        await auditChange("community_post.deleted", "community_post", result.value.id);
+      }
       return result.ok
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
@@ -5939,7 +5957,9 @@ async function dispatchRequest(
         parsed.data,
         deps.clock,
       );
-      return { status: 200, body: result };
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
     }
 
     if (request.method === "POST" && path === "/v1/contacts/filter-preview") {
@@ -6167,6 +6187,7 @@ async function dispatchRequest(
           },
           parsed.data,
         );
+        if (result.ok) await auditChange("segment.created", "segment", result.value.id);
         return result.ok
           ? { status: 201, body: result.value }
           : errorResponse(result.error);
@@ -6245,6 +6266,7 @@ async function dispatchRequest(
           segmentId,
           parsed.data,
         );
+        if (result.ok) await auditChange("segment.updated", "segment", segmentId);
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
@@ -6264,6 +6286,7 @@ async function dispatchRequest(
           },
           segmentId,
         );
+        if (result.ok) await auditChange("segment.deleted", "segment", segmentId);
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
@@ -6332,6 +6355,7 @@ async function dispatchRequest(
           tag,
           parsed.data,
         );
+        if (result.ok) await auditChange("tag.renamed", "tag", tag);
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
@@ -6351,6 +6375,7 @@ async function dispatchRequest(
           },
           tag,
         );
+        if (result.ok) await auditChange("tag.deleted", "tag", tag);
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
@@ -7204,8 +7229,11 @@ async function dispatchRequest(
           }
         | undefined;
       const permissions = Array.isArray(input?.permissions) ? input.permissions : [];
+      const email = contract.createInvitation.body.shape.email.safeParse(
+        typeof input?.email === "string" ? input.email.trim() : undefined,
+      );
       if (
-        typeof input?.email !== "string" ||
+        !email.success ||
         !permissions.every(
           (value): value is CourseLitPermission =>
             typeof value === "string" &&
@@ -7220,9 +7248,9 @@ async function dispatchRequest(
         deps.db,
         context,
         {
-          email: input.email,
+          email: email.data,
           permissions,
-          presetId: typeof input.presetId === "string" ? input.presetId : undefined,
+          presetId: typeof input?.presetId === "string" ? input.presetId : undefined,
         },
         deps.clock,
       );
@@ -7233,7 +7261,7 @@ async function dispatchRequest(
           userId: context.principalId,
           schoolId: school.value.publicId,
         });
-        await emailTeamInvitation({ ...result, email: input.email.trim().toLowerCase() });
+        await emailTeamInvitation({ ...result, email: email.data.toLowerCase() });
       }
       return result.ok ? { status: 201, body: result } : errorResponse(result.error);
     }

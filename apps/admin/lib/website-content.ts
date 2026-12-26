@@ -70,6 +70,22 @@ export type WebsiteBlog = {
   updatedAt?: string | null;
 };
 
+const REASONS: Record<string, string> = {
+  body_too_large: "This is too long to save. Shorten it or split it in two.",
+  blog_content_required: "This post is empty. Write something before you publish it.",
+};
+
+/** What to show when the API refuses a change to a page or post. */
+export function websiteErrorMessage(body: unknown): string {
+  const { message, details } = (body ?? {}) as {
+    message?: string;
+    details?: { reason?: string } | null;
+  };
+  return (
+    REASONS[details?.reason ?? ""] || message || "Unable to save website content."
+  );
+}
+
 export async function websiteRequest<T>(
   schoolId: string,
   path: string,
@@ -87,14 +103,7 @@ export async function websiteRequest<T>(
     throw new Error("Couldn't reach the server.");
   });
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as {
-      message?: string;
-      details?: { reason?: string };
-    } | null;
-    if (body?.details?.reason === "body_too_large") {
-      throw new Error("This is too long to save. Shorten it or split it in two.");
-    }
-    throw new Error(body?.message || "Unable to save website content.");
+    throw new Error(websiteErrorMessage(await response.json().catch(() => null)));
   }
   return (await response.json()) as T;
 }

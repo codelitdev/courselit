@@ -1662,6 +1662,38 @@ export async function updateBlogPost(
   }
 }
 
+/** Rich text nodes that show nothing until something is written in them. */
+const TEXT_CONTAINERS: ReadonlySet<string> = new Set([
+  "doc",
+  "paragraph",
+  "heading",
+  "blockquote",
+  "bulletList",
+  "orderedList",
+  "listItem",
+  "taskList",
+  "taskItem",
+  "codeBlock",
+  "hardBreak",
+]);
+
+/**
+ * Whether rich text shows a reader anything: written text, or any block that
+ * isn't just a place for text, such as an image, a video or an embed.
+ */
+export function hasRichTextContent(node: unknown): boolean {
+  if (!node || typeof node !== "object") return false;
+  const { type, text, content } = node as {
+    type?: unknown;
+    text?: unknown;
+    content?: unknown;
+  };
+  if (type === "text") return typeof text === "string" && text.trim() !== "";
+  if (typeof type === "string" && !TEXT_CONTAINERS.has(type)) return true;
+  return Array.isArray(content) && content.some(hasRichTextContent);
+}
+
+/** Puts the draft on the site. A post without content is refused. */
 export async function publishBlogPost(
   db: AppDb,
   schoolId: string,
@@ -1670,6 +1702,9 @@ export async function publishBlogPost(
 ): Promise<Result<BlogPostDto>> {
   const existing = await findBlogPost(db, schoolId, blogId);
   if (!existing) return notFound();
+  if (!hasRichTextContent(existing.draftContent)) {
+    return conflict("blog_content_required");
+  }
   return db.transaction(async (tx) => {
     const now = clock.now();
     const [row] = await tx

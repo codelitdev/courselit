@@ -216,6 +216,11 @@ describe("SendLit Service", () => {
         if (url.includes("/emails/") && method === "DELETE") {
           return new Response(null, { status: 204 });
         }
+        if (method === "GET" && url.endsWith("/sequences/seq_1")) {
+          return jsonResponse(
+            sendLitSequence({ emailsOrder: ["em_1"], emails: [sendLitEmail()] }),
+          );
+        }
         if (method === "GET") {
           return jsonResponse({ items: [sendLitSequence()], total: 1 });
         }

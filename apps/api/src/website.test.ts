@@ -7,8 +7,8 @@ import { dispatch } from "./dispatch.js";
 import { MemoryMediaLitClient } from "./media.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
-import { RESERVED_PAGE_SLUGS } from "./website.js";
 import { ensureLiveLesson } from "./test-live-lesson.js";
+import { hasRichTextContent, RESERVED_PAGE_SLUGS } from "./website.js";
 
 type Runtime = Awaited<ReturnType<typeof createPgliteRuntime>>;
 type World = Awaited<ReturnType<typeof seedWorld>>;
@@ -847,7 +847,10 @@ describe.serial("school website", () => {
 
       await admin("PATCH", `/v1/school/website/blogs/${blogId}`, {
         excerpt: "First post",
-        content: { type: "doc", content: [{ type: "paragraph" }] },
+        content: {
+          type: "doc",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }],
+        },
         meta: { tags: ["news"] },
       });
       expect((await publicGet("/v1/public/site/blogs")).body).toEqual({
@@ -921,6 +924,30 @@ describe.serial("school website", () => {
       expect((await publicGet("/v1/public/site/blogs")).body).toMatchObject({
         total: 1,
       });
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("refuses to publish a blog post without content (#1346)", async () => {
+    const { runtime, admin, publicGet } = await setup();
+    try {
+      const created = await admin("POST", "/v1/school/website/blogs", { title: "Bare" });
+      const path = `/v1/school/website/blogs/${(created.body as { id: string }).id}`;
+      const refused = await admin("POST", `${path}/publish`);
+      expect(refused.status).toBe(409);
+      expect(refused.body).toMatchObject({
+        code: "conflict",
+        details: { reason: "blog_content_required" },
+      });
+      expect((await publicGet("/v1/public/site/blogs/bare")).status).toBe(404);
+
+      // An image on its own is content.
+      await admin("PATCH", path, {
+        content: { type: "doc", content: [{ type: "image", attrs: {} }] },
+      });
+      expect((await admin("POST", `${path}/publish`)).status).toBe(200);
+      expect((await publicGet("/v1/public/site/blogs/bare")).status).toBe(200);
     } finally {
       await runtime.close();
     }
@@ -1155,6 +1182,9 @@ describe.serial("school website", () => {
       ).toBe(200);
       const blog = await admin("POST", "/v1/school/website/blogs", { title: "News" });
       const blogId = (blog.body as { id: string }).id;
+      await admin("PATCH", `/v1/school/website/blogs/${blogId}`, {
+        content: { type: "doc", content: [{ type: "image", attrs: {} }] },
+      });
       expect(
         (await admin("POST", `/v1/school/website/blogs/${blogId}/publish`)).status,
       ).toBe(200);
@@ -1201,5 +1231,37 @@ describe.serial("school website", () => {
     } finally {
       await runtime.close();
     }
+  });
+});
+
+describe("hasRichTextContent", () => {
+  const doc = (...content: unknown[]) => ({ type: "doc", content });
+  const text = (value: string) => ({ type: "text", text: value });
+
+  it.each([
+    ["nothing", null],
+    ["no blocks", {}],
+    ["an empty document", doc()],
+    ["an empty paragraph", doc({ type: "paragraph" })],
+    ["only spaces", doc({ type: "paragraph", content: [text(" \u00a0\n")] })],
+    ["only line breaks", doc({ type: "paragraph", content: [{ type: "hardBreak" }] })],
+    [
+      "an empty list",
+      doc({
+        type: "bulletList",
+        content: [{ type: "listItem", content: [{ type: "paragraph" }] }],
+      }),
+    ],
+  ])("is false for %s", (_name, content) => {
+    expect(hasRichTextContent(content)).toBe(false);
+  });
+
+  it.each([
+    ["text", doc({ type: "paragraph" }, { type: "heading", content: [text("Hi")] })],
+    ["an image", doc({ type: "image", attrs: { src: "/a.png" } }, { type: "paragraph" })],
+    ["an embed", doc({ type: "youtube", attrs: { src: "https://youtu.be/x" } })],
+    ["an inline image", doc({ type: "paragraph", content: [{ type: "image" }] })],
+  ])("is true for %s", (_name, content) => {
+    expect(hasRichTextContent(content)).toBe(true);
   });
 });

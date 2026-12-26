@@ -6,8 +6,12 @@ import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { createSchool } from "./schools.js";
 import { seedWorld } from "./seed.js";
 import {
+  addSequenceEmail,
   assertSequenceEmailsReady,
+  emailDelayInMillis,
+  isCompleteOrder,
   startSequence,
+  updateSequence,
   updateSequenceEmail,
 } from "./sendlit-service.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
@@ -149,6 +153,10 @@ describe("sending through the service", () => {
       if (url.endsWith("/sequences/seq_1") && method === "GET") {
         return jsonResponse(state.sequence);
       }
+      if (url.endsWith("/sequences/seq_1") && method === "PATCH") {
+        state.patched.push(JSON.parse(String(init?.body)));
+        return jsonResponse(state.sequence);
+      }
       if (url.includes("/emails/e1") && method === "PATCH") {
         state.patched.push(JSON.parse(String(init?.body)));
         // SendLit answers an email update with the whole sequence.
@@ -237,6 +245,83 @@ describe("sending through the service", () => {
       state.sequence = { ...state.sequence, status: "paused" };
       expect((await edit(apiKey)).status).toBe(200);
       expect(state.patched).toHaveLength(2);
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("changes an email's wait with delayHours (#1387)", async () => {
+    const { runtime, clock, schoolId } = await setup();
+    const state = {
+      sequence: {
+        sequenceId: "seq_1",
+        type: "sequence",
+        emailsOrder: ["e1"],
+        emails: [email()],
+      } as Record<string, unknown>,
+      started: [] as string[],
+      patched: [] as unknown[],
+    };
+    mockService(state);
+    const update = (input: Parameters<typeof updateSequenceEmail>[5]) =>
+      updateSequenceEmail(runtime.db, schoolId, clock, "seq_1", "e1", input);
+    try {
+      expect((await update({ delayHours: 24 })).ok).toBe(true);
+      expect((await update({ delayHours: 0 })).ok).toBe(true);
+      // The exact wait wins when both are sent.
+      expect((await update({ delayHours: 24, delayInMillis: 5 })).ok).toBe(true);
+      expect(state.patched).toEqual([
+        { delayInMillis: 86_400_000 },
+        { delayInMillis: 0 },
+        { delayInMillis: 5 },
+      ]);
+
+      const tooLong = await update({ delayHours: 1_000_000_000 });
+      expect(tooLong.ok ? null : tooLong.error.code).toBe("validation_failed");
+      const added = await addSequenceEmail(runtime.db, schoolId, clock, "seq_1", {
+        subject: "Later",
+        templateId: "system:blank",
+        delayHours: 1_000_000_000,
+      });
+      expect(added.ok ? null : added.error.code).toBe("validation_failed");
+
+      // For a broadcast the same field is the time it goes out.
+      state.sequence = { ...state.sequence, type: "broadcast" };
+      const broadcast = await update({ delayHours: 24 });
+      expect(broadcast.ok ? null : broadcast.error.code).toBe("validation_failed");
+      expect(state.patched).toHaveLength(3);
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("refuses an email order that isn't exactly the sequence's emails (#1388)", async () => {
+    const { runtime, clock, schoolId } = await setup();
+    const state = {
+      sequence: {
+        sequenceId: "seq_1",
+        type: "sequence",
+        emailsOrder: ["e1", "e2"],
+        emails: [email(), email({ emailId: "e2" })],
+      },
+      started: [] as string[],
+      patched: [] as unknown[],
+    };
+    mockService(state);
+    const update = (input: Parameters<typeof updateSequence>[4]) =>
+      updateSequence(runtime.db, schoolId, clock, "seq_1", input);
+    try {
+      for (const emailsOrder of [["email_x"], ["e1"], ["e1", "e1"], []]) {
+        const refused = await update({ emailsOrder });
+        expect(refused.ok ? null : refused.error).toMatchObject({
+          code: "validation_failed",
+          safeDetails: { reason: expect.stringContaining("exactly once") },
+        });
+      }
+      expect(state.patched).toHaveLength(0);
+      expect((await update({ emailsOrder: ["e2", "e1"] })).ok).toBe(true);
+      expect((await update({ title: "Renamed" })).ok).toBe(true);
+      expect(state.patched).toEqual([{ emailsOrder: ["e2", "e1"] }, { title: "Renamed" }]);
     } finally {
       await runtime.close();
     }
@@ -340,5 +425,26 @@ describe("sending through the service", () => {
     } finally {
       await runtime.close();
     }
+  });
+});
+
+describe("emailDelayInMillis", () => {
+  it("converts hours to whole milliseconds, up to ten years", () => {
+    expect(emailDelayInMillis(0)).toBe(0);
+    expect(emailDelayInMillis(1.5)).toBe(5_400_000);
+    expect(Number.isInteger(emailDelayInMillis(0.1))).toBe(true);
+    expect(emailDelayInMillis(87_600)).toBe(315_360_000_000);
+    expect(() => emailDelayInMillis(87_601)).toThrow("at most");
+  });
+});
+
+describe("isCompleteOrder", () => {
+  it("accepts every id once, in any order", () => {
+    expect(isCompleteOrder(["b", "a"], ["a", "b"])).toBe(true);
+    expect(isCompleteOrder([], [])).toBe(true);
+    expect(isCompleteOrder(["a"], ["a", "b"])).toBe(false);
+    expect(isCompleteOrder(["a", "a"], ["a", "b"])).toBe(false);
+    expect(isCompleteOrder(["a", "c"], ["a", "b"])).toBe(false);
+    expect(isCompleteOrder(["a", "b", "b"], ["a", "b"])).toBe(false);
   });
 });

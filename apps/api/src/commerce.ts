@@ -24,6 +24,7 @@ import {
   type StagedAddOn,
   unstageAddOn,
 } from "./checkout-add-on.js";
+import { recordPaymentReversal } from "./audit-log.js";
 import { insertMainCheckoutItem, ORDER_BUMP_SHOWN_ACTION } from "./checkout-items.js";
 import {
   communityPlanChange,
@@ -2845,10 +2846,30 @@ async function processPaymentEvent(
     if (!payment) return "ignored";
     const refunded = nextRefundedAmount(payment, integerValue(data.refunded_amount));
     if (refunded === null) return "processed";
-    await db
-      .update(schema.storefrontPayments)
-      .set({ refundedAmountMinor: refunded, updatedAt: clock.now() })
-      .where(eq(schema.storefrontPayments.id, payment.id));
+    await db.transaction(async (rawTx) => {
+      const tx = rawTx as unknown as AppDb;
+      await tx
+        .update(schema.storefrontPayments)
+        .set({ refundedAmountMinor: refunded, updatedAt: clock.now() })
+        .where(eq(schema.storefrontPayments.id, payment.id));
+      const [checkout] = await tx
+        .select({ schoolId: schema.storefrontCheckoutAttempts.schoolId })
+        .from(schema.storefrontCheckoutAttempts)
+        .where(eq(schema.storefrontCheckoutAttempts.id, payment.checkoutId))
+        .limit(1);
+      if (!checkout) return;
+      await recordPaymentReversal(
+        tx,
+        {
+          schoolId: checkout.schoolId,
+          kind: "storefront_payment",
+          change: "partially_refunded",
+          paymentPublicId: payment.publicId,
+          requestId,
+        },
+        clock,
+      );
+    });
     return "processed";
   }
   if (eventType === "payment.refunded" || eventType === "payment.disputed") {
@@ -2869,6 +2890,17 @@ async function processPaymentEvent(
           .limit(1)
       )[0];
       if (!current) return;
+      await recordPaymentReversal(
+        tx as unknown as AppDb,
+        {
+          schoolId: current.schoolId,
+          kind: "storefront_payment",
+          change: nextPaymentStatus,
+          paymentPublicId: payment.publicId,
+          requestId,
+        },
+        clock,
+      );
       // Stop future charges unless the subscription already ended.
       const liveSubscription = (
         await tx

@@ -6,9 +6,11 @@ const REASONS: Record<string, string> = {
   cannot_delete_school_owner:
     "The school owner can't be removed. Transfer the ownership first.",
   cannot_deactivate_own_account: "You can't deactivate your own account.",
+  segment_name_taken:
+    "You already have a segment with this name. Choose another name.",
 };
 
-/** What to show when saving or removing a contact was refused. */
+/** What to show when saving or removing a contact or a segment was refused. */
 export function contactErrorMessage(body: unknown, fallback: string): string {
   const { message, details } = (body ?? {}) as {
     message?: string;

@@ -1,5 +1,5 @@
 import { type Clock, uuidv7 } from "@codelitdev/platform";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { Logger } from "pino";
 import { sectionUnlockAt } from "./catalog.js";
 import * as schema from "./db/schema/index.js";
@@ -55,9 +55,30 @@ export const notifySectionUnlocked: NotifySectionUnlocked = async (db, input, cl
 };
 
 /**
+ * A learner can have several memberships of one product, such as one of their
+ * own and one from a community plan. Keeps the oldest of each learner: their
+ * access started then, so its section unlocks are the first they get.
+ */
+export function oldestPerLearner<
+  T extends { membership: { id: string; schoolAccountId: string; createdAt: Date } },
+>(rows: readonly T[]): T[] {
+  const oldest = new Map<string, T>();
+  for (const row of rows) {
+    const kept = oldest.get(row.membership.schoolAccountId)?.membership;
+    const age = kept ? row.membership.createdAt.getTime() - kept.createdAt.getTime() : -1;
+    if (age < 0 || (age === 0 && row.membership.id < kept!.id)) {
+      oldest.set(row.membership.schoolAccountId, row);
+    }
+  }
+  return [...oldest.values()];
+}
+
+/**
  * Notifies learners whose dripped section has unlocked. Each learner hears
  * about a section at most once, and only for unlocks after they joined and
- * after the school turned the notification on for it.
+ * after the school turned the notification on for it. Nobody is told while
+ * the course is offline or the section has no published lesson; they are once
+ * there is something to open.
  */
 export async function processDripEmails(
   db: AppDb,
@@ -104,11 +125,27 @@ export async function processDripEmails(
     const [product] = await db
       .select({ publicId: schema.products.publicId, title: schema.products.title })
       .from(schema.products)
-      .where(eq(schema.products.id, section.productId))
+      .where(
+        and(
+          eq(schema.products.id, section.productId),
+          eq(schema.products.status, "published"),
+        ),
+      )
       .limit(1);
     if (!product) continue;
+    const [openLesson] = await db
+      .select({ id: schema.lessons.id })
+      .from(schema.lessons)
+      .where(
+        and(
+          eq(schema.lessons.sectionId, section.id),
+          eq(schema.lessons.status, "published"),
+        ),
+      )
+      .limit(1);
+    if (!openLesson) continue;
 
-    const memberships = await db
+    const activeMemberships = await db
       .select({ membership: schema.learnerMemberships, account: schema.schoolAccounts })
       .from(schema.learnerMemberships)
       .innerJoin(
@@ -123,24 +160,22 @@ export async function processDripEmails(
           eq(schema.learnerMemberships.status, "active"),
         ),
       );
-    if (memberships.length === 0) continue;
+    if (activeMemberships.length === 0) continue;
+    const memberships = oldestPerLearner(activeMemberships);
 
+    // Through any of the learner's memberships, including ones that ended.
     const delivered = await db
-      .select({ membershipId: schema.sectionDripEmailDeliveries.membershipId })
+      .selectDistinct({ schoolAccountId: schema.learnerMemberships.schoolAccountId })
       .from(schema.sectionDripEmailDeliveries)
-      .where(
-        and(
-          eq(schema.sectionDripEmailDeliveries.sectionId, section.id),
-          inArray(
-            schema.sectionDripEmailDeliveries.membershipId,
-            memberships.map((row) => row.membership.id),
-          ),
-        ),
-      );
-    const deliveredIds = new Set(delivered.map((row) => row.membershipId));
+      .innerJoin(
+        schema.learnerMemberships,
+        eq(schema.learnerMemberships.id, schema.sectionDripEmailDeliveries.membershipId),
+      )
+      .where(eq(schema.sectionDripEmailDeliveries.sectionId, section.id));
+    const toldAccountIds = new Set(delivered.map((row) => row.schoolAccountId));
 
     const due = memberships.filter(({ membership, account }) => {
-      if (deliveredIds.has(membership.id) || account.status === "deletion_pending") {
+      if (toldAccountIds.has(account.id) || account.status === "deletion_pending") {
         return false;
       }
       const unlockAt = sectionUnlockAt(
