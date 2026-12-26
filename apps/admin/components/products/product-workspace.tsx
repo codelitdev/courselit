@@ -102,6 +102,8 @@ const REASON_MESSAGES: Record<string, string> = {
   included_products_not_allowed: "Product payment plans cannot include other products.",
   product_financial_history:
     "This product has financial history and cannot be deleted.",
+  product_checkout_open:
+    "Someone started paying for this product in the last 24 hours and could still finish. Take it offline now, and delete it tomorrow.",
   slug_taken: "Another product or page already uses this link.",
 };
 
@@ -619,7 +621,8 @@ export function ProductWorkspace({
                 value={view}
                 items={tabs.map((tab) => {
                   const Icon = tab.icon;
-                  const drafts = tab.value === "content" && !isDownload ? counts.drafts : 0;
+                  const drafts =
+                    tab.value === "content" && !isDownload ? counts.drafts : 0;
                   return {
                     value: tab.value,
                     href: tab.href,

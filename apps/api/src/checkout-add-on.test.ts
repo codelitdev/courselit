@@ -1056,6 +1056,34 @@ describe.serial("order bump at checkout", () => {
     expect((await itemsOf(env, checkout.id)).items).toHaveLength(2);
   });
 
+  it("deletes a product whose checkouts were never paid, once their payment pages have closed", async () => {
+    const env = await setUp();
+    const { course, workbook } = await courseWithBump(env);
+    await buyWithBump(env, course);
+    const remove = (productId: string) =>
+      dispatch(env.runtime, {
+        method: "DELETE",
+        path: `/v1/products/${productId}`,
+        headers: env.admin,
+      });
+
+    // The learner could still pay, for the course or its add-on.
+    for (const { productId } of [course, workbook]) {
+      const early = await remove(productId);
+      expect(early.status).toBe(409);
+      expect(early.body).toMatchObject({
+        details: { reason: "product_checkout_open" },
+      });
+    }
+
+    await env.runtime.db
+      .update(schema.storefrontCheckoutAttempts)
+      .set({ updatedAt: new Date(env.clock.now().getTime() - 25 * 60 * 60 * 1000) });
+    expect((await remove(workbook.productId)).status).toBe(200);
+    expect((await remove(course.productId)).status).toBe(200);
+    expect(await env.runtime.db.select().from(schema.storefrontInvoices)).toEqual([]);
+  });
+
   it("lists every item of an order in the learner's data export", async () => {
     const env = await setUp();
     const { course } = await courseWithBump(env);

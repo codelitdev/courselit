@@ -17,7 +17,9 @@ import {
   desc,
   eq,
   inArray,
+  gte,
   isNotNull,
+  isNull,
   lt,
   or,
 } from "drizzle-orm";
@@ -1014,6 +1016,65 @@ export async function updateProduct(
 
 /** Deletes a product, then the media that only it, its lessons, its sales
  * page, or its certificate template used. */
+/** How long a payment page stays open after a checkout starts (Stripe's default). */
+const PAYMENT_PAGE_LASTS_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether someone may still be on the payment page for this product, as what
+ * they came for or as an add-on. Paying for a deleted product would take their
+ * money and give them nothing.
+ */
+async function paymentPageMayBeOpen(
+  db: AppDb,
+  product: { id: string },
+  clock: Clock,
+): Promise<boolean> {
+  const since = new Date(clock.now().getTime() - PAYMENT_PAGE_LASTS_MS);
+  const main = schema.storefrontCheckoutAttempts;
+  const community = schema.communityCheckoutAttempts;
+  const [own, addOn, communityAddOn] = await Promise.all([
+    db
+      .select({ id: main.id })
+      .from(main)
+      .where(
+        and(
+          eq(main.productId, product.id),
+          eq(main.status, "pending"),
+          isNotNull(main.providerCheckoutId),
+          gte(main.updatedAt, since),
+        ),
+      )
+      .limit(1),
+    db
+      .select({ id: main.id })
+      .from(schema.checkoutItems)
+      .innerJoin(main, eq(main.id, schema.checkoutItems.storefrontCheckoutId))
+      .where(
+        and(
+          eq(schema.checkoutItems.productId, product.id),
+          eq(main.status, "pending"),
+          isNotNull(main.providerCheckoutId),
+          gte(main.updatedAt, since),
+        ),
+      )
+      .limit(1),
+    db
+      .select({ id: community.id })
+      .from(schema.checkoutItems)
+      .innerJoin(community, eq(community.id, schema.checkoutItems.communityCheckoutId))
+      .where(
+        and(
+          eq(schema.checkoutItems.productId, product.id),
+          eq(community.status, "pending"),
+          isNotNull(community.providerCheckoutId),
+          gte(community.updatedAt, since),
+        ),
+      )
+      .limit(1),
+  ]);
+  return Boolean(own[0] ?? addOn[0] ?? communityAddOn[0]);
+}
+
 export async function deleteProduct(
   db: AppDb,
   ctx: Ctx,
@@ -1106,6 +1167,31 @@ export async function deleteProduct(
         }),
       };
     }
+    if (await paymentPageMayBeOpen(tx as unknown as AppDb, row, clock)) {
+      return {
+        ok: false as const,
+        error: createPlatformError("conflict", {
+          safeDetails: { reason: "product_checkout_open" },
+        }),
+      };
+    }
+    // Starting a checkout issues an invoice. Nobody paid these: a payment
+    // would have stopped the deletion above.
+    await tx
+      .delete(schema.storefrontInvoices)
+      .where(
+        and(
+          isNull(schema.storefrontInvoices.paymentId),
+          eq(schema.storefrontInvoices.status, "pending"),
+          inArray(
+            schema.storefrontInvoices.checkoutId,
+            tx
+              .select({ id: schema.storefrontCheckoutAttempts.id })
+              .from(schema.storefrontCheckoutAttempts)
+              .where(eq(schema.storefrontCheckoutAttempts.productId, row.id)),
+          ),
+        ),
+      );
     await tx
       .delete(schema.spaceUnlocks)
       .where(
