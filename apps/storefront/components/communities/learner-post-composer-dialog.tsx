@@ -44,7 +44,10 @@ type Destination = { id: string; name: string };
 
 export type LearnerPostComposerDialogProps = {
   open: boolean;
+  /** Opens it, or closes it without giving up on the post. */
   onOpenChange: (open: boolean) => void;
+  /** The Cancel button: closes it and throws the post away. */
+  onCancel: () => void;
   trigger?: ReactNode;
   learnerName: string;
   destinations: Destination[];
@@ -90,6 +93,7 @@ function initials(name: string) {
 export function LearnerPostComposerDialog({
   open,
   onOpenChange,
+  onCancel,
   trigger,
   learnerName,
   destinations,
@@ -238,7 +242,7 @@ export function LearnerPostComposerDialog({
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={onCancel}>
               {tc("cancel")}
             </Button>
             <Button type="submit" disabled={!canSubmit || submitting}>

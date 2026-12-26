@@ -6,10 +6,11 @@ import {
   LearnerButton as Button,
   LearnerText2,
 } from "@/components/themed-page-builder";
+import { requestJson } from "@/lib/request-json";
 import { learnerHeaders } from "@/lib/school";
 import {
   createScormApis,
-  getNestedValue,
+  prepareScormState,
   type ScormState,
   setNestedValue,
 } from "@/lib/scorm-runtime";
@@ -61,12 +62,16 @@ export function ScormViewer({
 
   useEffect(() => {
     let active = true;
-    void fetch(runtimeUrl, {
-      credentials: "include",
-      cache: "no-store",
-      headers: learnerHeaders(),
-    })
-      .then(async (response) => {
+    void Promise.all([
+      fetch(runtimeUrl, {
+        credentials: "include",
+        cache: "no-store",
+        headers: learnerHeaders(),
+      }),
+      // A package still works without the learner's name.
+      requestJson<{ id: string; name: string }>("/api/v1/learner/me").catch(() => null),
+    ])
+      .then(async ([response, learner]) => {
         if (!active) return;
         if (response.ok) {
           const loaded = (await response.json()) as unknown;
@@ -74,23 +79,7 @@ export function ScormViewer({
             scormState.current = loaded as ScormState;
           }
         }
-        const hasSuspend = Boolean(
-          getNestedValue(scormState.current, "cmi.suspend_data") ??
-            getNestedValue(scormState.current, "cmi.core.suspend_data"),
-        );
-        const entry = hasSuspend ? "resume" : "ab-initio";
-        setNestedValue(scormState.current, "cmi.core.entry", entry);
-        setNestedValue(scormState.current, "cmi.core.lesson_mode", "normal");
-        setNestedValue(scormState.current, "cmi.core.credit", "credit");
-        setNestedValue(scormState.current, "cmi.entry", entry);
-        setNestedValue(scormState.current, "cmi.mode", "normal");
-        setNestedValue(scormState.current, "cmi.credit", "credit");
-        if (!getNestedValue(scormState.current, "cmi.core.lesson_status")) {
-          setNestedValue(scormState.current, "cmi.core.lesson_status", "not attempted");
-        }
-        if (!getNestedValue(scormState.current, "cmi.completion_status")) {
-          setNestedValue(scormState.current, "cmi.completion_status", "unknown");
-        }
+        prepareScormState(scormState.current, learner);
         setIsDataLoaded(true);
       })
       .catch(() => {

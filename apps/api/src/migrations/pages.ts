@@ -25,11 +25,11 @@
  */
 import { type Clock, createPublicId, uuidv7 } from "@codelitdev/platform";
 import { slugify } from "@courselit/api-contract/slugs";
-import { blockDefaults } from "@frontlit/page-builder/schema";
 import { and, eq } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import type { SharedWidgetsRow, WebsiteWidgetRow } from "../db/schema/website.js";
 import { mediaRefFromCatalog, syncMediaReferencesForContent } from "../media.js";
+import { blankSampleCopy } from "../page-block-copy.js";
 import type { AppDb } from "../types.js";
 import {
   DEFAULT_SHARED_WIDGETS,
@@ -162,39 +162,6 @@ function sectionSettings(settings: JsonRecord): JsonRecord {
   if (cssId) out.cssId = cssId;
   if (PADDINGS.has(settings.verticalPadding as string)) out.verticalPadding = settings.verticalPadding;
   if (MAX_WIDTHS.has(settings.maxWidth as string)) out.maxWidth = settings.maxWidth;
-  return out;
-}
-
-/** Defaults that choose a look, which a moved block may keep. */
-const STYLE_SETTINGS = new Set([
-  "alignment",
-  "contentAlignment",
-  "headerAlignment",
-  "linkAlignment",
-  "layout",
-  "aspectRatio",
-  "objectFit",
-  "contentType",
-  "direction",
-  "itemBorderStyle",
-  "verticalPadding",
-]);
-
-/**
- * The page builder fills a setting a block lacks from its default, and its
- * defaults are sample copy ("Read the docs", sample cards). A moved block
- * has an explicit blank for each of those v0 didn't set, so nothing the
- * school didn't write shows up on its pages.
- */
-export function blankSampleCopy(blockName: string): JsonRecord {
-  const defaults = (blockDefaults as Record<string, JsonRecord | undefined>)[blockName] ?? {};
-  const out: JsonRecord = {};
-  for (const [key, value] of Object.entries(defaults)) {
-    if (STYLE_SETTINGS.has(key)) continue;
-    if (typeof value === "string" && value) out[key] = "";
-    else if (Array.isArray(value) && value.length > 0) out[key] = [];
-    else if (isDoc(value)) out[key] = { type: "doc", content: [] };
-  }
   return out;
 }
 

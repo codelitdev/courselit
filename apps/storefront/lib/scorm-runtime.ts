@@ -28,6 +28,37 @@ export function setNestedValue(state: ScormState, path: string, value: string) {
   return true;
 }
 
+/** Fills in what the player tells a package about this launch and the learner,
+ * under both the SCORM 1.2 and the SCORM 2004 names. None of it is saved. */
+export function prepareScormState(
+  state: ScormState,
+  learner: { id: string; name: string } | null,
+) {
+  const hasSuspend = Boolean(
+    getNestedValue(state, "cmi.suspend_data") ??
+      getNestedValue(state, "cmi.core.suspend_data"),
+  );
+  const entry = hasSuspend ? "resume" : "ab-initio";
+  setNestedValue(state, "cmi.core.entry", entry);
+  setNestedValue(state, "cmi.core.lesson_mode", "normal");
+  setNestedValue(state, "cmi.core.credit", "credit");
+  setNestedValue(state, "cmi.entry", entry);
+  setNestedValue(state, "cmi.mode", "normal");
+  setNestedValue(state, "cmi.credit", "credit");
+  if (!getNestedValue(state, "cmi.core.lesson_status")) {
+    setNestedValue(state, "cmi.core.lesson_status", "not attempted");
+  }
+  if (!getNestedValue(state, "cmi.completion_status")) {
+    setNestedValue(state, "cmi.completion_status", "unknown");
+  }
+  if (learner) {
+    setNestedValue(state, "cmi.core.student_id", learner.id);
+    setNestedValue(state, "cmi.core.student_name", learner.name);
+    setNestedValue(state, "cmi.learner_id", learner.id);
+    setNestedValue(state, "cmi.learner_name", learner.name);
+  }
+}
+
 /**
  * The objects a SCORM package looks for on the page that opened it: `API` for
  * SCORM 1.2 and `API_1484_11` for SCORM 2004. Every call must answer with a

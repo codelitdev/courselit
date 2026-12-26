@@ -276,6 +276,89 @@ describe.serial("school website", () => {
     }
   });
 
+  it("saves blanks, not the page builder's sample copy, for settings a block leaves out", async () => {
+    const { runtime, admin, publicGet } = await setup();
+    try {
+      const created = await admin("POST", "/v1/school/website/pages", { name: "Bare" });
+      const path = `/v1/school/website/pages/${(created.body as { id: string }).id}`;
+      const page = (await admin("GET", path)).body as PageBody;
+      const block = (name: string, settings?: Record<string, unknown>) => ({
+        widgetId: `w-${name}`,
+        name,
+        deletable: true,
+        moveable: true,
+        shared: false,
+        settings,
+      });
+      const names = ["hero", "content", "faq", "pricing", "grid", "featured", "marquee"];
+      const saved = await admin("PATCH", path, {
+        layout: [
+          { ...page.draftLayout[0]!, settings: {} },
+          block("banner", { title: "Hello", buttonCaption: "Join", buttonAction: "/join" }),
+          ...names.map((name) => block(name, { title: "Hello" })),
+          block("code-snippet"),
+          { ...page.draftLayout.at(-1)!, settings: {} },
+        ],
+      });
+      expect(saved.status).toBe(200);
+      await admin("POST", `${path}/publish`);
+      const live = await publicGet("/v1/public/site/pages?slug=bare");
+      const layout = (live.body as { layout: Widget[] }).layout;
+      const settings = (name: string) =>
+        layout.find((widget) => widget.name === name)!.settings!;
+      expect(settings("banner")).toMatchObject({
+        title: "Hello",
+        buttonCaption: "Join",
+        buttonAction: "/join",
+        secondaryButtonCaption: "",
+        secondaryButtonAction: "",
+      });
+      expect(settings("content").body).toEqual({ type: "doc", content: [] });
+      expect(settings("pricing").tiers).toEqual([]);
+      for (const name of ["faq", "grid", "featured", "marquee"]) {
+        expect(settings(name).items).toEqual([]);
+      }
+      expect(settings("code-snippet").code).toBe("");
+      expect(settings("header")).toMatchObject({ links: [], ctaLabel: "" });
+      expect(settings("footer").columns).toEqual([]);
+      // Left out, so the site shows the school's own copyright.
+      expect(settings("footer")).not.toHaveProperty("copyrightText");
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("refuses a block that doesn't exist, unless the page already has it", async () => {
+    const { runtime, admin } = await setup();
+    try {
+      const created = await admin("POST", "/v1/school/website/pages", { name: "Old" });
+      const pageId = (created.body as { id: string }).id;
+      const path = `/v1/school/website/pages/${pageId}`;
+      const page = (await admin("GET", path)).body as PageBody;
+      const layout = (name: string) => [
+        page.draftLayout[0]!,
+        { widgetId: "w1", name, deletable: true, moveable: true, shared: false },
+        page.draftLayout.at(-1)!,
+      ];
+      const refused = await admin("PATCH", path, { layout: layout("notablock") });
+      expect(refused.status).toBe(400);
+      expect(JSON.stringify(refused.body)).toContain("unknown_page_block");
+
+      // Saved by an older version.
+      await runtime.db
+        .update(schema.websitePages)
+        .set({ draftLayout: layout("courselit-product-banner") })
+        .where(eq(schema.websitePages.publicId, pageId));
+      const kept = await admin("PATCH", path, {
+        layout: layout("courselit-product-banner"),
+      });
+      expect(kept.status).toBe(200);
+      expect((await admin("PATCH", path, { layout: layout("other") })).status).toBe(400);
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("reports a header or footer only edit once for the site", async () => {
     const { runtime, world, admin } = await setup();
     try {

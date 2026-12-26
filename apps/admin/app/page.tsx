@@ -150,7 +150,7 @@ export default function HomePage() {
                     value={overviewRange}
                     onValueChange={(value) => setAnalyticsRange(value as AnalyticsRange)}
                   >
-                    <SelectTrigger className="w-[140px]">
+                    <SelectTrigger className="w-[140px]" aria-label="Period">
                       <SelectValue placeholder="Select time range" />
                     </SelectTrigger>
                     <SelectContent>

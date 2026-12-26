@@ -6,6 +6,7 @@ import {
   type CourseLitCommunityPreview,
   type CourseLitHomeOffer,
   type CourseLitProductPreview,
+  offerSalesPageBlocks,
   PRODUCT_CURRICULUM_BLOCK,
   registerCourseLitBlocks,
 } from "@courselit/page-blocks";
@@ -197,6 +198,8 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     requestedSalesResourceType === "community"
       ? requestedSalesResourceType
       : (page?.salesResourceType ?? null);
+  // While rendering, because the page builder below reads it as it mounts.
+  offerSalesPageBlocks(salesResourceType);
   const salesResourceId = requestedSalesResourceId ?? page?.salesResourceId ?? null;
   const themeAliasesRef = useRef(new Map<string, string>());
   const knownThemeIdsRef = useRef(new Set<string>());

@@ -85,6 +85,9 @@ export default function BannerWidget({
   const resource = data ? resourceForBanner(data) : null;
 
   if (!resource) {
+    // Only a product's sales page has a product to show, so visitors to any
+    // other page see nothing. The editor says why the block is empty.
+    if (!editing) return null;
     return (
       <Section
         theme={resolvedTheme}
@@ -96,7 +99,7 @@ export default function BannerWidget({
           className="flex min-h-56 w-full items-center justify-center border-dashed px-6 py-6 text-center"
         >
           <Text2 theme={resolvedTheme}>
-            {data ? t("selectProduct") : t("salesBanner")}
+            Product: shows the product, its plans and the buy button on its sales page.
           </Text2>
         </PageCard>
       </Section>
