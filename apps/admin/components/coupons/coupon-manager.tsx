@@ -252,7 +252,7 @@ function CouponDialog({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const checked = formToBody(form, currency);
+    const checked = formToBody(form, currency, { creating: !editing });
     if (!checked.ok) {
       setFieldErrors(checked.errors);
       setError(null);
@@ -309,14 +309,14 @@ function CouponDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label>Discount</Label>
+              <Label htmlFor="coupon-discount-type">Discount</Label>
               <Select
                 value={form.discountType}
                 onValueChange={(value) =>
                   update({ discountType: value as CouponForm["discountType"] })
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger id="coupon-discount-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -353,14 +353,14 @@ function CouponDialog({
           </div>
 
           <div className="space-y-2">
-            <Label>Applies to</Label>
+            <Label htmlFor="coupon-applies-to">Applies to</Label>
             <Select
               value={form.appliesTo}
               onValueChange={(value) =>
                 update({ appliesTo: value as CouponForm["appliesTo"] })
               }
             >
-              <SelectTrigger>
+              <SelectTrigger id="coupon-applies-to">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -377,7 +377,7 @@ function CouponDialog({
           </div>
 
           <div className="space-y-2">
-            <Label>Subscriptions and payment plans</Label>
+            <Label htmlFor="coupon-duration">Subscriptions and payment plans</Label>
             <div className="grid gap-4 sm:grid-cols-2">
               <Select
                 value={form.duration}
@@ -385,7 +385,7 @@ function CouponDialog({
                   update({ duration: value as CouponForm["duration"] })
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger id="coupon-duration">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

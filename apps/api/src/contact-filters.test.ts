@@ -113,6 +113,8 @@ describe("contact-filters translation", () => {
 
   it("translates lastActive and signedUp date filters forward and back", () => {
     const isoDate = "2026-09-20T00:00:00.000Z";
+    // "After" a day leaves that day out.
+    const endOfDay = "2026-09-20T23:59:59.999Z";
     const courselit: ContactFilterSet = {
       version: 1,
       aggregator: "and",
@@ -129,15 +131,27 @@ describe("contact-filters translation", () => {
     const wire = toSendLitFilter(courselit);
     expect(wire.filters).toEqual([
       { name: "customField", key: "courselit.lastActive", condition: "before", value: isoDate },
-      { name: "customField", key: "courselit.lastActive", condition: "after", value: isoDate },
+      { name: "customField", key: "courselit.lastActive", condition: "after", value: endOfDay },
       { name: "customField", key: "courselit.lastActive", condition: "on", value: isoDate },
       { name: "customField", key: "courselit.signedUp", condition: "before", value: isoDate },
-      { name: "customField", key: "courselit.signedUp", condition: "after", value: isoDate },
+      { name: "customField", key: "courselit.signedUp", condition: "after", value: endOfDay },
       { name: "customField", key: "courselit.signedUp", condition: "on", value: isoDate },
     ]);
 
     const back = fromSendLitFilter(wire);
     expect(back).toEqual({ ok: true, value: courselit });
+  });
+
+  it("keeps the time of day of an exact 'after' moment", () => {
+    const moment = "2026-09-20T10:30:00.000Z";
+    const courselit: ContactFilterSet = {
+      version: 1,
+      aggregator: "and",
+      filters: [{ name: "signedUp", condition: "After", value: moment }],
+    };
+    const wire = toSendLitFilter(courselit);
+    expect(wire.filters[0]).toMatchObject({ condition: "after", value: moment });
+    expect(fromSendLitFilter(wire)).toEqual({ ok: true, value: courselit });
   });
 
   it("translates subscription and tag filters forward and back", () => {

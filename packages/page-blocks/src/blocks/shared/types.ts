@@ -86,6 +86,8 @@ export type BannerResource = {
   featuredImage: CourseLitCommunityPreview["featuredImage"];
   plans: CourseLitPlan[];
   community?: { id: string; plans: CourseLitPlan[] } | null;
+  /** A section of the course unlocks later. */
+  dripped: boolean;
 };
 
 /** One published offer (product or community) shown on the default homepage. */

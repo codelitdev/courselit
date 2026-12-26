@@ -223,6 +223,7 @@ export function SetupWizard({
    */
   const [siteOnline, setSiteOnline] = useState(true);
   const [firstRun, setFirstRun] = useState(false);
+  const planVisited = useRef(false);
   const [step, setStep] = useState<WizardStep>("about");
   const [data, setData] = useState<WizardData>(() => emptyWizardData(localeDefaults));
   const [accountName, setAccountName] = useState(realAccountName(account));
@@ -294,6 +295,7 @@ export function SetupWizard({
     () => buildFlow({ firstRun, hosted, hasOffer: data.offer !== null }),
     [firstRun, hosted, data.offer],
   );
+  if (step === "plan") planVisited.current = true;
   const groups = useMemo(
     () =>
       pickerMode === "manage"
@@ -306,6 +308,7 @@ export function SetupWizard({
               schoolKnown: school !== null,
               siteOnline,
               step,
+              planVisited: planVisited.current,
             }),
           }),
     [firstRun, hosted, pickerMode, school, siteOnline, step],
@@ -1289,7 +1292,8 @@ export function SetupWizard({
     !isLast &&
     !(step === "school" && !creating && flow.indexOf(step) === 0);
   const canSkip =
-    ["offer", "build", "brand"].includes(step) &&
+    // The offer step has its own "I'll decide later".
+    ["build", "brand"].includes(step) &&
     !aiOpen &&
     !saving &&
     !inGoingLive &&
@@ -1434,11 +1438,7 @@ export function SetupWizard({
             choice={offerChoiceOf(data)}
             suggestion={offerSuggestion}
             onPick={pickOffer}
-            onDecideLater={() => {
-              patch({ offer: null });
-              dataRef.current = { ...dataRef.current, offer: null };
-              goTo("brand");
-            }}
+            onDecideLater={skip}
           />
         );
       case "build":

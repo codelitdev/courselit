@@ -49,6 +49,7 @@ import {
   resolveCommunityPointValues,
 } from "@courselit/api-contract";
 import { and, asc, count, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { communityRestrictionForAccount } from "./community-moderation.js";
 import * as schema from "./db/schema/index.js";
 import type { CommunityPointLedgerAction } from "./db/schema/community-gamification.js";
 import { schoolLearnerTranslator } from "./learner-translator.js";
@@ -471,12 +472,32 @@ export async function revokeCommunityPoints(
 // What earns points (called from the write paths)
 // ---------------------------------------------------------------------------
 
+/**
+ * A muted member can still write in course discussions, but takes no part in
+ * the community meanwhile: what they write earns no points and completes no
+ * challenge.
+ */
+async function mutedInCommunity(
+  db: AppDb,
+  input: { schoolId: string; schoolAccountId: string },
+  clock: Clock,
+): Promise<boolean> {
+  const { muted } = await communityRestrictionForAccount(
+    db,
+    input.schoolId,
+    input.schoolAccountId,
+    clock.now(),
+  );
+  return muted;
+}
+
 /** A member started a post: its points, and any challenge it completes. */
 export async function pointsForNewPost(
   db: AppDb,
   input: { schoolId: string; schoolAccountId: string; postId: string },
   clock: Clock,
 ): Promise<void> {
+  if (await mutedInCommunity(db, input, clock)) return;
   const config = await schoolGamificationConfig(db, input.schoolId);
   await awardCommunityPoints(
     db,
@@ -493,6 +514,7 @@ export async function pointsForNewComment(
   input: { schoolId: string; schoolAccountId: string; commentId: string },
   clock: Clock,
 ): Promise<void> {
+  if (await mutedInCommunity(db, input, clock)) return;
   const config = await schoolGamificationConfig(db, input.schoolId);
   await awardCommunityPoints(
     db,

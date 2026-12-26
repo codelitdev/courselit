@@ -1227,16 +1227,32 @@ export async function listTemplates(
   db: AppDb,
   schoolId: string,
   clock: Clock,
-  query: { search?: string; cursor?: string; limit?: number } = {},
+  query: { search?: string; limit?: number } = {},
   config?: SendLitConfig,
 ): Promise<Result<{ items: SendLitTemplate[] }, PlatformError>> {
   return withSendLitAuth(
     db,
     schoolId,
     clock,
-    (auth, cfg) => listSendLitTemplates(auth.teamApiKey, {}, { config: cfg }),
+    // SendLit lists every template at once, so they are searched here.
+    async (auth, cfg) => {
+      const { items } = await listSendLitTemplates(auth.teamApiKey, {}, { config: cfg });
+      return { items: matchingTemplates(items, query) };
+    },
     config,
   );
+}
+
+/** Templates whose title contains `search`, in any letter case, up to `limit`. */
+export function matchingTemplates<T extends { title: string }>(
+  items: readonly T[],
+  query: { search?: string; limit?: number },
+): T[] {
+  const search = query.search?.trim().toLowerCase();
+  const found = search
+    ? items.filter((item) => item.title.toLowerCase().includes(search))
+    : [...items];
+  return query.limit === undefined ? found : found.slice(0, query.limit);
 }
 
 /** SendLit's built-in blank template, used when a template is created

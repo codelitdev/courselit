@@ -45,6 +45,14 @@ Anyone can still sign in. Others join the school when its owner invites them to 
 | `CUSTOM_DOMAIN_A_RECORDS` | Optional | none | Comma-separated IP addresses shown to schools as A records for apex domains |
 | `PAYMENT_WEBHOOK_BASE_URL` | Optional | `WEB_ORIGIN` followed by `/api` | The public address payment providers call with events. Set it when the admin origin cannot be reached from the internet. |
 
+### Proxy and website cache
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `TRUST_PROXY` | Needed when your proxy has a public address | Private and loopback addresses | Which proxies the API trusts to report a visitor's address. Set a number of hops, such as `1`, or a comma-separated list of addresses and subnets. Without it, all visitors behind a proxy with a public address count as one address for rate limits. |
+| `STOREFRONT_INTERNAL_URL` | Recommended | none | The address at which the API reaches the storefront, for example `http://storefront:3001`. The API uses it to tell the storefront that a website changed. |
+| `STOREFRONT_REVALIDATE_SECRET` | Recommended | none | A long random value shared with the storefront. Without both this and `STOREFRONT_INTERNAL_URL`, website changes appear only when the storefront's one-minute cache runs out. |
+
 ### Media storage
 
 | Variable | Required | Default | Purpose |
@@ -90,6 +98,7 @@ In the email service, give the organization a default email provider and turn on
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `RATE_LIMIT_PER_MINUTE` | `1200` per address in production, 10,000 otherwise | Requests per client address per minute. See [Rate limits and retries](/docs/developers/rate-limits-and-retries). |
+| `SYSTEM_EMAIL_CONCURRENCY` | `8` | How many system emails each worker sends at the same time, from 1 to 50 |
 | `SIGNUP_BLOCK_DISPOSABLE` | `true` | Refuse new admin accounts on disposable (temporary) email domains. Set to `false` to allow them. Existing accounts and learners are not affected. |
 | `LOG_LEVEL` | `info` | Log verbosity |
 | `POSTHOG_API_KEY`, `POSTHOG_HOST` | unset; host `https://us.i.posthog.com` | Send product analytics (sign-up, school setup, billing and learner milestones, grouped by school), error reports and logs to PostHog |
@@ -113,6 +122,7 @@ Payment provider keys for learner purchases are not environment variables. Each 
 | --- | --- | --- | --- |
 | `API_URL` | Required | `http://127.0.0.1:4000` | The address of the API that the storefront server calls |
 | `PORT` | Optional | `3001` in the image | The listening port |
+| `STOREFRONT_REVALIDATE_SECRET` | Recommended | none | The same value as on the API. Without it, website changes wait for the one-minute cache. |
 | `SCORM_CACHE_DIR` | Optional | A `courselit-scorm` folder in the system temp directory | Where SCORM packages are unpacked for learners |
 | `POSTHOG_API_KEY`, `POSTHOG_HOST` | Optional | unset | Server rendering error reports. Learners' browsers are never tracked. |
 | `DEPLOY_ENV` | Optional | none | A label for the environment, passed to error reports |

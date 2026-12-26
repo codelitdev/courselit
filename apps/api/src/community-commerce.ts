@@ -69,6 +69,7 @@ import {
   planIncludedProductIds,
 } from "./plan-included-products.js";
 import {
+  learnerAlertName,
   notifyCheckoutRefused,
   notifyPaymentSucceeded,
   notifyTrialEnded,
@@ -523,23 +524,29 @@ export async function activateCommunityPlan(
     // The inviting admin already knows; don't notify the team about it. A
     // paid request is announced with its payment (purchase-notifications.ts).
     // Someone who leaves and joins again within a day is announced once.
-    if (!options.invited && !paidRequest && !alreadyAnnounced) await createSchoolAdminNotifications(
-      tx as unknown as AppDb,
-      context.schoolId,
-      {
-        type: status === "pending" ? "community_membership_requested" : "community_joined",
-        title:
-          status === "pending"
-            ? "New community membership request"
-            : "New community member",
-        body:
-          status === "pending"
-            ? `A learner requested to join “${community.name}”.`
-            : `A learner joined “${community.name}”.`,
-        href: `/community/memberships`,
-      },
-      clock,
-    );
+    if (!options.invited && !paidRequest && !alreadyAnnounced) {
+      const learner = await learnerAlertName(
+        tx as unknown as AppDb,
+        context.schoolAccountId ?? context.learnerId,
+      );
+      await createSchoolAdminNotifications(
+        tx as unknown as AppDb,
+        context.schoolId,
+        {
+          type: status === "pending" ? "community_membership_requested" : "community_joined",
+          title:
+            status === "pending"
+              ? "New community membership request"
+              : "New community member",
+          body:
+            status === "pending"
+              ? `${learner} requested to join “${community.name}”.`
+              : `${learner} joined “${community.name}”.`,
+          href: `/community/memberships`,
+        },
+        clock,
+      );
+    }
   }
   if (status === "active") {
     await grantIncludedProducts(

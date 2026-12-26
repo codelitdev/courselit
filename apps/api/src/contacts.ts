@@ -745,6 +745,31 @@ export async function subscribeNewsletter(
   };
 }
 
+/** The longest contact tag, and the most tags on a contact: an import's limits. */
+const MAX_CONTACT_TAG_LENGTH = 100;
+const MAX_CONTACT_TAGS = 100;
+
+/** Tags a contact may be given: none empty, too long or too many. */
+export function contactTagsAreValid(tags: readonly string[] | undefined): boolean {
+  if (!tags) return true;
+  return (
+    tags.length <= MAX_CONTACT_TAGS &&
+    tags.every((tag) => tag.trim() !== "" && tag.length <= MAX_CONTACT_TAG_LENGTH)
+  );
+}
+
+/** Whether a page of contacts can be read: the rows before it can be counted. */
+export function contactPageIsValid(query: { page: number; rowsPerPage: number }): boolean {
+  return (
+    query.page >= 1 &&
+    query.rowsPerPage >= 1 &&
+    query.rowsPerPage <= 100 &&
+    Number.isInteger(query.page) &&
+    Number.isInteger(query.rowsPerPage) &&
+    Number.isSafeInteger(query.page * query.rowsPerPage)
+  );
+}
+
 /**
  * List contacts for a school.
  */
@@ -2172,6 +2197,8 @@ export async function deleteContactSegment(
   }
 
   try {
+    // SendLit deletes a segment that doesn't exist without an error.
+    await getSendLitSegment(teamApiKey, segmentId, { config: cfg });
     await deleteSendLitSegment(teamApiKey, segmentId, { config: cfg });
     return { ok: true, value: { success: true } };
   } catch (err) {

@@ -18,6 +18,7 @@ import {
   LearnerDialogTrigger as DialogTrigger,
   LearnerAvatar,
   LearnerAvatarFallback,
+  LearnerAvatarImage,
   LearnerInput,
   LearnerSelect,
   LearnerSelectContent,
@@ -50,6 +51,7 @@ export type LearnerPostComposerDialogProps = {
   onCancel: () => void;
   trigger?: ReactNode;
   learnerName: string;
+  learnerImageUrl?: string | null;
   destinations: Destination[];
   destinationId: string;
   destinationLabel: string;
@@ -96,6 +98,7 @@ export function LearnerPostComposerDialog({
   onCancel,
   trigger,
   learnerName,
+  learnerImageUrl,
   destinations,
   destinationId,
   destinationLabel,
@@ -135,6 +138,7 @@ export function LearnerPostComposerDialog({
         <DialogHeader className="pr-8">
           <div className="flex items-center gap-3">
             <LearnerAvatar className="size-12">
+              {learnerImageUrl ? <LearnerAvatarImage src={learnerImageUrl} alt="" /> : null}
               <LearnerAvatarFallback>{initials(learnerName)}</LearnerAvatarFallback>
             </LearnerAvatar>
             <DialogTitle className="text-xl">{learnerName}</DialogTitle>

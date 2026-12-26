@@ -61,7 +61,7 @@ The form depends on your choice.
 | Offer | What you enter |
 | --- | --- |
 | A course | **Course title**, **Short description**, an optional **Cover image**, a **First lesson** (a title and either text or a video) and a **Price**. |
-| A community | **Community name**, **Description**, **Who can join** (**Anyone, instantly** or **By request**, with a **Question for applicants**), a **Price** and a **Welcome message** for new members. |
+| A community | **Community name**, **Description**, **Who can join** (**Anyone, instantly** or **By request**, with a **Question for applicants**), a **Price** and a **Welcome banner**, pinned to the top of the community. |
 | A download | **Title**, **Description**, **Files** and a **Price**. A free download asks learners to sign in to get it. |
 | Free download for emails | **Title**, **Description** and **Files**. It is always free: visitors enter their email to get it, join your contacts and receive an email with the download. That email is part of the download, so it is sent during your trial too. |
 

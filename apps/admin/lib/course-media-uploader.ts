@@ -137,6 +137,9 @@ export function uploadErrorMessage(
   if (reason === "plan_limit_reached") {
     return "Your school is out of storage. Delete files you don't need, or move to a bigger plan.";
   }
+  if (reason === "uploads_unavailable") {
+    return "File uploads are unavailable right now. Please try again shortly.";
+  }
   if (reason === "billing_unavailable") {
     return "Uploads are paused for a moment. Try again shortly.";
   }

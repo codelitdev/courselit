@@ -97,7 +97,7 @@ One tool is not a single REST operation. `apply_course_outline` adds sections an
     {
       "title": "Getting started",
       "lessons": [
-        { "title": "Welcome", "markdown": "# Welcome\n\nIn this course you will paint **three** landscapes." },
+        { "title": "Welcome", "markdown": "## What you will paint\n\nIn this course you will paint **three** landscapes." },
         { "title": "Your materials", "markdown": "You need paper, paint and two brushes.", "status": "published" }
       ]
     }
@@ -105,7 +105,7 @@ One tool is not a single REST operation. `apply_course_outline` adds sections an
 }
 ```
 
-- Lesson bodies are Markdown, with headings, emphasis, lists, links, code blocks and tables, plus block tags such as `<Video>`, `<Callout>` and one `<Quiz>`. `get_lesson_content_format` lists every tag with its props. Raw HTML is not allowed: the call fails with `validation_failed`, `details.reason` set to `lesson_content_invalid` and `details.code` set to `unsupported_syntax`, and nothing is created.
+- Lesson bodies are Markdown, with headings of levels 2 to 4 (`##` to `####`; level 1 is refused, because the lesson already has a title), emphasis, lists, links, code blocks and tables, plus block tags such as `<Video>`, `<Callout>` and one `<Quiz>`. `get_lesson_content_format` lists every tag with its props. Raw HTML is not allowed: the call fails with `validation_failed`, `details.reason` set to `lesson_content_invalid` and `details.code` set to `unsupported_syntax`, and nothing is created.
 - New lessons are drafts unless you set `status` to `published`. The product's own status does not change.
 - A section or lesson whose title already exists in the same place, compared without regard to case, is kept as it is and not duplicated. The call is safe to retry or to extend later.
 - It takes up to 50 sections and up to 100 lessons per section.

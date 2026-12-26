@@ -147,6 +147,8 @@ export function couponFieldsOf(next: Partial<CouponForm>): CouponField[] {
 export function formToBody(
   form: CouponForm,
   currency: string,
+  /** A new code must still be usable; an existing one may be ended early. */
+  { creating = false, now = new Date() }: { creating?: boolean; now?: Date } = {},
 ):
   | { ok: true; body: Record<string, unknown> }
   | { ok: false; error: string; errors: CouponFormErrors } {
@@ -188,6 +190,8 @@ export function formToBody(
   const endsAt = fromLocalInput(form.endsAt);
   if (startsAt && endsAt && endsAt <= startsAt) {
     errors.endsAt = "The end date must be after the start date.";
+  } else if (creating && endsAt && new Date(endsAt) <= now) {
+    errors.endsAt = "The end date has already passed.";
   }
   if (
     form.appliesTo === "selected" &&

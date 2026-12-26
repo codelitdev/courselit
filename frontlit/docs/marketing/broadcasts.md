@@ -60,6 +60,12 @@ Only subscribed contacts who match the audience receive the broadcast. See [Subs
 
 To send yourself a preview, click **Send test**, enter up to 5 addresses separated by commas, or leave the box empty to send it to yourself. The test looks like the real email with `[Test]` added to the subject. A school can send 50 test emails a day, counting each address.
 
+<Callout type="note" title="Made-up addresses are skipped">
+
+Broadcasts and sequences don't send to domains reserved for testing, such as `example.com`, `example.net`, `example.org` and addresses ending in `.test` or `.invalid`. A broadcast to only such contacts still ends as **Sent**, with 0 emails sent on its **Performance** card. To try a broadcast, use a contact with a real inbox.
+
+</Callout>
+
 ## Send now or schedule
 
 When the email is ready, two buttons appear at the top right.

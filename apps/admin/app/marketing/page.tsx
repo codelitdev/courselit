@@ -1307,6 +1307,8 @@ export default function MailsPage() {
                         <Button
                           size="sm"
                           variant="ghost"
+                          aria-label={`Duplicate email template ${tmpl.name}`}
+                          title="Duplicate"
                           onClick={() => void handleDuplicateTemplate(tmpl.id)}
                         >
                           <Copy className="size-4" />
@@ -1314,6 +1316,8 @@ export default function MailsPage() {
                         <Button
                           size="sm"
                           variant="ghost"
+                          aria-label={`Delete email template ${tmpl.name}`}
+                          title="Delete"
                           onClick={() => openTemplateDeleteDialog(tmpl)}
                         >
                           <Trash2 className="size-4 text-muted-foreground hover:text-destructive" />
@@ -1409,33 +1413,40 @@ export default function MailsPage() {
                 triggers.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 py-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="seq-title">Sequence title *</Label>
-                <Input
-                  id="seq-title"
-                  placeholder="e.g. New Student Onboarding"
-                  value={sequenceTitle}
-                  onChange={(e) => setSequenceTitle(e.target.value)}
-                />
+            <form
+              className="grid gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleCreateSequence();
+              }}
+            >
+              <div className="space-y-4 py-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="seq-title">Sequence title *</Label>
+                  <Input
+                    id="seq-title"
+                    placeholder="e.g. New Student Onboarding"
+                    value={sequenceTitle}
+                    onChange={(e) => setSequenceTitle(e.target.value)}
+                  />
+                </div>
               </div>
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setNewSequenceOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                onClick={() => void handleCreateSequence()}
-                disabled={!sequenceTitle || savingSequence}
-              >
-                {savingSequence ? "Creating…" : "Create"}
-              </Button>
-            </DialogFooter>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setNewSequenceOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={!sequenceTitle.trim() || savingSequence}
+                >
+                  {savingSequence ? "Creating…" : "Create"}
+                </Button>
+              </DialogFooter>
+            </form>
           </DialogContent>
         </Dialog>
 

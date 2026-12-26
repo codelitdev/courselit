@@ -95,6 +95,11 @@ export function toggleQuizAnswer(
   };
 }
 
+/** Whether the learner picked anything, so an empty quiz isn't sent and scored 0%. */
+export function hasQuizAnswer(answers: QuizAnswers): boolean {
+  return Object.values(answers).some((selected) => selected.length > 0);
+}
+
 /**
  * Why an attempt failed, as a key under the `course` namespace's
  * `quiz.errors`: `t(`quiz.errors.${error}`)`.

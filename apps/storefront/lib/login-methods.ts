@@ -53,7 +53,7 @@ export const ENGLISH_AUTH_TEXT: AuthText = {
     `Too many attempts. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`,
   captchaFailed: "We couldn't confirm you're not a robot. Please try again.",
   sendCodeFailed: "Unable to send a sign-in code.",
-  invalidCode: "Invalid or expired code.",
+  invalidCode: "Invalid or expired code. Check it, or ask for a new one.",
   saveNameFailed: "Unable to save your name.",
 };
 

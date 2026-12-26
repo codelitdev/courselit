@@ -4,7 +4,8 @@
  * Privacy rules:
  * - The @ picker never lists the whole membership. It suggests only people
  *   whose names the viewer can already see in the community: authors of posts
- *   and comments in spaces the viewer can open, the school's team, and members
+ *   and comments in spaces the viewer can open (while they can open one of
+ *   them too), the school's team, and members
  *   listed in a member directory the viewer may browse. Never an email.
  * - A mention notifies only people who can open the post's space, never the
  *   author, and each person at most once per post or comment (edits notify
@@ -93,7 +94,30 @@ export async function listMentionSuggestions(
   const visible: SQL[] = [];
   if (accessible.size > 0) {
     const spaceIds = [...accessible];
-    visible.push(
+    // Someone who left the community can't open its spaces, so a mention
+    // wouldn't reach them: authors need a membership that opens one.
+    const stillReads = inArray(
+      schema.schoolAccounts.id,
+      db
+        .select({ id: schema.learnerMemberships.schoolAccountId })
+        .from(schema.learnerMemberships)
+        .innerJoin(
+          schema.spaceUnlocks,
+          and(
+            eq(schema.spaceUnlocks.schoolId, schema.learnerMemberships.schoolId),
+            eq(schema.spaceUnlocks.entityType, schema.learnerMemberships.entityType),
+            eq(schema.spaceUnlocks.entityId, schema.learnerMemberships.entityId),
+          ),
+        )
+        .where(
+          and(
+            eq(schema.learnerMemberships.schoolId, viewer.schoolId),
+            eq(schema.learnerMemberships.status, "active"),
+            inArray(schema.spaceUnlocks.spaceId, spaceIds),
+          ),
+        ),
+    );
+    const wrote = or(
       inArray(
         schema.schoolAccounts.id,
         db
@@ -126,6 +150,7 @@ export async function listMentionSuggestions(
           ),
       ),
     );
+    visible.push(and(wrote, stillReads)!);
   }
   // The school's team: their names are on announcements and in the directory.
   visible.push(

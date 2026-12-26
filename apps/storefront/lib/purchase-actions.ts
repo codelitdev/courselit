@@ -38,6 +38,20 @@ export function purchaseGivesAccess(
   );
 }
 
+/**
+ * Something the learner got on a free plan. Its order is stored as paid, but
+ * a "Paid" badge is wrong for something that cost nothing.
+ */
+export function gotForFree(
+  purchase: Pick<PurchaseLike, "planKind" | "status"> & { amountMinor: number },
+): boolean {
+  return (
+    purchase.planKind === "free" &&
+    purchase.status === "paid" &&
+    purchase.amountMinor === 0
+  );
+}
+
 /** Element id of a product's card on My products, so links can scroll to it. */
 export function productCardAnchor(productId: string): string {
   return `product-${productId}`;

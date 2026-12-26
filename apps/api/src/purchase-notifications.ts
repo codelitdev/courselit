@@ -13,6 +13,7 @@ import {
   ne,
   notExists,
   notInArray,
+  sql,
 } from "drizzle-orm";
 import {
   type CheckoutItemLine,
@@ -49,6 +50,29 @@ function formatAmount(amountMinor: number, currency: string): string {
   return formatMoney(amountMinor, currency, { locale: "en-US" });
 }
 
+type InstallmentPayment = { number: number; count: number };
+
+/** "Payment 1 of 3" for an installment plan, given the payments made so far. */
+export function installmentPayment(
+  plan: { kind: string; installmentCount: number | null },
+  paymentsMade: number,
+): InstallmentPayment | null {
+  if (plan.kind !== "installment" || !plan.installmentCount) return null;
+  if (paymentsMade < 1 || paymentsMade > plan.installmentCount) return null;
+  return { number: paymentsMade, count: plan.installmentCount };
+}
+
+/** The amount in a staff sale alert: "$7.00 (payment 1 of 3)" for installments. */
+export function alertAmount(
+  purchase: Pick<Purchase, "amountMinor" | "currency"> &
+    Partial<Pick<Purchase, "installment">>,
+): string {
+  const amount = formatAmount(purchase.amountMinor, purchase.currency);
+  return purchase.installment
+    ? `${amount} (payment ${purchase.installment.number} of ${purchase.installment.count})`
+    : amount;
+}
+
 type Purchase = {
   schoolId: string;
   schoolName: string;
@@ -65,6 +89,8 @@ type Purchase = {
   occurredAt: Date;
   /** Later installments and subscription renewals of the same checkout. */
   renewal: boolean;
+  /** Which payment of an installment plan this is; null for other plans. */
+  installment: InstallmentPayment | null;
   /** The first payment after a free trial: a receipt, not a welcome. */
   trialConversion: boolean;
   membershipActive: boolean;
@@ -224,7 +250,10 @@ async function claimProductPayment(
   if (!row) return null;
   if (!(await claimPayment(tx, row.school.id, payment.publicId, clock))) return null;
   const [payments] = await tx
-    .select({ total: count() })
+    .select({
+      total: count(),
+      succeeded: sql<number>`count(*) filter (where ${schema.storefrontPayments.status} = 'succeeded')`,
+    })
     .from(schema.storefrontPayments)
     .where(eq(schema.storefrontPayments.checkoutId, payment.checkoutId));
   return {
@@ -239,6 +268,7 @@ async function claimProductPayment(
     currency: payment.currency,
     occurredAt: payment.occurredAt,
     renewal: Number(payments?.total ?? 1) > 1,
+    installment: installmentPayment(row.plan, Number(payments?.succeeded ?? 1)),
     trialConversion:
       Number(payments?.total ?? 1) <= 1 &&
       (row.attempt.trialDays !== null ||
@@ -304,7 +334,10 @@ async function claimCommunityPayment(
   if (!row) return null;
   if (!(await claimPayment(tx, row.school.id, payment.publicId, clock))) return null;
   const [payments] = await tx
-    .select({ total: count() })
+    .select({
+      total: count(),
+      succeeded: sql<number>`count(*) filter (where ${schema.communityPayments.status} = 'succeeded')`,
+    })
     .from(schema.communityPayments)
     .where(eq(schema.communityPayments.checkoutId, payment.checkoutId));
   return {
@@ -319,6 +352,7 @@ async function claimCommunityPayment(
     currency: payment.currency,
     occurredAt: payment.occurredAt,
     renewal: Number(payments?.total ?? 1) > 1,
+    installment: installmentPayment(row.plan, Number(payments?.succeeded ?? 1)),
     trialConversion:
       Number(payments?.total ?? 1) <= 1 &&
       (row.attempt.trialDays !== null ||
@@ -396,6 +430,9 @@ async function queuePurchaseReceipt(tx: AppDb, purchase: Purchase, clock: Clock)
         ? [t("emails.receipt.included", { items: format.list(included) })]
         : []),
     t("emails.receipt.amount", { amount }),
+    ...(purchase.installment
+      ? [t("emails.receipt.installment", purchase.installment)]
+      : []),
     t("emails.receipt.date", {
       date: format.dateTime(purchase.occurredAt, { dateStyle: "long", timeZone: "UTC" }),
     }),
@@ -516,15 +553,19 @@ export async function staffWithPermission(
     .map((member) => member.schoolAccountId);
 }
 
-async function buyerName(tx: AppDb, purchase: AlertedPurchase): Promise<string> {
-  const [buyer] = purchase.schoolAccountId
+/** How staff alerts name a learner: their name, else their email. */
+export async function learnerAlertName(
+  tx: AppDb,
+  schoolAccountId: string | null,
+): Promise<string> {
+  const [buyer] = schoolAccountId
     ? await tx
         .select({
           displayName: schema.schoolAccounts.displayName,
           email: schema.schoolAccounts.email,
         })
         .from(schema.schoolAccounts)
-        .where(eq(schema.schoolAccounts.id, purchase.schoolAccountId))
+        .where(eq(schema.schoolAccounts.id, schoolAccountId))
         .limit(1)
     : [];
   return buyer?.displayName?.trim() || buyer?.email || "A learner";
@@ -747,8 +788,8 @@ async function createPurchaseAlerts(
   purchase: AlertedPurchase,
   clock: Clock,
 ) {
-  const who = await buyerName(tx, purchase);
-  const amount = formatAmount(purchase.amountMinor, purchase.currency);
+  const who = await learnerAlertName(tx, purchase.schoolAccountId);
+  const amount = alertAmount(purchase);
   const paid = purchase.amountMinor > 0;
   const milestone = paid ? "first_sale" : "first_learner";
   const firstTime =
@@ -1088,7 +1129,7 @@ export function conversionAlertText(
 }
 
 async function createConversionAlert(tx: AppDb, purchase: Purchase, clock: Clock) {
-  const who = await buyerName(tx, purchase);
+  const who = await learnerAlertName(tx, purchase.schoolAccountId);
   await alertStaff(
     tx,
     purchase,
@@ -1421,7 +1462,7 @@ export async function notifyTrialStarted(
           type: NEW_SALE_NOTIFICATION_TYPE,
           ...trialAlertText(
             { ...trial, trialDays: trial.trialDays },
-            await buyerName(tx, purchase),
+            await learnerAlertName(tx, purchase.schoolAccountId),
             formatAmount(trial.amountMinor, trial.currency),
             endsAt.toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" }),
           ),

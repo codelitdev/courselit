@@ -169,6 +169,15 @@ describe("offer choice (#1013)", () => {
       "Ink community",
     );
   });
+
+  it("writes the starter copy in the school's language", () => {
+    const german = pickOfferPatch({ ...base, locale: "de" }, "community", {
+      schoolName: "Ink",
+    }).community;
+    expect(german?.name).toBe("Ink-Community");
+    expect(german?.description).toStartWith("Ein Ort");
+    expect(german?.welcome).toStartWith("Willkommen");
+  });
 });
 
 describe("draft: answers and lead magnet", () => {

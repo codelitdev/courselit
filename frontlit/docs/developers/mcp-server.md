@@ -112,5 +112,5 @@ If you pass an API key and an OAuth token together, the request is rejected, as 
 
 - Every call acts on one school. Listing or creating schools stays in the admin or REST.
 - Tools cannot upload files. A file upload needs a browser or REST client that can send the bytes. An assistant can use files that are already in the media library.
-- Request bodies are limited to 32 KB, as on REST.
+- Request bodies are limited to 128 KB, as on REST.
 - Things that only make sense in a browser, such as learner sign-in and checkout, API key management, team administration and plan billing, are not tools.

@@ -424,6 +424,13 @@ describe("showsPlanStep", () => {
       }),
     ).toBe(true);
   });
+
+  it("keeps counting Plan on the last screen once it was shown", () => {
+    const live = { ...base, schoolKnown: true, siteOnline: true, step: "live" as const };
+    expect(showsPlanStep({ ...live, planVisited: true })).toBe(true);
+    expect(showsPlanStep({ ...live, planVisited: false })).toBe(false);
+    expect(showsPlanStep({ ...live, planVisited: true, hosted: false })).toBe(false);
+  });
 });
 
 describe("taglineError (#1092)", () => {

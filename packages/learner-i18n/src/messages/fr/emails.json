@@ -63,6 +63,7 @@
     "itemWithAmount": "Article : {item} ({plan}), {amount}",
     "included": "Inclus dans votre formule : {items}",
     "amount": "Montant : {amount}",
+    "installment": "Paiement {number} sur {count}",
     "date": "Date : {date}",
     "orderNumber": "Numéro de commande : {order}",
     "free": "Gratuit",

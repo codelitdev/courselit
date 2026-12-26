@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  gotForFree,
   manageSubscriptionLink,
   partlyRefunded,
   purchaseGivesAccess,
@@ -97,5 +98,19 @@ describe("free trials", () => {
   it("never calls a payment an ended trial", () => {
     expect(trialEnded(purchase, now)).toBe(false);
     expect(purchaseGivesAccess(purchase, now)).toBe(true);
+  });
+});
+
+describe("gotForFree", () => {
+  const free = { planKind: "free" as const, status: "paid" as const, amountMinor: 0 };
+
+  it("is a free plan that cost nothing", () => {
+    expect(gotForFree(free)).toBe(true);
+  });
+
+  it("is not a paid plan, a free plan with a paid add-on or a failed order", () => {
+    expect(gotForFree({ ...free, planKind: "one_time" })).toBe(false);
+    expect(gotForFree({ ...free, amountMinor: 500 })).toBe(false);
+    expect(gotForFree({ ...free, status: "failed" })).toBe(false);
   });
 });

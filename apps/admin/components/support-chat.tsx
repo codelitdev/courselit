@@ -193,8 +193,9 @@ export function SupportChatProvider({
     if (!enabled) return;
     const original: ErrorToast = toast.error;
     const withSupport: ErrorToast = (message, data) => {
-      // A toast with its own action keeps it.
-      if (data?.action) return original(message, data);
+      // A toast with its own action keeps it, and one that sets the action to
+      // undefined (a mistake the team member can fix) gets no button.
+      if (data && "action" in data) return original(message, data);
       const error = {
         title: asText(message),
         message: asText(data?.description),
