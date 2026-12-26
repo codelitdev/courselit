@@ -24,6 +24,24 @@ export async function schoolRequest<T>(
   return { ok: response.ok, status: response.status, body };
 }
 
+/**
+ * The active school. Another tab can make a different one active, so a page
+ * reads it once and names it (`x-school-id`) in everything it then asks for.
+ */
+export async function loadSelectedSchool<T extends { id: string }>(): Promise<T> {
+  const response = await fetch("/api/v1/schools", {
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Unable to load the active school.");
+  const body = (await response.json()) as {
+    items?: Array<T & { selected?: boolean }>;
+  };
+  const school = body.items?.find((item) => item.selected) ?? body.items?.[0];
+  if (!school) throw new Error("Create a school first.");
+  return school;
+}
+
 type SchoolItem = { id: string; name: string; isOwner?: boolean; selected?: boolean };
 
 /** The selected school, whether the viewer owns it, and whether hosted billing exists. */

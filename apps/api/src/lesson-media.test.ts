@@ -6,6 +6,7 @@ import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import { uploadIds } from "./test-media.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 function cookieFrom(headers?: Record<string, string>) {
   const header = headers?.["Set-Cookie"];
@@ -75,12 +76,14 @@ describe.serial("per-media lesson reads (L5)", () => {
       headers,
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
+    const removePlaceholder = await ensureLiveLesson(runtime, productId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
       headers,
       body: { status: "published" },
     });
+    await removePlaceholder();
     const createLesson = async (body: Record<string, unknown>) => {
       const created = await dispatch(runtime, {
         method: "POST",
@@ -291,12 +294,14 @@ describe.serial("per-media lesson reads (L5)", () => {
       headers,
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
+    const removePlaceholder = await ensureLiveLesson(runtime, productId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
       headers,
       body: { status: "published" },
     });
+    await removePlaceholder();
     const lesson = await dispatch(runtime, {
       method: "POST",
       path: `/v1/products/${productId}/lessons`,

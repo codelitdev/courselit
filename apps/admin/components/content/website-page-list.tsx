@@ -27,6 +27,12 @@ import {
 } from "@/components/ui/codelit/dropdown-menu";
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
+import { PermissionMessage } from "@/components/permission-message";
+import { loadSelectedSchool, schoolRequest } from "@/lib/school-api";
+import {
+  hasSchoolPermission,
+  type SchoolWithPermissions,
+} from "@/lib/school-permissions";
 
 type WebsiteContent = {
   id: string;
@@ -41,6 +47,8 @@ type WebsiteContent = {
   excerpt?: string | null;
   updatedAt?: string | null;
 };
+
+type ListedSchool = SchoolWithPermissions & { id: string };
 
 function imageUrl(image: MediaRef | null | undefined): string | null {
   return image?.thumbnailUrl ?? image?.url ?? null;
@@ -61,6 +69,12 @@ function contentStatusLabel(status: WebsiteContent["status"]): string {
 export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) {
   const router = useRouter();
   const [pages, setPages] = useState<WebsiteContent[]>([]);
+  /** The listed school, even when another tab makes a different one active. */
+  const [school, setSchool] = useState<ListedSchool | null>(null);
+  const schoolId = school?.id ?? null;
+  const canRead = !school || hasSchoolPermission(school, "storefront:read");
+  const canCreate = hasSchoolPermission(school, "storefront:write");
+  const canDelete = hasSchoolPermission(school, "storefront:publish");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -77,11 +91,14 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
     const endpoint = onlyBlogs
       ? "/api/v1/school/website/blogs"
       : "/api/v1/school/website/pages";
-    void fetch(endpoint, {
-      credentials: "include",
-      cache: "no-store",
-    })
-      .then(async (response) => {
+    void loadSelectedSchool<ListedSchool>()
+      .then(async (school) => {
+        if (active) setSchool(school);
+        if (!hasSchoolPermission(school, "storefront:read")) return null;
+        const response = await schoolRequest<{ items?: WebsiteContent[] }>(
+          school.id,
+          endpoint,
+        );
         if (!response.ok) {
           throw new Error(
             response.status === 409
@@ -89,11 +106,11 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
               : "Unable to load pages.",
           );
         }
-        return (await response.json()) as { items?: WebsiteContent[] };
+        return response.body;
       })
       .then((pagesBody) => {
         if (!active) return;
-        setPages(pagesBody.items ?? []);
+        setPages(pagesBody?.items ?? []);
         setError(null);
       })
       .catch((caught: unknown) => {
@@ -129,27 +146,21 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
       return;
     }
 
+    if (!schoolId) return;
     setCreating(true);
     setCreateError(null);
     try {
-      const response = await fetch(
+      const response = await schoolRequest<WebsiteContent & { message?: string }>(
+        schoolId,
         onlyBlogs ? "/api/v1/school/website/blogs" : "/api/v1/school/website/pages",
-        {
-          method: "POST",
-          credentials: "include",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(onlyBlogs ? { title: name } : { name }),
-        },
+        { method: "POST", body: onlyBlogs ? { title: name } : { name } },
       );
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as {
-          message?: string;
-        } | null;
+      const page = response.body;
+      if (!response.ok || !page) {
         throw new Error(
-          body?.message || `Unable to create the ${onlyBlogs ? "post" : "page"}.`,
+          page?.message || `Unable to create the ${onlyBlogs ? "post" : "page"}.`,
         );
       }
-      const page = (await response.json()) as WebsiteContent;
       setCreateOpen(false);
       setCreateName("");
       createFormRef.current.name = "";
@@ -172,19 +183,17 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
   }
 
   async function deletePage() {
-    if (!pageToDelete) return;
+    if (!pageToDelete || !schoolId) return;
     const kind = onlyBlogs ? "post" : "page";
     setDeleting(true);
     try {
-      const response = await fetch(
+      const response = await schoolRequest<{ message?: string }>(
+        schoolId,
         `/api/v1/school/website/${onlyBlogs ? "blogs" : "pages"}/${encodeURIComponent(pageToDelete.id)}`,
-        { method: "DELETE", credentials: "include" },
+        { method: "DELETE" },
       );
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as {
-          message?: string;
-        } | null;
-        throw new Error(body?.message || `Unable to delete the ${kind}.`);
+        throw new Error(response.body?.message || `Unable to delete the ${kind}.`);
       }
       setPages((current) => current.filter((page) => page.id !== pageToDelete.id));
       setPageToDelete(null);
@@ -209,12 +218,15 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
               : "Pages created by this school."
           }
           action={
-            <Button type="button" onClick={openCreateDialog}>
-              <Plus className="size-4" />
-              {onlyBlogs ? "New post" : "New page"}
-            </Button>
+            canCreate ? (
+              <Button type="button" onClick={openCreateDialog}>
+                <Plus className="size-4" />
+                {onlyBlogs ? "New post" : "New page"}
+              </Button>
+            ) : null
           }
         />
+        {canRead ? null : <PermissionMessage permission="storefront:read" />}
         {loading ? <CourseLitLoading className="justify-start" /> : null}
         {error ? (
           <section className="rounded-xl border border-dashed p-10 text-center">
@@ -228,7 +240,7 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
             </Button>
           </section>
         ) : null}
-        {!loading && !error && visiblePages.length === 0 ? (
+        {canRead && !loading && !error && visiblePages.length === 0 ? (
           <EmptyState
             icon={FileText}
             title={onlyBlogs ? "No blog posts yet" : "No pages yet"}
@@ -238,10 +250,12 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
                 : "Pages you add show up here."
             }
             action={
-              <Button onClick={openCreateDialog}>
-                <Plus className="size-4" />
-                {onlyBlogs ? "New post" : "New page"}
-              </Button>
+              canCreate ? (
+                <Button onClick={openCreateDialog}>
+                  <Plus className="size-4" />
+                  {onlyBlogs ? "New post" : "New page"}
+                </Button>
+              ) : null
             }
           />
         ) : null}
@@ -301,7 +315,7 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
                     </span>
                   </div>
                 </FeaturedCard>
-                {page.deletable ? (
+                {page.deletable && canDelete ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button

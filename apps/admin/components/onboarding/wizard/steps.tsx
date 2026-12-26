@@ -79,6 +79,8 @@ import {
   type JoinMode,
   LANGUAGES,
   laterItems,
+  courseWaitsForLesson,
+  downloadWaitsForFiles,
   liveStepCopy,
   type OfferChoice,
   type OfferSuggestion,
@@ -781,9 +783,15 @@ function SingleUpload({
   );
 }
 
+/** Shown in place of an upload that a school without a plan would be refused. */
+function UploadAfterPlan({ what }: { what: string }) {
+  return <Hint>You can add {what} after choosing a plan.</Hint>;
+}
+
 export function BuildStep({
   ctx,
   schoolId,
+  uploadsNeedPlan = false,
   onUpload,
   onSelectImage,
   onRemoveUpload,
@@ -792,6 +800,8 @@ export function BuildStep({
 }: {
   ctx: StepCtx;
   schoolId: string | null;
+  /** The school has no plan yet, so every upload would be refused. */
+  uploadsNeedPlan?: boolean;
   onUpload: (slot: UploadSlot, files: File[]) => void;
   onSelectImage: (slot: "cover" | "logo", file: UploadedFile) => void;
   onRemoveUpload: (slot: UploadSlot, id?: string) => void;
@@ -804,7 +814,7 @@ export function BuildStep({
     onRecheck: onRecheckPayments,
   };
   const leadMagnet = isLeadMagnetOffer(data);
-  const copy = buildCopy(data.offer, { leadMagnet });
+  const copy = buildCopy(data.offer, { leadMagnet, uploadsNeedPlan });
   const course = data.course;
   const community = data.community;
   const download = data.download;
@@ -865,6 +875,8 @@ export function BuildStep({
                   onFiles={() => undefined}
                   onRemove={() => onRemoveUpload("cover")}
                 />
+              ) : uploadsNeedPlan ? (
+                <UploadAfterPlan what="a cover image" />
               ) : (
                 <WizardImagePicker
                   schoolId={schoolId}
@@ -933,6 +945,8 @@ export function BuildStep({
                   }
                 />
               </FieldBlock>
+            ) : uploadsNeedPlan && !course.video ? (
+              <UploadAfterPlan what="the video" />
             ) : (
               <SingleUpload
                 file={course.video}
@@ -947,10 +961,12 @@ export function BuildStep({
                 onRemove={() => onRemoveUpload("video")}
               />
             )}
-            <Hint>
-              This lesson is published as soon as you continue, so learners can start
-              straight away.
-            </Hint>
+            {uploadsNeedPlan && course.lessonKind === "video" && !course.video ? null : (
+              <Hint>
+                This lesson is published as soon as you continue, so learners can start
+                straight away.
+              </Hint>
+            )}
           </section>
           <PriceSection
             data={data}
@@ -1045,9 +1061,9 @@ export function BuildStep({
           />
           <section className="flex flex-col gap-3 border-t border-border pt-5">
             <FieldBlock
-              label="Welcome message"
+              label="Welcome banner"
               htmlFor="m-wel"
-              aside="New members see this first"
+              aside="Pinned to the top of the community"
             >
               <Textarea
                 id="m-wel"
@@ -1118,14 +1134,21 @@ export function BuildStep({
                     }
                   />
                 ))}
-                <DropZone
-                  icon={<Upload aria-hidden className="size-4" />}
-                  title="Add files"
-                  sub="Any file type, such as PDF, ZIP, audio or images. Learners get every file here."
-                  multiple
-                  disabled={disabled}
-                  onFiles={(files) => onUpload("file", files)}
-                />
+                {uploadsNeedPlan ? (
+                  <Hint>
+                    You can add files after choosing a plan. Until then this download is
+                    saved as a draft.
+                  </Hint>
+                ) : (
+                  <DropZone
+                    icon={<Upload aria-hidden className="size-4" />}
+                    title="Add files"
+                    sub="Any file type, such as PDF, ZIP, audio or images. Learners get every file here."
+                    multiple
+                    disabled={disabled}
+                    onFiles={(files) => onUpload("file", files)}
+                  />
+                )}
               </div>
             </FieldBlock>
           </div>
@@ -1187,11 +1210,14 @@ export function BuildStep({
 export function BrandStep({
   ctx,
   schoolId,
+  uploadsNeedPlan = false,
   onSelectImage,
   onRemoveUpload,
 }: {
   ctx: StepCtx;
   schoolId: string | null;
+  /** The school has no plan yet, so every upload would be refused. */
+  uploadsNeedPlan?: boolean;
   onSelectImage: (slot: "cover" | "logo", file: UploadedFile) => void;
   onRemoveUpload: (slot: UploadSlot, id?: string) => void;
 }) {
@@ -1221,18 +1247,20 @@ export function BrandStep({
           </span>
           <div className="flex flex-col gap-1.5">
             <div className="flex gap-2">
-              <WizardImagePicker
-                schoolId={schoolId}
-                purpose="school_branding"
-                title="Select your logo"
-                acceptedTypes={LOGO_TYPES}
-                maxUploadBytes={SCHOOL_BRANDING_IMAGE_MAX_BYTES}
-                onPick={(file) => onSelectImage("logo", file)}
-              >
-                <Button type="button" variant="outline" size="sm">
-                  {hasLogo ? "Replace" : "Upload logo"}
-                </Button>
-              </WizardImagePicker>
+              {uploadsNeedPlan ? null : (
+                <WizardImagePicker
+                  schoolId={schoolId}
+                  purpose="school_branding"
+                  title="Select your logo"
+                  acceptedTypes={LOGO_TYPES}
+                  maxUploadBytes={SCHOOL_BRANDING_IMAGE_MAX_BYTES}
+                  onPick={(file) => onSelectImage("logo", file)}
+                >
+                  <Button type="button" variant="outline" size="sm">
+                    {hasLogo ? "Replace" : "Upload logo"}
+                  </Button>
+                </WizardImagePicker>
+              )}
               {hasLogo || uploading ? (
                 <Button
                   type="button"
@@ -1251,7 +1279,9 @@ export function BrandStep({
                   ? logo?.name
                   : uploading
                     ? `Uploading · ${Math.round(logo?.pct ?? 0)}%`
-                    : "PNG, JPEG, SVG or WebP. Without one, your school's name is shown."}
+                    : uploadsNeedPlan
+                      ? "You can add a logo after choosing a plan. Without one, your school's name is shown."
+                      : "PNG, JPEG, SVG or WebP. Without one, your school's name is shown."}
             </Hint>
           </div>
         </div>
@@ -1528,6 +1558,7 @@ export function SetupStep({
   paidConfirmed,
   trialEndsAt = null,
   online = true,
+  switchingOn = false,
   planSummary,
   onRetry,
 }: {
@@ -1540,6 +1571,8 @@ export function SetupStep({
   trialEndsAt?: string | null;
   /** False while the school waits for a CourseLit plan: it isn't going live. */
   online?: boolean;
+  /** The plan is in place, but the site isn't up yet. */
+  switchingOn?: boolean;
   planSummary: string;
   onRetry: (key: string) => void;
 }) {
@@ -1555,7 +1588,7 @@ export function SetupStep({
         eyebrow={online ? "Going live" : "Saving your setup"}
         title={
           allDone
-            ? online
+            ? online && !switchingOn
               ? `${schoolName} is live`
               : `${schoolName} is set up`
             : failed
@@ -1569,9 +1602,11 @@ export function SetupStep({
               : "Everything else is ready. Try again, or carry on and finish it from your dashboard."
             : !online
               ? `We're saving everything you've entered. ${schoolName} goes online once you pick a CourseLit plan.`
-              : allDone
-                ? "Everything you entered is online. Continue to see your site."
-                : "We're putting everything you've entered online. It goes live as soon as this finishes."
+              : allDone && switchingOn
+                ? "Everything you entered is saved. We're switching your site on, which can take a few minutes."
+                : allDone
+                  ? "Everything you entered is online. Continue to see your site."
+                  : "We're putting everything you've entered online. It goes live as soon as this finishes."
         }
       />
       <ProgressList rows={rows} onRetry={onRetry} />
@@ -1591,6 +1626,7 @@ export function LiveStep({
   data,
   schoolName,
   online = true,
+  switchingOn = false,
   choosePlanHref,
   siteUrl,
   aiConnected,
@@ -1601,6 +1637,8 @@ export function LiveStep({
   schoolName: string;
   /** False while the school waits for a CourseLit plan: it is offline. */
   online?: boolean;
+  /** The plan is in place, but the site isn't up yet. */
+  switchingOn?: boolean;
   /** Where to pick that plan. */
   choosePlanHref: string;
   siteUrl: string;
@@ -1612,11 +1650,11 @@ export function LiveStep({
   const sharePath = offerSharePath(data);
   const shareUrl = `${siteUrl.replace(/\/$/, "")}${sharePath}`;
   const later = laterItems(data, online);
-  const header = liveStepCopy(data, schoolName, online);
+  const header = liveStepCopy(data, schoolName, online, switchingOn);
   return (
     <>
       <div className="flex flex-col gap-4">
-        {online ? (
+        {online && !switchingOn ? (
           <span className="grid size-14 place-items-center rounded-full bg-[oklch(0.56_0.13_150/0.12)] text-[oklch(0.44_0.12_150)]">
             <Check aria-hidden className="size-7" strokeWidth={2.4} />
           </span>
@@ -1652,9 +1690,11 @@ export function LiveStep({
         <FieldBlock
           label={shareLabel(data.offer)}
           hint={
-            !offerIsLive(data)
-              ? `This link works once ${offerTitleInSentence(data)} has a price.`
-              : online
+            courseWaitsForLesson(data) || downloadWaitsForFiles(data)
+              ? `This link works once ${offerTitleInSentence(data)} is published.`
+              : !offerIsLive(data)
+                ? `This link works once ${offerTitleInSentence(data)} has a price.`
+                : online && !switchingOn
                 ? undefined
                 : "This link works once your site is live."
           }

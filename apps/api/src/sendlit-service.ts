@@ -119,6 +119,31 @@ class EmailNotReadyError extends Error {
   }
 }
 
+/** Raised when a change to a sequence can't be saved as it was sent. */
+class SequenceChangeError extends Error {}
+
+/** Whether `order` lists every one of `ids` exactly once and nothing else. */
+export function isCompleteOrder(order: readonly string[], ids: readonly string[]): boolean {
+  const listed = new Set(order);
+  return (
+    order.length === ids.length &&
+    listed.size === ids.length &&
+    ids.every((id) => listed.has(id))
+  );
+}
+
+const MAX_EMAIL_DELAY_HOURS = 10 * 365 * 24;
+
+/** An email's wait in hours as the milliseconds the mailing service keeps. */
+export function emailDelayInMillis(delayHours: number): number {
+  if (delayHours > MAX_EMAIL_DELAY_HOURS) {
+    throw new SequenceChangeError(
+      `delayHours can be at most ${MAX_EMAIL_DELAY_HOURS} (10 years).`,
+    );
+  }
+  return Math.round(delayHours * 3_600_000);
+}
+
 const MAILING_ADDRESS_REQUIRED =
   "Add your mailing address in Marketing → Settings before sending email.";
 
@@ -133,6 +158,12 @@ function mapSendLitError(error: unknown): PlatformError {
   if (error instanceof MailingAddressRequiredError) {
     return createPlatformError("conflict", {
       safeDetails: { reason: MAILING_ADDRESS_REQUIRED },
+      cause: error,
+    });
+  }
+  if (error instanceof SequenceChangeError) {
+    return createPlatformError("validation_failed", {
+      safeDetails: { reason: error.message },
       cause: error,
     });
   }
@@ -887,8 +918,20 @@ export async function updateSequence(
     db,
     schoolId,
     clock,
-    async (auth, cfg) =>
-      fromSendLitSequence(
+    async (auth, cfg) => {
+      if (input.emailsOrder) {
+        // A sequence with a wrong order runs without sending anything.
+        const sequence = await getSendLitSequence(auth.teamApiKey, sequenceId, {
+          config: cfg,
+        });
+        const emailIds = (sequence.emails ?? []).map((email) => email.emailId);
+        if (!isCompleteOrder(input.emailsOrder, emailIds)) {
+          throw new SequenceChangeError(
+            "emailsOrder must list every email of the sequence exactly once. Reload it to see its current emails.",
+          );
+        }
+      }
+      return fromSendLitSequence(
         await updateSendLitSequence(
           auth.teamApiKey,
           sequenceId,
@@ -897,7 +940,8 @@ export async function updateSequence(
             config: cfg,
           },
         ),
-      ),
+      );
+    },
     config,
   );
 }
@@ -930,8 +974,20 @@ export async function addSequenceEmail(
     db,
     schoolId,
     clock,
-    (auth, cfg) =>
-      addSendLitSequenceEmail(auth.teamApiKey, sequenceId, input, { config: cfg }),
+    async (auth, cfg) => {
+      const { delayHours, ...email } = input;
+      return addSendLitSequenceEmail(
+        auth.teamApiKey,
+        sequenceId,
+        {
+          ...email,
+          ...(delayHours !== undefined
+            ? { delayInMillis: emailDelayInMillis(delayHours) }
+            : {}),
+        },
+        { config: cfg },
+      );
+    },
     config,
   );
 }
@@ -980,12 +1036,24 @@ export async function updateSequenceEmail(
     schoolId,
     clock,
     async (auth, cfg) => {
+      const { delayHours, ...rest } = input;
+      const update = { ...rest };
+      // `delayInMillis` wins when both are sent, as it does for a new email.
+      const setsDelay = delayHours !== undefined && input.delayInMillis === undefined;
+      if (setsDelay) update.delayInMillis = emailDelayInMillis(delayHours);
+      const sequence =
+        setsDelay || input.published === true
+          ? await getSendLitSequence(auth.teamApiKey, sequenceId, { config: cfg })
+          : null;
+      if (setsDelay && sequence?.type === "broadcast") {
+        // A broadcast keeps the time it goes out in the same field.
+        throw new SequenceChangeError(
+          "delayHours is for the emails of a sequence. A broadcast has a send time instead.",
+        );
+      }
       // Publishing into a sequence that is already sending would mail the
       // email straight away, so it has to be ready. Drafts may stay rough.
-      if (input.published === true) {
-        const sequence = await getSendLitSequence(auth.teamApiKey, sequenceId, {
-          config: cfg,
-        });
+      if (sequence && input.published === true) {
         const existing = sequence.emails?.find((item) => item.emailId === emailId);
         if (sequence.status === "active" && existing) {
           const problem = emailReadinessProblem({
@@ -995,7 +1063,7 @@ export async function updateSequenceEmail(
           if (problem) throw new EmailNotReadyError(problem, emailId, null);
         }
       }
-      return updateSendLitSequenceEmail(auth.teamApiKey, sequenceId, emailId, input as SendLitUpdateSequenceEmailInput, {
+      return updateSendLitSequenceEmail(auth.teamApiKey, sequenceId, emailId, update as SendLitUpdateSequenceEmailInput, {
         config: cfg,
       });
     },
@@ -1227,16 +1295,32 @@ export async function listTemplates(
   db: AppDb,
   schoolId: string,
   clock: Clock,
-  query: { search?: string; cursor?: string; limit?: number } = {},
+  query: { search?: string; limit?: number } = {},
   config?: SendLitConfig,
 ): Promise<Result<{ items: SendLitTemplate[] }, PlatformError>> {
   return withSendLitAuth(
     db,
     schoolId,
     clock,
-    (auth, cfg) => listSendLitTemplates(auth.teamApiKey, {}, { config: cfg }),
+    // SendLit lists every template at once, so they are searched here.
+    async (auth, cfg) => {
+      const { items } = await listSendLitTemplates(auth.teamApiKey, {}, { config: cfg });
+      return { items: matchingTemplates(items, query) };
+    },
     config,
   );
+}
+
+/** Templates whose title contains `search`, in any letter case, up to `limit`. */
+export function matchingTemplates<T extends { title: string }>(
+  items: readonly T[],
+  query: { search?: string; limit?: number },
+): T[] {
+  const search = query.search?.trim().toLowerCase();
+  const found = search
+    ? items.filter((item) => item.title.toLowerCase().includes(search))
+    : [...items];
+  return query.limit === undefined ? found : found.slice(0, query.limit);
 }
 
 /** SendLit's built-in blank template, used when a template is created

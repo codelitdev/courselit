@@ -19,7 +19,7 @@ The response is paged by page number, see [Pagination and filtering](/docs/devel
 {
   "items": [
     {
-      "id": "sca_0190c0de0000700080000000000000a4",
+      "id": "cnt_0190c0de0000700080000000000000a4",
       "membershipId": "lrm_0190c0de0000700080000000000000a3",
       "name": "Maria Silva",
       "email": "maria@example.com",
@@ -64,7 +64,7 @@ curl "$COURSELIT_API_URL/v1/products/$PRODUCT_ID/customers/$CUSTOMER_ID/progress
 ```json
 {
   "customer": {
-    "id": "sca_0190c0de0000700080000000000000a4",
+    "id": "cnt_0190c0de0000700080000000000000a4",
     "name": "Maria Silva",
     "email": "maria@example.com",
     "avatar": null

@@ -139,6 +139,18 @@ export function schoolGoesLive(input: {
   return !(input.schoolStatus && OFFLINE_STATUSES.has(input.schoolStatus));
 }
 
+/**
+ * A covered school whose site isn't up yet: right after the checkout a
+ * background job still has to switch it on. Until then the wizard doesn't
+ * say it is live (#1336).
+ */
+export function siteSwitchingOn(input: {
+  online: boolean;
+  schoolStatus?: string | null;
+}): boolean {
+  return input.online && OFFLINE_STATUSES.has(input.schoolStatus ?? "");
+}
+
 export type AfterBrand =
   /** Put the setup online: the school is covered (trial, plan or self-hosted). */
   | { kind: "live" }

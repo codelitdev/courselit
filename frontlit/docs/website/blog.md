@@ -44,6 +44,8 @@ The blog editor opens right away. Type the title, a short description and the bo
 
 The editor shows the **Blog title** and a short description above the body, then a rich-text area that starts with the hint "Start writing…". Your work is saved to the draft automatically a moment after you stop typing, and the top bar shows **Saving…** and then **Saved just now** or how long ago it was saved.
 
+A post can hold about 128 KB of text and formatting. Images don't count. If a very long post stops saving, split it into two.
+
 The short description you type under the title is the post's excerpt. It also shows in **Document settings**.
 
 ## Document settings
@@ -61,7 +63,7 @@ For the featured image, only JPEG, PNG, GIF and WebP images are accepted. You ca
 
 ## Publish a post
 
-Click **Publish changes** in the top bar. Your title, excerpt, tags, featured image and body go live together. Before the first publish, the eye icon in the top bar is disabled with the hint "Publish this blog before viewing it". Afterwards, it opens the live post in a new tab.
+Click **Publish changes** in the top bar. Your title, excerpt, tags, featured image and body go live together. A post needs some content in its body, such as text, an image or an embed. Before the first publish, the eye icon in the top bar is disabled with the hint "Publish this blog before viewing it". Afterwards, it opens the live post in a new tab.
 
 After you edit a published post, its status becomes **Published · changes**. Visitors keep seeing the old version until you click **Publish changes** again. To drop your edits instead, click **Discard draft**, which returns the draft to the published version.
 

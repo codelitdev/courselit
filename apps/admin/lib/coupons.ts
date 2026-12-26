@@ -1,4 +1,5 @@
 import { majorToMinor, minorToMajor } from "@courselit/api-contract/money";
+import { MAX_AMOUNT_MINOR } from "@courselit/api-contract/payment-maximums";
 
 export type CouponState = "active" | "scheduled" | "expired" | "used_up" | "disabled";
 export type CouponDuration = "once" | "repeating" | "forever";
@@ -147,6 +148,8 @@ export function couponFieldsOf(next: Partial<CouponForm>): CouponField[] {
 export function formToBody(
   form: CouponForm,
   currency: string,
+  /** A new code must still be usable; an existing one may be ended early. */
+  { creating = false, now = new Date() }: { creating?: boolean; now?: Date } = {},
 ):
   | { ok: true; body: Record<string, unknown> }
   | { ok: false; error: string; errors: CouponFormErrors } {
@@ -164,7 +167,9 @@ export function formToBody(
     }
   } else {
     amountOffMinor = majorToMinor(Number(form.amountOff), currency);
-    if (!form.amountOff.trim() || amountOffMinor === null || amountOffMinor <= 0) {
+    if (Number(form.amountOff) > 0 && (amountOffMinor ?? Infinity) > MAX_AMOUNT_MINOR) {
+      errors.value = API_ERRORS.coupon_amount_too_large!;
+    } else if (!form.amountOff.trim() || amountOffMinor === null || amountOffMinor <= 0) {
       errors.value = "Enter the amount to take off.";
     }
   }
@@ -188,6 +193,8 @@ export function formToBody(
   const endsAt = fromLocalInput(form.endsAt);
   if (startsAt && endsAt && endsAt <= startsAt) {
     errors.endsAt = "The end date must be after the start date.";
+  } else if (creating && endsAt && new Date(endsAt) <= now) {
+    errors.endsAt = "The end date has already passed.";
   }
   if (
     form.appliesTo === "selected" &&
@@ -222,6 +229,7 @@ export function formToBody(
 const API_ERRORS: Record<string, string> = {
   coupon_code_taken: "Another code already uses this name.",
   coupon_amount_invalid: "This amount can't be charged in your currency.",
+  coupon_amount_too_large: "This amount is too large. Enter a smaller one.",
   coupon_targets_required: "Choose at least one product, community or plan.",
   coupon_product_not_found: "One of the chosen products no longer exists.",
   coupon_community_not_found: "One of the chosen communities no longer exists.",

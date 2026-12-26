@@ -27,6 +27,7 @@ import {
   isWellFormedCommunityContent,
 } from "@courselit/api-contract/community-content";
 import * as schema from "./db/schema/index.js";
+import { mediaLinkIn } from "./media-links.js";
 import {
   contentMatchesType,
   MEDIA_HEAD_BYTES,
@@ -534,6 +535,13 @@ function invalid(reason: string): { ok: false; error: PlatformError } {
   };
 }
 
+/** The media service didn't answer, or refused to authorize an upload. */
+function uploadsUnavailable(): PlatformError {
+  return createPlatformError("internal_error", {
+    safeDetails: { reason: "uploads_unavailable" },
+  });
+}
+
 function decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
   try {
     const value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as {
@@ -712,7 +720,7 @@ export async function syncMediaReferencesForContent(
   const { mediaIds, urls } = collectMediaCandidates(input.values);
   const conditions = [];
   if (mediaIds.length > 0) conditions.push(inArray(schema.media.publicId, mediaIds));
-  if (urls.length > 0) conditions.push(inArray(schema.media.canonicalUrl, urls));
+  if (urls.length > 0) conditions.push(mediaLinkIn(urls));
   const mediaRows =
     conditions.length === 0
       ? []
@@ -1150,7 +1158,7 @@ export async function authorizeMediaUpload(
       },
     };
   } catch {
-    return { ok: false, error: createPlatformError("internal_error") };
+    return { ok: false, error: uploadsUnavailable() };
   }
 }
 
@@ -1337,7 +1345,7 @@ export async function authorizeLearnerCommunityMediaUpload(
       },
     };
   } catch {
-    return { ok: false, error: createPlatformError("internal_error") };
+    return { ok: false, error: uploadsUnavailable() };
   }
 }
 
@@ -1388,7 +1396,7 @@ export async function authorizeLearnerAvatarUpload(
       },
     };
   } catch {
-    return { ok: false, error: createPlatformError("internal_error") };
+    return { ok: false, error: uploadsUnavailable() };
   }
 }
 

@@ -18,6 +18,7 @@ import type {
   UpdateContactBody,
   UpdateContactMarketingBody,
 } from "@courselit/api-contract";
+import { contactFilterSetSchema } from "@courselit/api-contract";
 import {
   computeEffectiveCourseLitPermissions,
   filterDelegableCourseLitPermissions,
@@ -745,8 +746,50 @@ export async function subscribeNewsletter(
   };
 }
 
+/** The longest contact tag, and the most tags on a contact: an import's limits. */
+const MAX_CONTACT_TAG_LENGTH = 100;
+const MAX_CONTACT_TAGS = 100;
+
+/** Tags a contact may be given: none empty, too long or too many. */
+export function contactTagsAreValid(tags: readonly string[] | undefined): boolean {
+  if (!tags) return true;
+  return (
+    tags.length <= MAX_CONTACT_TAGS &&
+    tags.every((tag) => tag.trim() !== "" && tag.length <= MAX_CONTACT_TAG_LENGTH)
+  );
+}
+
+/** Whether a page of contacts can be read: the rows before it can be counted. */
+export function contactPageIsValid(query: { page: number; rowsPerPage: number }): boolean {
+  return (
+    query.page >= 1 &&
+    query.rowsPerPage >= 1 &&
+    query.rowsPerPage <= 100 &&
+    Number.isInteger(query.page) &&
+    Number.isInteger(query.rowsPerPage) &&
+    Number.isSafeInteger(query.page * query.rowsPerPage)
+  );
+}
+
 /**
- * List contacts for a school.
+ * A contact list filter from the query string in the mailing service's
+ * format. Null when it can't be read, `undefined` when it filters nothing.
+ */
+function readContactFilterQuery(filter: string | undefined): string | null | undefined {
+  if (!filter) return undefined;
+  try {
+    const parsed = contactFilterSetSchema.parse(JSON.parse(filter));
+    if (parsed.filters.length === 0) return undefined;
+    return JSON.stringify(toSendLitFilter(parsed));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * List contacts for a school. During a mailing service outage CourseLit's own
+ * database answers, but only for a list without a segment or filter: those
+ * can't be applied here, and leaving them out would return everyone.
  */
 export async function listContacts(
   db: AppDb,
@@ -760,28 +803,26 @@ export async function listContacts(
   },
   clock: Clock,
   options: { config?: SendLitConfig } = {},
-): Promise<{ items: Contact[]; total: number }> {
+): Promise<
+  | { ok: true; value: { items: Contact[]; total: number } }
+  | { ok: false; error: PlatformError }
+> {
   const schoolId = getSchoolId(ctx);
   if (!schoolId) {
-    return { items: [], total: 0 };
+    return { ok: true, value: { items: [], total: 0 } };
   }
+
+  const wireFilterString = readContactFilterQuery(query.filter);
+  if (wireFilterString === null) {
+    return { ok: false, error: createPlatformError("validation_failed") };
+  }
+  const narrowed = Boolean(query.segmentId || wireFilterString);
 
   const teamApiKey = await getSendLitTeamApiKey(db, schoolId);
   const cfg = options.config ?? sendLitConfig();
 
   // If SendLit is ready, query SendLit for filtered/segmented contacts
   if (teamApiKey && cfg.server) {
-    let wireFilterString: string | undefined;
-    if (query.filter) {
-      try {
-        const parsed = JSON.parse(query.filter);
-        const sendLitWire = toSendLitFilter(parsed);
-        wireFilterString = JSON.stringify(sendLitWire);
-      } catch {
-        // Fall back without filter if invalid
-      }
-    }
-
     try {
       const sendlitResult = await listSendLitContacts(
         teamApiKey,
@@ -797,7 +838,7 @@ export async function listContacts(
       );
 
       if (sendlitResult.items.length === 0) {
-        return { items: [], total: sendlitResult.total };
+        return { ok: true, value: { items: [], total: sendlitResult.total } };
       }
 
       const sendlitContactIds = sendlitResult.items.map((i) => i.contactId);
@@ -837,10 +878,30 @@ export async function listContacts(
         }
       }
 
-      return { items, total: sendlitResult.total };
-    } catch {
+      return { ok: true, value: { items, total: sendlitResult.total } };
+    } catch (err) {
+      if (narrowed) {
+        const status = err instanceof SendLitApiError ? err.status : undefined;
+        return {
+          ok: false,
+          error: createPlatformError(
+            status === 404 && query.segmentId
+              ? "not_found"
+              : status === 400
+                ? "validation_failed"
+                : "internal_error",
+          ),
+        };
+      }
       // If SendLit call fails, fall back to local query
     }
+  } else if (narrowed) {
+    return {
+      ok: false,
+      error: createPlatformError("conflict", {
+        safeDetails: { reason: "email_not_ready" },
+      }),
+    };
   }
 
   // Local query fallback when SendLit is offline/not configured
@@ -871,7 +932,7 @@ export async function listContacts(
     .offset(offset);
 
   const items = accounts.map((acc) => toContactDto(acc, ctx.publicSchoolId));
-  return { items, total };
+  return { ok: true, value: { items, total } };
 }
 
 /**
@@ -1108,40 +1169,46 @@ export async function createContact(
   }
 
   const email = normalizeEmail(body.email);
-  const [existing] = await db
-    .select()
-    .from(schema.schoolAccounts)
-    .where(
-      and(
-        eq(schema.schoolAccounts.schoolId, schoolId),
-        eq(schema.schoolAccounts.email, email),
-      ),
-    )
-    .limit(1);
-  if (existing) {
-    if (existing.status === "deletion_pending") {
-      return {
-        ok: false,
-        error: createPlatformError("conflict", {
-          safeDetails: { reason: "contact_deletion_pending" },
-        }),
-      };
-    }
-    return {
-      ok: true,
-      value: { contact: toContactDto(existing, ctx.publicSchoolId), created: false },
-    };
-  }
+  const findAccount = async () =>
+    (
+      await db
+        .select()
+        .from(schema.schoolAccounts)
+        .where(
+          and(
+            eq(schema.schoolAccounts.schoolId, schoolId),
+            eq(schema.schoolAccounts.email, email),
+          ),
+        )
+        .limit(1)
+    )[0];
+  const alreadyKnown = (existing: typeof schema.schoolAccounts.$inferSelect) =>
+    existing.status === "deletion_pending"
+      ? {
+          ok: false as const,
+          error: createPlatformError("conflict", {
+            safeDetails: { reason: "contact_deletion_pending" },
+          }),
+        }
+      : {
+          ok: true as const,
+          value: {
+            contact: toContactDto(existing, ctx.publicSchoolId),
+            created: false,
+          },
+        };
+  const existing = await findAccount();
+  if (existing) return alreadyKnown(existing);
 
   const now = clock.now();
   const name = body.name?.trim() || email.split("@", 1)[0] || "Subscriber";
-  let [user] = await db
-    .select()
-    .from(schema.user)
-    .where(eq(schema.user.email, email))
-    .limit(1);
+  const findUser = async () =>
+    (
+      await db.select().from(schema.user).where(eq(schema.user.email, email)).limit(1)
+    )[0];
+  let user = await findUser();
   if (!user) {
-    [user] = await db
+    const [created] = await db
       .insert(schema.user)
       .values({
         id: uuidv7(clock),
@@ -1151,7 +1218,9 @@ export async function createContact(
         createdAt: now,
         updatedAt: now,
       })
+      .onConflictDoNothing()
       .returning();
+    user = created ?? (await findUser());
   }
 
   const [account] = await db
@@ -1171,11 +1240,19 @@ export async function createContact(
       createdAt: now,
       updatedAt: now,
     })
+    .onConflictDoNothing()
     .returning();
+  if (!account) {
+    // The same contact was added twice at once: return the other request's.
+    const added = await findAccount();
+    return added
+      ? alreadyKnown(added)
+      : { ok: false, error: createPlatformError("internal_error") };
+  }
 
   await queueSendLitContactSync(db, {
     schoolId,
-    schoolAccountId: account!.id,
+    schoolAccountId: account.id,
     ensureSubscribed: body.subscribedToUpdates,
     ...(body.subscribedToUpdates
       ? { consent: adminConsent(MarketingConsentSource.ADMIN_CREATED, ctx.principalId) }
@@ -1190,8 +1267,8 @@ export async function createContact(
       schoolId,
       actorId: ctx.principalId,
       type: ActivityType.USER_CREATED,
-      entityId: account!.publicId,
-      metadata: { email: account!.email, source: "admin" },
+      entityId: account.publicId,
+      metadata: { email: account.email, source: "admin" },
     },
     clock,
   );
@@ -1202,7 +1279,7 @@ export async function createContact(
     actorId: ctx.principalId,
     action: "contact.created",
     resourceType: "contact",
-    resourceId: account!.publicId,
+    resourceId: account.publicId,
     requestId: ctx.requestId,
     createdAt: now,
   });
@@ -1210,7 +1287,7 @@ export async function createContact(
   return {
     ok: true,
     value: {
-      contact: toContactDto(account!, ctx.publicSchoolId, {
+      contact: toContactDto(account, ctx.publicSchoolId, {
         subscribed: body.subscribedToUpdates,
         tags: [],
       }),
@@ -1228,6 +1305,24 @@ function withoutReservedFields(
     Object.entries(customFields).filter(([key]) => !key.startsWith("courselit.")),
   );
   return Object.keys(kept).length > 0 ? kept : undefined;
+}
+
+/**
+ * When an imported person signed up on the platform they come from: the
+ * signup date, else the opt-in date. The mailing service reads the same
+ * columns the same way. A missing, unreadable or future date counts as the
+ * day of the import.
+ */
+export function importedSignupDate(
+  row: { createdAt?: string; optedInAt?: string },
+  now: Date,
+): Date {
+  for (const value of [row.createdAt, row.optedInAt]) {
+    if (!value?.trim()) continue;
+    const date = new Date(value.trim());
+    if (date.getTime() <= now.getTime()) return date;
+  }
+  return now;
 }
 
 /**
@@ -1297,7 +1392,7 @@ export async function importContacts(
             [COURSELIT_PRODUCT_IDS_FIELD]: [],
             [COURSELIT_IS_COMMUNITY_MEMBER_FIELD]: false,
             [COURSELIT_PERMISSIONS_FIELD]: [],
-            [COURSELIT_SIGNED_UP_FIELD]: now.toISOString(),
+            [COURSELIT_SIGNED_UP_FIELD]: importedSignupDate(row, now).toISOString(),
           },
     });
   }
@@ -1338,11 +1433,11 @@ export async function importContacts(
   }
 
   // The mailing service keeps the first row for an email and skips later
-  // duplicates, so the first row's name wins here too.
-  const nameByEmail = new Map<string, string | undefined>();
+  // duplicates, so the first row's name and signup date win here too.
+  const rowByEmail = new Map<string, ImportContactsBody["contacts"][number]>();
   for (const row of rows) {
     const email = normalizeEmail(row.email);
-    if (!nameByEmail.has(email)) nameByEmail.set(email, row.name?.trim() || undefined);
+    if (!rowByEmail.has(email)) rowByEmail.set(email, row);
   }
   const newContacts = imported.contacts.filter(
     (contact) => !accountByEmail.has(contact.email),
@@ -1365,7 +1460,7 @@ export async function importContacts(
 
     const newEmails = newContacts.map((contact) => contact.email);
     const nameFor = (email: string) =>
-      nameByEmail.get(email) || email.split("@", 1)[0] || "Subscriber";
+      rowByEmail.get(email)?.name?.trim() || email.split("@", 1)[0] || "Subscriber";
     await tx
       .insert(schema.user)
       .values(
@@ -1401,7 +1496,8 @@ export async function importContacts(
           learnerRegisteredAt: null,
           contactActivatedAt: now,
           sendlitContactId: contact.contactId,
-          createdAt: now,
+          // Shown as the date they joined, and what "Signed up" filters on.
+          createdAt: importedSignupDate(rowByEmail.get(contact.email) ?? {}, now),
           updatedAt: now,
         })),
       )
@@ -1446,6 +1542,18 @@ export async function importContacts(
       skipped: [...skipped, ...imported.skipped],
     },
   };
+}
+
+/** Whether an update changes what the learner's profile shows. */
+export function changesProfile(
+  account: Pick<typeof schema.schoolAccounts.$inferSelect, "displayName" | "bio" | "avatar">,
+  updates: Partial<typeof schema.schoolAccounts.$inferInsert>,
+): boolean {
+  return (
+    (updates.displayName !== undefined && updates.displayName !== account.displayName) ||
+    (updates.bio !== undefined && updates.bio !== account.bio) ||
+    (updates.avatar !== undefined && updates.avatar?.mediaId !== account.avatar?.mediaId)
+  );
 }
 
 /**
@@ -1523,6 +1631,19 @@ export async function updateContact(
     .set(updates)
     .where(eq(schema.schoolAccounts.id, account.id))
     .returning();
+
+  if (changesProfile(account, updates)) {
+    await db.insert(schema.auditEvents).values({
+      id: uuidv7(clock),
+      schoolId,
+      actorId: ctx.principalId,
+      action: "learner.profile_updated",
+      resourceType: "learner",
+      resourceId: account.publicId,
+      requestId: ctx.requestId,
+      createdAt: now,
+    });
+  }
 
   if (body.status !== undefined && body.status !== account.status) {
     if (body.status === "deactivated") {
@@ -1792,6 +1913,16 @@ export async function deleteContact(
       updatedAt: now,
     })
     .where(eq(schema.schoolAccounts.id, account.id));
+  await db.insert(schema.auditEvents).values({
+    id: uuidv7(clock),
+    schoolId,
+    actorId: ctx.principalId,
+    action: "contact.deleted",
+    resourceType: "contact",
+    resourceId: account.publicId,
+    requestId: ctx.requestId,
+    createdAt: now,
+  });
 
   // Revoke all active sessions linked to this school account
   await db
@@ -1861,6 +1992,24 @@ export async function filterPreviewContacts(
     return { ok: false, error: createPlatformError("tenant_forbidden") };
   }
 
+  let wireFilter: ReturnType<typeof toSendLitFilter>;
+  let wireExcludeFilter: ReturnType<typeof toSendLitFilter> | undefined;
+  try {
+    wireFilter = toSendLitFilter(filter);
+    // An exclusion without conditions excludes nobody.
+    if (options.excludeFilter?.filters.length) {
+      wireExcludeFilter = toSendLitFilter(options.excludeFilter);
+    }
+  } catch {
+    // The contract checks everything but dates, which are plain strings.
+    return {
+      ok: false,
+      error: createPlatformError("validation_failed", {
+        safeDetails: { reason: "Dates in filters must be ISO 8601, e.g. 2026-01-31." },
+      }),
+    };
+  }
+
   const teamApiKey = await getSendLitTeamApiKey(db, schoolId);
   const cfg = options.config ?? sendLitConfig();
 
@@ -1872,14 +2021,12 @@ export async function filterPreviewContacts(
   }
 
   try {
-    const wireFilter = toSendLitFilter(filter);
     const sendlitResult = await listSendLitContacts(
       teamApiKey,
       {
         filter: JSON.stringify(wireFilter),
-        // An exclusion without conditions excludes nobody.
-        ...(options.excludeFilter?.filters.length
-          ? { excludeFilter: JSON.stringify(toSendLitFilter(options.excludeFilter)) }
+        ...(wireExcludeFilter
+          ? { excludeFilter: JSON.stringify(wireExcludeFilter) }
           : {}),
         rowsPerPage: 20,
       },
@@ -1977,6 +2124,19 @@ export async function listContactSegments(
   }
 }
 
+/** Why the mailing service didn't save a segment. */
+function segmentSaveError(err: unknown): PlatformError {
+  if (err instanceof SendLitApiError) {
+    if (err.status === 404) return createPlatformError("not_found");
+    if (err.status === 409) {
+      return createPlatformError("conflict", {
+        safeDetails: { reason: "segment_name_taken" },
+      });
+    }
+  }
+  return createPlatformError("internal_error");
+}
+
 /**
  * Create a saved contact segment in SendLit.
  */
@@ -2025,7 +2185,7 @@ export async function createContactSegment(
       },
     };
   } catch (err) {
-    return { ok: false, error: createPlatformError("internal_error") };
+    return { ok: false, error: segmentSaveError(err) };
   }
 }
 
@@ -2126,10 +2286,7 @@ export async function updateContactSegment(
       },
     };
   } catch (err) {
-    if (err instanceof SendLitApiError && err.status === 404) {
-      return { ok: false, error: createPlatformError("not_found") };
-    }
-    return { ok: false, error: createPlatformError("internal_error") };
+    return { ok: false, error: segmentSaveError(err) };
   }
 }
 
@@ -2156,6 +2313,8 @@ export async function deleteContactSegment(
   }
 
   try {
+    // SendLit deletes a segment that doesn't exist without an error.
+    await getSendLitSegment(teamApiKey, segmentId, { config: cfg });
     await deleteSendLitSegment(teamApiKey, segmentId, { config: cfg });
     return { ok: true, value: { success: true } };
   } catch (err) {

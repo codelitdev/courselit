@@ -19,6 +19,7 @@ import {
   stripLiveSessionLinks,
 } from "@courselit/lesson-content";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { issueCertificatesAfterLessonRemoval } from "./certificates.js";
 import * as schema from "./db/schema/index.js";
 import {
   checkLessonMedia,
@@ -304,6 +305,19 @@ function lessonMediaValidation(
   );
 }
 
+/**
+ * Whether learners can open a SCORM lesson: it has its package, and that same
+ * package was processed, which is what stores the page to launch.
+ */
+export function scormPackageReady(
+  content: Record<string, unknown>,
+  mediaPublicId: string | null,
+): boolean {
+  if (!mediaPublicId) return false;
+  if (typeof content.launchUrl !== "string" || !content.launchUrl) return false;
+  return content.mediaId === undefined || content.mediaId === mediaPublicId;
+}
+
 type PageWrite = {
   content?: Record<string, unknown>;
   markdown?: string;
@@ -495,6 +509,9 @@ async function transactionResult<T>(
   }
 }
 
+/** A relative schedule waits at least one day. */
+const MIN_DRIP_DELAY_SECONDS = 86_400;
+
 function normalizeSectionDrip(
   input: SectionDripInput,
   existing?: Pick<
@@ -517,6 +534,14 @@ function normalizeSectionDrip(
     ? (input.dripType ?? null)
     : (existing?.dripType ?? null);
   const dripEnabled = input.dripEnabled ?? existing?.dripEnabled ?? false;
+  // Checked only when the schedule changes, so a section saved without a usable
+  // one before still saves other edits, such as its title.
+  const changesSchedule =
+    explicitType ||
+    input.dripEnabled !== undefined ||
+    input.dripDelaySeconds !== undefined ||
+    input.dripAt !== undefined;
+  if (changesSchedule && dripEnabled && dripType === null) return { ok: false };
 
   // Clearing the release type also clears the values belonging to the old
   // release mode. This keeps PATCH convenient and satisfies the database
@@ -543,6 +568,14 @@ function normalizeSectionDrip(
     (dripType === null && (dripDelaySeconds !== null || dripAt !== null)) ||
     (dripType === "relative-date" && (dripDelaySeconds === null || dripAt !== null)) ||
     (dripType === "exact-date" && (dripDelaySeconds !== null || dripAt === null))
+  ) {
+    return { ok: false };
+  }
+  if (
+    changesSchedule &&
+    dripEnabled &&
+    dripType === "relative-date" &&
+    (dripDelaySeconds ?? 0) < MIN_DRIP_DELAY_SECONDS
   ) {
     return { ok: false };
   }
@@ -879,7 +912,10 @@ export async function createLesson(
           eq(schema.products.schoolId, ctx.tenantId!),
         ),
       )
-      .limit(1);
+      .limit(1)
+      // Locked, so lessons and sections created at once take their positions
+      // one after another instead of the same one.
+      .for("no key update");
     const product = products[0];
     if (!product) {
       return { ok: false as const, error: createPlatformError("not_found") };
@@ -974,6 +1010,13 @@ export async function createLesson(
       const mediaCheck = lessonMediaValidation(row.type, media[0]);
       if (!mediaCheck.ok) return mediaCheck;
       mediaInternalId = media[0].id;
+    }
+    if (
+      row.type === "scorm" &&
+      status === "published" &&
+      !scormPackageReady(content, input.mediaId ?? null)
+    ) {
+      return lessonValidationError("scorm_package_required");
     }
     await tx.insert(schema.lessons).values(row);
     if (mediaInternalId) {
@@ -1189,29 +1232,7 @@ export async function updateLesson(
         mediaInternalId = media[0].id;
         mediaPublicId = media[0].publicId;
       }
-      await tx
-        .delete(schema.mediaReferences)
-        .where(
-          and(
-            eq(schema.mediaReferences.schoolId, ctx.tenantId!),
-            eq(schema.mediaReferences.resourceType, "lesson_media"),
-            eq(schema.mediaReferences.resourceInternalId, row.id),
-          ),
-        );
-      if (mediaInternalId) {
-        await tx.insert(schema.mediaReferences).values({
-          id: uuidv7(clock),
-          schoolId: ctx.tenantId!,
-          mediaId: mediaInternalId,
-          resourceType: "lesson_media",
-          resourceInternalId: row.id,
-          resourcePublicId: row.publicId,
-          parentResourceInternalId: null,
-          parentResourcePublicId: null,
-          createdAt: now,
-          updatedAt: now,
-        });
-      }
+      await replaceLessonMedia(tx, row, mediaInternalId, clock);
     } else {
       const media = await tx
         .select({ publicId: schema.media.publicId })
@@ -1227,6 +1248,10 @@ export async function updateLesson(
         )
         .limit(1);
       mediaPublicId = media[0]?.publicId ?? null;
+    }
+    if (row.type === "scorm" && goingLive && !scormPackageReady(content, mediaPublicId)) {
+      // Thrown, because the media above may already have been changed.
+      throw new RollbackWith(lessonValidationError("scorm_package_required"));
     }
     if (contentSent || content !== row.content) {
       await syncPageMedia(tx, ctx, row, { content, draftContent }, clock);
@@ -1252,6 +1277,18 @@ export async function updateLesson(
       throw new RollbackWith(contentVersionConflict(null));
     }
     next.contentVersion = updated[0].contentVersion;
+    if (row.status === "published" && status !== "published") {
+      await issueCertificatesAfterLessonRemoval(
+        tx,
+        {
+          schoolId: ctx.tenantId!,
+          productId: row.productId,
+          actorId: ctx.principalId,
+          requestId: ctx.requestId,
+        },
+        clock,
+      );
+    }
     await tx.insert(schema.auditEvents).values({
       id: uuidv7(clock),
       schoolId: ctx.tenantId,
@@ -1269,6 +1306,38 @@ export async function updateLesson(
       ok: true as const,
       value: lessonDetailToDto({ ...row, ...next }, sectionPublicId, mediaPublicId),
     };
+  });
+}
+
+/** Makes `mediaInternalId` the lesson's own file, or leaves it without one. */
+export async function replaceLessonMedia(
+  tx: AppDb,
+  lesson: Pick<typeof schema.lessons.$inferSelect, "id" | "publicId" | "schoolId">,
+  mediaInternalId: string | null,
+  clock: Clock,
+): Promise<void> {
+  await tx
+    .delete(schema.mediaReferences)
+    .where(
+      and(
+        eq(schema.mediaReferences.schoolId, lesson.schoolId),
+        eq(schema.mediaReferences.resourceType, "lesson_media"),
+        eq(schema.mediaReferences.resourceInternalId, lesson.id),
+      ),
+    );
+  if (!mediaInternalId) return;
+  const now = clock.now();
+  await tx.insert(schema.mediaReferences).values({
+    id: uuidv7(clock),
+    schoolId: lesson.schoolId,
+    mediaId: mediaInternalId,
+    resourceType: "lesson_media",
+    resourceInternalId: lesson.id,
+    resourcePublicId: lesson.publicId,
+    parentResourceInternalId: null,
+    parentResourcePublicId: null,
+    createdAt: now,
+    updatedAt: now,
   });
 }
 
@@ -1519,6 +1588,18 @@ export async function deleteLesson(
         ),
       );
     await tx.delete(schema.lessons).where(eq(schema.lessons.id, row.id));
+    if (row.status === "published") {
+      await issueCertificatesAfterLessonRemoval(
+        tx as unknown as AppDb,
+        {
+          schoolId: ctx.tenantId!,
+          productId: row.productId,
+          actorId: ctx.principalId,
+          requestId: ctx.requestId,
+        },
+        clock,
+      );
+    }
     await tx.insert(schema.auditEvents).values({
       id: uuidv7(clock),
       schoolId: ctx.tenantId,
@@ -1585,7 +1666,10 @@ export async function createSection(
           eq(schema.products.publicId, productPublicId),
         ),
       )
-      .limit(1);
+      .limit(1)
+      // Locked, so lessons and sections created at once take their positions
+      // one after another instead of the same one.
+      .for("no key update");
     const product = products[0];
     if (!product) {
       return { ok: false as const, error: createPlatformError("not_found") };

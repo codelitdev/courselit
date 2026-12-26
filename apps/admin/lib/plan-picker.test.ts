@@ -10,6 +10,7 @@ import {
   resolveSetupEntry,
   schoolAlreadyLive,
   schoolGoesLive,
+  siteSwitchingOn,
 } from "./plan-picker";
 
 const base = {
@@ -389,6 +390,23 @@ describe("schoolGoesLive", () => {
         schoolStatus: "suspended",
       }),
     ).toBe(false);
+  });
+});
+
+describe("siteSwitchingOn", () => {
+  it("is on its way while a paid school waits to be activated", () => {
+    expect(siteSwitchingOn({ online: true, schoolStatus: "pending_checkout" })).toBe(
+      true,
+    );
+    expect(siteSwitchingOn({ online: true, schoolStatus: "imported" })).toBe(true);
+  });
+
+  it("is over once the school is active, and never starts without a plan", () => {
+    expect(siteSwitchingOn({ online: true, schoolStatus: "active" })).toBe(false);
+    expect(siteSwitchingOn({ online: true })).toBe(false);
+    expect(siteSwitchingOn({ online: false, schoolStatus: "pending_checkout" })).toBe(
+      false,
+    );
   });
 });
 

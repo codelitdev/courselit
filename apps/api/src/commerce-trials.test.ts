@@ -10,6 +10,7 @@ import { type PaymentProvider, paymentProviderFromSettings } from "./payments.js
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 const NOW = new Date("2026-03-05T00:00:00.000Z");
 const NOW_SECONDS = Math.floor(NOW.getTime() / 1000);
@@ -288,6 +289,7 @@ async function trialProduct(
       trialRequiresPaymentMethod: options.requirePaymentMethod ?? true,
     })
     .where(eq(schema.storefrontPlans.publicId, planId));
+  await ensureLiveLesson(env.runtime, productId);
   await dispatch(env.runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,

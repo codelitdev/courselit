@@ -1,18 +1,20 @@
 import { describe, expect, it } from "bun:test";
-import { uuidv7 } from "@codelitdev/platform";
+import { type Clock, uuidv7 } from "@codelitdev/platform";
 import { and, eq, inArray } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { queueSendLitContactSync } from "./contacts.js";
 import { dispatch } from "./dispatch.js";
-import { processDripEmails } from "./drip-emails.js";
+import { oldestPerLearner, processDripEmails } from "./drip-emails.js";
+import { upsertLearnerMembership } from "./learner-memberships.js";
 import {
   processNextIntegrationJob,
   type SendLitOperations,
 } from "./integration-provisioning.js";
-import { fromSendLitTrigger, toSendLitTrigger } from "./mail-triggers.js";
+import { fromSendLitTrigger, MailEventName, toSendLitTrigger } from "./mail-triggers.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 const sendLitConfig = {
   server: "http://sendlit.test",
@@ -55,6 +57,7 @@ async function setUp() {
     headers: adminHeaders,
     body: { name: "Free access", kind: "free", amountMinor: 0 },
   });
+  await ensureLiveLesson(runtime, productId);
   await dispatch(runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,
@@ -404,6 +407,7 @@ async function dripSection(
   adminHeaders: Record<string, string>,
   productId: string,
   extra: Record<string, unknown> = {},
+  options: { lessonStatus?: "draft" | "published" } = {},
 ) {
   const createdSection = await dispatch(runtime, {
     method: "POST",
@@ -424,7 +428,26 @@ async function dripSection(
     },
   });
   expect(updated.status).toBe(200);
-  return { sectionId, section: updated.body as { dripEmailEnabled: boolean } };
+  const lesson = await dispatch(runtime, {
+    method: "POST",
+    path: `/v1/products/${productId}/lessons`,
+    headers: adminHeaders,
+    body: {
+      title: "Week 2 lesson",
+      sectionId,
+      content: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }],
+      },
+      status: options.lessonStatus ?? "published",
+    },
+  });
+  expect(lesson.status).toBe(201);
+  return {
+    sectionId,
+    lessonId: (lesson.body as { id: string }).id,
+    section: updated.body as { dripEmailEnabled: boolean },
+  };
 }
 
 async function queuedEmails(runtime: Awaited<ReturnType<typeof setUp>>["runtime"]) {
@@ -456,6 +479,81 @@ async function unlockNotifications(
 
 const beforeUnlock = () => freezeRuntimeClock(new Date("2026-03-01T12:00:00.000Z"));
 const afterUnlock = () => freezeRuntimeClock(new Date("2026-03-02T01:00:00.000Z"));
+
+/** Gives the learner a second way into the product, as a community plan does. */
+async function includeInPlan(
+  runtime: Awaited<ReturnType<typeof setUp>>["runtime"],
+  input: { schoolId: string; schoolAccountId: string; productId: string; clock: Clock },
+) {
+  const member = { schoolId: input.schoolId, schoolAccountId: input.schoolAccountId };
+  const [community] = await runtime.db
+    .select()
+    .from(schema.communities)
+    .where(eq(schema.communities.schoolId, input.schoolId));
+  const parent = await upsertLearnerMembership(
+    runtime.db,
+    {
+      ...member,
+      entityType: "community",
+      entityId: community!.publicId,
+      status: "active",
+    },
+    input.clock,
+  );
+  return upsertLearnerMembership(
+    runtime.db,
+    {
+      ...member,
+      entityType: "product",
+      entityId: input.productId,
+      status: "active",
+      isIncludedInPlan: true,
+      parentMembershipId: parent.id,
+      paymentPlanId: "pln_community",
+    },
+    input.clock,
+  );
+}
+
+describe("getting a product a second way (#1381)", () => {
+  it("doesn't start the product's sequences again while the learner has access", async () => {
+    const { runtime, clock, world, adminHeaders, productId } = await setUp();
+    try {
+      const purchases = async () =>
+        (
+          await runtime.db
+            .select({ payload: schema.integrationOutboxJobs.payload })
+            .from(schema.integrationOutboxJobs)
+            .where(eq(schema.integrationOutboxJobs.type, "track_sendlit_event"))
+        ).filter(
+          (job) =>
+            (job.payload as { eventName: string }).eventName ===
+            MailEventName.PRODUCT_PURCHASED,
+        ).length;
+      const account = await grantMembership(runtime, adminHeaders, productId);
+      expect(await purchases()).toBe(1);
+
+      const included = await includeInPlan(runtime, {
+        schoolId: world.schoolA.id,
+        schoolAccountId: account.id,
+        productId,
+        clock,
+      });
+      expect(included.status).toBe("active");
+      expect(await purchases()).toBe(1);
+
+      // Once no access is left, getting it back is a new start.
+      await runtime.db
+        .update(schema.learnerMemberships)
+        .set({ status: "expired" })
+        .where(eq(schema.learnerMemberships.entityId, productId));
+      await grantMembership(runtime, adminHeaders, productId);
+      expect(await purchases()).toBe(2);
+    } finally {
+      await runtime.close();
+    }
+  });
+});
 
 describe("section unlock notifications", () => {
   it("turns on when a section starts dripping and tells each learner once", async () => {
@@ -495,6 +593,86 @@ describe("section unlock notifications", () => {
     expect(await processDripEmails(runtime.db, afterUnlock())).toBe(0);
     expect(await unlockNotifications(runtime)).toHaveLength(1);
     await runtime.close();
+  });
+
+  it("tells a learner with two kinds of access once (#1386)", async () => {
+    const { runtime, clock, world, adminHeaders, productId } = await setUp();
+    try {
+      await dripSection(runtime, adminHeaders, productId, {
+        dripType: "exact-date",
+        dripDelaySeconds: null,
+        dripAt: "2026-03-02T00:00:00.000Z",
+      });
+      const account = await grantMembership(runtime, adminHeaders, productId);
+      await includeInPlan(runtime, {
+        schoolId: world.schoolA.id,
+        schoolAccountId: account.id,
+        productId,
+        clock,
+      });
+      const mine = await runtime.db
+        .select()
+        .from(schema.learnerMemberships)
+        .where(
+          and(
+            eq(schema.learnerMemberships.schoolAccountId, account.id),
+            eq(schema.learnerMemberships.entityType, "product"),
+          ),
+        );
+      expect(mine.map((row) => row.status)).toEqual(["active", "active"]);
+
+      expect(await processDripEmails(runtime.db, afterUnlock())).toBe(1);
+      expect(await processDripEmails(runtime.db, afterUnlock())).toBe(0);
+
+      // Losing the access they were told through doesn't tell them again.
+      const [delivery] = await runtime.db
+        .select()
+        .from(schema.sectionDripEmailDeliveries);
+      await runtime.db
+        .update(schema.learnerMemberships)
+        .set({ status: "expired" })
+        .where(eq(schema.learnerMemberships.id, delivery!.membershipId));
+      expect(await processDripEmails(runtime.db, afterUnlock())).toBe(0);
+      expect(await unlockNotifications(runtime)).toHaveLength(1);
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("waits until the course is live and the section has a lesson (#1386)", async () => {
+    const { runtime, adminHeaders, productId } = await setUp();
+    try {
+      const { lessonId } = await dripSection(
+        runtime,
+        adminHeaders,
+        productId,
+        {},
+        { lessonStatus: "draft" },
+      );
+      await grantMembership(runtime, adminHeaders, productId);
+      const set = async (path: string, status: string) =>
+        expect(
+          (
+            await dispatch(runtime, {
+              method: "PATCH",
+              path,
+              headers: adminHeaders,
+              body: { status },
+            })
+          ).status,
+        ).toBe(200);
+
+      expect(await processDripEmails(runtime.db, afterUnlock())).toBe(0);
+      await set(`/v1/lessons/${lessonId}`, "published");
+      await set(`/v1/products/${productId}`, "draft");
+      expect(await processDripEmails(runtime.db, afterUnlock())).toBe(0);
+      expect(await unlockNotifications(runtime)).toHaveLength(0);
+
+      await set(`/v1/products/${productId}`, "published");
+      expect(await processDripEmails(runtime.db, afterUnlock())).toBe(1);
+    } finally {
+      await runtime.close();
+    }
   });
 
   it("is written in the school's learner language", async () => {
@@ -582,5 +760,26 @@ describe("section unlock notifications", () => {
     expect(await unlockNotifications(runtime)).toHaveLength(1);
     expect((await queuedEmails(runtime)).slice(before)).toHaveLength(0);
     await runtime.close();
+  });
+});
+
+describe("oldestPerLearner", () => {
+  const row = (id: string, schoolAccountId: string, day: number) => ({
+    membership: { id, schoolAccountId, createdAt: new Date(Date.UTC(2026, 2, day)) },
+  });
+  const ids = (...rows: ReturnType<typeof row>[]) =>
+    oldestPerLearner(rows).map((kept) => kept.membership.id);
+
+  it("keeps one membership per learner, the oldest", () => {
+    expect(ids(row("b", "ana", 5), row("a", "ana", 2), row("c", "ben", 9))).toEqual([
+      "a",
+      "c",
+    ]);
+    expect(ids()).toEqual([]);
+  });
+
+  it("picks the same one whatever the order when both are equally old", () => {
+    expect(ids(row("b", "ana", 5), row("a", "ana", 5))).toEqual(["a"]);
+    expect(ids(row("a", "ana", 5), row("b", "ana", 5))).toEqual(["a"]);
   });
 });

@@ -30,9 +30,11 @@ export const contactTools: McpToolModule = (deps) => [
         page: number;
         rowsPerPage: number;
       };
-      return listContacts(deps.db, context, parsed, deps.clock, {
+      const result = await listContacts(deps.db, context, parsed, deps.clock, {
         config: deps.sendLit,
       });
+      if (!result.ok) return { error: result.error };
+      return result.value;
     },
   },
   {

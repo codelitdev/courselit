@@ -8,6 +8,7 @@ import {
   operationPermissionsAllow,
 } from "./auth/operation-policy.js";
 import type { DispatchDeps } from "./deps.js";
+import { withMediaLinkClient } from "./media-links.js";
 import { contactTools } from "./mcp-tools/contacts.js";
 import type { CourseLitMcpTool, Ctx } from "./mcp-tools/context.js";
 import { courseTools } from "./mcp-tools/courses.js";
@@ -93,7 +94,13 @@ function courseLitTools(deps: DispatchDeps): CourseLitMcpTool[] {
     ...contactTools(deps),
   ];
   const names = new Set(handWritten.map((tool) => tool.name));
-  return [...handWritten, ...operationTools(deps, names)].map(guardMcpTool);
+  return [...handWritten, ...operationTools(deps, names)]
+    .map((tool) => ({
+      ...tool,
+      handler: (input: Parameters<typeof tool.handler>[0]) =>
+        withMediaLinkClient(deps, () => tool.handler(input)),
+    }))
+    .map(guardMcpTool);
 }
 
 export function createCourseLitMcp(deps: DispatchDeps): McpServerKit<Ctx> {

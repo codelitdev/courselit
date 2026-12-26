@@ -17,6 +17,7 @@ import { CourseLitLoading } from "@/components/course-lit-loader";
 import { usePriceText } from "@/components/use-price-text";
 import { LearnerShell } from "@/components/layout/learner-shell";
 import {
+  gotForFree,
   manageSubscriptionLink,
   partlyRefunded,
   purchaseGivesAccess,
@@ -124,7 +125,9 @@ function PurchaseCard({ purchase }: { purchase: Purchase }) {
               ? t("partlyRefunded")
               : ended
                 ? t("trialEndedBadge")
-                : t(`statuses.${purchase.status}`)}
+                : gotForFree(purchase)
+                  ? t("planKinds.free")
+                  : t(`statuses.${purchase.status}`)}
           </LearnerBadge>
           {purchaseGivesAccess(purchase) ? (
             <LearnerButton asChild size="sm" variant="outline">

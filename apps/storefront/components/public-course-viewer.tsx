@@ -53,7 +53,7 @@ import {
   communityAccessTextFor,
   communityPlansIncludingProduct,
 } from "@/lib/community-plans";
-import { lessonForwardHref } from "@/lib/course-viewer-nav";
+import { lessonForwardHref, overviewLesson } from "@/lib/course-viewer-nav";
 import { checkoutRefusal, useLearnerErrorMessage } from "@/lib/learner-errors";
 import { requestLessonCompletion, tracksLessonCompletion } from "@/lib/lesson-completion";
 import { lessonLockState } from "@/lib/lesson-lock";
@@ -325,7 +325,7 @@ function CourseOverview({
   const formatPlan = useFormatPlan();
   const searchParams = useSearchParams();
   const entryPoint = courseViewerEntryPointFromParam(searchParams.get("from"));
-  const firstLesson = product.lessons.find(hasLessonContent);
+  const target = overviewLesson(product.lessons, hasLessonContent);
   const description = parseProductDescription(product.description);
   const defaultPlan = product.plans.find((plan) => plan.isDefault) ?? product.plans[0];
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
@@ -384,19 +384,26 @@ function CourseOverview({
       ) : null}
 
       {(product.enrolled || previewToken) &&
-      (product.kind !== "download" || firstLesson) ? (
+      product.kind !== "download" &&
+      !target ? (
+        <LearnerText2 className="text-muted-foreground">
+          {t("overview.noLessonsYet")}
+        </LearnerText2>
+      ) : null}
+
+      {(product.enrolled || previewToken) &&
+      target &&
+      (product.kind !== "download" || target.open) ? (
         <div className="flex justify-end">
           <Link
             href={courseViewerHref(
-              firstLesson
-                ? courseViewerPath(productSlug, product.id, firstLesson.id)
-                : courseViewerPath(productSlug, product.id),
+              courseViewerPath(productSlug, product.id, target.lesson.id),
               previewToken,
               entryPoint,
             )}
           >
             <Button type="button">
-              {firstLesson
+              {target.open
                 ? product.enrolled
                   ? t("overview.continueLearning")
                   : t("overview.startLearning")

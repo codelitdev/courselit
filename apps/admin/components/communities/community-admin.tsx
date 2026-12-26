@@ -1,6 +1,7 @@
 "use client";
 
 import { goLiveErrorMessage } from "@/lib/go-live-errors";
+import { privateImageErrorMessage } from "@/lib/private-image";
 import { orderBumpErrorMessage } from "@/lib/order-bump";
 import {
   BarChart3,
@@ -37,7 +38,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/codelit/dropdown-menu";
 import { truncateText } from "@/lib/truncate";
-import { hasSchoolPermission } from "@/lib/school-permissions";
+import { hasSchoolPermission, missingCommunityPermission } from "@/lib/school-permissions";
 import { storefrontUrl } from "@/lib/storefront-url";
 import { CommunityAnalytics } from "./community-analytics";
 import { CommunityDetails } from "./community-details";
@@ -82,6 +83,8 @@ function communityApiErrorMessage(error: ApiError | null, fallback: string) {
   if (error?.details?.reason === "refund_failed") {
     return "The payment provider couldn't refund this payment, so the request is still waiting. Try again, or check your payment settings.";
   }
+  const privateImage = privateImageErrorMessage(error?.details?.reason);
+  if (privateImage) return privateImage;
   const goLive = goLiveErrorMessage(error?.details?.reason);
   if (goLive) return goLive;
   const orderBump = orderBumpErrorMessage(error?.details?.reason);
@@ -226,12 +229,18 @@ export function CommunityAdmin() {
 
   useEffect(() => {
     if (!school) return;
+    if (!hasSchoolPermission(school, "communities:read")) {
+      setLoading(false);
+      return;
+    }
     let active = true;
     void (async () => {
       const detail = await request<Community>("/api/v1/community");
       const id = encodeURIComponent(detail.id);
       const [salesPage, planBody] = await Promise.all([
-        request<SalesPage>(`/api/v1/sales-pages/community/${id}`).catch(() => null),
+        hasSchoolPermission(school, "storefront:read")
+          ? request<SalesPage>(`/api/v1/sales-pages/community/${id}`).catch(() => null)
+          : null,
         request<{ items?: StorefrontPlan[] }>(`/api/v1/communities/${id}/plans`),
       ]);
       if (!active) return;
@@ -297,14 +306,10 @@ export function CommunityAdmin() {
   }
 
   function renderBody() {
-    if (!community || !school) return null;
-    if (
-      !canWrite &&
-      !((section === "reports" || section === "posts") && canModerate) &&
-      !(section === "analytics" && canReadAnalytics)
-    ) {
-      return <PermissionMessage permission="communities:write" />;
-    }
+    if (!school) return null;
+    const missing = missingCommunityPermission(section, school);
+    if (missing) return <PermissionMessage permission={missing} />;
+    if (!community) return null;
     if (!community.enabled && section === "setup") {
       return (
         <CommunitySetup

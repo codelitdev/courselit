@@ -102,7 +102,14 @@ export function CommunityDetails({
     bannerOn,
     joiningReasonText,
   });
-  useUnsavedChangesWarning(dirty.any);
+  useUnsavedChangesWarning(dirty.any, async () => {
+    const saved = [
+      !dirty.details || (await saveDetails()),
+      !dirty.banner || (await saveBanner()),
+      !dirty.question || (await saveQuestion()),
+    ];
+    return saved.every(Boolean);
+  });
 
   async function update(
     key: NonNullable<typeof saving>,
@@ -138,13 +145,14 @@ export function CommunityDetails({
   }
 
   async function saveDetails() {
-    if (!dirty.details || !name.trim()) return;
+    if (!dirty.details || !name.trim()) return false;
     const updated = await update(
       "details",
       { name: name.trim(), description },
       "Details saved.",
     );
     if (updated) setName(updated.name);
+    return updated !== null;
   }
 
   function discardDetails() {
@@ -154,9 +162,10 @@ export function CommunityDetails({
   }
 
   async function saveBanner() {
-    if (!dirty.banner) return;
+    if (!dirty.banner) return false;
     const updated = await update("banner", { banner }, "Welcome banner saved.");
     if (updated) setBanner(updated.banner);
+    return updated !== null;
   }
 
   function discardBanner() {
@@ -205,8 +214,13 @@ export function CommunityDetails({
   }
 
   async function saveQuestion() {
-    if (!dirty.question) return;
-    await update("question", { joiningReasonText }, "Question saved.");
+    if (!dirty.question) return false;
+    const updated = await update(
+      "question",
+      { joiningReasonText },
+      "Question saved.",
+    );
+    return updated !== null;
   }
 
   function discardQuestion() {

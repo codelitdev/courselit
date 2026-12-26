@@ -7,6 +7,7 @@ import {
   aiStatusAfterPoll,
   buildFlow,
   canSubmitSubdomain,
+  buildCopy,
   deriveSiteDomain,
   detectLocaleDefaults,
   ERROR_COPY,
@@ -15,6 +16,9 @@ import {
   hasUploadsInFlight,
   isValidSubdomain,
   nextStep,
+  laterItems,
+  liveSubtitle,
+  offerSavedToast,
   offerSharePath,
   parseDraft,
   previousStep,
@@ -22,7 +26,7 @@ import {
   resumeRows,
   sanitizeSubdomainInput,
   serializeDraft,
-  slugify,
+  subdomainFromName,
   showsPlanStep,
   stepperGroups,
   stepperIndex,
@@ -114,16 +118,11 @@ describe("subdomain rules", () => {
     expect(isValidSubdomain("a".repeat(63))).toBe(true);
   });
 
-  it("slugifies school names", () => {
-    expect(slugify("Inkwell Studio")).toBe("inkwell-studio");
-    expect(slugify("  Café  Münster!! ")).toBe("cafe-munster");
-    expect(slugify("---")).toBe("");
-    expect(slugify("a".repeat(80)).length).toBe(63);
-  });
-
-  it("joins words across apostrophes", () => {
-    expect(slugify("Lena's Template Shop")).toBe("lenas-template-shop");
-    expect(slugify("Lena’s Template Shop")).toBe("lenas-template-shop");
+  it("suggests a subdomain from the school's name", () => {
+    expect(subdomainFromName("  Café  Münster!! ")).toBe("cafe-munster");
+    expect(subdomainFromName("Lena’s Template Shop")).toBe("lenas-template-shop");
+    expect(subdomainFromName("---")).toBe("");
+    expect(subdomainFromName("a".repeat(80)).length).toBe(63);
   });
 
   it("sanitizes typed subdomains", () => {
@@ -209,6 +208,24 @@ describe("validation", () => {
     expect(validateBuild(download).files).toBeDefined();
     download.download.files = [file()];
     expect(validateBuild(download)).toEqual({});
+  });
+
+  it("lets a download without files through only while the school has no plan (#1393)", () => {
+    const data = emptyWizardData();
+    data.offer = "download";
+    expect(validateBuild(data, { uploadsNeedPlan: true })).toEqual({
+      title: ERROR_COPY.downloadTitle,
+    });
+    data.download.title = "Guide";
+    expect(validateBuild(data, { uploadsNeedPlan: true })).toEqual({});
+    expect(validateBuild(data, { uploadsNeedPlan: false }).files).toBe(ERROR_COPY.files);
+
+    expect(buildCopy("download", { uploadsNeedPlan: true }).sub).toContain("chosen a plan");
+    expect(buildCopy("download").sub).toBe("Upload your files and set a price.");
+    expect(offerSavedToast(data)).toContain("saved as a draft");
+    data.refs = { productId: "prd_1", published: false };
+    expect(liveSubtitle(data)).toContain("Add its files to publish it");
+    expect(laterItems(data)).toEqual(["Add files to publish Guide"]);
   });
 
   it("detects uploads in flight", () => {
@@ -410,6 +427,13 @@ describe("showsPlanStep", () => {
         step: "plan",
       }),
     ).toBe(true);
+  });
+
+  it("keeps counting Plan on the last screen once it was shown", () => {
+    const live = { ...base, schoolKnown: true, siteOnline: true, step: "live" as const };
+    expect(showsPlanStep({ ...live, planVisited: true })).toBe(true);
+    expect(showsPlanStep({ ...live, planVisited: false })).toBe(false);
+    expect(showsPlanStep({ ...live, planVisited: true, hosted: false })).toBe(false);
   });
 });
 

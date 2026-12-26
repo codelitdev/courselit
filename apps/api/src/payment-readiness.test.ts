@@ -12,6 +12,7 @@ import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { addLiveDownloadFile } from "./test-download-files.js";
 import { signInLearner } from "./test-learner-auth.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
 
@@ -199,6 +200,7 @@ describe.serial("product plans without a payment provider", () => {
     const t = await setup();
     try {
       const productId = await createProduct(t);
+      await ensureLiveLesson(t.runtime, productId);
       for (const body of [PAID_PLAN, INSTALLMENT_PLAN]) {
         const refused = await addPlan(t, productId, body);
         expect(refused.status).toBe(409);
@@ -244,6 +246,7 @@ describe.serial("product plans without a payment provider", () => {
     const t = await setup({ override: true });
     try {
       const productId = await createProduct(t);
+      await ensureLiveLesson(t.runtime, productId);
       expect((await addPlan(t, productId, PAID_PLAN)).status).toBe(201);
     } finally {
       await t.runtime.close();
@@ -256,6 +259,7 @@ describe.serial("going live", () => {
     const t = await setup();
     try {
       const productId = await createProduct(t);
+      await ensureLiveLesson(t.runtime, productId);
       await insertPaidPlan(t, "product", productId);
       const refused = await publish(t, productId);
       expect(refused.status).toBe(400);
@@ -273,6 +277,7 @@ describe.serial("going live", () => {
     const t = await setup();
     try {
       const productId = await createProduct(t);
+      await ensureLiveLesson(t.runtime, productId);
       await insertPaidPlan(t, "product", productId);
       await connectStripe(t);
       expect((await publish(t, productId)).status).toBe(200);
@@ -285,6 +290,7 @@ describe.serial("going live", () => {
     const t = await setup();
     try {
       const productId = await createProduct(t);
+      await ensureLiveLesson(t.runtime, productId);
       await insertPaidPlan(t, "product", productId);
       await connectStripe(t);
       expect((await publish(t, productId)).status).toBe(200);
@@ -334,11 +340,27 @@ describe.serial("going live", () => {
     }
   });
 
-  it("does not ask a course for files", async () => {
+  it("needs a live lesson before a course goes live (#1353)", async () => {
     const t = await setup();
     try {
       const productId = await createProduct(t, "course");
       expect((await addPlan(t, productId, FREE_PLAN)).status).toBe(201);
+      const empty = await publish(t, productId);
+      expect(empty.status).toBe(400);
+      expect(reason(empty)).toBe("course_lessons_required");
+
+      const lesson = await dispatch(t.runtime, {
+        method: "POST",
+        path: `/v1/products/${productId}/lessons`,
+        headers: t.headers,
+        body: { title: "Welcome", type: "page" },
+      });
+      expect(lesson.status).toBe(201);
+      const draftOnly = await publish(t, productId);
+      expect(draftOnly.status).toBe(400);
+      expect(reason(draftOnly)).toBe("course_lessons_required");
+
+      await ensureLiveLesson(t.runtime, productId);
       expect((await publish(t, productId)).status).toBe(200);
     } finally {
       await t.runtime.close();
@@ -481,6 +503,7 @@ describe.serial("community plans without a payment provider", () => {
     const t = await setup();
     try {
       const productId = await createProduct(t);
+      await ensureLiveLesson(t.runtime, productId);
       expect((await addPlan(t, productId, FREE_PLAN)).status).toBe(201);
       const paidId = await insertPaidPlan(t, "product", productId);
       expect((await publish(t, productId)).status).toBe(200);
@@ -559,6 +582,65 @@ describe.serial("prices below the payment provider's minimum", () => {
         await t.runtime.db
           .update(schema.storefrontPlans)
           .set({ oneTimeAmount: 0.1, amountMinor: 10 })
+          .where(eq(schema.storefrontPlans.publicId, planId));
+        expect((await edit({ name: "Renamed" })).status).toBe(200);
+        expect((await edit({ oneTimeAmount: 5 })).status).toBe(200);
+      } finally {
+        await t.runtime.close();
+      }
+    });
+  }
+});
+
+describe.serial("prices above what can be charged (#1389)", () => {
+  for (const entity of ["product", "community"] as const) {
+    it(`refuses them on a ${entity} plan, and keeps older ones editable`, async () => {
+      const t = await setup();
+      try {
+        await connectStripe(t);
+        const entityId =
+          entity === "product"
+            ? await createProduct(t)
+            : (await firstCommunity(t)).publicId;
+        if (entity === "community") await archiveCommunityPlans(t, entityId);
+        const send = (method: string, path: string, body: unknown) =>
+          dispatch(t.runtime, { method, path, headers: t.headers, body });
+        const add = (amount: number) =>
+          send(
+            "POST",
+            entity === "product"
+              ? `/v1/products/${entityId}/plans`
+              : `/v1/communities/${entityId}/plans`,
+            { name: "Dear", type: "onetime", oneTimeAmount: amount },
+          );
+        // The last one is too large to hold as a whole number of cents.
+        for (const amount of [1_000_000, 22_000_000, 1e15]) {
+          const refused = await add(amount);
+          expect(refused.status).toBe(400);
+          expect(reason(refused)).toBe("amount_above_maximum");
+        }
+        expect(((await add(1_000_000)).body as { details: unknown }).details).toMatchObject({
+          maximumAmountMinor: 99_999_999,
+          currency: "USD",
+        });
+
+        const created = await add(999_999.99);
+        expect(created.status).toBe(201);
+        const planId = (created.body as { id: string }).id;
+        const edit = (body: Record<string, unknown>) =>
+          send(
+            "PATCH",
+            entity === "product" ? `/v1/plans/${planId}` : `/v1/community-plans/${planId}`,
+            body,
+          );
+        const raised = await edit({ oneTimeAmount: 22_000_000 });
+        expect(raised.status).toBe(400);
+        expect(reason(raised)).toBe("amount_above_maximum");
+
+        // Saved before prices were checked.
+        await t.runtime.db
+          .update(schema.storefrontPlans)
+          .set({ oneTimeAmount: 2_000_000, amountMinor: 200_000_000 })
           .where(eq(schema.storefrontPlans.publicId, planId));
         expect((await edit({ name: "Renamed" })).status).toBe(200);
         expect((await edit({ oneTimeAmount: 5 })).status).toBe(200);

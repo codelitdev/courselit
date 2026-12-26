@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   index,
-  integer,
   pgTable,
   text,
   timestamp,
@@ -49,7 +49,7 @@ export const communityCheckoutAttempts = pgTable(
       .notNull()
       .default("pending"),
     currency: text("currency").notNull(),
-    amountMinor: integer("amount_minor").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
     ...checkoutDiscountColumns(),
     ...checkoutTrialColumns(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
@@ -82,9 +82,9 @@ export const communityPayments = pgTable("community_payments", {
     .$type<"succeeded" | "failed" | "refunded" | "disputed">()
     .notNull(),
   currency: text("currency").notNull(),
-  amountMinor: integer("amount_minor").notNull(),
+  amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
   /** Money given back so far; a partial refund keeps the payment succeeded. */
-  refundedAmountMinor: integer("refunded_amount_minor").notNull().default(0),
+  refundedAmountMinor: bigint("refunded_amount_minor", { mode: "number" }).notNull().default(0),
   ...paymentDiscountColumns(),
   occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
@@ -106,7 +106,7 @@ export const communityInvoices = pgTable(
     providerInvoiceId: text("provider_invoice_id"),
     status: text("status").$type<"pending" | "paid" | "refunded" | "void">().notNull(),
     currency: text("currency").notNull(),
-    amountMinor: integer("amount_minor").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
     ...paymentDiscountColumns(),
     issuedAt: timestamp("issued_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),

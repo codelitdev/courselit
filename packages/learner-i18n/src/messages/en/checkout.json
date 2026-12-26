@@ -63,11 +63,14 @@
       "coupon_not_applicable": "This code can't be used with this plan.",
       "coupon_gateway_unsupported": "This code can't be used with this plan.",
       "coupon_trial_unsupported": "This code can't be used with a free trial.",
+      "coupon_below_minimum": "This code leaves less to pay than the smallest online payment allowed, so it can't be used here.",
       "rate_limited": "Too many attempts. Please wait a few minutes and try again.",
       "generic": "Unable to apply this code."
     }
   },
   "freePlan": "Free plan",
+  "installmentTerms": "{interval, select, year {{count, plural, one {# yearly payment} other {# yearly payments}}} other {{count, plural, one {# monthly payment} other {# monthly payments}}}} of {price}, {total} in total. Payments stop after the last one.",
+  "installmentTermsDiscounted": "{interval, select, year {{count, plural, one {# yearly payment} other {# yearly payments}}} other {{count, plural, one {# monthly payment} other {# monthly payments}}}}, {total} in total with your discount. Payments stop after the last one.",
   "paymentSubmitted": "Payment submitted. We’ll update access after confirmation.",
   "paymentProcessing": "Your payment is processing. This page will update automatically.",
   "access": {
@@ -94,6 +97,9 @@
     "underReview": "This payment is under review. Please contact the school for help.",
     "thankYouTrial": "Your free trial has started!",
     "trialStarted": "Your free trial has started. Your access is ready.",
+    "notCompletedTitle": "Payment not completed",
+    "notCompleted": "We haven't received a payment for this order. If you've just paid, this page updates by itself in a moment. If not, you can continue to payment.",
+    "continuePayment": "Continue to payment",
     "checking": "Checking…",
     "checkAgain": "Check status again",
     "startLearning": "Start learning",

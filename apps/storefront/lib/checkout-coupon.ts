@@ -45,6 +45,7 @@ export const COUPON_ERROR_REASONS = [
   "coupon_not_applicable",
   "coupon_gateway_unsupported",
   "coupon_trial_unsupported",
+  "coupon_below_minimum",
   "rate_limited",
 ] as const;
 export type CouponErrorReason = (typeof COUPON_ERROR_REASONS)[number];

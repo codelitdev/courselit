@@ -6,13 +6,16 @@ import {
   communityPollResultsVisible,
 } from "@courselit/api-contract/community-polls";
 import { describe, expect, it } from "bun:test";
+import type { PGlite } from "@electric-sql/pglite";
 import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
 import {
   communityPollInputFromDraft,
   communityPollView,
   communityPollVoteProblem,
   editedCommunityPoll,
   newCommunityPoll,
+  saveCommunityPollVote,
 } from "./community-polls.js";
 import * as schema from "./db/schema/index.js";
 import type { CommunityPostPoll } from "./db/schema/communities.js";
@@ -20,6 +23,7 @@ import { createPgliteRuntime } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
+import type { AppDb } from "./types.js";
 
 function settableClock(start: string): Clock & { set(at: Date): void } {
   let at = new Date(start);
@@ -410,6 +414,43 @@ describe.serial("polls in community posts (#1048)", () => {
         feed.body as { items: Array<{ id: string; poll: PollBody | null }> }
       ).items.find((entry) => entry.id === postId);
       expect(item?.poll?.options).toHaveLength(3);
+    } finally {
+      await t.runtime.close();
+    }
+  });
+
+  it("locks the post before replacing a vote, so votes sent at once don't add up", async () => {
+    const t = await setup();
+    try {
+      const created = await t.createPoll({ options: ["Mon", "Tue"] });
+      const postId = (created.body as { id: string }).id;
+      const poll = await t.read(t.voter.headers, postId);
+      const [post] = await t.runtime.db
+        .select({ id: schema.communityPosts.id })
+        .from(schema.communityPosts)
+        .where(eq(schema.communityPosts.publicId, postId));
+      // The test database runs one transaction at a time, so the race itself
+      // can't happen here; the order of the statements is what prevents it.
+      const queries: string[] = [];
+      const db = drizzle(t.runtime.client as PGlite, {
+        logger: { logQuery: (query) => queries.push(query) },
+      }) as unknown as AppDb;
+      await saveCommunityPollVote(
+        db,
+        {
+          schoolId: t.world.schoolA.id,
+          postId: post!.id,
+          schoolAccountId: t.voter.accountId,
+          optionIds: [poll.options[0]!.id],
+        },
+        t.clock,
+      );
+      const statements = queries.filter((query) =>
+        /^(select|delete|insert)/.test(query),
+      );
+      expect(statements).toHaveLength(3);
+      expect(statements[0]).toMatch(/from "community_posts" .* for update$/);
+      expect(statements[1]).toStartWith('delete from "community_poll_votes"');
     } finally {
       await t.runtime.close();
     }

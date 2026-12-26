@@ -23,6 +23,7 @@ import {
   quizOptionMark,
   quizResultView,
   restoredQuizState,
+  hasQuizAnswer,
   submitQuizAttempt,
   toggleQuizAnswer,
 } from "@/lib/quiz-attempt";
@@ -88,11 +89,16 @@ export function LessonQuiz({
   function select(questionId: string, optionId: string, multiple: boolean) {
     touched.current = true;
     setEvaluation(null);
+    setError(null);
     setAnswers((current) => toggleQuizAnswer(current, questionId, optionId, multiple));
   }
 
   async function submit() {
     touched.current = true;
+    if (!hasQuizAnswer(answers)) {
+      setError(t("quiz.errors.noAnswers"));
+      return;
+    }
     setError(null);
     setSubmitting(true);
     const result = await submitQuizAttempt({

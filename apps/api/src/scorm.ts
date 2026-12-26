@@ -8,7 +8,7 @@ import {
 } from "@codelitdev/platform";
 import { and, asc, eq } from "drizzle-orm";
 import { unzipSync } from "fflate";
-import { lessonUnlockAt, sectionUnlockAt } from "./catalog.js";
+import { lessonUnlockAt, replaceLessonMedia, sectionUnlockAt } from "./catalog.js";
 import * as schema from "./db/schema/index.js";
 import type { CourseLitPermission } from "./permissions.js";
 import { isScorm2004, organizationTitle, tagAttributes } from "./scorm-manifest.js";
@@ -473,10 +473,14 @@ export async function processScormPackage(
       scoCount: packageInfo.scoCount,
       fileCount: packageInfo.fileCount,
     };
-    await db
-      .update(schema.lessons)
-      .set({ content, updatedAt: now })
-      .where(eq(schema.lessons.id, row.lesson.id));
+    await db.transaction(async (tx) => {
+      await tx
+        .update(schema.lessons)
+        .set({ content, updatedAt: now })
+        .where(eq(schema.lessons.id, row.lesson.id));
+      // The player opens the lesson's own file, so the package becomes it.
+      await replaceLessonMedia(tx as unknown as AppDb, row.lesson, row.media.id, clock);
+    });
     return { ok: true, value: packageInfo };
   } catch (error) {
     const reason =

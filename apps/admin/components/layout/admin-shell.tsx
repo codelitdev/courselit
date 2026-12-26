@@ -2,7 +2,11 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AdminBreadcrumb } from "@/components/layout/admin-breadcrumb";
+import {
+  AdminBreadcrumb,
+  AdminPageTitle,
+  adminPageTitle,
+} from "@/components/layout/admin-breadcrumb";
 import { AdminShellContext } from "@/components/layout/admin-shell-context";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { BreadcrumbProvider } from "@/components/layout/breadcrumb-context";
@@ -10,12 +14,14 @@ import type { CurrentAccount } from "@/components/layout/nav-user";
 import type { School } from "@/components/layout/team-switcher";
 import { NotificationsBell } from "@/components/notifications/notifications-bell";
 import { SchoolStateBanner } from "@/components/layout/school-state-banner";
+import { UnsavedChangesGuard } from "@/components/mails/unsaved-changes";
 import { PermissionDeniedFeedback } from "@/components/permission-denied-feedback";
 import { SupportChatProvider } from "@/components/support-chat";
 import { CourseLitLoadingIcon } from "@/components/loading";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
+import { isSchoolOptional } from "@/lib/school-optional";
 import { resumeOfferedAt, shouldOfferResume } from "@/components/onboarding/wizard/session";
 import {
   persistInvitationToken,
@@ -24,13 +30,6 @@ import {
 import { setObservedSchool } from "../browser-observability";
 
 const RESUME_PROMPTED_KEY = "courselit.onboarding.resume-prompted";
-
-const SCHOOL_OPTIONAL_PREFIXES = [
-  "/schools",
-  "/onboarding/setup",
-  "/invitations/accept",
-  "/team-invitations",
-];
 
 function ShellLoadingOverlay({
   label,
@@ -72,9 +71,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const isFullScreenTeamInvitation = /^\/team-invitations\/[^/]+\/?$/.test(
     pathname,
   );
-  const schoolOptional = SCHOOL_OPTIONAL_PREFIXES.some((prefix) =>
-    pathname.startsWith(prefix),
-  );
+  const schoolOptional = isSchoolOptional(pathname);
   const bypassAuthentication = isLoginPage || isFullScreenTeamInvitation;
   const accessScope = bypassAuthentication
     ? "public"
@@ -291,14 +288,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, [accessScope, bypassAuthentication, router, schoolOptional]);
 
   if (isLoginPage) {
-    return <>{children}</>;
+    return (
+      <>
+        <title>{adminPageTitle(pathname, [])}</title>
+        {children}
+      </>
+    );
   }
 
   return (
     <AdminShellContext.Provider value={shellContext}>
       <SupportChatProvider schoolId={supportSchoolId}>
         <BreadcrumbProvider>
+          <AdminPageTitle />
           <Toaster />
+          <UnsavedChangesGuard />
           <PermissionDeniedFeedback />
           {isFullScreen ? (
             <div

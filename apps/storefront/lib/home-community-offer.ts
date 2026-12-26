@@ -11,7 +11,14 @@ type Community = {
   deletedAt?: string | null;
 };
 
-type Plan = { amountMinor: number; currency: string; isDefault: boolean };
+type Plan = {
+  amountMinor: number;
+  currency: string;
+  isDefault: boolean;
+  type?: CourseLitHomeOffer["planType"];
+  billingInterval?: CourseLitHomeOffer["billingInterval"];
+  installmentCount?: number | null;
+};
 
 /**
  * The school's community as a homepage offer, priced like the catalog: by its
@@ -36,6 +43,9 @@ export function communityHomeOffer(
     featuredImage: community.featuredImage ?? null,
     priceMinor: plan ? plan.amountMinor : null,
     ...(plan ? {} : { onSale: false }),
+    planType: plan?.type ?? null,
+    billingInterval: plan?.billingInterval ?? null,
+    installmentCount: plan?.installmentCount ?? null,
     currency: plan?.currency ?? "USD",
     membersCount: community.membersCount,
   };

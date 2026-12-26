@@ -29,6 +29,7 @@ import {
   type UploadedFile,
   uploadedToMediaRef,
   type WizardData,
+  wantsCourseLesson,
 } from "./flow";
 
 export class ApiError extends Error {
@@ -168,6 +169,12 @@ export const createSchool = (body: {
   locale: string;
   currency: string;
 }) => request<CreatedSchool>("/api/v1/schools", { method: "POST", body });
+
+/** `active` once the school's site is up; null when the school isn't listed. */
+export const getSchoolStatus = (schoolId: string): Promise<string | null> =>
+  request<{ items?: Array<{ id: string; status?: string }> }>("/api/v1/schools").then(
+    (body) => body.items?.find((item) => item.id === schoolId)?.status ?? null,
+  );
 
 export const selectSchool = (schoolId: string) =>
   request<void>("/api/school/select", { method: "POST", body: { schoolId } });
@@ -367,9 +374,15 @@ function textDoc(body: string): Record<string, unknown> {
     .filter(Boolean);
   return {
     type: "doc",
-    content: paragraphs.map((text) => ({
+    content: paragraphs.map((paragraph) => ({
       type: "paragraph",
-      content: [{ type: "text", text }],
+      // A single line break stays a line break for learners.
+      content: paragraph
+        .split("\n")
+        .flatMap((line, index) => [
+          ...(index > 0 ? [{ type: "hardBreak" }] : []),
+          ...(line ? [{ type: "text", text: line }] : []),
+        ]),
     })),
   };
 }
@@ -558,8 +571,7 @@ async function saveCourseLesson(
   emit: (refs: OfferRefs) => void,
 ) {
   const { lessonKind, lessonTitle, lessonBody, video } = data.course;
-  const wantsLesson =
-    lessonKind === "video" ? Boolean(video?.mediaId) : Boolean(lessonBody.trim());
+  const wantsLesson = wantsCourseLesson(data);
   const title = lessonTitle.trim() || defaultContentName(data.locale, "firstLesson");
 
   if (refs.lessonId && (!wantsLesson || refs.lessonType !== lessonKind)) {
@@ -769,8 +781,8 @@ export async function saveOffer(
 
 /**
  * "Going live": a free offer, or a paid one with its price, is published; a
- * paid offer without a price stays a hidden draft. Returns whether it was
- * published.
+ * paid offer without a price, a course without a live lesson, or a download
+ * without files, stays a hidden draft. Returns whether it was published.
  */
 export async function publishOffer(schoolId: string, data: WizardData): Promise<boolean> {
   if (!data.offer || !offerPublishable(data)) return false;
@@ -796,11 +808,22 @@ export async function publishOffer(schoolId: string, data: WizardData): Promise<
         () => undefined,
       );
     }
-    await request(`/api/v1/products/${encodeURIComponent(productId)}`, {
-      method: "PATCH",
-      schoolId,
-      body: { status: "published", privacy: "public" },
-    });
+    try {
+      await request(`/api/v1/products/${encodeURIComponent(productId)}`, {
+        method: "PATCH",
+        schoolId,
+        body: { status: "published", privacy: "public" },
+      });
+    } catch (caught) {
+      if (
+        caught instanceof ApiError &&
+        (caught.reason === "course_lessons_required" ||
+          caught.reason === "download_files_required")
+      ) {
+        return false;
+      }
+      throw caught;
+    }
   } else {
     return false;
   }

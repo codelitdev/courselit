@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   check,
   index,
   integer,
@@ -32,7 +33,7 @@ export const coupons = pgTable(
     /** Percent codes: 1 to 100. */
     percentOff: integer("percent_off"),
     /** Fixed codes: the amount taken off each discounted payment, in `currency`. */
-    amountOffMinor: integer("amount_off_minor"),
+    amountOffMinor: bigint("amount_off_minor", { mode: "number" }),
     /** Fixed codes: the school currency the amount was set in. */
     currency: text("currency"),
     /** `all`: every plan of the school; `selected`: the plans, products and communities below. */
@@ -120,8 +121,8 @@ export const couponRedemptions = pgTable(
     checkoutPublicId: text("checkout_public_id").notNull().unique(),
     currency: text("currency").notNull(),
     /** What the first payment was, and what the code took off it. */
-    amountMinor: integer("amount_minor").notNull(),
-    discountAmountMinor: integer("discount_amount_minor").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+    discountAmountMinor: bigint("discount_amount_minor", { mode: "number" }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => ({

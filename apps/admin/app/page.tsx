@@ -150,7 +150,7 @@ export default function HomePage() {
                     value={overviewRange}
                     onValueChange={(value) => setAnalyticsRange(value as AnalyticsRange)}
                   >
-                    <SelectTrigger className="w-[140px]">
+                    <SelectTrigger className="w-[140px]" aria-label="Period">
                       <SelectValue placeholder="Select time range" />
                     </SelectTrigger>
                     <SelectContent>
@@ -201,6 +201,7 @@ export default function HomePage() {
                     title="Subscribers"
                     icon={<Mail className="size-4 text-muted-foreground" />}
                     value={overview.subscribers.count}
+                    note="People who signed up for your emails themselves"
                     comparison={
                       overviewRange === "lifetime" ? null : formatGrowth(overview.subscribers.growth)
                     }
@@ -266,12 +267,15 @@ function OverviewMetric({
   icon,
   value,
   comparison,
+  note,
 }: {
   title: string;
   icon: ReactNode;
   value: string | number;
   /** Hidden when null: lifetime has no earlier period to compare with. */
   comparison: string | null;
+  /** What the number counts, when its title alone can mislead. */
+  note?: string;
 }) {
   return (
     <div className="rounded-xl border bg-card p-5">
@@ -283,6 +287,7 @@ function OverviewMetric({
       {comparison === null ? null : (
         <p className="mt-1 text-xs text-muted-foreground">{comparison}</p>
       )}
+      {note ? <p className="mt-1 text-xs text-muted-foreground">{note}</p> : null}
     </div>
   );
 }

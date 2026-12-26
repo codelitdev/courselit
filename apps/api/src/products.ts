@@ -8,21 +8,26 @@ import {
   uuidv7,
 } from "@codelitdev/platform";
 import type { MediaRef } from "@courselit/api-contract";
+import { slugify } from "@courselit/api-contract/slugs";
 import {
   and,
   arrayContains,
   asc,
-  count,
+  countDistinct,
   desc,
   eq,
   inArray,
+  gte,
   isNotNull,
+  isNull,
   lt,
   or,
 } from "drizzle-orm";
 import { ProductEvent, trackProductEvent } from "./product-events.js";
+import { CUSTOMER_MEMBERSHIP_STATUSES } from "./analytics-metrics.js";
 import { productSales } from "./checkout-items.js";
 import * as schema from "./db/schema/index.js";
+import { isUniqueViolation } from "./db/unique-violation.js";
 import {
   deleteUnreferencedMedia,
   type MediaLitClient,
@@ -31,6 +36,8 @@ import {
   normalizeMediaRef,
   reconcileMediaReferencesInTransaction,
 } from "./media.js";
+import { withFreshLink } from "./media-links.js";
+import { privateArtworkRefusal } from "./public-artwork.js";
 import { removeSchoolTeamMember } from "./team.js";
 import type { CourseLitPermission } from "./permissions.js";
 import { resourceSlugTaken } from "./resource-slugs.js";
@@ -40,7 +47,7 @@ import {
   schoolAcceptsPayments,
 } from "./payment-readiness.js";
 import type { PaymentProvider } from "./payments.js";
-import { catalogPrices } from "./catalog-prices.js";
+import { type CatalogPrice, catalogPrices } from "./catalog-prices.js";
 import { enableProductDiscussionSpace } from "./spaces.js";
 import { queuePlanIncludedProductsSync } from "./plan-included-products.js";
 import type { AppDb } from "./types.js";
@@ -77,6 +84,10 @@ export type PublicProductListItemDto = ProductDto & {
   priceMinor: number | null;
   /** False when no plan can be bought, so the card mustn't show a price. */
   onSale: boolean;
+  /** How the plan behind `priceMinor` is billed; null when none is on sale. */
+  planType: CatalogPrice["planType"] | null;
+  billingInterval: CatalogPrice["billingInterval"];
+  installmentCount: number | null;
 };
 
 type Ctx = PlatformRequestContext<string, string, CourseLitPermission>;
@@ -99,7 +110,7 @@ export async function productFeaturedImageFor(
     )
     .limit(1);
   const media = rows[0]?.media;
-  if (media) return mediaRefFromCatalog(media);
+  if (media) return mediaRefFromCatalog(await withFreshLink(media));
   const stored = normalizeMediaRef(row.featuredImage);
   return stored?.mediaId ? null : stored;
 }
@@ -200,7 +211,9 @@ export async function listProducts(
       : db
           .select({
             productId: schema.learnerMemberships.entityId,
-            count: count(schema.learnerMemberships.id),
+            // People, not memberships: someone can have a product directly and
+            // through a community plan.
+            count: countDistinct(schema.learnerMemberships.schoolAccountId),
           })
           .from(schema.learnerMemberships)
           .where(
@@ -211,6 +224,11 @@ export async function listProducts(
                 schema.learnerMemberships.entityId,
                 page.map((row) => row.publicId),
               ),
+              // As analytics does: leaving the checkout without paying doesn't
+              // make someone a customer.
+              inArray(schema.learnerMemberships.status, [
+                ...CUSTOMER_MEMBERSHIP_STATUSES,
+              ]),
             ),
           )
           .groupBy(schema.learnerMemberships.entityId),
@@ -333,12 +351,18 @@ export async function listPublicProducts(
   return {
     ok: true,
     value: await Promise.all(
-      page.map(async (row) => ({
-        ...(await toDto(db, row, school.publicId)),
-        currency,
-        priceMinor: priceByProduct.get(row.publicId) ?? null,
-        onSale: priceByProduct.has(row.publicId),
-      })),
+      page.map(async (row) => {
+        const price = priceByProduct.get(row.publicId);
+        return {
+          ...(await toDto(db, row, school.publicId)),
+          currency,
+          priceMinor: price?.priceMinor ?? null,
+          onSale: Boolean(price),
+          planType: price?.planType ?? null,
+          billingInterval: price?.billingInterval ?? null,
+          installmentCount: price?.installmentCount ?? null,
+        };
+      }),
     ),
     nextCursor:
       rows.length > input.limit && page.at(-1)
@@ -405,7 +429,9 @@ export async function createProduct(
   const now = clock.now();
   const publicId = createPublicId("prd", clock);
   const requestedSlug = input.slug?.trim();
-  const slug = slugify(requestedSlug || input.title, requestedSlug ? "" : publicId);
+  const slug =
+    slugify(requestedSlug || input.title) ||
+    (requestedSlug ? "" : `product-${publicId.slice(-8).toLowerCase()}`);
   if (!slug) {
     return {
       ok: false,
@@ -450,7 +476,7 @@ export async function createProduct(
   };
   // Names CourseLit writes for the school are stored in its language.
   const { t } = await schoolLearnerTranslator(db, row.schoolId);
-  await db.transaction(async (tx) => {
+  const created = db.transaction(async (tx) => {
     await tx.insert(schema.products).values(row);
     await ensureSalesPage(
       tx as AppDb,
@@ -548,6 +574,20 @@ export async function createProduct(
       });
     }
   });
+  try {
+    await created;
+  } catch (error) {
+    // A product with the same address was created since the check above.
+    if (isUniqueViolation(error, "products_school_slug_uidx")) {
+      return {
+        ok: false,
+        error: createPlatformError("conflict", {
+          safeDetails: { reason: "slug_taken" },
+        }),
+      };
+    }
+    throw error;
+  }
   trackProductEvent({
     event: ProductEvent.PRODUCT_CREATED,
     userId: ctx.principalId,
@@ -585,9 +625,9 @@ export async function includedInActiveCommunityPlan(
 
 /**
  * What still stops a product from going live beyond having a plan, matching
- * the admin's launch checklist: a download needs at least one live file, and
- * without a payment provider only a free plan (its own, or a free community
- * plan that includes it) lets anyone in.
+ * the admin's launch checklist: a course needs at least one live lesson and a
+ * download one live file, and without a payment provider only a free plan (its
+ * own, or a free community plan that includes it) lets anyone in.
  */
 export async function goLiveBlocker(
   db: AppDb,
@@ -595,23 +635,27 @@ export async function goLiveBlocker(
   product: { id: string; publicId: string; kind: "course" | "download" },
   paymentProviderOverride?: PaymentProvider,
 ): Promise<PlatformError | null> {
-  if (product.kind === "download") {
-    const files = await db
-      .select({ id: schema.lessons.id })
-      .from(schema.lessons)
-      .where(
-        and(
-          eq(schema.lessons.schoolId, schoolId),
-          eq(schema.lessons.productId, product.id),
-          eq(schema.lessons.status, "published"),
-        ),
-      )
-      .limit(1);
-    if (!files[0]) {
-      return createPlatformError("validation_failed", {
-        safeDetails: { reason: "download_files_required" },
-      });
-    }
+  // A download's files are lessons too.
+  const [liveLesson] = await db
+    .select({ id: schema.lessons.id })
+    .from(schema.lessons)
+    .where(
+      and(
+        eq(schema.lessons.schoolId, schoolId),
+        eq(schema.lessons.productId, product.id),
+        eq(schema.lessons.status, "published"),
+      ),
+    )
+    .limit(1);
+  if (!liveLesson) {
+    return createPlatformError("validation_failed", {
+      safeDetails: {
+        reason:
+          product.kind === "download"
+            ? "download_files_required"
+            : "course_lessons_required",
+      },
+    });
   }
   if (await schoolAcceptsPayments(db, schoolId, paymentProviderOverride)) return null;
   const freePlans = await db
@@ -678,7 +722,7 @@ export async function updateProduct(
     if (!row) {
       return { ok: false as const, error: createPlatformError("not_found") };
     }
-    const nextSlug = input.slug ? slugify(input.slug, "") : row.slug;
+    const nextSlug = input.slug ? slugify(input.slug) : row.slug;
     if (input.slug && !nextSlug) {
       return {
         ok: false as const,
@@ -744,6 +788,13 @@ export async function updateProduct(
     }
     let featuredImage: MediaRef | null | undefined;
     if (input.featuredImage !== undefined) {
+      const refusal = await privateArtworkRefusal(
+        tx as AppDb,
+        ctx.tenantId!,
+        [input.featuredImage],
+        [row.featuredImage, await productFeaturedImageFor(tx as AppDb, row)],
+      );
+      if (refusal) return { ok: false as const, error: refusal };
       let selectedMedia: typeof schema.media.$inferSelect | null = null;
       if (input.featuredImage?.mediaId) {
         const media = await tx
@@ -788,7 +839,7 @@ export async function updateProduct(
           createdAt: now,
           updatedAt: now,
         });
-        featuredImage = mediaRefFromCatalog(selectedMedia);
+        featuredImage = mediaRefFromCatalog(await withFreshLink(selectedMedia));
       } else {
         featuredImage = normalizeMediaRef(input.featuredImage);
       }
@@ -796,6 +847,15 @@ export async function updateProduct(
     const privacy = input.privacy ?? row.privacy;
     const leadMagnet = input.leadMagnet ?? row.leadMagnet;
     const certificate = input.certificate ?? row.certificate;
+    // Only when turning it on, so a course saved as one before still saves other edits.
+    if (input.leadMagnet && !row.leadMagnet && row.kind !== "download") {
+      return {
+        ok: false as const,
+        error: createPlatformError("validation_failed", {
+          safeDetails: { reason: "lead_magnet_invalid_settings" },
+        }),
+      };
+    }
     if (leadMagnet && row.kind === "download") {
       const freePlans = await tx
         .select({ id: schema.storefrontPlans.id })
@@ -956,6 +1016,65 @@ export async function updateProduct(
 
 /** Deletes a product, then the media that only it, its lessons, its sales
  * page, or its certificate template used. */
+/** How long a payment page stays open after a checkout starts (Stripe's default). */
+const PAYMENT_PAGE_LASTS_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether someone may still be on the payment page for this product, as what
+ * they came for or as an add-on. Paying for a deleted product would take their
+ * money and give them nothing.
+ */
+async function paymentPageMayBeOpen(
+  db: AppDb,
+  product: { id: string },
+  clock: Clock,
+): Promise<boolean> {
+  const since = new Date(clock.now().getTime() - PAYMENT_PAGE_LASTS_MS);
+  const main = schema.storefrontCheckoutAttempts;
+  const community = schema.communityCheckoutAttempts;
+  const [own, addOn, communityAddOn] = await Promise.all([
+    db
+      .select({ id: main.id })
+      .from(main)
+      .where(
+        and(
+          eq(main.productId, product.id),
+          eq(main.status, "pending"),
+          isNotNull(main.providerCheckoutId),
+          gte(main.updatedAt, since),
+        ),
+      )
+      .limit(1),
+    db
+      .select({ id: main.id })
+      .from(schema.checkoutItems)
+      .innerJoin(main, eq(main.id, schema.checkoutItems.storefrontCheckoutId))
+      .where(
+        and(
+          eq(schema.checkoutItems.productId, product.id),
+          eq(main.status, "pending"),
+          isNotNull(main.providerCheckoutId),
+          gte(main.updatedAt, since),
+        ),
+      )
+      .limit(1),
+    db
+      .select({ id: community.id })
+      .from(schema.checkoutItems)
+      .innerJoin(community, eq(community.id, schema.checkoutItems.communityCheckoutId))
+      .where(
+        and(
+          eq(schema.checkoutItems.productId, product.id),
+          eq(community.status, "pending"),
+          isNotNull(community.providerCheckoutId),
+          gte(community.updatedAt, since),
+        ),
+      )
+      .limit(1),
+  ]);
+  return Boolean(own[0] ?? addOn[0] ?? communityAddOn[0]);
+}
+
 export async function deleteProduct(
   db: AppDb,
   ctx: Ctx,
@@ -1048,6 +1167,31 @@ export async function deleteProduct(
         }),
       };
     }
+    if (await paymentPageMayBeOpen(tx as unknown as AppDb, row, clock)) {
+      return {
+        ok: false as const,
+        error: createPlatformError("conflict", {
+          safeDetails: { reason: "product_checkout_open" },
+        }),
+      };
+    }
+    // Starting a checkout issues an invoice. Nobody paid these: a payment
+    // would have stopped the deletion above.
+    await tx
+      .delete(schema.storefrontInvoices)
+      .where(
+        and(
+          isNull(schema.storefrontInvoices.paymentId),
+          eq(schema.storefrontInvoices.status, "pending"),
+          inArray(
+            schema.storefrontInvoices.checkoutId,
+            tx
+              .select({ id: schema.storefrontCheckoutAttempts.id })
+              .from(schema.storefrontCheckoutAttempts)
+              .where(eq(schema.storefrontCheckoutAttempts.productId, row.id)),
+          ),
+        ),
+      );
     await tx
       .delete(schema.spaceUnlocks)
       .where(
@@ -1115,17 +1259,6 @@ export async function deleteProduct(
     clock,
   );
   return { ok: true, value: result.value };
-}
-
-function slugify(title: string, fallback: string): string {
-  const slug = title
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 200)
-    .replace(/-$/g, "");
-  return slug || (fallback ? `product-${fallback.slice(-8).toLowerCase()}` : "");
 }
 
 export async function countOwners(db: AppDb, schoolId: string): Promise<number> {

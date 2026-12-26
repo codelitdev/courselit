@@ -201,5 +201,16 @@ export function lessonMarkdown(document: unknown): string | null {
 export function lessonContentFormat(
   unavailable: Record<string, string> = {},
 ): FormatReference {
-  return formatReference(lessonProfile, { unavailable });
+  const format = formatReference(lessonProfile, { unavailable });
+  // The shared reference shows a level 1 heading, which lessons refuse.
+  const marker = "#".repeat(Math.min(...lessonProfile.headingLevels));
+  return {
+    ...format,
+    markdown: {
+      ...format.markdown,
+      nodes: format.markdown.nodes.map((syntax) =>
+        syntax?.startsWith("# ") ? syntax.replace("#", marker) : syntax,
+      ),
+    },
+  };
 }

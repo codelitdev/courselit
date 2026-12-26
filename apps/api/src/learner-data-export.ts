@@ -20,6 +20,7 @@ import { checkoutItemLinesFor } from "./checkout-add-on.js";
 import { getSendLitTeamApiKey } from "./contacts.js";
 import { learnerCookieConsents } from "./cookie-consent.js";
 import { csvCell, csvLines, toCsv } from "./csv.js";
+import { withFreshLinks } from "./media-links.js";
 import * as schema from "./db/schema/index.js";
 import { assertRateLimit } from "./rate-limit.js";
 import {
@@ -1373,7 +1374,7 @@ async function uploadsAndSettings(c: Collector) {
     )
     .orderBy(asc(schema.media.createdAt))
     .limit(LIMIT);
-  const uploads: Row[] = capped(c, "uploads", files).map((f) => ({
+  const uploads: Row[] = (await withFreshLinks(capped(c, "uploads", files))).map((f) => ({
     fileId: f.publicId,
     fileName: f.fileName,
     mimeType: f.mimeType,

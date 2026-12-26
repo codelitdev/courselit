@@ -37,7 +37,9 @@ export type TrialCapability =
 export const PAYMENT_TRIAL_CAPABILITIES = {
   stripe: {
     supported: true,
-    paymentMethod: "optional",
+    // Stripe can start a trial without a card, but learners have nowhere to add
+    // one before the trial ends, so it isn't offered until they do (#1406).
+    paymentMethod: "always",
     maxDays: MAX_TRIAL_DAYS,
     trialDiscounts: false,
   },

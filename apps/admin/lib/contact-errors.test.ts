@@ -11,6 +11,18 @@ describe("contactErrorMessage", () => {
     ).toContain("on your team");
   });
 
+  it("explains that a segment's name is taken (#1339)", () => {
+    expect(
+      contactErrorMessage(
+        {
+          message: "The request conflicts with current state.",
+          details: { reason: "segment_name_taken" },
+        },
+        "Unable to save segment.",
+      ),
+    ).toContain("already have a segment with this name");
+  });
+
   it("falls back to the server's message, then to the given one", () => {
     expect(contactErrorMessage({ message: "Not found" }, "Unable to save.")).toBe("Not found");
     expect(contactErrorMessage(null, "Unable to save.")).toBe("Unable to save.");

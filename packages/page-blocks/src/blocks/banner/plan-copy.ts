@@ -68,6 +68,22 @@ export function showsPlanName(planName: string, price: string): boolean {
   return Boolean(name) && name.toLocaleLowerCase() !== price.trim().toLocaleLowerCase();
 }
 
+/**
+ * The short points under a sales page's description, as text keys. A course
+ * with a section still to unlock doesn't promise instant access.
+ */
+export function pitchPoints(input: {
+  leadMagnet: boolean;
+  isDownload: boolean;
+  dripped: boolean;
+}) {
+  if (input.leadMagnet) return ["free", "sentToYourInbox"] as const;
+  if (input.isDownload) return ["instantAccess", "yoursToKeep"] as const;
+  return input.dripped
+    ? (["learnAtYourOwnPace"] as const)
+    : (["instantAccess", "learnAtYourOwnPace"] as const);
+}
+
 export function buyOptionCopy(
   { plan, source }: BuyOption,
   { leadMagnet, schoolName }: { leadMagnet: boolean; schoolName?: string | null },

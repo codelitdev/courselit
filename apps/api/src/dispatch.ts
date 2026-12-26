@@ -4,6 +4,7 @@ import {
   captureAndMapException,
   createPlatformError,
   healthReport,
+  type PlatformError,
   type PlatformRequestContext,
   readinessReport,
   readOrCreateRequestId,
@@ -140,6 +141,7 @@ import {
   mailSequenceListQuerySchema,
   mailSequenceSubscribersQuerySchema,
   mailTemplateBodySchema,
+  mailTemplateListQuerySchema,
   updateMailingSettingsBodySchema,
   updateNewsletterSignupSettingsBodySchema,
   updateMailSequenceBodySchema,
@@ -168,6 +170,7 @@ import {
   verifySchoolHostBodySchema,
   isCodeEmbed,
 } from "@courselit/api-contract";
+import { isSchoolCurrency } from "@courselit/api-contract/money";
 import { resolveLearnerLocale } from "@courselit/learner-i18n/locales";
 import { lessonContentFormat } from "@courselit/lesson-content";
 import { and, eq, isNull } from "drizzle-orm";
@@ -215,7 +218,11 @@ import {
 } from "./certificates.js";
 import { hasCodeSnippets } from "./code-snippets.js";
 import { checkoutReturnUrl } from "./checkout-return.js";
-import { returnsSavedMediaLinks, withFreshMediaLinks } from "./media-links.js";
+import {
+  returnsSavedMediaLinks,
+  withFreshMediaLinks,
+  withMediaLinkClient,
+} from "./media-links.js";
 import {
   applyCheckoutSessionCoupon,
   createCheckoutSession,
@@ -310,6 +317,8 @@ import {
   recordCheckoutMarketingConsent,
   subscribeNewsletter,
   updateContact,
+  contactPageIsValid,
+  contactTagsAreValid,
   updateContactMarketing,
   createContact,
   importContacts,
@@ -413,7 +422,7 @@ import {
   clearLearnerSessionCookieHeader,
   type LearnerSession,
   completeLesson,
-  ensureLearnerProductMembershipForPublicSignup,
+  enrolLearnerThemselves,
   getLearnerLessonMedia,
   grantLearnerMembership,
   signUpForLeadMagnet,
@@ -772,6 +781,13 @@ function decryptStoredProviderSecret(value: string | undefined, secret: string) 
   }
 }
 
+/** The refusal of a currency code no school can sell in. */
+function currencyNotSupported(): PlatformError {
+  return createPlatformError("validation_failed", {
+    safeDetails: { reason: "currency_not_supported" },
+  });
+}
+
 function requestIdFrom(request: IncomingRequest, deps: DispatchDeps) {
   return readOrCreateRequestId(
     typeof request.headers["x-request-id"] === "string"
@@ -832,7 +848,9 @@ export async function dispatch(
   options: DispatchOptions = {},
 ): Promise<DispatchResponse> {
   const staffSchool: { publicId?: string } = {};
-  let response = await dispatchRequest(deps, request, options, staffSchool);
+  let response = await withMediaLinkClient(deps, () =>
+    dispatchRequest(deps, request, options, staffSchool),
+  );
   if (response.status < 300 && response.body && returnsSavedMediaLinks(request.path)) {
     response = {
       ...response,
@@ -3208,7 +3226,7 @@ async function dispatchRequest(
         const parsed = createLearnerMembershipBodySchema.safeParse(request.body ?? {});
         if (!parsed.success) return errorResponse(createPlatformError("validation_failed"));
         const productId = parsed.data.productId;
-        const result = await ensureLearnerProductMembershipForPublicSignup(
+        const result = await enrolLearnerThemselves(
           deps.db,
           {
             schoolId: learnerAuth.value.school.id,
@@ -3509,6 +3527,9 @@ async function dispatchRequest(
       const parsed = createSchoolBodySchema.safeParse(request.body ?? {});
       if (!parsed.success) {
         return errorResponse(createPlatformError("validation_failed"));
+      }
+      if (!isSchoolCurrency(parsed.data.currency)) {
+        return errorResponse(currencyNotSupported());
       }
       // A classic-app school's subdomain is taken. Checked here, not in
       // createSchool, so staff imports of classic schools still work.
@@ -4158,6 +4179,9 @@ async function dispatchRequest(
       if (!parsed.success) {
         return errorResponse(createPlatformError("validation_failed"));
       }
+      if (parsed.data.currency && !isSchoolCurrency(parsed.data.currency)) {
+        return errorResponse(currencyNotSupported());
+      }
       // Removing the badge needs a paid plan (or OSS); a trial can't.
       if (
         parsed.data.hideCourseLitBranding === true &&
@@ -4775,6 +4799,14 @@ async function dispatchRequest(
             ),
           );
         }
+        // A sequence without a title can't be started.
+        if (parsed.data.title === "") {
+          return errorResponse(
+            createPlatformError("validation_failed", {
+              safeDetails: { reason: "title_required" },
+            }),
+          );
+        }
         if (context.credential.kind === "api_key") {
           const refusal = await runningSequenceRefusal(
             deps.db,
@@ -4826,11 +4858,19 @@ async function dispatchRequest(
         if (!context.permissions.has("contacts:read")) {
           return errorResponse(createPlatformError("forbidden"));
         }
-        const result = await listTemplates(deps.db, context.tenantId!, deps.clock, {
+        const parsed = mailTemplateListQuerySchema.safeParse({
           search: query.get("search") ?? undefined,
-          cursor: query.get("cursor") ?? undefined,
-          limit: query.get("limit") ? Number(query.get("limit")) : undefined,
+          limit: query.get("limit") || undefined,
         });
+        if (!parsed.success) {
+          return errorResponse(createPlatformError("validation_failed"));
+        }
+        const result = await listTemplates(
+          deps.db,
+          context.tenantId!,
+          deps.clock,
+          parsed.data,
+        );
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
@@ -4897,6 +4937,17 @@ async function dispatchRequest(
         const parsed = mailTemplateBodySchema.safeParse(request.body ?? {});
         if (!parsed.success) {
           return errorResponse(createPlatformError("validation_failed"));
+        }
+        // Only the title (or name) and content of a template can change.
+        const fixedField = (["purpose", "thumbnail"] as const).find(
+          (field) => parsed.data[field] !== undefined,
+        );
+        if (fixedField) {
+          return errorResponse(
+            createPlatformError("validation_failed", {
+              safeDetails: { reason: "template_field_not_editable", field: fixedField },
+            }),
+          );
         }
         const result = await updateTemplate(
           deps.db,
@@ -5111,18 +5162,6 @@ async function dispatchRequest(
       return result.ok
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
-    }
-    if (request.method === "GET" && path === "/v1/communities") {
-      if (!context.permissions.has("communities:read")) {
-        return errorResponse(createPlatformError("forbidden"));
-      }
-      return errorResponse(createPlatformError("not_found"));
-    }
-    if (request.method === "POST" && path === "/v1/communities") {
-      if (!context.permissions.has("communities:write")) {
-        return errorResponse(createPlatformError("forbidden"));
-      }
-      return errorResponse(createPlatformError("not_found"));
     }
     const communityMatch = /^\/v1\/communities\/([^/]+)$/.exec(path);
     if (request.method === "GET" && communityMatch) {
@@ -5567,6 +5606,9 @@ async function dispatchRequest(
         decodeURIComponent(communityPostMatch[1]!),
         deps.clock,
       );
+      if (result.ok) {
+        await auditChange("community_post.deleted", "community_post", result.value.id);
+      }
       return result.ok
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
@@ -5593,22 +5635,6 @@ async function dispatchRequest(
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
     }
-    if (communityPostCommentsMatch && request.method === "POST") {
-      const parsed = createCommunityCommentBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success)
-        return errorResponse(createPlatformError("validation_failed"));
-      const result = await createComment(
-        deps.db,
-        adminCommunityViewer,
-        communitySchool,
-        decodeURIComponent(communityPostCommentsMatch[1]!),
-        parsed.data,
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 201, body: result.value }
-        : errorResponse(result.error);
-    }
     const communityCommentMatch = /^\/v1\/community-comments\/([^/]+)$/.exec(path);
     if (communityCommentMatch && request.method === "PATCH") {
       const parsed = updateCommunityCommentBodySchema.safeParse(request.body ?? {});
@@ -5632,41 +5658,6 @@ async function dispatchRequest(
         adminCommunityViewer,
         context.tenantId!,
         decodeURIComponent(communityCommentMatch[1]!),
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 200, body: result.value }
-        : errorResponse(result.error);
-    }
-    const communityReactionMatch = /^\/v1\/communities\/([^/]+)\/reactions$/.exec(path);
-    if (request.method === "POST" && communityReactionMatch) {
-      const parsed = communityReactionBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success)
-        return errorResponse(createPlatformError("validation_failed"));
-      const result = await toggleReaction(
-        deps.db,
-        adminCommunityViewer,
-        communitySchool,
-        decodeURIComponent(communityReactionMatch[1]!),
-        parsed.data,
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 200, body: result.value }
-        : errorResponse(result.error);
-    }
-    const communitySubscriptionMatch =
-      /^\/v1\/community-posts\/([^/]+)\/subscription$/.exec(path);
-    if (request.method === "POST" && communitySubscriptionMatch) {
-      const parsed = communitySubscriptionBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success)
-        return errorResponse(createPlatformError("validation_failed"));
-      const result = await togglePostSubscription(
-        deps.db,
-        adminCommunityViewer,
-        communitySchool,
-        decodeURIComponent(communitySubscriptionMatch[1]!),
-        parsed.data.subscribed,
         deps.clock,
       );
       return result.ok
@@ -5713,22 +5704,6 @@ async function dispatchRequest(
       );
       return result.ok
         ? { status: 200, body: result.value }
-        : errorResponse(result.error);
-    }
-    if (communityReportsMatch && request.method === "POST") {
-      const parsed = createCommunityReportBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success)
-        return errorResponse(createPlatformError("validation_failed"));
-      const result = await createReport(
-        deps.db,
-        adminCommunityViewer,
-        communitySchool,
-        decodeURIComponent(communityReportsMatch[1]!),
-        parsed.data,
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 201, body: result.value }
         : errorResponse(result.error);
     }
     const communityReportMatch = /^\/v1\/community-reports\/([^/]+)$/.exec(path);
@@ -5916,7 +5891,7 @@ async function dispatchRequest(
         page: query.get("page") ?? undefined,
         rowsPerPage: query.get("rowsPerPage") ?? undefined,
       });
-      if (!parsed.success) {
+      if (!parsed.success || !contactPageIsValid(parsed.data)) {
         return errorResponse(createPlatformError("validation_failed"));
       }
       const result = await listContacts(
@@ -5931,7 +5906,9 @@ async function dispatchRequest(
         parsed.data,
         deps.clock,
       );
-      return { status: 200, body: result };
+      return result.ok
+        ? { status: 200, body: result.value }
+        : errorResponse(result.error);
     }
 
     if (request.method === "POST" && path === "/v1/contacts/filter-preview") {
@@ -5967,7 +5944,7 @@ async function dispatchRequest(
       }
       const contactId = decodeURIComponent(contactMarketingMatch[1]!);
       const parsed = updateContactMarketingBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success) {
+      if (!parsed.success || !contactTagsAreValid(parsed.data.tags)) {
         return errorResponse(createPlatformError("validation_failed"));
       }
       const result = await updateContactMarketing(
@@ -6159,6 +6136,7 @@ async function dispatchRequest(
           },
           parsed.data,
         );
+        if (result.ok) await auditChange("segment.created", "segment", result.value.id);
         return result.ok
           ? { status: 201, body: result.value }
           : errorResponse(result.error);
@@ -6175,6 +6153,9 @@ async function dispatchRequest(
       const rowsPerPage = query.get("rowsPerPage")
         ? Number(query.get("rowsPerPage"))
         : 20;
+      if (!contactPageIsValid({ page, rowsPerPage })) {
+        return errorResponse(createPlatformError("validation_failed"));
+      }
       const result = await getContactSegmentMembers(
         deps.db,
         {
@@ -6234,6 +6215,7 @@ async function dispatchRequest(
           segmentId,
           parsed.data,
         );
+        if (result.ok) await auditChange("segment.updated", "segment", segmentId);
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
@@ -6253,6 +6235,7 @@ async function dispatchRequest(
           },
           segmentId,
         );
+        if (result.ok) await auditChange("segment.deleted", "segment", segmentId);
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
@@ -6321,6 +6304,7 @@ async function dispatchRequest(
           tag,
           parsed.data,
         );
+        if (result.ok) await auditChange("tag.renamed", "tag", tag);
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
@@ -6340,6 +6324,7 @@ async function dispatchRequest(
           },
           tag,
         );
+        if (result.ok) await auditChange("tag.deleted", "tag", tag);
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
@@ -7193,8 +7178,11 @@ async function dispatchRequest(
           }
         | undefined;
       const permissions = Array.isArray(input?.permissions) ? input.permissions : [];
+      const email = contract.createInvitation.body.shape.email.safeParse(
+        typeof input?.email === "string" ? input.email.trim() : undefined,
+      );
       if (
-        typeof input?.email !== "string" ||
+        !email.success ||
         !permissions.every(
           (value): value is CourseLitPermission =>
             typeof value === "string" &&
@@ -7209,9 +7197,9 @@ async function dispatchRequest(
         deps.db,
         context,
         {
-          email: input.email,
+          email: email.data,
           permissions,
-          presetId: typeof input.presetId === "string" ? input.presetId : undefined,
+          presetId: typeof input?.presetId === "string" ? input.presetId : undefined,
         },
         deps.clock,
       );
@@ -7222,7 +7210,7 @@ async function dispatchRequest(
           userId: context.principalId,
           schoolId: school.value.publicId,
         });
-        await emailTeamInvitation({ ...result, email: input.email.trim().toLowerCase() });
+        await emailTeamInvitation({ ...result, email: email.data.toLowerCase() });
       }
       return result.ok ? { status: 201, body: result } : errorResponse(result.error);
     }

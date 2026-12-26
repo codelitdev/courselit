@@ -10,6 +10,7 @@ import { WritingEditorDocumentHeader } from "@/components/content/writing-editor
 import { WritingEditorShell } from "@/components/content/writing-editor-shell";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { CourseLitLoading } from "@/components/loading";
+import { useUnsavedChangesWarning } from "@/components/mails/unsaved-changes";
 import { Button } from "@/components/ui/codelit/button";
 import {
   Dialog,
@@ -168,6 +169,8 @@ export function PageLessonEditor({
   const [title, setTitle] = useState("");
   const savedTitle = useRef("");
   const titleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** `saveTitleNow` with the latest title, for when the page is left. */
+  const saveTitle = useRef<() => Promise<boolean>>(async () => true);
   const titleError = lessonTitleError(title);
 
   /** Title, section and free-preview writes in flight. */
@@ -283,7 +286,8 @@ export function PageLessonEditor({
       });
     return () => {
       active = false;
-      if (titleTimer.current) clearTimeout(titleTimer.current);
+      // Save a title typed just before leaving; its timer won't run.
+      if (titleTimer.current) void saveTitle.current();
     };
   }, [lessonId, productId, router]);
 
@@ -365,6 +369,21 @@ export function PageLessonEditor({
     }
     return saveDetails({ title: next }, "The title wasn't saved:");
   }
+
+  saveTitle.current = saveTitleNow;
+
+  // Edits save in the background; ask only about those that couldn't be saved.
+  useUnsavedChangesWarning(
+    lesson !== null &&
+      (autosaveState.status === "error" ||
+        autosaveState.status === "invalid" ||
+        detailsError !== null ||
+        titleError !== null),
+    async () => {
+      autosave.current?.retry();
+      return flushEdits("saved");
+    },
+  );
 
   function changeTitle(value: string) {
     setTitle(value);

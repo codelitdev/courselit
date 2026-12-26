@@ -192,6 +192,11 @@ export const publicProductListItemSchema = productSchema.extend({
   /** False when no plan can be bought (for example, only paid plans while the
    * school takes no payments). The sales page then says "Not on sale yet". */
   onSale: z.boolean(),
+  /** How the plan behind `priceMinor` is billed: `priceMinor` is one payment
+   * of it. All null when no plan can be bought. */
+  planType: z.enum(["free", "onetime", "emi", "subscription"]).nullable(),
+  billingInterval: z.enum(["month", "year"]).nullable(),
+  installmentCount: z.number().int().positive().nullable(),
 });
 
 /**
@@ -311,7 +316,7 @@ export const listProductsQuerySchema = z.object({
 export const createProductBodySchema = z.object({
   kind: z.enum(["course", "download"]).default("course"),
   slug: z.string().trim().min(1).max(200).optional(),
-  title: z.string().min(1).max(200),
+  title: z.string().trim().min(1).max(200),
   description: z.string().max(8000).default(""),
   /** Downloads only: free for an email address. Also creates its one free plan. */
   leadMagnet: z.boolean().optional(),
@@ -320,7 +325,7 @@ export const createProductBodySchema = z.object({
 export const updateProductBodySchema = z.object({
   status: z.enum(["draft", "published"]).optional(),
   slug: z.string().trim().min(1).max(200).optional(),
-  title: z.string().min(1).max(200).optional(),
+  title: z.string().trim().min(1).max(200).optional(),
   description: z.string().max(8000).optional(),
   featuredImage: mediaRefSchema.nullable().optional(),
   privacy: z.enum(["public", "unlisted"]).optional(),
@@ -849,6 +854,8 @@ export const COUPON_REFUSAL_REASONS = [
   "coupon_gateway_unsupported",
   /** The learner's free trial is available; a code can't be combined with it. */
   "coupon_trial_unsupported",
+  /** What is left to pay is less than the payment provider can charge. */
+  "coupon_below_minimum",
 ] as const;
 export const couponRefusalReasonSchema = z.enum(COUPON_REFUSAL_REASONS);
 
@@ -3029,20 +3036,6 @@ export const publicCommunityListItemSchema = communitySchema.extend({
   priceMinor: z.number().int().nonnegative().nullable(),
 });
 
-export const createCommunityBodySchema = z.object({
-  name: z.string().trim().min(1).max(200),
-  slug: z
-    .string()
-    .trim()
-    .min(1)
-    .max(120)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-    .optional(),
-  description: z.string().max(20_000).default(""),
-  banner: z.string().max(20_000).default(""),
-  autoAcceptMembers: z.boolean().default(true),
-  joiningReasonText: z.string().max(500).default(""),
-});
 
 export const updateCommunityBodySchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
@@ -5047,31 +5040,6 @@ export const contract = c.router({
     responses: { 200: readinessResponseSchema, 503: readinessResponseSchema },
     summary: "Readiness",
   },
-  listCommunities: {
-    method: "GET",
-    path: "/v1/communities",
-    query: communityListQuerySchema,
-    responses: {
-      200: z.object({
-        items: z.array(communitySchema),
-        nextCursor: z.string().nullable(),
-      }),
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-    },
-  },
-  createCommunity: {
-    method: "POST",
-    path: "/v1/communities",
-    body: createCommunityBodySchema,
-    responses: {
-      201: communitySchema,
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      409: platformErrorSchema,
-    },
-  },
   getCommunity: {
     method: "GET",
     path: "/v1/communities/:communityId",
@@ -5521,19 +5489,6 @@ export const contract = c.router({
       404: platformErrorSchema,
     },
   },
-  createCommunityComment: {
-    method: "POST",
-    path: "/v1/community-posts/:postId/comments",
-    pathParams: z.object({ postId: z.string() }),
-    body: createCommunityCommentBodySchema,
-    responses: {
-      201: communityCommentSchema,
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-    },
-  },
   updateCommunityComment: {
     method: "PATCH",
     path: "/v1/community-comments/:commentId",
@@ -5556,45 +5511,6 @@ export const contract = c.router({
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,
-    },
-  },
-  toggleCommunityReaction: {
-    method: "POST",
-    path: "/v1/communities/:communityId/reactions",
-    pathParams: z.object({ communityId: z.string() }),
-    body: communityReactionBodySchema,
-    responses: {
-      200: z.object({ active: z.boolean(), emoji: z.string(), entityId: z.string() }),
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-    },
-  },
-  toggleCommunityPostSubscription: {
-    method: "POST",
-    path: "/v1/community-posts/:postId/subscription",
-    pathParams: z.object({ postId: z.string() }),
-    body: communitySubscriptionBodySchema,
-    responses: {
-      200: z.object({ subscribed: z.boolean() }),
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-    },
-  },
-  createCommunityReport: {
-    method: "POST",
-    path: "/v1/communities/:communityId/reports",
-    pathParams: z.object({ communityId: z.string() }),
-    body: createCommunityReportBodySchema,
-    responses: {
-      201: communityReportSchema,
-      400: platformErrorSchema,
-      401: platformErrorSchema,
-      403: platformErrorSchema,
-      404: platformErrorSchema,
-      409: platformErrorSchema,
     },
   },
   listCommunityReports: {

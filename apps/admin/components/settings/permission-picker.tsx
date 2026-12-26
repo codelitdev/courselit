@@ -1,5 +1,6 @@
 "use client";
 
+import { countNoun } from "@/lib/count-noun";
 import { docsUrl } from "@/lib/docs-links";
 import {
   COURSELIT_HIGH_IMPACT_PERMISSIONS,
@@ -61,7 +62,7 @@ export function summarizeCourseLitPermissions(
   if (permissions.length === 0) return "No product access";
   const preset = courseLitPermissionPresetFor(permissions);
   if (preset !== "custom") return COURSE_PERMISSION_PRESET_LABELS[preset];
-  return `${permissions.length} custom permissions`;
+  return `${permissions.length} custom ${countNoun(permissions.length, "permission")}`;
 }
 
 function isImpliedBySelection(

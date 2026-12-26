@@ -54,6 +54,7 @@ import {
   emptyEventForm,
   eventErrorMessage,
   eventFormToBody,
+  eventPublishWarnings,
   eventTimeSummary,
   eventToForm,
   scheduleTimeZone,
@@ -623,6 +624,13 @@ export function EventEditor({
                   : "The event and its RSVPs are deleted for good and nobody is emailed. To tell attendees, cancel the event instead."}
             </DialogDescription>
           </DialogHeader>
+          {confirm === "publish" && event
+            ? eventPublishWarnings(event).map((warning) => (
+                <p key={warning} role="alert" className="text-sm font-medium">
+                  {warning}
+                </p>
+              ))
+            : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirm(null)}>
               {confirm === "publish" ? "Keep as draft" : "Keep event"}

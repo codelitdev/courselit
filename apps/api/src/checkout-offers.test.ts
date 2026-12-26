@@ -5,6 +5,7 @@ import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 async function setUp() {
   process.env.AUTH_SECRET ??= "integration-test-auth-secret";
@@ -44,6 +45,7 @@ async function product(
     body: { name: "Free access", kind: "free", amountMinor: 0 },
   });
   expect(free.status).toBe(201);
+  await ensureLiveLesson(setup.runtime, productId);
   const published = await dispatch(setup.runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,

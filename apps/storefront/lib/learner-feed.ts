@@ -29,3 +29,14 @@ export function learnerFeedPath(
   if (options.since) params.set("since", options.since);
   return `/api/v1/learner/feed?${params.toString()}`;
 }
+
+/** The page of a post, or null when its space isn't known. */
+export function learnerPostPath(post: {
+  id: string;
+  spaceId?: string | null;
+  space?: { id: string };
+}): string | null {
+  const spaceId = post.spaceId ?? post.space?.id;
+  if (!spaceId) return null;
+  return `/dashboard/s/${encodeURIComponent(spaceId)}/${encodeURIComponent(post.id)}`;
+}

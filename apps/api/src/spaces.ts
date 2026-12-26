@@ -1,3 +1,4 @@
+import { recordAuditEvent } from "./audit-log.js";
 import { schoolLearnerTranslator } from "./learner-translator.js";
 import { pointsForNewPost } from "./community-gamification.js";
 import {
@@ -21,6 +22,7 @@ import {
   type MediaRef,
 } from "@courselit/api-contract";
 import { isWellFormedCommunityContent } from "@courselit/api-contract/community-content";
+import { slugify } from "@courselit/api-contract/slugs";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import {
   decodeFeedCursor,
@@ -142,24 +144,13 @@ export function canModerateSpaces(context: AdminContext): boolean {
   return context.permissions.has("communities:moderate");
 }
 
-function slugify(name: string, publicId: string): string {
-  const slug = name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 120)
-    .replace(/-$/g, "");
-  return slug || `space-${publicId.slice(-8).toLowerCase()}`;
-}
-
 async function uniqueSlug(
   db: AppDb,
   schoolId: string,
   name: string,
   publicId: string,
 ): Promise<string> {
-  const base = slugify(name, publicId);
+  const base = slugify(name, 120) || `space-${publicId.slice(-8).toLowerCase()}`;
   let slug = base;
   let n = 2;
   for (;;) {
@@ -606,6 +597,28 @@ export async function ensureCommunitySpace(
   return spaceId;
 }
 
+/** Adds a change to a space to the school's audit log. */
+function auditSpace(
+  db: AppDb,
+  context: AdminContext,
+  schoolId: string,
+  change: { action: "space.created" | "space.updated" | "space.deleted"; spaceId: string },
+  clock: Clock,
+) {
+  return recordAuditEvent(
+    db,
+    {
+      actorId: context.principalId,
+      requestId: context.requestId,
+      schoolId,
+      action: change.action,
+      resourceType: "space",
+      resourceId: change.spaceId,
+    },
+    clock,
+  );
+}
+
 export async function createSpace(
   db: AppDb,
   context: AdminContext,
@@ -672,6 +685,13 @@ export async function createSpace(
       await tx.delete(schema.spaces).where(eq(schema.spaces.id, row.id));
       return unlocks;
     }
+    await auditSpace(
+      tx,
+      context,
+      schoolId,
+      { action: "space.created", spaceId: publicId },
+      clock,
+    );
     const loaded = await loadUnlocks(tx, [row.id]);
     return { ok: true, value: toDto(row, loaded.get(row.id) ?? []) };
   });
@@ -758,6 +778,13 @@ export async function updateSpace(
       return false;
     }
     await tx.update(schema.spaces).set(patch).where(eq(schema.spaces.id, row.id));
+    await auditSpace(
+      tx,
+      context,
+      schoolId,
+      { action: "space.updated", spaceId: row.publicId },
+      clock,
+    );
     return true;
   });
   if (!renamed) return spaceNameTaken();
@@ -843,6 +870,13 @@ export async function deleteSpace(
       }
     }
     await transaction.delete(schema.spaces).where(eq(schema.spaces.id, row.id));
+    await auditSpace(
+      transaction,
+      context,
+      schoolId,
+      { action: "space.deleted", spaceId: row.publicId },
+      clock,
+    );
     return { ok: true, value: { id: row.publicId } };
   });
 }

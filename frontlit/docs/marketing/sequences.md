@@ -6,7 +6,7 @@ nav_order: 60
 
 A sequence is a series of emails that goes out automatically. Someone enters the sequence when its **trigger** happens, for example when they subscribe, get a tag, or get access to a product, and then receives each email after the wait you set. Sequences are good for welcome series, course onboarding and re-engagement.
 
-Open **Marketing** then **Sequences** to see all your sequences. Each row shows the title, a status (**Active**, **Paused** or **Draft**), how many emails it has and how many contacts are currently in it. The buttons at the end of a row activate or pause the sequence, or delete it. Deleting from the list happens straight away, without a confirmation.
+Open **Marketing** then **Sequences** to see all your sequences. Each row shows the title, a status (**Active**, **Paused** or **Draft**), how many emails it has and how many contacts are currently in it. The buttons at the end of a row activate or pause the sequence, or delete it. Deleting asks you to confirm first, and tells you if the sequence is active and how many contacts are in it.
 
 You need the `contacts:write` permission to create and change sequences.
 
@@ -47,6 +47,10 @@ In the sequence editor, the trigger picker decides when someone enters the seque
 | A learner joins the community | None |
 | A learner leaves the community | None |
 
+If the trigger happens again for someone who already went through the sequence, they go through it again from the first email. For example, a contact who gets the same tag a second time receives the series a second time.
+
+Contacts with an address on a domain reserved for testing, such as `example.com`, are skipped. See [Send a broadcast](/docs/marketing/broadcasts#set-up-the-broadcast).
+
 ## Set the audience
 
 Two filter builders decide who can enter:
@@ -78,15 +82,15 @@ The **On send, tag contact** setting adds or removes one tag on the contact when
 
 ## Save, activate and pause
 
-Edits are not saved in the background. Click **Save** to keep them. If you try to leave with unsaved changes, the browser asks you first, and some actions such as **Activate** and **Edit content** save them for you.
+Edits are not saved in the background. Click **Save** to keep them. If you try to leave with unsaved changes, you are asked first, and some actions such as **Activate** and **Edit content** save them for you.
 
 Click **Activate** to start the sequence. Click **Pause** to stop it. While it is paused, nobody new enters.
 
-**Activate** is disabled, with the reason shown, until:
+Before a sequence can start:
 
-- At least one email is published.
-- Every published email has a subject and a body that is not empty or still the placeholder text.
-- You have added your [mailing address](/docs/marketing/marketing-settings). If it is missing, a dialog sends you to **Open mail settings**.
+- At least one email must be published. If none is, clicking **Activate** tells you so.
+- Every published email needs a subject and a body that is not empty or still the placeholder text. Until then **Activate** is disabled, with the reason shown.
+- You must have added your [mailing address](/docs/marketing/marketing-settings). If it is missing, clicking **Activate** opens a dialog that sends you to **Open mail settings**.
 
 ## Watch the results
 

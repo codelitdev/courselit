@@ -50,8 +50,13 @@ On the **Notifications** tab, a table lists activities with an **App** and an **
 - Space comment liked
 - Space reply created
 - Space reply liked
+- Activity on posts you follow
 - Mentioned in a post or comment
+- Direct messages
 - Community membership granted
+- Community membership request declined
+- Challenge completed
+- Course section unlocked
 
 **App** notifications appear under the bell icon in the dashboard header.
 

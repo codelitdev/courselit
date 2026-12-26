@@ -34,6 +34,7 @@ import {
   isBroadcastScheduled,
 } from "@/lib/broadcast-status";
 import { emailReadinessMessage } from "@/lib/email-readiness";
+import { loadSelectedSchool } from "@/lib/school-api";
 
 type BroadcastEmail = {
   emailId: string;
@@ -101,6 +102,15 @@ export default function EmailBroadcastEditorPage({
   const sequenceEmailId = searchParams.get("emailId");
   const isSequenceEmailEditor = Boolean(sequenceEmailId);
 
+  /** The email's own school, even when another tab made a different one active. */
+  const [schoolId, setSchoolId] = useState<string | null>(null);
+  const schoolIdRef = useRef<string | null>(null);
+  const schoolFetch = useCallback((path: string, init: RequestInit = {}) => {
+    if (!schoolIdRef.current) throw new Error("The school isn't loaded yet.");
+    const headers = new Headers(init.headers);
+    headers.set("x-school-id", schoolIdRef.current);
+    return fetch(path, { ...init, headers });
+  }, []);
   const [sequence, setSequence] = useState<SequenceDetail | null>(null);
   const [emailId, setEmailId] = useState<string | null>(null);
   const [subject, setSubject] = useState("");
@@ -124,7 +134,6 @@ export default function EmailBroadcastEditorPage({
   // Edits are kept until Save (or Send, Schedule or Send test, which save
   // first); nothing is saved in the background.
   const [dirty, setDirty] = useState(false);
-  useUnsavedChangesWarning(dirty);
 
   const futureDeliveryDate = getFutureBroadcastDeliveryDate(sequence);
   const isScheduledBroadcast = !isSequenceEmailEditor && isBroadcastScheduled(sequence);
@@ -140,7 +149,11 @@ export default function EmailBroadcastEditorPage({
 
     async function loadData() {
       try {
-        const res = await fetch(`/api/v1/school/mails/sequences/${broadcastId}`, {
+        const school = await loadSelectedSchool();
+        if (cancelled) return;
+        schoolIdRef.current = school.id;
+        setSchoolId(school.id);
+        const res = await schoolFetch(`/api/v1/school/mails/sequences/${broadcastId}`, {
           credentials: "include",
           cache: "no-store",
         });
@@ -163,7 +176,7 @@ export default function EmailBroadcastEditorPage({
         // If no email exists in the sequence yet, create an initial email automatically
         if (!isSequenceEmailEditor && !targetEmailId) {
           try {
-            const addRes = await fetch(
+            const addRes = await schoolFetch(
               `/api/v1/school/mails/sequences/${broadcastId}/emails`,
               {
                 method: "POST",
@@ -223,7 +236,7 @@ export default function EmailBroadcastEditorPage({
     return () => {
       cancelled = true;
     };
-  }, [broadcastId, isSequenceEmailEditor, sequenceEmailId]);
+  }, [broadcastId, isSequenceEmailEditor, schoolFetch, sequenceEmailId]);
 
   // Save function
   const save = useCallback(
@@ -250,7 +263,7 @@ export default function EmailBroadcastEditorPage({
 
       try {
         // 1. Update the email content and subject
-        const emailRes = await fetch(
+        const emailRes = await schoolFetch(
           `/api/v1/school/mails/sequences/${broadcastId}/emails/${emailId}`,
           {
             method: "PATCH",
@@ -270,7 +283,7 @@ export default function EmailBroadcastEditorPage({
 
         // 2. Also update sequence title if changed
         if (!isSequenceEmailEditor && sequence?.title !== currentSubject) {
-          await fetch(`/api/v1/school/mails/sequences/${broadcastId}`, {
+          await schoolFetch(`/api/v1/school/mails/sequences/${broadcastId}`, {
             method: "PATCH",
             credentials: "include",
             headers: { "Content-Type": "application/json" },
@@ -303,9 +316,12 @@ export default function EmailBroadcastEditorPage({
       emailId,
       isScheduledBroadcast,
       isSequenceEmailEditor,
+      schoolFetch,
       sequence?.title,
     ],
   );
+
+  useUnsavedChangesWarning(dirty, () => save(true));
 
   const handleBodyChange = useCallback((newEmail: Email) => {
     bodyRef.current = newEmail;
@@ -327,7 +343,7 @@ export default function EmailBroadcastEditorPage({
         throw new Error("This broadcast does not have an email to send.");
       }
 
-      const emailRes = await fetch(
+      const emailRes = await schoolFetch(
         `/api/v1/school/mails/sequences/${broadcastId}/emails/${emailId}`,
         {
           method: "PATCH",
@@ -345,7 +361,7 @@ export default function EmailBroadcastEditorPage({
         );
       }
 
-      const startRes = await fetch(
+      const startRes = await schoolFetch(
         `/api/v1/school/mails/sequences/${broadcastId}/start`,
         {
           method: "POST",
@@ -386,7 +402,7 @@ export default function EmailBroadcastEditorPage({
         throw new Error("Could not save changes before scheduling.");
       }
 
-      const emailResponse = await fetch(
+      const emailResponse = await schoolFetch(
         `/api/v1/school/mails/sequences/${broadcastId}/emails/${emailId}`,
         {
           method: "PATCH",
@@ -401,7 +417,7 @@ export default function EmailBroadcastEditorPage({
         );
       }
 
-      const startResponse = await fetch(
+      const startResponse = await schoolFetch(
         `/api/v1/school/mails/sequences/${broadcastId}/start`,
         { method: "POST", credentials: "include" },
       );
@@ -442,7 +458,7 @@ export default function EmailBroadcastEditorPage({
     setScheduling(true);
     setError(null);
     try {
-      const response = await fetch(
+      const response = await schoolFetch(
         `/api/v1/school/mails/sequences/${broadcastId}/pause`,
         { method: "POST", credentials: "include" },
       );
@@ -549,6 +565,7 @@ export default function EmailBroadcastEditorPage({
 
           {emailId ? (
             <SendTestEmailButton
+              schoolId={schoolId ?? undefined}
               sequenceId={broadcastId}
               emailId={emailId}
               disabled={saving || sending || scheduling}

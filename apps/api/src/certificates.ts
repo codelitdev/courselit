@@ -6,9 +6,21 @@ import {
   serializeDate,
   uuidv7,
 } from "@codelitdev/platform";
-import { and, asc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import {
+  and,
+  asc,
+  countDistinct,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  notExists,
+  or,
+} from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { withFreshLinks } from "./media-links.js";
 import type { CourseLitPermission } from "./permissions.js";
+import { type ArtworkChoice, privateArtworkRefusal } from "./public-artwork.js";
 import type { AppDb } from "./types.js";
 import { ActivityType, recordActivity } from "./activities.js";
 
@@ -116,6 +128,14 @@ function parseTemplate(value: string): Record<string, string> {
     // Keep malformed imported templates editable with empty values.
   }
   return {};
+}
+
+/** The signature and logo a certificate template names. */
+function certificateArtwork(template: {
+  signatureImageId?: string | null;
+  logoId?: string | null;
+}): ArtworkChoice[] {
+  return [{ mediaId: template.signatureImageId }, { mediaId: template.logoId }];
 }
 
 function productTemplateToDto(
@@ -242,6 +262,13 @@ export async function upsertProductCertificateTemplate(
         ),
       )
       .limit(1);
+    const refusal = await privateArtworkRefusal(
+      tx as AppDb,
+      ctx.tenantId!,
+      certificateArtwork(input),
+      certificateArtwork(parseTemplate(current[0]?.template ?? "{}")),
+    );
+    if (refusal) return { ok: false as const, error: refusal };
     const now = clock.now();
     const template = JSON.stringify({
       title: input.title,
@@ -375,6 +402,13 @@ export async function createCertificateTemplate(
       }),
     };
   }
+  const refusal = await privateArtworkRefusal(
+    db,
+    ctx.tenantId,
+    certificateArtwork(input.template),
+    [],
+  );
+  if (refusal) return { ok: false, error: refusal };
   const now = clock.now();
   const row = {
     id: uuidv7(clock),
@@ -447,6 +481,15 @@ export async function updateCertificateTemplate(
           safeDetails: { reason: "invalid_template_name" },
         }),
       };
+    }
+    if (input.template) {
+      const refusal = await privateArtworkRefusal(
+        tx as AppDb,
+        ctx.tenantId!,
+        certificateArtwork(input.template),
+        certificateArtwork(parseTemplate(row.template)),
+      );
+      if (refusal) return { ok: false as const, error: refusal };
     }
     const now = clock.now();
     const next = {
@@ -651,6 +694,105 @@ export async function issueCertificateIfComplete(
   return { courseCompleted: true, certificateId: certificate.publicId };
 }
 
+/**
+ * Issues the certificates that become due when a live lesson is taken offline
+ * or deleted: a learner whose only unfinished lesson it was has now finished
+ * the course, and has nothing left to complete that would issue it. Only
+ * learners who still have access count, and only while the course is live.
+ */
+export async function issueCertificatesAfterLessonRemoval(
+  db: AppDb,
+  input: {
+    schoolId: string;
+    productId: string;
+    actorId: string;
+    requestId: string;
+  },
+  clock: Clock,
+): Promise<void> {
+  const [product] = await db
+    .select({ publicId: schema.products.publicId })
+    .from(schema.products)
+    .where(
+      and(
+        eq(schema.products.id, input.productId),
+        eq(schema.products.schoolId, input.schoolId),
+        eq(schema.products.kind, "course"),
+        eq(schema.products.status, "published"),
+        eq(schema.products.certificate, true),
+      ),
+    )
+    .limit(1);
+  if (!product) return;
+  const liveLessons = await db
+    .select({ id: schema.lessons.id })
+    .from(schema.lessons)
+    .where(
+      and(
+        eq(schema.lessons.productId, input.productId),
+        eq(schema.lessons.status, "published"),
+      ),
+    );
+  if (liveLessons.length === 0) return;
+  const finished = await db
+    .select({
+      membershipId: schema.learnerMemberships.id,
+      schoolAccountId: schema.learnerMemberships.schoolAccountId,
+    })
+    .from(schema.learnerMemberships)
+    .innerJoin(
+      schema.lessonProgress,
+      eq(schema.lessonProgress.membershipId, schema.learnerMemberships.id),
+    )
+    .where(
+      and(
+        eq(schema.learnerMemberships.schoolId, input.schoolId),
+        eq(schema.learnerMemberships.entityType, "product"),
+        eq(schema.learnerMemberships.entityId, product.publicId),
+        eq(schema.learnerMemberships.status, "active"),
+        isNotNull(schema.lessonProgress.completedAt),
+        inArray(
+          schema.lessonProgress.lessonId,
+          liveLessons.map((lesson) => lesson.id),
+        ),
+        notExists(
+          db
+            .select({ id: schema.certificates.id })
+            .from(schema.certificates)
+            .where(
+              and(
+                eq(schema.certificates.productId, input.productId),
+                eq(
+                  schema.certificates.schoolAccountId,
+                  schema.learnerMemberships.schoolAccountId,
+                ),
+              ),
+            ),
+        ),
+      ),
+    )
+    .groupBy(schema.learnerMemberships.id)
+    .having(eq(countDistinct(schema.lessonProgress.lessonId), liveLessons.length));
+  for (const { membershipId, schoolAccountId } of finished) {
+    const completion = await issueCertificateIfComplete(
+      db,
+      { ...input, membershipId, schoolAccountId },
+      clock,
+    );
+    if (!completion.courseCompleted) continue;
+    await recordActivity(
+      db,
+      {
+        schoolId: input.schoolId,
+        actorId: schoolAccountId,
+        type: ActivityType.COURSE_COMPLETED,
+        entityId: product.publicId,
+      },
+      clock,
+    );
+  }
+}
+
 export async function listLearnerCertificates(
   db: AppDb,
   input: {
@@ -749,7 +891,10 @@ export async function verifyCertificate(
         )
     : [];
   const mediaByPublicId = new Map(
-    mediaRows.map((item) => [item.media.publicId, item.media.canonicalUrl]),
+    (await withFreshLinks(mediaRows.map((item) => item.media))).map((media) => [
+      media.publicId,
+      media.canonicalUrl,
+    ]),
   );
   return {
     id: row.certificate.publicId,

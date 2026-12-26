@@ -62,6 +62,7 @@ Under a scheduled section's drip settings, **Notify learners when it unlocks** i
 
 - The email is a standard one written by CourseLit, in your school's learner language. It names the section and the course and links to the course. You can't change its wording.
 - It comes from your school's name, and it doesn't count toward your email marketing limit.
+- Nobody is notified while the course is offline or the section has no published lesson. They are notified once it does.
 - Learners whose section unlocked before you turned it on aren't notified.
 - Learners can turn these notifications off, in the app or by email, under **Course section unlocked** in their notification settings.
 

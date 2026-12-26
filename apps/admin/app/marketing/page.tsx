@@ -65,6 +65,11 @@ import {
   MARKETING_PREVIEW_CONTEXT,
 } from "@/lib/email-editor-blocks";
 import { hasSchoolPermission } from "@/lib/school-permissions";
+import {
+  deleteSequence,
+  sequenceDeleteDescription,
+  sequenceDeleteErrorMessage,
+} from "@/lib/sequence-delete";
 import { BUILTIN_SYSTEM_TEMPLATES } from "@/lib/system-email-templates";
 
 type School = {
@@ -241,6 +246,9 @@ export default function MailsPage() {
   );
   const [deletingBroadcast, setDeletingBroadcast] = useState(false);
   const [broadcastDeleteError, setBroadcastDeleteError] = useState<string | null>(null);
+  const [sequenceToDelete, setSequenceToDelete] = useState<SequenceItem | null>(null);
+  const [deletingSequence, setDeletingSequence] = useState(false);
+  const [sequenceDeleteError, setSequenceDeleteError] = useState<string | null>(null);
 
   // Sequences state
   const [sequences, setSequences] = useState<SequenceItem[]>([]);
@@ -782,22 +790,52 @@ export default function MailsPage() {
     }
   }
 
-  async function handleDeleteSequence(sequenceId: string) {
-    if (!school) return;
+  function closeSequenceDeleteDialog() {
+    if (deletingSequence) return;
+    setSequenceToDelete(null);
+    setSequenceDeleteError(null);
+  }
+
+  async function handleDeleteSequence() {
+    const sequenceId = sequenceToDelete?.sequenceId || sequenceToDelete?.id;
+    if (!school || !sequenceId || deletingSequence) return;
+    setDeletingSequence(true);
+    setSequenceDeleteError(null);
     try {
-      const response = await fetch(`/api/v1/school/mails/sequences/${sequenceId}`, {
-        method: "DELETE",
-        credentials: "include",
-        headers: { "x-school-id": school.id },
-      });
-      if (response.ok) {
-        setSequences((prev) =>
-          prev.filter((s) => (s.sequenceId || s.id) !== sequenceId),
-        );
-        setListTotal((total) => Math.max(0, total - 1));
+      const { response, paused } = await deleteSequence(
+        (method, path) =>
+          fetch(`/api/v1/school/mails/sequences/${path}`, {
+            method,
+            credentials: "include",
+            headers: { "x-school-id": school.id },
+          }),
+        sequenceId,
+        sequenceToDelete.status,
+      );
+      if (!response.ok) {
+        if (paused) {
+          // It isn't deleted, but it no longer sends: show that in the list.
+          const showPaused = (item: SequenceItem): SequenceItem => ({
+            ...item,
+            status: "paused",
+          });
+          setSequences((prev) =>
+            prev.map((s) => ((s.sequenceId || s.id) === sequenceId ? showPaused(s) : s)),
+          );
+          setSequenceToDelete((item) => item && showPaused(item));
+        }
+        const reason = await getResponseError(response, "Unable to delete sequence.");
+        throw new Error(sequenceDeleteErrorMessage(reason));
       }
-    } catch {
-      /* ignore */
+      setSequences((prev) => prev.filter((s) => (s.sequenceId || s.id) !== sequenceId));
+      setListTotal((total) => Math.max(0, total - 1));
+      setSequenceToDelete(null);
+    } catch (err) {
+      setSequenceDeleteError(
+        err instanceof Error ? err.message : "Unable to delete sequence.",
+      );
+    } finally {
+      setDeletingSequence(false);
     }
   }
 
@@ -1203,7 +1241,10 @@ export default function MailsPage() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              onClick={() => void handleDeleteSequence(seqId)}
+                              onClick={() => {
+                                setSequenceDeleteError(null);
+                                setSequenceToDelete(seq);
+                              }}
                               aria-label="Delete sequence"
                               title="Delete sequence"
                             >
@@ -1284,6 +1325,8 @@ export default function MailsPage() {
                         <Button
                           size="sm"
                           variant="ghost"
+                          aria-label={`Duplicate email template ${tmpl.name}`}
+                          title="Duplicate"
                           onClick={() => void handleDuplicateTemplate(tmpl.id)}
                         >
                           <Copy className="size-4" />
@@ -1291,6 +1334,8 @@ export default function MailsPage() {
                         <Button
                           size="sm"
                           variant="ghost"
+                          aria-label={`Delete email template ${tmpl.name}`}
+                          title="Delete"
                           onClick={() => openTemplateDeleteDialog(tmpl)}
                         >
                           <Trash2 className="size-4 text-muted-foreground hover:text-destructive" />
@@ -1386,33 +1431,40 @@ export default function MailsPage() {
                 triggers.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 py-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="seq-title">Sequence title *</Label>
-                <Input
-                  id="seq-title"
-                  placeholder="e.g. New Student Onboarding"
-                  value={sequenceTitle}
-                  onChange={(e) => setSequenceTitle(e.target.value)}
-                />
+            <form
+              className="grid gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleCreateSequence();
+              }}
+            >
+              <div className="space-y-4 py-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="seq-title">Sequence title *</Label>
+                  <Input
+                    id="seq-title"
+                    placeholder="e.g. New Student Onboarding"
+                    value={sequenceTitle}
+                    onChange={(e) => setSequenceTitle(e.target.value)}
+                  />
+                </div>
               </div>
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setNewSequenceOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                onClick={() => void handleCreateSequence()}
-                disabled={!sequenceTitle || savingSequence}
-              >
-                {savingSequence ? "Creating…" : "Create"}
-              </Button>
-            </DialogFooter>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setNewSequenceOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={!sequenceTitle.trim() || savingSequence}
+                >
+                  {savingSequence ? "Creating…" : "Create"}
+                </Button>
+              </DialogFooter>
+            </form>
           </DialogContent>
         </Dialog>
 
@@ -1535,6 +1587,47 @@ export default function MailsPage() {
                 disabled={deletingBroadcast}
               >
                 {deletingBroadcast ? "Deleting…" : "Delete broadcast"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog
+          open={Boolean(sequenceToDelete)}
+          onOpenChange={(open) => {
+            if (!open) closeSequenceDeleteDialog();
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                Delete “{sequenceToDelete?.title || "Untitled Sequence"}”?
+              </DialogTitle>
+              <DialogDescription>
+                {sequenceToDelete ? sequenceDeleteDescription(sequenceToDelete) : null}
+              </DialogDescription>
+            </DialogHeader>
+            {sequenceDeleteError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {sequenceDeleteError}
+              </p>
+            ) : null}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={closeSequenceDeleteDialog}
+                disabled={deletingSequence}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => void handleDeleteSequence()}
+                disabled={deletingSequence}
+              >
+                {deletingSequence ? "Deleting…" : "Delete sequence"}
               </Button>
             </DialogFooter>
           </DialogContent>

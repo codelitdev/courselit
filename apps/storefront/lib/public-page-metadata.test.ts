@@ -3,6 +3,7 @@ import type { PublicSettings } from "./courselit-public";
 import {
   fallbackSocialImage,
   metadataForArticle,
+  metadataForProductPage,
   metadataForPublicPage,
 } from "./public-page-metadata";
 import { appleTouchIconPath, pwaIconPath, pwaIconVersion } from "./pwa";
@@ -264,5 +265,38 @@ describe("metadataForArticle", () => {
     expect(metadata.openGraph?.images).toEqual([
       { url: fallbackSocialImage(settings) },
     ]);
+  });
+});
+
+describe("metadataForProductPage (#1396)", () => {
+  const page = (robotsAllowed: boolean | null) => ({
+    pageId: "page-1",
+    slug: "pilot",
+    name: "Pilot sales page",
+    title: "Pilot",
+    description: null,
+    layout: [],
+    socialImage: null,
+    robotsAllowed,
+    publishedAt: null,
+    updatedAt: null,
+  });
+  const product = { id: "prd_1", slug: "pilot", title: "Pilot" };
+
+  it("keeps an unlisted product out of search engines whatever its page says", () => {
+    for (const stored of [page(true), page(false), page(null), null]) {
+      const metadata = metadataForProductPage(stored, { ...product, privacy: "unlisted" });
+      expect(metadata.robots).toEqual({ index: false, follow: false });
+      expect(metadata.alternates?.canonical).toBe("/p/pilot");
+    }
+  });
+
+  it("leaves a listed product to its page's own setting", () => {
+    const robots = (stored: ReturnType<typeof page> | null) =>
+      metadataForProductPage(stored, { ...product, privacy: "public" }).robots;
+    expect(robots(page(true))).toEqual({ index: true, follow: true });
+    expect(robots(page(false))).toEqual({ index: false, follow: false });
+    expect(robots(page(null))).toBeUndefined();
+    expect(robots(null)).toBeUndefined();
   });
 });

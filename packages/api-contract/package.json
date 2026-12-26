@@ -48,6 +48,10 @@
       "types": "./src/school-name.ts",
       "import": "./src/school-name.ts"
     },
+    "./slugs": {
+      "types": "./src/slugs.ts",
+      "import": "./src/slugs.ts"
+    },
     "./school-subdomain": {
       "types": "./src/school-subdomain.ts",
       "import": "./src/school-subdomain.ts"
@@ -59,6 +63,10 @@
     "./time-zones": {
       "types": "./src/time-zones.ts",
       "import": "./src/time-zones.ts"
+    },
+    "./payment-maximums": {
+      "types": "./src/payment-maximums.ts",
+      "import": "./src/payment-maximums.ts"
     },
     "./payment-minimums": {
       "types": "./src/payment-minimums.ts",

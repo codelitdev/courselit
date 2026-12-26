@@ -98,7 +98,14 @@ export function offerPriceLabel(
 ): string {
   if (offer.onSale === false) return t("notOnSale");
   if (!offer.priceMinor) return t("free");
-  return formatMoney(offer.priceMinor, offer.currency, { locale });
+  const price = formatMoney(offer.priceMinor, offer.currency, { locale });
+  if (offer.planType === "subscription" && offer.billingInterval) {
+    return `${price} ${t(offer.billingInterval === "year" ? "unitPerYear" : "unitPerMonth")}`;
+  }
+  if (offer.planType === "emi" && offer.installmentCount) {
+    return `${price} ${t("unitInstallments", { count: offer.installmentCount })}`;
+  }
+  return price;
 }
 
 export function offerHref(offer: CourseLitHomeOffer): string {

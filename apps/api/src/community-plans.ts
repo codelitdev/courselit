@@ -30,6 +30,7 @@ import { productFeaturedImageFor } from "./products.js";
 import {
   amountMinorForPlan,
   kindForSourceType,
+  mergePlanPrice,
   type PlanInput,
   type StorefrontContext,
   sourceAmountsForRow,
@@ -650,11 +651,26 @@ export async function updateCommunityPlan(
   if (!community || !school)
     return { ok: false, error: createPlatformError("not_found") };
   const currency = normalizeCurrency(school.currency);
-  const current = sourceAmountsForRow(existing, currency);
   const nextType =
     input.type ??
     (input.kind ? sourceTypeForKind(input.kind) : sourceTypeForKind(existing.kind));
-  const preserve = nextType === sourceTypeForKind(existing.kind);
+  // An amount sent as null here means "not sent", so it keeps the plan's own.
+  const price = mergePlanPrice(
+    {
+      oneTimeAmount: input.oneTimeAmount ?? undefined,
+      emiAmount: input.emiAmount ?? undefined,
+      emiTotalInstallments: input.emiTotalInstallments ?? undefined,
+      subscriptionMonthlyAmount: input.subscriptionMonthlyAmount ?? undefined,
+      subscriptionYearlyAmount: input.subscriptionYearlyAmount ?? undefined,
+      amountMinor: input.amountMinor,
+      billingInterval: input.billingInterval,
+      installmentCount: input.installmentCount,
+    },
+    existing,
+    nextType,
+    currency,
+  );
+  if (!price.ok) return price;
   const nextProviderProductId =
     input.providerProductId === undefined
       ? existing.providerProductId
@@ -668,31 +684,7 @@ export async function updateCommunityPlan(
       providerProductId: nextProviderProductId,
       type: nextType,
       kind: input.kind ?? (input.type ? kindForSourceType(input.type) : existing.kind),
-      oneTimeAmount:
-        input.oneTimeAmount ?? (preserve ? current.oneTimeAmount : undefined),
-      emiAmount: input.emiAmount ?? (preserve ? current.emiAmount : undefined),
-      emiTotalInstallments:
-        input.emiTotalInstallments ??
-        (preserve ? current.emiTotalInstallments : undefined),
-      subscriptionMonthlyAmount:
-        input.subscriptionMonthlyAmount ??
-        (preserve ? current.subscriptionMonthlyAmount : undefined),
-      subscriptionYearlyAmount:
-        input.subscriptionYearlyAmount ??
-        (preserve ? current.subscriptionYearlyAmount : undefined),
-      amountMinor: input.amountMinor,
-      billingInterval:
-        input.billingInterval !== undefined
-          ? input.billingInterval
-          : preserve
-            ? existing.billingInterval
-            : null,
-      installmentCount:
-        input.installmentCount !== undefined
-          ? input.installmentCount
-          : preserve
-            ? existing.installmentCount
-            : null,
+      ...price.value,
     },
     { currency, allowIncludedProducts: true },
   );

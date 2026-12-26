@@ -20,6 +20,27 @@ function normalizeDateToIsoUtc(input: string): string {
 }
 
 /**
+ * "After" a day starts when that day ends: SendLit compares moments, so
+ * midnight at the start of the day would let the day itself in. A value with
+ * a time of day is taken as it is.
+ */
+function afterDateToWire(input: string): string {
+  const iso = normalizeDateToIsoUtc(input);
+  return iso.endsWith("T00:00:00.000Z")
+    ? iso.replace("T00:00:00.000Z", END_OF_DAY)
+    : iso;
+}
+
+/** The day `afterDateToWire` was given, for showing a saved filter again. */
+function afterDateFromWire(value: string): string {
+  return value.endsWith(END_OF_DAY)
+    ? value.replace(END_OF_DAY, "T00:00:00.000Z")
+    : value;
+}
+
+const END_OF_DAY = "T23:59:59.999Z";
+
+/**
  * Translates a CourseLit ContactFilterSet into SendLit's public wire filter format.
  * Strips the CourseLit-internal `version` property as SendLit rejects top-level `version`.
  */
@@ -88,7 +109,10 @@ export function toSendLitFilter(filterSet: ContactFilterSet): SendLitSegmentFilt
           name: "customField",
           key: COURSELIT_LAST_ACTIVE_FIELD,
           condition,
-          value: normalizeDateToIsoUtc(filter.value),
+          value:
+            condition === "after"
+              ? afterDateToWire(filter.value)
+              : normalizeDateToIsoUtc(filter.value),
         });
         break;
       }
@@ -103,7 +127,10 @@ export function toSendLitFilter(filterSet: ContactFilterSet): SendLitSegmentFilt
           name: "customField",
           key: COURSELIT_SIGNED_UP_FIELD,
           condition,
-          value: normalizeDateToIsoUtc(filter.value),
+          value:
+            condition === "after"
+              ? afterDateToWire(filter.value)
+              : normalizeDateToIsoUtc(filter.value),
         });
         break;
       }
@@ -269,7 +296,11 @@ export function fromSendLitFilter(
         if (condition === "before") {
           filters.push({ name: "lastActive", condition: "Before", value });
         } else if (condition === "after") {
-          filters.push({ name: "lastActive", condition: "After", value });
+          filters.push({
+            name: "lastActive",
+            condition: "After",
+            value: afterDateFromWire(value),
+          });
         } else if (condition === "on") {
           filters.push({ name: "lastActive", condition: "On", value });
         } else {
@@ -279,7 +310,11 @@ export function fromSendLitFilter(
         if (condition === "before") {
           filters.push({ name: "signedUp", condition: "Before", value });
         } else if (condition === "after") {
-          filters.push({ name: "signedUp", condition: "After", value });
+          filters.push({
+            name: "signedUp",
+            condition: "After",
+            value: afterDateFromWire(value),
+          });
         } else if (condition === "on") {
           filters.push({ name: "signedUp", condition: "On", value });
         } else {

@@ -7,7 +7,9 @@ import {
   canAttendEvent,
   canManageEventAudience,
   type EventAccessFacts,
+  liveMemberships,
   NO_STAFF_REACH,
+  viewerEventAccessFacts,
 } from "./event-access.js";
 import { processEventReminders } from "./event-reminders.js";
 import { toLearnerEventDto } from "./events.js";
@@ -64,6 +66,21 @@ async function setup() {
     .select()
     .from(schema.communities)
     .where(eq(schema.communities.schoolId, world.schoolA.id));
+  /** Puts the product or the community live, or takes it offline. */
+  const setLive = async (what: "product" | "community", live: boolean) => {
+    if (what === "product")
+      await runtime.db
+        .update(schema.products)
+        .set({ status: live ? "published" : "draft" })
+        .where(eq(schema.products.publicId, productId));
+    else
+      await runtime.db
+        .update(schema.communities)
+        .set({ enabled: live })
+        .where(eq(schema.communities.id, community!.id));
+  };
+  await setLive("product", true);
+  await setLive("community", true);
   const plan = async (publicId: string, id: string) => {
     await runtime.db.insert(schema.storefrontPlans).values({
       id,
@@ -157,6 +174,7 @@ async function setup() {
     admin,
     productId,
     communityPublicId: community!.publicId,
+    setLive,
     learner,
     grant,
     asLearner,
@@ -271,6 +289,20 @@ describe("event access rules", () => {
     expect(
       canAttendEvent(vip, facts({ staff: { products: false, community: true } })),
     ).toBe(true);
+  });
+
+  it("counts memberships only of what is live", () => {
+    const course = member("product", "prd_1");
+    const community = member("community", "com_1");
+    const live = (products: string[], communities: string[]) =>
+      liveMemberships([course, community], {
+        productPublicIds: new Set(products),
+        communityPublicIds: new Set(communities),
+      });
+    expect(live(["prd_1"], ["com_1"])).toEqual([course, community]);
+    expect(live(["prd_1"], [])).toEqual([course]);
+    expect(live([], ["com_1"])).toEqual([community]);
+    expect(live(["prd_2"], ["com_2"])).toEqual([]);
   });
 
   it("gives the join link and recording to signed-in attendees only", () => {
@@ -699,6 +731,101 @@ describe.serial("scheduled events", () => {
       await runtime.close();
     }
   });
+
+  it("closes a product's and the community's events to learners while it is offline", async () => {
+    const {
+      runtime,
+      world,
+      clock,
+      admin,
+      productId,
+      communityPublicId,
+      setLive,
+      learner,
+      grant,
+      asLearner,
+      create,
+    } = await setup();
+    try {
+      const events = {
+        product: await create({ audience: "product", productId }),
+        community: await create({ audience: "community" }),
+        open: await create({}),
+      };
+      const email = "both@example.com";
+      const { accountId } = await learner(email);
+      await grant(accountId, "product", productId);
+      await grant(accountId, "community", communityPublicId, "pln_basic");
+      // Signs in again each time: the clock moves past the session's lifetime.
+      const as = async (method: string, path: string, body?: unknown) =>
+        asLearner((await learner(email)).cookie, method, `/v1/learner/events${path}`, body);
+      const listed = async () =>
+        ((await as("GET", "")).body as { items: Ev[] }).items.map((e) => e.id).sort();
+      const all = Object.values(events).sort();
+      const going = { response: "going" };
+      for (const id of all) expect((await as("PUT", `/${id}/rsvp`, going)).status).toBe(200);
+      expect(await listed()).toEqual(all);
+
+      clock.set("2026-03-10T14:50:00.000Z");
+      for (const what of ["product", "community"] as const) {
+        const id = events[what];
+        const [event] = await runtime.db
+          .select()
+          .from(schema.events)
+          .where(eq(schema.events.publicId, id));
+        const reminded = async () => {
+          const [rsvp] = await runtime.db
+            .select()
+            .from(schema.eventRsvps)
+            .where(eq(schema.eventRsvps.eventId, event!.id));
+          return rsvp!.reminder1hSentAt !== null;
+        };
+        expect(((await as("GET", `/${id}`)).body as Ev).joinUrl).toBe(ZOOM);
+        await setLive(what, false);
+        expect(await listed()).toEqual(all.filter((other) => other !== id));
+        expect((await as("GET", `/${id}`)).status).toBe(404);
+        expect((await as("PUT", `/${id}/rsvp`, going)).status).toBe(404);
+        expect((await as("GET", `/${events.open}`)).status).toBe(200);
+        // The team still sees it.
+        expect((await admin("GET", `/v1/events/${id}`)).status).toBe(200);
+        const [owner] = await runtime.db
+          .select({ accountId: schema.memberships.schoolAccountId })
+          .from(schema.memberships)
+          .where(eq(schema.memberships.schoolId, world.schoolA.id));
+        const facts = await viewerEventAccessFacts(runtime.db, world.schoolA.id, {
+          schoolAccountId: owner!.accountId!,
+          authenticationMethod: "email",
+        });
+        expect(
+          canAttendEvent(
+            {
+              audience: what,
+              productPublicId: what === "product" ? productId : null,
+              planPublicIds: [],
+            },
+            facts,
+          ),
+        ).toBe(true);
+
+        // No reminder goes out while it is offline; it does once live again.
+        await runtime.db
+          .update(schema.eventRsvps)
+          .set({ reminder1hSentAt: null })
+          .where(eq(schema.eventRsvps.eventId, event!.id));
+        await processEventReminders(runtime.db, clock);
+        expect(await reminded()).toBe(false);
+        await setLive(what, true);
+        expect((await as("GET", `/${id}`)).body).toMatchObject({
+          rsvp: "going",
+          joinUrl: ZOOM,
+        });
+        await processEventReminders(runtime.db, clock);
+        expect(await reminded()).toBe(true);
+      }
+    } finally {
+      await runtime.close();
+    }
+  }, 60_000);
 
   it("gives the join link only in its window and the recording after the end", async () => {
     const {

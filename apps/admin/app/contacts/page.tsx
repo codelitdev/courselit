@@ -23,6 +23,7 @@ import {
   fromContactFilterSet,
   toContactFilterSet,
 } from "@/lib/contact-filters";
+import { contactErrorMessage } from "@/lib/contact-errors";
 import { useContactFilterDefinitions } from "@/lib/use-contact-filter-definitions";
 
 type School = {
@@ -195,8 +196,8 @@ export default function ContactsPage() {
         body: JSON.stringify({ name, filter: toContactFilterSet(filterValue) }),
       });
       if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.message || "Unable to save segment.");
+        const data = await response.json().catch(() => null);
+        throw new Error(contactErrorMessage(data, "Unable to save segment."));
       }
       const created = (await response.json()) as {
         id?: string;
@@ -278,6 +279,7 @@ export default function ContactsPage() {
           <ContactFilterBuilder
             value={filter}
             filterDefinitions={filterDefinitions}
+            searchPlaceholder="Search by name or email"
             onChange={(next) => {
               setSelectedSegmentId("");
               applyFilter(next);

@@ -19,6 +19,7 @@ import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "./runtime
 import { type SeededWorld, seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 type Clock = ReturnType<typeof freezeRuntimeClock>;
 
@@ -222,6 +223,7 @@ beforeAll(async () => {
     headers: adminHeaders,
     body: { name: "Publication access", kind: "free", amountMinor: 0 },
   });
+  await ensureLiveLesson(runtime, productId);
   await dispatch(runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,

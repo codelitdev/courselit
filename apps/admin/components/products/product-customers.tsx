@@ -47,6 +47,10 @@ import {
   trialBadgeText,
   trialConvertedText,
 } from "@/lib/trial-visibility";
+import {
+  type CustomerActionError,
+  customerActionError,
+} from "@/lib/product-customer-errors";
 import type { ProductKind, School } from "./product-types";
 
 type CustomerSubscription = {
@@ -204,20 +208,14 @@ export function ProductCustomers({ productId }: { productId: string }) {
         },
       );
       const body = (await response.json().catch(() => null)) as
-        | (CustomerSubscription & { message?: string })
-        | {
+        | (CustomerSubscription & CustomerActionError)
+        | ({
             membershipStatus: "expired";
             subscription: CustomerSubscription | null;
-            message?: string;
-          }
+          } & CustomerActionError)
         | null;
       if (!response.ok || !body) {
-        throw new Error(
-          body?.message ??
-            (kind === "cancel"
-              ? "Unable to cancel the subscription."
-              : "Unable to remove access."),
-        );
+        throw new Error(customerActionError(kind, body));
       }
       setCustomers((current) =>
         current.map((item) => {

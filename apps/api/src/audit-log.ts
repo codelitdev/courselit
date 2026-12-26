@@ -60,6 +60,32 @@ export async function recordAuditEvent(
   });
 }
 
+/** Add a refund or dispute the payment provider reported to the audit log. */
+export function recordPaymentReversal(
+  db: AppDb,
+  input: {
+    schoolId: string;
+    kind: "storefront_payment" | "community_payment";
+    change: "partially_refunded" | "refunded" | "disputed";
+    paymentPublicId: string;
+    requestId: string;
+  },
+  clock: Clock,
+): Promise<void> {
+  return recordAuditEvent(
+    db,
+    {
+      schoolId: input.schoolId,
+      actorId: "payment:webhook",
+      requestId: input.requestId,
+      action: `${input.kind}.${input.change}`,
+      resourceType: input.kind,
+      resourceId: input.paymentPublicId,
+    },
+    clock,
+  );
+}
+
 /**
  * The audit actions for a change of a school's sign-in methods: one per method
  * turned on or off.

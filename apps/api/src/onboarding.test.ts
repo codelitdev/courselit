@@ -4,7 +4,8 @@ import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { type SeededWorld, seedWorld } from "./seed.js";
-import { checkSchoolSubdomain } from "./onboarding.js";
+import { sendLitEmail, sendLitSequence } from "./sendlit-test-support.js";
+import { checkSchoolSubdomain, isWelcomeSequence } from "./onboarding.js";
 import { createSchool } from "./schools.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
 
@@ -31,6 +32,34 @@ type Onboarding = {
 
 const done = (state: Onboarding, key: string) =>
   state.checklist.find((item) => item.key === key)?.done;
+
+describe("isWelcomeSequence", () => {
+  const active = {
+    status: "active",
+    triggerType: "subscriber:added",
+    emails: [{ published: false }, { published: true }],
+  };
+
+  it("is an active sequence for someone new with a published email", () => {
+    expect(isWelcomeSequence(active)).toBe(true);
+    expect(isWelcomeSequence({ ...active, triggerType: "community:joined" })).toBe(
+      true,
+    );
+    expect(isWelcomeSequence({ ...active, triggerType: "product:purchased" })).toBe(
+      true,
+    );
+  });
+
+  it("is not a paused one, one for something else, or one without a published email", () => {
+    expect(isWelcomeSequence({ ...active, status: "paused" })).toBe(false);
+    expect(isWelcomeSequence({ ...active, triggerType: "community:left" })).toBe(false);
+    expect(isWelcomeSequence({ ...active, triggerType: null })).toBe(false);
+    expect(isWelcomeSequence({ ...active, emails: [{ published: false }] })).toBe(
+      false,
+    );
+    expect(isWelcomeSequence({ ...active, emails: undefined })).toBe(false);
+  });
+});
 
 describe("school onboarding", () => {
   it("creates an onboarding row with the school and saves wizard progress", async () => {
@@ -173,6 +202,83 @@ describe("school onboarding", () => {
     const after = await read();
     expect(done(after, "domain")).toBe(true);
     await runtime.close();
+  });
+
+  it("ticks the homepage once it is published with changes, and the welcome email once it is sending", async () => {
+    process.env.AUTH_SECRET = "test-secret-that-is-at-least-thirty-two-characters";
+    process.env.INTEGRATIONS_ENCRYPTION_KEY = process.env.AUTH_SECRET;
+    process.env.SENDLIT_SERVER = "http://127.0.0.1:4101";
+    process.env.SENDLIT_ORGANIZATION_API_KEY = "sl_mock_admin_key";
+    const originalFetch = globalThis.fetch;
+    const { runtime, world } = await setup();
+    try {
+      await runtime.db.insert(schema.schoolIntegrations).values({
+        id: crypto.randomUUID(),
+        schoolId: world.schoolA.id,
+        provider: "sendlit",
+        server: "http://127.0.0.1:4101",
+        externalId: world.schoolA.publicId,
+        remoteTeamId: "team_school_a",
+        encryptedTeamKey: encryptIntegrationSecret("sl_mock_team_key"),
+        status: "ready",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      let status = "draft";
+      globalThis.fetch = (async (input: RequestInfo | URL) =>
+        Response.json(
+          String(input).includes("/sequences")
+            ? {
+                items: [
+                  sendLitSequence({
+                    status,
+                    triggerType: "subscriber:added",
+                    emailsOrder: ["em_1"],
+                    emails: [sendLitEmail({ published: true })],
+                  }),
+                ],
+                total: 1,
+              }
+            : {},
+        )) as typeof fetch;
+      const createdAt = new Date("2026-03-01T00:00:00.000Z");
+      await runtime.db
+        .insert(schema.websitePages)
+        .values({
+          id: crypto.randomUUID(),
+          publicId: "page_home",
+          schoolId: world.schoolA.id,
+          name: "Home",
+          slug: "",
+          publishedAt: createdAt,
+          createdAt,
+          updatedAt: createdAt,
+        })
+        .onConflictDoNothing();
+      const read = async () =>
+        (
+          await dispatch(runtime, {
+            method: "GET",
+            path: "/v1/school/onboarding",
+            headers: owner(world),
+          })
+        ).body as Onboarding;
+      const before = await read();
+      expect(done(before, "home")).toBe(false);
+      expect(done(before, "welcome")).toBe(false);
+
+      status = "active";
+      await runtime.db
+        .update(schema.websitePages)
+        .set({ publishedAt: new Date("2026-03-02T00:00:00.000Z") })
+        .where(eq(schema.websitePages.slug, ""));
+      const after = await read();
+      expect(done(after, "home")).toBe(true);
+      expect(done(after, "welcome")).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+      await runtime.close();
+    }
   });
 
   it("is owner and session only, and unavailable billing is entitled in OSS", async () => {

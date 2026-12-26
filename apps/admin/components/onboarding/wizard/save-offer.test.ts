@@ -176,6 +176,37 @@ describe("publishOffer", () => {
     });
   });
 
+  const failPublish = (reason: string) => {
+    mockApi();
+    const next = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === "PATCH"
+        ? Response.json({ message: "No", details: { reason } }, { status: 400 })
+        : next(input, init)) as typeof fetch;
+  };
+  const freeCourse = {
+    ...emptyWizardData(),
+    offer: "course" as const,
+    refs: { productId: "prd_1" },
+  };
+
+  it("leaves a course without a live lesson a draft (#1353)", async () => {
+    failPublish("course_lessons_required");
+    expect(await publishOffer("sch_1", freeCourse)).toBe(false);
+  });
+
+  it("leaves a download without files as a draft (#1393)", async () => {
+    failPublish("download_files_required");
+    expect(
+      await publishOffer("sch_1", { ...freeCourse, offer: "download" as const }),
+    ).toBe(false);
+  });
+
+  it("still fails for any other refusal", async () => {
+    failPublish("payment_plan_required");
+    await expect(publishOffer("sch_1", freeCourse)).rejects.toThrow("No");
+  });
+
   it("reports nothing published when the offer was never saved", async () => {
     mockApi();
     expect(
@@ -268,6 +299,21 @@ describe("saveOffer: free download for emails (#1013)", () => {
     const archive = calls.findIndex((call) => call.path.endsWith("plan_free/archive"));
     expect(off).toBeGreaterThanOrEqual(0);
     expect(archive).toBeGreaterThan(off);
+  });
+});
+
+describe("saveOffer: a download without files (#1393)", () => {
+  it("saves the product and its plan, and publishes nothing", async () => {
+    const calls = mockApi();
+    const base = download();
+    const refs = await saveOffer(
+      "sch_1",
+      { ...base, download: { ...base.download, files: [] } },
+      () => undefined,
+    );
+    expect(refs).toMatchObject({ productId: "prd_1", planKind: "free" });
+    expect(calls.some((call) => call.path.endsWith("/lessons"))).toBe(false);
+    expect(JSON.stringify(calls)).not.toContain("published");
   });
 });
 

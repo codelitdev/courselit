@@ -175,6 +175,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
     };
   }, [contactId]);
 
+  const canEdit = hasSchoolPermission(school, "contacts:write");
   const hasChanges = Boolean(
     initialForm.current &&
       (form.name.trim() !== initialForm.current.name.trim() ||
@@ -186,7 +187,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
 
   async function saveContact(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!school || !contact || saving || !hasChanges) return;
+    if (!school || !contact || !canEdit || saving || !hasChanges) return;
 
     setSaving(true);
     setSaved(false);
@@ -440,7 +441,9 @@ export function ContactEditor({ contactId }: { contactId: string }) {
                   <CardHeader>
                     <CardTitle>Contact details</CardTitle>
                     <CardDescription>
-                      Update the information used to identify this contact.
+                      {canEdit
+                        ? "Update the information used to identify this contact."
+                        : "The information used to identify this contact."}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-5">
@@ -478,6 +481,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
                       <Input
                         id="contact-name"
                         value={form.name}
+                        disabled={!canEdit}
                         placeholder="Jane Doe"
                         onChange={(event) => {
                           setSaved(false);
@@ -493,6 +497,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
                       <Input
                         id="contact-bio"
                         value={form.bio}
+                        disabled={!canEdit}
                         placeholder="Learner bio or notes"
                         onChange={(event) => {
                           setSaved(false);
@@ -526,6 +531,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
                       <Switch
                         id="contact-subscribed"
                         checked={form.subscribed}
+                        disabled={!canEdit}
                         onCheckedChange={(checked) => {
                           setSaved(false);
                           setForm((current) => ({ ...current, subscribed: checked }));
@@ -543,6 +549,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
                       <Switch
                         id="contact-status"
                         checked={form.status === "active"}
+                        disabled={!canEdit}
                         onCheckedChange={(checked) => {
                           setSaved(false);
                           setForm((current) => ({
@@ -564,33 +571,51 @@ export function ContactEditor({ contactId }: { contactId: string }) {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <TagEditor
-                    tags={form.tags}
-                    options={tagOptions}
-                    onAdd={(tag) => {
-                      setSaved(false);
-                      setForm((current) =>
-                        current.tags.includes(tag)
-                          ? current
-                          : { ...current, tags: [...current.tags, tag] },
-                      );
-                    }}
-                    onRemove={(tag) => {
-                      setSaved(false);
-                      setForm((current) => ({
-                        ...current,
-                        tags: current.tags.filter((item) => item !== tag),
-                      }));
-                    }}
-                  />
+                  {canEdit ? (
+                    <TagEditor
+                      tags={form.tags}
+                      options={tagOptions}
+                      onAdd={(tag) => {
+                        setSaved(false);
+                        setForm((current) =>
+                          current.tags.includes(tag)
+                            ? current
+                            : { ...current, tags: [...current.tags, tag] },
+                        );
+                      }}
+                      onRemove={(tag) => {
+                        setSaved(false);
+                        setForm((current) => ({
+                          ...current,
+                          tags: current.tags.filter((item) => item !== tag),
+                        }));
+                      }}
+                    />
+                  ) : form.tags.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {form.tags.map((tag) => (
+                        <Badge key={tag} variant="neutral">
+                          {tag}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No tags.</p>
+                  )}
                 </CardContent>
               </Card>
 
-              <div className="flex justify-end">
-                <Button type="submit" disabled={saving || !hasChanges}>
-                  {saving ? "Saving…" : "Save changes"}
-                </Button>
-              </div>
+              {canEdit ? (
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={saving || !hasChanges}>
+                    {saving ? "Saving…" : "Save changes"}
+                  </Button>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  You need the contacts:write permission to change this contact.
+                </p>
+              )}
             </form>
 
             {school ? (

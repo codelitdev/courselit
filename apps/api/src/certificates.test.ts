@@ -6,6 +6,7 @@ import { dispatch } from "./test-learner-auth.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { textDoc } from "./test-content.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 describe.serial("certificates", () => {
   it("saves one media asset when it is used for both certificate image roles", async () => {
@@ -110,7 +111,9 @@ describe.serial("certificates", () => {
       kind: "free",
       amountMinor: 0,
     });
+    const removePlaceholder = await ensureLiveLesson(runtime, productId);
     await send("PATCH", `/v1/products/${productId}`, { status: "published" });
+    await removePlaceholder();
     const addLesson = async (title: string) => {
       const lesson = await send("POST", `/v1/products/${productId}/lessons`, {
         title,
@@ -184,12 +187,14 @@ describe.serial("certificates", () => {
       headers: adminHeaders,
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
+    const removePlaceholder = await ensureLiveLesson(runtime, productId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
       headers: adminHeaders,
       body: { status: "published", certificate: true },
     });
+    await removePlaceholder();
     const productTemplate = await dispatch(runtime, {
       method: "PUT",
       path: `/v1/products/${productId}/certificate-template`,
@@ -422,5 +427,127 @@ describe.serial("certificates", () => {
     expect(otherSchoolTemplates.status).toBe(200);
     expect(otherSchoolTemplates.body).toEqual({ items: [] });
     await runtime.close();
+  });
+
+  describe("when the last unfinished lesson goes away", () => {
+    /** A live course with three lessons, of which the learner finished two. */
+    async function almostFinished(certificate: boolean) {
+      const clock = freezeRuntimeClock(new Date("2026-03-02T00:00:00.000Z"));
+      const runtime = await createPgliteRuntime({ clock });
+      const world = await seedWorld(runtime, clock);
+      const school = { "x-school-id": world.schoolA.publicId };
+      const send = async (
+        method: "POST" | "PATCH" | "DELETE",
+        path: string,
+        body?: unknown,
+        cookie = world.owner.sessionCookie,
+      ) => {
+        const response = await dispatch(runtime, {
+          method,
+          path,
+          headers: { ...school, ...(cookie ? { cookie } : {}) },
+          body,
+        });
+        expect(response.status).toBeLessThan(300);
+        return response;
+      };
+      const product = await send("POST", "/v1/products", { title: "Shrinking course" });
+      const productId = (product.body as { id: string }).id;
+      await send("POST", `/v1/products/${productId}/plans`, {
+        name: "Free access",
+        kind: "free",
+        amountMinor: 0,
+      });
+      const lessonIds: string[] = [];
+      for (const title of ["One", "Two", "Three"]) {
+        const lesson = await send("POST", `/v1/products/${productId}/lessons`, {
+          title,
+          content: textDoc("Read this"),
+          status: "published",
+        });
+        lessonIds.push((lesson.body as { id: string }).id);
+      }
+      await send("PATCH", `/v1/products/${productId}`, {
+        status: "published",
+        certificate,
+      });
+      const signedUp = await send(
+        "POST",
+        "/v1/learner/auth/sign-up",
+        {
+          schoolId: world.schoolA.publicId,
+          email: "almost@example.com",
+          password: "learner-password-1",
+          name: "Almost There",
+        },
+        "",
+      );
+      const learner = signedUp.headers?.["Set-Cookie"] as string;
+      await send("POST", "/v1/learner/memberships", { productId }, learner);
+      for (const id of lessonIds.slice(0, 2)) {
+        await send("POST", `/v1/learner/lessons/${id}/complete`, {}, learner);
+      }
+      const issued = () => runtime.db.select().from(schema.certificates);
+      return { runtime, send, lessonIds, issued };
+    }
+
+    it("issues the certificate when it is moved to drafts, once", async () => {
+      const { runtime, send, lessonIds, issued } = await almostFinished(true);
+      expect(await issued()).toHaveLength(0);
+      await send("PATCH", `/v1/lessons/${lessonIds[2]}`, { status: "draft" });
+      expect(await issued()).toHaveLength(1);
+      const completed = await runtime.db
+        .select()
+        .from(schema.activities)
+        .where(eq(schema.activities.type, "course_completed"));
+      expect(completed).toHaveLength(1);
+      await send("PATCH", `/v1/lessons/${lessonIds[1]}`, { status: "draft" });
+      expect(await issued()).toHaveLength(1);
+      await runtime.close();
+    });
+
+    it("issues the certificate when it is deleted", async () => {
+      const { runtime, send, lessonIds, issued } = await almostFinished(true);
+      await send("DELETE", `/v1/lessons/${lessonIds[2]}`);
+      expect(await issued()).toHaveLength(1);
+      await runtime.close();
+    });
+
+    it("issues nothing while another live lesson is unfinished", async () => {
+      const { runtime, send, lessonIds, issued } = await almostFinished(true);
+      await send("PATCH", `/v1/lessons/${lessonIds[0]}`, { status: "draft" });
+      await send("DELETE", `/v1/lessons/${lessonIds[1]}`);
+      expect(await issued()).toHaveLength(0);
+      // With no live lesson left, nobody has finished anything.
+      await send("DELETE", `/v1/lessons/${lessonIds[2]}`);
+      expect(await issued()).toHaveLength(0);
+      await runtime.close();
+    });
+
+    it("issues nothing when the course has certificates off", async () => {
+      const { runtime, send, lessonIds, issued } = await almostFinished(false);
+      await send("PATCH", `/v1/lessons/${lessonIds[2]}`, { status: "draft" });
+      expect(await issued()).toHaveLength(0);
+      await runtime.close();
+    });
+
+    it("issues nothing to a learner whose access ended", async () => {
+      const { runtime, send, lessonIds, issued } = await almostFinished(true);
+      await runtime.db
+        .update(schema.learnerMemberships)
+        .set({ status: "expired" })
+        .where(eq(schema.learnerMemberships.entityType, "product"));
+      await send("DELETE", `/v1/lessons/${lessonIds[2]}`);
+      expect(await issued()).toHaveLength(0);
+      await runtime.close();
+    });
+
+    it("issues nothing while the course itself is a draft", async () => {
+      const { runtime, send, lessonIds, issued } = await almostFinished(true);
+      await runtime.db.update(schema.products).set({ status: "draft" });
+      await send("DELETE", `/v1/lessons/${lessonIds[2]}`);
+      expect(await issued()).toHaveLength(0);
+      await runtime.close();
+    });
   });
 });

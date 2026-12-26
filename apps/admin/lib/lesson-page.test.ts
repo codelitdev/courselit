@@ -135,6 +135,13 @@ describe("lessonSaveFailure", () => {
     }
   });
 
+  it("asks for the package when a SCORM lesson can't go live yet", () => {
+    const failure = lessonSaveFailure(400, {
+      details: { reason: "scorm_package_required" },
+    });
+    expect(lessonSaveFailureMessage(failure)).toContain("Upload the SCORM package");
+  });
+
   it("keeps other errors retryable", () => {
     expect(lessonSaveFailure(500, null)).toEqual({
       kind: "error",

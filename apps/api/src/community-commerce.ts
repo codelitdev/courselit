@@ -18,6 +18,7 @@ import {
   type StagedAddOn,
   unstageAddOn,
 } from "./checkout-add-on.js";
+import { recordPaymentReversal } from "./audit-log.js";
 import { insertMainCheckoutItem } from "./checkout-items.js";
 import {
   canReplaceCommunitySubscriptions,
@@ -35,6 +36,7 @@ import {
   CouponLimitReachedError,
   couponRefused,
   checkoutDiscountValues,
+  couponBelowMinimum,
   gatewayPricing,
   withAddOn,
   paymentDiscount,
@@ -69,6 +71,7 @@ import {
   planIncludedProductIds,
 } from "./plan-included-products.js";
 import {
+  learnerAlertName,
   notifyCheckoutRefused,
   notifyPaymentSucceeded,
   notifyTrialEnded,
@@ -79,6 +82,7 @@ import {
   type PaymentCheckoutResult,
   type PaymentProvider,
   type PaymentWebhookScope,
+  resumedCheckoutData,
 } from "./payments.js";
 import { purchasablePlans, schoolAcceptsPayments } from "./payment-readiness.js";
 import { subscriptionPaymentEffect } from "./ended-subscriptions.js";
@@ -523,23 +527,29 @@ export async function activateCommunityPlan(
     // The inviting admin already knows; don't notify the team about it. A
     // paid request is announced with its payment (purchase-notifications.ts).
     // Someone who leaves and joins again within a day is announced once.
-    if (!options.invited && !paidRequest && !alreadyAnnounced) await createSchoolAdminNotifications(
-      tx as unknown as AppDb,
-      context.schoolId,
-      {
-        type: status === "pending" ? "community_membership_requested" : "community_joined",
-        title:
-          status === "pending"
-            ? "New community membership request"
-            : "New community member",
-        body:
-          status === "pending"
-            ? `A learner requested to join “${community.name}”.`
-            : `A learner joined “${community.name}”.`,
-        href: `/community/memberships`,
-      },
-      clock,
-    );
+    if (!options.invited && !paidRequest && !alreadyAnnounced) {
+      const learner = await learnerAlertName(
+        tx as unknown as AppDb,
+        context.schoolAccountId ?? context.learnerId,
+      );
+      await createSchoolAdminNotifications(
+        tx as unknown as AppDb,
+        context.schoolId,
+        {
+          type: status === "pending" ? "community_membership_requested" : "community_joined",
+          title:
+            status === "pending"
+              ? "New community membership request"
+              : "New community member",
+          body:
+            status === "pending"
+              ? `${learner} requested to join “${community.name}”.`
+              : `${learner} joined “${community.name}”.`,
+          href: `/community/memberships`,
+        },
+        clock,
+      );
+    }
   }
   if (status === "active") {
     await grantIncludedProducts(
@@ -828,17 +838,6 @@ export async function startLearnerCommunityCheckout(
     entityId: selected.community.publicId,
   });
   const planChange = communityPlanChange(existingLearnerMembership, selected.plan);
-  // Staff read the answer when approving a request, so a community that
-  // approves its members asks for it on every plan, paid ones included. A
-  // member moving to another plan was let in already.
-  const normalizedJoiningReason = input.joiningReason.trim();
-  if (
-    !selected.community.autoAcceptMembers &&
-    !normalizedJoiningReason &&
-    planChange !== "allowed"
-  ) {
-    return error("validation_failed", { reason: "joining_reason_required" });
-  }
   // A banned or suspended person can't join or pay their way back in, with
   // this account or a new one under the same email.
   const ban = await communityBanFor(
@@ -884,8 +883,26 @@ export async function startLearnerCommunityCheckout(
         context.publicSchoolId,
         selected.community.publicId,
         selected.plan.publicId,
+        await resumedCheckoutData(
+          db,
+          row,
+          selected.plan.kind,
+          { email: context.learnerEmail, name: context.learnerName },
+          paymentProviderOverride,
+        ),
       ),
     };
+  }
+  // Staff read the answer when approving a request, so a community that
+  // approves its members asks for it on every plan, paid ones included. A
+  // member moving to another plan was let in already.
+  const normalizedJoiningReason = input.joiningReason.trim();
+  if (
+    !selected.community.autoAcceptMembers &&
+    !normalizedJoiningReason &&
+    planChange !== "allowed"
+  ) {
+    return error("validation_failed", { reason: "joining_reason_required" });
   }
   if (existingLearnerMembership?.status === "rejected") {
     return error("conflict", { reason: "membership_rejected" });
@@ -1030,6 +1047,15 @@ export async function startLearnerCommunityCheckout(
   const pricing = withAddOn(priced.value, bump?.amountMinor ?? null);
   if (!pricing.free && !paymentProvider) {
     return error("conflict", { reason: "provider_unavailable" });
+  }
+  if (
+    couponBelowMinimum(
+      pricing,
+      paymentProvider?.name ?? null,
+      selected.school.currency.toUpperCase(),
+    )
+  ) {
+    return couponRefused("coupon_below_minimum");
   }
   const trialEntity = {
     schoolId: context.schoolId,
@@ -2642,10 +2668,30 @@ export async function processCommunityPaymentEvent(
     if (!payment) return eventCheckout ? "ignored" : null;
     const refunded = nextRefundedAmount(payment, integerValue(data.refunded_amount));
     if (refunded === null) return "processed";
-    await db
-      .update(schema.communityPayments)
-      .set({ refundedAmountMinor: refunded, updatedAt: clock.now() })
-      .where(eq(schema.communityPayments.id, payment.id));
+    await db.transaction(async (rawTx) => {
+      const tx = rawTx as unknown as AppDb;
+      await tx
+        .update(schema.communityPayments)
+        .set({ refundedAmountMinor: refunded, updatedAt: clock.now() })
+        .where(eq(schema.communityPayments.id, payment.id));
+      const [checkout] = await tx
+        .select({ schoolId: schema.communityCheckoutAttempts.schoolId })
+        .from(schema.communityCheckoutAttempts)
+        .where(eq(schema.communityCheckoutAttempts.id, payment.checkoutId))
+        .limit(1);
+      if (!checkout) return;
+      await recordPaymentReversal(
+        tx,
+        {
+          schoolId: checkout.schoolId,
+          kind: "community_payment",
+          change: "partially_refunded",
+          paymentPublicId: payment.publicId,
+          requestId,
+        },
+        clock,
+      );
+    });
     return "processed";
   }
   if (eventType === "payment.refunded" || eventType === "payment.disputed") {
@@ -2664,6 +2710,17 @@ export async function processCommunityPaymentEvent(
           .limit(1)
       )[0];
       if (!current) return;
+      await recordPaymentReversal(
+        tx as unknown as AppDb,
+        {
+          schoolId: current.schoolId,
+          kind: "community_payment",
+          change: status,
+          paymentPublicId: payment.publicId,
+          requestId,
+        },
+        clock,
+      );
       // Stop future charges unless the subscription already ended.
       const liveSubscriptions = (
         await tx

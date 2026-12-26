@@ -12,7 +12,7 @@ import {
   getSettings,
 } from "@/lib/courselit-public";
 import { getStorefrontTranslator } from "@/lib/i18n";
-import { metadataForPublicPage } from "@/lib/public-page-metadata";
+import { metadataForProductPage, metadataForPublicPage } from "@/lib/public-page-metadata";
 import { sitePagePath, sitePageSlugForOldPath } from "@/lib/site-page-path";
 import { productJsonLd } from "@/lib/structured-data";
 
@@ -33,8 +33,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   const { page } = await loadPublicPage(resource.slug, schoolId);
+  if (product) return metadataForProductPage(page, product, settings);
   return {
-    ...metadataForPublicPage(page, product ? product.title : community!.name, settings),
+    ...metadataForPublicPage(page, community!.name, settings),
     alternates: { canonical: `/p/${encodeURIComponent(resource.slug)}` },
   };
 }

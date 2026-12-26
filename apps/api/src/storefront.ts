@@ -7,9 +7,11 @@ import {
   uuidv7,
 } from "@codelitdev/platform";
 import { majorToMinor, minorToMajor, priceDecimals } from "@courselit/api-contract/money";
+import { MAX_AMOUNT_MINOR } from "@courselit/api-contract/payment-maximums";
 import { and, asc, eq, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import {
+  amountAboveMaximum,
   isPaidPlanKind,
   planPriceProblem,
   purchasablePlans,
@@ -37,7 +39,7 @@ export type StorefrontContext = {
   permissions: ReadonlySet<CourseLitPermission>;
 };
 
-type SourcePlanType = "free" | "onetime" | "emi" | "subscription";
+export type SourcePlanType = "free" | "onetime" | "emi" | "subscription";
 type TargetPlanKind = "free" | "one_time" | "subscription" | "installment";
 
 export type StorefrontPlanDto = {
@@ -286,6 +288,20 @@ function normalizePlanInput(
     return invalidPlan("invalid_amount");
   }
 
+  // Too large to work with at all. `planPriceProblem` checks the exact limit,
+  // so a plan imported with a price above it can still be renamed.
+  if (
+    (input.amountMinor !== undefined && !Number.isSafeInteger(input.amountMinor)) ||
+    [
+      input.oneTimeAmount,
+      input.emiAmount,
+      input.subscriptionMonthlyAmount,
+      input.subscriptionYearlyAmount,
+    ].some((value) => value != null && value > 0 && majorToMinor(value, currency) === null)
+  ) {
+    return { ok: false, error: amountAboveMaximum(MAX_AMOUNT_MINOR, currency) };
+  }
+
   const amountFromMinor =
     input.amountMinor === undefined
       ? null
@@ -422,6 +438,94 @@ function normalizePlanInput(
       amountMinor: monthlyValid ? monthlyMinor! : yearlyMinor!,
       billingInterval: monthlyValid ? "month" : "year",
       installmentCount: null,
+    },
+  };
+}
+
+type PlanPriceFields = Pick<
+  PlanInput,
+  | "oneTimeAmount"
+  | "emiAmount"
+  | "emiTotalInstallments"
+  | "subscriptionMonthlyAmount"
+  | "subscriptionYearlyAmount"
+  | "amountMinor"
+  | "billingInterval"
+  | "installmentCount"
+>;
+
+/**
+ * The price fields of an updated plan: those sent, filled in with the plan's
+ * own when its type stays the same. The major-unit fields win over
+ * `amountMinor` and `installmentCount`, so the plan's own major-unit value is
+ * left out when only the alternative was sent; otherwise the change would be
+ * dropped without a word (#1378).
+ */
+export function mergePlanPrice(
+  input: PlanPriceFields,
+  plan: Parameters<typeof sourceAmountsForRow>[0],
+  nextType: SourcePlanType,
+  currency: string,
+): { ok: true; value: PlanPriceFields } | { ok: false; error: PlatformError } {
+  if (nextType !== sourceTypeForKind(plan.kind)) {
+    return {
+      ok: true,
+      value: {
+        ...input,
+        billingInterval: input.billingInterval ?? null,
+        installmentCount: input.installmentCount ?? null,
+      },
+    };
+  }
+  const current = sourceAmountsForRow(plan, currency);
+  const currentInterval =
+    plan.billingInterval ?? (current.subscriptionYearlyAmount !== null ? "year" : "month");
+  const interval = input.billingInterval ?? currentInterval;
+  const sentMinor = input.amountMinor !== undefined;
+  if (
+    nextType === "subscription" &&
+    interval !== currentInterval &&
+    !sentMinor &&
+    input.subscriptionMonthlyAmount == null &&
+    input.subscriptionYearlyAmount == null
+  ) {
+    // A month's price is never taken for a year's, or the other way round.
+    return invalidPlan("amount_required_for_billing_interval");
+  }
+  const keep = <T>(sent: T | undefined, own: T, replaced: boolean) =>
+    sent !== undefined ? sent : replaced ? undefined : own;
+  const intervalChanges = interval !== currentInterval;
+  return {
+    ok: true,
+    value: {
+      oneTimeAmount: keep(input.oneTimeAmount, current.oneTimeAmount, sentMinor),
+      emiAmount: keep(input.emiAmount, current.emiAmount, sentMinor),
+      emiTotalInstallments: keep(
+        input.emiTotalInstallments,
+        current.emiTotalInstallments,
+        input.installmentCount != null,
+      ),
+      subscriptionMonthlyAmount: keep(
+        input.subscriptionMonthlyAmount,
+        current.subscriptionMonthlyAmount,
+        sentMinor || intervalChanges,
+      ),
+      subscriptionYearlyAmount: keep(
+        input.subscriptionYearlyAmount,
+        current.subscriptionYearlyAmount,
+        sentMinor || intervalChanges,
+      ),
+      amountMinor: input.amountMinor,
+      billingInterval:
+        nextType === "subscription"
+          ? interval
+          : input.billingInterval !== undefined
+            ? input.billingInterval
+            : plan.billingInterval,
+      installmentCount:
+        input.installmentCount !== undefined
+          ? input.installmentCount
+          : plan.installmentCount,
     },
   };
 }
@@ -672,6 +776,13 @@ export async function createPlan(
   const now = clock.now();
   try {
     return await db.transaction(async (tx) => {
+      // Locked, so plans created at once see each other: the second of two
+      // identical plans is a duplicate, and only the first becomes the default.
+      await tx
+        .select({ id: schema.products.id })
+        .from(schema.products)
+        .where(eq(schema.products.id, product.id))
+        .for("no key update");
       const defaults = await tx
         .select({ id: schema.storefrontPlans.id })
         .from(schema.storefrontPlans)
@@ -834,10 +945,9 @@ export async function updatePlan(
     (input.kind ? sourceTypeForKind(input.kind) : sourceTypeForKind(row.plan.kind));
   const nextKind =
     input.kind ?? (input.type ? kindForSourceType(input.type) : row.plan.kind);
-  const currentType = sourceTypeForKind(row.plan.kind);
-  const preserveCurrentPlanFields = nextType === currentType;
   const currency = normalizeSchoolCurrency(row.school.currency);
-  const currentAmounts = sourceAmountsForRow(row.plan, currency);
+  const price = mergePlanPrice(input, row.plan, nextType, currency);
+  if (!price.ok) return { ok: false as const, error: price.error };
   const candidate: PlanInput = {
     name: input.name?.trim() ?? row.plan.name,
     description: input.description ?? row.plan.description,
@@ -845,49 +955,7 @@ export async function updatePlan(
     includesAllProducts: input.includesAllProducts ?? row.plan.includesAllProducts,
     type: nextType,
     kind: nextKind,
-    oneTimeAmount:
-      input.oneTimeAmount !== undefined
-        ? input.oneTimeAmount
-        : preserveCurrentPlanFields
-          ? currentAmounts.oneTimeAmount
-          : undefined,
-    emiAmount:
-      input.emiAmount !== undefined
-        ? input.emiAmount
-        : preserveCurrentPlanFields
-          ? currentAmounts.emiAmount
-          : undefined,
-    emiTotalInstallments:
-      input.emiTotalInstallments !== undefined
-        ? input.emiTotalInstallments
-        : preserveCurrentPlanFields
-          ? currentAmounts.emiTotalInstallments
-          : undefined,
-    subscriptionMonthlyAmount:
-      input.subscriptionMonthlyAmount !== undefined
-        ? input.subscriptionMonthlyAmount
-        : preserveCurrentPlanFields
-          ? currentAmounts.subscriptionMonthlyAmount
-          : undefined,
-    subscriptionYearlyAmount:
-      input.subscriptionYearlyAmount !== undefined
-        ? input.subscriptionYearlyAmount
-        : preserveCurrentPlanFields
-          ? currentAmounts.subscriptionYearlyAmount
-          : undefined,
-    amountMinor: input.amountMinor,
-    billingInterval:
-      input.billingInterval !== undefined
-        ? input.billingInterval
-        : preserveCurrentPlanFields
-          ? row.plan.billingInterval
-          : null,
-    installmentCount:
-      input.installmentCount !== undefined
-        ? input.installmentCount
-        : preserveCurrentPlanFields
-          ? row.plan.installmentCount
-          : null,
+    ...price.value,
     providerProductId:
       input.providerProductId === undefined
         ? row.plan.providerProductId

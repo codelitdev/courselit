@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { schoolCurrencies } from "@courselit/api-contract/money";
 import { CURRENCIES_BY_NAME, currenciesByName } from "./currency-options";
 
 describe("currenciesByName", () => {
@@ -10,6 +11,12 @@ describe("currenciesByName", () => {
       { isoCode: "AOA", name: "Angolan kwanza" },
     ]);
     expect(sorted.map((item) => item.isoCode)).toEqual(["AFN", "AOA", "ANG", "AED"]);
+  });
+
+  test("offers exactly the currencies the API accepts", () => {
+    expect(CURRENCIES_BY_NAME.map((item) => item.isoCode).sort()).toEqual(
+      schoolCurrencies().sort(),
+    );
   });
 
   test("keeps every currency in the settings list", () => {

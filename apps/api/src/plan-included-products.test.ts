@@ -17,6 +17,7 @@ import { processPlatformJobs } from "./sso-jobs.js";
 import { dispatch } from "./test-learner-auth.js";
 import { MemoryPaymentProvider } from "./test-payment-provider.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 const quietLogger = { warn() {}, error() {}, info() {} } as never;
 
@@ -130,6 +131,7 @@ async function setup() {
   };
 
   const publish = async (productId: string, school: School = A) => {
+    await ensureLiveLesson(runtime, productId);
     const response = await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${productId}`,
@@ -1232,6 +1234,7 @@ describe.serial("community plans: further states and edges", () => {
       });
       expect(freePlan.status).toBe(201);
       await addLiveDownloadFile(t.runtime.db, t.clock, download);
+      await ensureLiveLesson(t.runtime, download);
       const leadMagnet = await dispatch(t.runtime, {
         method: "PATCH",
         path: `/v1/products/${download}`,

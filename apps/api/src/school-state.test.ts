@@ -46,6 +46,17 @@ describe("schoolStateAllows", () => {
       }
     });
 
+    it("lets staff preview a contact filter, a POST that only reads (#1347)", () => {
+      expect("filterPreviewContacts" in OPERATION_POLICIES).toBe(true);
+      for (const actor of ["owner", "team"] as const) {
+        expect(allows("read_only", actor, "POST", "filterPreviewContacts")).toBe(true);
+        expect(allows("read_only", actor, "POST", "createContactSegment")).toBe(false);
+      }
+      expect(allows("suspended", "owner", "POST", "filterPreviewContacts")).toBe(true);
+      expect(allows("suspended", "team", "POST", "filterPreviewContacts")).toBe(false);
+      expect(allows("deleted", "owner", "POST", "filterPreviewContacts")).toBe(false);
+    });
+
     it("refuses new purchases, sign-ups, joins, posts and uploads", () => {
       for (const operationId of [
         "createCheckoutSession",

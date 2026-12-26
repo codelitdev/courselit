@@ -31,6 +31,7 @@
     "continueLearning": "Continuer",
     "startLearning": "Commencer",
     "viewCourse": "Voir le cours",
+    "noLessonsYet": "Il n'y a pas encore de leçons ici. Revenez plus tard.",
     "previewMode": "Mode aperçu",
     "openDiscussions": "Ouvrir les discussions"
   },
@@ -44,6 +45,7 @@
     "notEnrolled": "Vous n'avez pas accès à ce cours.",
     "enrollToView": "Inscrivez-vous pour voir cette leçon.",
     "enrollToRead": "Inscrivez-vous pour lire cette leçon.",
+    "getToDownload": "Obtenez ce téléchargement pour ouvrir ce fichier.",
     "cannotShow": "Impossible d'afficher cette leçon.",
     "loadingMedia": "Chargement du média de la leçon…",
     "mediaUnavailable": "Ce média n'est pas disponible.",
@@ -87,6 +89,7 @@
       "yourAnswer": "Votre réponse"
     },
     "errors": {
+      "noAnswers": "Répondez à au moins une question avant d’envoyer.",
       "quizChanged": "Ce quiz a changé depuis que vous l'avez ouvert. Chargement du nouveau quiz…",
       "tooManyAttempts": "Vous avez fait beaucoup de tentatives en peu de temps. Patientez quelques minutes, puis réessayez.",
       "notAvailable": "Ce quiz n'est pas encore disponible.",

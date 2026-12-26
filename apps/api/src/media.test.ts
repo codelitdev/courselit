@@ -10,6 +10,7 @@ import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
 import { uploadIds } from "./test-media.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 function cookieFrom(headers?: Record<string, string>) {
   const header = headers?.["Set-Cookie"];
@@ -33,6 +34,37 @@ function schoolAsset(mediaLitId: string, group: string | null): MediaLitAsset {
 }
 
 describe.serial("media library", () => {
+  it("says uploads are unavailable when the media service doesn't answer", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const mediaLit = new MemoryMediaLitClient();
+    mediaLit.authorizeUpload = async () => {
+      throw new Error("connection refused");
+    };
+    const runtime = await createPgliteRuntime({ clock, mediaLit });
+    const world = await seedWorld(runtime, clock);
+    const response = await dispatch(runtime, {
+      method: "POST",
+      path: "/v1/media/upload-authorizations",
+      headers: {
+        cookie: world.owner.sessionCookie,
+        "x-school-id": world.schoolA.publicId,
+      },
+      body: {
+        fileName: "cover.png",
+        mimeType: "image/png",
+        byteSize: 2048,
+        purpose: "product_artwork",
+        accessPolicy: "public",
+      },
+    });
+    expect(response.status).toBe(500);
+    expect(response.body).toMatchObject({
+      code: "internal_error",
+      details: { reason: "uploads_unavailable" },
+    });
+    await runtime.close();
+  });
+
   it("authorizes, finalizes, searches, updates, and reconciles media references", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });
@@ -403,12 +435,14 @@ describe.serial("media library", () => {
       body: { name: "Free access", kind: "free", amountMinor: 0 },
     });
     expect(freePlan.status).toBe(201);
+    const removePlaceholder = await ensureLiveLesson(runtime, world.noteA.publicId);
     await dispatch(runtime, {
       method: "PATCH",
       path: `/v1/products/${world.noteA.publicId}`,
       headers: adminHeaders,
       body: { status: "published" },
     });
+    await removePlaceholder();
     const lesson = await dispatch(runtime, {
       method: "POST",
       path: `/v1/products/${world.noteA.publicId}/lessons`,

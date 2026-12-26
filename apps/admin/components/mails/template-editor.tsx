@@ -66,7 +66,7 @@ export function MailTemplateEditor({ templateId }: { templateId: string }) {
   const emailRef = useRef<Email | null>(null);
   const revisionRef = useRef(0);
   const savingRef = useRef(false);
-  useUnsavedChangesWarning(!saved && Boolean(email));
+  useUnsavedChangesWarning(!saved && Boolean(email), saveTemplate);
 
   useEffect(() => {
     let active = true;

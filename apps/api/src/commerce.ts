@@ -24,6 +24,7 @@ import {
   type StagedAddOn,
   unstageAddOn,
 } from "./checkout-add-on.js";
+import { recordPaymentReversal } from "./audit-log.js";
 import { insertMainCheckoutItem, ORDER_BUMP_SHOWN_ACTION } from "./checkout-items.js";
 import {
   communityPlanChange,
@@ -40,6 +41,7 @@ import {
   checkoutCouponDto,
   checkoutDiscountValues,
   couponRefused,
+  couponBelowMinimum,
   gatewayPricing,
   paymentDiscount,
   priceCheckout,
@@ -56,6 +58,7 @@ import {
   type PaymentCheckoutResult,
   type PaymentProvider,
   type PaymentWebhookScope,
+  resumedCheckoutData,
 } from "./payments.js";
 import {
   findLearnerMembership,
@@ -1035,6 +1038,22 @@ export async function applyCheckoutSessionCoupon(
     clock,
   );
   if (!resolved.ok) return couponRefused(resolved.reason);
+  const currency = row.school.currency.toUpperCase();
+  const addOn = row.session.orderBumpOfferId
+    ? await sessionOrderBump(db, {
+        schoolId: input.schoolId,
+        plan: row.plan,
+        currency,
+        schoolAccountId: input.learnerId ?? row.session.schoolAccountId,
+      })
+    : null;
+  const pricing = withAddOn(
+    priceCheckout(row.plan, currency, resolved.coupon),
+    addOn?.offer.id === row.session.orderBumpOfferId ? addOn!.amountMinor : null,
+  );
+  if (couponBelowMinimum(pricing, provider?.name ?? null, currency)) {
+    return couponRefused("coupon_below_minimum");
+  }
   await db
     .update(schema.storefrontCheckoutSessions)
     .set({ couponId: resolved.coupon.id, updatedAt: clock.now() })
@@ -1654,6 +1673,13 @@ export async function startLearnerCheckout(
         context.publicSchoolId,
         selected.product.publicId,
         selected.plan.publicId,
+        await resumedCheckoutData(
+          db,
+          row,
+          selected.plan.kind,
+          { email: context.learnerEmail, name: context.learnerName },
+          paymentProviderOverride,
+        ),
       ),
     };
   }
@@ -1680,9 +1706,10 @@ export async function startLearnerCheckout(
   // A subscription whose renewal failed stays open at the provider, which
   // keeps retrying it. Buying the product again would start a second
   // subscription beside it and charge the learner twice once a retry goes
-  // through (#1210).
+  // through (#1210). Staff may have given the learner access meanwhile.
   if (
-    existingMembership?.status === "payment_failed" &&
+    (existingMembership?.status === "payment_failed" ||
+      existingMembership?.status === "active") &&
     existingMembership.subscriptionId &&
     (await productSubscriptionPastDue(
       db,
@@ -1779,6 +1806,15 @@ export async function startLearnerCheckout(
   const pricing = withAddOn(priced.value, bump?.amountMinor ?? null);
   if (!pricing.free && !paymentProvider) {
     return error("conflict", { reason: "provider_unavailable" });
+  }
+  if (
+    couponBelowMinimum(
+      pricing,
+      paymentProvider?.name ?? null,
+      selected.school.currency.toUpperCase(),
+    )
+  ) {
+    return couponRefused("coupon_below_minimum");
   }
   const now = clock.now();
   const row = {
@@ -2845,10 +2881,30 @@ async function processPaymentEvent(
     if (!payment) return "ignored";
     const refunded = nextRefundedAmount(payment, integerValue(data.refunded_amount));
     if (refunded === null) return "processed";
-    await db
-      .update(schema.storefrontPayments)
-      .set({ refundedAmountMinor: refunded, updatedAt: clock.now() })
-      .where(eq(schema.storefrontPayments.id, payment.id));
+    await db.transaction(async (rawTx) => {
+      const tx = rawTx as unknown as AppDb;
+      await tx
+        .update(schema.storefrontPayments)
+        .set({ refundedAmountMinor: refunded, updatedAt: clock.now() })
+        .where(eq(schema.storefrontPayments.id, payment.id));
+      const [checkout] = await tx
+        .select({ schoolId: schema.storefrontCheckoutAttempts.schoolId })
+        .from(schema.storefrontCheckoutAttempts)
+        .where(eq(schema.storefrontCheckoutAttempts.id, payment.checkoutId))
+        .limit(1);
+      if (!checkout) return;
+      await recordPaymentReversal(
+        tx,
+        {
+          schoolId: checkout.schoolId,
+          kind: "storefront_payment",
+          change: "partially_refunded",
+          paymentPublicId: payment.publicId,
+          requestId,
+        },
+        clock,
+      );
+    });
     return "processed";
   }
   if (eventType === "payment.refunded" || eventType === "payment.disputed") {
@@ -2869,6 +2925,17 @@ async function processPaymentEvent(
           .limit(1)
       )[0];
       if (!current) return;
+      await recordPaymentReversal(
+        tx as unknown as AppDb,
+        {
+          schoolId: current.schoolId,
+          kind: "storefront_payment",
+          change: nextPaymentStatus,
+          paymentPublicId: payment.publicId,
+          requestId,
+        },
+        clock,
+      );
       // Stop future charges unless the subscription already ended.
       const liveSubscription = (
         await tx

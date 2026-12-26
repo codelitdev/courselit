@@ -40,6 +40,7 @@ import {
   fetchBillingCatalog,
   fetchPaymentsConnected,
   getOnboarding,
+  getSchoolStatus,
   newUploadingFile,
   patchOnboarding,
   publishOffer,
@@ -57,6 +58,8 @@ import {
   emptyWizardData,
   type FieldErrors,
   hasUploadsInFlight,
+  courseWaitsForLesson,
+  downloadWaitsForFiles,
   isHiddenPaidOffer,
   isPaidOffer,
   isValidSubdomain,
@@ -76,10 +79,10 @@ import {
   sanitizeSubdomainInput,
   serializeDraft,
   showsPlanStep,
-  slugify,
   stepperGroupDone,
   stepperGroups,
   stepperIndex,
+  subdomainFromName,
   suggestOffer,
   toServerStep,
   type UploadedFile,
@@ -116,6 +119,7 @@ import {
   resolveSetupEntry,
   schoolAlreadyLive,
   schoolGoesLive,
+  siteSwitchingOn,
 } from "@/lib/plan-picker";
 import { storefrontUrl } from "@/lib/storefront-url";
 import { setObservedSchool } from "@/components/browser-observability";
@@ -220,6 +224,7 @@ export function SetupWizard({
    */
   const [siteOnline, setSiteOnline] = useState(true);
   const [firstRun, setFirstRun] = useState(false);
+  const planVisited = useRef(false);
   const [step, setStep] = useState<WizardStep>("about");
   const [data, setData] = useState<WizardData>(() => emptyWizardData(localeDefaults));
   const [accountName, setAccountName] = useState(realAccountName(account));
@@ -291,6 +296,7 @@ export function SetupWizard({
     () => buildFlow({ firstRun, hosted, hasOffer: data.offer !== null }),
     [firstRun, hosted, data.offer],
   );
+  if (step === "plan") planVisited.current = true;
   const groups = useMemo(
     () =>
       pickerMode === "manage"
@@ -303,6 +309,7 @@ export function SetupWizard({
               schoolKnown: school !== null,
               siteOnline,
               step,
+              planVisited: planVisited.current,
             }),
           }),
     [firstRun, hosted, pickerMode, school, siteOnline, step],
@@ -544,6 +551,32 @@ export function SetupWizard({
     };
   }, [data.subdomain, step, creating, school]);
 
+  // --------------------------------------------------------- site switched on
+  // After the checkout a background job switches the site on. Look until it
+  // has, so "is live" is only said once visitors can open it.
+  const switchingOn = siteSwitchingOn({ online: siteOnline, schoolStatus: school?.status });
+  const waitingSchoolId =
+    switchingOn && (step === "live" || goingLive) ? (school?.id ?? null) : null;
+  useEffect(() => {
+    if (!waitingSchoolId) return;
+    let active = true;
+    const look = () =>
+      void getSchoolStatus(waitingSchoolId)
+        .then((status) => {
+          if (!active || !status) return;
+          setSchool((current) =>
+            current && current.status !== status ? { ...current, status } : current,
+          );
+        })
+        .catch(() => undefined);
+    look();
+    const timer = setInterval(look, 5000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [waitingSchoolId]);
+
   // ------------------------------------------------------- payments connected
   const recheckPayments = useCallback(async (): Promise<boolean | null> => {
     const current = schoolRef.current;
@@ -578,6 +611,8 @@ export function SetupWizard({
     school?.origin ??
     `https://${school?.host ?? `${data.subdomain || "your-school"}.${siteDomain}`}`;
   const uploadsBusy = hasUploadsInFlight(data);
+  /** Uploads are refused until the school has a plan, which comes later (#1393). */
+  const uploadsNeedPlan = !siteOnline;
   const isLast = step === "live";
   const inCreating = step === "school" && creating;
   const inCheckout = step === "plan" && planMode === "checkout";
@@ -704,7 +739,7 @@ export function SetupWizard({
   function setSchoolName(value: string) {
     const current = dataRef.current;
     const next: Partial<WizardData> = { school: value };
-    if (!current.subdomainTouched) next.subdomain = slugify(value);
+    if (!current.subdomainTouched) next.subdomain = subdomainFromName(value);
     patch(next);
   }
 
@@ -930,8 +965,9 @@ export function SetupWizard({
         name: accountName,
         availability,
         paymentsConnected,
+        uploadsNeedPlan,
       }),
-    [accountName, availability, paymentsConnected],
+    [accountName, availability, paymentsConnected, uploadsNeedPlan],
   );
 
   async function run(action: () => Promise<void>) {
@@ -984,7 +1020,10 @@ export function SetupWizard({
             : paymentsConnected;
           if (connected === true) {
             // Payments were just connected: the price is needed before saving.
-            const priceErrors = validateBuild(dataRef.current, { paymentsConnected: true });
+            const priceErrors = validateBuild(dataRef.current, {
+              paymentsConnected: true,
+              uploadsNeedPlan,
+            });
             if (priceErrors.price) {
               setErrors(priceErrors);
               return;
@@ -1169,7 +1208,11 @@ export function SetupWizard({
         name: offerTitleOr(data) || "Your offer",
         desc: isHiddenPaidOffer(data)
           ? "Saved as a draft. Add a price to publish it"
-          : "Its sales page",
+          : courseWaitsForLesson(data)
+            ? "Saved as a draft. Add a live lesson to publish it"
+            : downloadWaitsForFiles(data)
+              ? "Saved as a draft. Add its files to publish it"
+            : "Its sales page",
       },
     };
     return { key, ...base[key], state: liveRows[key] };
@@ -1225,7 +1268,9 @@ export function SetupWizard({
               ? "Ready to go live"
             : "Live preview";
     if (step === "live")
-      previewBadge = siteOnline ? (
+      previewBadge = switchingOn ? (
+        <StatusBadge tone="wait">Switching on</StatusBadge>
+      ) : siteOnline ? (
         <StatusBadge tone="ok">Live</StatusBadge>
       ) : (
         <StatusBadge tone="wait">Not live yet</StatusBadge>
@@ -1233,7 +1278,9 @@ export function SetupWizard({
     // Back from checkout, once going live finishes the preview says what the
     // main panel says, not the picker's "Not live yet" (#1208).
     else if (step === "plan" && inGoingLive && liveReady)
-      previewBadge = siteOnline ? (
+      previewBadge = switchingOn ? (
+        <StatusBadge tone="wait">Switching on</StatusBadge>
+      ) : siteOnline ? (
         <StatusBadge tone="ok">Live</StatusBadge>
       ) : (
         <StatusBadge tone="wait">Not live yet</StatusBadge>
@@ -1254,7 +1301,8 @@ export function SetupWizard({
     !isLast &&
     !(step === "school" && !creating && flow.indexOf(step) === 0);
   const canSkip =
-    ["offer", "build", "brand"].includes(step) &&
+    // The offer step has its own "I'll decide later".
+    ["build", "brand"].includes(step) &&
     !aiOpen &&
     !saving &&
     !inGoingLive &&
@@ -1295,7 +1343,9 @@ export function SetupWizard({
     if (inGoingLive && liveReady) {
       setLiveReady(false);
       setGoingLive(false);
-      toast.success(siteOnline ? `${schoolName} is live` : `${schoolName} is saved`);
+      toast.success(
+        siteOnline && !switchingOn ? `${schoolName} is live` : `${schoolName} is saved`,
+      );
       goTo("live");
       return;
     }
@@ -1350,6 +1400,7 @@ export function SetupWizard({
           paidConfirmed={paidConfirmed}
           trialEndsAt={trialEndsAt}
           online={siteOnline}
+          switchingOn={switchingOn}
           planSummary={planSummary}
           onRetry={(key) => void runGoingLive(key as LiveKey)}
         />
@@ -1396,11 +1447,7 @@ export function SetupWizard({
             choice={offerChoiceOf(data)}
             suggestion={offerSuggestion}
             onPick={pickOffer}
-            onDecideLater={() => {
-              patch({ offer: null });
-              dataRef.current = { ...dataRef.current, offer: null };
-              goTo("brand");
-            }}
+            onDecideLater={skip}
           />
         );
       case "build":
@@ -1408,6 +1455,7 @@ export function SetupWizard({
           <BuildStep
             ctx={ctx}
             schoolId={school?.id ?? null}
+            uploadsNeedPlan={uploadsNeedPlan}
             onUpload={startUpload}
             onSelectImage={selectImage}
             onRemoveUpload={removeUpload}
@@ -1420,6 +1468,7 @@ export function SetupWizard({
           <BrandStep
             ctx={ctx}
             schoolId={school?.id ?? null}
+            uploadsNeedPlan={uploadsNeedPlan}
             onSelectImage={selectImage}
             onRemoveUpload={removeUpload}
           />
@@ -1450,6 +1499,7 @@ export function SetupWizard({
             data={data}
             schoolName={schoolName}
             online={siteOnline}
+            switchingOn={switchingOn}
             choosePlanHref={CHOOSE_PLAN_HREF}
             siteUrl={siteUrl}
             aiConnected={aiEverConnected}

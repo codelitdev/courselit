@@ -10,6 +10,10 @@ describe("goLiveErrorMessage", () => {
     expect(goLiveErrorMessage("download_files_required")).toContain("file");
   });
 
+  it("explains a course without live lessons", () => {
+    expect(goLiveErrorMessage("course_lessons_required")).toContain("lesson");
+  });
+
   it("leaves other reasons to the caller", () => {
     expect(goLiveErrorMessage("slug_taken")).toBeNull();
     expect(goLiveErrorMessage(undefined)).toBeNull();

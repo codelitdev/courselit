@@ -10,6 +10,7 @@ import { type PaymentProvider, paymentProviderFromSettings } from "./payments.js
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { dispatch } from "./test-learner-auth.js";
+import { ensureLiveLesson } from "./test-live-lesson.js";
 
 const NOW = new Date("2026-03-05T00:00:00.000Z");
 const NOW_SECONDS = Math.floor(NOW.getTime() / 1000);
@@ -317,6 +318,7 @@ async function buyProduct(env: Env, kind: PlanKind, email = `${kind}@example.com
   });
   expect(plan.status).toBe(201);
   const planId = (plan.body as { id: string }).id;
+  await ensureLiveLesson(env.runtime, productId);
   await dispatch(env.runtime, {
     method: "PATCH",
     path: `/v1/products/${productId}`,
@@ -1076,6 +1078,89 @@ describe.serial("payment webhooks: Stripe products", () => {
         installmentsPaid: 3,
         learnerCanCancel: false,
       },
+    });
+    await env.runtime.close();
+  });
+
+  it("leaves the subscription theirs when staff give a learner access", async () => {
+    const env = await setup("stripe");
+    const sale = await buyProduct(env, "subscription");
+    await env.deliver(
+      stripeEvent(
+        "checkout.session.completed",
+        stripeSession(sale.metadata, AMOUNTS.subscription, {
+          subscription: "sub_grant",
+          invoice: "in_grant1",
+        }),
+      ),
+    );
+    const [account] = await env.runtime.db
+      .select({ email: schema.schoolAccounts.email })
+      .from(schema.schoolAccounts)
+      .where(
+        eq(
+          schema.schoolAccounts.id,
+          (await productState(env, sale.productId)).membership!.schoolAccountId,
+        ),
+      );
+    const grant = () =>
+      dispatch(env.runtime, {
+        method: "POST",
+        path: "/v1/memberships",
+        headers: env.admin,
+        body: { productId: sale.productId, email: account!.email },
+      });
+    const billing = async () => {
+      const { membership, subscription } = await productState(env, sale.productId);
+      return {
+        plan: membership?.paymentPlanId,
+        session: membership?.sessionId,
+        linked: membership?.subscriptionId,
+        subscription: subscription?.status,
+      };
+    };
+    // Paying normally: nothing changes.
+    const paying = await billing();
+    expect((await grant()).status).toBe(201);
+    expect(await billing()).toEqual(paying);
+
+    // A failed renewal the provider keeps retrying: access, same billing.
+    await env.deliver(
+      stripeEvent(
+        "customer.subscription.updated",
+        stripeSubscription(sale.metadata, "sub_grant", "past_due"),
+      ),
+    );
+    expect((await grant()).status).toBe(201);
+    const state = await productState(env, sale.productId);
+    expect(state.membership?.status).toBe("active");
+    expect(await billing()).toEqual({ ...paying, subscription: "past_due" });
+    expect(subscriptionCancelCalls()).toEqual([]);
+    const again = await dispatch(env.runtime, {
+      method: "POST",
+      path: "/v1/learner/checkout",
+      headers: { ...sale.learner.headers, "idempotency-key": "buy-again-granted" },
+      body: { planId: sale.planId, returnUrl: "http://localhost:3000/checkout/complete" },
+    });
+    expect(again).toMatchObject({
+      status: 409,
+      body: { details: { reason: "subscription_past_due" } },
+    });
+
+    // Once it is over, a grant is free access that belongs to no subscription.
+    await env.deliver(
+      stripeEvent(
+        "customer.subscription.deleted",
+        stripeSubscription(sale.metadata, "sub_grant", "canceled"),
+      ),
+    );
+    expect((await productState(env, sale.productId)).membership?.status).toBe("expired");
+    expect((await grant()).status).toBe(201);
+    expect((await productState(env, sale.productId)).membership).toMatchObject({
+      status: "active",
+      paymentPlanId: null,
+      sessionId: null,
+      subscriptionId: null,
     });
     await env.runtime.close();
   });
@@ -2113,6 +2198,134 @@ describe.serial("subscription cancellation", () => {
     expect((await productState(env, oneTime.productId)).membership?.status).toBe(
       "expired",
     );
+    await env.runtime.close();
+  });
+});
+
+describe.serial("continuing a checkout left unpaid", () => {
+  /** Payments opened at the provider; each could be paid once. */
+  const opened = () =>
+    calls.filter(
+      (call) =>
+        call.method === "POST" && /\/(sessions|orders|subscriptions)$/.test(call.url),
+    ).length;
+
+  async function leave(provider: ProviderName, kind: PlanKind) {
+    const env = await setup(provider);
+    const sale = await buyProduct(env, kind, "first@example.com");
+    const learner = await env.signUp("leaves@example.com");
+    const session = await dispatch(env.runtime, {
+      method: "POST",
+      path: `/v1/public/${env.world.schoolA.publicId}/checkout-sessions`,
+      headers: learner.headers,
+      body: { productId: sale.productId, planId: sale.planId },
+    });
+    expect(session.status).toBe(201);
+    const start = () =>
+      dispatch(env.runtime, {
+        method: "POST",
+        path: `/v1/learner/checkout-sessions/${(session.body as { id: string }).id}/checkout`,
+        headers: learner.headers,
+        body: { returnUrl: "http://localhost:3000/checkout" },
+      });
+    const first = await start();
+    expect(first.status).toBe(201);
+    return { env, sale, start, first: first.body as Record<string, unknown> };
+  }
+
+  it("goes back to the same Stripe payment, and says when it was paid", async () => {
+    const { env, start, first } = await leave("stripe", "one_time");
+    const created = opened();
+    expect(await start()).toMatchObject({
+      status: 201,
+      body: { id: first.id, status: "pending", checkoutUrl: first.checkoutUrl },
+    });
+    expect(opened()).toBe(created);
+    await env.deliver(
+      stripeEvent(
+        "checkout.session.completed",
+        stripeSession(checkoutMetadata(env), AMOUNTS.one_time, {
+          subscription: "",
+          invoice: "in_back",
+        }),
+      ),
+    );
+    expect(await start()).toMatchObject({
+      status: 201,
+      body: { id: first.id, status: "paid" },
+    });
+    expect(opened()).toBe(created);
+    await env.runtime.close();
+  });
+
+  it("opens the same Razorpay order or subscription again", async () => {
+    for (const kind of ["one_time", "subscription"] as const) {
+      const { env, start, first } = await leave("razorpay", kind);
+      expect(first.checkoutData).toBeTruthy();
+      const created = opened();
+      expect(await start()).toMatchObject({
+        status: 201,
+        body: { id: first.id, status: "pending", checkoutData: first.checkoutData },
+      });
+      expect(opened()).toBe(created);
+      await env.runtime.close();
+    }
+  });
+
+  it("refuses once the plan is no longer sold, so a new checkout is needed", async () => {
+    const { env, sale, start } = await leave("stripe", "one_time");
+    const replacement = await dispatch(env.runtime, {
+      method: "POST",
+      path: `/v1/products/${sale.productId}/plans`,
+      headers: env.admin,
+      body: PLANS.subscription,
+    });
+    expect(replacement.status).toBe(201);
+    await env.runtime.db
+      .update(schema.storefrontPlans)
+      .set({ status: "archived", isDefault: false })
+      .where(eq(schema.storefrontPlans.publicId, sale.planId));
+    expect(await start()).toMatchObject({
+      status: 409,
+      body: { details: { reason: "idempotency_key_reused" } },
+    });
+    await env.runtime.close();
+  });
+
+  it("keeps the price the learner saw when the plan's price is edited", async () => {
+    const { env, sale, start, first } = await leave("stripe", "one_time");
+    const edited = await dispatch(env.runtime, {
+      method: "PATCH",
+      path: `/v1/plans/${sale.planId}`,
+      headers: env.admin,
+      body: { oneTimeAmount: 30 },
+    });
+    expect(edited.status).toBe(200);
+    expect(await start()).toMatchObject({
+      status: 201,
+      body: { id: first.id, amountMinor: 2500, checkoutUrl: first.checkoutUrl },
+    });
+    await env.runtime.close();
+  });
+
+  it("doesn't ask for the reason to join a second time", async () => {
+    const env = await setup("stripe");
+    const joined = await joinCommunity(env, "one_time");
+    const [plan] = await env.runtime.db
+      .select()
+      .from(schema.storefrontPlans)
+      .where(eq(schema.storefrontPlans.entityId, joined.communityId));
+    await env.runtime.db.update(schema.communities).set({ autoAcceptMembers: false });
+    const again = await dispatch(env.runtime, {
+      method: "POST",
+      path: `/v1/learner/communities/${joined.communityId}/checkout`,
+      headers: {
+        ...joined.learner.headers,
+        "idempotency-key": "join-community-one_time@example.com",
+      },
+      body: { planId: plan!.publicId, returnUrl: "http://localhost:3000/done" },
+    });
+    expect(again).toMatchObject({ status: 201, body: { status: "pending" } });
     await env.runtime.close();
   });
 });

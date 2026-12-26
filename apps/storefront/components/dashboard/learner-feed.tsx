@@ -83,7 +83,10 @@ import {
   DEFAULT_LEARNER_FEED_ORDER,
   type LearnerFeedOrder,
   learnerFeedPath,
+  learnerPostPath,
 } from "@/lib/learner-feed";
+import { opensLinkHere } from "@/lib/followed-link";
+import { IntentPrefetchLink } from "@/components/intent-prefetch-link";
 import {
   COMMUNITY_FEED_SORTS,
   COMMUNITY_FEED_TOP_PERIODS,
@@ -552,19 +555,14 @@ export function FeedPostCard({
       }
     : null;
   const spaceName = postSpace?.name ?? t("spaceFallbackName");
+  const postPath = learnerPostPath(post);
 
   return (
     <LearnerCard
       className="cursor-pointer transition-colors hover:bg-muted/20"
+      // A shortcut for the mouse. The title is the link for everyone else: a
+      // card with controls in it can't be a button itself.
       onClick={onOpen}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onOpen();
-        }
-      }}
-      role="button"
-      tabIndex={0}
     >
       <LearnerCardContent className="grid gap-8">
         <div className="flex items-start gap-4">
@@ -592,7 +590,25 @@ export function FeedPostCard({
           ) : null}
         </div>
         <div className="grid gap-7">
-          <LearnerHeader2>{post.title}</LearnerHeader2>
+          <LearnerHeader2>
+            {postPath ? (
+              <IntentPrefetchLink
+                href={postPath}
+                className="hover:underline"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (!opensLinkHere(event)) return;
+                  // Like the card: a course's discussion opens it in place.
+                  event.preventDefault();
+                  onOpen();
+                }}
+              >
+                {post.title}
+              </IntentPrefetchLink>
+            ) : (
+              post.title
+            )}
+          </LearnerHeader2>
           <ClampedPostContent
             value={post.content}
             mentions={post.mentions}
@@ -1046,6 +1062,16 @@ export function LearnerFeed({
     }
   }
 
+  function clearComposer() {
+    setTitle("");
+    setContent("");
+    postMediaRef.current = [];
+    setPostMedia([]);
+    setPostGifs([]);
+    setPostVideos([]);
+    setPostPoll(null);
+  }
+
   async function publishPost(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!composeSpaceId || !title.trim() || !contentHasText(content) || publishing)
@@ -1072,13 +1098,7 @@ export function LearnerFeed({
         setFeedRevision((current) => current + 1);
       }
       announceCommunityActivity();
-      setTitle("");
-      setContent("");
-      postMediaRef.current = [];
-      setPostMedia([]);
-      setPostGifs([]);
-      setPostVideos([]);
-      setPostPoll(null);
+      clearComposer();
       setComposeOpen(false);
       toast.success(t("postPublished"));
     } catch (caught) {
@@ -1311,19 +1331,15 @@ export function LearnerFeed({
 
       <LearnerPostComposerDialog
         open={composeOpen}
-        onOpenChange={(open) => {
-          setComposeOpen(open);
-          if (!open) {
-            setTitle("");
-            setContent("");
-            postMediaRef.current = [];
-            setPostMedia([]);
-            setPostGifs([]);
-            setPostVideos([]);
-            setPostPoll(null);
-          }
+        // A stray tap outside or Esc closes it too, so what was written stays
+        // for next time. Only Cancel and posting clear it.
+        onOpenChange={setComposeOpen}
+        onCancel={() => {
+          clearComposer();
+          setComposeOpen(false);
         }}
         learnerName={learner?.name || learner?.email || t("learnerFallbackName")}
+        learnerImageUrl={learner?.image}
         destinations={postableSpaces}
         destinationId={composeSpaceId}
         destinationLabel={t("selectSpace")}

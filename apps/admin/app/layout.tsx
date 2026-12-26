@@ -21,10 +21,6 @@ const splineSansMono = localFont({
   variable: "--font-mono",
 });
 
-export const metadata = {
-  title: "CourseLit admin",
-};
-
 export default async function RootLayout({ children }: { children: ReactNode }) {
   await headers();
   const posthog = getBrowserObservabilityConfig();

@@ -93,14 +93,14 @@ export function CommunityGamificationSettingsCard({
   }, [path, request, onEnabledChange]);
 
   const dirty = settings && draft ? pointsDirty(settings, draft) : false;
-  useUnsavedChangesWarning(dirty);
+  useUnsavedChangesWarning(dirty, savePoints);
 
   async function save(
     key: NonNullable<typeof saving>,
     body: Record<string, unknown>,
     done: string,
   ) {
-    if (saving) return;
+    if (saving) return false;
     setSaving(key);
     try {
       const updated = await request<CommunityGamificationSettings>(path, {
@@ -111,21 +111,23 @@ export function CommunityGamificationSettingsCard({
       setDraft(pointsDraft(updated));
       onEnabledChange?.(updated.enabled);
       setNotice(done);
+      return true;
     } catch (caught) {
       toast.error(errorMessage(caught, "Unable to save the change."));
+      return false;
     } finally {
       setSaving(null);
     }
   }
 
-  function savePoints() {
-    if (!draft) return;
+  async function savePoints() {
+    if (!draft) return false;
     const payload = pointsPayload(draft);
     if (!payload.ok) {
       toast.error(payload.error);
-      return;
+      return false;
     }
-    void save("points", payload.body, "Point values saved. They apply from now on.");
+    return save("points", payload.body, "Point values saved. They apply from now on.");
   }
 
   const title = "Points and leaderboard";
@@ -233,7 +235,7 @@ export function CommunityGamificationSettingsCard({
           saving={saving === "points"}
           label="Save points"
           onDiscard={() => setDraft(pointsDraft(settings))}
-          onSave={savePoints}
+          onSave={() => void savePoints()}
         />
       </fieldset>
     </CommunityCard>
