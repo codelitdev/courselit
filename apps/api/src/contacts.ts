@@ -1871,15 +1871,25 @@ export async function filterPreviewContacts(
     };
   }
 
+  let wireFilter: ReturnType<typeof toSendLitFilter>;
+  let wireExcludeFilter: typeof wireFilter | undefined;
   try {
-    const wireFilter = toSendLitFilter(filter);
+    wireFilter = toSendLitFilter(filter);
+    // An exclusion without conditions excludes nobody.
+    if (options.excludeFilter?.filters.length) {
+      wireExcludeFilter = toSendLitFilter(options.excludeFilter);
+    }
+  } catch {
+    return { ok: false, error: createPlatformError("validation_failed") };
+  }
+
+  try {
     const sendlitResult = await listSendLitContacts(
       teamApiKey,
       {
         filter: JSON.stringify(wireFilter),
-        // An exclusion without conditions excludes nobody.
-        ...(options.excludeFilter?.filters.length
-          ? { excludeFilter: JSON.stringify(toSendLitFilter(options.excludeFilter)) }
+        ...(wireExcludeFilter
+          ? { excludeFilter: JSON.stringify(wireExcludeFilter) }
           : {}),
         rowsPerPage: 20,
       },
