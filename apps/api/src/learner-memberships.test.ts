@@ -395,7 +395,7 @@ describe.serial("learner memberships", () => {
     ).toContainEqual({
       type: "community_membership_requested",
       title: "New community membership request",
-      body: expect.any(String),
+      body: expect.stringMatching(/^Approval requested to join “/),
       href: `/community/memberships`,
       id: expect.any(String),
       readAt: null,

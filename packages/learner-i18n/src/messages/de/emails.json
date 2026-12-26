@@ -63,6 +63,7 @@
     "itemWithAmount": "Artikel: {item} ({plan}), {amount}",
     "included": "In deinem Plan enthalten: {items}",
     "amount": "Betrag: {amount}",
+    "installment": "Zahlung {number} von {count}",
     "date": "Datum: {date}",
     "orderNumber": "Bestellnummer: {order}",
     "free": "Kostenlos",

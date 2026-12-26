@@ -463,6 +463,34 @@ describe.serial("commerce: receipts", () => {
     await setup.runtime.close();
   });
 
+  it("says which payment of an installment plan was made", async () => {
+    const setup = await setUp();
+    await firstSaleCelebrated(setup);
+    await setup.runtime.db
+      .update(schema.storefrontPlans)
+      .set({ kind: "installment", installmentCount: 3 })
+      .where(eq(schema.storefrontPlans.publicId, setup.paidPlanId));
+    const learner = await signUp(setup.runtime, setup.world, "parts@example.com");
+    const checkoutId = await buy(setup, learner, "pay_part_1");
+    const second = await webhook(
+      setup.runtime,
+      "evt-part-2",
+      paid(checkoutId, "pay_part_2"),
+    );
+    expect(second.status).toBe(200);
+    const receipts = await receiptsTo(setup.runtime, "parts@example.com");
+    expect(receipts.map((receipt) => receipt.payload.text)).toEqual([
+      expect.stringContaining("Payment 1 of 3"),
+      expect.stringContaining("Payment 2 of 3"),
+    ]);
+    const [sale] = await setup.runtime.db
+      .select({ body: schema.notifications.body })
+      .from(schema.notifications)
+      .where(eq(schema.notifications.type, "new_sale"));
+    expect(sale?.body).toContain("for $25.00 (payment 1 of 3).");
+    await setup.runtime.close();
+  });
+
   it("still sends a renewal's receipt while the school is suspended", async () => {
     const setup = await setUp();
     const learner = await signUp(setup.runtime, setup.world, "charged@example.com");
