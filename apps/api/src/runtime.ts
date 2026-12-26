@@ -13,7 +13,6 @@ import type { PGlite } from "@electric-sql/pglite";
 import { toNodeHandler } from "better-auth/node";
 import { drizzle as drizzlePostgres } from "drizzle-orm/node-postgres";
 import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import { Pool } from "pg";
 import type { Logger } from "pino";
 import { createAdminAuth } from "./auth/better-auth.js";
@@ -22,7 +21,6 @@ import {
   composeBilling,
   rebindFakeProviderMemory,
 } from "./billing.js";
-import { migrationsFolder } from "./db/migrate.js";
 import * as billingSchema from "./db/schema/billing.generated.js";
 import * as schema from "./db/schema/index.js";
 import type { DispatchDeps } from "./deps.js";
@@ -35,6 +33,7 @@ import {
 import { type MediaLitClient, MemoryMediaLitClient } from "./media.js";
 import { createMediaLitClientFromEnv } from "./media-lit-client.js";
 import type { PaymentProvider } from "./payments.js";
+import { acquirePglite } from "./pglite-pool.js";
 import {
   TELEMETRY_IDENTIFIER_KEYS,
   TELEMETRY_PROPERTY_ALLOWLIST,
@@ -59,32 +58,6 @@ export type Runtime = DispatchDeps & {
   authServer: http.Server | null;
   close(): Promise<void>;
 };
-
-let migratedDataDir: Promise<Blob> | null = null;
-
-/**
- * A PGlite data directory with every migration applied, built once per
- * process. Migrating a fresh PGlite takes seconds, and the tests create one
- * database per test, so each runtime starts from a copy of this instead.
- */
-function migratedPgliteDataDir(): Promise<Blob> {
-  migratedDataDir ??= (async () => {
-    const { PGlite } = await import("@electric-sql/pglite");
-    const template = new PGlite();
-    try {
-      await migrate(drizzle(template), { migrationsFolder });
-      // Without it, every copy would replay the migrations from the WAL.
-      await template.exec("CHECKPOINT");
-      return await template.dumpDataDir("none");
-    } finally {
-      await template.close();
-    }
-  })().catch((error: unknown) => {
-    migratedDataDir = null;
-    throw error;
-  });
-  return migratedDataDir;
-}
 
 /**
  * Auth-server ports this process has handed out. better-auth caches each JWKS
@@ -136,8 +109,7 @@ export async function createPgliteRuntime(options: {
   paymentProvider?: PaymentProvider;
   storefrontCache?: StorefrontCache;
 }): Promise<Runtime> {
-  const { PGlite } = await import("@electric-sql/pglite");
-  const client = new PGlite({ loadDataDir: await migratedPgliteDataDir() });
+  const client = await acquirePglite();
   const db = drizzle(client, {
     schema: { ...schema, ...billingSchema },
   }) as AppDb;
@@ -205,12 +177,6 @@ export async function createPgliteRuntime(options: {
     }
     return originalFetch(input, init);
   }) as typeof globalThis.fetch;
-  const importTables = await client.query(
-    "select tablename from pg_tables where schemaname = 'public'",
-  );
-  if (importTables.rows.length === 0) {
-    throw new Error("migrations_did_not_create_tables");
-  }
   const observability =
     options.observability ??
     createObservability({

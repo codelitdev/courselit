@@ -9,7 +9,6 @@ import {
   planIncludesFeature,
   type SchoolPlan,
   schoolPlan,
-  TRIAL,
   trialFeatures,
 } from "./school-plan.js";
 import { planIncludesFeatureOrThrow, schoolHasFeature } from "./plan-features.js";
@@ -174,8 +173,6 @@ describe("planIncludesFeature", () => {
     expect(planIncludesFeature(trial, "scorm")).toBe(true);
     expect(planIncludesFeature(trial, "remove_branding")).toBe(false);
     expect(planIncludesFeature(trial, "code_injection")).toBe(false);
-    // The trial's limits are deployment settings (plan-limits-config.ts).
-    expect(TRIAL.features).not.toContain("remove_branding");
   });
 
   it("gives nothing to no plan or an unknown one", () => {

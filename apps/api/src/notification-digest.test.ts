@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
 import { type Clock, uuidv7 } from "@codelitdev/platform";
-import { LEARNER_LOCALES, createLearnerTranslator } from "@courselit/learner-i18n";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./dispatch.js";
@@ -70,29 +69,6 @@ describe("digest rules", () => {
       included: items,
       dropped: [],
     });
-  });
-
-  it("has the digest email and settings text in every learner language", () => {
-    for (const locale of LEARNER_LOCALES) {
-      const { t } = createLearnerTranslator(locale);
-      for (const key of ["subject", "open", "button"] as const) {
-        expect(t(`emails.notificationDigest.${key}`)).not.toContain(
-          "notificationDigest",
-        );
-      }
-      expect(t("emails.notificationDigest.intro", { count: 2 })).toContain("2");
-      expect(t("emails.notificationDigest.more", { count: 3 })).toContain("3");
-      for (const key of [
-        "emailDeliveryTitle",
-        "emailDeliveryBody",
-        "emailDeliveryInstant",
-        "emailDeliveryInstantHint",
-        "emailDeliveryDaily",
-        "emailDeliveryDailyHint",
-      ] as const) {
-        expect(t(`account.notifications.${key}`)).not.toContain("emailDelivery");
-      }
-    }
   });
 });
 

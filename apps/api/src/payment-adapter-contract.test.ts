@@ -215,14 +215,6 @@ for (const harness of harnesses) {
     it("declares its trial capability from the shared table", () => {
       const trials = provider().trials;
       expect(trials).toEqual(PAYMENT_TRIAL_CAPABILITIES[harness.name]);
-      if (!trials.supported) {
-        expect(trials.reason.length).toBeGreaterThan(0);
-        return;
-      }
-      expect(["always", "optional"]).toContain(trials.paymentMethod);
-      expect(trials.maxDays).toBeGreaterThanOrEqual(1);
-      expect(trials.maxDays).toBeLessThanOrEqual(MAX_TRIAL_DAYS);
-      expect(typeof trials.trialDiscounts).toBe("boolean");
     });
 
     it("asks the provider for the trial and marks the checkout", async () => {

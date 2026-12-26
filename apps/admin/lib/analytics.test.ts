@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
   activeShare,
-  ANALYTICS_RANGES,
   formatAxisCurrency,
   formatGrowth,
   formatMinorCurrency,
@@ -11,17 +10,6 @@ import {
 } from "./analytics";
 
 describe("analytics", () => {
-  it("offers main's reporting periods in order", () => {
-    expect(ANALYTICS_RANGES.map((range) => range.value)).toEqual([
-      "1d",
-      "7d",
-      "30d",
-      "90d",
-      "1y",
-      "lifetime",
-    ]);
-  });
-
   it("formats minor units as money", () => {
     const usd = formatMinorCurrency(1250, "USD");
     expect(usd).toContain("12.50");

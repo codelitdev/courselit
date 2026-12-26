@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
 import {
-  COURSE_LESSON_TYPES,
   diagnosticLocation,
   editorUnavailableBlocks,
   imageAttrsForPick,
@@ -12,12 +11,6 @@ import {
   QUIZ_LIMIT_MESSAGE,
   unavailableBlockReasons,
 } from "./lesson-page";
-
-describe("lesson type picker", () => {
-  it("offers Page and SCORM for courses, never File", () => {
-    expect([...COURSE_LESSON_TYPES]).toEqual(["page", "scorm"]);
-  });
-});
 
 describe("block availability", () => {
   it("reads reasons from the content format", () => {

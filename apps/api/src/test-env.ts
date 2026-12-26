@@ -9,6 +9,9 @@
 import { configurePlanLimits, readPlanLimits } from "./plan-limits-config.js";
 
 Object.assign(process.env, {
+  // Signs unsubscribe links and seals integration secrets. Without it a test
+  // passes or fails by whether an earlier file in the same worker set it.
+  AUTH_SECRET: "test-secret-that-is-at-least-thirty-two-characters",
   PLAN_PRO_MARKETING_EMAILS_MONTH: "25000",
   PLAN_PRO_STORAGE: "unlimited",
   PLAN_BUSINESS_MARKETING_EMAILS_MONTH: "100000",

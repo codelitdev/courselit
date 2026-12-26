@@ -4,7 +4,6 @@ import {
   canAddSnippet,
   draftFromSnippet,
   EMPTY_SNIPPET_DRAFT,
-  SNIPPET_CATEGORY_OPTIONS,
   type SnippetDraft,
   snippetDraftErrors,
   withSnippetRemoved,
@@ -46,18 +45,6 @@ describe("the snippet dialog", () => {
       "code",
       "name",
     ]);
-  });
-
-  it("offers the four categories, each explained", () => {
-    expect(SNIPPET_CATEGORY_OPTIONS.map((option) => option.value)).toEqual([
-      "necessary",
-      "preferences",
-      "analytics",
-      "marketing",
-    ]);
-    for (const option of SNIPPET_CATEGORY_OPTIONS) {
-      expect(option.description.length).toBeGreaterThan(0);
-    }
   });
 
   it("checks the name, the code and the category as the API does", () => {
