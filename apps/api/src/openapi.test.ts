@@ -28,7 +28,7 @@ describe("CourseLit OpenAPI tags", () => {
 
   it("exposes editable protocol and host server variables", () => {
     const productionDocument = createOpenApiDocument(
-      "https://api.courselit.cluster.clqa.site",
+      "https://api.courselit.app",
     );
     expect(productionDocument.servers).toEqual([
       {
@@ -36,7 +36,7 @@ describe("CourseLit OpenAPI tags", () => {
         description: "API Server",
         variables: {
           protocol: { default: "https", enum: ["https", "http"] },
-          host: { default: "api.courselit.cluster.clqa.site" },
+          host: { default: "api.courselit.app" },
         },
       },
     ]);

@@ -21,8 +21,8 @@ The CLI is kept lean on purpose. The first release has exactly two commands, `in
 
 Words used here:
 
-- **v0**: the pre-rewrite CourseLit on `main`, backed by MongoDB. On Cloud it stays at `classic.courselit.app`.
-- **1.0**: the rewrite on `platform-based-rewrite`, backed by PostgreSQL. On Cloud it runs at `app.courselit.app` and takes all new signups.
+- **v0**: the pre-rewrite CourseLit on `main`, backed by MongoDB. On Cloud it stays at `app.courselit.app`.
+- **1.0**: the rewrite on `platform-based-rewrite`, backed by PostgreSQL. On Cloud it runs at `dash.courselit.app` and takes all new signups.
 - `migrate` means moving a v0 school. Database schema migrations are not a user command: `install` runs them.
 
 ## 2. Package and versioning
@@ -358,7 +358,7 @@ Routing: v0 and 1.0 share `*.courselit.app` and custom domains, so one edge rout
 
 Cloud-only items, outside the CLI:
 
-- close signups on v0 and send them to `app.courselit.app`
+- close signups on v0 and send them to `dash.courselit.app`
 - an endpoint on v0 that answers whether a subdomain belongs to a v0 school. 1.0's `LEGACY_SCHOOL_CHECK_URL` expects one, and `main` has none yet.
 - the per-school freeze on v0
 - the edge hostname map and the promotion command
@@ -432,6 +432,7 @@ With steps 3 and 6, update the self-hosting docs in `frontlit/docs/self-hosting/
 | Decision | Date |
 | --- | --- |
 | On demand, per school: v0 on `classic.courselit.app`, 1.0 on `app.courselit.app` with all new signups | 2026-12-15 |
+| Replaces the hostnames above: v0 stays on `app.courselit.app`, 1.0 runs on `dash.courselit.app` | 2026-12-26 |
 | Self-hosters and Cloud use the same importer | 2026-12-15 |
 | Salvage instead of 1:1: adapt and warn, never drop silently | 2026-12-15 |
 | A lean npm CLI, `courselit`, with only `install` and `migrate` | 2026-12-16 |

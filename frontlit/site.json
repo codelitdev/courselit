@@ -351,7 +351,7 @@
       }
     ],
     "ctaLabel": "Start free trial",
-    "ctaHref": "https://app.courselit.cluster.clqa.site",
+    "ctaHref": "https://dash.courselit.app",
     "githubRepo": "codelitdev/courselit",
     "showGithubStars": true
   },
