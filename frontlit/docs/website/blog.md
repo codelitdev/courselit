@@ -61,7 +61,7 @@ For the featured image, only JPEG, PNG, GIF and WebP images are accepted. You ca
 
 ## Publish a post
 
-Click **Publish changes** in the top bar. Your title, excerpt, tags, featured image and body go live together. Before the first publish, the eye icon in the top bar is disabled with the hint "Publish this blog before viewing it". Afterwards, it opens the live post in a new tab.
+Click **Publish changes** in the top bar. Your title, excerpt, tags, featured image and body go live together. A post needs some content in its body, such as text, an image or an embed. Before the first publish, the eye icon in the top bar is disabled with the hint "Publish this blog before viewing it". Afterwards, it opens the live post in a new tab.
 
 After you edit a published post, its status becomes **Published · changes**. Visitors keep seeing the old version until you click **Publish changes** again. To drop your edits instead, click **Discard draft**, which returns the draft to the published version.
 

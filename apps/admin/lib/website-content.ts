@@ -70,6 +70,21 @@ export type WebsiteBlog = {
   updatedAt?: string | null;
 };
 
+const REASONS: Record<string, string> = {
+  blog_content_required: "This post is empty. Write something before you publish it.",
+};
+
+/** What to show when the API refuses a change to a page or post. */
+export function websiteErrorMessage(body: unknown): string {
+  const { message, details } = (body ?? {}) as {
+    message?: string;
+    details?: { reason?: string } | null;
+  };
+  return (
+    REASONS[details?.reason ?? ""] || message || "Unable to save website content."
+  );
+}
+
 export async function websiteRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     ...init,
@@ -80,10 +95,7 @@ export async function websiteRequest<T>(path: string, init?: RequestInit): Promi
     },
   });
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as {
-      message?: string;
-    } | null;
-    throw new Error(body?.message || "Unable to save website content.");
+    throw new Error(websiteErrorMessage(await response.json().catch(() => null)));
   }
   return (await response.json()) as T;
 }
