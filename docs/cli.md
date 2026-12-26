@@ -36,7 +36,7 @@ Words used here:
   - **Node.js 24:** nodejs.org's build, checked against `SHASUMS256.txt` and unpacked into `/usr/local`; `apk` on Alpine.
   - Under `curl | bash` it gives the installer the terminal (`</dev/tty`); with no terminal it prints the command instead. Arguments after `bash -s --` go to `install`. `COURSELIT_CLI_PACKAGE` picks another CLI version.
   - `test/install-script/run.sh` runs it in fresh Ubuntu, Debian, Amazon Linux 2023, Fedora, Rocky and Alpine 3.23 containers (and as a sudo user), against the host's Docker daemon. It is slow, so it isn't part of `bun test`.
-- It is published together with the `codelit/courselit-*` images, at the same version. `npx courselit@0.80.0-alpha.N install` installs exactly that release. Until the rewrite is released, the `0.80.0-alpha.N` images are built and pushed by hand (see the Releases section of `AGENTS.md`).
+- It is published together with the `codelit/courselit-*` images, at the same version. `npx courselit@0.80.0-alpha.N install` installs exactly that release. Until the rewrite is released, CI builds the `0.80.0-alpha.N` images from a `v0.80.0-alpha.N` tag (see the Releases section of `AGENTS.md`).
 - Each CLI release pins the image versions it installs: CourseLit, MediaLit, SendLit, RustFS, Postgres, Redis and Caddy. The MediaLit and SendLit versions are a set known to work with that CourseLit release.
 
 Pins for development:
@@ -45,7 +45,7 @@ Pins for development:
 | --- | --- |
 | `codelit/medialit` | `v0.10.3` |
 | `codelit/sendlit` | `v0.0.0` |
-| `codelit/courselit-api`, `-admin`, `-storefront` | `0.80.0-alpha.6`, pushed by hand. `0.80.0-alpha.0` was the first build with one school per self-hosted installation; `0.80.0-alpha.2` is the first whose `migrate` reads the school back and brings data from skipped 0.74 migrations up to date; `0.80.0-alpha.3` counts moved sales in revenue and keeps page builder sample copy off moved pages; `0.80.0-alpha.4` waits out MediaLit's rate limit when checking a school's files; `0.80.0-alpha.5` opens the admin's community screen for schools with deleted communities; `0.80.0-alpha.6` opens moved files that have no MediaLit group and redirects v0's `/p/<page>` links |
+| `codelit/courselit-api`, `-admin`, `-storefront` | `0.80.0-alpha.7`. `0.80.0-alpha.0` was the first build with one school per self-hosted installation; `0.80.0-alpha.2` is the first whose `migrate` reads the school back and brings data from skipped 0.74 migrations up to date; `0.80.0-alpha.3` counts moved sales in revenue and keeps page builder sample copy off moved pages; `0.80.0-alpha.4` waits out MediaLit's rate limit when checking a school's files; `0.80.0-alpha.5` opens the admin's community screen for schools with deleted communities; `0.80.0-alpha.6` opens moved files that have no MediaLit group and redirects v0's `/p/<page>` links; `0.80.0-alpha.7` is the first built by CI from its tag instead of by hand |
 
 ### Publishing
 
@@ -419,7 +419,7 @@ They share the ledger tables `migration_runs`, `migration_mappings` and `migrati
 
 1. **API and admin:** one school per self-hosted installation, created only by `SUPER_ADMIN_EMAIL`.
 2. **API image:** `courselit-internal` with schema migrations; MediaLit and SendLit image pins; RustFS validated.
-3. **CLI:** `install`, pinned to the hand-pushed `0.80.0-alpha.N` images of its own version.
+3. **CLI:** `install`, pinned to the `0.80.0-alpha.N` images of its own version.
 4. **Migration:** the bundle format, the export, and one-pass orchestration over the existing importers.
 5. **Migration:** the missing importers, most valuable first: memberships and progress, admin team, invoices and subscriptions, certificates, then the rest. Each one is its own pull request.
 6. **CLI:** `migrate`.
