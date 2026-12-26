@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { getMediaUrl } from "@frontlit/page-builder/models";
 import { hasVisitorContent } from "./empty-blocks";
 
 const block = (name: string, settings?: Record<string, unknown>) => ({
@@ -25,6 +26,26 @@ describe("hasVisitorContent", () => {
     expect(
       hasVisitorContent(block("media", { youtubeLink: "https://youtu.be/abc" })),
     ).toBe(true);
+  });
+
+  it("finds the same media as the page builder", () => {
+    for (const media of [
+      undefined,
+      "",
+      " https://cdn.test/a.png ",
+      {},
+      { url: "" },
+      { file: "https://cdn.test/a.png" },
+      { src: "https://cdn.test/a.png" },
+      { url: 5 },
+    ]) {
+      expect(hasVisitorContent(block("media", { media }))).toBe(Boolean(getMediaUrl(media)));
+    }
+  });
+
+  it("uses nothing that only runs in the browser", async () => {
+    const source = await Bun.file(new URL("./empty-blocks.ts", import.meta.url)).text();
+    expect(source).not.toMatch(/^import (?!type )/m);
   });
 
   it("keeps every other block", () => {
