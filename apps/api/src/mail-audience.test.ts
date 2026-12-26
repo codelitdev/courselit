@@ -100,7 +100,8 @@ describe("broadcast and sequence audiences", () => {
             name: "customField",
             key: "courselit.signedUp",
             condition: "after",
-            value: DAY,
+            // "After" a day starts once that day is over.
+            value: "2026-02-01T23:59:59.999Z",
           },
         ],
       };
