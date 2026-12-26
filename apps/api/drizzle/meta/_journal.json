@@ -253,6 +253,13 @@
       "when": 1798111941866,
       "tag": "0035_custom_domain_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798265411040,
+      "tag": "0036_wide_money_amounts",
+      "breakpoints": true
     }
   ]
 }

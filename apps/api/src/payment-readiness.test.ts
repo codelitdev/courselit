@@ -591,3 +591,62 @@ describe.serial("prices below the payment provider's minimum", () => {
     });
   }
 });
+
+describe.serial("prices above what can be charged (#1389)", () => {
+  for (const entity of ["product", "community"] as const) {
+    it(`refuses them on a ${entity} plan, and keeps older ones editable`, async () => {
+      const t = await setup();
+      try {
+        await connectStripe(t);
+        const entityId =
+          entity === "product"
+            ? await createProduct(t)
+            : (await firstCommunity(t)).publicId;
+        if (entity === "community") await archiveCommunityPlans(t, entityId);
+        const send = (method: string, path: string, body: unknown) =>
+          dispatch(t.runtime, { method, path, headers: t.headers, body });
+        const add = (amount: number) =>
+          send(
+            "POST",
+            entity === "product"
+              ? `/v1/products/${entityId}/plans`
+              : `/v1/communities/${entityId}/plans`,
+            { name: "Dear", type: "onetime", oneTimeAmount: amount },
+          );
+        // The last one is too large to hold as a whole number of cents.
+        for (const amount of [1_000_000, 22_000_000, 1e15]) {
+          const refused = await add(amount);
+          expect(refused.status).toBe(400);
+          expect(reason(refused)).toBe("amount_above_maximum");
+        }
+        expect(((await add(1_000_000)).body as { details: unknown }).details).toMatchObject({
+          maximumAmountMinor: 99_999_999,
+          currency: "USD",
+        });
+
+        const created = await add(999_999.99);
+        expect(created.status).toBe(201);
+        const planId = (created.body as { id: string }).id;
+        const edit = (body: Record<string, unknown>) =>
+          send(
+            "PATCH",
+            entity === "product" ? `/v1/plans/${planId}` : `/v1/community-plans/${planId}`,
+            body,
+          );
+        const raised = await edit({ oneTimeAmount: 22_000_000 });
+        expect(raised.status).toBe(400);
+        expect(reason(raised)).toBe("amount_above_maximum");
+
+        // Saved before prices were checked.
+        await t.runtime.db
+          .update(schema.storefrontPlans)
+          .set({ oneTimeAmount: 2_000_000, amountMinor: 200_000_000 })
+          .where(eq(schema.storefrontPlans.publicId, planId));
+        expect((await edit({ name: "Renamed" })).status).toBe(200);
+        expect((await edit({ oneTimeAmount: 5 })).status).toBe(200);
+      } finally {
+        await t.runtime.close();
+      }
+    });
+  }
+});

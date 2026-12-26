@@ -7,9 +7,11 @@ import {
   uuidv7,
 } from "@codelitdev/platform";
 import { majorToMinor, minorToMajor, priceDecimals } from "@courselit/api-contract/money";
+import { MAX_AMOUNT_MINOR } from "@courselit/api-contract/payment-maximums";
 import { and, asc, eq, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import {
+  amountAboveMaximum,
   isPaidPlanKind,
   planPriceProblem,
   purchasablePlans,
@@ -284,6 +286,20 @@ function normalizePlanInput(
     (!Number.isInteger(input.amountMinor) || input.amountMinor < 0)
   ) {
     return invalidPlan("invalid_amount");
+  }
+
+  // Too large to work with at all. `planPriceProblem` checks the exact limit,
+  // so a plan imported with a price above it can still be renamed.
+  if (
+    (input.amountMinor !== undefined && !Number.isSafeInteger(input.amountMinor)) ||
+    [
+      input.oneTimeAmount,
+      input.emiAmount,
+      input.subscriptionMonthlyAmount,
+      input.subscriptionYearlyAmount,
+    ].some((value) => value != null && value > 0 && majorToMinor(value, currency) === null)
+  ) {
+    return { ok: false, error: amountAboveMaximum(MAX_AMOUNT_MINOR, currency) };
   }
 
   const amountFromMinor =

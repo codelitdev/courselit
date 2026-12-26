@@ -24,6 +24,16 @@ describe("formToBody (#1102)", () => {
     expect(checked.ok && checked.body).toMatchObject({ code: "LAUNCH20", percentOff: 20 });
   });
 
+  it("refuses an amount too large to store (#1389)", () => {
+    const form = { ...EMPTY_COUPON_FORM, code: "LAUNCH20", discountType: "fixed" as const };
+    for (const amountOff of ["10000000000", "1e20"]) {
+      const checked = formToBody({ ...form, amountOff }, "IDR");
+      expect(!checked.ok && checked.errors.value).toContain("too large");
+    }
+    const most = formToBody({ ...form, amountOff: "9999999999.99" }, "IDR");
+    expect(most.ok && most.body.amountOffMinor).toBe(999_999_999_999);
+  });
+
   it("refuses a new code that has already ended, but lets an existing one end", () => {
     const form = {
       ...EMPTY_COUPON_FORM,
