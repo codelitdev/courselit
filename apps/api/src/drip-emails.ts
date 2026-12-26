@@ -1,5 +1,5 @@
 import { type Clock, uuidv7 } from "@codelitdev/platform";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, ne, notExists } from "drizzle-orm";
 import type { Logger } from "pino";
 import { sectionUnlockAt } from "./catalog.js";
 import * as schema from "./db/schema/index.js";
@@ -108,8 +108,14 @@ export async function processDripEmails(
       .limit(1);
     if (!product) continue;
 
+    // Runs every minute, so it reads only learners not told yet, and only the
+    // columns used below.
     const memberships = await db
-      .select({ membership: schema.learnerMemberships, account: schema.schoolAccounts })
+      .select({
+        id: schema.learnerMemberships.id,
+        schoolAccountId: schema.learnerMemberships.schoolAccountId,
+        createdAt: schema.learnerMemberships.createdAt,
+      })
       .from(schema.learnerMemberships)
       .innerJoin(
         schema.schoolAccounts,
@@ -121,28 +127,25 @@ export async function processDripEmails(
           eq(schema.learnerMemberships.entityType, "product"),
           eq(schema.learnerMemberships.entityId, product.publicId),
           eq(schema.learnerMemberships.status, "active"),
-        ),
-      );
-    if (memberships.length === 0) continue;
-
-    const delivered = await db
-      .select({ membershipId: schema.sectionDripEmailDeliveries.membershipId })
-      .from(schema.sectionDripEmailDeliveries)
-      .where(
-        and(
-          eq(schema.sectionDripEmailDeliveries.sectionId, section.id),
-          inArray(
-            schema.sectionDripEmailDeliveries.membershipId,
-            memberships.map((row) => row.membership.id),
+          ne(schema.schoolAccounts.status, "deletion_pending"),
+          notExists(
+            db
+              .select({ id: schema.sectionDripEmailDeliveries.id })
+              .from(schema.sectionDripEmailDeliveries)
+              .where(
+                and(
+                  eq(schema.sectionDripEmailDeliveries.sectionId, section.id),
+                  eq(
+                    schema.sectionDripEmailDeliveries.membershipId,
+                    schema.learnerMemberships.id,
+                  ),
+                ),
+              ),
           ),
         ),
       );
-    const deliveredIds = new Set(delivered.map((row) => row.membershipId));
 
-    const due = memberships.filter(({ membership, account }) => {
-      if (deliveredIds.has(membership.id) || account.status === "deletion_pending") {
-        return false;
-      }
+    const due = memberships.filter((membership) => {
       const unlockAt = sectionUnlockAt(
         productSections!,
         section.id,
@@ -157,7 +160,7 @@ export async function processDripEmails(
       );
     });
 
-    for (const { membership } of due) {
+    for (const membership of due) {
       if (sent >= limit) break;
       const unlockedAt = sectionUnlockAt(
         productSections,
