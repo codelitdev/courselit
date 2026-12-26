@@ -6,25 +6,34 @@ import { useEffect, useMemo, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitLoading } from "@/components/loading";
+import { RestrictedPage } from "@/components/permission-message";
 import { contactTagsApi, tagSequenceHref } from "@/lib/contact-tags";
+import { hasSchoolPermission } from "@/lib/school-permissions";
+
+type School = { id: string; permissions?: readonly string[]; selected?: boolean };
 
 /** Every tag on the school's contacts: counts, rename and delete, from SendLit. */
 export default function ContactTagsPage() {
-  const [schoolId, setSchoolId] = useState<string | null>(null);
+  const [school, setSchool] = useState<School | null>(null);
+  const schoolId = school?.id ?? null;
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     void fetch("/api/v1/schools", { credentials: "include", cache: "no-store" })
       .then((response) => (response.ok ? response.json() : { items: [] }))
-      .then((body: { items?: Array<{ id: string; selected?: boolean }> }) => {
+      .then((body: { items?: School[] }) => {
         const selected = body.items?.find((item) => item.selected) ?? body.items?.[0];
-        if (selected) setSchoolId(selected.id);
+        if (selected) setSchool(selected);
         else setError("Unable to load school context.");
       })
       .catch(() => setError("Unable to load school context."));
   }, []);
 
   const api = useMemo(() => (schoolId ? contactTagsApi(schoolId) : null), [schoolId]);
+
+  if (school && !hasSchoolPermission(school, "contacts:read")) {
+    return <RestrictedPage title="Tags" permission="contacts:read" />;
+  }
 
   return (
     <AuthGate>

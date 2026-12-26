@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/empty-state";
+import { RestrictedPage } from "@/components/permission-message";
 import { CourseLitLoading } from "@/components/loading";
 import { Button } from "@/components/ui/codelit/button";
 import { AuthGate } from "../../components/auth-gate";
@@ -55,7 +56,8 @@ type ContactItem = {
 
 export default function ContactsPage() {
   const [school, setSchool] = useState<School | null>(null);
-  const filterDefinitions = useContactFilterDefinitions(school?.id);
+  const canRead = hasSchoolPermission(school, "contacts:read");
+  const filterDefinitions = useContactFilterDefinitions(canRead ? school?.id : undefined);
 
   // Contacts state
   const [contacts, setContacts] = useState<ContactItem[]>([]);
@@ -153,8 +155,9 @@ export default function ContactsPage() {
         const selected =
           body.items?.find((item) => item.selected) ?? body.items?.[0] ?? null;
         setSchool(selected);
-        if (selected) await loadSegments(selected);
-        else setLoadingContacts(false);
+        if (hasSchoolPermission(selected, "contacts:read")) {
+          await loadSegments(selected!);
+        } else setLoadingContacts(false);
       })
       .catch(() => {
         setError("Unable to load school context.");
@@ -165,13 +168,13 @@ export default function ContactsPage() {
   // The server filters and pages the contacts; typing in a filter value waits
   // for a pause before asking again.
   useEffect(() => {
-    if (!school) return;
+    if (!school || !canRead) return;
     const timer = setTimeout(
       () => void loadContacts(school, filter, page, selectedSegmentId),
       300,
     );
     return () => clearTimeout(timer);
-  }, [school, filter, page, selectedSegmentId, loadContacts]);
+  }, [school, canRead, filter, page, selectedSegmentId, loadContacts]);
 
   function applyFilter(next: ContactFilterWithAggregator) {
     setFilter(next);
@@ -243,6 +246,10 @@ export default function ContactsPage() {
       setError(msg);
       throw caught;
     }
+  }
+
+  if (school && !hasSchoolPermission(school, "contacts:read")) {
+    return <RestrictedPage title="Contacts" permission="contacts:read" />;
   }
 
   return (

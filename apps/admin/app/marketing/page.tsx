@@ -29,6 +29,7 @@ import { AuthGate } from "@/components/auth-gate";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitLoading } from "@/components/loading";
+import { RestrictedPage } from "@/components/permission-message";
 import { EmailDeliveryNotice } from "@/components/mails/email-delivery-notice";
 import { MailingAddressGate } from "@/components/mails/mailing-address-setup";
 import {
@@ -513,7 +514,7 @@ export default function MailsPage() {
         const selected =
           body.items?.find((item) => item.selected) ?? body.items?.[0] ?? null;
         setSchool(selected);
-        if (selected) {
+        if (selected && hasSchoolPermission(selected, "contacts:read")) {
           await loadTabData(selected, selectedTab, listPage);
         }
       })
@@ -961,6 +962,10 @@ export default function MailsPage() {
     } finally {
       setDeletingTemplate(false);
     }
+  }
+
+  if (school && !hasSchoolPermission(school, "contacts:read")) {
+    return <RestrictedPage title={pageDetails.title} permission="contacts:read" />;
   }
 
   return (
