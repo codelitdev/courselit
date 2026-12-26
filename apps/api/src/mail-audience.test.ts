@@ -41,6 +41,7 @@ describe("broadcast and sequence audiences", () => {
       let stored: Record<string, unknown> = {};
       const patches: Array<Record<string, unknown>> = [];
       const counted: Array<Record<string, unknown>> = [];
+      let failPreview = false;
       globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(input instanceof Request ? input.url : String(input));
         if (url.pathname.endsWith("/contacts")) {
@@ -52,6 +53,7 @@ describe("broadcast and sequence audiences", () => {
               }),
             ),
           );
+          if (failPreview) return jsonResponse({ error: "unavailable" }, 503);
           return jsonResponse({ items: [], total: 2 });
         }
         if (init?.method === "PATCH") {
@@ -139,6 +141,26 @@ describe("broadcast and sequence audiences", () => {
         expect((await count({ filter, excludeFilter: nobody })).status).toBe(200);
         expect(counted.at(-1)).toEqual({ filter: wire });
       }
+
+      const previews = counted.length;
+      const badDate = (name: string, value: string) => ({
+        ...filter,
+        filters: [{ name, condition: "On", value }],
+      });
+      for (const body of [
+        { filter: badDate("signedUp", "yesterday") },
+        { filter, excludeFilter: badDate("lastActive", "") },
+      ]) {
+        const refused = await count(body);
+        expect(refused.status).toBe(400);
+        expect(refused.body).toMatchObject({ code: "validation_failed" });
+      }
+      expect(counted).toHaveLength(previews);
+
+      failPreview = true;
+      const failed = await count({ filter });
+      expect(failed.status).toBe(500);
+      expect(failed.body).toMatchObject({ code: "internal_error" });
 
       // The format this endpoint used to need still works.
       const legacy = await call("PATCH", { filter: wire, excludeFilter: null });
