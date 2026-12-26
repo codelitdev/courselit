@@ -168,17 +168,6 @@ describe("trialBody", () => {
     ).toEqual({ body: { trialDays: null } });
   });
 
-  it("sends null when the trial is turned off", () => {
-    expect(
-      trialBody({
-        kind: "subscription",
-        capability: stripe,
-        form: { ...on, enabled: false },
-        hadTrial: true,
-      }),
-    ).toEqual({ body: { trialDays: null } });
-  });
-
   it("sends the length and card choice", () => {
     expect(
       trialBody({

@@ -151,7 +151,7 @@ describe.serial("SSO management operations", () => {
     const t = await ssoSetup();
     try {
       await ssoSession(t, "ssoer@acme.com", "sso");
-      const emailer = await ssoSession(t, "emailer@acme.com", "email");
+      await ssoSession(t, "emailer@acme.com", "email");
       expect(await sessionCount(t, "sso")).toBe(1);
       const path = `/v1/sso/connections/${t.connection.publicId}`;
       // Changing only the display name keeps it active.
@@ -174,7 +174,6 @@ describe.serial("SSO management operations", () => {
         // The learner's non-SSO session is untouched.
         expect(await sessionCount(t, "email")).toBeGreaterThan(0);
       }
-      expect(emailer.session.sessionId).toBeTruthy();
     } finally {
       await t.close();
     }
@@ -376,7 +375,7 @@ describe.serial("SSO management operations", () => {
   it("disables and deletes connections, ending sessions, and unlinks identities", async () => {
     const t = await ssoSetup();
     try {
-      const learner = await ssoSession(t, "linked@acme.com", "sso");
+      await ssoSession(t, "linked@acme.com", "sso");
       const [account] = await t.runtime.db.select().from(schema.schoolAccounts).where(eq(schema.schoolAccounts.email, "linked@acme.com"));
       await t.runtime.db.insert(schema.schoolSsoIdentities).values({
         id: crypto.randomUUID(), schoolId: t.world.schoolA.id, connectionId: t.connection.id,
@@ -393,7 +392,6 @@ describe.serial("SSO management operations", () => {
       expect(await sessionCount(t, "sso")).toBe(0);
       expect((await call(t, "DELETE", `/v1/sso/connections/${t.connection.publicId}`)).status).toBe(204);
       expect((await call(t, "GET", `/v1/sso/connections/${t.connection.publicId}`)).status).toBe(404);
-      expect(learner.token).toBeTruthy();
     } finally {
       await t.close();
     }

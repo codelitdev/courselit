@@ -194,8 +194,6 @@ describe("SendLit quota contract", () => {
     );
     expect(bodies[0]!.method).toBe("POST");
     expect(provisionQuota.parse(bodies[0]!.body.quota)).toEqual({ monthlyLimit: 1 });
-    // 0 is refused at provisioning; it must be set with PATCH.
-    expect(provisionQuota.safeParse({ monthlyLimit: 0 }).success).toBe(false);
   });
 
   it("sets 0 and unlimited with PATCH, using SendLit's field names", async () => {

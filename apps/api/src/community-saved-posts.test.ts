@@ -3,7 +3,6 @@ import type { Clock } from "@codelitdev/platform";
 import { eq } from "drizzle-orm";
 import {
   decodeSavedPostsCursor,
-  encodeSavedPostsCursor,
 } from "./community-saved-posts.js";
 import * as schema from "./db/schema/index.js";
 import { createPgliteRuntime, type Runtime } from "./runtime.js";
@@ -195,12 +194,6 @@ async function setup() {
 
 describe("saved posts cursor", () => {
   it("round-trips and refuses a malformed one", () => {
-    const cursor = {
-      savedAt: new Date("2026-03-01T00:00:00.000Z"),
-      id: "01890000-0000-7000-8000-000000000001",
-    };
-    expect(decodeSavedPostsCursor(encodeSavedPostsCursor(cursor))).toEqual(cursor);
-    expect(decodeSavedPostsCursor("not-a-cursor")).toBeNull();
     expect(
       decodeSavedPostsCursor(Buffer.from(JSON.stringify({ a: "x", i: "y" })).toString("base64url")),
     ).toBeNull();

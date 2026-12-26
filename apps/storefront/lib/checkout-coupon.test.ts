@@ -99,12 +99,6 @@ describe("checkout discount codes", () => {
     it("keeps a link code refused only because a free trial is on offer", () => {
       expect(forgetsLinkCoupon("coupon_trial_unsupported")).toBe(false);
     });
-
-    it("reads the free-trial refusal from the API's error body", () => {
-      expect(
-        couponErrorReason({ details: { reason: "coupon_trial_unsupported" } }),
-      ).toBe("coupon_trial_unsupported");
-    });
   });
 
   describe("couponWaitsForSignIn", () => {

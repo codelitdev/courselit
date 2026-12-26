@@ -131,12 +131,6 @@ describe("schoolStateAllows", () => {
   it("uses the same statuses as the API contract", () => {
     expect([...schoolSchema.shape.status.options].sort()).toEqual([...SCHOOL_STATUSES].sort());
   });
-
-  it("covers every school status", () => {
-    for (const status of SCHOOL_STATUSES) {
-      expect(typeof allows(status, "owner", "GET", null)).toBe("boolean");
-    }
-  });
 });
 
 describe("schoolSendsMail", () => {

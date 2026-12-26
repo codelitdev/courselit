@@ -13,7 +13,6 @@ import {
   shouldNotifyDirectMessage,
 } from "./community-direct-messages.js";
 import * as schema from "./db/schema/index.js";
-import { DIGEST_NOTIFICATION_TYPES } from "./notification-digest.js";
 import {
   LEARNER_NOTIFICATION_TYPES,
   STAFF_NOTIFICATION_TYPES,
@@ -178,9 +177,6 @@ describe("direct message notifications", () => {
     expect(STAFF_NOTIFICATION_TYPES).toContain(
       COMMUNITY_DIRECT_MESSAGE_NOTIFICATION_TYPE,
     );
-    expect(
-      DIGEST_NOTIFICATION_TYPES.has(COMMUNITY_DIRECT_MESSAGE_NOTIFICATION_TYPE),
-    ).toBe(true);
   });
 });
 

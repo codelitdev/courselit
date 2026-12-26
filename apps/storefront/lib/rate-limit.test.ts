@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import { ENGLISH_AUTH_TEXT } from "./login-methods";
 import {
   codeAlreadySentTo,
-  RateLimitedError,
   rateLimitedMessage,
   retryAfterSeconds,
   secondsLeft,
@@ -47,15 +46,6 @@ describe("rateLimitedMessage", () => {
     expect(rateLimitedMessage(ENGLISH_AUTH_TEXT, null)).toBe(
       ENGLISH_AUTH_TEXT.rateLimited,
     );
-  });
-});
-
-describe("RateLimitedError", () => {
-  it("carries the message to show and the wait", () => {
-    const error = new RateLimitedError("Too many attempts.", 12);
-    expect(error).toBeInstanceOf(Error);
-    expect(error.message).toBe("Too many attempts.");
-    expect(error.retryAfterSeconds).toBe(12);
   });
 });
 

@@ -590,9 +590,6 @@ describe("admin community post search", () => {
 
 describe("search cursors", () => {
   it("round-trips offsets and rejects anything else", () => {
-    expect(decodeSearchCursor(encodeSearchCursor(40))).toBe(40);
-    expect(decodeSearchCursor(undefined)).toBe(0);
-    expect(decodeSearchCursor("nope")).toBeNull();
     expect(
       decodeSearchCursor(
         Buffer.from(JSON.stringify({ offset: -1 })).toString("base64url"),

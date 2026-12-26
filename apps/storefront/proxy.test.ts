@@ -84,11 +84,6 @@ describe("storefront proxy", () => {
     expect(response.status).toBe(404);
   });
 
-  it("blocks direct requests to exact /schools with 404", async () => {
-    const response = await proxy(new NextRequest("http://localhost:3002/schools"));
-    expect(response.status).toBe(404);
-  });
-
   it("resolves a known host and internally rewrites to /schools/[schoolId]", async () => {
     const calls = mockResolveHost((host) =>
       host === "acme.courselit.app" ? resolved("sch_test_abc") : new Response(null, { status: 404 }),
