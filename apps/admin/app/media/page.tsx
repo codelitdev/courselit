@@ -183,7 +183,7 @@ export default function MediaPage() {
                   if (school) void load(school, search, nextCategory);
                 }}
               >
-                <SelectTrigger className="w-44">
+                <SelectTrigger className="w-44" aria-label="Folder">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
