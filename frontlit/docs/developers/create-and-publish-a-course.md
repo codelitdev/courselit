@@ -158,7 +158,7 @@ curl -X POST "$COURSELIT_API_URL/v1/products/$PRODUCT_ID/lessons" \
 
 The response is `201` with the lesson, including its `id`, `position`, `status`, the page as `markdown` and as rich-text JSON in `content`, and a `contentVersion`. Leave quiz, question and option IDs out; the saved lesson returns them.
 
-A page is Markdown (headings, emphasis, lists, links, code blocks and tables) with block tags for images, video, audio, PDF, files, embeds, callouts and at most one quiz. Read the `getLessonContentFormat` operation (`GET /v1/lesson-content-format`) for every tag, its props and an example; blocks your school can't add right now, such as Embed during the trial, are listed with the reason. You can send the page as rich-text JSON in `content` instead of `markdown`, but not both.
+A page is Markdown (headings of levels 2 to 4, written `##` to `####`, emphasis, lists, links, code blocks and tables) with block tags for images, video, audio, PDF, files, embeds, callouts and at most one quiz. Read the `getLessonContentFormat` operation (`GET /v1/lesson-content-format`) for every tag, its props and an example; blocks your school can't add right now, such as Embed during the trial, are listed with the reason. You can send the page as rich-text JSON in `content` instead of `markdown`, but not both.
 
 | `type` | What to send |
 | --- | --- |
