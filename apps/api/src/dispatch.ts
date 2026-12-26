@@ -215,6 +215,7 @@ import {
 } from "./certificates.js";
 import { hasCodeSnippets } from "./code-snippets.js";
 import { checkoutReturnUrl } from "./checkout-return.js";
+import { returnsSavedMediaLinks, withFreshMediaLinks } from "./media-links.js";
 import {
   applyCheckoutSessionCoupon,
   createCheckoutSession,
@@ -831,7 +832,13 @@ export async function dispatch(
   options: DispatchOptions = {},
 ): Promise<DispatchResponse> {
   const staffSchool: { publicId?: string } = {};
-  const response = await dispatchRequest(deps, request, options, staffSchool);
+  let response = await dispatchRequest(deps, request, options, staffSchool);
+  if (response.status < 300 && response.body && returnsSavedMediaLinks(request.path)) {
+    response = {
+      ...response,
+      body: await withFreshMediaLinks(deps, response.body, staffSchool.publicId),
+    };
+  }
   // A successful staff write can change the school's public site: have the
   // storefront drop its cached copy. Sent after the response is decided and
   // never awaited, so it can't slow down or fail the change.

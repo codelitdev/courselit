@@ -26,6 +26,7 @@ import {
 } from "./communities.js";
 import { communityPollInputFromDraft } from "./community-polls.js";
 import * as schema from "./db/schema/index.js";
+import { withStoredMediaLinks } from "./media-links.js";
 import type { CourseLitPermission } from "./permissions.js";
 import { spaceOwnership } from "./space-access.js";
 import {
@@ -275,6 +276,15 @@ export async function listCommunityPostDrafts(
   return { ok: true, value: { items: await draftDtos(db, visible) } };
 }
 
+/** A draft's text with its images' saved links, not the renewed ones it was sent. */
+function storedContent(db: AppDb, schoolId: string, content: string) {
+  return withStoredMediaLinks(
+    db,
+    { schoolId, learnerAccountId: null, resourceInternalId: null },
+    content,
+  );
+}
+
 export async function createCommunityPostDraft(
   db: AppDb,
   context: AdminContext,
@@ -297,7 +307,7 @@ export async function createCommunityPostDraft(
     spaceId: space.value.id,
     schoolAccountId: author.schoolAccountId,
     title: input.title?.trim() ?? "",
-    content: input.content ?? "",
+    content: await storedContent(db, author.schoolId, input.content ?? ""),
     mediaIds: [...new Set(input.mediaIds ?? [])],
     gifUrls: communityGifUrls(input.gifUrls ?? []),
     videoUrls: communityVideoUrls(input.videoUrls ?? []),
@@ -346,7 +356,8 @@ export async function updateCommunityPostDraft(
     changes.spaceId = space.value.id;
   }
   if (input.title !== undefined) changes.title = input.title.trim();
-  if (input.content !== undefined) changes.content = input.content;
+  if (input.content !== undefined)
+    changes.content = await storedContent(db, schoolId, input.content);
   if (input.mediaIds !== undefined) changes.mediaIds = [...new Set(input.mediaIds)];
   if (input.gifUrls !== undefined) changes.gifUrls = communityGifUrls(input.gifUrls);
   if (input.videoUrls !== undefined)

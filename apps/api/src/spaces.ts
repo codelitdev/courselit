@@ -58,6 +58,7 @@ import {
   mediaIdsForRichTextContent,
   reconcileMediaReferencesInTransaction,
 } from "./media.js";
+import { withStoredMediaLinks } from "./media-links.js";
 import {
   createLearnerNotifications,
   createSchoolAdminNotifications,
@@ -1071,6 +1072,16 @@ export async function persistSpacePost(
 ): Promise<Result<PersistedSpacePost>> {
   const title = input.title.trim();
   if (!title) return validation("invalid_title");
+  const content = await withStoredMediaLinks(
+    db,
+    {
+      schoolId: author.schoolId,
+      learnerAccountId: author.kind === "learner" ? author.schoolAccountId : null,
+      resourceInternalId: null,
+    },
+    input.content,
+  );
+  input = { ...input, content };
   // A team member's post may show images from elsewhere; a learner's may not.
   if (
     author.kind === "learner"

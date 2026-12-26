@@ -6,6 +6,7 @@ import {
   listMediaReferences,
   updateMedia,
 } from "../media.js";
+import { withFreshMediaLinks } from "../media-links.js";
 import type { McpToolModule } from "./context.js";
 
 export const mediaTools: McpToolModule = (deps) => [
@@ -28,7 +29,7 @@ export const mediaTools: McpToolModule = (deps) => [
       };
       const result = await listMedia(deps.db, context, context.publicSchoolId, parsed);
       if (!result.ok) return { error: result.error };
-      return result.value;
+      return withFreshMediaLinks(deps, result.value);
     },
   },
   {
@@ -44,7 +45,7 @@ export const mediaTools: McpToolModule = (deps) => [
         (args as { mediaId: string }).mediaId,
       );
       if (!result.ok) return { error: result.error };
-      return result.value;
+      return withFreshMediaLinks(deps, result.value);
     },
   },
   {
@@ -73,7 +74,7 @@ export const mediaTools: McpToolModule = (deps) => [
         deps.clock,
       );
       if (!result.ok) return { error: result.error };
-      return result.value;
+      return withFreshMediaLinks(deps, result.value);
     },
   },
   {

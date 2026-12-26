@@ -132,6 +132,7 @@ import {
   normalizeMediaRef,
   reconcileMediaReferencesInTransaction,
 } from "./media.js";
+import { withStoredMediaLinks } from "./media-links.js";
 import {
   createLearnerNotification,
   createLearnerNotifications,
@@ -5197,6 +5198,18 @@ export async function updatePost(
   if (pollEdit && !pollEdit.ok) return pollEdit;
   const pollChanged = input.poll !== undefined && pollEdit?.ok === true && pollEdit.value.changed;
   const now = clock.now();
+  if (input.content !== undefined) {
+    const content = await withStoredMediaLinks(
+      db,
+      {
+        schoolId: school.schoolId,
+        learnerAccountId: viewer.kind === "learner" ? viewer.learnerId : null,
+        resourceInternalId: existing.id,
+      },
+      input.content,
+    );
+    input = { ...input, content };
+  }
   const next = {
     title: input.title?.trim() ?? existing.title,
     content: input.content ?? existing.content,
@@ -5710,6 +5723,16 @@ export async function createComment(
     return commentsLocked();
   if (input.content.length > 20_000 || !communityContentHasText(input.content))
     return { ok: false, error: createPlatformError("validation_failed") };
+  const content = await withStoredMediaLinks(
+    db,
+    {
+      schoolId: school.schoolId,
+      learnerAccountId: viewer.learnerId,
+      resourceInternalId: null,
+    },
+    input.content,
+  );
+  input = { ...input, content };
   if (!(await communityContentAccepted(db, school.schoolId, input.content)))
     return invalidContent();
   let parentCommentId: string | null = null;
@@ -5854,6 +5877,16 @@ export async function updateComment(
   if (await mutedIn(db, schoolId, viewer, spaceId, clock.now())) return muted();
   if (input.content.length > 20_000 || !communityContentHasText(input.content))
     return { ok: false, error: createPlatformError("validation_failed") };
+  const content = await withStoredMediaLinks(
+    db,
+    {
+      schoolId,
+      learnerAccountId: viewer.kind === "learner" ? viewer.learnerId : null,
+      resourceInternalId: existing.id,
+    },
+    input.content,
+  );
+  input = { ...input, content };
   if (!(await communityContentAccepted(db, schoolId, input.content, existing.content)))
     return invalidContent();
   const mediaBefore =
