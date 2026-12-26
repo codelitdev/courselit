@@ -7,6 +7,7 @@ import {
 } from "@codelitdev/platform";
 import { isUniqueViolation } from "./db/unique-violation.js";
 import { type MediaRef, SCHOOL_BRANDING_IMAGE_MAX_BYTES } from "@courselit/api-contract";
+import { isPageBlockName } from "@courselit/api-contract/page-blocks";
 import { blockDefaults } from "@frontlit/page-builder/schema";
 import { and, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
@@ -18,6 +19,7 @@ import {
   normalizeMediaRef,
   syncMediaReferencesForContent,
 } from "./media.js";
+import { withoutSampleCopy } from "./page-block-copy.js";
 import type { AppDb } from "./types.js";
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: PlatformError };
@@ -244,6 +246,15 @@ function hydrateLayout(
       settings: shared.settings ?? {},
     };
   });
+}
+
+/** The first block that doesn't exist, unless the page already has it: a page
+ * can hold a block name from an older version and must stay editable. */
+function unknownBlock(layout: WebsiteWidgetRow[], page: PageRow): string | undefined {
+  const onPage = new Set(
+    [...page.layout, ...page.draftLayout].map((widget) => widget.name),
+  );
+  return layout.find(({ name }) => !isPageBlockName(name) && !onPage.has(name))?.name;
 }
 
 /** Splits a layout submitted by the builder into the page-local placeholder
@@ -1022,7 +1033,11 @@ export async function updateWebsitePage(
       let storedLayout: WebsiteWidgetRow[] | undefined;
       let nextSettings = settings;
       if (patch.layout !== undefined) {
-        const split = splitSubmittedLayout(patch.layout, settings.draftSharedWidgets);
+        if (unknownBlock(patch.layout, existing)) return invalid("unknown_page_block");
+        const split = splitSubmittedLayout(
+          patch.layout.map(withoutSampleCopy),
+          settings.draftSharedWidgets,
+        );
         if (!split.ok) return split;
         storedLayout = split.value.storedLayout;
         const [updatedSettings] = await tx

@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { getAddableBlocks } from "@frontlit/page-builder";
+import {
+  isPageBlockName,
+  UNAVAILABLE_PAGE_BLOCKS,
+} from "@courselit/api-contract/page-blocks";
+import { blockRegistry, getAddableBlocks } from "@frontlit/page-builder";
 import {
   COMMUNITY_BLOCK,
   offerSalesPageBlocks,
@@ -9,6 +13,13 @@ import {
 } from "./index";
 
 registerCourseLitBlocks();
+
+test("every block the editor knows can be saved through the API", () => {
+  const refused = Object.keys(blockRegistry).filter(
+    (name) => !isPageBlockName(name) && !UNAVAILABLE_PAGE_BLOCKS.includes(name),
+  );
+  expect(refused).toEqual([]);
+});
 
 const offered = () => getAddableBlocks().map((widget) => widget.metadata.name);
 

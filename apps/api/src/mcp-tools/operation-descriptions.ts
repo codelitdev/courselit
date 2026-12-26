@@ -306,7 +306,7 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   getSchoolWebsitePage:
     "Reads one website page, including its draft and published content.",
   updateSchoolWebsitePage:
-    "Changes a website page's draft: title, slug, SEO or layout. Nothing goes live until publish_school_website_page.",
+    "Changes a website page's draft: title, slug, SEO or layout. A layout replaces the whole page, so read the page first and send its header and footer back. Text, lists and links a block leaves out stay empty, and a block name that doesn't exist is refused. Nothing goes live until publish_school_website_page.",
   deleteSchoolWebsitePage:
     "Permanently deletes a website page. Confirm with the user first.",
   publishSchoolWebsitePage:
