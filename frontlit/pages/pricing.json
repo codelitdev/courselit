@@ -66,7 +66,7 @@
               "Email support"
             ],
             "buttonCaption": "Start free trial",
-            "buttonAction": "https://app.courselit.cluster.clqa.site",
+            "buttonAction": "https://dash.courselit.app",
             "highlighted": true
           },
           {
@@ -83,7 +83,7 @@
               "Priority support"
             ],
             "buttonCaption": "Start free trial",
-            "buttonAction": "https://app.courselit.cluster.clqa.site"
+            "buttonAction": "https://dash.courselit.app"
           }
         ]
       }
@@ -137,7 +137,7 @@
         "title": "Try CourseLit free for 14 days",
         "description": "Set up your school, add a course and see how it feels before you pay.",
         "buttonCaption": "Start free trial",
-        "buttonAction": "https://app.courselit.cluster.clqa.site",
+        "buttonAction": "https://dash.courselit.app",
         "secondaryButtonCaption": "Compare features",
         "secondaryButtonAction": "/features"
       }
