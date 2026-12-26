@@ -25,6 +25,7 @@ import {
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
 import { Textarea } from "@/components/ui/codelit/textarea";
+import { loadSelectedSchool } from "@/lib/school-api";
 import { storefrontUrl } from "@/lib/storefront-url";
 import { useDraftSaves } from "@/lib/use-draft-saves";
 import {
@@ -46,7 +47,6 @@ type School = {
   subdomain?: string;
   storefrontHost?: string | null;
   storefrontOrigin?: string | null;
-  selected?: boolean;
 };
 
 const EXCERPT_MAX_LENGTH = 200;
@@ -77,6 +77,11 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
     Partial<Record<keyof BlogDraft, ReturnType<typeof setTimeout>>>
   >({});
   const [loading, setLoading] = useState(true);
+  /** The post's own school, even when another tab made a different one active. */
+  function schoolId(): string {
+    if (!school) throw new Error("The school isn't loaded yet.");
+    return school.id;
+  }
   const flushEditor = useRef<() => void>(() => {});
   const onFlushChangeReady = useCallback((flush: () => void) => {
     flushEditor.current = flush;
@@ -88,6 +93,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
     errors: saveErrors,
   } = useDraftSaves(async (part, value) => {
     const updated = await websiteRequest<WebsiteBlog>(
+      schoolId(),
       `/api/v1/school/website/blogs/${encodeURIComponent(blogId)}`,
       { method: "PATCH", body: JSON.stringify({ [part]: value }) },
     );
@@ -121,22 +127,16 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
     let active = true;
     saves.clear();
     setLoading(true);
-    void Promise.all([
-      websiteRequest<WebsiteBlog>(
-        `/api/v1/school/website/blogs/${encodeURIComponent(blogId)}`,
-      ),
-      fetch("/api/v1/schools", { credentials: "include", cache: "no-store" }).then(
-        async (response) => {
-          if (!response.ok) throw new Error("Unable to load the active school.");
-          return (await response.json()) as { items?: School[] };
-        },
-      ),
-    ])
-      .then(([loaded, schoolsBody]) => {
+    void loadSelectedSchool<School>()
+      .then(async (selectedSchool) => ({
+        selectedSchool,
+        loaded: await websiteRequest<WebsiteBlog>(
+          selectedSchool.id,
+          `/api/v1/school/website/blogs/${encodeURIComponent(blogId)}`,
+        ),
+      }))
+      .then(({ loaded, selectedSchool }) => {
         if (!active) return;
-        const selectedSchool =
-          schoolsBody.items?.find((item) => item.selected) ?? schoolsBody.items?.[0];
-        if (!selectedSchool) throw new Error("Create a school before editing a blog.");
         const nextDraft = {
           title: loaded.draftTitle,
           slug: loaded.slug,
@@ -245,6 +245,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
       // The save error says why; publishing now would leave these edits out.
       if (!(await saves.flush())) return;
       const published = await websiteRequest<WebsiteBlog>(
+        schoolId(),
         `/api/v1/school/website/blogs/${encodeURIComponent(blogId)}/publish`,
         { method: "POST" },
       );
@@ -261,6 +262,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
     setError(null);
     try {
       const unpublished = await websiteRequest<WebsiteBlog>(
+        schoolId(),
         `/api/v1/school/website/blogs/${encodeURIComponent(blogId)}/unpublish`,
         { method: "POST" },
       );
@@ -283,6 +285,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
       flushTyping();
       await saves.flush();
       const reverted = await websiteRequest<WebsiteBlog>(
+        schoolId(),
         `/api/v1/school/website/blogs/${encodeURIComponent(blogId)}/discard-draft`,
         { method: "POST" },
       );

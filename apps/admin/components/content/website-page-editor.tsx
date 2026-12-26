@@ -38,6 +38,7 @@ import { Label } from "@/components/ui/codelit/label";
 import { useCourseLitMediaUploader } from "@/lib/course-media-uploader";
 import { loadHomeOffers } from "@/lib/home-offers";
 import { usePlanFeatures } from "@/lib/plan-features";
+import { loadSelectedSchool } from "@/lib/school-api";
 import { useDraftSaves } from "@/lib/use-draft-saves";
 import {
   contentStatusLabel,
@@ -214,20 +215,21 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     accessPolicy: "public",
   });
   useEffect(() => {
-    void fetch("/api/v1/schools", { credentials: "include", cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : { items: [] }))
-      .then(
-        (body: {
-          items?: Array<{ id: string; selected?: boolean; locale?: string }>;
-        }) => {
-          const selected = body.items?.find((item) => item.selected) ?? body.items?.[0];
-          if (selected) {
-            setSchoolLocale(selected.locale);
-            setSchoolId(selected.id);
-          }
-        },
-      )
-      .catch(() => undefined);
+    let active = true;
+    void loadSelectedSchool<{ id: string; locale?: string }>()
+      .then((selected) => {
+        if (!active) return;
+        setSchoolLocale(selected.locale);
+        setSchoolId(selected.id);
+      })
+      .catch((caught: unknown) => {
+        if (!active) return;
+        setError(caught instanceof Error ? caught.message : "Unable to load page.");
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // The homepage's blocks show the school's offers, as on the live site.
@@ -250,17 +252,20 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
   ]);
 
   useEffect(() => {
+    if (!schoolId) return;
     let active = true;
     saves.clear();
     setLoading(true);
     void Promise.all([
       websiteRequest<WebsitePage>(
+        schoolId,
         `/api/v1/school/website/pages/${encodeURIComponent(pageId)}`,
       ),
       websiteRequest<{ items: WebsiteTheme[] }>(
+        schoolId,
         "/api/v1/school/website/branding/themes",
       ),
-      websiteRequest<WebsiteSettings>("/api/v1/school/website/branding"),
+      websiteRequest<WebsiteSettings>(schoolId, "/api/v1/school/website/branding"),
     ])
       .then(([loaded, savedThemes, settings]) => {
         if (!active) return;
@@ -312,16 +317,16 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     return () => {
       active = false;
     };
-  }, [pageId, saves]);
+  }, [pageId, saves, schoolId]);
 
   useEffect(() => {
-    if (!salesResourceType || !salesResourceId) {
+    if (!schoolId || !salesResourceType || !salesResourceId) {
       setSalesPreview(null);
       return;
     }
     let active = true;
     const loadPlans = (path: string) =>
-      websiteRequest<{ items: CourseLitProductPreview["plans"] }>(path)
+      websiteRequest<{ items: CourseLitProductPreview["plans"] }>(schoolId, path)
         // Admin plan routes include archived plans; the preview mirrors the
         // storefront, which only offers active ones.
         .then((response) =>
@@ -333,6 +338,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     const loadProduct = (id: string) =>
       Promise.all([
         websiteRequest<CourseLitProductPreview>(
+          schoolId,
           `/api/v1/products/${encodeURIComponent(id)}`,
         ),
         loadPlans(`/api/v1/products/${encodeURIComponent(id)}/plans`),
@@ -343,6 +349,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     const loadCommunity = (id: string) =>
       Promise.all([
         websiteRequest<CourseLitCommunityPreview>(
+          schoolId,
           `/api/v1/communities/${encodeURIComponent(id)}`,
         ),
         loadPlans(`/api/v1/communities/${encodeURIComponent(id)}/plans`),
@@ -364,7 +371,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     return () => {
       active = false;
     };
-  }, [salesResourceId, salesResourceType]);
+  }, [salesResourceId, salesResourceType, schoolId]);
 
   async function saveState(state: PageBuilderState) {
     await persistCustomThemes(state.customThemes, {
@@ -372,12 +379,17 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
       knownIds: knownThemeIdsRef.current,
       snapshots: themeSnapshotsRef.current,
       create: (input) =>
-        websiteRequest<WebsiteTheme>("/api/v1/school/website/branding/themes", {
-          method: "POST",
-          body: JSON.stringify(input),
-        }),
+        websiteRequest<WebsiteTheme>(
+          schoolId,
+          "/api/v1/school/website/branding/themes",
+          {
+            method: "POST",
+            body: JSON.stringify(input),
+          },
+        ),
       update: (themeId, patch) =>
         websiteRequest<WebsiteTheme>(
+          schoolId,
           `/api/v1/school/website/branding/themes/${encodeURIComponent(themeId)}`,
           { method: "PATCH", body: JSON.stringify(patch) },
         ),
@@ -389,10 +401,14 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
       appliedThemeIdRef.current !== selectedThemeId ||
       appliedThemeSnapshotRef.current !== selectedThemeSnapshot
     ) {
-      await websiteRequest<WebsiteSettings>("/api/v1/school/website/branding", {
-        method: "PATCH",
-        body: JSON.stringify({ themeId: selectedThemeId }),
-      });
+      await websiteRequest<WebsiteSettings>(
+        schoolId,
+        "/api/v1/school/website/branding",
+        {
+          method: "PATCH",
+          body: JSON.stringify({ themeId: selectedThemeId }),
+        },
+      );
       appliedThemeIdRef.current = selectedThemeId;
       appliedThemeSnapshotRef.current = selectedThemeSnapshot;
     }
@@ -418,6 +434,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
       pagePatch.robotsAllowed = state.seo.robotsAllowed;
     }
     const updated = await websiteRequest<WebsitePage>(
+      schoolId,
       `/api/v1/school/website/pages/${encodeURIComponent(pageId)}`,
       {
         method: "PATCH",
@@ -435,6 +452,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     setError(null);
     try {
       const updated = await websiteRequest<WebsitePage>(
+        schoolId,
         `/api/v1/school/website/pages/${encodeURIComponent(pageId)}`,
         { method: "PATCH", body: JSON.stringify({ slug: nextSlug }) },
       );
@@ -457,6 +475,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
       // The save error says why; publishing now would leave these edits out.
       if (!(await saves.flush())) return;
       const published = await websiteRequest<WebsitePage>(
+        schoolId,
         `/api/v1/school/website/pages/${encodeURIComponent(pageId)}/publish`,
         { method: "POST" },
       );
@@ -477,6 +496,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
       // Let a save in flight land first, so it can't recreate the draft.
       await saves.flush();
       const reverted = await websiteRequest<WebsitePage>(
+        schoolId,
         `/api/v1/school/website/pages/${encodeURIComponent(pageId)}/discard-draft`,
         { method: "POST" },
       );

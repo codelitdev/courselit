@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/codelit/dropdown-menu";
 import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
+import { loadSelectedSchool, schoolRequest } from "@/lib/school-api";
 
 type WebsiteContent = {
   id: string;
@@ -61,6 +62,8 @@ function contentStatusLabel(status: WebsiteContent["status"]): string {
 export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) {
   const router = useRouter();
   const [pages, setPages] = useState<WebsiteContent[]>([]);
+  /** The listed school, even when another tab makes a different one active. */
+  const [schoolId, setSchoolId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -77,11 +80,13 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
     const endpoint = onlyBlogs
       ? "/api/v1/school/website/blogs"
       : "/api/v1/school/website/pages";
-    void fetch(endpoint, {
-      credentials: "include",
-      cache: "no-store",
-    })
-      .then(async (response) => {
+    void loadSelectedSchool()
+      .then(async (school) => {
+        if (active) setSchoolId(school.id);
+        const response = await schoolRequest<{ items?: WebsiteContent[] }>(
+          school.id,
+          endpoint,
+        );
         if (!response.ok) {
           throw new Error(
             response.status === 409
@@ -89,11 +94,11 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
               : "Unable to load pages.",
           );
         }
-        return (await response.json()) as { items?: WebsiteContent[] };
+        return response.body;
       })
       .then((pagesBody) => {
         if (!active) return;
-        setPages(pagesBody.items ?? []);
+        setPages(pagesBody?.items ?? []);
         setError(null);
       })
       .catch((caught: unknown) => {
@@ -129,27 +134,21 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
       return;
     }
 
+    if (!schoolId) return;
     setCreating(true);
     setCreateError(null);
     try {
-      const response = await fetch(
+      const response = await schoolRequest<WebsiteContent & { message?: string }>(
+        schoolId,
         onlyBlogs ? "/api/v1/school/website/blogs" : "/api/v1/school/website/pages",
-        {
-          method: "POST",
-          credentials: "include",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(onlyBlogs ? { title: name } : { name }),
-        },
+        { method: "POST", body: onlyBlogs ? { title: name } : { name } },
       );
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as {
-          message?: string;
-        } | null;
+      const page = response.body;
+      if (!response.ok || !page) {
         throw new Error(
-          body?.message || `Unable to create the ${onlyBlogs ? "post" : "page"}.`,
+          page?.message || `Unable to create the ${onlyBlogs ? "post" : "page"}.`,
         );
       }
-      const page = (await response.json()) as WebsiteContent;
       setCreateOpen(false);
       setCreateName("");
       createFormRef.current.name = "";
@@ -172,19 +171,17 @@ export function WebsitePageList({ onlyBlogs = false }: { onlyBlogs?: boolean }) 
   }
 
   async function deletePage() {
-    if (!pageToDelete) return;
+    if (!pageToDelete || !schoolId) return;
     const kind = onlyBlogs ? "post" : "page";
     setDeleting(true);
     try {
-      const response = await fetch(
+      const response = await schoolRequest<{ message?: string }>(
+        schoolId,
         `/api/v1/school/website/${onlyBlogs ? "blogs" : "pages"}/${encodeURIComponent(pageToDelete.id)}`,
-        { method: "DELETE", credentials: "include" },
+        { method: "DELETE" },
       );
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as {
-          message?: string;
-        } | null;
-        throw new Error(body?.message || `Unable to delete the ${kind}.`);
+        throw new Error(response.body?.message || `Unable to delete the ${kind}.`);
       }
       setPages((current) => current.filter((page) => page.id !== pageToDelete.id));
       setPageToDelete(null);

@@ -70,11 +70,16 @@ export type WebsiteBlog = {
   updatedAt?: string | null;
 };
 
-export async function websiteRequest<T>(path: string, init?: RequestInit): Promise<T> {
+export async function websiteRequest<T>(
+  schoolId: string,
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
   const response = await fetch(path, {
     ...init,
     credentials: "include",
     headers: {
+      "x-school-id": schoolId,
       ...(init?.body === undefined ? {} : { "content-type": "application/json" }),
       ...init?.headers,
     },

@@ -10,6 +10,19 @@ function answer(respond: () => Response) {
   globalThis.fetch = (async () => respond()) as unknown as typeof fetch;
 }
 
+describe("websiteRequest", () => {
+  it("names the school, whichever school is active in another tab", async () => {
+    let headers: Headers | undefined;
+    globalThis.fetch = (async (_path: string, init?: RequestInit) => {
+      headers = new Headers(init?.headers);
+      return Response.json({});
+    }) as unknown as typeof fetch;
+    await websiteRequest("sch_1", "/x", { method: "PATCH", body: "{}" });
+    expect(headers?.get("x-school-id")).toBe("sch_1");
+    expect(headers?.get("content-type")).toBe("application/json");
+  });
+});
+
 describe("websiteRequest errors", () => {
   it("says in plain words that content is too long to save", async () => {
     answer(() =>
@@ -22,7 +35,7 @@ describe("websiteRequest errors", () => {
         { status: 413 },
       ),
     );
-    await expect(websiteRequest("/x")).rejects.toThrow(
+    await expect(websiteRequest("sch_1", "/x")).rejects.toThrow(
       "This is too long to save. Shorten it or split it in two.",
     );
   });
@@ -31,14 +44,16 @@ describe("websiteRequest errors", () => {
     answer(() => {
       throw new TypeError("Failed to fetch");
     });
-    await expect(websiteRequest("/x")).rejects.toThrow("Couldn't reach the server.");
+    await expect(websiteRequest("sch_1", "/x")).rejects.toThrow(
+      "Couldn't reach the server.",
+    );
   });
 
   it("shows the API's own message otherwise", async () => {
     answer(() => Response.json({ message: "This URL is taken." }, { status: 409 }));
-    await expect(websiteRequest("/x")).rejects.toThrow("This URL is taken.");
+    await expect(websiteRequest("sch_1", "/x")).rejects.toThrow("This URL is taken.");
     answer(() => new Response("", { status: 500 }));
-    await expect(websiteRequest("/x")).rejects.toThrow(
+    await expect(websiteRequest("sch_1", "/x")).rejects.toThrow(
       "Unable to save website content.",
     );
   });
