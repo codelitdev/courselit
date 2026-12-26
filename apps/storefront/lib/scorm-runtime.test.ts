@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createScormApis, type ScormState } from "./scorm-runtime";
+import { createScormApis, prepareScormState, type ScormState } from "./scorm-runtime";
 
 function setup(state: ScormState = { cmi: {} }) {
   const pendingUpdates = new Map<string, string>();
@@ -48,5 +48,59 @@ describe("SCORM runtime API", () => {
     expect(api2004.GetValue("cmi.suspend_data")).toBe(data);
     api2004.Commit();
     expect(saved[0]?.["cmi.suspend_data"]).toBe(data);
+  });
+});
+
+describe("prepareScormState", () => {
+  const learner = { id: "lrn_1", name: "Ada Lovelace" };
+
+  it("gives SCORM 1.2 and 2004 packages the learner's name and ID, without saving them", () => {
+    const state: ScormState = { cmi: { core: { student_name: "Someone else" } } };
+    prepareScormState(state, learner);
+    const { api, api2004, saved } = setup(state);
+    api.LMSInitialize();
+    expect(api.LMSGetValue("cmi.core.student_name")).toBe("Ada Lovelace");
+    expect(api.LMSGetValue("cmi.core.student_id")).toBe("lrn_1");
+    expect(api2004.GetValue("cmi.learner_name")).toBe("Ada Lovelace");
+    expect(api2004.GetValue("cmi.learner_id")).toBe("lrn_1");
+    api.LMSCommit();
+    expect(saved).toEqual([{}]);
+  });
+
+  it("starts afresh, and still works when the learner couldn't be loaded", () => {
+    const state: ScormState = {};
+    prepareScormState(state, null);
+    expect(state).toEqual({
+      cmi: {
+        core: {
+          entry: "ab-initio",
+          lesson_mode: "normal",
+          credit: "credit",
+          lesson_status: "not attempted",
+        },
+        entry: "ab-initio",
+        mode: "normal",
+        credit: "credit",
+        completion_status: "unknown",
+      },
+    });
+  });
+
+  it("resumes a saved attempt and keeps its status", () => {
+    const state: ScormState = {
+      cmi: {
+        suspend_data: "page=3",
+        completion_status: "incomplete",
+        core: { lesson_status: "incomplete" },
+      },
+    };
+    prepareScormState(state, learner);
+    expect(state).toMatchObject({
+      cmi: {
+        entry: "resume",
+        completion_status: "incomplete",
+        core: { entry: "resume", lesson_status: "incomplete" },
+      },
+    });
   });
 });
