@@ -458,6 +458,12 @@ describe.serial("order bump at checkout", () => {
     await paymentEvent(env, "evt-refund", "payment.refunded", { payment_id: "pi_bump" });
     expect((await membership(env, buyer.accountId, course.productId))?.status).toBe("expired");
     expect((await membership(env, buyer.accountId, workbook.productId))?.status).toBe("expired");
+    // Both refunds are in the audit log, once each (#1366).
+    await paymentEvent(env, "evt-refund-again", "payment.refunded", { payment_id: "pi_bump" });
+    expect(await paymentAudit(env, "storefront_payment")).toEqual([
+      "storefront_payment.partially_refunded",
+      "storefront_payment.refunded",
+    ]);
   });
 
   it("reports the take rate and the add-on's revenue on the product's analytics", async () => {
@@ -899,6 +905,11 @@ describe.serial("order bump at checkout", () => {
     ).toBe(200);
     expect((await membership(env, buyer.accountId, workbook.productId))?.status).toBe("active");
 
+    await paymentEvent(env, "evt-community-partial", "payment.partially_refunded", {
+      payment_id: "pi_community_bump",
+      refunded_amount: 1000,
+      metadata,
+    });
     await paymentEvent(env, "evt-community-refund", "payment.refunded", {
       payment_id: "pi_community_bump",
       metadata,
@@ -906,6 +917,10 @@ describe.serial("order bump at checkout", () => {
     expect((await membership(env, buyer.accountId, workbook.productId))?.status).toBe(
       "expired",
     );
+    expect(await paymentAudit(env, "community_payment")).toEqual([
+      "community_payment.partially_refunded",
+      "community_payment.refunded",
+    ]);
   });
 
   it("won't sell a product the community plan already includes", async () => {
@@ -1047,6 +1062,18 @@ describe.serial("order bump at checkout", () => {
     ]);
   });
 });
+
+/** The audit log's refunds and disputes of payments of one kind. */
+async function paymentAudit(env: Awaited<ReturnType<typeof setUp>>, resourceType: string) {
+  const rows = await env.runtime.db
+    .select({ action: schema.auditEvents.action })
+    .from(schema.auditEvents)
+    .where(eq(schema.auditEvents.resourceType, resourceType));
+  return rows
+    .map((row) => row.action)
+    .filter((action) => !action.endsWith(".succeeded"))
+    .sort();
+}
 
 describe("order bump gateway requests", () => {
   const input: PaymentCheckoutInput = {

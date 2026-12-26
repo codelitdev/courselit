@@ -233,3 +233,49 @@ describe("saving a segment under a name in use (#1339)", () => {
     expect((await call(method, path, body)).status).toBe(ok);
   });
 });
+
+describe("the audit log of segments and tags (#1366)", () => {
+  const actionsFor = async (resourceType: string) =>
+    (
+      await runtime.db
+        .select()
+        .from(schema.auditEvents)
+        .where(eq(schema.auditEvents.resourceType, resourceType))
+    ).map((row) => `${row.action} ${row.resourceId}`);
+
+  beforeEach(async () => {
+    await runtime.db.delete(schema.auditEvents);
+  });
+
+  it("records a segment created, changed and deleted, not a failed change", async () => {
+    const body = { name: "VIP", filter: { aggregator: "and", filters: [] } };
+    respond = () => jsonResponse({ error: "down" }, 503);
+    await call("PATCH", "/v1/contact-segments/seg_1", body);
+    await call("DELETE", "/v1/contact-segments/seg_1");
+    await call("POST", "/v1/contact-segments", body);
+    expect(await actionsFor("segment")).toEqual([]);
+
+    const segment = sendLitSegment({ name: "VIP" });
+    respond = () => jsonResponse(segment);
+    expect((await call("POST", "/v1/contact-segments", body)).status).toBe(201);
+    expect((await call("PATCH", "/v1/contact-segments/seg_1", body)).status).toBe(200);
+    expect((await call("DELETE", "/v1/contact-segments/seg_1")).status).toBe(200);
+    expect((await actionsFor("segment")).sort()).toEqual([
+      `segment.created ${segment.segmentId}`,
+      "segment.deleted seg_1",
+      "segment.updated seg_1",
+    ]);
+  });
+
+  it("records a tag renamed and deleted, not a failed change", async () => {
+    respond = () => jsonResponse({ error: "down" }, 503);
+    await call("PATCH", "/v1/contact-tags/vip", { name: "gold" });
+    await call("DELETE", "/v1/contact-tags/vip");
+    expect(await actionsFor("tag")).toEqual([]);
+
+    respond = () => jsonResponse({ tag: "gold", updated: 2 });
+    expect((await call("PATCH", "/v1/contact-tags/vip", { name: "gold" })).status).toBe(200);
+    expect((await call("DELETE", "/v1/contact-tags/gold")).status).toBe(200);
+    expect((await actionsFor("tag")).sort()).toEqual(["tag.deleted gold", "tag.renamed vip"]);
+  });
+});

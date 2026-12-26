@@ -5560,6 +5560,9 @@ async function dispatchRequest(
         decodeURIComponent(communityPostMatch[1]!),
         deps.clock,
       );
+      if (result.ok) {
+        await auditChange("community_post.deleted", "community_post", result.value.id);
+      }
       return result.ok
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
@@ -6154,6 +6157,7 @@ async function dispatchRequest(
           },
           parsed.data,
         );
+        if (result.ok) await auditChange("segment.created", "segment", result.value.id);
         return result.ok
           ? { status: 201, body: result.value }
           : errorResponse(result.error);
@@ -6229,6 +6233,7 @@ async function dispatchRequest(
           segmentId,
           parsed.data,
         );
+        if (result.ok) await auditChange("segment.updated", "segment", segmentId);
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
@@ -6248,6 +6253,7 @@ async function dispatchRequest(
           },
           segmentId,
         );
+        if (result.ok) await auditChange("segment.deleted", "segment", segmentId);
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
@@ -6316,6 +6322,7 @@ async function dispatchRequest(
           tag,
           parsed.data,
         );
+        if (result.ok) await auditChange("tag.renamed", "tag", tag);
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);
@@ -6335,6 +6342,7 @@ async function dispatchRequest(
           },
           tag,
         );
+        if (result.ok) await auditChange("tag.deleted", "tag", tag);
         return result.ok
           ? { status: 200, body: result.value }
           : errorResponse(result.error);

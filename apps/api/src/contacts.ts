@@ -1503,6 +1503,18 @@ export async function importContacts(
   };
 }
 
+/** Whether an update changes what the learner's profile shows. */
+export function changesProfile(
+  account: Pick<typeof schema.schoolAccounts.$inferSelect, "displayName" | "bio" | "avatar">,
+  updates: Partial<typeof schema.schoolAccounts.$inferInsert>,
+): boolean {
+  return (
+    (updates.displayName !== undefined && updates.displayName !== account.displayName) ||
+    (updates.bio !== undefined && updates.bio !== account.bio) ||
+    (updates.avatar !== undefined && updates.avatar?.mediaId !== account.avatar?.mediaId)
+  );
+}
+
 /**
  * Update contact core profile (name, bio, avatar, status).
  */
@@ -1578,6 +1590,19 @@ export async function updateContact(
     .set(updates)
     .where(eq(schema.schoolAccounts.id, account.id))
     .returning();
+
+  if (changesProfile(account, updates)) {
+    await db.insert(schema.auditEvents).values({
+      id: uuidv7(clock),
+      schoolId,
+      actorId: ctx.principalId,
+      action: "learner.profile_updated",
+      resourceType: "learner",
+      resourceId: account.publicId,
+      requestId: ctx.requestId,
+      createdAt: now,
+    });
+  }
 
   if (body.status !== undefined && body.status !== account.status) {
     if (body.status === "deactivated") {
@@ -1847,6 +1872,16 @@ export async function deleteContact(
       updatedAt: now,
     })
     .where(eq(schema.schoolAccounts.id, account.id));
+  await db.insert(schema.auditEvents).values({
+    id: uuidv7(clock),
+    schoolId,
+    actorId: ctx.principalId,
+    action: "contact.deleted",
+    resourceType: "contact",
+    resourceId: account.publicId,
+    requestId: ctx.requestId,
+    createdAt: now,
+  });
 
   // Revoke all active sessions linked to this school account
   await db

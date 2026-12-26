@@ -24,6 +24,7 @@ import {
   communityVideoUrls,
   getWrittenPost,
 } from "./communities.js";
+import { recordAuditEvent } from "./audit-log.js";
 import { communityPollInputFromDraft } from "./community-polls.js";
 import * as schema from "./db/schema/index.js";
 import type { CourseLitPermission } from "./permissions.js";
@@ -362,6 +363,18 @@ export async function updateCommunityPostDraft(
     .where(eq(schema.communityPostDrafts.id, row.value.id))
     .returning();
   if (!updated) return notFound();
+  await recordAuditEvent(
+    db,
+    {
+      actorId: context.principalId,
+      requestId: context.requestId,
+      schoolId,
+      action: "community_post_draft.updated",
+      resourceType: "community_post_draft",
+      resourceId: updated.publicId,
+    },
+    clock,
+  );
   return { ok: true, value: await draftDto(db, updated) };
 }
 
