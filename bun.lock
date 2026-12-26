@@ -8,7 +8,7 @@
         "@biomejs/biome": "2.5.12",
         "@commitlint/cli": "21.2.4",
         "@commitlint/config-conventional": "21.2.4",
-        "@types/bun": "1.4.4",
+        "@types/bun": "1.5.0",
         "husky": "9.1.7",
         "puppeteer": "^25.11.0",
       },
@@ -101,7 +101,7 @@
       },
       "devDependencies": {
         "@electric-sql/pglite": "0.5.8",
-        "@types/bun": "1.4.4",
+        "@types/bun": "1.5.0",
         "@types/express": "4.17.25",
         "@types/node": "22.20.1",
         "@types/swagger-ui-express": "4.1.8",
@@ -175,7 +175,7 @@
       "devDependencies": {
         "@clack/prompts": "1.9.0",
         "@courselit/migration-bundle": "workspace:*",
-        "@types/bun": "1.4.4",
+        "@types/bun": "1.5.0",
         "@types/node": "22.20.1",
         "mongodb": "6.22.0",
         "picocolors": "1.1.1",
@@ -201,7 +201,7 @@
       "devDependencies": {
         "@anthropic-ai/sdk": "0.137.0",
         "@formatjs/icu-messageformat-parser": "3.5.18",
-        "@types/bun": "1.4.4",
+        "@types/bun": "1.5.0",
         "typescript": "5.9.3",
         "zod": "3.25.76",
       },
@@ -214,7 +214,7 @@
         "@frontlit/text-editor": "0.3.2",
       },
       "devDependencies": {
-        "@types/bun": "1.4.4",
+        "@types/bun": "1.5.0",
         "typescript": "5.9.3",
       },
     },
@@ -222,7 +222,7 @@
       "name": "@courselit/migration-bundle",
       "version": "0.0.0",
       "devDependencies": {
-        "@types/bun": "1.4.4",
+        "@types/bun": "1.5.0",
         "@types/node": "22.20.1",
         "typescript": "5.9.3",
       },
@@ -947,7 +947,7 @@
 
     "@types/body-parser": ["@types/body-parser@1.19.6", "", { "dependencies": { "@types/connect": "*", "@types/node": "*" } }, "sha512-HLFeCYgz89uk22N5Qg3dvGvsv46B8GLvKKo1zKG4NybA8U2DiEO3w9lqGg29t/tfLRJpJ6iQxnVw4OnB7MoM9g=="],
 
-    "@types/bun": ["@types/bun@1.4.4", "", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],
+    "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 
     "@types/connect": ["@types/connect@3.4.38", "", { "dependencies": { "@types/node": "*" } }, "sha512-K6uROf1LD88uDQqJCktA4yzL1YYAK6NgfsI0v/mTgyPKWsX1CnJ0XPSDhViejru1GcRkLWb8RlzFYJRqGUbaug=="],
 
@@ -1091,7 +1091,7 @@
 
     "buffer-from": ["buffer-from@1.1.2", "", {}, "sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ=="],
 
-    "bun-types": ["bun-types@1.4.4", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-yjrJh5oGX7mMPKGd19YXyIjmEuj4G4zNC30bs7PM9Az7NQ3ndF3j6hbeRdvJTRQEhJ/FYQwW0a2moweEi2hMxQ=="],
+    "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
     "bundle-name": ["bundle-name@4.1.0", "", { "dependencies": { "run-applescript": "^7.0.0" } }, "sha512-tjwM5exMg6BGRI+kNmTntNsvdZS1X8BFYS6tnJ2hdH0kVxM6/eVZ2xy+FqStSWvYmtfFMDLIxurorHwDKfDz5Q=="],
 

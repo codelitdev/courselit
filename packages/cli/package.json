@@ -12,7 +12,7 @@
   "scripts": {
     "build": "bun build src/index.ts --target=node --format=esm --outfile=dist/index.mjs --banner='#!/usr/bin/env node'",
     "test": "bun test",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "bun check -p tsconfig.json",
     "lint": "biome lint ."
   },
   "engines": {
@@ -28,7 +28,7 @@
   "devDependencies": {
     "@clack/prompts": "1.9.0",
     "@courselit/migration-bundle": "workspace:*",
-    "@types/bun": "1.4.4",
+    "@types/bun": "1.5.0",
     "@types/node": "22.20.1",
     "mongodb": "6.22.0",
     "picocolors": "1.1.1",
