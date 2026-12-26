@@ -284,6 +284,8 @@ export function LessonAuthoring({
   const lessonLive = status === "published";
   const productLive = product?.status === "published";
   const contentHref = `${productRoot}/content`;
+  // Learners can't open a SCORM lesson before its package is uploaded.
+  const awaitingPackage = type === "scorm" && !mediaId;
 
   const breadcrumbItems = [
     { label: "Products", href: "/products" },
@@ -294,11 +296,14 @@ export function LessonAuthoring({
 
   useSetBreadcrumb(breadcrumbItems);
 
-  const footNote = !productLive
-    ? `Learners will see it once the ${isDownload ? "download" : "course"} is live.`
-    : lessonLive
-      ? "Learners see changes as soon as you save."
-      : "Making it live shows it to learners right away.";
+  const footNote =
+    awaitingPackage && !lessonLive
+      ? "Upload the SCORM package before making this lesson live."
+      : !productLive
+        ? `Learners will see it once the ${isDownload ? "download" : "course"} is live.`
+        : lessonLive
+          ? "Learners see changes as soon as you save."
+          : "Making it live shows it to learners right away.";
 
   return (
     <AuthGate>
@@ -491,7 +496,7 @@ export function LessonAuthoring({
                   </Button>
                   <Button
                     type="button"
-                    disabled={saving}
+                    disabled={saving || awaitingPackage}
                     onClick={(event) =>
                       void save(
                         event as unknown as FormEvent<HTMLFormElement>,

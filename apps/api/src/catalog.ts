@@ -305,6 +305,19 @@ function lessonMediaValidation(
   );
 }
 
+/**
+ * Whether learners can open a SCORM lesson: it has its package, and that same
+ * package was processed, which is what stores the page to launch.
+ */
+export function scormPackageReady(
+  content: Record<string, unknown>,
+  mediaPublicId: string | null,
+): boolean {
+  if (!mediaPublicId) return false;
+  if (typeof content.launchUrl !== "string" || !content.launchUrl) return false;
+  return content.mediaId === undefined || content.mediaId === mediaPublicId;
+}
+
 type PageWrite = {
   content?: Record<string, unknown>;
   markdown?: string;
@@ -976,6 +989,13 @@ export async function createLesson(
       if (!mediaCheck.ok) return mediaCheck;
       mediaInternalId = media[0].id;
     }
+    if (
+      row.type === "scorm" &&
+      status === "published" &&
+      !scormPackageReady(content, input.mediaId ?? null)
+    ) {
+      return lessonValidationError("scorm_package_required");
+    }
     await tx.insert(schema.lessons).values(row);
     if (mediaInternalId) {
       await tx.insert(schema.mediaReferences).values({
@@ -1228,6 +1248,10 @@ export async function updateLesson(
         )
         .limit(1);
       mediaPublicId = media[0]?.publicId ?? null;
+    }
+    if (row.type === "scorm" && goingLive && !scormPackageReady(content, mediaPublicId)) {
+      // Thrown, because the media above may already have been changed.
+      throw new RollbackWith(lessonValidationError("scorm_package_required"));
     }
     if (contentSent || content !== row.content) {
       await syncPageMedia(tx, ctx, row, { content, draftContent }, clock);
