@@ -340,7 +340,7 @@ export function MailSequenceEditor({ sequenceId }: { sequenceId: string }) {
 
   const canWrite = hasSchoolPermission(school, "contacts:write");
   const mailingAddressMissing = useMailingAddressMissing(school?.id);
-  const filterDefinitions = useContactFilterDefinitions(school?.id);
+  const filterDefinitions = useContactFilterDefinitions(school);
   // Explains why Activate is off; the API enforces the same rule.
   const unreadyReason = sequence ? sequenceReadinessMessage(sequence.emails) : null;
   const selectedEmail = sequence?.emails.find(

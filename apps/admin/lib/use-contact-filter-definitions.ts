@@ -7,16 +7,19 @@ import {
   type FilterProductOption,
 } from "./contact-filters";
 import { loadFilterProducts } from "./filter-products";
+import { hasSchoolPermission, type SchoolWithPermissions } from "./school-permissions";
 
 /**
  * The filters the contact filter builder offers for a school, with its
  * products as the options of the product filter. The other filters work
- * without the products, so a failed load leaves that list empty.
+ * without the products, so that list stays empty when they fail to load or the
+ * viewer may not see them.
  */
 export function useContactFilterDefinitions(
-  schoolId: string | undefined,
+  school: (SchoolWithPermissions & { id: string }) | null,
 ): ContactFilterDefinition[] {
   const [products, setProducts] = useState<FilterProductOption[]>([]);
+  const schoolId = hasSchoolPermission(school, "products:read") ? school?.id : undefined;
 
   useEffect(() => {
     if (!schoolId) return;

@@ -143,7 +143,7 @@ export default function BroadcastDetailsPage({
   const { broadcastId } = use(params);
   const router = useRouter();
   const [school, setSchool] = useState<School | null>(null);
-  const filterDefinitions = useContactFilterDefinitions(school?.id);
+  const filterDefinitions = useContactFilterDefinitions(school);
   const [broadcast, setBroadcast] = useState<Broadcast | null>(null);
   const [title, setTitle] = useState("");
   const [filter, setFilter] = useState<ContactFilterWithAggregator>(EVERYONE_FILTER);

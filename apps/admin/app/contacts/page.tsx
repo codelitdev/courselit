@@ -57,7 +57,7 @@ type ContactItem = {
 export default function ContactsPage() {
   const [school, setSchool] = useState<School | null>(null);
   const canRead = hasSchoolPermission(school, "contacts:read");
-  const filterDefinitions = useContactFilterDefinitions(canRead ? school?.id : undefined);
+  const filterDefinitions = useContactFilterDefinitions(school);
 
   // Contacts state
   const [contacts, setContacts] = useState<ContactItem[]>([]);
