@@ -24,7 +24,7 @@ import {
   listPublicProducts,
 } from "@/lib/courselit-public";
 import { catalogProducts } from "@/lib/catalog-products";
-import { hasVisitorContent } from "@/lib/empty-blocks";
+import { hasCommunityBlock, hasVisitorContent } from "@/lib/empty-blocks";
 
 export type PublicSystemRoute =
   | "blog"
@@ -41,9 +41,7 @@ export type PublicSystemRoute =
 export function publicSystemRouteForSlug(
   pageSlug: string,
 ): PublicSystemRoute | undefined {
-  return pageSlug === "blog" ||
-    pageSlug === "products" ||
-    pageSlug === "communities"
+  return pageSlug === "blog" || pageSlug === "products" || pageSlug === "communities"
     ? pageSlug
     : undefined;
 }
@@ -120,7 +118,9 @@ export async function PublicSitePage({
     // A product page checks whether a community plan also includes it.
     (salesProduct
       ? await getPublicCommunity(schoolId, "community")
-      : pageSlug && systemRoute !== "products" && systemRoute !== "blog"
+      : // The homepage only needs it for a Community block.
+        (isHome && hasCommunityBlock(resolvedPage?.layout)) ||
+          (pageSlug && systemRoute !== "products" && systemRoute !== "blog")
         ? await getPublicCommunity(schoolId, "community")
         : null);
   const siteCommunityPlans = siteCommunity
@@ -192,8 +192,7 @@ export async function PublicSitePage({
   // The header's default "Join" button points at /join, which 404s until the
   // school has a community, so only look it up when a header asks for it.
   const headerNeedsCommunity = baseLayout.some(
-    (instance) =>
-      instance.name === "header" && instance.settings?.ctaHref === "/join",
+    (instance) => instance.name === "header" && instance.settings?.ctaHref === "/join",
   );
   const hasCommunity = headerNeedsCommunity
     ? Boolean(siteCommunity ?? (await getPublicCommunity(schoolId, "community")))
@@ -209,7 +208,9 @@ export async function PublicSitePage({
         .map((column) => ({
           ...column,
           links: column.links.filter(
-            (link) => publishedLegal[link.href] ?? (link.href !== "/blog" || articles.total > 0),
+            (link) =>
+              publishedLegal[link.href] ??
+              (link.href !== "/blog" || articles.total > 0),
           ),
         }))
         .filter((column) => column.links.length > 0);

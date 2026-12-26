@@ -19,3 +19,10 @@ export function hasVisitorContent(instance: WidgetInstance): boolean {
     mediaUrl(media) || (typeof youtubeLink === "string" && youtubeLink.trim()),
   );
 }
+
+/** Whether a page has a Community block, which shows the school's community. */
+export function hasCommunityBlock(
+  layout: readonly Pick<WidgetInstance, "name">[] | null | undefined,
+): boolean {
+  return Boolean(layout?.some((instance) => instance.name === "courselit-community"));
+}

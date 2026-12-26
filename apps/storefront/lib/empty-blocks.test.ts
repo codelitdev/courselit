@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { getMediaUrl } from "@frontlit/page-builder/models";
-import { hasVisitorContent } from "./empty-blocks";
+import { hasCommunityBlock, hasVisitorContent } from "./empty-blocks";
 
 const block = (name: string, settings?: Record<string, unknown>) => ({
   widgetId: "w",
@@ -39,7 +39,9 @@ describe("hasVisitorContent", () => {
       { src: "https://cdn.test/a.png" },
       { url: 5 },
     ]) {
-      expect(hasVisitorContent(block("media", { media }))).toBe(Boolean(getMediaUrl(media)));
+      expect(hasVisitorContent(block("media", { media }))).toBe(
+        Boolean(getMediaUrl(media)),
+      );
     }
   });
 
@@ -50,5 +52,15 @@ describe("hasVisitorContent", () => {
 
   it("keeps every other block", () => {
     expect(hasVisitorContent(block("content"))).toBe(true);
+  });
+});
+
+describe("hasCommunityBlock", () => {
+  it("finds the Community block, so the homepage loads the community for it", () => {
+    expect(hasCommunityBlock([block("header"), block("courselit-community")])).toBe(
+      true,
+    );
+    expect(hasCommunityBlock([block("header"), block("media")])).toBe(false);
+    expect(hasCommunityBlock(undefined)).toBe(false);
   });
 });
