@@ -19,6 +19,7 @@ import {
   stripLiveSessionLinks,
 } from "@courselit/lesson-content";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { issueCertificatesAfterLessonRemoval } from "./certificates.js";
 import * as schema from "./db/schema/index.js";
 import {
   checkLessonMedia,
@@ -1252,6 +1253,18 @@ export async function updateLesson(
       throw new RollbackWith(contentVersionConflict(null));
     }
     next.contentVersion = updated[0].contentVersion;
+    if (row.status === "published" && status !== "published") {
+      await issueCertificatesAfterLessonRemoval(
+        tx,
+        {
+          schoolId: ctx.tenantId!,
+          productId: row.productId,
+          actorId: ctx.principalId,
+          requestId: ctx.requestId,
+        },
+        clock,
+      );
+    }
     await tx.insert(schema.auditEvents).values({
       id: uuidv7(clock),
       schoolId: ctx.tenantId,
@@ -1519,6 +1532,18 @@ export async function deleteLesson(
         ),
       );
     await tx.delete(schema.lessons).where(eq(schema.lessons.id, row.id));
+    if (row.status === "published") {
+      await issueCertificatesAfterLessonRemoval(
+        tx as unknown as AppDb,
+        {
+          schoolId: ctx.tenantId!,
+          productId: row.productId,
+          actorId: ctx.principalId,
+          requestId: ctx.requestId,
+        },
+        clock,
+      );
+    }
     await tx.insert(schema.auditEvents).values({
       id: uuidv7(clock),
       schoolId: ctx.tenantId,
