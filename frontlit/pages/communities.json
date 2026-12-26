@@ -20,7 +20,7 @@
         "title": "Give your learners *a place to talk*",
         "description": "Run a community on your own website with spaces, free or paid plans and moderation tools. Add discussions to a course too.",
         "buttonCaption": "Start free trial",
-        "buttonAction": "https://app.courselit.cluster.clqa.site",
+        "buttonAction": "https://dash.courselit.app",
         "secondaryButtonCaption": "Read the community docs",
         "secondaryButtonAction": "/docs/communities",
         "smallPrint": "14-day free trial."
@@ -157,7 +157,7 @@
         "title": "Start your community",
         "description": "Set up your plans, choose who gets in and go live.",
         "buttonCaption": "Start free trial",
-        "buttonAction": "https://app.courselit.cluster.clqa.site",
+        "buttonAction": "https://dash.courselit.app",
         "secondaryButtonCaption": "See pricing",
         "secondaryButtonAction": "/pricing"
       }
