@@ -72,7 +72,14 @@ export const contactTools: McpToolModule = (deps) => [
         avatar?: { mediaId: string } | null;
         status?: "active" | "deactivated";
       };
-      const result = await updateContact(deps.db, context, contactId, body, deps.clock);
+      const result = await updateContact(
+        deps.db,
+        context,
+        contactId,
+        body,
+        deps.clock,
+        { config: deps.sendLit },
+      );
       if (!result.ok) return { error: result.error };
       return result.value;
     },
