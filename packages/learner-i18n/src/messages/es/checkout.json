@@ -63,6 +63,7 @@
       "coupon_not_applicable": "Este código no se puede usar con este plan.",
       "coupon_gateway_unsupported": "Este código no se puede usar con este plan.",
       "coupon_trial_unsupported": "Este código no se puede usar con una prueba gratuita.",
+      "coupon_below_minimum": "Con este código quedaría por pagar menos que el importe mínimo de un pago en línea, así que no se puede usar aquí.",
       "rate_limited": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
       "generic": "No se pudo aplicar este código."
     }

@@ -63,6 +63,7 @@
       "coupon_not_applicable": "Dieser Code gilt nicht für diesen Tarif.",
       "coupon_gateway_unsupported": "Dieser Code gilt nicht für diesen Tarif.",
       "coupon_trial_unsupported": "Dieser Code gilt nicht für eine kostenlose Testphase.",
+      "coupon_below_minimum": "Mit diesem Code bliebe weniger zu zahlen als der kleinste mögliche Online-Betrag. Er kann hier nicht verwendet werden.",
       "rate_limited": "Zu viele Versuche. Bitte warte ein paar Minuten und versuche es erneut.",
       "generic": "Der Code konnte nicht angewendet werden."
     }

@@ -849,6 +849,8 @@ export const COUPON_REFUSAL_REASONS = [
   "coupon_gateway_unsupported",
   /** The learner's free trial is available; a code can't be combined with it. */
   "coupon_trial_unsupported",
+  /** What is left to pay is less than the payment provider can charge. */
+  "coupon_below_minimum",
 ] as const;
 export const couponRefusalReasonSchema = z.enum(COUPON_REFUSAL_REASONS);
 

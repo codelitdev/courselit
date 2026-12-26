@@ -36,6 +36,7 @@ import {
   CouponLimitReachedError,
   couponRefused,
   checkoutDiscountValues,
+  couponBelowMinimum,
   gatewayPricing,
   withAddOn,
   paymentDiscount,
@@ -1046,6 +1047,15 @@ export async function startLearnerCommunityCheckout(
   const pricing = withAddOn(priced.value, bump?.amountMinor ?? null);
   if (!pricing.free && !paymentProvider) {
     return error("conflict", { reason: "provider_unavailable" });
+  }
+  if (
+    couponBelowMinimum(
+      pricing,
+      paymentProvider?.name ?? null,
+      selected.school.currency.toUpperCase(),
+    )
+  ) {
+    return couponRefused("coupon_below_minimum");
   }
   const trialEntity = {
     schoolId: context.schoolId,

@@ -41,6 +41,7 @@ import {
   checkoutCouponDto,
   checkoutDiscountValues,
   couponRefused,
+  couponBelowMinimum,
   gatewayPricing,
   paymentDiscount,
   priceCheckout,
@@ -1037,6 +1038,22 @@ export async function applyCheckoutSessionCoupon(
     clock,
   );
   if (!resolved.ok) return couponRefused(resolved.reason);
+  const currency = row.school.currency.toUpperCase();
+  const addOn = row.session.orderBumpOfferId
+    ? await sessionOrderBump(db, {
+        schoolId: input.schoolId,
+        plan: row.plan,
+        currency,
+        schoolAccountId: input.learnerId ?? row.session.schoolAccountId,
+      })
+    : null;
+  const pricing = withAddOn(
+    priceCheckout(row.plan, currency, resolved.coupon),
+    addOn?.offer.id === row.session.orderBumpOfferId ? addOn!.amountMinor : null,
+  );
+  if (couponBelowMinimum(pricing, provider?.name ?? null, currency)) {
+    return couponRefused("coupon_below_minimum");
+  }
   await db
     .update(schema.storefrontCheckoutSessions)
     .set({ couponId: resolved.coupon.id, updatedAt: clock.now() })
@@ -1789,6 +1806,15 @@ export async function startLearnerCheckout(
   const pricing = withAddOn(priced.value, bump?.amountMinor ?? null);
   if (!pricing.free && !paymentProvider) {
     return error("conflict", { reason: "provider_unavailable" });
+  }
+  if (
+    couponBelowMinimum(
+      pricing,
+      paymentProvider?.name ?? null,
+      selected.school.currency.toUpperCase(),
+    )
+  ) {
+    return couponRefused("coupon_below_minimum");
   }
   const now = clock.now();
   const row = {
