@@ -80,6 +80,7 @@ import {
   LANGUAGES,
   laterItems,
   courseWaitsForLesson,
+  downloadWaitsForFiles,
   liveStepCopy,
   type OfferChoice,
   type OfferSuggestion,
@@ -782,9 +783,15 @@ function SingleUpload({
   );
 }
 
+/** Shown in place of an upload that a school without a plan would be refused. */
+function UploadAfterPlan({ what }: { what: string }) {
+  return <Hint>You can add {what} after choosing a plan.</Hint>;
+}
+
 export function BuildStep({
   ctx,
   schoolId,
+  uploadsNeedPlan = false,
   onUpload,
   onSelectImage,
   onRemoveUpload,
@@ -793,6 +800,8 @@ export function BuildStep({
 }: {
   ctx: StepCtx;
   schoolId: string | null;
+  /** The school has no plan yet, so every upload would be refused. */
+  uploadsNeedPlan?: boolean;
   onUpload: (slot: UploadSlot, files: File[]) => void;
   onSelectImage: (slot: "cover" | "logo", file: UploadedFile) => void;
   onRemoveUpload: (slot: UploadSlot, id?: string) => void;
@@ -805,7 +814,7 @@ export function BuildStep({
     onRecheck: onRecheckPayments,
   };
   const leadMagnet = isLeadMagnetOffer(data);
-  const copy = buildCopy(data.offer, { leadMagnet });
+  const copy = buildCopy(data.offer, { leadMagnet, uploadsNeedPlan });
   const course = data.course;
   const community = data.community;
   const download = data.download;
@@ -866,6 +875,8 @@ export function BuildStep({
                   onFiles={() => undefined}
                   onRemove={() => onRemoveUpload("cover")}
                 />
+              ) : uploadsNeedPlan ? (
+                <UploadAfterPlan what="a cover image" />
               ) : (
                 <WizardImagePicker
                   schoolId={schoolId}
@@ -934,6 +945,8 @@ export function BuildStep({
                   }
                 />
               </FieldBlock>
+            ) : uploadsNeedPlan && !course.video ? (
+              <UploadAfterPlan what="the video" />
             ) : (
               <SingleUpload
                 file={course.video}
@@ -948,10 +961,12 @@ export function BuildStep({
                 onRemove={() => onRemoveUpload("video")}
               />
             )}
-            <Hint>
-              This lesson is published as soon as you continue, so learners can start
-              straight away.
-            </Hint>
+            {uploadsNeedPlan && course.lessonKind === "video" && !course.video ? null : (
+              <Hint>
+                This lesson is published as soon as you continue, so learners can start
+                straight away.
+              </Hint>
+            )}
           </section>
           <PriceSection
             data={data}
@@ -1119,14 +1134,21 @@ export function BuildStep({
                     }
                   />
                 ))}
-                <DropZone
-                  icon={<Upload aria-hidden className="size-4" />}
-                  title="Add files"
-                  sub="Any file type, such as PDF, ZIP, audio or images. Learners get every file here."
-                  multiple
-                  disabled={disabled}
-                  onFiles={(files) => onUpload("file", files)}
-                />
+                {uploadsNeedPlan ? (
+                  <Hint>
+                    You can add files after choosing a plan. Until then this download is
+                    saved as a draft.
+                  </Hint>
+                ) : (
+                  <DropZone
+                    icon={<Upload aria-hidden className="size-4" />}
+                    title="Add files"
+                    sub="Any file type, such as PDF, ZIP, audio or images. Learners get every file here."
+                    multiple
+                    disabled={disabled}
+                    onFiles={(files) => onUpload("file", files)}
+                  />
+                )}
               </div>
             </FieldBlock>
           </div>
@@ -1188,11 +1210,14 @@ export function BuildStep({
 export function BrandStep({
   ctx,
   schoolId,
+  uploadsNeedPlan = false,
   onSelectImage,
   onRemoveUpload,
 }: {
   ctx: StepCtx;
   schoolId: string | null;
+  /** The school has no plan yet, so every upload would be refused. */
+  uploadsNeedPlan?: boolean;
   onSelectImage: (slot: "cover" | "logo", file: UploadedFile) => void;
   onRemoveUpload: (slot: UploadSlot, id?: string) => void;
 }) {
@@ -1222,18 +1247,20 @@ export function BrandStep({
           </span>
           <div className="flex flex-col gap-1.5">
             <div className="flex gap-2">
-              <WizardImagePicker
-                schoolId={schoolId}
-                purpose="school_branding"
-                title="Select your logo"
-                acceptedTypes={LOGO_TYPES}
-                maxUploadBytes={SCHOOL_BRANDING_IMAGE_MAX_BYTES}
-                onPick={(file) => onSelectImage("logo", file)}
-              >
-                <Button type="button" variant="outline" size="sm">
-                  {hasLogo ? "Replace" : "Upload logo"}
-                </Button>
-              </WizardImagePicker>
+              {uploadsNeedPlan ? null : (
+                <WizardImagePicker
+                  schoolId={schoolId}
+                  purpose="school_branding"
+                  title="Select your logo"
+                  acceptedTypes={LOGO_TYPES}
+                  maxUploadBytes={SCHOOL_BRANDING_IMAGE_MAX_BYTES}
+                  onPick={(file) => onSelectImage("logo", file)}
+                >
+                  <Button type="button" variant="outline" size="sm">
+                    {hasLogo ? "Replace" : "Upload logo"}
+                  </Button>
+                </WizardImagePicker>
+              )}
               {hasLogo || uploading ? (
                 <Button
                   type="button"
@@ -1252,7 +1279,9 @@ export function BrandStep({
                   ? logo?.name
                   : uploading
                     ? `Uploading · ${Math.round(logo?.pct ?? 0)}%`
-                    : "PNG, JPEG, SVG or WebP. Without one, your school's name is shown."}
+                    : uploadsNeedPlan
+                      ? "You can add a logo after choosing a plan. Without one, your school's name is shown."
+                      : "PNG, JPEG, SVG or WebP. Without one, your school's name is shown."}
             </Hint>
           </div>
         </div>
@@ -1661,7 +1690,7 @@ export function LiveStep({
         <FieldBlock
           label={shareLabel(data.offer)}
           hint={
-            courseWaitsForLesson(data)
+            courseWaitsForLesson(data) || downloadWaitsForFiles(data)
               ? `This link works once ${offerTitleInSentence(data)} is published.`
               : !offerIsLive(data)
                 ? `This link works once ${offerTitleInSentence(data)} has a price.`

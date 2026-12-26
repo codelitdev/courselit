@@ -781,8 +781,8 @@ export async function saveOffer(
 
 /**
  * "Going live": a free offer, or a paid one with its price, is published; a
- * paid offer without a price, or a course without a live lesson, stays a hidden
- * draft. Returns whether it was published.
+ * paid offer without a price, a course without a live lesson, or a download
+ * without files, stays a hidden draft. Returns whether it was published.
  */
 export async function publishOffer(schoolId: string, data: WizardData): Promise<boolean> {
   if (!data.offer || !offerPublishable(data)) return false;
@@ -815,7 +815,11 @@ export async function publishOffer(schoolId: string, data: WizardData): Promise<
         body: { status: "published", privacy: "public" },
       });
     } catch (caught) {
-      if (caught instanceof ApiError && caught.reason === "course_lessons_required") {
+      if (
+        caught instanceof ApiError &&
+        (caught.reason === "course_lessons_required" ||
+          caught.reason === "download_files_required")
+      ) {
         return false;
       }
       throw caught;

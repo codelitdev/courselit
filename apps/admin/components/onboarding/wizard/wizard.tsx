@@ -59,6 +59,7 @@ import {
   type FieldErrors,
   hasUploadsInFlight,
   courseWaitsForLesson,
+  downloadWaitsForFiles,
   isHiddenPaidOffer,
   isPaidOffer,
   isValidSubdomain,
@@ -610,6 +611,8 @@ export function SetupWizard({
     school?.origin ??
     `https://${school?.host ?? `${data.subdomain || "your-school"}.${siteDomain}`}`;
   const uploadsBusy = hasUploadsInFlight(data);
+  /** Uploads are refused until the school has a plan, which comes later (#1393). */
+  const uploadsNeedPlan = !siteOnline;
   const isLast = step === "live";
   const inCreating = step === "school" && creating;
   const inCheckout = step === "plan" && planMode === "checkout";
@@ -962,8 +965,9 @@ export function SetupWizard({
         name: accountName,
         availability,
         paymentsConnected,
+        uploadsNeedPlan,
       }),
-    [accountName, availability, paymentsConnected],
+    [accountName, availability, paymentsConnected, uploadsNeedPlan],
   );
 
   async function run(action: () => Promise<void>) {
@@ -1016,7 +1020,10 @@ export function SetupWizard({
             : paymentsConnected;
           if (connected === true) {
             // Payments were just connected: the price is needed before saving.
-            const priceErrors = validateBuild(dataRef.current, { paymentsConnected: true });
+            const priceErrors = validateBuild(dataRef.current, {
+              paymentsConnected: true,
+              uploadsNeedPlan,
+            });
             if (priceErrors.price) {
               setErrors(priceErrors);
               return;
@@ -1203,6 +1210,8 @@ export function SetupWizard({
           ? "Saved as a draft. Add a price to publish it"
           : courseWaitsForLesson(data)
             ? "Saved as a draft. Add a live lesson to publish it"
+            : downloadWaitsForFiles(data)
+              ? "Saved as a draft. Add its files to publish it"
             : "Its sales page",
       },
     };
@@ -1446,6 +1455,7 @@ export function SetupWizard({
           <BuildStep
             ctx={ctx}
             schoolId={school?.id ?? null}
+            uploadsNeedPlan={uploadsNeedPlan}
             onUpload={startUpload}
             onSelectImage={selectImage}
             onRemoveUpload={removeUpload}
@@ -1458,6 +1468,7 @@ export function SetupWizard({
           <BrandStep
             ctx={ctx}
             schoolId={school?.id ?? null}
+            uploadsNeedPlan={uploadsNeedPlan}
             onSelectImage={selectImage}
             onRemoveUpload={removeUpload}
           />

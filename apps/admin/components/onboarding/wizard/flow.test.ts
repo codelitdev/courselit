@@ -7,6 +7,7 @@ import {
   aiStatusAfterPoll,
   buildFlow,
   canSubmitSubdomain,
+  buildCopy,
   deriveSiteDomain,
   detectLocaleDefaults,
   ERROR_COPY,
@@ -16,6 +17,9 @@ import {
   isValidSubdomain,
   LANGUAGES,
   nextStep,
+  laterItems,
+  liveSubtitle,
+  offerSavedToast,
   offerSharePath,
   parseDraft,
   previousStep,
@@ -217,6 +221,24 @@ describe("validation", () => {
     expect(validateBuild(download).files).toBeDefined();
     download.download.files = [file()];
     expect(validateBuild(download)).toEqual({});
+  });
+
+  it("lets a download without files through only while the school has no plan (#1393)", () => {
+    const data = emptyWizardData();
+    data.offer = "download";
+    expect(validateBuild(data, { uploadsNeedPlan: true })).toEqual({
+      title: ERROR_COPY.downloadTitle,
+    });
+    data.download.title = "Guide";
+    expect(validateBuild(data, { uploadsNeedPlan: true })).toEqual({});
+    expect(validateBuild(data, { uploadsNeedPlan: false }).files).toBe(ERROR_COPY.files);
+
+    expect(buildCopy("download", { uploadsNeedPlan: true }).sub).toContain("chosen a plan");
+    expect(buildCopy("download").sub).toBe("Upload your files and set a price.");
+    expect(offerSavedToast(data)).toContain("saved as a draft");
+    data.refs = { productId: "prd_1", published: false };
+    expect(liveSubtitle(data)).toContain("Add its files to publish it");
+    expect(laterItems(data)).toEqual(["Add files to publish Guide"]);
   });
 
   it("detects uploads in flight", () => {

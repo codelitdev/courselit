@@ -560,7 +560,11 @@ export function validateSchool(
 
 export function validateBuild(
   data: WizardData,
-  options: { paymentsConnected?: boolean | null } = {},
+  options: {
+    paymentsConnected?: boolean | null;
+    /** The school has no plan yet, so files can't be added until it has one. */
+    uploadsNeedPlan?: boolean;
+  } = {},
 ): FieldErrors {
   const errors: FieldErrors = {};
   // A price is asked for only once payments are connected.
@@ -577,7 +581,10 @@ export function validateBuild(
     }
   } else if (data.offer === "download") {
     if (blank(data.download.title)) errors.title = ERROR_COPY.downloadTitle;
-    if (!data.download.files.some((file) => file.status === "done")) {
+    if (
+      !options.uploadsNeedPlan &&
+      !data.download.files.some((file) => file.status === "done")
+    ) {
       errors.files = ERROR_COPY.files;
     }
   }
@@ -591,6 +598,7 @@ export function validateStep(
     name: string;
     availability: SubdomainStatus;
     paymentsConnected?: boolean | null;
+    uploadsNeedPlan?: boolean;
   },
 ): FieldErrors {
   switch (step) {
@@ -599,7 +607,10 @@ export function validateStep(
     case "school":
       return validateSchool(data, extras.availability);
     case "build":
-      return validateBuild(data, { paymentsConnected: extras.paymentsConnected });
+      return validateBuild(data, {
+        paymentsConnected: extras.paymentsConnected,
+        uploadsNeedPlan: extras.uploadsNeedPlan,
+      });
     default:
       return {};
   }
@@ -678,12 +689,20 @@ export function shareLabel(offer: OfferKind | null): string {
 
 export function buildCopy(
   offer: OfferKind | null,
-  options: { leadMagnet?: boolean } = {},
+  options: { leadMagnet?: boolean; uploadsNeedPlan?: boolean } = {},
 ): {
   eyebrow: string;
   title: string;
   sub: string;
 } {
+  if (offer === "download" && options.uploadsNeedPlan) {
+    return {
+      ...buildCopy(offer, { leadMagnet: options.leadMagnet }),
+      sub: options.leadMagnet
+        ? "Describe it now and add its files once you've chosen a plan. People enter their email to get them and join your contacts."
+        : "Describe it and set a price now. You can add its files once you've chosen a plan.",
+    };
+  }
   if (offer === "download" && options.leadMagnet) {
     return {
       eyebrow: "Your free download",
@@ -939,7 +958,9 @@ export function offerSavedToast(data: WizardData): string {
     ? `${title} is saved as a draft. Add a price and publish it from your dashboard`
     : data.offer === "course" && !wantsCourseLesson(data)
       ? `${title} is saved. It goes live with your school once it has a live lesson`
-      : `${title} is saved. It goes live with your school`;
+      : data.offer === "download" && !hasDownloadFile(data)
+        ? `${title} is saved as a draft. Add its files after choosing a plan`
+        : `${title} is saved. It goes live with your school`;
 }
 
 /** Whether the course step has a first lesson with something in it, saved live. */
@@ -951,6 +972,18 @@ export function wantsCourseLesson(data: Pick<WizardData, "course">): boolean {
 /** A course that stayed a draft because it has no live lesson (#1353). */
 export function courseWaitsForLesson(data: WizardData): boolean {
   return data.offer === "course" && data.refs.published === false && !isHiddenPaidOffer(data);
+}
+
+/** Whether the download step has an uploaded file. */
+function hasDownloadFile(data: Pick<WizardData, "download">): boolean {
+  return data.download.files.some((file) => file.status === "done");
+}
+
+/** A download that stayed a draft because it has no files (#1393). */
+export function downloadWaitsForFiles(data: WizardData): boolean {
+  return (
+    data.offer === "download" && data.refs.published === false && !isHiddenPaidOffer(data)
+  );
 }
 
 /** A paid offer that goes live without a price: it is saved, hidden. */
@@ -1024,6 +1057,9 @@ export function liveSubtitle(data: WizardData): string {
   if (courseWaitsForLesson(data)) {
     return `Your site is up. ${title} is saved as a draft. Add a live lesson to publish it.`;
   }
+  if (downloadWaitsForFiles(data)) {
+    return `Your site is up. ${title} is saved as a draft. Add its files to publish it.`;
+  }
   if (!offerIsLive(data)) {
     return `Your site is up. ${title} appears once you connect payments and add a price.`;
   }
@@ -1037,6 +1073,8 @@ export function laterItems(data: WizardData, online = true): string[] {
   if (!online) items.push("Pick a CourseLit plan to put your site online");
   if (courseWaitsForLesson(data)) {
     items.push(`Add a live lesson to publish ${offerTitleInSentence(data)}`);
+  } else if (downloadWaitsForFiles(data)) {
+    items.push(`Add files to publish ${offerTitleInSentence(data)}`);
   } else if (data.offer && !offerIsLive(data)) {
     items.push(
       `Connect payments and add a price to publish ${offerTitleInSentence(data)}`,

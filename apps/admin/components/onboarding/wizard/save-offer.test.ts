@@ -195,6 +195,13 @@ describe("publishOffer", () => {
     expect(await publishOffer("sch_1", freeCourse)).toBe(false);
   });
 
+  it("leaves a download without files as a draft (#1393)", async () => {
+    failPublish("download_files_required");
+    expect(
+      await publishOffer("sch_1", { ...freeCourse, offer: "download" as const }),
+    ).toBe(false);
+  });
+
   it("still fails for any other refusal", async () => {
     failPublish("payment_plan_required");
     await expect(publishOffer("sch_1", freeCourse)).rejects.toThrow("No");
@@ -303,6 +310,21 @@ describe("saveOffer: free download for emails (#1013)", () => {
     });
     expect(published).toBe(true);
     expect(calls.at(-1)).toMatchObject({ body: { status: "published", privacy: "public" } });
+  });
+});
+
+describe("saveOffer: a download without files (#1393)", () => {
+  it("saves the product and its plan, and publishes nothing", async () => {
+    const calls = mockApi();
+    const base = download();
+    const refs = await saveOffer(
+      "sch_1",
+      { ...base, download: { ...base.download, files: [] } },
+      () => undefined,
+    );
+    expect(refs).toMatchObject({ productId: "prd_1", planKind: "free" });
+    expect(calls.some((call) => call.path.endsWith("/lessons"))).toBe(false);
+    expect(JSON.stringify(calls)).not.toContain("published");
   });
 });
 
