@@ -5138,18 +5138,6 @@ async function dispatchRequest(
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
     }
-    if (request.method === "GET" && path === "/v1/communities") {
-      if (!context.permissions.has("communities:read")) {
-        return errorResponse(createPlatformError("forbidden"));
-      }
-      return errorResponse(createPlatformError("not_found"));
-    }
-    if (request.method === "POST" && path === "/v1/communities") {
-      if (!context.permissions.has("communities:write")) {
-        return errorResponse(createPlatformError("forbidden"));
-      }
-      return errorResponse(createPlatformError("not_found"));
-    }
     const communityMatch = /^\/v1\/communities\/([^/]+)$/.exec(path);
     if (request.method === "GET" && communityMatch) {
       const result = await getCommunity(
@@ -5622,22 +5610,6 @@ async function dispatchRequest(
         ? { status: 200, body: result.value }
         : errorResponse(result.error);
     }
-    if (communityPostCommentsMatch && request.method === "POST") {
-      const parsed = createCommunityCommentBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success)
-        return errorResponse(createPlatformError("validation_failed"));
-      const result = await createComment(
-        deps.db,
-        adminCommunityViewer,
-        communitySchool,
-        decodeURIComponent(communityPostCommentsMatch[1]!),
-        parsed.data,
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 201, body: result.value }
-        : errorResponse(result.error);
-    }
     const communityCommentMatch = /^\/v1\/community-comments\/([^/]+)$/.exec(path);
     if (communityCommentMatch && request.method === "PATCH") {
       const parsed = updateCommunityCommentBodySchema.safeParse(request.body ?? {});
@@ -5661,41 +5633,6 @@ async function dispatchRequest(
         adminCommunityViewer,
         context.tenantId!,
         decodeURIComponent(communityCommentMatch[1]!),
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 200, body: result.value }
-        : errorResponse(result.error);
-    }
-    const communityReactionMatch = /^\/v1\/communities\/([^/]+)\/reactions$/.exec(path);
-    if (request.method === "POST" && communityReactionMatch) {
-      const parsed = communityReactionBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success)
-        return errorResponse(createPlatformError("validation_failed"));
-      const result = await toggleReaction(
-        deps.db,
-        adminCommunityViewer,
-        communitySchool,
-        decodeURIComponent(communityReactionMatch[1]!),
-        parsed.data,
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 200, body: result.value }
-        : errorResponse(result.error);
-    }
-    const communitySubscriptionMatch =
-      /^\/v1\/community-posts\/([^/]+)\/subscription$/.exec(path);
-    if (request.method === "POST" && communitySubscriptionMatch) {
-      const parsed = communitySubscriptionBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success)
-        return errorResponse(createPlatformError("validation_failed"));
-      const result = await togglePostSubscription(
-        deps.db,
-        adminCommunityViewer,
-        communitySchool,
-        decodeURIComponent(communitySubscriptionMatch[1]!),
-        parsed.data.subscribed,
         deps.clock,
       );
       return result.ok
@@ -5742,22 +5679,6 @@ async function dispatchRequest(
       );
       return result.ok
         ? { status: 200, body: result.value }
-        : errorResponse(result.error);
-    }
-    if (communityReportsMatch && request.method === "POST") {
-      const parsed = createCommunityReportBodySchema.safeParse(request.body ?? {});
-      if (!parsed.success)
-        return errorResponse(createPlatformError("validation_failed"));
-      const result = await createReport(
-        deps.db,
-        adminCommunityViewer,
-        communitySchool,
-        decodeURIComponent(communityReportsMatch[1]!),
-        parsed.data,
-        deps.clock,
-      );
-      return result.ok
-        ? { status: 201, body: result.value }
         : errorResponse(result.error);
     }
     const communityReportMatch = /^\/v1\/community-reports\/([^/]+)$/.exec(path);

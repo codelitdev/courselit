@@ -105,7 +105,6 @@ import {
   editedCommunityPoll,
   saveCommunityPollVote,
 } from "./community-polls.js";
-import { slugify } from "@courselit/api-contract/slugs";
 import type { MentionedMember } from "@courselit/api-contract/community-mentions";
 import { ensureLearnerAccountByEmail } from "./learners.js";
 import { queueCommunityInviteEmail } from "./school-emails.js";
@@ -122,7 +121,6 @@ import { commentThreadPage } from "./community-comment-threads.js";
 import {
   findLearnerMembership,
   type LearnerMembershipStatus,
-  upsertLearnerMembership,
 } from "./learner-memberships.js";
 import {
   type MediaKind,
@@ -1777,76 +1775,6 @@ export async function savedPostSet(
   return new Set(rows.map((row) => row.postId));
 }
 
-export async function listCommunities(
-  db: AppDb,
-  context: AdminContext,
-  publicSchoolId: string,
-  options: { cursor?: string; limit: number },
-): Promise<Result<{ items: CommunityDto[]; nextCursor: string | null }>> {
-  const school = communityContext(context);
-  if (!school || !adminCan(context, "communities:read")) return forbidden();
-  const cursor = decodeCommunityNameCursor(options.cursor);
-  if (options.cursor && !cursor) {
-    return { ok: false, error: createPlatformError("validation_failed") };
-  }
-  const conditions = [
-    eq(schema.communities.schoolId, school.schoolId),
-    isNull(schema.communities.deletedAt),
-  ];
-  if (cursor) {
-    conditions.push(
-      or(
-        gt(schema.communities.name, cursor.name),
-        and(
-          eq(schema.communities.name, cursor.name),
-          gt(schema.communities.id, cursor.id),
-        ),
-      )!,
-    );
-  }
-  const rows = await db
-    .select()
-    .from(schema.communities)
-    .where(and(...conditions))
-    .orderBy(asc(schema.communities.name), asc(schema.communities.id))
-    .limit(options.limit + 1);
-  const page = rows.slice(0, options.limit);
-  const featuredImage = await communityFeaturedImageMap(
-    db,
-    school.schoolId,
-    page.map((row) => row.id),
-  );
-  const membersCount = await activeCommunityMemberCountMap(
-    db,
-    school.schoolId,
-    page.map((row) => row.id),
-  );
-  const postsCount = await communityPostCountMap(
-    db,
-    school.schoolId,
-    page.map((row) => row.id),
-  );
-  return {
-    ok: true,
-    value: {
-      items: page.map((row) =>
-        communityToDto(
-          row,
-          publicSchoolId,
-          null,
-          featuredImage.get(row.id) ?? null,
-          membersCount.get(row.id) ?? 0,
-          postsCount.get(row.id) ?? 0,
-        ),
-      ),
-      nextCursor:
-        rows.length > options.limit && page.at(-1)
-          ? encodeCommunityNameCursor(page.at(-1)!.name, page.at(-1)!.id)
-          : null,
-    },
-  };
-}
-
 /**
  * The communities a learner is an active member of, with any billing still
  * running for each. Offline communities are included so a learner can always
@@ -2244,178 +2172,6 @@ export async function getPublicCommunity(
       postsCount,
     ),
   };
-}
-
-export async function createCommunity(
-  db: AppDb,
-  context: AdminContext,
-  publicSchoolId: string,
-  input: {
-    name: string;
-        gamificationEnabled: false,
-        gamificationPoints: {},
-        reactionPointsDailyCap: 20,
-    slug?: string;
-    description: string;
-    banner: string;
-    autoAcceptMembers: boolean;
-    joiningReasonText: string;
-  },
-  clock: Clock,
-): Promise<Result<CommunityDto>> {
-  const school = communityContext(context);
-  if (!school || !adminCan(context, "communities:write")) return forbidden();
-  const name = input.name.trim();
-  if (!name || name.length > 200) {
-    return { ok: false, error: createPlatformError("validation_failed") };
-  }
-  const publicId = createPublicId("com", clock);
-  const slug =
-    input.slug?.trim() ||
-    slugify(name, 120) ||
-    `community-${publicId.slice(-8).toLowerCase()}`;
-  const now = clock.now();
-  try {
-    return await db.transaction(async (tx) => {
-      if (
-        await resourceSlugTaken(tx as AppDb, {
-          schoolId: school.schoolId,
-          slug,
-          resourceType: "community",
-        })
-      ) {
-        return {
-          ok: false as const,
-          error: createPlatformError("conflict", {
-            safeDetails: { reason: "slug_taken" },
-          }),
-        };
-      }
-      const row = {
-        id: uuidv7(clock),
-        publicId,
-        schoolId: school.schoolId,
-        name,
-        slug,
-        description: input.description,
-        banner: input.banner,
-        featuredImage: null,
-        autoAcceptMembers: input.autoAcceptMembers,
-        joiningReasonText: input.joiningReasonText,
-        enabled: false,
-        directoryEnabled: false,
-        directoryPlanFilter: false,
-        profileFields: [],
-        welcomeMessage: "",
-        onboardingChecklist: true,
-        directMessagesEnabled: false,
-        directMessagesPolicy: "everyone" as const,
-        gamificationEnabled: false,
-        gamificationPoints: {},
-        reactionPointsDailyCap: 20,
-        deletedAt: null,
-        createdBy: context.principalId,
-        createdAt: now,
-        updatedAt: now,
-      };
-      await tx.insert(schema.communities).values(row);
-      await ensureSalesPage(
-        tx as AppDb,
-        {
-          schoolId: row.schoolId,
-          resourceType: "community",
-          resourceId: row.id,
-          resourcePublicId: row.publicId,
-          name: row.name,
-          description: row.description,
-          slug: row.slug,
-        },
-        clock,
-      );
-      const contentMediaIds = [
-        ...(await mediaIdsForRichTextContent(
-          tx as AppDb,
-          school.schoolId,
-          input.description,
-        )),
-        ...(await mediaIdsForRichTextContent(
-          tx as AppDb,
-          school.schoolId,
-          input.banner,
-        )),
-      ];
-      const contentReferences = await reconcileMediaReferencesInTransaction(
-        tx as AppDb,
-        school.schoolId,
-        [...new Set(contentMediaIds)],
-        "community_content",
-        row.id,
-        row.publicId,
-        clock,
-      );
-      if (!contentReferences.ok) return contentReferences;
-      const [staff] = await tx
-        .select({ schoolAccountId: schema.schoolAccounts.id })
-        .from(schema.schoolAccounts)
-        .innerJoin(
-          schema.memberships,
-          eq(schema.memberships.schoolAccountId, schema.schoolAccounts.id),
-        )
-        .where(
-          and(
-            eq(schema.schoolAccounts.schoolId, school.schoolId),
-            eq(schema.schoolAccounts.userId, context.principalId),
-          ),
-        )
-        .limit(1);
-      const ownerSchoolAccountId = staff?.schoolAccountId;
-      if (!ownerSchoolAccountId) {
-        return { ok: false as const, error: createPlatformError("forbidden") };
-      }
-      const membership = await upsertLearnerMembership(
-        tx as AppDb,
-        {
-          schoolId: school.schoolId,
-          schoolAccountId: ownerSchoolAccountId,
-          entityType: "community",
-          entityId: row.publicId,
-          status: "active",
-          role: "moderate",
-        },
-        clock,
-      );
-      await tx.insert(schema.auditEvents).values({
-        id: uuidv7(clock),
-        schoolId: school.schoolId,
-        actorId: context.principalId,
-        action: "community.created",
-        resourceType: "community",
-        resourceId: publicId,
-        requestId: context.requestId,
-        createdAt: now,
-      });
-      return {
-        ok: true as const,
-        value: communityToDto(
-          row,
-          publicSchoolId,
-          membershipToDto(membership, null, publicId, null, true),
-          null,
-          1,
-        ),
-      };
-    });
-  } catch (error) {
-    if (String(error).includes("communities_school_slug_uidx")) {
-      return {
-        ok: false,
-        error: createPlatformError("conflict", {
-          safeDetails: { reason: "slug_taken" },
-        }),
-      };
-    }
-    throw error;
-  }
 }
 
 export async function getCommunity(

@@ -286,8 +286,6 @@ export const OPERATION_POLICIES = {
   grantLearnerMembership: schoolOp(["contacts:write"]),
 
   // Community admin
-  listCommunities: schoolOp(["communities:read"]),
-  createCommunity: schoolOp(["communities:write"]),
   getCommunity: schoolOp(["communities:read"]),
   updateCommunity: schoolOp(["communities:write"]),
   deleteCommunity: schoolOp(["communities:write"]),
@@ -320,13 +318,9 @@ export const OPERATION_POLICIES = {
   updateCommunityPost: schoolOp(["communities:write"]),
   deleteCommunityPost: schoolOp(["communities:moderate"]),
   listCommunityComments: schoolOp(["communities:read"]),
-  createCommunityComment: schoolOp(["communities:write"]),
   updateCommunityComment: schoolOp(["communities:write"]),
   deleteCommunityComment: schoolOp(["communities:moderate"]),
-  toggleCommunityReaction: schoolOp(["communities:write"]),
-  toggleCommunityPostSubscription: schoolOp(["communities:write"]),
   listCommunityReports: schoolOp(["communities:moderate"]),
-  createCommunityReport: schoolOp(["communities:moderate"]),
   // A report on a course discussion is resolved by those who manage products.
   updateCommunityReport: {
     ...schoolOp([]),

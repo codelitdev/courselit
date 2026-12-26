@@ -430,17 +430,6 @@ describe.serial("first vertical slice", () => {
       },
     });
     expect(escalated.status).toBe(403);
-
-    const restrictedCommunityCreate = await dispatch(runtime, {
-      method: "POST",
-      path: "/v1/communities",
-      headers: {
-        cookie: world.member.sessionCookie,
-        "x-school-id": world.schoolA.publicId,
-      },
-      body: { name: "Support should not create" },
-    });
-    expect(restrictedCommunityCreate.status).toBe(403);
     await runtime.close();
   });
 

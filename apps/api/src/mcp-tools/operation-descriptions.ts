@@ -8,10 +8,8 @@
  */
 export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   // Communities
-  listCommunities: "Lists the school's communities.",
-  createCommunity: "Creates a community.",
   getCommunity:
-    "Reads one community by communityId (from list_communities), including its settings.",
+    "Reads one community by communityId (from get_school_community), including its settings.",
   getSchoolCommunity:
     "Reads the school's main community, if it has one, without needing its id.",
   updateCommunity:
@@ -19,15 +17,15 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   deleteCommunity:
     "Permanently deletes a community and everything in it: posts, comments and memberships. Confirm with the user first.",
   getCommunityDirectorySettings:
-    "Reads a community's member directory settings: whether the directory is on, whether members may filter it by plan, and the profile fields members can fill in. Needs the communityId from list_communities or get_school_community.",
+    "Reads a community's member directory settings: whether the directory is on, whether members may filter it by plan, and the profile fields members can fill in. Needs the communityId from get_school_community.",
   updateCommunityDirectorySettings:
     "Turns a community's member directory on or off, sets whether members may filter it by plan (which can reveal what people pay), and replaces its profile fields (text or single-choice, up to 10; keep a field's id to keep members' answers, leave a field out to remove it). Turning the directory on lets members see each other's profiles. Confirm with the user first.",
   getCommunityWelcomeSettings:
-    "Reads a community's welcome flow settings: the welcome message new members see once in the app and are emailed when they join, and whether they see the getting-started checklist (complete profile, introduce yourself, first comment). Needs the communityId from list_communities or get_school_community.",
+    "Reads a community's welcome flow settings: the welcome message new members see once in the app and are emailed when they join, and whether they see the getting-started checklist (complete profile, introduce yourself, first comment). Needs the communityId from get_school_community.",
   updateCommunityWelcomeSettings:
     "Sets a community's welcome message (plain text, blank lines between paragraphs, up to 5000 characters; empty turns it off) and turns the getting-started checklist on or off. Members who join afterwards get the message by email and see it once on Home; members who already joined are not emailed.",
   getCommunityGamificationSettings:
-    "Reads a community's gamification settings: whether points, leaderboards, streaks and challenges are on (off by default), the points each activity earns (post, comment, reaction received, poll vote, event RSVP) and the daily cap on points from reactions. Needs the communityId from list_communities or get_school_community.",
+    "Reads a community's gamification settings: whether points, leaderboards, streaks and challenges are on (off by default), the points each activity earns (post, comment, reaction received, poll vote, event RSVP) and the daily cap on points from reactions. Needs the communityId from get_school_community.",
   updateCommunityGamificationSettings:
     "Turns a community's gamification (points, leaderboards, streaks and challenges) on or off, and sets the points each activity earns (0 to 100 each: post, comment, reactionReceived, pollVote, eventRsvp) and the most points a member can get from reactions in one day. New values apply to activity from now on; points already earned keep their value. Turning it on shows members a leaderboard and their streak.",
   getCommunityLeaderboard:
@@ -41,7 +39,7 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   deleteCommunityChallenge:
     "Deletes a community challenge, with who joined it and completed it. Bonus points already awarded stay with members. Confirm with the user first.",
   getCommunityMessagingSettings:
-    "Reads a community's direct message settings: whether members can send each other private messages, and whether they may message everyone or only the school's team. Needs the communityId from list_communities or get_school_community.",
+    "Reads a community's direct message settings: whether members can send each other private messages, and whether they may message everyone or only the school's team. Needs the communityId from get_school_community.",
   updateCommunityMessagingSettings:
     "Turns private direct messages between community members on or off, and sets whom members may message: everyone in the community, or only the school's team (the team can always message anyone, and members can always write back to it). Messages stay private; staff only see a message when a member reports it. Confirm with the user first.",
   listCommunityMembers:
@@ -74,16 +72,9 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Permanently deletes a community post and its comments. Confirm with the user first.",
   listCommunityComments:
     "Lists the comments on a community post in thread order: limit top-level comments, oldest first, each followed by its replies. Pass commentId to get the page that starts with that comment's thread, nextCursor as cursor for later threads, or previousCursor as before for earlier ones.",
-  createCommunityComment:
-    "Adds a comment (or a reply, when a parent comment is given) to a community post.",
   updateCommunityComment: "Edits a community comment's text.",
   deleteCommunityComment:
     "Permanently deletes a community comment. Confirm with the user first.",
-  toggleCommunityReaction:
-    "Adds the connected user's reaction to a post or comment, or removes it if it is already there.",
-  toggleCommunityPostSubscription:
-    "Subscribes the connected user to notifications for a post, or unsubscribes them if they already are.",
-  createCommunityReport: "Reports a post or comment to the community's moderators.",
   listCommunityReports: "Lists the reports moderators have received for a community.",
   listProductDiscussionReports:
     "Lists the reports learners have made about posts, comments and replies in a course's discussion.",

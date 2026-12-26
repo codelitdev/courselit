@@ -96,12 +96,12 @@ describe.serial("school spaces and included products", () => {
       details: { reason: "last_space" },
     });
 
-    const collectionGone = await dispatch(runtime, {
-      method: "GET",
-      path: "/v1/communities",
-      headers: adminHeaders,
-    });
-    expect(collectionGone.status).toBe(404);
+    // A school has one community: there is no collection, so its address is
+    // refused like any other the API doesn't have (#1337).
+    for (const path of ["/v1/communities", "/v1/no-such-address"]) {
+      const gone = await dispatch(runtime, { method: "GET", path, headers: adminHeaders });
+      expect(gone.status).toBe(403);
+    }
 
     const created = await dispatch(runtime, {
       method: "POST",
