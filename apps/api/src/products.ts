@@ -22,6 +22,7 @@ import {
   or,
 } from "drizzle-orm";
 import { ProductEvent, trackProductEvent } from "./product-events.js";
+import { CUSTOMER_MEMBERSHIP_STATUSES } from "./analytics-metrics.js";
 import { productSales } from "./checkout-items.js";
 import * as schema from "./db/schema/index.js";
 import { isUniqueViolation } from "./db/unique-violation.js";
@@ -221,6 +222,11 @@ export async function listProducts(
                 schema.learnerMemberships.entityId,
                 page.map((row) => row.publicId),
               ),
+              // As analytics does: leaving the checkout without paying doesn't
+              // make someone a customer.
+              inArray(schema.learnerMemberships.status, [
+                ...CUSTOMER_MEMBERSHIP_STATUSES,
+              ]),
             ),
           )
           .groupBy(schema.learnerMemberships.entityId),

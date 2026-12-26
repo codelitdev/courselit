@@ -143,7 +143,12 @@ describe.serial("product customers", () => {
       .where(eq(schema.products.publicId, world.noteA.publicId))
       .returning({ id: schema.products.id });
 
-    const downloader = await addCustomer(runtime, clock, world, "a-downloader@example.com");
+    const downloader = await addCustomer(
+      runtime,
+      clock,
+      world,
+      "a-downloader@example.com",
+    );
     const waiting = await addCustomer(runtime, clock, world, "b-waiting@example.com");
     // An unused link doesn't count; only a used one does.
     for (const [customer, consumed, digest] of [
@@ -173,9 +178,9 @@ describe.serial("product customers", () => {
     });
     expect(response.status).toBe(200);
     expect(
-      (response.body as { items: Array<{ email: string; downloaded: boolean }> }).items.map(
-        ({ email, downloaded }) => ({ email, downloaded }),
-      ),
+      (
+        response.body as { items: Array<{ email: string; downloaded: boolean }> }
+      ).items.map(({ email, downloaded }) => ({ email, downloaded })),
     ).toEqual([
       { email: "a-downloader@example.com", downloaded: true },
       { email: "b-waiting@example.com", downloaded: false },
@@ -188,7 +193,12 @@ describe.serial("product customers", () => {
     const clock = freezeRuntimeClock(new Date("2026-03-05T15:30:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });
     const world = await seedWorld(runtime, clock);
-    const customer = await addCustomer(runtime, clock, world, "plan-member@example.com");
+    const customer = await addCustomer(
+      runtime,
+      clock,
+      world,
+      "plan-member@example.com",
+    );
     const planAccess = await addPlanAccess(runtime, clock, world, customer.accountId);
     const removeAccess = () =>
       dispatch(runtime, {
@@ -248,15 +258,26 @@ describe.serial("product customers", () => {
         })
       ).body;
 
-    const customers = (await get(
-      `/v1/products/${world.noteA.publicId}/customers`,
-    )) as { total: number };
+    const customers = (await get(`/v1/products/${world.noteA.publicId}/customers`)) as {
+      total: number;
+    };
     const products = (await get("/v1/products")) as {
       items: Array<{ id: string; customers: number }>;
     };
     expect(customers.total).toBe(2);
     expect(
       products.items.find((item) => item.id === world.noteA.publicId)?.customers,
+    ).toBe(2);
+
+    // Leaving the checkout without paying doesn't make a customer.
+    const unpaid = await addCustomer(runtime, clock, world, "unpaid@example.com");
+    await runtime.db
+      .update(schema.learnerMemberships)
+      .set({ status: "pending" })
+      .where(eq(schema.learnerMemberships.id, unpaid.membershipId));
+    const after = (await get("/v1/products")) as typeof products;
+    expect(
+      after.items.find((item) => item.id === world.noteA.publicId)?.customers,
     ).toBe(2);
 
     await runtime.close();
