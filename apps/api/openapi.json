@@ -3,6 +3,7 @@
   "paths": {
     "/health": {
       "get": {
+        "description": "Reports that the API process is running, with its service name and version. It needs no credentials and doesn't check the database; use `GET /ready` for that.",
         "summary": "Liveness",
         "tags": [
           "System"
@@ -49,6 +50,7 @@
     },
     "/ready": {
       "get": {
+        "description": "Checks whether the API can serve requests, including whether its database is reachable. Answers 200 when ready and 503 when not, with each check's result in `checks`. It needs no credentials.",
         "summary": "Readiness",
         "tags": [
           "System"
@@ -120,6 +122,8 @@
     },
     "/v1/communities/{communityId}": {
       "get": {
+        "description": "Reads one community by communityId (from `GET /v1/community`), including its settings.",
+        "summary": "Get community",
         "tags": [
           "Communities"
         ],
@@ -684,6 +688,8 @@
         ]
       },
       "patch": {
+        "description": "Changes a community's name, description, privacy or other settings.",
+        "summary": "Update community",
         "tags": [
           "Communities"
         ],
@@ -1453,6 +1459,8 @@
         ]
       },
       "delete": {
+        "description": "Permanently deletes a community and everything in it: posts, comments and memberships.",
+        "summary": "Delete community",
         "tags": [
           "Communities"
         ],
@@ -1667,6 +1675,8 @@
     },
     "/v1/sales-pages/{resourceType}/{resourceId}": {
       "get": {
+        "description": "Reads the sales page for a product or community: resourceType is 'product' or 'community', resourceId is its id.",
+        "summary": "Get sales page",
         "tags": [
           "Storefront & Payments"
         ],
@@ -1910,6 +1920,7 @@
     },
     "/v1/communities/{communityId}/directory": {
       "get": {
+        "description": "Reads a community's member directory settings: whether the directory is on, whether members may filter it by plan, and the profile fields members can fill in. Needs the communityId from `GET /v1/community`.",
         "summary": "The community's member directory settings and profile fields",
         "tags": [
           "Communities"
@@ -2165,6 +2176,7 @@
         ]
       },
       "patch": {
+        "description": "Turns a community's member directory on or off, sets whether members may filter it by plan (which can reveal what people pay), and replaces its profile fields (text or single-choice, up to 10; keep a field's id to keep members' answers, leave a field out to remove it). Turning the directory on lets members see each other's profiles.",
         "summary": "Turn the member directory on or off, choose who may filter it by plan, and set the profile fields",
         "tags": [
           "Communities"
@@ -2535,6 +2547,7 @@
     },
     "/v1/communities/{communityId}/welcome": {
       "get": {
+        "description": "Reads a community's welcome flow settings: the welcome message new members see once in the app and are emailed when they join, and whether they see the getting-started checklist (complete profile, introduce yourself, first comment). Needs the communityId from `GET /v1/community`.",
         "summary": "The community's welcome message and getting-started checklist setting",
         "tags": [
           "Communities"
@@ -2756,6 +2769,7 @@
         ]
       },
       "patch": {
+        "description": "Sets a community's welcome message (plain text, blank lines between paragraphs, up to 5000 characters; empty turns it off) and turns the getting-started checklist on or off. Members who join afterwards get the message by email and see it once on Home; members who already joined are not emailed.",
         "summary": "Set the welcome message new members see and are emailed, and turn the getting-started checklist on or off",
         "tags": [
           "Communities"
@@ -3054,6 +3068,7 @@
     },
     "/v1/communities/{communityId}/messaging": {
       "get": {
+        "description": "Reads a community's direct message settings: whether members can send each other private messages, and whether they may message everyone or only the school's team. Needs the communityId from `GET /v1/community`.",
         "summary": "Whether members can send each other direct messages, and whom they may message",
         "tags": [
           "Communities"
@@ -3279,6 +3294,7 @@
         ]
       },
       "patch": {
+        "description": "Turns private direct messages between community members on or off, and sets whom members may message: everyone in the community, or only the school's team (the team can always message anyone, and members can always write back to it). Messages stay private; staff only see a message when a member reports it.",
         "summary": "Turn direct messages between members on or off, and choose whether members may message everyone or only the team",
         "tags": [
           "Communities"
@@ -3584,6 +3600,7 @@
     },
     "/v1/communities/{communityId}/analytics": {
       "get": {
+        "description": "Reads the community's health for a period (range: 1d, 7d, 30d, 90d, 1y or lifetime; default 30d), optionally for members on one plan (planId): members now; daily, weekly and monthly active members (posted, commented, reacted, opened a feed or signed in); posts, comments, joins and leaves with growth on the previous period; churn rate; per-week counts; the busiest spaces; community revenue less refunds, revenue per member, and MRR. Money is in the school's currency's minor unit.",
         "summary": "Community health: active members, posts and comments, top spaces, joins and leaves, revenue and MRR",
         "tags": [
           "Communities"
@@ -4156,6 +4173,7 @@
     },
     "/v1/communities/{communityId}/gamification": {
       "get": {
+        "description": "Reads a community's gamification settings: whether points, leaderboards, streaks and challenges are on (off by default), the points each activity earns (post, comment, reaction received, poll vote, event RSVP) and the daily cap on points from reactions. Needs the communityId from `GET /v1/community`.",
         "summary": "The community's gamification switch and point values",
         "tags": [
           "Communities"
@@ -4405,6 +4423,7 @@
         ]
       },
       "patch": {
+        "description": "Turns a community's gamification (points, leaderboards, streaks and challenges) on or off, and sets the points each activity earns (0 to 100 each: post, comment, reactionReceived, pollVote, eventRsvp) and the most points a member can get from reactions in one day. New values apply to activity from now on; points already earned keep their value. Turning it on shows members a leaderboard and their streak.",
         "summary": "Turn points, leaderboards, streaks and challenges on or off, and set what each activity is worth",
         "tags": [
           "Communities"
@@ -4762,6 +4781,7 @@
     },
     "/v1/communities/{communityId}/leaderboard": {
       "get": {
+        "description": "Lists a community's members with the most points this week, this month or of all time (period: week, month or all), with their rank. Only active members who aren't muted are ranked. Weeks start on Monday in the school's time zone.",
         "summary": "The community's top members by points this week, this month or of all time",
         "tags": [
           "Communities"
@@ -5106,6 +5126,7 @@
     },
     "/v1/communities/{communityId}/challenges": {
       "get": {
+        "description": "Lists a community's time-boxed challenges, latest starting first, with their goal (a number of posts or comments, optionally in one space), dates, bonus points, status (upcoming, active, ended) and how many members joined and completed each.",
         "summary": "The community's challenges, latest starting first",
         "tags": [
           "Communities"
@@ -5397,6 +5418,7 @@
         ]
       },
       "post": {
+        "description": "Creates a time-boxed community challenge: a title, optional description, start and end times (ISO 8601), a goal of goalCount posts or comments (goal: posts or comments), an optional spaceId (from `GET /v1/spaces`) whose posts or comments count, and optional bonus points awarded on completion. Members see it on Home and join it themselves; nobody is emailed.",
         "summary": "Create a time-boxed challenge: N posts or comments, optionally in one space",
         "tags": [
           "Communities"
@@ -5796,6 +5818,7 @@
     },
     "/v1/communities/{communityId}/challenges/{challengeId}": {
       "patch": {
+        "description": "Changes a community challenge's title, description, dates, goal, space or bonus points. Members who already completed it keep their completion and bonus.",
         "summary": "Change a challenge's title, description, dates, goal, space or bonus",
         "tags": [
           "Communities"
@@ -6192,6 +6215,7 @@
         ]
       },
       "delete": {
+        "description": "Deletes a community challenge, with who joined it and completed it. Bonus points already awarded stay with members.",
         "summary": "Delete a challenge; bonus points already awarded stay",
         "tags": [
           "Communities"
@@ -6415,6 +6439,8 @@
     },
     "/v1/communities/{communityId}/members": {
       "get": {
+        "description": "Lists a community's members with their roles, membership status, last seen time, posts count and total paid. Filter by status, or search by name or email. The first page also gives statusCounts: how many members have each status for the search. Each member also says whether they are on a free trial (trialing, trialEndsAt, trialConvertedAt); pass trialing 'true' to list only active members on a free trial.",
+        "summary": "List community members",
         "tags": [
           "Communities"
         ],
@@ -6978,6 +7004,8 @@
         ]
       },
       "post": {
+        "description": "Invites a person to a community by email. They receive an invitation.",
+        "summary": "Invite community member",
         "tags": [
           "Communities"
         ],
@@ -7509,6 +7537,8 @@
     },
     "/v1/communities/{communityId}/members/export": {
       "get": {
+        "description": "Exports a community's members as CSV text (name, email, status, role, plan, joined, last seen, posts, total paid), with the same status and search filters as `GET /v1/communities/{communityId}/members`. Holds up to 10,000 members; truncated says when there were more.",
+        "summary": "Export community members",
         "tags": [
           "Communities"
         ],
@@ -7823,6 +7853,8 @@
     },
     "/v1/communities/{communityId}/members/bulk": {
       "post": {
+        "description": "Approves, rejects or removes community members, each exactly as `PATCH /v1/community-memberships/{membershipId}` would, and returns a result per member. Name up to 100 members with membershipIds, or pass match (the list's status and search filters) to act on every matching member: each match call handles up to 100 and returns nextCursor, so call again with it as cursor until it is null. approve and reject apply to waiting join requests, remove to active members; reject and remove need a rejectionReason, which learners are told. Rejecting paid requests refunds them; removing members cancels their community billing.",
+        "summary": "Bulk update community members",
         "tags": [
           "Communities"
         ],
@@ -8475,6 +8507,8 @@
     },
     "/v1/community-memberships/{membershipId}": {
       "patch": {
+        "description": "Changes a member's role or status in a community: approve or reject a join request, or remove or restore a member. A request on a paid plan can't be approved until its payment arrives (payment_not_received). Rejecting a paid join request refunds its payment; rejecting or removing a member cancels their community billing. A banned member's status can't be changed here (member_banned): use `POST /v1/community-memberships/{membershipId}/unban`. Needs the membershipId from `GET /v1/communities/{communityId}/members`.",
+        "summary": "Update community membership",
         "tags": [
           "Communities"
         ],
@@ -9009,6 +9043,7 @@
     },
     "/v1/community-memberships/{membershipId}/ban": {
       "post": {
+        "description": "Bans a community member, or suspends them when days is given (1 to 3650). They lose access at once and can't rejoin through a free join, checkout or invite, with the same account or email, until unbanned or the suspension ends. removeContent also removes all their posts and comments. Billing is not touched: billingContinues says when their subscription keeps renewing, which the school must cancel itself. The owner can't be banned.",
         "summary": "Ban a community member, or suspend them for a number of days, optionally removing their posts and comments",
         "tags": [
           "Communities"
@@ -9614,6 +9649,7 @@
     },
     "/v1/community-memberships/{membershipId}/unban": {
       "post": {
+        "description": "Lifts a community member's ban or suspension: they get back the access they had. Fails with member_not_banned when they aren't banned.",
         "summary": "Lift a community member's ban or suspension",
         "tags": [
           "Communities"
@@ -10212,6 +10248,7 @@
     },
     "/v1/community-memberships/{membershipId}/mute": {
       "post": {
+        "description": "Mutes a community member: they can still read but can't post, comment or react, for days (1 to 3650) or until unmuted.",
         "summary": "Mute a community member: they can read but not post, comment or react",
         "tags": [
           "Communities"
@@ -10814,6 +10851,7 @@
     },
     "/v1/community-memberships/{membershipId}/unmute": {
       "post": {
+        "description": "Unmutes a community member so they can post, comment and react again. Fails with member_not_muted when they aren't muted.",
         "summary": "Unmute a community member",
         "tags": [
           "Communities"
@@ -11412,6 +11450,7 @@
     },
     "/v1/community-memberships/{membershipId}/remove-content": {
       "post": {
+        "description": "Removes all of a community member's posts (with their comments) and comments in the community at once, the same way deleting each would, and returns how many were removed.",
         "summary": "Remove all of a community member's posts and comments in the community",
         "tags": [
           "Communities"
@@ -12010,6 +12049,7 @@
     },
     "/v1/community-memberships/{membershipId}/moderation": {
       "get": {
+        "description": "Lists a community member's moderation history, newest first: bans, suspensions, mutes, their lifting and content removals, with who acted, the reason and when a suspension or mute ends. Needs the membershipId from `GET /v1/communities/{communityId}/members`.",
         "summary": "A community member's moderation history, newest first",
         "tags": [
           "Communities"
@@ -12293,6 +12333,8 @@
     },
     "/v1/communities/{communityId}/posts": {
       "get": {
+        "description": "Lists the posts in a community, pinned first and then newest first. Pass a spaceId (from `GET /v1/spaces`) to list one space's posts, newest first. Pass search to find posts whose title, body or comments contain the words (quote a phrase, -word excludes, or between alternatives; words match as prefixes), ordered by sort (relevance or newest); each result's match says whether the post or which comment matched, with a snippet. authorId (an author's profileId) keeps only posts and comments by that person.",
+        "summary": "List community posts",
         "tags": [
           "Communities"
         ],
@@ -13003,6 +13045,8 @@
     },
     "/v1/community-posts/{postId}": {
       "patch": {
+        "description": "Edits a community post's title or body, pins it, or turns its comments off or on.",
+        "summary": "Update community post",
         "tags": [
           "Communities"
         ],
@@ -13663,6 +13707,8 @@
         ]
       },
       "delete": {
+        "description": "Permanently deletes a community post and its comments.",
+        "summary": "Delete community post",
         "tags": [
           "Communities"
         ],
@@ -13877,6 +13923,8 @@
     },
     "/v1/community-posts/{postId}/comments": {
       "get": {
+        "description": "Lists the comments on a community post in thread order: limit top-level comments, oldest first, each followed by its replies. Pass commentId to get the page that starts with that comment's thread, nextCursor as cursor for later threads, or previousCursor as before for earlier ones.",
+        "summary": "List community comments",
         "tags": [
           "Communities"
         ],
@@ -14390,6 +14438,8 @@
     },
     "/v1/community-comments/{commentId}": {
       "patch": {
+        "description": "Edits a community comment's text.",
+        "summary": "Update community comment",
         "tags": [
           "Communities"
         ],
@@ -14875,6 +14925,8 @@
         ]
       },
       "delete": {
+        "description": "Permanently deletes a community comment.",
+        "summary": "Delete community comment",
         "tags": [
           "Communities"
         ],
@@ -15089,6 +15141,8 @@
     },
     "/v1/communities/{communityId}/reports": {
       "get": {
+        "description": "Lists the reports moderators have received for a community.",
+        "summary": "List community reports",
         "tags": [
           "Communities"
         ],
@@ -15633,6 +15687,8 @@
     },
     "/v1/products/{productId}/discussion-reports": {
       "get": {
+        "description": "Lists the reports learners have made about posts, comments and replies in a course's discussion.",
+        "summary": "List product discussion reports",
         "tags": [
           "Products & Courses"
         ],
@@ -16177,6 +16233,8 @@
     },
     "/v1/community-reports/{reportId}": {
       "patch": {
+        "description": "Resolves or dismisses a moderation report. Needs the reportId from `GET /v1/communities/{communityId}/reports` or `GET /v1/products/{productId}/discussion-reports`.",
+        "summary": "Update community report",
         "tags": [
           "Communities"
         ],
@@ -16694,6 +16752,8 @@
     },
     "/v1/learner/communities": {
       "get": {
+        "description": "Lists the launched communities the signed-in learner is an active member of, by name. Each one carries their membership, its billing (paid period, free trial, and when access ends once they have left) and `canLeave`, which is false for members of the school's team.",
+        "summary": "List learner communities",
         "tags": [
           "Learners"
         ],
@@ -17281,6 +17341,8 @@
     },
     "/v1/events": {
       "get": {
+        "description": "Lists the school's scheduled live events (webinars, calls, workshops) with their RSVP counts. Filter by status (draft, published, cancelled), when (upcoming: not yet ended, soonest first; past: ended, latest first) or productId.",
+        "summary": "List events",
         "tags": [
           "Events"
         ],
@@ -17645,6 +17707,8 @@
         ]
       },
       "post": {
+        "description": "Creates a draft live event. startsAt and endsAt are ISO 8601 instants (UTC or with an offset); timeZone is the IANA zone it is scheduled in (e.g. Europe/Berlin), shown to attendees beside their own time. joinUrl is the meeting link (Zoom, Google Meet, YouTube Live or any URL). audience is public (anyone), community (members of the school's community; communityPlanIds from `GET /v1/communities/{communityId}/plans` narrows it to those plans) or product (learners of productId from `GET /v1/products`). Publish it with `POST /v1/events/{eventId}/publish`.",
+        "summary": "Create event",
         "tags": [
           "Events"
         ],
@@ -18022,6 +18086,8 @@
     },
     "/v1/events/{eventId}": {
       "get": {
+        "description": "Reads one event by eventId (from `GET /v1/events`), with its RSVP counts.",
+        "summary": "Get event",
         "tags": [
           "Events"
         ],
@@ -18328,6 +18394,8 @@
         ]
       },
       "patch": {
+        "description": "Changes an event's title, description, times, time zone, join link, recording link or audience. Moving a published event's start time sends its reminder emails again for the new time.",
+        "summary": "Update event",
         "tags": [
           "Events"
         ],
@@ -18761,6 +18829,8 @@
         ]
       },
       "delete": {
+        "description": "Permanently deletes an event and its RSVPs, without emailing anyone; `POST /v1/events/{eventId}/cancel` first to tell attendees.",
+        "summary": "Delete event",
         "tags": [
           "Events"
         ],
@@ -18975,6 +19045,8 @@
     },
     "/v1/events/{eventId}/publish": {
       "post": {
+        "description": "Publishes a draft event: its audience sees it on the school's site and can RSVP, and attendees get reminder emails 24 hours and 1 hour before it starts.",
+        "summary": "Publish event",
         "tags": [
           "Events"
         ],
@@ -19339,6 +19411,8 @@
     },
     "/v1/events/{eventId}/cancel": {
       "post": {
+        "description": "Cancels a published event and emails everyone who said they were going (unless it has already ended). It stays listed as cancelled.",
+        "summary": "Cancel event",
         "tags": [
           "Events"
         ],
@@ -19703,6 +19777,8 @@
     },
     "/v1/events/{eventId}/rsvps": {
       "get": {
+        "description": "Lists who answered an event's RSVP (name, email, contactId, going or not_going), newest answer first. Filter by response.",
+        "summary": "List event RSVPs",
         "tags": [
           "Events"
         ],
@@ -20038,6 +20114,8 @@
     },
     "/v1/spaces": {
       "get": {
+        "description": "Lists the school's spaces, in their display order.",
+        "summary": "List spaces",
         "tags": [
           "Communities"
         ],
@@ -20330,6 +20408,8 @@
         ]
       },
       "post": {
+        "description": "Creates a space. Its logo is an icon name from the space icon list (for example MessagesSquare, Megaphone, Lightbulb); it defaults to MessagesSquare.",
+        "summary": "Create space",
         "tags": [
           "Communities"
         ],
@@ -20848,6 +20928,8 @@
     },
     "/v1/spaces/{spaceId}": {
       "get": {
+        "description": "Reads one space by spaceId.",
+        "summary": "Get space",
         "tags": [
           "Communities"
         ],
@@ -21194,6 +21276,8 @@
         ]
       },
       "patch": {
+        "description": "Changes a space's name, description, icon (logo, an icon name from the space icon list) or visibility, including whether members whose plan doesn't open it still see it listed as locked (showWhenLocked).",
+        "summary": "Update space",
         "tags": [
           "Communities"
         ],
@@ -21772,6 +21856,8 @@
         ]
       },
       "delete": {
+        "description": "Permanently deletes a space and its posts.",
+        "summary": "Delete space",
         "tags": [
           "Communities"
         ],
@@ -22058,6 +22144,8 @@
     },
     "/v1/spaces/order": {
       "put": {
+        "description": "Sets the display order of the school's spaces. Pass every spaceId in the order wanted.",
+        "summary": "Order spaces",
         "tags": [
           "Communities"
         ],
@@ -22431,6 +22519,8 @@
     },
     "/v1/spaces/{spaceId}/posts": {
       "post": {
+        "description": "Publishes a post in a space, including a space where only admins can post (for announcements). Takes a spaceId from `GET /v1/spaces`, or a course's discussionSpaceId from `GET /v1/products/{productId}`. The space's followers are notified and may be emailed.",
+        "summary": "Create space post",
         "tags": [
           "Communities"
         ],
@@ -23083,6 +23173,8 @@
     },
     "/v1/community-post-drafts": {
       "get": {
+        "description": "Lists the team's unpublished community posts: drafts and scheduled posts (status 'draft' or 'scheduled'), with each one's space and scheduled time. Learners never see them.",
+        "summary": "List community post drafts",
         "tags": [
           "Communities"
         ],
@@ -23453,6 +23545,8 @@
         ]
       },
       "post": {
+        "description": "Saves a community post as a draft in a space (spaceId from `GET /v1/spaces`) without publishing it or notifying anyone. Title and content may be left empty for now.",
+        "summary": "Create community post draft",
         "tags": [
           "Communities"
         ],
@@ -23942,6 +24036,8 @@
     },
     "/v1/community-post-drafts/{draftId}": {
       "get": {
+        "description": "Reads one draft or scheduled community post by draftId (from `GET /v1/community-post-drafts`).",
+        "summary": "Get community post draft",
         "tags": [
           "Communities"
         ],
@@ -24298,6 +24394,8 @@
         ]
       },
       "patch": {
+        "description": "Changes a draft or scheduled post's space, title or content. A scheduled post keeps its schedule.",
+        "summary": "Update community post draft",
         "tags": [
           "Communities"
         ],
@@ -24791,6 +24889,8 @@
         ]
       },
       "delete": {
+        "description": "Deletes a draft or scheduled post and its schedule. Published posts are not affected.",
+        "summary": "Delete community post draft",
         "tags": [
           "Communities"
         ],
@@ -25005,6 +25105,8 @@
     },
     "/v1/community-post-drafts/{draftId}/schedule": {
       "post": {
+        "description": "Schedules a draft to be published at scheduledAt (ISO 8601 with offset, in the future) in timeZone (IANA, such as Europe/Berlin); repeat 'weekly' publishes it again every week at the same local time. When it goes out, followers are notified and may be emailed.",
+        "summary": "Schedule community post draft",
         "tags": [
           "Communities"
         ],
@@ -25451,6 +25553,8 @@
     },
     "/v1/community-post-drafts/{draftId}/unschedule": {
       "post": {
+        "description": "Cancels a post's schedule (including a weekly one) and keeps it as a draft.",
+        "summary": "Unschedule community post draft",
         "tags": [
           "Communities"
         ],
@@ -25809,6 +25913,8 @@
     },
     "/v1/community-post-drafts/{draftId}/publish": {
       "post": {
+        "description": "Publishes a draft or scheduled post now as the team member who wrote it. The space's followers are notified and may be emailed. A one-off draft is then removed; a weekly one stays scheduled.",
+        "summary": "Publish community post draft",
         "tags": [
           "Communities"
         ],
@@ -26380,6 +26486,8 @@
     },
     "/v1/learner/spaces": {
       "get": {
+        "description": "Lists the spaces the signed-in learner can open through their memberships: the community's spaces, and course discussions, which carry a `productId`. `locked` lists community spaces a member can see but not open, with the `upgradePlanIds` that would open them.",
+        "summary": "List learner spaces",
         "tags": [
           "Learners"
         ],
@@ -26715,6 +26823,8 @@
     },
     "/v1/learner/spaces/{spaceId}/follow": {
       "put": {
+        "description": "Follows a space for the signed-in learner, who is then notified of new posts in it. Needs a `spaceId` from `GET /v1/learner/spaces`; a space they can't open returns 404. Following again changes nothing.",
+        "summary": "Follow learner space",
         "tags": [
           "Learners"
         ],
@@ -26867,6 +26977,8 @@
         "security": []
       },
       "delete": {
+        "description": "Stops following a space, so the signed-in learner no longer hears about new posts in it. The choice is remembered: rejoining the community or changing plan doesn't follow the space again.",
+        "summary": "Unfollow learner space",
         "tags": [
           "Learners"
         ],
@@ -27021,6 +27133,8 @@
     },
     "/v1/learner/spaces/{spaceId}/posts": {
       "post": {
+        "description": "Publishes a post by the signed-in learner in a space (`spaceId` from `GET /v1/learner/spaces`), with optional media, GIFs, videos and a poll. `mediaIds` must be the learner's own uploads from `GET /v1/learner/community-media`. The school's team, the space's followers and anyone mentioned are notified. Returns 403 when the learner may not post there, with the reason `community_member_muted` if they are muted.",
+        "summary": "Create learner space post",
         "tags": [
           "Learners"
         ],
@@ -27377,6 +27491,8 @@
     },
     "/v1/learner/spaces/{spaceId}/posts/{postId}": {
       "get": {
+        "description": "Returns one post in a space the signed-in learner can open, with its author, media, reactions and poll. `canModerate` says whether the learner may moderate the space. Returns 404 when the post is deleted or isn't in that space, or the learner can't open the space.",
+        "summary": "Get learner space post",
         "tags": [
           "Learners"
         ],
@@ -27999,6 +28115,8 @@
     },
     "/v1/learner/events": {
       "get": {
+        "description": "Lists the events the signed-in learner may attend: public ones, and those for the community or the courses they have access to. Shows upcoming events unless `when` is `past`, and can be narrowed by `audience` and `productId`. Cancelled events are included, drafts never are.",
+        "summary": "List learner events",
         "tags": [
           "Learners"
         ],
@@ -28298,6 +28416,8 @@
     },
     "/v1/learner/events/{eventId}": {
       "get": {
+        "description": "Returns one event the signed-in learner may attend, with their answer. `joinUrl` is null until 15 minutes before the start and again after the end; `recordingUrl` appears once the event is over. An event they may not attend returns 404.",
+        "summary": "Get learner event",
         "tags": [
           "Learners"
         ],
@@ -28542,6 +28662,8 @@
     },
     "/v1/learner/events/{eventId}/rsvp": {
       "put": {
+        "description": "Records whether the signed-in learner is `going` or `not_going` to an event from `GET /v1/learner/events`, replacing any earlier answer. In a community with points on, going to a community event earns points, and changing the answer takes them back. Refused with `event_cancelled` or `event_ended` once the event no longer takes answers.",
+        "summary": "Set learner event RSVP",
         "tags": [
           "Learners"
         ],
@@ -28864,6 +28986,8 @@
     },
     "/v1/learner/events/{eventId}/calendar": {
       "get": {
+        "description": "Returns a calendar file for an event the signed-in learner may attend. The response is JSON: write its `content` (iCalendar text) to a file called `fileName`.",
+        "summary": "Get learner event calendar",
         "tags": [
           "Learners"
         ],
@@ -29026,6 +29150,7 @@
     },
     "/v1/learner/feed": {
       "get": {
+        "description": "Lists posts from every space the signed-in learner can open, or from one with `spaceId`. Pinned posts come first, then `sort` orders the rest by latest `activity` (the default), `newest` or `top`, where `period` sets how far back `top` looks. `isNew` and `newCommentsCount` count from the learner's last visit, or from `since` when you pass it; reading the feed doesn't record a visit, `POST /v1/learner/feed/seen` does.",
         "summary": "The learner's feed, by latest activity, newest or top posts, with what is new since their last visit",
         "tags": [
           "Learners"
@@ -29788,6 +29913,7 @@
     },
     "/v1/learner/feed/seen": {
       "post": {
+        "description": "Records that the signed-in learner has just looked at their home feed, or at one space's feed when `spaceId` is given. The two are tracked separately, and `GET /v1/learner/feed` marks later posts and comments by other people as new.",
         "summary": "Records that the learner looked at their home feed or a space's feed, so later posts and comments show as new",
         "tags": [
           "Learners"
@@ -30004,6 +30130,7 @@
     },
     "/v1/learner/feed/search": {
       "get": {
+        "description": "Searches titles, bodies and comments of posts in the spaces the signed-in learner can open. Narrow it to one space with `spaceId`, or to one person's writing with `authorId` (the `profileId` of a post's author). Each post appears once, and its `match` says what matched.",
         "summary": "Searches post titles, bodies and comments in the spaces the learner can open",
         "tags": [
           "Learners"
@@ -30753,6 +30880,7 @@
     },
     "/v1/learner/saved-posts": {
       "get": {
+        "description": "Lists the posts the signed-in learner saved, latest saved first, each with its `savedAt`. Deleted posts and posts in spaces they can no longer open are left out. Nobody else sees this list.",
         "summary": "The posts the learner saved, newest saved first; posts they can no longer open are left out",
         "tags": [
           "Learners"
@@ -31342,6 +31470,7 @@
     },
     "/v1/learner/community-posts/{postId}/save": {
       "put": {
+        "description": "Saves a post to the signed-in learner's private list, which `GET /v1/learner/saved-posts` returns. Nobody is notified, and saving again keeps the first save time. Returns 404 when the learner can't open the post.",
         "summary": "Saves a post to the learner's saved list; saving it again changes nothing",
         "tags": [
           "Learners"
@@ -31495,6 +31624,7 @@
         "security": []
       },
       "delete": {
+        "description": "Removes a post from the signed-in learner's saved list. It also works for a post that was deleted or that they can no longer open, and changes nothing when the post wasn't saved.",
         "summary": "Removes a post from the learner's saved list",
         "tags": [
           "Learners"
@@ -31650,6 +31780,7 @@
     },
     "/v1/learner/conversations": {
       "get": {
+        "description": "Lists the signed-in learner's direct conversations that have at least one message, latest message first, with the other person, a preview and the unread count. `enabled` is false, with an empty list, while the community has direct messages off. A banned or suspended member is refused with `restricted`.",
         "summary": "The learner's direct conversations, latest message first; `enabled` is false while the community has direct messages off",
         "tags": [
           "Learners"
@@ -31972,6 +32103,7 @@
         "security": []
       },
       "post": {
+        "description": "Opens the signed-in learner's conversation with another person, creating it if there is none. `memberId` is a profile id, such as an `id` from `GET /v1/learner/communities/{communityId}/members`. Nobody is notified until a message is sent. A new conversation is refused with a reason when they may not message that person, such as `disabled`, `not_member`, `blocked`, `team_only` (members may only message the school's team) or `not_visible` (the person isn't in the directory).",
         "summary": "Opens the learner's conversation with a member, starting it if they may message them; nobody is told until a message is sent",
         "tags": [
           "Learners"
@@ -32333,6 +32465,7 @@
     },
     "/v1/learner/unread-messages": {
       "get": {
+        "description": "Counts the signed-in learner's conversations with unread messages; `unread` counts conversations, not messages. `enabled` is false when direct messages are off or not open to the learner.",
         "summary": "How many of the learner's conversations have messages they haven't read, and whether direct messages are open to them",
         "tags": [
           "Learners"
@@ -32424,6 +32557,7 @@
     },
     "/v1/learner/conversations/{conversationId}": {
       "get": {
+        "description": "Returns one of the signed-in learner's conversations, by an id from `GET /v1/learner/conversations`. `canSend` says whether they can write in it now, and `cannotSendReason` why not. Reading it doesn't mark its messages read.",
         "summary": "One of the learner's conversations, with whether they can write in it",
         "tags": [
           "Learners"
@@ -32718,6 +32852,7 @@
     },
     "/v1/learner/conversations/{conversationId}/messages": {
       "get": {
+        "description": "Lists the messages in one of the signed-in learner's conversations, newest first; pass `nextCursor` as `cursor` for older ones. A message a moderator removed stays in the list with `removed` true and empty content. Listing doesn't mark messages read: use `POST /v1/learner/conversations/{conversationId}/read`.",
         "summary": "Messages in one of the learner's conversations, newest first",
         "tags": [
           "Learners"
@@ -33030,6 +33165,7 @@
         "security": []
       },
       "post": {
+        "description": "Sends a message from the signed-in learner in one of their conversations and marks that conversation read for them. The other person is notified as their settings allow, but several messages in a row make one notification. Refused with the reason `GET /v1/learner/conversations/{conversationId}` gives as `cannotSendReason`, such as `blocked`, `restricted` or `team_only`.",
         "summary": "Sends a message in one of the learner's conversations; the other person is notified as their settings allow",
         "tags": [
           "Learners"
@@ -33330,6 +33466,7 @@
     },
     "/v1/learner/conversations/{conversationId}/read": {
       "post": {
+        "description": "Marks every message in one of the signed-in learner's conversations read, so its unread count is zero.",
         "summary": "Marks every message in one of the learner's conversations read",
         "tags": [
           "Learners"
@@ -33541,6 +33678,7 @@
     },
     "/v1/learner/direct-messages/{messageId}/report": {
       "post": {
+        "description": "Reports a message the signed-in learner received, with a reason. The school's owner and the staff who moderate the community are notified and see only that message, not the rest of the conversation. A message the learner sent, or one already removed, returns 404; reporting the same message twice is refused with `report_exists`.",
         "summary": "Reports a message the learner received to the community's moderators, who see only that message",
         "tags": [
           "Learners"
@@ -33884,6 +34022,7 @@
     },
     "/v1/learner/blocked-members/{memberId}": {
       "put": {
+        "description": "Blocks a person for the signed-in learner: neither can send the other direct messages until the learner unblocks them. `memberId` is the person's profile id, such as `member.id` in a conversation. The person isn't told, and their posts and comments still show.",
         "summary": "Blocks a member: neither can message the other until the learner unblocks them. Nobody is told",
         "tags": [
           "Learners"
@@ -34093,6 +34232,7 @@
         "security": []
       },
       "delete": {
+        "description": "Unblocks a person the signed-in learner blocked. It changes nothing when they weren't blocked, and doesn't lift a block the other person set.",
         "summary": "Unblocks a member the learner blocked",
         "tags": [
           "Learners"
@@ -34248,6 +34388,8 @@
     },
     "/v1/learner/communities/{communityId}": {
       "get": {
+        "description": "Returns a launched community with its member and post counts, and the signed-in learner's membership, or null when they have none. A pending membership also says whether its payment was received or is still awaited. `communityId` may be the community's id or slug.",
+        "summary": "Get learner community",
         "tags": [
           "Learners"
         ],
@@ -34807,6 +34949,7 @@
     },
     "/v1/learner/communities/{communityId}/members": {
       "get": {
+        "description": "Lists the people in a community's member directory, by name: active members who chose to show in it, and team members who belong to the community. Filter by `search` (name or headline), by `spaceId` (members who can open that space), or by `planId` where the community allows it; `filters` lists the spaces and plans you can use. Returns 404 while the directory is off, or when the learner is neither an active member nor on the team.",
         "summary": "The community's member directory: members who chose to show in it, and the school's team",
         "tags": [
           "Learners"
@@ -35206,6 +35349,7 @@
     },
     "/v1/learner/communities/{communityId}/members/{memberId}": {
       "get": {
+        "description": "Returns a member's directory profile: bio, links, answers to the community's profile fields, and recent posts in spaces the signed-in learner can open. `canMessage` says whether the learner may message them. Someone who doesn't show in the directory returns 404, except the learner's own profile.",
         "summary": "A member's profile, when they show in the community's directory",
         "tags": [
           "Learners"
@@ -35537,6 +35681,7 @@
     },
     "/v1/learner/communities/{communityId}/members/{memberId}/moderation": {
       "post": {
+        "description": "Bans, unbans, mutes or unmutes a member, or removes all their posts and comments, for a signed-in community moderator or a team member who moderates the community. `memberId` is the member's profile id; `days` turns a ban into a suspension or limits a mute, and `removeContent` also clears a banned member's posts and comments. Moderation never stops billing, so `billingContinues` says when a subscription is still active. Refused with `cannot_moderate_self` or `cannot_moderate_owner`, and for moderators who aren't on the team also `cannot_moderate_team_member` and `cannot_moderate_moderator`.",
         "summary": "A community moderator bans, suspends, mutes or lifts that from a member, or removes their posts and comments",
         "tags": [
           "Learners"
@@ -36156,6 +36301,7 @@
     },
     "/v1/learner/communities/{communityId}/profile": {
       "get": {
+        "description": "Returns whether the signed-in learner shows in a community's member directory, the profile fields the community asks for, and their answers. `alwaysShown` is true for team members in the community, who show whatever they choose. Only active members and the team may read it.",
         "summary": "The signed-in learner's directory choice and profile field answers",
         "tags": [
           "Learners"
@@ -36419,6 +36565,7 @@
         "security": []
       },
       "patch": {
+        "description": "Changes whether the signed-in learner shows in a community's member directory, and their answers to its profile fields. `customFields` maps field ids from `GET /v1/learner/communities/{communityId}/profile` to answers and replaces all earlier answers; leave it out to keep them.",
         "summary": "Choose whether to show in the member directory, and answer profile fields",
         "tags": [
           "Learners"
@@ -36762,6 +36909,7 @@
     },
     "/v1/learner/communities/{communityId}/welcome": {
       "get": {
+        "description": "Returns a community's welcome message and getting-started checklist for the signed-in member: whether they have seen the message, whether they dismissed the checklist, and which steps are done (complete profile, introduce yourself, first comment). Returns 403 for anyone who isn't an active member.",
         "summary": "The signed-in member's welcome message and getting-started checklist progress",
         "tags": [
           "Learners"
@@ -37008,6 +37156,7 @@
         "security": []
       },
       "patch": {
+        "description": "Records that the signed-in member has seen the community's welcome message (`messageSeen`) or dismissed the getting-started checklist (`checklistDismissed`). Both only accept true and can't be undone.",
         "summary": "Close the welcome message or dismiss the getting-started checklist",
         "tags": [
           "Learners"
@@ -37336,6 +37485,7 @@
     },
     "/v1/learner/communities/{communityId}/gamification": {
       "get": {
+        "description": "Returns the signed-in member's points, rank this week and streak, with this week's top members and the challenges that haven't ended. When the community has points turned off, `enabled` is false and the rest is empty or zero.",
         "summary": "The signed-in member's points, rank and streak, this week's top members and the open challenges",
         "tags": [
           "Learners"
@@ -37753,6 +37903,7 @@
     },
     "/v1/learner/communities/{communityId}/leaderboard": {
       "get": {
+        "description": "Lists the members with the most points this week, this month or of all time (`period`), with the signed-in member's own rank and points in `viewer`. Members who don't show in the directory appear without their identity, and muted members aren't ranked. Returns 404 when the community has points turned off.",
         "summary": "The community's leaderboard; members who don't show in the directory appear as hidden",
         "tags": [
           "Learners"
@@ -38112,6 +38263,7 @@
     },
     "/v1/learner/communities/{communityId}/challenges/{challengeId}/participation": {
       "put": {
+        "description": "Joins a challenge for the signed-in member, with a `challengeId` from `GET /v1/learner/communities/{communityId}/gamification`. Posts and comments made since the challenge started count, so joining can complete it at once. Joining again changes nothing; a finished challenge is refused with `challenge_ended`.",
         "summary": "Join a challenge that hasn't ended; joining again changes nothing",
         "tags": [
           "Learners"
@@ -38450,6 +38602,7 @@
         "security": []
       },
       "delete": {
+        "description": "Takes the signed-in member out of a challenge they joined. A challenge they have already completed is refused with `challenge_completed`.",
         "summary": "Leave a challenge the member hasn't completed",
         "tags": [
           "Learners"
@@ -38790,6 +38943,8 @@
     },
     "/v1/learner/community-posts/{postId}": {
       "get": {
+        "description": "Returns a community post by its id alone, with its author, media, reactions, poll and comment count. The signed-in learner must be able to open the post's space; otherwise it returns 403.",
+        "summary": "Get learner community post",
         "tags": [
           "Learners"
         ],
@@ -39296,6 +39451,7 @@
         "security": []
       },
       "patch": {
+        "description": "Changes a post. Its author can edit the title, content, media and poll, or move it with `spaceId` to another space they can post in; moderators can pin it (`pinned`) and turn its comments off (`commentsLocked`); either can end the poll with `closePoll`. People newly mentioned are notified. Once anyone has voted, changing the poll's options or removing it is refused with `poll_has_votes`, and a muted member with `community_member_muted`.",
         "summary": "Edit your own post, or move it to another space you can post in; moderators pin posts and turn comments off",
         "tags": [
           "Learners"
@@ -39955,6 +40111,7 @@
         "security": []
       },
       "delete": {
+        "description": "Deletes a post and all its comments, and takes back any points they earned. The signed-in learner must be its author or moderate the space it is in.",
         "summary": "Delete your own post (moderators delete any post in spaces they moderate)",
         "tags": [
           "Learners"
@@ -40163,6 +40320,8 @@
     },
     "/v1/learner/community-posts/{postId}/comments": {
       "get": {
+        "description": "Lists a post's comments in threads: top-level comments oldest first, each followed by all its replies. `limit` counts threads, so a page can hold more items. Pass `commentId` to start at the thread holding that comment, `nextCursor` as `cursor` to go on, or `previousCursor` as `before` to go back.",
+        "summary": "List learner community comments",
         "tags": [
           "Learners"
         ],
@@ -40667,6 +40826,8 @@
         "security": []
       },
       "post": {
+        "description": "Adds a comment by the signed-in learner to a post, or a reply when `parentCommentId` is given. `mediaIds` must be their own uploads. The learner then follows the post, and the school's team, the post's author, the author of the comment replied to, the post's other followers and anyone mentioned are notified. Refused with `community_member_muted`, or with `community_post_comments_locked` when a moderator turned comments off.",
+        "summary": "Create learner community comment",
         "tags": [
           "Learners"
         ],
@@ -41152,6 +41313,8 @@
     },
     "/v1/learner/community-comments/{commentId}": {
       "patch": {
+        "description": "Changes the text and media of the signed-in learner's own comment or reply. `content` is always required; `mediaIds` replaces the attached media, or keeps it when left out. Only people newly mentioned are notified, and a muted member is refused with `community_member_muted`.",
+        "summary": "Update learner community comment",
         "tags": [
           "Learners"
         ],
@@ -41630,6 +41793,8 @@
         "security": []
       },
       "delete": {
+        "description": "Deletes a comment or reply, and takes back any points it earned. The signed-in learner must be its author or moderate the space it is in. Replies to it stay, under a placeholder.",
+        "summary": "Delete learner community comment",
         "tags": [
           "Learners"
         ],
@@ -41837,6 +42002,8 @@
     },
     "/v1/learner/community-media/upload-authorizations": {
       "post": {
+        "description": "Starts an upload for a post or comment by the signed-in learner and returns where and how to send the file, valid for 10 minutes. Send the file to `uploadUrl`, then register it with `POST /v1/learner/community-media`. Posts and comments take images, videos and PDFs of up to 100 MB, which are always kept private. Returns 403 when the learner may not post anywhere, or with `upload_not_allowed` when the file is over the school's upload limits.",
+        "summary": "Authorize learner community media upload",
         "tags": [
           "Learners"
         ],
@@ -42115,6 +42282,8 @@
     },
     "/v1/learner/community-media": {
       "post": {
+        "description": "Registers a file sent through `POST /v1/learner/community-media/upload-authorizations`, using its `uploadId`, and returns the media whose `id` goes in a post's or comment's `mediaIds`. Refused with `upload_not_ready` until the file has arrived, and with `media_already_registered` the second time.",
+        "summary": "Finalize learner community media upload",
         "tags": [
           "Learners"
         ],
@@ -42438,6 +42607,8 @@
         "security": []
       },
       "get": {
+        "description": "Lists the files the signed-in learner uploaded in this school, newest first; `search` matches the file name or type. Their ids can be used as `mediaIds` in posts and comments.",
+        "summary": "List learner community media",
         "tags": [
           "Learners"
         ],
@@ -42720,6 +42891,8 @@
     },
     "/v1/learner/profile-media/upload-authorizations": {
       "post": {
+        "description": "Prepares an upload for the signed-in learner's profile photo and returns the URL, method, headers and form fields to send the file with, valid for 10 minutes. Accepts JPEG, PNG and WebP images up to 2 MB; others are refused with `unsupported_avatar_type` or `file_too_large`. Once the file is uploaded, save it with `POST /v1/learner/profile-media`.",
+        "summary": "Authorize learner avatar media upload",
         "tags": [
           "Learners"
         ],
@@ -42989,6 +43162,8 @@
     },
     "/v1/learner/profile-media": {
       "post": {
+        "description": "Saves a photo the signed-in learner has uploaded, using the `uploadId` from `POST /v1/learner/profile-media/upload-authorizations`, and returns the media item. The profile doesn't change yet: send the returned `id` as `avatarMediaId` to `PATCH /v1/learner/me`. Refused with `upload_not_ready` while the file can't be read, and `media_already_registered` when the upload was saved before.",
+        "summary": "Finalize learner avatar media upload",
         "tags": [
           "Learners"
         ],
@@ -43314,6 +43489,7 @@
     },
     "/v1/learner/mention-suggestions": {
       "get": {
+        "description": "Suggests up to 8 people the signed-in learner can @mention: the school's team, people who wrote in spaces the learner can open, and members listed in the directory if they can see it. `search` matches the start of any word in a name. Each `id` is a profile id.",
         "summary": "People to @mention in a post or comment: those whose names the learner can already see in the community",
         "tags": [
           "Learners"
@@ -43608,6 +43784,7 @@
     },
     "/v1/learner/gifs": {
       "get": {
+        "description": "Searches GIFs to add to a post, or lists trending ones when `q` is left out. Put a result's `url` in a post's `gifUrls`. `configured` is false, with no results, when GIF search isn't set up on the server.",
         "summary": "Search GIFs for a community post; lists trending GIFs without a query",
         "tags": [
           "Learners"
@@ -43859,6 +44036,8 @@
     },
     "/v1/learner/communities/{communityId}/reactions": {
       "post": {
+        "description": "Adds the signed-in learner's emoji reaction to a post, comment or reply, or removes it when they already reacted with that emoji; `active` gives the result. The author is notified when a reaction is added. A muted member is refused with `community_member_muted`.",
+        "summary": "Toggle learner community reaction",
         "tags": [
           "Learners"
         ],
@@ -44170,6 +44349,7 @@
     },
     "/v1/learner/community-posts/{postId}/poll/vote": {
       "put": {
+        "description": "Votes in a post's poll for the signed-in learner with option ids from the post's `poll`, and returns the updated poll. The new choice replaces their earlier one, and an empty `optionIds` takes the vote back. Refused with `poll_closed` after voting ends, and with `single_choice_poll` for more than one option in a single-choice poll.",
         "summary": "Vote in a post's poll, change your vote, or take it back (no options)",
         "tags": [
           "Learners"
@@ -44589,6 +44769,8 @@
     },
     "/v1/learner/community-posts/{postId}/subscription": {
       "post": {
+        "description": "Follows a post for the signed-in learner when `subscribed` is true, so they are notified of new comments, or stops following it when false. Commenting on a post follows it automatically. Its author, and people whose comments get a reply, are notified even if they don't follow it.",
+        "summary": "Toggle learner community post subscription",
         "tags": [
           "Learners"
         ],
@@ -44814,6 +44996,8 @@
     },
     "/v1/learner/communities/{communityId}/reports": {
       "post": {
+        "description": "Reports a post, comment or reply to the people who moderate it, with a reason. The school's owner and the staff who handle such reports are notified; the author isn't. Refused with `own_content` for something the signed-in learner wrote, and with `report_exists` when they already reported it.",
+        "summary": "Create learner community report",
         "tags": [
           "Learners"
         ],
@@ -45386,6 +45570,8 @@
     },
     "/v1/learner/notifications": {
       "get": {
+        "description": "Lists the signed-in learner's in-app notifications, newest first, with the total. `readAt` is null for unread ones, and `href` is where the notification leads. Listing doesn't mark them read.",
+        "summary": "List learner notifications",
         "tags": [
           "Learners"
         ],
@@ -45589,6 +45775,8 @@
     },
     "/v1/support/chat": {
       "get": {
+        "description": "Reads whether the in-app support chat is available and, when it is, what the admin app needs to load it. The chat exists only on the hosted product, so `enabled` can be false. Works only from a signed-in browser session.",
+        "summary": "Get support chat settings",
         "tags": [
           "School & Team"
         ],
@@ -45742,6 +45930,8 @@
     },
     "/v1/support/sessions": {
       "post": {
+        "description": "Starts a support chat session for the signed-in team member and returns the `token` the chat opens with. The person's name and email, the school's name and address, the `page` they are on and any `error` you send are shared with CourseLit support. Works only from a signed-in browser session; answers 404 when the chat is off (see `GET /v1/support/chat`) and `support_unavailable` when a session can't be started.",
+        "summary": "Create support session",
         "tags": [
           "School & Team"
         ],
@@ -46084,6 +46274,8 @@
     },
     "/v1/notifications": {
       "get": {
+        "description": "Lists the signed-in team member's own notifications in this school, newest first, up to 50 a page; pass `nextCursor` back as `cursor` for the next page. Unread ones have a null `readAt`. Works only from a signed-in browser session.",
+        "summary": "List admin notifications",
         "tags": [
           "Notifications"
         ],
@@ -46287,6 +46479,8 @@
     },
     "/v1/learner/notification-preferences": {
       "get": {
+        "description": "Lists every kind of notification a learner can get, with whether the signed-in learner receives it in the app and by email. Kinds they never changed show the defaults: always on in the app, and email off for frequent activity such as new posts and reactions.",
+        "summary": "List learner notification preferences",
         "tags": [
           "Learners"
         ],
@@ -46407,6 +46601,8 @@
     },
     "/v1/learner/notification-preferences/{type}": {
       "patch": {
+        "description": "Turns one kind of notification on or off for the signed-in learner. `type` comes from `GET /v1/learner/notification-preferences`, and both `appEnabled` and `emailEnabled` must be sent. Push notifications follow the in-app choice.",
+        "summary": "Update learner notification preference",
         "tags": [
           "Learners"
         ],
@@ -46618,6 +46814,7 @@
     },
     "/v1/learner/notification-settings": {
       "get": {
+        "description": "Returns whether the signed-in learner's community emails are sent as things happen (`instant`) or gathered into one email a day (`daily`).",
         "summary": "Whether the learner's community emails arrive instantly or as a daily digest",
         "tags": [
           "Learners"
@@ -46707,6 +46904,7 @@
         "security": []
       },
       "patch": {
+        "description": "Sets whether the signed-in learner's community emails are sent as things happen (`instant`) or gathered into one email a day (`daily`). Emails about their membership are always sent at once, and in-app notifications don't change. Which kinds are emailed at all is set with `PATCH /v1/learner/notification-preferences/{type}`.",
         "summary": "Choose instant community emails or one daily digest",
         "tags": [
           "Learners"
@@ -46876,6 +47074,8 @@
     },
     "/v1/learner/notifications/{notificationId}/read": {
       "patch": {
+        "description": "Marks one of the signed-in learner's notifications read and returns it. The id comes from `GET /v1/learner/notifications`; marking it again keeps the first `readAt`.",
+        "summary": "Mark learner notification read",
         "tags": [
           "Learners"
         ],
@@ -47065,6 +47265,8 @@
     },
     "/v1/learner/notifications/read-all": {
       "post": {
+        "description": "Marks all of the signed-in learner's unread notifications in this school read.",
+        "summary": "Mark all learner notifications read",
         "tags": [
           "Learners"
         ],
@@ -47163,6 +47365,7 @@
     },
     "/v1/learner/push-subscriptions/config": {
       "get": {
+        "description": "Returns whether push notifications are available on this server, and the `publicKey` a browser needs as its application server key to subscribe. `publicKey` is null when they aren't available.",
         "summary": "Whether push notifications are available, and the key to subscribe with",
         "tags": [
           "Learners"
@@ -47255,6 +47458,7 @@
     },
     "/v1/learner/push-subscriptions": {
       "post": {
+        "description": "Sends the signed-in learner's notifications to a browser as push notifications. The body is the browser's push subscription, made with the key from `GET /v1/learner/push-subscriptions/config`. If another learner of the school used the same browser, its notifications move to this one. Each learner keeps their 10 latest browsers; returns 404 when push isn't available.",
         "summary": "Send the signed-in learner's notifications to this browser as push notifications",
         "tags": [
           "Learners"
@@ -47497,6 +47701,7 @@
     },
     "/v1/learner/push-subscriptions/remove": {
       "post": {
+        "description": "Stops push notifications to one of the signed-in learner's browsers, named by its subscription `endpoint`. Their other browsers and their notification preferences don't change.",
         "summary": "Stop push notifications to this browser",
         "tags": [
           "Learners"
@@ -47662,6 +47867,8 @@
     },
     "/v1/notifications/{notificationId}/read": {
       "patch": {
+        "description": "Marks one of the signed-in team member's notifications as read and returns it. Takes the `notificationId` from `GET /v1/notifications`; one that is already read keeps its original read time. Works only from a signed-in browser session.",
+        "summary": "Mark admin notification read",
         "tags": [
           "Notifications"
         ],
@@ -47851,6 +48058,8 @@
     },
     "/v1/notifications/read-all": {
       "post": {
+        "description": "Marks every unread notification of the signed-in team member in this school as read. Other team members' notifications don't change. Works only from a signed-in browser session.",
+        "summary": "Mark all admin notifications read",
         "tags": [
           "Notifications"
         ],
@@ -47949,6 +48158,8 @@
     },
     "/v1/learner/products": {
       "get": {
+        "description": "Lists the published products the signed-in learner has active access to, sorted by title. Each item has the learner's completed lesson count, certificate id, whether they have downloaded it, and their subscription, if any.",
+        "summary": "List learner products",
         "tags": [
           "Learners"
         ],
@@ -48323,6 +48534,7 @@
     },
     "/v1/learner/products/{productId}/subscription/cancel": {
       "post": {
+        "description": "Cancels the signed-in learner's subscription for a product at the payment provider, effective at the end of the paid period or free trial. Needs a product id with a subscription from `GET /v1/learner/products`; calling it again returns the same cancelling subscription. Installment plans are refused with `installment_plan_not_cancellable`, and `provider_unavailable` means nothing was cancelled.",
         "summary": "Stop renewing the learner's subscription for a product. Access continues until the paid period ends.",
         "tags": [
           "Learners"
@@ -48609,6 +48821,8 @@
     },
     "/v1/learner/communities/{communityId}/leave": {
       "post": {
+        "description": "Ends the signed-in learner's membership of a community, or withdraws a pending request and refunds what was paid for it. A subscription stops renewing and access stays until `accessEndsAt`, with `left` false; any other membership ends at once, cancels remaining installments and refunds nothing. Refused with `cannot_leave_linked_admin_membership` for the school's team and `cannot_leave_last_moderator` for the only moderator.",
+        "summary": "Leave learner community",
         "tags": [
           "Learners"
         ],
@@ -48833,6 +49047,8 @@
     },
     "/v1/learner/communities/{communityId}/plans": {
       "get": {
+        "description": "Lists the plans the signed-in learner can choose to join a community, with prices and any free trial on offer. Paid plans are left out while the school can't take payments. Use a plan's id in `POST /v1/learner/communities/{communityId}/checkout`.",
+        "summary": "List learner community plans",
         "tags": [
           "Learners"
         ],
@@ -49272,6 +49488,8 @@
     },
     "/v1/learner/communities/{communityId}/checkout": {
       "post": {
+        "description": "Starts joining a community on a plan from `GET /v1/learner/communities/{communityId}/plans`, or moves a member to another paid plan. Requires an `Idempotency-Key` header; repeating the request with the same key returns the same checkout. A free or fully discounted checkout completes at once, and a paid one returns a `checkoutUrl` or `checkoutData` to pay with; where the community approves its members, a new member stays pending until the school accepts them. Refused with reasons such as `joining_reason_required`, `member_banned`, `membership_rejected`, `already_member` and `provider_unavailable`.",
+        "summary": "Start learner community checkout",
         "tags": [
           "Learners"
         ],
@@ -49733,6 +49951,8 @@
     },
     "/v1/learner/community-checkouts/{checkoutId}": {
       "get": {
+        "description": "Returns one of the signed-in learner's community checkouts, by the id `POST /v1/learner/communities/{communityId}/checkout` gave. Read its `status` after the learner returns from paying, since payment is confirmed separately.",
+        "summary": "Get learner community checkout",
         "tags": [
           "Learners"
         ],
@@ -50049,6 +50269,8 @@
     },
     "/v1/products": {
       "get": {
+        "description": "Lists the school's courses and downloads, drafts included, most recently updated first, with each product's customer count and lifetime sales in the currency's minor unit. Filter with `kind` (`course` or `download`), and pass `nextCursor` back as `cursor` for the next page of up to 50.",
+        "summary": "List products",
         "tags": [
           "Products & Courses"
         ],
@@ -50434,6 +50656,8 @@
         ]
       },
       "post": {
+        "description": "Creates a course or a download as an unlisted draft, together with its sales page. Without a `slug` the address is made from the title. A course starts without sections and a download with one section for its files; `leadMagnet` is for downloads only and also adds a free plan. Refused with `slug_taken` when the address is in use. Publish it later with `PATCH /v1/products/{productId}`.",
+        "summary": "Create product",
         "tags": [
           "Products & Courses"
         ],
@@ -50803,6 +51027,8 @@
     },
     "/v1/public/{schoolId}/products": {
       "get": {
+        "description": "Lists a school's published public products, most recently updated first, with the price shown in the catalog. Products hidden from the catalog are left out but can still be read by id. Filter with `kind` (`course` or `download`), and pass `nextCursor` as `cursor` for the next page.",
+        "summary": "List public products",
         "tags": [
           "Public Website"
         ],
@@ -51164,6 +51390,7 @@
     },
     "/v1/public/captcha": {
       "get": {
+        "description": "Returns the captcha provider and the site key needed to show its widget; both are null when captcha is off. When it is on, send the widget's token in the `x-captcha-response` header to the newsletter, lead magnet and learner email code endpoints, which otherwise refuse with `captcha_required` or `captcha_failed`.",
         "summary": "Site key for the captcha that public forms send in the x-captcha-response header; null when captcha is off",
         "tags": [
           "Public Website"
@@ -51204,6 +51431,7 @@
     },
     "/v1/public/resolve-host": {
       "get": {
+        "description": "Finds the school that owns a website host, given in `host` as a verified custom domain or a platform subdomain. Returns the `schoolId` that the other public endpoints need, and `offline: true` when the school's website isn't available to visitors. Returns 404 for a host no school uses.",
         "summary": "Resolve a school website host (verified custom domain or platform subdomain) to its school",
         "tags": [
           "Public Website"
@@ -51314,6 +51542,8 @@
     },
     "/v1/public/{schoolId}/checkout-sessions": {
       "post": {
+        "description": "Opens a checkout for one plan of a product or community and returns its price, any free trial and the extra product offered with it. Send either `productId` with a `planId` from `GET /v1/public/{schoolId}/products/{productId}/plans`, or `communityId` with one from `GET /v1/public/{schoolId}/communities/{communityId}/plans`. Nothing is charged and no sign-in is needed; the session lasts 30 minutes, and a signed-in learner pays with `POST /v1/learner/checkout-sessions/{sessionId}/checkout`.",
+        "summary": "Create checkout session",
         "tags": [
           "Storefront & Payments"
         ],
@@ -51904,6 +52134,8 @@
     },
     "/v1/public/{schoolId}/checkout-sessions/{sessionId}": {
       "get": {
+        "description": "Reads a checkout session made with `POST /v1/public/{schoolId}/checkout-sessions`: its items, price, discount and status. After the learner returns from paying, read `checkoutStatus` for the result of the payment. An expired session returns 404, unless its payment was started recently.",
+        "summary": "Get checkout session",
         "tags": [
           "Storefront & Payments"
         ],
@@ -52419,6 +52651,7 @@
     },
     "/v1/public/{schoolId}/checkout-sessions/{sessionId}/coupon": {
       "post": {
+        "description": "Applies a discount code to an open checkout session, replacing any code already on it, and returns the session with the new price. A code that can't be used is refused with a reason such as `coupon_not_found`, `coupon_expired`, `coupon_used_up` or `coupon_not_applicable`; `coupon_trial_unsupported` means the learner's free trial is available and can't be combined with a code. Once payment has started, the answer is `checkout_session_started`.",
         "summary": "Apply a discount code to a checkout session and return the new price",
         "tags": [
           "Storefront & Payments"
@@ -53121,6 +53354,7 @@
         "security": []
       },
       "delete": {
+        "description": "Removes the discount code from a checkout session and returns the session at its normal price. Sessions without a code are returned unchanged; once payment has started, the call is refused with `checkout_session_started`.",
         "summary": "Remove the discount code from a checkout session",
         "tags": [
           "Storefront & Payments"
@@ -53637,6 +53871,7 @@
     },
     "/v1/public/{schoolId}/checkout-sessions/{sessionId}/order-bump": {
       "post": {
+        "description": "Adds the extra product offered in the session's `orderBump` to the checkout and returns the new total. Nothing is charged until the learner pays. Refused with `order_bump_unavailable` when the checkout has no such offer, `order_bump_already_owned` when the learner has the product, and `checkout_session_started` once payment has started.",
         "summary": "Add the offered extra product to a checkout session and return the new price",
         "tags": [
           "Storefront & Payments"
@@ -54275,6 +54510,7 @@
         "security": []
       },
       "delete": {
+        "description": "Takes the extra product off a checkout session and returns the new total. The offer itself stays available and can be added again; once payment has started, the call is refused with `checkout_session_started`.",
         "summary": "Take the offered extra product off a checkout session",
         "tags": [
           "Storefront & Payments"
@@ -54847,6 +55083,8 @@
     },
     "/v1/public/{schoolId}/communities": {
       "get": {
+        "description": "Always returns 404: schools have no public community catalog. Read one community by its id or slug with `GET /v1/public/{schoolId}/communities/{communityId}` instead; `GET /v1/public/{schoolId}/site/sitemap` lists the slugs of the communities search engines may index.",
+        "summary": "List public communities",
         "tags": [
           "Public Website"
         ],
@@ -55405,6 +55643,8 @@
     },
     "/v1/public/{schoolId}/events": {
       "get": {
+        "description": "Lists a school's events that are open to everyone, either `upcoming` (the default, including events in progress) or `past`. Community and product events are left out, even for signed-in learners. Join links and recordings are only given to a signed-in learner of the school; `signInToJoin` and `signInToWatch` tell visitors when signing in would give them one.",
+        "summary": "List public events",
         "tags": [
           "Public Website"
         ],
@@ -55753,6 +55993,8 @@
     },
     "/v1/public/{schoolId}/events/{eventId}": {
       "get": {
+        "description": "Reads one public event by the id from `GET /v1/public/{schoolId}/events`. A signed-in learner of the school also gets their RSVP, the join link from 15 minutes before the start until the end, and the recording afterwards. Drafts and events for a community or product return 404.",
+        "summary": "Get public event",
         "tags": [
           "Public Website"
         ],
@@ -56007,6 +56249,8 @@
     },
     "/v1/public/{schoolId}/events/{eventId}/calendar": {
       "get": {
+        "description": "Returns a public event as a calendar (.ics) file: a JSON object with the file name, content type and file content. Needs an event id from `GET /v1/public/{schoolId}/events`; the calendar entry links to the event's page, not to the meeting.",
+        "summary": "Get public event calendar",
         "tags": [
           "Public Website"
         ],
@@ -56179,6 +56423,8 @@
     },
     "/v1/public/{schoolId}/communities/{communityId}": {
       "get": {
+        "description": "Reads a community by its id or slug, with its description, featured image, and member and post counts. A signed-in learner of the school also gets their own membership. Returns 404 when the community is turned off.",
+        "summary": "Get public community",
         "tags": [
           "Public Website"
         ],
@@ -56692,6 +56938,8 @@
     },
     "/v1/public/{schoolId}/communities/{communityId}/plans": {
       "get": {
+        "description": "Lists the plans a community can be joined with, including prices, free trials, the published products each plan includes and the spaces it unlocks. Takes the community's id or slug. Paid plans are left out while the school can't accept payments.",
+        "summary": "List public community plans",
         "tags": [
           "Public Website"
         ],
@@ -57192,6 +57440,8 @@
     },
     "/v1/public/{schoolId}/site/settings": {
       "get": {
+        "description": "Reads what is needed to show a school's website: branding, theme, language, code snippets, cookie banner settings and the site's address. Code snippets are left empty with `ownerOnlyCodeInjection: true` while the school's plan keeps them private.",
+        "summary": "Get public site settings",
         "tags": [
           "Public Website"
         ],
@@ -57576,6 +57826,8 @@
     },
     "/v1/public/{schoolId}/site/pages": {
       "get": {
+        "description": "Reads the published version of a website page by the `slug` query parameter, with its layout blocks and search engine details. An empty slug is the home page; other slugs are listed in `GET /v1/public/{schoolId}/site/sitemap`. Returns 404 when no published page has the slug, or when it is the sales page of an unpublished product.",
+        "summary": "Get public site page",
         "tags": [
           "Public Website"
         ],
@@ -57917,6 +58169,8 @@
     },
     "/v1/public/{schoolId}/site/sitemap": {
       "get": {
+        "description": "Lists the slug, title and last update of a school's published pages, public products, communities and blog posts, for building a sitemap. Pages, products and communities hidden from search engines are left out.",
+        "summary": "Get public site sitemap",
         "tags": [
           "Public Website"
         ],
@@ -58158,6 +58412,8 @@
     },
     "/v1/public/{schoolId}/site/blogs": {
       "get": {
+        "description": "Lists all of a school's published blog posts, newest first, with their content and author. The list isn't paged.",
+        "summary": "List public site blogs",
         "tags": [
           "Public Website"
         ],
@@ -58440,6 +58696,8 @@
     },
     "/v1/public/{schoolId}/site/blogs/{slug}": {
       "get": {
+        "description": "Reads one published blog post by its slug, from `GET /v1/public/{schoolId}/site/blogs`. Drafts return 404.",
+        "summary": "Get public site blog",
         "tags": [
           "Public Website"
         ],
@@ -58773,6 +59031,8 @@
     },
     "/v1/contacts": {
       "get": {
+        "description": "Lists the school's contacts, learners and newsletter subscribers alike, a page at a time with the `total`. Search with `q`, or narrow the list with a `segmentId` from `GET /v1/contact-segments` or a `filter` (a contact filter as a JSON string). Segments and filters are refused with `email_not_ready` until the school's email is set up.",
+        "summary": "List contacts",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -59213,6 +59473,8 @@
         ]
       },
       "post": {
+        "description": "Adds a contact (a person on the school's mailing list) by email.",
+        "summary": "Create contact",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -59824,6 +60086,8 @@
     },
     "/v1/contacts/import": {
       "post": {
+        "description": "Imports up to 1000 contacts at once, e.g. rows from another platform's CSV export. Matches existing contacts by email and only ever makes a subscription stricter. Importing anyone as subscribed needs consentConfirmed: true, which states that these people agreed to marketing email.",
+        "summary": "Import contacts",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -60305,6 +60569,8 @@
     },
     "/v1/contacts/{contactId}": {
       "get": {
+        "description": "Reads one contact's profile, account status, last activity, marketing subscription and tags. Takes the `contactId` from `GET /v1/contacts`.",
+        "summary": "Get contact",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -60697,6 +60963,8 @@
         ]
       },
       "patch": {
+        "description": "Changes a contact's name, bio, avatar or status; fields you leave out stay as they are. Takes the `contactId` from `GET /v1/contacts`, and an avatar must be a public PNG, JPEG or WebP image from `GET /v1/media` (otherwise `avatar_media_not_found`). Setting `status` to `deactivated` signs the person out everywhere at the school; the owner (`cannot_deactivate_school_owner`), your own account (`cannot_deactivate_own_account`) and team members you may not manage (`contact_is_team_member`) are refused.",
+        "summary": "Update contact",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -61187,6 +61455,8 @@
         ]
       },
       "delete": {
+        "description": "Permanently deletes a contact and their personal data. It first cancels their product and community subscriptions with the payment provider, then ends their sessions and erases the account in the background; payments and invoices are kept without the person's details. Takes the `contactId` from `GET /v1/contacts`. Refused with `provider_unavailable` when a product subscription can't be cancelled, `cannot_delete_school_owner` for the owner, and `contact_is_team_member` for team members you may not manage.",
+        "summary": "Delete contact",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -61528,6 +61798,8 @@
     },
     "/v1/contacts/{contactId}/marketing": {
       "patch": {
+        "description": "Subscribes a contact to the school's marketing email or unsubscribes them, and sets their tags. Takes the `contactId` from `GET /v1/contacts`; `tags` replaces the whole list, so include the ones to keep. A subscription change is recorded in the contact's consent history.",
+        "summary": "Update contact marketing",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -61882,6 +62154,8 @@
     },
     "/v1/contacts/{contactId}/consent": {
       "get": {
+        "description": "Lists a contact's marketing email consent history, newest first: each opt-in, opt-out and suppression with where it happened (source), the wording the person saw, who made it, and when.",
+        "summary": "List contact consent",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -62229,6 +62503,8 @@
     },
     "/v1/contacts/{contactId}/cookie-consents": {
       "get": {
+        "description": "Lists one contact's cookie banner decisions on the school's website, newest first: when, which categories they accepted, how (accept all, reject all or custom), the banner revision and the wording it showed, with their anonymized IP address and browser.",
+        "summary": "List contact cookie consents",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -62612,6 +62888,8 @@
     },
     "/v1/contacts/{contactId}/data-export": {
       "post": {
+        "description": "Exports everything the school holds about one contact (contactId, from `GET /v1/contacts`), to answer a data access request: profile, memberships, purchases, progress, quiz results, certificates, community content, notification settings, uploads and email history. The result carries personal data and is recorded in the audit log. Use format json (the default); zip packs the same data into an archive.",
+        "summary": "Export contact data",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -63034,6 +63312,8 @@
     },
     "/v1/contacts/filter-preview": {
       "post": {
+        "description": "Counts and previews the contacts that match a set of filters without saving a segment. Use it to check a filter before `POST /v1/contact-segments`, or a broadcast's audience by passing its excludeFilter too.",
+        "summary": "Filter preview contacts",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -64205,6 +64485,8 @@
     },
     "/v1/contact-segments": {
       "get": {
+        "description": "Lists the school's saved contact segments with the filter each one applies. Use a segment's `id` as `segmentId` in `GET /v1/contacts`. `unsupportedCount` says how many more segments exist whose filters can't be shown here.",
+        "summary": "List contact segments",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -64686,6 +64968,8 @@
         ]
       },
       "post": {
+        "description": "Saves a named segment: a set of filters that always matches the contacts who fit them.",
+        "summary": "Create contact segment",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -65477,6 +65761,8 @@
     },
     "/v1/contact-segments/{segmentId}": {
       "get": {
+        "description": "Reads one contact segment and its filters by segmentId.",
+        "summary": "Get contact segment",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -66063,6 +66349,8 @@
         ]
       },
       "patch": {
+        "description": "Renames a segment or changes its filters.",
+        "summary": "Update contact segment",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -66969,6 +67257,8 @@
         ]
       },
       "delete": {
+        "description": "Deletes a segment. The contacts in it are not deleted.",
+        "summary": "Delete contact segment",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -67254,6 +67544,8 @@
     },
     "/v1/contact-tags": {
       "get": {
+        "description": "Lists every tag carried by at least one contact, with how many contacts carry it.",
+        "summary": "List contact tags",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -67475,6 +67767,8 @@
     },
     "/v1/contact-tags/{tag}/references": {
       "get": {
+        "description": "Shows the segments, broadcasts, sequences and signup forms that use a tag, and how many contacts carry it. Check this before `DELETE /v1/contact-tags/{tag}`.",
+        "summary": "Get contact tag references",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -67832,6 +68126,8 @@
     },
     "/v1/contact-tags/{tag}": {
       "patch": {
+        "description": "Renames a tag on every contact and in the segments, sequences and signup forms that use it. Renaming to an existing tag merges the two.",
+        "summary": "Rename contact tag",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -68199,6 +68495,8 @@
         ]
       },
       "delete": {
+        "description": "Removes a tag from every contact. Segments, sequences and signup forms that name it are left untouched.",
+        "summary": "Delete contact tag",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -68585,6 +68883,8 @@
     },
     "/v1/contact-segments/{segmentId}/members": {
       "get": {
+        "description": "Lists the contacts currently in a segment.",
+        "summary": "Get contact segment members",
         "tags": [
           "Contacts & Marketing"
         ],
@@ -69344,6 +69644,8 @@
     },
     "/v1/public/{schoolId}/newsletter/subscribe": {
       "post": {
+        "description": "Signs an email address up for a school's marketing emails and adds it to the school's contacts. Returns `subscribed`, or `confirmation_sent` when the school asks people to confirm: they are emailed a link and are subscribed only after `POST /v1/public/{schoolId}/newsletter/confirm`. When `GET /v1/public/captcha` returns a site key, the `x-captcha-response` header is required.",
+        "summary": "Subscribe newsletter",
         "tags": [
           "Public Website"
         ],
@@ -69651,6 +69953,8 @@
     },
     "/v1/public/{schoolId}/notification-emails/unsubscribe/{token}": {
       "post": {
+        "description": "Turns off a learner's notification emails with the token from an unsubscribe link in one of those emails; no sign-in is needed. The link covers either one notification type or all of them, and `changedTypes` lists the ones that were on before. Marketing emails are not affected.",
+        "summary": "Unsubscribe notification emails",
         "tags": [
           "Public Website"
         ],
@@ -69897,6 +70201,8 @@
     },
     "/v1/public/{schoolId}/notification-emails/resubscribe/{token}": {
       "post": {
+        "description": "Turns a learner's notification emails back on, with the same token used to unsubscribe. For a link that covers all notifications, send the `changedTypes` from `POST /v1/public/{schoolId}/notification-emails/unsubscribe/{token}` as `types` to restore only those; without `types`, every type is turned on.",
+        "summary": "Resubscribe notification emails",
         "tags": [
           "Public Website"
         ],
@@ -70146,6 +70452,8 @@
     },
     "/v1/public/{schoolId}/newsletter/confirm": {
       "post": {
+        "description": "Completes a newsletter signup with the token from the confirmation email, and subscribes the person to the school's marketing emails. An invalid or expired token is refused with a 400; sign up again with `POST /v1/public/{schoolId}/newsletter/subscribe` to get a new email.",
+        "summary": "Confirm newsletter subscription",
         "tags": [
           "Public Website"
         ],
@@ -70378,6 +70686,8 @@
     },
     "/v1/products/{productId}": {
       "patch": {
+        "description": "Changes a product's title, address, description, image, privacy, certificate, discussions or lead magnet setting, or publishes and unpublishes it with `status`. Takes the `productId` from `GET /v1/products`. Publishing needs an active plan or a community plan that includes the product (`payment_plan_required`), at least one published lesson or file (`course_lessons_required`, `download_files_required`) and, unless a free plan lets people in, a connected payment provider (`payment_provider_required`). Publishing also gives the product to members of community plans that include every product.",
+        "summary": "Update product",
         "tags": [
           "Products & Courses"
         ],
@@ -70870,6 +71180,8 @@
         ]
       },
       "delete": {
+        "description": "Permanently deletes a product with its sections, lessons, sales page and certificate template, and any media file that nothing else uses. Takes the `productId` from `GET /v1/products`. Refused with `product_financial_history` once it has a payment or subscription, and with `product_checkout_open` while a buyer may still be on its payment page; set it back to draft instead.",
+        "summary": "Delete product",
         "tags": [
           "Products & Courses"
         ],
@@ -71138,6 +71450,8 @@
         ]
       },
       "get": {
+        "description": "Reads one product for its authors, with all its sections and lesson summaries, drafts included, and whether an active community plan includes it. Takes the `productId` from `GET /v1/products`.",
+        "summary": "Get product",
         "tags": [
           "Products & Courses"
         ],
@@ -71680,6 +71994,8 @@
     },
     "/v1/products/{productId}/certificate-template": {
       "get": {
+        "description": "Reads the certificate template a product awards on completion.",
+        "summary": "Get product certificate template",
         "tags": [
           "Products & Courses"
         ],
@@ -71928,6 +72244,8 @@
         ]
       },
       "put": {
+        "description": "Sets which certificate template a product awards, creating the link if it does not exist.",
+        "summary": "Upsert product certificate template",
         "tags": [
           "Products & Courses"
         ],
@@ -72284,6 +72602,8 @@
     },
     "/v1/products/{productId}/plans": {
       "get": {
+        "description": "Lists a product's pricing plans, including archived ones. trialDays is a subscription plan's free trial in days (null for none); trialIssue says why checkout can't offer that trial now (for example trial_unsupported after a payment provider change), or is null.",
+        "summary": "List plans",
         "tags": [
           "Products & Courses"
         ],
@@ -72724,6 +73044,8 @@
         ]
       },
       "post": {
+        "description": "Creates a pricing plan for a product: free, one-time, subscription or payment plan. Subscription plans can have a free trial: trialDays (1-90, and within the payment provider's limit; null for none) and trialRequiresPaymentMethod (false lets learners start without a card, only where getSchoolPaymentSettings' trials.paymentMethod is optional). Each learner gets one trial per product or community; a trial change applies to new sign-ups only.",
+        "summary": "Create plan",
         "tags": [
           "Products & Courses"
         ],
@@ -73381,6 +73703,8 @@
     },
     "/v1/public/{schoolId}/products/{productId}/plans": {
       "get": {
+        "description": "Lists the active plans a published product can be bought with, including price, billing interval and free trial. Takes the product's id or slug, from `GET /v1/public/{schoolId}/products`. Paid plans are left out while the school can't accept payments.",
+        "summary": "List public plans",
         "tags": [
           "Public Website"
         ],
@@ -73770,6 +74094,8 @@
     },
     "/v1/plans/{planId}": {
       "patch": {
+        "description": "Changes a product plan's name, price or terms, including its free trial (trialDays, trialRequiresPaymentMethod; subscription plans only). Subscription plans can have a free trial: trialDays (1-90, and within the payment provider's limit; null for none) and trialRequiresPaymentMethod (false lets learners start without a card, only where getSchoolPaymentSettings' trials.paymentMethod is optional). Each learner gets one trial per product or community; a trial change applies to new sign-ups only. Changing a plan away from subscription removes its trial.",
+        "summary": "Update plan",
         "tags": [
           "Products & Courses"
         ],
@@ -74421,6 +74747,8 @@
     },
     "/v1/plans/{planId}/default": {
       "post": {
+        "description": "Makes a plan the one shown first on a product's checkout.",
+        "summary": "Set default plan",
         "tags": [
           "Products & Courses"
         ],
@@ -74920,6 +75248,7 @@
     },
     "/v1/plans/{planId}/order-bump": {
       "put": {
+        "description": "Offers another product as a one-click add-on at checkout for a one-time product plan (an order bump), replacing any existing offer on that plan. The add-on is sold through its own active one-time plan, at that plan's price or at specialAmountMinor if lower. headline and description are shown to learners as written, in the school's language; leave headline null for a translated default. Learners who already own the add-on don't see it.",
         "summary": "Offer an add-on at checkout for a product plan",
         "tags": [
           "Products & Courses"
@@ -75357,6 +75686,7 @@
         ]
       },
       "delete": {
+        "description": "Stops offering the add-on at checkout for a product plan. Past purchases are unaffected.",
         "summary": "Stop offering an add-on at checkout for a product plan",
         "tags": [
           "Products & Courses"
@@ -75572,6 +75902,8 @@
     },
     "/v1/plans/{planId}/archive": {
       "post": {
+        "description": "Stops selling a product plan. Existing customers keep access.",
+        "summary": "Archive plan",
         "tags": [
           "Products & Courses"
         ],
@@ -76015,6 +76347,7 @@
     },
     "/v1/coupons": {
       "get": {
+        "description": "Lists the school's discount codes: each one's code, discount (percentOff, or amountOffMinor in the school currency's minor unit), the plans it applies to, its dates and limits, its state (active, scheduled, expired, used_up or disabled), how many purchases used it, the revenue those purchases brought in (net of refunds) and the discount given, all in minor units.",
         "summary": "List the school's discount codes with their redemptions and revenue",
         "tags": [
           "Storefront & Payments"
@@ -76305,6 +76638,7 @@
         ]
       },
       "post": {
+        "description": "Creates a discount code learners type at checkout (letters, digits, - and _; matched ignoring case). Give discountType percent with percentOff (1-100), or fixed with amountOffMinor in the school currency's minor unit (500 is $5.00). appliesTo all covers every plan; selected covers the productIds, communityIds and planIds given. Optional startsAt/endsAt (ISO dates), maxRedemptions and maxRedemptionsPerCustomer. For subscription and installment plans, duration once discounts the first payment, repeating the first durationPayments (2 or more) and forever every payment. A 100% code on a one-time plan, or on every payment, gives access without payment. Share it as the checkout link /checkout?coupon=CODE, or ?coupon=CODE on any page.",
         "summary": "Create a discount code",
         "tags": [
           "Storefront & Payments"
@@ -76822,6 +77156,7 @@
     },
     "/v1/coupons/{couponId}": {
       "get": {
+        "description": "Reads one discount code by id, with its redemptions, the revenue it brought in and the discount it gave (minor units).",
         "summary": "Get a discount code with its redemptions and revenue",
         "tags": [
           "Storefront & Payments"
@@ -77166,6 +77501,7 @@
         ]
       },
       "patch": {
+        "description": "Changes a discount code: any field createCoupon takes, e.g. status disabled to stop it being used, or a new endsAt. Purchases already made keep their price.",
         "summary": "Change a discount code",
         "tags": [
           "Storefront & Payments"
@@ -77736,6 +78072,7 @@
         ]
       },
       "delete": {
+        "description": "Deletes a discount code. Purchases made with it keep the code and the discount on their payments and invoices, but its redemption count is lost; prefer setting status to disabled.",
         "summary": "Delete a discount code",
         "tags": [
           "Storefront & Payments"
@@ -77951,6 +78288,8 @@
     },
     "/v1/communities/{communityId}/plans": {
       "get": {
+        "description": "Lists a community's pricing plans, including archived ones. A plan with includesAllProducts true gives members every published product, including ones published later; otherwise includedProducts lists the product IDs it gives. trialDays is a subscription plan's free trial in days (null for none); trialIssue says why checkout can't offer that trial now (for example trial_needs_open_community while the community requires approval), or is null.",
+        "summary": "List community plans",
         "tags": [
           "Communities"
         ],
@@ -78395,6 +78734,8 @@
         ]
       },
       "post": {
+        "description": "Creates a pricing plan for a community: free, one-time or subscription. Set includesAllProducts to give members every published product, now and later, or pass the product IDs in includedProducts to give only those (empty gives none). includedProducts is ignored when includesAllProducts is true. Subscription plans can have a free trial: trialDays (1-90, and within the payment provider's limit; null for none) and trialRequiresPaymentMethod (false lets learners start without a card, only where getSchoolPaymentSettings' trials.paymentMethod is optional). Each learner gets one trial per product or community; a trial change applies to new sign-ups only. A community that requires approval can't offer a trial (conflict trial_needs_open_community). Set recommended to badge it \"Recommended\" on the join page (taking the badge off any other plan).",
+        "summary": "Create community plan",
         "tags": [
           "Communities"
         ],
@@ -79059,6 +79400,8 @@
     },
     "/v1/community-plans/{planId}": {
       "patch": {
+        "description": "Changes a community plan's name, price, terms or included products (includesAllProducts, or the includedProducts list), or whether it is badged recommended on the join page (one plan at most). Changing the included products grants or removes those products for the plan's current members. Also sets the plan's free trial (trialDays, trialRequiresPaymentMethod; subscription plans only, and not while the community requires approval); a trial change applies to new sign-ups only.",
+        "summary": "Update community plan",
         "tags": [
           "Communities"
         ],
@@ -79717,6 +80060,8 @@
     },
     "/v1/community-plans/{planId}/default": {
       "post": {
+        "description": "Makes a plan the one shown first on a community's checkout. It does not badge the plan recommended; use recommended on `PATCH /v1/community-plans/{planId}` for that.",
+        "summary": "Set default community plan",
         "tags": [
           "Communities"
         ],
@@ -80220,6 +80565,8 @@
     },
     "/v1/community-plans/{planId}/archive": {
       "post": {
+        "description": "Stops selling a community plan. Existing members keep access.",
+        "summary": "Archive community plan",
         "tags": [
           "Communities"
         ],
@@ -80723,6 +81070,7 @@
     },
     "/v1/community-plans/{planId}/order-bump": {
       "put": {
+        "description": "Offers a product as a one-click add-on at checkout for a one-time community plan (an order bump), replacing any existing offer on that plan. Only for communities that accept members automatically. The add-on is sold through its own active one-time plan, at that plan's price or at specialAmountMinor if lower. headline and description are shown to learners as written, in the school's language; leave headline null for a translated default.",
         "summary": "Offer an add-on at checkout for a community plan",
         "tags": [
           "Communities"
@@ -81160,6 +81508,7 @@
         ]
       },
       "delete": {
+        "description": "Stops offering the add-on at checkout for a community plan. Past purchases are unaffected.",
         "summary": "Stop offering an add-on at checkout for a community plan",
         "tags": [
           "Communities"
@@ -81375,6 +81724,7 @@
     },
     "/v1/public/{schoolId}/products/{productId}": {
       "get": {
+        "description": "Reads a published product by its id or slug, with its sections and published lessons. Lesson content is included only where the caller may open it: free preview lessons for everyone, and unlocked lessons for a signed-in learner with access, for whom `enrolled` is true.",
         "summary": "Read a published product; a learner session for the same school receives its enrolled view",
         "tags": [
           "Public Website"
@@ -81742,6 +82092,8 @@
     },
     "/v1/public/{schoolId}/login-methods": {
       "get": {
+        "description": "Lists the ways learners can sign in to a school right now: `email`, `google` or `sso`, with the name to show for single sign-on. Use it to decide which sign-in options to offer.",
+        "summary": "Get public login methods",
         "tags": [
           "Public Website"
         ],
@@ -81864,6 +82216,8 @@
     },
     "/v1/public/{schoolId}/lead-magnets": {
       "post": {
+        "description": "Gives an email address free access to a lead magnet product, signs it up for the school's marketing emails and emails a link to the product; a school that confirms newsletter signups also sends a confirmation email. The product must be published, marked as a lead magnet and have one active plan, a free one, or the answer is 404. When `GET /v1/public/captcha` returns a site key, the `x-captcha-response` header is required.",
+        "summary": "Sign up for lead magnet",
         "tags": [
           "Public Website"
         ],
@@ -82220,6 +82574,8 @@
     },
     "/v1/products/{productId}/analytics": {
       "get": {
+        "description": "Reads enrolment, completion and revenue figures for one product, plus free trials started and converted in the period and their conversion rate.",
+        "summary": "Get product analytics",
         "tags": [
           "Products & Courses"
         ],
@@ -82675,6 +83031,8 @@
     },
     "/v1/products/{productId}/customers": {
       "get": {
+        "description": "Lists the customers enrolled in a product. Each shows whether it is on a free trial (trialing, trialEndsAt, trialConvertedAt); pass trialing 'true' to list only customers on a free trial.",
+        "summary": "List product customers",
         "tags": [
           "Products & Courses"
         ],
@@ -83237,6 +83595,8 @@
     },
     "/v1/products/{productId}/customers/{customerId}/progress": {
       "get": {
+        "description": "Reads one customer's lesson-by-lesson progress through a product.",
+        "summary": "Get product customer progress",
         "tags": [
           "Products & Courses"
         ],
@@ -83613,6 +83973,7 @@
     },
     "/v1/products/{productId}/customers/{customerId}/subscription/cancel": {
       "post": {
+        "description": "Cancels a customer's subscription to a product so they are not charged again.",
         "summary": "Stop renewing a customer's subscription for a product. Access continues until the paid period ends.",
         "tags": [
           "Products & Courses"
@@ -83970,6 +84331,7 @@
     },
     "/v1/products/{productId}/customers/{customerId}/remove-access": {
       "post": {
+        "description": "Removes a customer's access to a product.",
         "summary": "Remove a customer's access to a product now, cancelling any subscription immediately.",
         "tags": [
           "Products & Courses"
@@ -84347,6 +84709,8 @@
     },
     "/v1/school/overview": {
       "get": {
+        "description": "Reads the school's headline numbers: customers, products, revenue and recent activity, plus free trials started and converted in the period and their conversion rate. A trial counts as revenue only once it converts.",
+        "summary": "Get school overview",
         "tags": [
           "School & Team"
         ],
@@ -84746,6 +85110,8 @@
     },
     "/v1/products/{productId}/preview": {
       "post": {
+        "description": "Creates a short-lived link that lets someone preview an unpublished product as a learner would see it.",
+        "summary": "Create preview grant",
         "tags": [
           "Products & Courses"
         ],
@@ -85046,6 +85412,8 @@
     },
     "/v1/preview/products/{productId}": {
       "get": {
+        "description": "Reads a product as a learner would see it, before it is published and with draft lessons included. Send the `token` from `POST /v1/products/{productId}/preview` in the `x-preview-token` header; it works only for that product. An expired token, or one for another product, answers 404.",
+        "summary": "Read preview product",
         "tags": [
           "Products & Courses"
         ],
@@ -85474,6 +85842,8 @@
     },
     "/v1/public/{schoolId}/products/{productId}/lessons/{lessonId}/media": {
       "get": {
+        "description": "Returns the URL and file details of a lesson's main video, audio, document or other file. Free preview lessons are open to everyone; other lessons need a signed-in learner with access and are refused with `not_enrolled`, or with `lesson_locked` and the `availableAt` time when they open later. Links to private files are temporary, so request them again when needed. Lesson ids come from `GET /v1/public/{schoolId}/products/{productId}`.",
+        "summary": "Get public lesson media",
         "tags": [
           "Public Website"
         ],
@@ -85810,6 +86180,8 @@
     },
     "/v1/preview/products/{productId}/lessons/{lessonId}/media": {
       "get": {
+        "description": "Returns the URL and details of a lesson's own media file, such as its video, audio or package, in a product preview. Needs the `lessonId` from `GET /v1/preview/products/{productId}` and the `token` from `POST /v1/products/{productId}/preview` in the `x-preview-token` header. URLs of private files expire, so request a new one rather than storing it.",
+        "summary": "Get preview lesson media",
         "tags": [
           "Products & Courses"
         ],
@@ -86152,6 +86524,7 @@
     },
     "/v1/public/{schoolId}/products/{productId}/lessons/{lessonId}/media/{mediaId}": {
       "get": {
+        "description": "Returns the URL and file details of one file used in a lesson: its main file, or one placed in its content, where the `mediaId` comes from. The lesson's access rules apply, with `not_enrolled` or `lesson_locked` when the caller can't open it. Files the published lesson doesn't use return 404.",
         "summary": "Read one media item a lesson uses, under the lesson's own access rules",
         "tags": [
           "Public Website"
@@ -86497,6 +86870,7 @@
     },
     "/v1/preview/products/{productId}/lessons/{lessonId}/media/{mediaId}": {
       "get": {
+        "description": "Returns the URL and details of one media item that a lesson uses, either its own file or one placed in its content, in a product preview. Needs the `token` from `POST /v1/products/{productId}/preview` in the `x-preview-token` header; media the lesson doesn't use answers 404. URLs of private files expire, so request a new one rather than storing it.",
         "summary": "Read one media item a lesson uses, with a product preview grant",
         "tags": [
           "Products & Courses"
@@ -86848,6 +87222,8 @@
     },
     "/v1/learner/products/{productId}/lessons/{lessonId}/scorm/runtime": {
       "get": {
+        "description": "Reads the signed-in learner's saved SCORM state for a lesson, so the package can resume where they left off; it is empty before the first save. Needs a SCORM lesson of a product from `GET /v1/learner/products`. Lessons that haven't opened yet are refused with `lesson_locked`.",
+        "summary": "Get learner SCORM runtime",
         "tags": [
           "Learners"
         ],
@@ -87056,6 +87432,8 @@
         "security": []
       },
       "post": {
+        "description": "Saves SCORM values for the signed-in learner and returns the full state. Send one `element` and `value`, or up to 100 in `updates`, keyed by dotted SCORM paths such as `cmi.core.lesson_status`; other saved values are kept. This doesn't complete the lesson: call `POST /v1/learner/lessons/{lessonId}/complete` for that.",
+        "summary": "Update learner SCORM runtime",
         "tags": [
           "Learners"
         ],
@@ -87366,6 +87744,8 @@
     },
     "/v1/lessons/{lessonId}/scorm/process": {
       "post": {
+        "description": "Reads an uploaded SCORM package, sets it as the lesson's file in place of any earlier one, and returns its version, title and entry point. Needs a `lessonId` of a SCORM lesson from `GET /v1/products/{productId}` and the `mediaId` of the zip file from `POST /v1/media`. Refused with `plan_required` when the school's plan doesn't include SCORM, `scorm_package_too_large` above 300 MB, and `scorm_manifest_missing` or `scorm_entry_point_not_found` for a broken package.",
+        "summary": "Process SCORM package",
         "tags": [
           "Products & Courses"
         ],
@@ -87694,6 +88074,7 @@
     },
     "/v1/learner/products/{productId}/lessons/{lessonId}/evaluation": {
       "get": {
+        "description": "Reads the signed-in learner's latest attempt at a lesson's quiz: score, pass or fail, and their answers. Returns null when they haven't attempted the current quiz, including after the school replaces it. Correct answers are included only when the quiz is set to show them.",
         "summary": "Read the signed-in learner's latest attempt at the lesson's current quiz, or null",
         "tags": [
           "Learners"
@@ -87948,6 +88329,8 @@
         "security": []
       },
       "post": {
+        "description": "Grades the signed-in learner's answers to a lesson's quiz, saves the attempt and returns the score and whether they passed. Send the quiz's id as `quizId` and, in `answers`, the chosen option ids for each question id, all from the lesson's content. A learner can make 30 attempts in 10 minutes per product; `quiz_changed` means the quiz was replaced and the lesson must be read again. Passing doesn't complete the lesson.",
+        "summary": "Evaluate learner quiz",
         "tags": [
           "Learners"
         ],
@@ -88386,6 +88769,8 @@
     },
     "/v1/products/{productId}/lessons": {
       "post": {
+        "description": "Adds a lesson to a product. Course lessons are pages (type page, the default) or SCORM; download products take file lessons only. Send a page as Markdown in markdown: headings ## to ####, lists, links, tables, and block tags such as <Video media=\"med_…\" />, <Callout type=\"tip\">…</Callout> and at most one <Quiz>; call `GET /v1/lesson-content-format` for every tag. Leave quiz, question and option IDs out; the saved lesson returns them.",
+        "summary": "Create lesson",
         "tags": [
           "Products & Courses"
         ],
@@ -88812,6 +89197,8 @@
     },
     "/v1/products/{productId}/sections": {
       "get": {
+        "description": "Lists a product's sections in order, without their lessons. Use `GET /v1/products/{productId}` to read the lessons.",
+        "summary": "List sections",
         "tags": [
           "Products & Courses"
         ],
@@ -89127,6 +89514,8 @@
         ]
       },
       "post": {
+        "description": "Adds a section to a product.",
+        "summary": "Create section",
         "tags": [
           "Products & Courses"
         ],
@@ -89478,6 +89867,8 @@
     },
     "/v1/products/{productId}/sections/reorder": {
       "post": {
+        "description": "Sets the order of a product's sections. Pass every sectionId in the order wanted.",
+        "summary": "Reorder sections",
         "tags": [
           "Products & Courses"
         ],
@@ -89817,6 +90208,8 @@
     },
     "/v1/products/{productId}/lessons/reorder": {
       "post": {
+        "description": "Sets the order of lessons within a product's sections. Pass the lessonIds in the order wanted.",
+        "summary": "Reorder lessons",
         "tags": [
           "Products & Courses"
         ],
@@ -90216,6 +90609,7 @@
     },
     "/v1/lesson-content-format": {
       "get": {
+        "description": "Describes what a lesson page may hold, as Markdown: the text syntax, every block tag (<Video>, <Audio>, <PDF>, <File>, <Image>, <Embed>, <Callout>, <Quiz>) with its props and an example, and the size limits. Blocks this school may not add now are listed with the reason (for example trial). Read it before writing lesson Markdown.",
         "summary": "Describe the Markdown a lesson page may hold, including blocks this school may not add now",
         "tags": [
           "Products & Courses"
@@ -90420,6 +90814,7 @@
     },
     "/v1/lessons/{lessonId}": {
       "get": {
+        "description": "Reads one lesson with its page as Markdown (markdown) and as JSON (content), plus contentVersion for the next update. For a page this is its draft when it has one (hasUnpublishedChanges is true), else what learners read. The Markdown includes the quiz's correct answers and IDs.",
         "summary": "Read one lesson with its page content as JSON and Markdown",
         "tags": [
           "Products & Courses"
@@ -90776,6 +91171,8 @@
         ]
       },
       "patch": {
+        "description": "Changes a lesson's title, page, published state or other settings. Send the page as Markdown in markdown (or JSON in content, not both), and with it expectedContentVersion, the contentVersion you last read; if someone changed the lesson since, the call fails with a conflict, so read it again with `GET /v1/lessons/{lessonId}` and reapply the change. Start from the Markdown `GET /v1/lessons/{lessonId}` returns and keep the quiz, question and option IDs in it, so learners' attempts stay attached. A page change is saved as a draft that learners don't see until `POST /v1/lessons/{lessonId}/publish-content`, or until status becomes published, which makes the lesson live with its draft.",
+        "summary": "Update lesson",
         "tags": [
           "Products & Courses"
         ],
@@ -91250,6 +91647,8 @@
         ]
       },
       "delete": {
+        "description": "Deletes a lesson.",
+        "summary": "Delete lesson",
         "tags": [
           "Products & Courses"
         ],
@@ -91520,6 +91919,7 @@
     },
     "/v1/lessons/{lessonId}/publish-content": {
       "post": {
+        "description": "Publishes a lesson page's draft so learners see it. Fails if the draft has an incomplete quiz. Pass expectedContentVersion to publish only the version you read.",
         "summary": "Publish a lesson page's draft content so learners see it; an incomplete quiz is refused",
         "tags": [
           "Products & Courses"
@@ -91951,6 +92351,7 @@
     },
     "/v1/lessons/{lessonId}/discard-draft": {
       "post": {
+        "description": "Throws away a lesson page's unpublished draft and goes back to what learners read.",
         "summary": "Throw away a lesson page's unpublished content and go back to the published version",
         "tags": [
           "Products & Courses"
@@ -92382,6 +92783,8 @@
     },
     "/v1/sections/{sectionId}": {
       "patch": {
+        "description": "Renames a section or changes its settings.",
+        "summary": "Update section",
         "tags": [
           "Products & Courses"
         ],
@@ -92728,6 +93131,8 @@
         ]
       },
       "delete": {
+        "description": "Deletes a section and its lessons.",
+        "summary": "Delete section",
         "tags": [
           "Products & Courses"
         ],
@@ -92998,6 +93403,8 @@
     },
     "/v1/media/upload-authorizations": {
       "post": {
+        "description": "Starts a file upload and returns where and how to send the file: `uploadUrl`, `uploadProtocol`, `uploadMethod`, `uploadHeaders` and `uploadFields`. After sending the file there, save it with `POST /v1/media`, passing the `uploadId` and `authorizationToken` from this response. Files are private unless `accessPolicy` is `public`. Refused with `plan_limit_reached` when the file is too large or doesn't fit in the plan's storage, and with `unsupported_media_type` when `purpose` doesn't take that type of file.",
+        "summary": "Authorize media upload",
         "tags": [
           "Media"
         ],
@@ -93305,6 +93712,8 @@
     },
     "/v1/media": {
       "post": {
+        "description": "Saves an uploaded file to the media library and returns the media item, whose `id` other endpoints take as `mediaId`. Needs the `uploadId` and `authorizationToken` from `POST /v1/media/upload-authorizations`, after the file has been sent. Refused with `invalid_upload_authorization` when the token is wrong or expired, `media_content_mismatch` when the content isn't the type that was declared, and `media_already_registered` when the file is already saved; a file that fails the checks is discarded.",
+        "summary": "Finalize media upload",
         "tags": [
           "Media"
         ],
@@ -93704,6 +94113,8 @@
         ]
       },
       "get": {
+        "description": "Lists the school's media files, newest first, up to 50 a page, with how many places use each one. `category` is `library` (the default) for files the team added or `user_uploads` for files learners uploaded; `search` matches the file name and type, and `accessPolicy` keeps only public or private files. Pass `nextCursor` back as `cursor` for the next page.",
+        "summary": "List media",
         "tags": [
           "Media"
         ],
@@ -94072,6 +94483,8 @@
     },
     "/v1/media/unsplash": {
       "get": {
+        "description": "Searches Unsplash for stock photos. Results can be used as an image URL, but are not added to the media library.",
+        "summary": "Search Unsplash",
         "tags": [
           "Media"
         ],
@@ -94317,6 +94730,8 @@
     },
     "/v1/media/{mediaId}": {
       "get": {
+        "description": "Reads one media file's details, including its URL, size, alt text, access and how many places use it. Takes the `mediaId` from `GET /v1/media`.",
+        "summary": "Get media",
         "tags": [
           "Media"
         ],
@@ -94626,6 +95041,8 @@
         ]
       },
       "patch": {
+        "description": "Changes a media file's alt text, caption or access; the file itself can't be replaced. Takes the `mediaId` from `GET /v1/media`. Only images, video, audio and PDFs can be made public; other types are refused with `unsupported_public_type`.",
+        "summary": "Update media",
         "tags": [
           "Media"
         ],
@@ -95018,6 +95435,8 @@
         ]
       },
       "delete": {
+        "description": "Permanently deletes a media file from the library and from storage. Takes the `mediaId` from `GET /v1/media`. Refused with `media_in_use` while anything uses it; `GET /v1/media/{mediaId}/references` lists where.",
+        "summary": "Delete media",
         "tags": [
           "Media"
         ],
@@ -95278,6 +95697,8 @@
     },
     "/v1/media/{mediaId}/references": {
       "get": {
+        "description": "Lists the places that use a media file, such as lessons, products, pages and community posts, as a `resourceType` and `resourceId`. Takes the `mediaId` from `GET /v1/media`; a file can be deleted only when this list is empty.",
+        "summary": "List media references",
         "tags": [
           "Media"
         ],
@@ -95529,6 +95950,8 @@
     },
     "/v1/memberships": {
       "post": {
+        "description": "Gives a contact access to a product or community without a payment.",
+        "summary": "Grant learner membership",
         "tags": [
           "Learners"
         ],
@@ -95886,6 +96309,7 @@
     },
     "/v1/learner/auth/email-code": {
       "post": {
+        "description": "Emails a 6-digit sign-in code, valid for 10 minutes, to an address for the school named in the `X-School-ID` header. Exchange it at `POST /v1/learner/auth/email-code/verify`. Asking again within 30 seconds is refused with `sign_in_code_cooldown`, too many codes with `sign_in_code_limit`, and an address that must use single sign-on with `sso_required`. When `GET /v1/public/captcha` returns a site key, the `x-captcha-response` header is required.",
         "summary": "Email a learner a sign-in code for this school",
         "tags": [
           "Learners"
@@ -96094,6 +96518,7 @@
     },
     "/v1/learner/auth/email-code/verify": {
       "post": {
+        "description": "Checks the code from `POST /v1/learner/auth/email-code` and signs the learner in, creating their account at the school if they are new. Needs the `X-School-ID` header; the response sets the learner session cookie, and `needsName` is true when the learner still has to give their name. A wrong, used or expired code is refused with `invalid_code`, and a code stops working after 5 attempts.",
         "summary": "Sign a learner in to this school with an emailed code",
         "tags": [
           "Learners"
@@ -96445,6 +96870,7 @@
     },
     "/v1/learner/auth/google": {
       "post": {
+        "description": "Starts Google sign-in for the school in the `X-School-ID` header and returns a `url`, valid for 10 minutes, to open in the learner's browser. Send the school website's `host` and a random `nonce` of at least 32 characters, and keep the nonce in the `courselit.login.nonce` cookie. After Google, the browser returns to `/auth/complete` on that host with a ticket for `POST /v1/auth/tickets/consume`. Refused with `sign_in_method_disabled` when the school doesn't offer Google.",
         "summary": "Start Google sign-in for a school website",
         "tags": [
           "Learners"
@@ -96675,6 +97101,7 @@
     },
     "/v1/learner/auth/sso": {
       "post": {
+        "description": "Starts single sign-on with the identity provider of the school in the `X-School-ID` header and returns a `url` to open in the learner's browser. Takes the same `host`, `nonce` and optional `next` as `POST /v1/learner/auth/google`, and ends the same way, with a ticket for `POST /v1/auth/tickets/consume`. Refused with `sso_not_available` when the school has no active single sign-on.",
         "summary": "Start single sign-on for a school website",
         "tags": [
           "Learners"
@@ -96961,6 +97388,7 @@
     },
     "/v1/auth/tickets/consume": {
       "post": {
+        "description": "Finishes a Google or single sign-on sign-in by exchanging the ticket the browser returned with for a learner session, set as a cookie. Needs the `X-School-ID` header and the `courselit.login.nonce` cookie holding the nonce the sign-in was started with. A ticket works once and for one minute; otherwise it is refused with `invalid_ticket`.",
         "summary": "Swap a sign-in ticket for a school session",
         "tags": [
           "Learners"
@@ -97192,6 +97620,8 @@
     },
     "/v1/learner/auth/sign-out": {
       "post": {
+        "description": "Ends the current learner session and clears its cookie. Other sessions of the learner stay signed in, and the call succeeds even without a session.",
+        "summary": "Sign a learner out",
         "tags": [
           "Learners"
         ],
@@ -97280,6 +97710,8 @@
     },
     "/v1/learner/me": {
       "get": {
+        "description": "Reads the signed-in learner's profile at the school: name, email, photo, bio, headline, location, links and whether they get marketing emails. Returns 401 without a valid session, so it also tells whether someone is signed in.",
+        "summary": "Get the signed-in learner",
         "tags": [
           "Learners"
         ],
@@ -97488,6 +97920,8 @@
         "security": []
       },
       "patch": {
+        "description": "Changes the signed-in learner's name, photo, bio, headline, location, links or marketing email choice; fields left out keep their value, and `links` replaces the whole list. For a new photo, send the `avatarMediaId` from `POST /v1/learner/profile-media`, or null to remove it. Setting `emailUpdatesEnabled` subscribes the learner to the school's marketing emails or unsubscribes them.",
+        "summary": "Update learner profile",
         "tags": [
           "Learners"
         ],
@@ -97817,6 +98251,7 @@
     },
     "/v1/learner/site/code-injection": {
       "get": {
+        "description": "Reads the code snippets a school adds to its website, with the cookie banner settings they run behind. Only the school's owner, signed in to the website as a learner, may read them; anyone else gets a 403. It lets owners preview code that `GET /v1/public/{schoolId}/site/settings` leaves out while the plan keeps it private.",
         "summary": "The school's injected code for its owner while the plan keeps it private (a trial); refused for anyone else",
         "tags": [
           "Learners"
@@ -98058,6 +98493,7 @@
     },
     "/v1/learner/site/cookie-consent": {
       "post": {
+        "description": "Saves a visitor's cookie banner choice in the school's consent log. No sign-in is needed, but the `X-School-ID` header is; send the visitor's `consentId` (a UUID your site keeps in a cookie), the accepted categories and the `revision` from the `cookieConsent` part of `GET /v1/public/{schoolId}/site/settings`. Refused with `unknown_revision` or `categories_do_not_match_action` when they don't fit the banner.",
         "summary": "Record a visitor's cookie consent decision in the school's consent log; signed-in learners are attached to it",
         "tags": [
           "Learners"
@@ -98295,6 +98731,7 @@
     },
     "/v1/learner/site/cookie-consent/link": {
       "post": {
+        "description": "Attaches cookie choices made before signing in to the signed-in learner, using the `consentId` they were saved with in `POST /v1/learner/site/cookie-consent`. Returns how many entries were linked; entries that already belong to a learner are not changed.",
         "summary": "Attach the signed-in learner to the school's unlinked consent log entries made with their consent cookie",
         "tags": [
           "Learners"
@@ -98514,6 +98951,7 @@
     },
     "/v1/learner/me/data-export": {
       "post": {
+        "description": "Returns a copy of the personal data the school holds about the signed-in learner. `format` is `json` (the default) or `zip`, which returns the same data as a base64-encoded archive with a CSV file per list. Limited to 5 exports an hour.",
         "summary": "Download everything the school holds about the signed-in learner",
         "tags": [
           "Learners"
@@ -98865,6 +99303,7 @@
     },
     "/v1/learner/me/deletion-request": {
       "post": {
+        "description": "Records the signed-in learner's request to delete their account and notifies the school's owner and the team members who can delete contacts. Nothing is deleted until the school does it. Asking again within 7 days returns the earlier request without a new notification; the school's owner is refused with `school_owner`.",
         "summary": "Ask the school to delete the signed-in learner's account",
         "tags": [
           "Learners"
@@ -99131,6 +99570,7 @@
         "security": []
       },
       "delete": {
+        "description": "Withdraws the signed-in learner's account deletion request and tells the school to keep the account. Succeeds without doing anything when there is no request.",
         "summary": "Withdraw the signed-in learner's request to delete their account",
         "tags": [
           "Learners"
@@ -99287,6 +99727,8 @@
     },
     "/v1/learner/memberships": {
       "post": {
+        "description": "Gives the signed-in learner access to a product without payment and returns the membership; calling it again is safe. The published product needs a free plan, or no plans at all and not be sold through a paid community plan; otherwise the call is refused with `checkout_required` and the learner has to buy it with `POST /v1/public/{schoolId}/checkout-sessions`. `membership_rejected` means the school has refused this learner.",
+        "summary": "Create learner membership",
         "tags": [
           "Learners"
         ],
@@ -99633,6 +100075,8 @@
     },
     "/v1/learner/products/{productId}/download": {
       "post": {
+        "description": "Creates a download token, valid for 2 days, for a download product the signed-in learner has access to. Fetch the files as a zip from `/v1/learner/downloads/{token}` with the same learner's session. Product ids come from `GET /v1/learner/products`; products of another kind return 404.",
+        "summary": "Create a download link",
         "tags": [
           "Learners"
         ],
@@ -99915,6 +100359,8 @@
     },
     "/v1/learner/checkout": {
       "post": {
+        "description": "Starts a payment for one product plan for the signed-in learner and returns the provider's `checkoutUrl` or `checkoutData` to pay with; access is given once the payment succeeds. Free plans and fully discounted purchases give access at once. Needs an `Idempotency-Key` header, and repeating a key returns the same checkout. Refused with `already_member` when the learner has access, `subscription_past_due` when a renewal is unpaid, and `provider_unavailable` when the school can't take payments.",
+        "summary": "Start a learner checkout",
         "tags": [
           "Learners"
         ],
@@ -100489,6 +100935,8 @@
     },
     "/v1/learner/checkout-sessions/{sessionId}/checkout": {
       "post": {
+        "description": "Starts the payment for a session from `POST /v1/public/{schoolId}/checkout-sessions` as the signed-in learner, with its discount code and extra product, and returns the provider's `checkoutUrl` or `checkoutData`. Purchases with nothing to pay complete at once. Calling it again for the same session returns the same payment, so no idempotency key is needed. Refused with `already_member`, `checkout_session_already_claimed` when another learner started it, or `joining_reason_required` when a community asks for one.",
+        "summary": "Start learner checkout session",
         "tags": [
           "Learners"
         ],
@@ -101319,6 +101767,8 @@
     },
     "/v1/learner/checkouts/{checkoutId}": {
       "get": {
+        "description": "Reads the status of a product checkout the signed-in learner started, by the `id` from `POST /v1/learner/checkout`. Use it after the learner returns from paying to see whether the payment went through. Community checkouts are read with `GET /v1/learner/community-checkouts/{checkoutId}`.",
+        "summary": "Get learner checkout",
         "tags": [
           "Learners"
         ],
@@ -101635,6 +102085,8 @@
     },
     "/v1/learner/lessons/{lessonId}/complete": {
       "post": {
+        "description": "Marks a lesson complete for the signed-in learner; completing a course's last lesson also issues its certificate, if it has one, and returns its id. Needs access to the lesson's product. Refused with `need_to_pass` until the lesson's quiz is passed, `live_session_not_started` before its last live session begins, `scorm_content_incomplete` until its SCORM package has saved progress, and `lesson_locked` before it opens.",
+        "summary": "Mark a lesson complete",
         "tags": [
           "Learners"
         ],
@@ -101931,6 +102383,8 @@
     },
     "/v1/storefront/webhooks/stripe": {
       "post": {
+        "description": "Receives events from a school's own Stripe account and updates purchases: it gives access after a payment, renews or ends subscriptions, and records refunds and disputes. Called by Stripe, not by API clients; the raw body must carry a valid `Stripe-Signature` header. Repeated events are acknowledged with `duplicate: true`, and events unrelated to the school's sales with `status: ignored`.",
+        "summary": "Receive Stripe events",
         "tags": [
           "Storefront & Payments"
         ],
@@ -102151,6 +102605,8 @@
     },
     "/v1/storefront/webhooks/razorpay": {
       "post": {
+        "description": "Receives events from a school's own Razorpay account and updates purchases, subscriptions and the learner's access to match. Called by Razorpay, not by API clients; the raw body must carry a valid `X-Razorpay-Signature` header. Repeated events are acknowledged with `duplicate: true`, and events unrelated to the school's sales with `status: ignored`.",
+        "summary": "Receive Razorpay events",
         "tags": [
           "Storefront & Payments"
         ],
@@ -102371,6 +102827,8 @@
     },
     "/v1/learner/progress": {
       "get": {
+        "description": "Lists the signed-in learner's progress in the product given by the required `productId` query parameter, from `GET /v1/learner/products`, with when each lesson was started and completed. Lessons without progress are left out, and the list is empty when they have no access to the product.",
+        "summary": "List learner progress",
         "tags": [
           "Learners"
         ],
@@ -102659,6 +103117,7 @@
     },
     "/v1/learner/purchases": {
       "get": {
+        "description": "Lists the signed-in learner's payments for products and communities at this school, newest first, with the plan, items, discount, refunded amount and status. Free trials that haven't been charged yet are included, without a `paymentId`. Returns at most the latest 200.",
         "summary": "List the signed-in learner's purchases and receipts at this school",
         "tags": [
           "Learners"
@@ -102952,6 +103411,8 @@
     },
     "/v1/learner/certificates": {
       "get": {
+        "description": "Lists the certificates issued to the signed-in learner, oldest first, each with a `verificationId` that others can check at `GET /v1/public/{schoolId}/certificates/{verificationId}`. Revoked certificates are included, with `revokedAt` set.",
+        "summary": "List learner certificates",
         "tags": [
           "Learners"
         ],
@@ -103138,6 +103599,8 @@
     },
     "/v1/public/{schoolId}/certificates/{verificationId}": {
       "get": {
+        "description": "Confirms that a school issued a certificate and returns the learner's name, the course, the issue date and the certificate's design. Accepts the `verificationId` or the certificate's id. Unknown and revoked certificates return 404.",
+        "summary": "Verify certificate",
         "tags": [
           "Certificates"
         ],
@@ -103294,6 +103757,8 @@
     },
     "/v1/certificate-templates": {
       "get": {
+        "description": "Lists the school's certificate templates.",
+        "summary": "List certificate templates",
         "tags": [
           "Certificates"
         ],
@@ -103475,6 +103940,8 @@
         ]
       },
       "post": {
+        "description": "Creates a certificate template.",
+        "summary": "Create certificate template",
         "tags": [
           "Certificates"
         ],
@@ -103786,6 +104253,8 @@
     },
     "/v1/certificate-templates/{templateId}": {
       "patch": {
+        "description": "Changes a certificate template's design or text.",
+        "summary": "Update certificate template",
         "tags": [
           "Certificates"
         ],
@@ -104158,6 +104627,8 @@
     },
     "/v1/billing/catalog": {
       "get": {
+        "description": "Lists the CourseLit plans a school can buy, with prices in minor units, billing intervals, what each plan allows and the free trial days the signed-in account would get. These are the plans schools pay CourseLit for, not the plans a school sells. `POST /v1/school/billing/checkout` needs the `catalogRevision` from here. Works with a browser session or OAuth, not an API key.",
+        "summary": "Get billing catalog",
         "tags": [
           "Platform Billing"
         ],
@@ -104435,6 +104906,8 @@
     },
     "/v1/billing/entitlement": {
       "get": {
+        "description": "Reads which paid CourseLit plan the school has and the status of that subscription; `entitled` is true only when a paid plan is active. Needs the `billing:read` permission. Works with a browser session or OAuth, not an API key.",
+        "summary": "Get entitlement",
         "tags": [
           "Platform Billing"
         ],
@@ -104651,6 +105124,8 @@
     },
     "/v1/schools": {
       "get": {
+        "description": "Lists the schools whose team the signed-in account belongs to, and whether the account may create another one (`canCreateSchool`). Use a school's `id` in the `X-School-Id` header to choose the school for other requests. Works with a browser session or OAuth, not an API key.",
+        "summary": "List schools",
         "tags": [
           "School & Team"
         ],
@@ -104961,6 +105436,8 @@
         ]
       },
       "post": {
+        "description": "Creates a school owned by the signed-in account and selects it for the browser session. On the hosted product it stays offline until `POST /v1/school/billing/checkout` is completed, and an account can create only so many a day (`school_creation_limit`); a self-hosted installation has one school, created by its super admin (`school_limit_reached`). Refused with `subdomain_taken` when the address is in use; check it first with `GET /v1/schools/subdomain-availability`. Works only from a signed-in browser session.",
+        "summary": "Create school",
         "tags": [
           "School & Team"
         ],
@@ -105470,6 +105947,8 @@
     },
     "/v1/school/team": {
       "get": {
+        "description": "Lists the school's team members with their permissions, the invitations still waiting for an answer, and the caller's own membership as `viewer`. The `id` values here are what the other team endpoints take. Works only from a signed-in browser session.",
+        "summary": "List school team",
         "tags": [
           "School & Team"
         ],
@@ -105769,6 +106248,8 @@
     },
     "/v1/school/team/members/{userId}": {
       "delete": {
+        "description": "Removes someone from the school's team, which ends their admin access at once and any community moderator role; they stay a contact of the school. Pass the member's `id` from `GET /v1/school/team` as `userId`. The owner can't be removed (`owner_cannot_be_removed`), and team members can't remove someone who holds permissions they may not grant themselves. Works only from a signed-in browser session.",
+        "summary": "Remove school team member",
         "tags": [
           "School & Team"
         ],
@@ -106021,6 +106502,8 @@
         "security": []
       },
       "patch": {
+        "description": "Replaces a team member's permissions with the list you send. Pass the member's `id` from `GET /v1/school/team` as `userId`, and its `version` as `expectedVersion` to be refused with `version_conflict` if someone changed the member meanwhile. You can't change the owner or yourself, or grant permissions you may not pass on. Works only from a signed-in browser session.",
+        "summary": "Update school team member",
         "tags": [
           "School & Team"
         ],
@@ -106419,6 +106902,8 @@
     },
     "/v1/school/team/leave": {
       "post": {
+        "description": "Takes the signed-in person off the school's team, which ends their admin access at once and any community moderator role. The owner is refused with `sole_owner` and has to hand over the school first with `POST /v1/school/team/transfer-ownership`. Works only from a signed-in browser session.",
+        "summary": "Leave school team",
         "tags": [
           "School & Team"
         ],
@@ -106607,6 +107092,8 @@
     },
     "/v1/school/team/transfer-ownership": {
       "post": {
+        "description": "Makes another team member the owner of the school. The previous owner stays on the team without any permissions until the new owner grants some. Takes the member's `id` from `GET /v1/school/team` as `targetMemberId`. Only the owner can do this, from a browser session signed in within the last 10 minutes (`recent_authentication_required`).",
+        "summary": "Transfer school ownership",
         "tags": [
           "School & Team"
         ],
@@ -106939,6 +107426,8 @@
     },
     "/v1/school/team/invitations": {
       "post": {
+        "description": "Invites someone to the school's team by email with the permissions you list, and emails them a link that works for 7 days. At least one permission is needed (`permissions_required`), and you can't grant ones you may not pass on. Refused with `already_member` or `already_invited` when it applies, `sso_linked_account` when the address belongs to a learner with single sign-on, and `invite_limit_reached` or `too_many_pending_invites` when the school sends too many. Works only from a signed-in browser session.",
+        "summary": "Create school team invitation",
         "tags": [
           "School & Team"
         ],
@@ -107177,6 +107666,8 @@
     },
     "/v1/school/team/invitations/{invitationId}/resend": {
       "post": {
+        "description": "Emails a pending team invitation again with a new link that works for 7 days; the earlier link stops working. Takes the `invitationId` from `GET /v1/school/team`. Counts toward the school's daily invitations, so it can be refused with `invite_limit_reached`. Works only from a signed-in browser session.",
+        "summary": "Resend school team invitation",
         "tags": [
           "School & Team"
         ],
@@ -107392,6 +107883,8 @@
     },
     "/v1/school/team/invitations/{invitationId}": {
       "delete": {
+        "description": "Cancels a pending team invitation, so its link stops working. The invited person isn't told. Takes the `invitationId` from `GET /v1/school/team`; an invitation that was already answered or cancelled answers 404. Works only from a signed-in browser session.",
+        "summary": "Revoke school team invitation",
         "tags": [
           "School & Team"
         ],
@@ -107590,6 +108083,8 @@
     },
     "/v1/school/payment-settings": {
       "get": {
+        "description": "Reads the school's payment settings: the payment provider, its saved keys (secrets are not returned), whether its payment webhook is connected, and what the provider can do for free trials (trials: supported, paymentMethod always or optional, maxDays).",
+        "summary": "Get school payment settings",
         "tags": [
           "Storefront & Payments"
         ],
@@ -107947,6 +108442,8 @@
         ]
       },
       "patch": {
+        "description": "Changes the school's payment provider or its keys. The chosen provider must end up with both keys (Stripe: publishableKey and secretKey; Razorpay: keyId and keySecret), counting keys already saved; otherwise it is refused with the missing field. Saving a provider's keys also registers the payment webhook on that account. This changes how customers pay.",
+        "summary": "Update school payment settings",
         "tags": [
           "Storefront & Payments"
         ],
@@ -108405,6 +108902,7 @@
     },
     "/v1/school/plan-features": {
       "get": {
+        "description": "Lists the features the school's CourseLit plan includes (for example scorm or audit_log) and the largest file staff may upload (maxUploadBytes, null for no limit), to explain why an action or upload is refused.",
         "summary": "The features the school's CourseLit plan includes, such as scorm, audit_log and remove_branding, and the largest file it lets staff upload",
         "tags": [
           "School & Team"
@@ -108563,6 +109061,7 @@
     },
     "/v1/school/audit-events": {
       "get": {
+        "description": "Lists the school's audit log, newest first: who changed what and when. Needs the Business plan. Billing events are not included.",
         "summary": "The school's audit log, newest first (Business plan)",
         "tags": [
           "School & Team"
@@ -108847,6 +109346,8 @@
     },
     "/v1/school/code-injection": {
       "get": {
+        "description": "Lists the school's code snippets, the custom code added to every public page, in injection order: each one's id, name (shown to visitors as a service in the cookie banner), code, location (head or body) and the cookie consent category its code waits for (necessary, preferences, analytics or marketing).",
+        "summary": "Get school code injection",
         "tags": [
           "School Website"
         ],
@@ -109087,6 +109588,8 @@
         ]
       },
       "patch": {
+        "description": "Replaces the school's whole list of code snippets (`codeSnippets`, up to 30, in injection order). Each snippet has a name (up to 100 characters, e.g. \"Google Analytics\"), code (up to 16384 characters), location (head or body) and category (necessary, preferences, analytics or marketing): its code waits until a visitor accepts that category, and necessary runs at once, so never use necessary for code that tracks visitors or sets non-essential cookies. Keep a snippet's `id` to update it; leave it out to add one; leave a snippet out to delete it, so read the current list first. The code runs for all visitors.",
+        "summary": "Update school code injection",
         "tags": [
           "School Website"
         ],
@@ -109443,6 +109946,8 @@
     },
     "/v1/school/cookie-consent": {
       "get": {
+        "description": "Reads the storefront's cookie consent banner: whether it asks visitors for consent, its title, description and privacy policy link (null means the default), each category's description and the services listed under it (read-only: the names of the code snippets that wait for that category), the categories the school's code snippets use, and the current revision.",
+        "summary": "Get cookie consent settings",
         "tags": [
           "School & Team"
         ],
@@ -109744,6 +110249,8 @@
         ]
       },
       "patch": {
+        "description": "Changes the storefront's cookie consent banner: turning consent on or off, its title, description, privacy policy link, or a category's description (null restores the default). The services listed under each category come from the code snippets' names, so rename a snippet to change them. Changing what the banner shows asks every visitor again; turning it off runs all custom code without consent.",
+        "summary": "Update cookie consent settings",
         "tags": [
           "School & Team"
         ],
@@ -110170,6 +110677,8 @@
     },
     "/v1/school/website/pages": {
       "get": {
+        "description": "Lists the school website's pages with their publish status.",
+        "summary": "List school website pages",
         "tags": [
           "School Website"
         ],
@@ -110532,6 +111041,8 @@
         ]
       },
       "post": {
+        "description": "Creates a draft page on the school website.",
+        "summary": "Create school website page",
         "tags": [
           "School Website"
         ],
@@ -110962,6 +111473,8 @@
     },
     "/v1/school/website/pages/{pageId}": {
       "get": {
+        "description": "Reads one website page, including its draft and published content.",
+        "summary": "Get school website page",
         "tags": [
           "School Website"
         ],
@@ -111521,6 +112034,8 @@
         ]
       },
       "patch": {
+        "description": "Changes a website page's draft: title, slug, SEO or layout. A layout replaces the whole page, so read the page first and send its header and footer back. Text, lists and links a block leaves out stay empty, and a block name that doesn't exist is refused. Nothing goes live until `POST /v1/school/website/pages/{pageId}/publish`.",
+        "summary": "Update school website page",
         "tags": [
           "School Website"
         ],
@@ -112211,6 +112726,8 @@
         ]
       },
       "delete": {
+        "description": "Permanently deletes a website page.",
+        "summary": "Delete school website page",
         "tags": [
           "School Website"
         ],
@@ -112528,6 +113045,8 @@
     },
     "/v1/school/website/branding": {
       "get": {
+        "description": "Reads the website's branding: site title, tagline, logo and the active theme.",
+        "summary": "Get school website branding",
         "tags": [
           "School Website"
         ],
@@ -112851,6 +113370,8 @@
         ]
       },
       "patch": {
+        "description": "Changes the website's title, tagline, logo or active theme.",
+        "summary": "Update school website branding",
         "tags": [
           "School Website"
         ],
@@ -113311,6 +113832,8 @@
     },
     "/v1/school/website/branding/themes": {
       "get": {
+        "description": "Lists the school's custom website themes.",
+        "summary": "List school website branding themes",
         "tags": [
           "School Website"
         ],
@@ -113602,6 +114125,8 @@
         ]
       },
       "post": {
+        "description": "Creates a custom website theme.",
+        "summary": "Create school website branding theme",
         "tags": [
           "School Website"
         ],
@@ -113967,6 +114492,8 @@
     },
     "/v1/school/website/branding/themes/{themeId}": {
       "patch": {
+        "description": "Changes a custom website theme's colours and styles.",
+        "summary": "Update school website branding theme",
         "tags": [
           "School Website"
         ],
@@ -114394,6 +114921,8 @@
     },
     "/v1/school/website/pages/{pageId}/publish": {
       "post": {
+        "description": "Publishes a page's draft so visitors see it.",
+        "summary": "Publish school website page",
         "tags": [
           "School Website"
         ],
@@ -114813,6 +115342,8 @@
     },
     "/v1/school/website/pages/{pageId}/discard-draft": {
       "post": {
+        "description": "Throws away a page's unpublished draft and goes back to the published version.",
+        "summary": "Discard school website page",
         "tags": [
           "School Website"
         ],
@@ -115374,6 +115905,8 @@
     },
     "/v1/school/website/blogs/{blogId}/publish": {
       "post": {
+        "description": "Publishes a blog post's draft so visitors see it.",
+        "summary": "Publish school website blog",
         "tags": [
           "School Website"
         ],
@@ -115793,6 +116326,8 @@
     },
     "/v1/school/website/blogs": {
       "get": {
+        "description": "Lists the school's blog posts with their publish status.",
+        "summary": "List school website blogs",
         "tags": [
           "School Website"
         ],
@@ -116155,6 +116690,8 @@
         ]
       },
       "post": {
+        "description": "Creates a draft blog post.",
+        "summary": "Create school website blog",
         "tags": [
           "School Website"
         ],
@@ -116585,6 +117122,8 @@
     },
     "/v1/school/website/blogs/{blogId}": {
       "get": {
+        "description": "Reads one blog post, including its draft and published content.",
+        "summary": "Get school website blog",
         "tags": [
           "School Website"
         ],
@@ -117106,6 +117645,8 @@
         ]
       },
       "patch": {
+        "description": "Changes a blog post's draft: title, slug, body or SEO. Nothing goes live until `POST /v1/school/website/blogs/{blogId}/publish`.",
+        "summary": "Update school website blog",
         "tags": [
           "School Website"
         ],
@@ -117772,6 +118313,8 @@
         ]
       },
       "delete": {
+        "description": "Permanently deletes a blog post.",
+        "summary": "Delete school website blog",
         "tags": [
           "School Website"
         ],
@@ -118089,6 +118632,8 @@
     },
     "/v1/school/website/blogs/{blogId}/unpublish": {
       "post": {
+        "description": "Takes a published blog post off the site; its writing stays as a draft to publish again later.",
+        "summary": "Unpublish school website blog",
         "tags": [
           "School Website"
         ],
@@ -118556,6 +119101,8 @@
     },
     "/v1/school/website/blogs/{blogId}/discard-draft": {
       "post": {
+        "description": "Throws away a blog post's unpublished draft and goes back to the published version.",
+        "summary": "Discard school website blog",
         "tags": [
           "School Website"
         ],
@@ -119079,6 +119626,8 @@
     },
     "/v1/schools/{schoolId}": {
       "patch": {
+        "description": "Changes school settings: the learner-side language (`locale`: en, es, fr, de, pt-BR or it; your own content is not translated), currency, the school's time zone (`timeZone`, an IANA name such as Europe/Berlin; new events and scheduled posts default to it), whether to hide the CourseLit badge, the learner upload limit, and search visibility (`hideFromSearch` keeps every crawler out before launch; `blockAiTraining`, on by default, blocks AI training crawlers while AI search stays allowed), and how checkout shows the \"Email me about other courses\" box (`checkoutMarketingBox`: `ticked`, the default, subscribes buyers unless they untick it; `unticked` subscribes only those who tick it; `hidden` never subscribes buyers at checkout).",
+        "summary": "Update school",
         "tags": [
           "School & Team"
         ],
@@ -119614,6 +120163,8 @@
     },
     "/v1/school/hosts": {
       "get": {
+        "description": "Lists the custom domains attached to the school and their verification status.",
+        "summary": "List school hosts",
         "tags": [
           "School & Team"
         ],
@@ -119839,6 +120390,8 @@
         ]
       },
       "post": {
+        "description": "Attaches a custom domain to the school and returns the DNS records to add.",
+        "summary": "Create school host",
         "tags": [
           "School & Team"
         ],
@@ -120214,6 +120767,8 @@
     },
     "/v1/school/hosts/{hostname}/verify": {
       "post": {
+        "description": "Checks the DNS records for a custom domain and marks it verified when they are right.",
+        "summary": "Verify school host",
         "tags": [
           "School & Team"
         ],
@@ -120616,6 +121171,8 @@
     },
     "/v1/school/hosts/{hostname}": {
       "delete": {
+        "description": "Detaches a custom domain from the school.",
+        "summary": "Delete school host",
         "tags": [
           "School & Team"
         ],
@@ -120877,6 +121434,7 @@
     },
     "/v1/sso/connections": {
       "get": {
+        "description": "Lists the school's single sign-on connections with their status, verified email domains and the values to enter at the identity provider. Secrets are never returned.",
         "summary": "List the school's single sign-on connections",
         "tags": [
           "School & Team"
@@ -121194,6 +121752,7 @@
         ]
       },
       "post": {
+        "description": "Creates a SAML connection through which the school's learners can sign in with their organization's identity provider. Send the provider's `metadataXml`, or at least its `idpEntityId` (`idp_entity_id_required`). It starts as a draft: add and verify a domain, test it, then turn it on with `POST /v1/sso/connections/{connectionId}/activate`. A school can have 10 connections (`too_many_connections`), and the owner is emailed about the change. Only the owner can do this, from a browser session signed in within the last 10 minutes.",
         "summary": "Create a draft single sign-on connection",
         "tags": [
           "School & Team"
@@ -121676,6 +122235,7 @@
     },
     "/v1/sso/connections/{connectionId}": {
       "get": {
+        "description": "Reads one single sign-on connection: status, identity provider settings, domains and the DNS record to publish for each, and whether it was tested and the plan allows it. Secrets are never returned.",
         "summary": "Read a single sign-on connection",
         "tags": [
           "School & Team"
@@ -122049,6 +122609,7 @@
         ]
       },
       "patch": {
+        "description": "Changes a connection's name, sign-in URL, certificates, subject attribute, enforcement or session length. Takes the `connectionId` from `GET /v1/sso/connections`. Changing the sign-in URL, certificates or subject attribute of a connection that is on sends it back to draft and signs out everyone who came through it, until it is tested and turned on again. The identity provider's entity ID can't change (`idp_entity_id_immutable`); create a new connection instead. The owner is emailed. Only the owner can do this, from a browser session signed in within the last 10 minutes.",
         "summary": "Change a single sign-on connection",
         "tags": [
           "School & Team"
@@ -122531,6 +123092,7 @@
         "security": []
       },
       "delete": {
+        "description": "Permanently deletes a connection with its domains and learners' links to it, and signs out everyone who came through it. Takes the `connectionId` from `GET /v1/sso/connections`. The learners' accounts stay, and the owner is emailed. Only the owner can do this, from a browser session signed in within the last 10 minutes.",
         "summary": "Delete a single sign-on connection",
         "tags": [
           "School & Team"
@@ -122731,6 +123293,7 @@
     },
     "/v1/sso/connections/{connectionId}/domains": {
       "post": {
+        "description": "Adds an email domain to a connection and returns the DNS TXT record (`verificationRecord`) that proves the school owns it. Publish the record, then call `POST /v1/sso/connections/{connectionId}/domains/{domain}/verify`. Takes the `connectionId` from `GET /v1/sso/connections`. Refused with `domain_already_added` when any of the school's connections has the domain, and `too_many_domains` above 20. Only the owner can do this, from a browser session signed in within the last 10 minutes.",
         "summary": "Add an email domain to a single sign-on connection",
         "tags": [
           "School & Team"
@@ -123115,6 +123678,7 @@
     },
     "/v1/sso/connections/{connectionId}/domains/{domain}/verify": {
       "post": {
+        "description": "Looks up the domain's DNS TXT record and marks the domain as verified when it is found. A missing record isn't an error: the response has `verified` set to false, so try again once DNS has updated. Takes a domain added with `POST /v1/sso/connections/{connectionId}/domains`; a school gets 30 checks an hour. Keep the record in place, because it is checked again every week. Only the owner can do this, from a browser session signed in within the last 10 minutes.",
         "summary": "Check the DNS record that proves the school owns an email domain",
         "tags": [
           "School & Team"
@@ -123499,6 +124063,7 @@
     },
     "/v1/sso/connections/{connectionId}/domains/{domain}": {
       "delete": {
+        "description": "Removes an email domain and its verification from a connection. Adding it again gives a new DNS record to publish. Takes the `connectionId` and domain from `GET /v1/sso/connections`, and the owner is emailed. Only the owner can do this, from a browser session signed in within the last 10 minutes.",
         "summary": "Remove an email domain from a single sign-on connection",
         "tags": [
           "School & Team"
@@ -123708,6 +124273,7 @@
     },
     "/v1/sso/connections/{connectionId}/test": {
       "post": {
+        "description": "Starts a test sign-in for a draft or active connection and returns the `url` to open in the browser within 10 minutes. The test doesn't sign anyone in as a learner. `returnUrl` must be a page of the admin app (`return_url_not_allowed`); the browser comes back to it with the test's id in the `ssoTest` query parameter, for `GET /v1/sso/connections/{connectionId}/test-results/{requestId}`. Refused with `incomplete_configuration` when the sign-in URL or certificate is missing. Only the owner can do this, from a browser session signed in within the last 10 minutes.",
         "summary": "Start a test sign-in; returns the URL to open",
         "tags": [
           "School & Team"
@@ -123996,6 +124562,7 @@
     },
     "/v1/sso/connections/{connectionId}/test-results/{requestId}": {
       "get": {
+        "description": "Reads what the identity provider sent in a test sign-in: whether it worked, the reason if not, and the subject, email, name and attributes. The `requestId` is the `ssoTest` value on the return URL of `POST /v1/sso/connections/{connectionId}/test`. Only the person who started the test can read it, for 15 minutes; after that it answers 404. Works only from the owner's signed-in browser session.",
         "summary": "Read the result of a test sign-in this admin started",
         "tags": [
           "School & Team"
@@ -124259,6 +124826,7 @@
     },
     "/v1/sso/connections/{connectionId}/activate": {
       "post": {
+        "description": "Turns a connection on, so learners can sign in through it. It needs complete settings (`incomplete_configuration`), a verified domain (`no_verified_domain`), a passed test of the current settings (`not_tested`), a plan with single sign-on (`plan_required`) and no other connection turned on (`another_connection_active`). If it is required for its domains, learners on them who signed in another way are signed out. The owner is emailed. Only the owner can do this, from a browser session signed in within the last 10 minutes.",
         "summary": "Turn a tested single sign-on connection on",
         "tags": [
           "School & Team"
@@ -124751,6 +125319,7 @@
     },
     "/v1/sso/connections/{connectionId}/disable": {
       "post": {
+        "description": "Turns a connection off and signs out everyone who came through it. Its settings, domains and learners' links stay, so it can be turned on again with `POST /v1/sso/connections/{connectionId}/activate`. The owner is emailed. Only the owner can do this, from a browser session signed in within the last 10 minutes.",
         "summary": "Turn a single sign-on connection off and end its sessions",
         "tags": [
           "School & Team"
@@ -125131,6 +125700,7 @@
     },
     "/v1/sso/identities/{schoolAccountId}": {
       "delete": {
+        "description": "Removes the link between a learner's account and their identity provider, and ends their single sign-on sessions. The account and its purchases stay. Pass the contact's `id` from `GET /v1/contacts` as `schoolAccountId`; a learner without a link answers 404. The owner is emailed. Only the owner can do this, from a browser session signed in within the last 10 minutes.",
         "summary": "Remove a learner's single sign-on link and end their SSO sessions",
         "tags": [
           "School & Team"
@@ -125330,6 +125900,7 @@
     },
     "/v1/school/login-methods": {
       "get": {
+        "description": "Reads which sign-in methods the school's learners can use (email codes, Google, single sign-on) and which are on right now.",
         "summary": "Read which sign-in methods the school's learners can use",
         "tags": [
           "School & Team"
@@ -125522,6 +126093,7 @@
         ]
       },
       "patch": {
+        "description": "Turns learner sign-in with email codes or Google on or off. Turning a method off signs out learners who used it. At least one method always stays on. This changes how learners sign in.",
         "summary": "Turn learner sign-in methods on or off",
         "tags": [
           "School & Team"
@@ -125799,6 +126371,7 @@
     },
     "/v1/schools/subdomain-availability": {
       "get": {
+        "description": "Checks whether a `subdomain` can be used for a new school. When it can't, `reason` is `invalid` or `taken`, and a taken one comes with up to three free `suggestions`. Nothing is reserved, so `POST /v1/schools` can still find it taken. Works only from a signed-in browser session.",
         "summary": "Check whether a school address is free",
         "tags": [
           "School & Team"
@@ -125916,6 +126489,7 @@
     },
     "/v1/school/billing/checkout": {
       "post": {
+        "description": "Starts buying a CourseLit plan for the school and returns the `checkoutUrl` where the owner pays. Take `plan`, `interval` and `catalogRevision` from `GET /v1/billing/catalog`; an outdated revision is refused with `billing_catalog_changed`. A school that already has a plan is refused with `active_subscription_exists`, and a self-hosted one with `billing_not_available`. Works only from the owner's signed-in browser session.",
         "summary": "Start the CourseLit plan checkout for the school (hosted only)",
         "tags": [
           "School & Team"
@@ -126207,6 +126781,7 @@
     },
     "/v1/school/billing": {
       "get": {
+        "description": "Reads the school's CourseLit plan: its price, status, trial and period end, and whether it can be cancelled or resumed now. On a self-hosted installation `billingAvailable` is false and there is no plan. Works only from the owner's signed-in browser session.",
         "summary": "Get the school's CourseLit plan",
         "tags": [
           "School & Team"
@@ -126422,6 +126997,7 @@
     },
     "/v1/school/billing/usage": {
       "get": {
+        "description": "Reads how much storage the school uses and how many marketing emails it has sent this month, next to what its plan allows. `allowed` is null when unlimited, and `used` is null when the count can't be read right now. Works only from the owner's signed-in browser session.",
         "summary": "What the school has used against each limit of its CourseLit plan",
         "tags": [
           "School & Team"
@@ -126595,6 +127171,7 @@
     },
     "/v1/school/billing/cancel": {
       "post": {
+        "description": "Schedules the school's CourseLit plan to end when the paid period does; the school keeps the plan until then. Undo it before that date with `POST /v1/school/billing/resume`. Refused with `billing_not_available` on a self-hosted installation. Works only from the owner's signed-in browser session.",
         "summary": "Cancel the school's CourseLit plan at the end of the paid period (hosted only)",
         "tags": [
           "School & Team"
@@ -126942,6 +127519,7 @@
     },
     "/v1/school/billing/resume": {
       "post": {
+        "description": "Undoes a scheduled cancellation, so the school's CourseLit plan renews and is charged as before. It works while `canResume` is true in `GET /v1/school/billing`. Refused with `billing_not_available` on a self-hosted installation. Works only from the owner's signed-in browser session.",
         "summary": "Resume a scheduled cancellation of the school's CourseLit plan (hosted only)",
         "tags": [
           "School & Team"
@@ -127289,6 +127867,7 @@
     },
     "/v1/school/onboarding": {
       "get": {
+        "description": "Reads how far the setup wizard is, its saved draft, and the checklist of what the school still has to do, such as connecting payments or publishing legal pages. Checklist items are worked out from the school's current state. Works only from the owner's signed-in browser session.",
         "summary": "Get the school's setup wizard state and onboarding checklist",
         "tags": [
           "School & Team"
@@ -127521,6 +128100,7 @@
         "security": []
       },
       "patch": {
+        "description": "Saves the setup wizard's step, status and draft, hides the checklist or the resume prompt, or marks checklist items as done with `markDone`. The top-level fields of `draft` are merged into the saved draft; anything you leave out stays as it is. Works only from the owner's signed-in browser session.",
         "summary": "Save setup wizard progress or change the onboarding checklist",
         "tags": [
           "School & Team"
@@ -127872,6 +128452,7 @@
     },
     "/v1/ai-connections": {
       "get": {
+        "description": "Lists the AI assistants the signed-in user has given access to their account, with when each was connected and last used, and the `mcpUrl` for connecting another. Only the user's own connections are listed. Works only from a signed-in browser session.",
         "summary": "List the AI assistants the signed-in user connected over MCP",
         "tags": [
           "School & Team"
@@ -127987,6 +128568,7 @@
     },
     "/v1/ai-connections/{connectionId}": {
       "delete": {
+        "description": "Removes an AI assistant's access to the signed-in user's account and deletes its tokens; it has to be authorized again to reconnect. Takes the `connectionId` from `GET /v1/ai-connections`. Works only from a signed-in browser session.",
         "summary": "Disconnect an AI assistant and revoke its tokens",
         "tags": [
           "School & Team"
@@ -128130,6 +128712,8 @@
     },
     "/api/school/select": {
       "post": {
+        "description": "Chooses the school that requests from the signed-in account use when they don't send an `X-School-Id` header. Takes a school's `id` from `GET /v1/schools`; a school whose team the account isn't on is refused. Works only from a signed-in browser session.",
+        "summary": "Select school",
         "tags": [
           "School & Team"
         ],
@@ -128337,6 +128921,7 @@
     },
     "/v1/api-keys": {
       "get": {
+        "description": "Lists the school's API keys that haven't been revoked, expired ones included, with their permissions, who created them and when they were last used. The keys themselves are never shown again, only a `prefix` to recognize them by. Works only from the owner's signed-in browser session.",
         "summary": "List the school's active API keys (school owner, session only)",
         "tags": [
           "School & Team"
@@ -128575,6 +129160,7 @@
         "security": []
       },
       "post": {
+        "description": "Creates an API key for this school with exactly the permissions you list. The full `key` is only in this response, so store it now. `expiresAt` is optional and at most about two years ahead (`api_key_expiry_out_of_range`); a school can have 50 active keys (`api_key_limit_reached`). Only the owner can do this, from a browser session signed in within the last 10 minutes.",
         "summary": "Create an API key; the full key is returned only in this response (school owner, session only)",
         "tags": [
           "School & Team"
@@ -128989,6 +129575,7 @@
     },
     "/v1/api-keys/{publicId}": {
       "delete": {
+        "description": "Revokes an API key at once, so requests with it are refused; this can't be undone. Pass the key's `id` from `GET /v1/api-keys` as `publicId`. Works only from the owner's signed-in browser session.",
         "summary": "Revoke an API key immediately (school owner, session only)",
         "tags": [
           "School & Team"
@@ -129187,6 +129774,8 @@
     },
     "/v1/invitations": {
       "post": {
+        "description": "Invites someone to the school's team by email with the permissions you list, and emails them a link that works for 7 days. It does the same as `POST /v1/school/team/invitations`, with the same limits and refusals, such as `permissions_required`, `already_member` and `already_invited`. Works only from a signed-in browser session.",
+        "summary": "Create invitation",
         "tags": [
           "School & Team"
         ],
@@ -129421,6 +130010,8 @@
     },
     "/v1/team-invitations/preview": {
       "post": {
+        "description": "Shows a team invitation before it is answered: the school's name, who sent it, the permissions and when it expires. Takes the `invitationId` and `token` from the emailed link. The signed-in account's verified email must be the invited address, and an expired, answered or cancelled invitation answers 404. Works only from a signed-in browser session.",
+        "summary": "Preview team invitation",
         "tags": [
           "School & Team"
         ],
@@ -129723,6 +130314,8 @@
     },
     "/v1/team-invitations/accept": {
       "post": {
+        "description": "Adds the signed-in account to the school's team with the invitation's permissions and returns the `schoolId`. Takes the `invitationId` and `token` from the emailed link. The account's verified email must be the invited address, and an expired, answered or cancelled invitation answers 404. Refused with `already_member`, `sso_linked_account`, or `inviter_ineligible` when whoever sent it may no longer grant these permissions. Works only from a signed-in browser session.",
+        "summary": "Accept team invitation",
         "tags": [
           "School & Team"
         ],
@@ -130008,6 +130601,8 @@
     },
     "/v1/team-invitations/reject": {
       "post": {
+        "description": "Declines a team invitation, so its link stops working; the school can invite the person again. Takes the `invitationId` and `token` from the emailed link. The signed-in account's verified email must be the invited address. Works only from a signed-in browser session.",
+        "summary": "Reject team invitation",
         "tags": [
           "School & Team"
         ],
@@ -130276,6 +130871,8 @@
     },
     "/v1/invitations/accept": {
       "post": {
+        "description": "Accepts a team invitation with only its `token`, adds the signed-in account to the school's team and returns the `schoolId`. The account's own verified email must be the invited address, whatever `email` you send. `POST /v1/team-invitations/accept` does the same with the `invitationId` as well, and refuses for the same reasons. Works only from a signed-in browser session.",
+        "summary": "Accept invitation",
         "tags": [
           "School & Team"
         ],
@@ -130561,6 +131158,8 @@
     },
     "/v1/invitations/{invitationId}": {
       "delete": {
+        "description": "Cancels a pending team invitation, so its link stops working. Takes the `invitationId` from `GET /v1/school/team`, and does the same as `DELETE /v1/school/team/invitations/{invitationId}`. Works only from a signed-in browser session.",
+        "summary": "Revoke invitation",
         "tags": [
           "School & Team"
         ],
@@ -130758,6 +131357,7 @@
     },
     "/v1/community": {
       "get": {
+        "description": "Reads the school's main community, if it has one, without needing its id.",
         "summary": "Get the school's community",
         "tags": [
           "Communities"
@@ -131316,6 +131916,7 @@
     },
     "/v1/notification-preferences": {
       "get": {
+        "description": "Lists every kind of notification a team member can get, such as new sales, enrolments and community activity, and whether the signed-in person gets each one in the app and by email. Preferences are per person and school. Works only from a signed-in browser session.",
         "summary": "List the signed-in team member's notification preferences",
         "tags": [
           "Notifications"
@@ -131493,6 +132094,7 @@
     },
     "/v1/notification-preferences/{type}": {
       "patch": {
+        "description": "Turns one kind of notification on or off for the signed-in person, in the app and by email. Takes the `type` from `GET /v1/notification-preferences`, and needs both `appEnabled` and `emailEnabled`. Other team members aren't affected. Works only from a signed-in browser session.",
         "summary": "Update one of the signed-in team member's notification preferences",
         "tags": [
           "Notifications"
@@ -131802,6 +132404,7 @@
     },
     "/v1/school/mails/settings": {
       "get": {
+        "description": "Reads the school's mailing address (postalAddress), the postal address printed in every marketing email's footer. It is null until it is set.",
         "summary": "Get the school's mailing settings",
         "tags": [
           "Contacts & Marketing"
@@ -131987,6 +132590,7 @@
         ]
       },
       "patch": {
+        "description": "Sets the school's mailing address, printed in every marketing email's footer and required before any marketing email goes out. Send postalAddress: line1, optional line2, city (required), optional region and postalCode, and an ISO 3166-1 alpha-2 country code.",
         "summary": "Update the school's mailing settings",
         "tags": [
           "Contacts & Marketing"
@@ -132282,6 +132886,7 @@
     },
     "/v1/school/mails/delivery": {
       "get": {
+        "description": "Reads whether the school's email is set up to send, and what is still missing.",
         "summary": "Show whether the school's email goes out through its own mailing team",
         "tags": [
           "Contacts & Marketing"
@@ -132441,6 +133046,7 @@
     },
     "/v1/school/mails/newsletter-signup": {
       "get": {
+        "description": "Reads whether newsletter signups on the school's website use double opt-in (doubleOptIn): a confirmation email first, subscribed only once the link in it is clicked.",
         "summary": "Get how newsletter signups are subscribed",
         "tags": [
           "Contacts & Marketing"
@@ -132589,6 +133195,7 @@
         ]
       },
       "patch": {
+        "description": "Turns double opt-in for the school's newsletter signup forms on or off (doubleOptIn). With it on, each signup gets a confirmation email and is subscribed only after clicking its link. Turning it on fails while the school can't send email.",
         "summary": "Turn double opt-in for newsletter signups on or off",
         "tags": [
           "Contacts & Marketing"
@@ -132870,6 +133477,7 @@
     },
     "/v1/school/mails/sequences": {
       "get": {
+        "description": "Lists the school's email sequences with their status.",
         "summary": "List broadcasts and sequences",
         "tags": [
           "Contacts & Marketing"
@@ -133073,6 +133681,7 @@
         ]
       },
       "post": {
+        "description": "Creates a draft email sequence.",
         "summary": "Create a broadcast or sequence",
         "tags": [
           "Contacts & Marketing"
@@ -133306,6 +133915,7 @@
     },
     "/v1/school/mails/sequences/{sequenceId}": {
       "get": {
+        "description": "Reads one email sequence and its emails by sequenceId.",
         "summary": "Get a broadcast or sequence",
         "tags": [
           "Contacts & Marketing"
@@ -133513,6 +134123,7 @@
         ]
       },
       "patch": {
+        "description": "Renames a broadcast or sequence, or changes its settings, including who gets it: filter and excludeFilter take the same filters as `POST /v1/contacts/filter-preview`, so preview the audience there first. An empty filters list means every subscribed contact.",
         "summary": "Update a broadcast or sequence",
         "tags": [
           "Contacts & Marketing"
@@ -134310,6 +134921,7 @@
         ]
       },
       "delete": {
+        "description": "Permanently deletes an email sequence.",
         "summary": "Delete a broadcast or sequence",
         "tags": [
           "Contacts & Marketing"
@@ -134515,6 +135127,7 @@
     },
     "/v1/school/mails/sequences/{sequenceId}/stats": {
       "get": {
+        "description": "Reads a sequence's delivery numbers: sent, opened, clicked and unsubscribed.",
         "summary": "Get a broadcast or sequence's delivery statistics",
         "tags": [
           "Contacts & Marketing"
@@ -134724,6 +135337,7 @@
     },
     "/v1/school/mails/sequences/{sequenceId}/subscribers": {
       "get": {
+        "description": "Lists the contacts (name and email) who have received a sequence, a page at a time.",
         "summary": "List the contacts who have received a broadcast or sequence",
         "tags": [
           "Contacts & Marketing"
@@ -135033,6 +135647,7 @@
     },
     "/v1/school/mails/sequences/{sequenceId}/start": {
       "post": {
+        "description": "Starts a sequence, which begins emailing real contacts.",
         "summary": "Start sending a broadcast or sequence (session or OAuth only)",
         "tags": [
           "Contacts & Marketing"
@@ -135307,6 +135922,7 @@
     },
     "/v1/school/mails/sequences/{sequenceId}/pause": {
       "post": {
+        "description": "Pauses a running sequence. Emails already sent are not recalled.",
         "summary": "Pause a broadcast or sequence",
         "tags": [
           "Contacts & Marketing"
@@ -135584,6 +136200,7 @@
     },
     "/v1/school/mails/sequences/{sequenceId}/emails": {
       "post": {
+        "description": "Adds an email to a sequence.",
         "summary": "Add an email to a broadcast or sequence",
         "tags": [
           "Contacts & Marketing"
@@ -135879,6 +136496,7 @@
     },
     "/v1/school/mails/sequences/{sequenceId}/emails/{emailId}": {
       "patch": {
+        "description": "Changes an email in a sequence: subject, body or delay.",
         "summary": "Update an email of a broadcast or sequence",
         "tags": [
           "Contacts & Marketing"
@@ -136185,6 +136803,7 @@
         ]
       },
       "delete": {
+        "description": "Removes an email from a sequence.",
         "summary": "Delete an email from a broadcast or sequence",
         "tags": [
           "Contacts & Marketing"
@@ -136398,6 +137017,7 @@
     },
     "/v1/school/mails/sequences/{sequenceId}/emails/{emailId}/test": {
       "post": {
+        "description": "Sends one sequence email to a test address so it can be checked before the sequence starts.",
         "summary": "Send a test copy of an email to up to five addresses, or to the caller (session or OAuth only)",
         "tags": [
           "Contacts & Marketing"
@@ -136745,6 +137365,7 @@
     },
     "/v1/school/mails/system-templates": {
       "get": {
+        "description": "Lists the built-in emails the school sends automatically, such as sign-in codes and receipts.",
         "summary": "List the built-in email templates",
         "tags": [
           "Contacts & Marketing"
@@ -136905,6 +137526,7 @@
     },
     "/v1/school/mails/templates": {
       "get": {
+        "description": "Lists the school's saved email templates.",
         "summary": "List the school's email templates",
         "tags": [
           "Contacts & Marketing"
@@ -137080,6 +137702,7 @@
         ]
       },
       "post": {
+        "description": "Saves a new email template.",
         "summary": "Create an email template",
         "tags": [
           "Contacts & Marketing"
@@ -137331,6 +137954,7 @@
     },
     "/v1/school/mails/templates/{templateId}/duplicate": {
       "post": {
+        "description": "Copies an email template under a new name.",
         "summary": "Duplicate an email template",
         "tags": [
           "Contacts & Marketing"
@@ -137552,6 +138176,7 @@
     },
     "/v1/school/mails/templates/{templateId}": {
       "get": {
+        "description": "Reads one email template by templateId.",
         "summary": "Get an email template",
         "tags": [
           "Contacts & Marketing"
@@ -137759,6 +138384,7 @@
         ]
       },
       "patch": {
+        "description": "Changes an email template's name or content.",
         "summary": "Update an email template",
         "tags": [
           "Contacts & Marketing"
@@ -138073,6 +138699,7 @@
         ]
       },
       "delete": {
+        "description": "Permanently deletes an email template.",
         "summary": "Delete an email template",
         "tags": [
           "Contacts & Marketing"
