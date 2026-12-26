@@ -493,6 +493,23 @@ describe.serial("school website", () => {
     }
   });
 
+  it("refuses a site title made only of spaces (#1345)", async () => {
+    const { runtime, admin } = await setup();
+    try {
+      const path = "/v1/school/website/branding";
+      const refused = await admin("PATCH", path, { title: "   " });
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({ details: { reason: "invalid_title" } });
+      for (const title of ["Inkwell", "", null]) {
+        const saved = await admin("PATCH", path, { title });
+        expect(saved.status).toBe(200);
+        expect(saved.body).toMatchObject({ title });
+      }
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("serves branding, themes, and code injection to the storefront", async () => {
     const { runtime, world, admin, publicGet, clock } = await setup();
     try {

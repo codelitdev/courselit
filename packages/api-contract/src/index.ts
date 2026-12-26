@@ -311,7 +311,7 @@ export const listProductsQuerySchema = z.object({
 export const createProductBodySchema = z.object({
   kind: z.enum(["course", "download"]).default("course"),
   slug: z.string().trim().min(1).max(200).optional(),
-  title: z.string().min(1).max(200),
+  title: z.string().trim().min(1).max(200),
   description: z.string().max(8000).default(""),
   /** Downloads only: free for an email address. Also creates its one free plan. */
   leadMagnet: z.boolean().optional(),
@@ -320,7 +320,7 @@ export const createProductBodySchema = z.object({
 export const updateProductBodySchema = z.object({
   status: z.enum(["draft", "published"]).optional(),
   slug: z.string().trim().min(1).max(200).optional(),
-  title: z.string().min(1).max(200).optional(),
+  title: z.string().trim().min(1).max(200).optional(),
   description: z.string().max(8000).optional(),
   featuredImage: mediaRefSchema.nullable().optional(),
   privacy: z.enum(["public", "unlisted"]).optional(),

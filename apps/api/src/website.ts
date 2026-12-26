@@ -611,6 +611,8 @@ export async function updateWebsiteBranding(
       .limit(1);
     if (!theme) return invalid("theme_not_found");
   }
+  // Empty or null means no title of its own; only spaces is a mistake.
+  if (patch.title && !patch.title.trim()) return invalid("invalid_title");
   const logoRejection = await brandingLogoRejection(db, schoolId, patch.logo);
   if (logoRejection) return invalid(logoRejection);
   return db.transaction(async (tx) => {

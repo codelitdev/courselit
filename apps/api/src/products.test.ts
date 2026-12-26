@@ -643,4 +643,28 @@ describe.serial("product listing", () => {
 
     await runtime.close();
   });
+
+  it("refuses product titles made only of spaces (#1345)", async () => {
+    const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
+    const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });
+    const world = await seedWorld(runtime, clock);
+    const send = (method: "POST" | "PATCH", path: string, title: string) =>
+      dispatch(runtime, {
+        method,
+        path,
+        headers: {
+          cookie: world.owner.sessionCookie,
+          "x-school-id": world.schoolA.publicId,
+        },
+        body: { title },
+      });
+    const product = `/v1/products/${world.noteA.publicId}`;
+    expect((await send("POST", "/v1/products", "   ")).status).toBe(400);
+    expect((await send("PATCH", product, "   ")).status).toBe(400);
+    const renamed = await send("PATCH", product, " Sketching ");
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toMatchObject({ title: "Sketching" });
+
+    await runtime.close();
+  });
 });
