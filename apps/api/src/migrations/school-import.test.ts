@@ -1,10 +1,10 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import type { Bundle } from "@courselit/migration-bundle";
 import { eq } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import type { MediaLitAsset } from "../media.js";
 import { MediaLitRequestError } from "../media-lit-client.js";
-import { createPgliteRuntime, freezeRuntimeClock } from "../runtime.js";
+import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "../runtime.js";
 import { readLessonQuiz } from "@courselit/lesson-content";
 import { importSchoolBundle } from "./school-import.js";
 import { verifySchoolImport } from "./verify.js";
@@ -83,9 +83,17 @@ function bundle(overrides: Record<string, unknown[]> = {}, domainId = DOMAIN_ID)
   };
 }
 
+const openRuntimes: Runtime[] = [];
+
+afterEach(async () => {
+  // Newest first: each runtime restores the `fetch` it wrapped.
+  for (const runtime of openRuntimes.splice(0).reverse()) await runtime.close();
+});
+
 async function setup() {
   const clock = freezeRuntimeClock(new Date("2026-12-19T00:00:00.000Z"));
   const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });
+  openRuntimes.push(runtime);
   const schools = () => runtime.db.select().from(schema.schools);
   const users = (email: string) =>
     runtime.db.select().from(schema.user).where(eq(schema.user.email, email));

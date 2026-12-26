@@ -2,7 +2,7 @@
  * The made-up 0.74 databases (`@courselit/migration-bundle/fixtures`) moved
  * whole: bundle format, every importer, and the read-back.
  */
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import {
   fixtureBundle,
   migrationsSkipped,
@@ -13,7 +13,7 @@ import {
 import { eq } from "drizzle-orm";
 import * as schema from "../db/schema/index.js";
 import { productSales } from "../checkout-items.js";
-import { createPgliteRuntime, freezeRuntimeClock } from "../runtime.js";
+import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "../runtime.js";
 import type { AppDb } from "../types.js";
 import { importSchoolBundle } from "./school-import.js";
 import { upgradeV0Bundle } from "./v0-upgrade.js";
@@ -21,9 +21,17 @@ import { upgradeV0Bundle } from "./v0-upgrade.js";
 /** What the export leaves behind (packages/cli/src/migrate/export.ts). */
 const SIGN_IN_STATE = ["sessions", "accounts", "apikeys"];
 
+const openRuntimes: Runtime[] = [];
+
+afterEach(async () => {
+  // Newest first: each runtime restores the `fetch` it wrapped.
+  for (const runtime of openRuntimes.splice(0).reverse()) await runtime.close();
+});
+
 async function move(database: V0Database, name: string) {
   const clock = freezeRuntimeClock(new Date("2026-12-22T00:00:00.000Z"));
   const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });
+  openRuntimes.push(runtime);
   const bundle = await fixtureBundle(database, name, { omit: SIGN_IN_STATE });
   const report = await importSchoolBundle(runtime.db, { bundle, clock, mode: "apply", oneSchool: true });
   return { db: runtime.db, report };

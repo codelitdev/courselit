@@ -50,6 +50,8 @@ function migratedPgliteDataDir(): Promise<Blob> {
     try {
       await migrate(drizzle(template), { migrationsFolder });
       await assertNoSeededRows(template);
+      // Without it, every copy would replay the migrations from the WAL.
+      await template.exec("CHECKPOINT");
       return await template.dumpDataDir("none");
     } finally {
       await template.close();

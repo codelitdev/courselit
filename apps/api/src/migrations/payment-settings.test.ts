@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { Bundle } from "@courselit/migration-bundle";
 import * as schema from "../db/schema/index.js";
 import { parseStoredPaymentSettings } from "../payments.js";
-import { createPgliteRuntime, freezeRuntimeClock } from "../runtime.js";
+import { createPgliteRuntime, freezeRuntimeClock, type Runtime } from "../runtime.js";
 import { isV0WebhookUrl, paymentSettingsFromV0 } from "./payment-settings.js";
 import { importSchoolBundle } from "./school-import.js";
 
@@ -42,6 +42,7 @@ type Call = { method: string; url: string; body?: string };
 const originalFetch = globalThis.fetch;
 let calls: Call[];
 let respond: (call: Call) => Response;
+const openRuntimes: Runtime[] = [];
 
 beforeEach(() => {
   process.env.INTEGRATIONS_ENCRYPTION_KEY = "test-secret-that-is-at-least-thirty-two-characters";
@@ -59,7 +60,9 @@ beforeEach(() => {
   }) as typeof fetch;
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // Newest first: each runtime restores the `fetch` it wrapped.
+  for (const runtime of openRuntimes.splice(0).reverse()) await runtime.close();
   globalThis.fetch = originalFetch;
 });
 
@@ -72,6 +75,7 @@ async function run(
 ) {
   const clock = freezeRuntimeClock(new Date("2026-12-19T00:00:00.000Z"));
   const runtime = await createPgliteRuntime({ clock, billingMode: "oss" });
+  openRuntimes.push(runtime);
   const report = await importSchoolBundle(runtime.db, {
     bundle: bundle(settings),
     clock,
