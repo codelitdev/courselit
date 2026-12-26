@@ -257,6 +257,13 @@ export async function updateScormRuntimeState(
   const access = await loadScormLessonAccess(db, input, clock.now());
   if (!access.ok) return access;
   return db.transaction(async (tx) => {
+    // Packages save several values at once. Each save rewrites the whole state,
+    // so they take turns, or the later one would drop what the other saved.
+    await tx
+      .select({ id: schema.learnerMemberships.id })
+      .from(schema.learnerMemberships)
+      .where(eq(schema.learnerMemberships.id, access.value.membership.id))
+      .for("no key update");
     const rows = await tx
       .select({ state: schema.scormRuntimeStates.state })
       .from(schema.scormRuntimeStates)

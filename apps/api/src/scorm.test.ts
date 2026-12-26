@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { createPublicId, uuidv7 } from "@codelitdev/platform";
+import type { PGlite } from "@electric-sql/pglite";
 import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
 import { zipSync } from "fflate";
 import { scormPackageReady } from "./catalog.js";
 import * as schema from "./db/schema/index.js";
@@ -12,6 +14,7 @@ import { parseScormManifest } from "./scorm.js";
 import { seedWorld } from "./seed.js";
 import { uploadIds } from "./test-media.js";
 import { ensureLiveLesson } from "./test-live-lesson.js";
+import type { AppDb } from "./types.js";
 
 function cookieFrom(headers?: Record<string, string>) {
   const header = headers?.["Set-Cookie"];
@@ -435,6 +438,26 @@ describe.serial("SCORM runtime", () => {
         cmi: { core: { lesson_status: "incomplete" }, suspend_data: "chapter-1" },
       },
     });
+
+    // Saves sent together take turns, so none drops what another one saved.
+    // The test database never runs two at once, so this checks the lock.
+    const queries: string[] = [];
+    const db = drizzle(runtime.client as PGlite, {
+      schema,
+      logger: { logQuery: (query) => queries.push(query) },
+    }) as unknown as AppDb;
+    await dispatch({ ...runtime, db }, {
+      method: "POST",
+      path: `/v1/learner/products/${productId}/lessons/${lessonId}/scorm/runtime`,
+      headers: { cookie: learnerCookie, "x-school-id": world.schoolA.publicId },
+      body: { element: "cmi.core.lesson_location", value: "2" },
+    });
+    const locked = queries.findIndex((query) =>
+      /from "learner_memberships" .* for no key update$/.test(query),
+    );
+    const read = queries.findIndex((query) => /from "scorm_runtime_states"/.test(query));
+    expect(locked).toBeGreaterThan(-1);
+    expect(read).toBeGreaterThan(locked);
 
     const compatibilityUpdate = await dispatch(runtime, {
       method: "POST",
