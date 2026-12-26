@@ -1160,16 +1160,30 @@ export async function drainSystemEmailQueue(
   const concurrency = Math.max(1, options.concurrency ?? systemEmailConcurrency());
   const send = options.send ?? sendSystemMail;
   await requeueStaleSystemEmails(db, clock.now());
+  if (options.shouldStop?.()) return 0;
+  // The queue is polled every second and is usually empty: look once before
+  // starting the lanes, which would each look too.
+  const [first] = await claimSystemEmailJobs(db, clock.now(), 1);
+  if (!first) return 0;
   let processed = 0;
-  const lane = async () => {
-    while (!options.shouldStop?.()) {
-      const [job] = await claimSystemEmailJobs(db, clock.now(), 1);
-      if (!job) return;
+  const lane = async (claimed?: typeof first) => {
+    let job = claimed;
+    while (true) {
+      if (!job) {
+        if (options.shouldStop?.()) return;
+        [job] = await claimSystemEmailJobs(db, clock.now(), 1);
+        if (!job) return;
+      }
       processed += 1;
       await deliverSystemEmailJob(db, job, clock, logger, send);
+      job = undefined;
     }
   };
-  await Promise.all(Array.from({ length: concurrency }, lane));
+  await Promise.all(
+    Array.from({ length: concurrency }, (_, index) =>
+      lane(index === 0 ? first : undefined),
+    ),
+  );
   return processed;
 }
 
