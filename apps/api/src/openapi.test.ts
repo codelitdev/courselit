@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { contract } from "@courselit/api-contract";
+import { OPERATION_DESCRIPTIONS } from "./mcp-tools/operation-descriptions.js";
 import { createOpenApiDocument } from "./openapi.js";
+import { operationTitle, REFERENCE_DESCRIPTIONS } from "./openapi-descriptions/index.js";
 
 describe("CourseLit OpenAPI tags", () => {
   const document = createOpenApiDocument("https://api.example.test");
@@ -111,11 +113,10 @@ describe("CourseLit OpenAPI tags", () => {
 
 describe("CourseLit OpenAPI operation ids", () => {
   const document = createOpenApiDocument("https://api.example.test");
+  type Operation = { operationId?: string; summary?: string; description?: string };
   const operations = Object.values(document.paths).flatMap((item) =>
     ["get", "post", "put", "patch", "delete"].flatMap((method) => {
-      const operation = (item as Record<string, { operationId?: string } | undefined>)[
-        method
-      ];
+      const operation = (item as Record<string, Operation | undefined>)[method];
       return operation ? [operation] : [];
     }),
   );
@@ -125,5 +126,58 @@ describe("CourseLit OpenAPI operation ids", () => {
     expect(ids.every((id) => typeof id === "string" && id.length > 0)).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(ids)).toEqual(new Set(Object.keys(contract)));
+  });
+
+  it("gives every operation a title and a description", () => {
+    const missing = operations.filter(
+      ({ summary, description }) => !summary?.trim() || !description?.trim(),
+    );
+    // A new operation needs an entry in OPERATION_DESCRIPTIONS when it is an AI
+    // tool, or else in openapi-descriptions.
+    expect(missing.map(({ operationId }) => operationId)).toEqual([]);
+  });
+
+  it("speaks to API clients, not to AI assistants", () => {
+    const tools = /`?\b(?:apply_course_outline|(?:list|get|create|update|delete|publish)_[a-z_]+)\b/;
+    const spoken = operations.filter(
+      ({ description = "" }) =>
+        tools.test(description) ||
+        /confirm with the user|ask (?:them|the user)|connected user/i.test(description),
+    );
+    expect(spoken.map(({ operationId }) => operationId)).toEqual([]);
+    const deleted = operations.find(({ operationId }) => operationId === "deleteEvent");
+    expect(deleted?.description).toContain("`POST /v1/events/{eventId}/cancel`");
+  });
+
+  it("points only to endpoints that exist", () => {
+    const paths = document.paths as Record<string, Record<string, unknown> | undefined>;
+    for (const { operationId, description = "" } of operations) {
+      for (const [, method, path] of description.matchAll(/`([A-Z]+) (\/[^`]*)`/g)) {
+        expect({ operationId, path, exists: Boolean(paths[path!]?.[method!.toLowerCase()]) }).toEqual({
+          operationId,
+          path: path!,
+          exists: true,
+        });
+      }
+    }
+  });
+
+  it("writes text only for operations that exist and have none", () => {
+    for (const operationId of Object.keys(REFERENCE_DESCRIPTIONS)) {
+      expect(Object.keys(contract)).toContain(operationId);
+      expect(Object.keys(OPERATION_DESCRIPTIONS)).not.toContain(operationId);
+    }
+  });
+
+  it("never names the services behind CourseLit", () => {
+    for (const { summary, description } of operations) {
+      expect(`${summary} ${description}`).not.toMatch(/sendlit|frontlit|medialit/i);
+    }
+  });
+
+  it("makes titles from operation ids", () => {
+    expect(operationTitle("listEventRsvps")).toBe("List event RSVPs");
+    expect(operationTitle("processScormPackage")).toBe("Process SCORM package");
+    expect(operationTitle("learnerMe")).toBe("Get the signed-in learner");
   });
 });
