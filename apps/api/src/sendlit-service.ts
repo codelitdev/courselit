@@ -122,6 +122,16 @@ class EmailNotReadyError extends Error {
 /** Raised when a change to a sequence can't be saved as it was sent. */
 class SequenceChangeError extends Error {}
 
+/** Whether `order` lists every one of `ids` exactly once and nothing else. */
+export function isCompleteOrder(order: readonly string[], ids: readonly string[]): boolean {
+  const listed = new Set(order);
+  return (
+    order.length === ids.length &&
+    listed.size === ids.length &&
+    ids.every((id) => listed.has(id))
+  );
+}
+
 const MAX_EMAIL_DELAY_HOURS = 10 * 365 * 24;
 
 /** An email's wait in hours as the milliseconds the mailing service keeps. */
@@ -908,8 +918,20 @@ export async function updateSequence(
     db,
     schoolId,
     clock,
-    async (auth, cfg) =>
-      fromSendLitSequence(
+    async (auth, cfg) => {
+      if (input.emailsOrder) {
+        // A sequence with a wrong order runs without sending anything.
+        const sequence = await getSendLitSequence(auth.teamApiKey, sequenceId, {
+          config: cfg,
+        });
+        const emailIds = (sequence.emails ?? []).map((email) => email.emailId);
+        if (!isCompleteOrder(input.emailsOrder, emailIds)) {
+          throw new SequenceChangeError(
+            "emailsOrder must list every email of the sequence exactly once. Reload it to see its current emails.",
+          );
+        }
+      }
+      return fromSendLitSequence(
         await updateSendLitSequence(
           auth.teamApiKey,
           sequenceId,
@@ -918,7 +940,8 @@ export async function updateSequence(
             config: cfg,
           },
         ),
-      ),
+      );
+    },
     config,
   );
 }

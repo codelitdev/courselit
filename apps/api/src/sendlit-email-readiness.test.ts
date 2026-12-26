@@ -9,7 +9,9 @@ import {
   addSequenceEmail,
   assertSequenceEmailsReady,
   emailDelayInMillis,
+  isCompleteOrder,
   startSequence,
+  updateSequence,
   updateSequenceEmail,
 } from "./sendlit-service.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
@@ -151,6 +153,10 @@ describe("sending through the service", () => {
       if (url.endsWith("/sequences/seq_1") && method === "GET") {
         return jsonResponse(state.sequence);
       }
+      if (url.endsWith("/sequences/seq_1") && method === "PATCH") {
+        state.patched.push(JSON.parse(String(init?.body)));
+        return jsonResponse(state.sequence);
+      }
       if (url.includes("/emails/e1") && method === "PATCH") {
         state.patched.push(JSON.parse(String(init?.body)));
         // SendLit answers an email update with the whole sequence.
@@ -289,6 +295,38 @@ describe("sending through the service", () => {
     }
   });
 
+  it("refuses an email order that isn't exactly the sequence's emails (#1388)", async () => {
+    const { runtime, clock, schoolId } = await setup();
+    const state = {
+      sequence: {
+        sequenceId: "seq_1",
+        type: "sequence",
+        emailsOrder: ["e1", "e2"],
+        emails: [email(), email({ emailId: "e2" })],
+      },
+      started: [] as string[],
+      patched: [] as unknown[],
+    };
+    mockService(state);
+    const update = (input: Parameters<typeof updateSequence>[4]) =>
+      updateSequence(runtime.db, schoolId, clock, "seq_1", input);
+    try {
+      for (const emailsOrder of [["email_x"], ["e1"], ["e1", "e1"], []]) {
+        const refused = await update({ emailsOrder });
+        expect(refused.ok ? null : refused.error).toMatchObject({
+          code: "validation_failed",
+          safeDetails: { reason: expect.stringContaining("exactly once") },
+        });
+      }
+      expect(state.patched).toHaveLength(0);
+      expect((await update({ emailsOrder: ["e2", "e1"] })).ok).toBe(true);
+      expect((await update({ title: "Renamed" })).ok).toBe(true);
+      expect(state.patched).toEqual([{ emailsOrder: ["e2", "e1"] }, { title: "Renamed" }]);
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("refuses to start a broadcast with an empty subject", async () => {
     const { runtime, clock, schoolId } = await setup();
     const state = {
@@ -397,5 +435,16 @@ describe("emailDelayInMillis", () => {
     expect(Number.isInteger(emailDelayInMillis(0.1))).toBe(true);
     expect(emailDelayInMillis(87_600)).toBe(315_360_000_000);
     expect(() => emailDelayInMillis(87_601)).toThrow("at most");
+  });
+});
+
+describe("isCompleteOrder", () => {
+  it("accepts every id once, in any order", () => {
+    expect(isCompleteOrder(["b", "a"], ["a", "b"])).toBe(true);
+    expect(isCompleteOrder([], [])).toBe(true);
+    expect(isCompleteOrder(["a"], ["a", "b"])).toBe(false);
+    expect(isCompleteOrder(["a", "a"], ["a", "b"])).toBe(false);
+    expect(isCompleteOrder(["a", "c"], ["a", "b"])).toBe(false);
+    expect(isCompleteOrder(["a", "b", "b"], ["a", "b"])).toBe(false);
   });
 });
