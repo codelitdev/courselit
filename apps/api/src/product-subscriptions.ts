@@ -420,11 +420,34 @@ export async function cancelProductCustomerSubscription(
   );
 }
 
+/** Whether a community plan gives the learner this product now. */
+async function hasPlanIncludedAccess(
+  db: AppDb,
+  input: { schoolId: string; schoolAccountId: string; productPublicId: string },
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: schema.learnerMemberships.id })
+    .from(schema.learnerMemberships)
+    .where(
+      and(
+        eq(schema.learnerMemberships.schoolId, input.schoolId),
+        eq(schema.learnerMemberships.schoolAccountId, input.schoolAccountId),
+        eq(schema.learnerMemberships.entityType, "product"),
+        eq(schema.learnerMemberships.entityId, input.productPublicId),
+        eq(schema.learnerMemberships.isIncludedInPlan, true),
+        eq(schema.learnerMemberships.status, "active"),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
 /**
  * A creator removes a customer's access to a product now. Any running
  * subscription is cancelled immediately at the provider first, so the
  * customer is not charged again; one-time, free and granted access is simply
- * revoked.
+ * revoked. Access a community plan gives is refused with the reason: it
+ * follows the community membership, not this product.
  */
 export async function removeProductCustomerAccess(
   db: AppDb,
@@ -436,9 +459,18 @@ export async function removeProductCustomerAccess(
   const loaded = await loadCustomerMembership(db, ctx, input);
   if (!loaded.ok) return loaded;
   const { membership, account } = loaded.value;
-  if (!membership) return failure("not_found");
-  if (membership.status === "expired" || membership.status === "rejected") {
-    return conflict("access_already_removed");
+  if (
+    !membership ||
+    membership.status === "expired" ||
+    membership.status === "rejected"
+  ) {
+    const fromPlan = await hasPlanIncludedAccess(db, {
+      schoolId: account.schoolId,
+      schoolAccountId: account.id,
+      productPublicId: input.productPublicId,
+    });
+    if (fromPlan) return conflict("access_from_community_plan");
+    return membership ? conflict("access_already_removed") : failure("not_found");
   }
   const record = await subscriptionRecordFor(db, membership);
   const running =

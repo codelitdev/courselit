@@ -47,4 +47,4 @@ The customer's progress is kept, but to give them access again you need to invit
 
 </Callout>
 
-**Remove access** is not offered for memberships that are already **Expired** or **Rejected**.
+**Remove access** is not offered for memberships that are already **Expired** or **Rejected**. If the access comes from a [community plan](/docs/communities/plans) that includes the product, it can't be removed here: remove the person from the community, or take the product out of the plan.

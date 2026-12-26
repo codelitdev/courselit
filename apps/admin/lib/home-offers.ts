@@ -59,11 +59,15 @@ export function homeOffers(
 export async function loadHomeOffers(schoolId: string): Promise<CourseLitHomeOffer[]> {
   const base = `/api/v1/public/${encodeURIComponent(schoolId)}`;
   const [products, community, plans] = await Promise.all([
-    websiteRequest<{ items?: PublicProduct[] }>(`${base}/products?limit=6`).catch(
+    websiteRequest<{ items?: PublicProduct[] }>(
+      schoolId,
+      `${base}/products?limit=6`,
+    ).catch(() => null),
+    websiteRequest<PublicCommunity>(schoolId, `${base}/communities/community`).catch(
       () => null,
     ),
-    websiteRequest<PublicCommunity>(`${base}/communities/community`).catch(() => null),
     websiteRequest<{ items?: PublicPlan[] }>(
+      schoolId,
       `${base}/communities/community/plans`,
     ).catch(() => null),
   ]);

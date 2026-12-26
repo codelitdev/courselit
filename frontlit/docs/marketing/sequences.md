@@ -6,7 +6,7 @@ nav_order: 60
 
 A sequence is a series of emails that goes out automatically. Someone enters the sequence when its **trigger** happens, for example when they subscribe, get a tag, or get access to a product, and then receives each email after the wait you set. Sequences are good for welcome series, course onboarding and re-engagement.
 
-Open **Marketing** then **Sequences** to see all your sequences. Each row shows the title, a status (**Active**, **Paused** or **Draft**), how many emails it has and how many contacts are currently in it. The buttons at the end of a row activate or pause the sequence, or delete it. Deleting from the list happens straight away, without a confirmation.
+Open **Marketing** then **Sequences** to see all your sequences. Each row shows the title, a status (**Active**, **Paused** or **Draft**), how many emails it has and how many contacts are currently in it. The buttons at the end of a row activate or pause the sequence, or delete it. Deleting asks you to confirm first, and tells you if the sequence is active and how many contacts are in it.
 
 You need the `contacts:write` permission to create and change sequences.
 
@@ -78,7 +78,7 @@ The **On send, tag contact** setting adds or removes one tag on the contact when
 
 ## Save, activate and pause
 
-Edits are not saved in the background. Click **Save** to keep them. If you try to leave with unsaved changes, the browser asks you first, and some actions such as **Activate** and **Edit content** save them for you.
+Edits are not saved in the background. Click **Save** to keep them. If you try to leave with unsaved changes, you are asked first, and some actions such as **Activate** and **Edit content** save them for you.
 
 Click **Activate** to start the sequence. Click **Pause** to stop it. While it is paused, nobody new enters.
 

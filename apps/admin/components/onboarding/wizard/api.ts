@@ -170,6 +170,12 @@ export const createSchool = (body: {
   currency: string;
 }) => request<CreatedSchool>("/api/v1/schools", { method: "POST", body });
 
+/** `active` once the school's site is up; null when the school isn't listed. */
+export const getSchoolStatus = (schoolId: string): Promise<string | null> =>
+  request<{ items?: Array<{ id: string; status?: string }> }>("/api/v1/schools").then(
+    (body) => body.items?.find((item) => item.id === schoolId)?.status ?? null,
+  );
+
 export const selectSchool = (schoolId: string) =>
   request<void>("/api/school/select", { method: "POST", body: { schoolId } });
 
@@ -368,9 +374,15 @@ function textDoc(body: string): Record<string, unknown> {
     .filter(Boolean);
   return {
     type: "doc",
-    content: paragraphs.map((text) => ({
+    content: paragraphs.map((paragraph) => ({
       type: "paragraph",
-      content: [{ type: "text", text }],
+      // A single line break stays a line break for learners.
+      content: paragraph
+        .split("\n")
+        .flatMap((line, index) => [
+          ...(index > 0 ? [{ type: "hardBreak" }] : []),
+          ...(line ? [{ type: "text", text: line }] : []),
+        ]),
     })),
   };
 }

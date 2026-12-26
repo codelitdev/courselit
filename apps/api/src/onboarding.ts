@@ -1,10 +1,10 @@
 import type { Clock } from "@codelitdev/platform";
 import { createPlatformError, type PlatformError } from "@codelitdev/platform";
-import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { legacySubdomainsAmong } from "./legacy-schools.js";
 import { schoolAcceptsPayments } from "./payment-readiness.js";
-import { getMailingSettings } from "./sendlit-service.js";
+import { getMailingSettings, listSequences } from "./sendlit-service.js";
 import type { AppDb } from "./types.js";
 import { isReservedSubdomain } from "@courselit/api-contract/school-subdomain";
 
@@ -136,6 +136,63 @@ async function legalDone(db: AppDb, schoolId: string): Promise<boolean> {
   return hasContent("terms") && hasContent("privacy");
 }
 
+/**
+ * Done once the homepage was published after the school was created with it.
+ * The editor only publishes when something changed.
+ */
+async function homeDone(db: AppDb, schoolId: string): Promise<boolean> {
+  const pages = await db
+    .select({ id: schema.websitePages.id })
+    .from(schema.websitePages)
+    .where(
+      and(
+        eq(schema.websitePages.schoolId, schoolId),
+        eq(schema.websitePages.slug, ""),
+        gt(schema.websitePages.publishedAt, schema.websitePages.createdAt),
+      ),
+    )
+    .limit(1);
+  return pages.length > 0;
+}
+
+/** What starts a sequence that greets someone new. */
+const WELCOME_TRIGGERS: ReadonlySet<string> = new Set([
+  "subscriber:added",
+  "community:joined",
+  "product:purchased",
+]);
+
+/** An active sequence that greets new people with at least one published email. */
+export function isWelcomeSequence(sequence: {
+  status?: string | null;
+  triggerType?: string | null;
+  emails?: ReadonlyArray<{ published?: boolean }> | null;
+}): boolean {
+  return (
+    sequence.status === "active" &&
+    WELCOME_TRIGGERS.has(sequence.triggerType ?? "") &&
+    Boolean(sequence.emails?.some((email) => email.published))
+  );
+}
+
+async function welcomeDone(
+  db: AppDb,
+  schoolId: string,
+  clock: Clock,
+): Promise<boolean> {
+  try {
+    const result = await listSequences(db, schoolId, clock, {
+      type: "sequence",
+      status: "active",
+      limit: 50,
+    });
+    return result.ok && result.value.items.some(isWelcomeSequence);
+  } catch {
+    // The mail service being down must never break onboarding.
+    return false;
+  }
+}
+
 async function count(db: AppDb, query: PromiseLike<Array<{ n: number | string }>>) {
   void db;
   return Number((await query)[0]?.n ?? 0);
@@ -147,10 +204,22 @@ export async function computeChecklist(
   clock: Clock,
 ): Promise<Array<{ key: OnboardingChecklistKey; done: boolean }>> {
   const { schoolId, principalId } = input;
-  const [pay, mail, legal, domain, ai, learners, course, team] = await Promise.all([
+  const [
+    pay,
+    mail,
+    legal,
+    home,
+    domain,
+    ai,
+    learners,
+    welcome,
+    course,
+    team,
+  ] = await Promise.all([
     paymentsDone(db, schoolId),
     mailDone(db, schoolId, clock),
     legalDone(db, schoolId),
+    homeDone(db, schoolId),
     count(
       db,
       db
@@ -177,6 +246,7 @@ export async function computeChecklist(
           ),
         ),
     ).then((n) => n > 0),
+    welcomeDone(db, schoolId, clock),
     count(
       db,
       db
@@ -192,11 +262,11 @@ export async function computeChecklist(
     pay,
     mail,
     legal,
-    home: false,
+    home,
     domain,
     ai,
     learners,
-    welcome: false,
+    welcome,
     course,
     team,
   };

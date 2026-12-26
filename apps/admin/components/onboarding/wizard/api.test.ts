@@ -9,6 +9,23 @@ describe("courseLessonPage", () => {
     });
   });
 
+  it("keeps single line breaks inside a paragraph", () => {
+    expect(courseLessonPage("text", "One\nTwo\n\nThree", null)).toEqual({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "One" },
+            { type: "hardBreak" },
+            { type: "text", text: "Two" },
+          ],
+        },
+        { type: "paragraph", content: [{ type: "text", text: "Three" }] },
+      ],
+    });
+  });
+
   it("puts the uploaded video in a Video block", () => {
     expect(courseLessonPage("video", "", "med_1")).toEqual({
       type: "doc",

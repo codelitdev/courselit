@@ -45,6 +45,8 @@ import { ShallowLink } from "@/components/shallow-link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
+import { PermissionMessage } from "@/components/permission-message";
+import { missingSettingsPermission } from "@/lib/school-permissions";
 import { AiAssistantSettings } from "@/components/settings/ai-assistant-settings";
 import { ApiKeySettings } from "@/components/settings/api-key-settings";
 import { AuditLogSettings } from "@/components/settings/audit-log-settings";
@@ -224,6 +226,8 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
 
   const [schoolId, setSchoolId] = useState<string | null>(null);
   const [isOwner, setIsOwner] = useState(false);
+  /** Null until the school loads; the sections then say what is missing. */
+  const [permissions, setPermissions] = useState<string[] | null>(null);
   const [canManageSchool, setCanManageSchool] = useState(false);
   const [paymentReauthOpen, setPaymentReauthOpen] = useState(false);
   // Payment settings need commerce:manage. Until the school's permissions
@@ -258,6 +262,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
         }
         setSchoolId(selected.id);
         setIsOwner(selected.isOwner === true);
+        setPermissions(selected.permissions ?? []);
         setCanManageSchool(selected.permissions?.includes("school:write") === true);
         setCanReadMembers(selected.permissions?.includes("members:read") === true);
         setCanReadSchool(selected.permissions?.includes("school:read") === true);
@@ -427,6 +432,10 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
     canManagePayments === false
       ? "notifications"
       : requestedTab;
+  const missingPermission =
+    mode === "general" && permissions
+      ? missingSettingsPermission(selectedTab, { permissions })
+      : null;
 
   function generalSection(
     value: (typeof GENERAL_SETTINGS_TABS)[number],
@@ -588,6 +597,7 @@ export function SettingsPage({ mode = "general" }: { mode?: SettingsMode }) {
             {!schoolLoaded ? <SettingsSectionLoading /> : null}
             {schoolLoaded ? (
             <>
+            {missingPermission ? <PermissionMessage permission={missingPermission} /> : null}
             {mode === "general" && selectedTab === "payment" && canManagePayments === true ? (
               <div className="space-y-6">
               <SettingsCard
