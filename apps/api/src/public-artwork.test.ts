@@ -163,7 +163,13 @@ describe.serial("private images in public places", () => {
       const community = (await call("GET", "/v1/community")).body as { id: string };
       const blog = (await call("POST", "/v1/school/website/blogs", { title: "News" }))
         .body as { id: string };
+      const spaces = (await call("GET", "/v1/spaces")).body as { items: { id: string }[] };
+      const space = `/v1/spaces/${spaces.items[0]!.id}`;
+      refused(
+        await call("POST", "/v1/spaces", { name: "Glazes", featuredImage: ref(hidden) }),
+      );
       const covers = [
+        space,
         `/v1/products/${productId}`,
         `/v1/communities/${community.id}`,
         `/v1/school/website/blogs/${blog.id}`,
@@ -200,6 +206,7 @@ describe.serial("private images in public places", () => {
       const image = ref(kept);
       await runtime.db.update(schema.products).set({ featuredImage: image });
       await runtime.db.update(schema.communities).set({ featuredImage: image });
+      await runtime.db.update(schema.spaces).set({ featuredImage: image });
       await runtime.db.update(schema.blogPosts).set({ draftFeaturedImage: image });
       await runtime.db
         .update(schema.certificateTemplates)
@@ -209,9 +216,10 @@ describe.serial("private images in public places", () => {
         .set({ mediaId: kept.id })
         .where(eq(schema.mediaReferences.mediaId, open.id));
       for (const path of covers) {
-        const changed = path.includes("communities")
-          ? { description: "" }
-          : { title: "Renamed" };
+        const changed =
+          path.includes("communities") || path === space
+            ? { description: "" }
+            : { title: "Renamed" };
         expect((await call("PATCH", path, changed)).status).toBe(200);
         const saved = await call("PATCH", path, { featuredImage: image });
         expect(saved.status).toBe(200);
@@ -220,6 +228,9 @@ describe.serial("private images in public places", () => {
         expect(JSON.stringify(read.body)).toContain("Signature=new");
         expect(JSON.stringify(read.body)).not.toContain("Signature=old");
       }
+      const listedSpaces = JSON.stringify((await call("GET", "/v1/spaces")).body);
+      expect(listedSpaces).toContain("Signature=new");
+      expect(listedSpaces).not.toContain("Signature=old");
       expect(
         (await call("PUT", certificate, { ...template, title: "New", logoId: kept.mediaId }))
           .status,
