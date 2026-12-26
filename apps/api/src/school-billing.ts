@@ -7,6 +7,7 @@ import {
 } from "@codelitdev/platform";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { fromNodeHeaders } from "better-auth/node";
+import { recordAuditEvent } from "./audit-log.js";
 import type { BillingBundle } from "./billing.js";
 import * as schema from "./db/schema/index.js";
 import type { AppDb } from "./types.js";
@@ -166,6 +167,16 @@ function mapCheckoutError(error: unknown): PlatformError {
         safeDetails: { reason: "invalid_return_url" },
       });
     }
+    if (error.code === "subscription_required") {
+      return createPlatformError("conflict", {
+        safeDetails: { reason: "subscription_required" },
+      });
+    }
+    if (error.code === "operation_conflicted") {
+      return createPlatformError("conflict", {
+        safeDetails: { reason: "billing_operation_in_progress" },
+      });
+    }
     if (error.code === "provider_unavailable") {
       return createPlatformError("conflict", {
         safeDetails: { reason: "billing_provider_unavailable" },
@@ -173,6 +184,17 @@ function mapCheckoutError(error: unknown): PlatformError {
     }
   }
   return createPlatformError("internal_error");
+}
+
+/** Who pays CourseLit for the school's plan: whoever bought it, even after the
+ * school got another owner. */
+async function schoolPlanPayer(
+  billing: BillingBundle,
+  schoolInternalId: string,
+): Promise<string | null> {
+  const subscription =
+    await billing.billing.store.findEntitlementSubscription(schoolInternalId);
+  return subscription?.payerId ?? null;
 }
 
 /**
@@ -297,6 +319,8 @@ export async function readSchoolPlan(input: {
   billing: BillingBundle;
   billingMode: BillingMode;
   schoolInternalId: string;
+  /** Who is looking: only the one who pays may resume a cancelled plan. */
+  viewerId: string;
   /** With these, a running CourseLit trial is shown as Business, trialing. */
   db?: AppDb;
   now?: Date;
@@ -351,6 +375,8 @@ export async function readSchoolPlan(input: {
       };
     }
   }
+  const viewerPays =
+    (await schoolPlanPayer(input.billing, input.schoolInternalId)) === input.viewerId;
   return {
     ...empty,
     plan,
@@ -365,18 +391,26 @@ export async function readSchoolPlan(input: {
     pendingCheckout: state.pendingCheckout,
     pendingPlanChange: state.pendingPlanChange,
     canCancel: live && !state.cancelAtPeriodEnd,
-    canResume: live && state.cancelAtPeriodEnd,
+    canResume: live && state.cancelAtPeriodEnd && viewerPays,
   };
 }
 
-/** Cancels at the end of the paid period, or resumes a scheduled cancellation. */
+/**
+ * Cancels at the end of the paid period, or resumes a scheduled cancellation.
+ * After the school changed owners, the new owner cancels on behalf of the one
+ * who still pays: nobody else could. They can't resume it, which would go on
+ * charging someone who left.
+ */
 export async function changeSchoolCancellation(input: {
   db: AppDb;
   billing: BillingBundle;
   principalId: string;
   schoolInternalId: string;
+  publicSchoolId: string;
   session: BillingSession | null;
   action: "cancel" | "resume";
+  requestId: string;
+  clock: Clock;
 }): Promise<{ ok: true } | { ok: false; error: PlatformError }> {
   const [actor] = await input.db
     .select({ email: schema.user.email, name: schema.user.name })
@@ -384,9 +418,19 @@ export async function changeSchoolCancellation(input: {
     .where(eq(schema.user.id, input.principalId))
     .limit(1);
   if (!actor) return { ok: false, error: createPlatformError("unauthenticated") };
+  const payerId =
+    (await schoolPlanPayer(input.billing, input.schoolInternalId)) ?? input.principalId;
+  if (input.action === "resume" && payerId !== input.principalId) {
+    return {
+      ok: false,
+      error: createPlatformError("conflict", {
+        safeDetails: { reason: "plan_paid_by_previous_owner" },
+      }),
+    };
+  }
   const grant = await issueBillingGrant({
     billing: input.billing,
-    principalId: input.principalId,
+    principalId: payerId,
     session: input.session,
     action: "cancellation",
     schoolInternalId: input.schoolInternalId,
@@ -395,11 +439,26 @@ export async function changeSchoolCancellation(input: {
   const request = {
     grant: grant.grant,
     entity: { kind: "school" as const, id: input.schoolInternalId },
-    payer: { id: input.principalId, email: actor.email, name: actor.name },
+    payer: { id: payerId, email: actor.email, name: actor.name },
   };
   try {
     if (input.action === "cancel") await input.billing.billing.cancel(request);
     else await input.billing.billing.resumeCancellation(request);
+    if (payerId !== input.principalId) {
+      // The billing record names the payer, so the audit log says who did it.
+      await recordAuditEvent(
+        input.db,
+        {
+          actorId: input.principalId,
+          requestId: input.requestId,
+          schoolId: input.schoolInternalId,
+          action: "school.plan_cancelled",
+          resourceType: "school",
+          resourceId: input.publicSchoolId,
+        },
+        input.clock,
+      );
+    }
     return { ok: true };
   } catch (error) {
     return { ok: false, error: mapCheckoutError(error) };
