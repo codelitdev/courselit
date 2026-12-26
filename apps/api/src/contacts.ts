@@ -1267,6 +1267,24 @@ function withoutReservedFields(
 }
 
 /**
+ * When an imported person signed up on the platform they come from: the
+ * signup date, else the opt-in date. The mailing service reads the same
+ * columns the same way. A missing, unreadable or future date counts as the
+ * day of the import.
+ */
+export function importedSignupDate(
+  row: { createdAt?: string; optedInAt?: string },
+  now: Date,
+): Date {
+  for (const value of [row.createdAt, row.optedInAt]) {
+    if (!value?.trim()) continue;
+    const date = new Date(value.trim());
+    if (date.getTime() <= now.getTime()) return date;
+  }
+  return now;
+}
+
+/**
  * Imports up to 1000 contacts, e.g. one batch of a CSV file. The mailing
  * service imports them first, so it decides subscription status, tags,
  * consent and skipped rows; then CourseLit creates the missing school
@@ -1333,7 +1351,7 @@ export async function importContacts(
             [COURSELIT_PRODUCT_IDS_FIELD]: [],
             [COURSELIT_IS_COMMUNITY_MEMBER_FIELD]: false,
             [COURSELIT_PERMISSIONS_FIELD]: [],
-            [COURSELIT_SIGNED_UP_FIELD]: now.toISOString(),
+            [COURSELIT_SIGNED_UP_FIELD]: importedSignupDate(row, now).toISOString(),
           },
     });
   }
@@ -1374,11 +1392,11 @@ export async function importContacts(
   }
 
   // The mailing service keeps the first row for an email and skips later
-  // duplicates, so the first row's name wins here too.
-  const nameByEmail = new Map<string, string | undefined>();
+  // duplicates, so the first row's name and signup date win here too.
+  const rowByEmail = new Map<string, ImportContactsBody["contacts"][number]>();
   for (const row of rows) {
     const email = normalizeEmail(row.email);
-    if (!nameByEmail.has(email)) nameByEmail.set(email, row.name?.trim() || undefined);
+    if (!rowByEmail.has(email)) rowByEmail.set(email, row);
   }
   const newContacts = imported.contacts.filter(
     (contact) => !accountByEmail.has(contact.email),
@@ -1401,7 +1419,7 @@ export async function importContacts(
 
     const newEmails = newContacts.map((contact) => contact.email);
     const nameFor = (email: string) =>
-      nameByEmail.get(email) || email.split("@", 1)[0] || "Subscriber";
+      rowByEmail.get(email)?.name?.trim() || email.split("@", 1)[0] || "Subscriber";
     await tx
       .insert(schema.user)
       .values(
@@ -1437,7 +1455,8 @@ export async function importContacts(
           learnerRegisteredAt: null,
           contactActivatedAt: now,
           sendlitContactId: contact.contactId,
-          createdAt: now,
+          // Shown as the date they joined, and what "Signed up" filters on.
+          createdAt: importedSignupDate(rowByEmail.get(contact.email) ?? {}, now),
           updatedAt: now,
         })),
       )
