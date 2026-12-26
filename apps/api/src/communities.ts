@@ -6098,17 +6098,33 @@ export async function toggleReaction(
     };
   }
   const reactionId = uuidv7(clock);
-  await db.insert(schema.communityReactions).values({
-    id: reactionId,
-    publicId: createPublicId("rct", clock),
-    schoolId: school.schoolId,
-    communityId: community.id,
-    entityType: input.entityType,
-    entityId: entity.id,
-    emoji: input.emoji,
-    ...columns,
-    createdAt: clock.now(),
-  });
+  const added = await db
+    .insert(schema.communityReactions)
+    .values({
+      id: reactionId,
+      publicId: createPublicId("rct", clock),
+      schoolId: school.schoolId,
+      communityId: community.id,
+      entityType: input.entityType,
+      entityId: entity.id,
+      emoji: input.emoji,
+      ...columns,
+      createdAt: clock.now(),
+    })
+    .onConflictDoNothing()
+    .returning({ id: schema.communityReactions.id });
+  if (!added[0]) {
+    // Sent twice at once: the other request added the reaction, its points
+    // and the notification.
+    return {
+      ok: true,
+      value: {
+        active: true,
+        emoji: input.emoji as CommunityEmoji,
+        entityId: input.entityId,
+      },
+    };
+  }
   await pointsForReaction(
     db,
     {

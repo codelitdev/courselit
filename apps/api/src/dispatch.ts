@@ -411,7 +411,7 @@ import {
   clearLearnerSessionCookieHeader,
   type LearnerSession,
   completeLesson,
-  ensureLearnerProductMembershipForPublicSignup,
+  enrolLearnerThemselves,
   getLearnerLessonMedia,
   grantLearnerMembership,
   signUpForLeadMagnet,
@@ -3195,7 +3195,7 @@ async function dispatchRequest(
         const parsed = createLearnerMembershipBodySchema.safeParse(request.body ?? {});
         if (!parsed.success) return errorResponse(createPlatformError("validation_failed"));
         const productId = parsed.data.productId;
-        const result = await ensureLearnerProductMembershipForPublicSignup(
+        const result = await enrolLearnerThemselves(
           deps.db,
           {
             schoolId: learnerAuth.value.school.id,

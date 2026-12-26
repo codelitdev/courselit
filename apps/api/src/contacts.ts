@@ -1108,40 +1108,46 @@ export async function createContact(
   }
 
   const email = normalizeEmail(body.email);
-  const [existing] = await db
-    .select()
-    .from(schema.schoolAccounts)
-    .where(
-      and(
-        eq(schema.schoolAccounts.schoolId, schoolId),
-        eq(schema.schoolAccounts.email, email),
-      ),
-    )
-    .limit(1);
-  if (existing) {
-    if (existing.status === "deletion_pending") {
-      return {
-        ok: false,
-        error: createPlatformError("conflict", {
-          safeDetails: { reason: "contact_deletion_pending" },
-        }),
-      };
-    }
-    return {
-      ok: true,
-      value: { contact: toContactDto(existing, ctx.publicSchoolId), created: false },
-    };
-  }
+  const findAccount = async () =>
+    (
+      await db
+        .select()
+        .from(schema.schoolAccounts)
+        .where(
+          and(
+            eq(schema.schoolAccounts.schoolId, schoolId),
+            eq(schema.schoolAccounts.email, email),
+          ),
+        )
+        .limit(1)
+    )[0];
+  const alreadyKnown = (existing: typeof schema.schoolAccounts.$inferSelect) =>
+    existing.status === "deletion_pending"
+      ? {
+          ok: false as const,
+          error: createPlatformError("conflict", {
+            safeDetails: { reason: "contact_deletion_pending" },
+          }),
+        }
+      : {
+          ok: true as const,
+          value: {
+            contact: toContactDto(existing, ctx.publicSchoolId),
+            created: false,
+          },
+        };
+  const existing = await findAccount();
+  if (existing) return alreadyKnown(existing);
 
   const now = clock.now();
   const name = body.name?.trim() || email.split("@", 1)[0] || "Subscriber";
-  let [user] = await db
-    .select()
-    .from(schema.user)
-    .where(eq(schema.user.email, email))
-    .limit(1);
+  const findUser = async () =>
+    (
+      await db.select().from(schema.user).where(eq(schema.user.email, email)).limit(1)
+    )[0];
+  let user = await findUser();
   if (!user) {
-    [user] = await db
+    const [created] = await db
       .insert(schema.user)
       .values({
         id: uuidv7(clock),
@@ -1151,7 +1157,9 @@ export async function createContact(
         createdAt: now,
         updatedAt: now,
       })
+      .onConflictDoNothing()
       .returning();
+    user = created ?? (await findUser());
   }
 
   const [account] = await db
@@ -1171,11 +1179,19 @@ export async function createContact(
       createdAt: now,
       updatedAt: now,
     })
+    .onConflictDoNothing()
     .returning();
+  if (!account) {
+    // The same contact was added twice at once: return the other request's.
+    const added = await findAccount();
+    return added
+      ? alreadyKnown(added)
+      : { ok: false, error: createPlatformError("internal_error") };
+  }
 
   await queueSendLitContactSync(db, {
     schoolId,
-    schoolAccountId: account!.id,
+    schoolAccountId: account.id,
     ensureSubscribed: body.subscribedToUpdates,
     ...(body.subscribedToUpdates
       ? { consent: adminConsent(MarketingConsentSource.ADMIN_CREATED, ctx.principalId) }
@@ -1190,8 +1206,8 @@ export async function createContact(
       schoolId,
       actorId: ctx.principalId,
       type: ActivityType.USER_CREATED,
-      entityId: account!.publicId,
-      metadata: { email: account!.email, source: "admin" },
+      entityId: account.publicId,
+      metadata: { email: account.email, source: "admin" },
     },
     clock,
   );
@@ -1202,7 +1218,7 @@ export async function createContact(
     actorId: ctx.principalId,
     action: "contact.created",
     resourceType: "contact",
-    resourceId: account!.publicId,
+    resourceId: account.publicId,
     requestId: ctx.requestId,
     createdAt: now,
   });
@@ -1210,7 +1226,7 @@ export async function createContact(
   return {
     ok: true,
     value: {
-      contact: toContactDto(account!, ctx.publicSchoolId, {
+      contact: toContactDto(account, ctx.publicSchoolId, {
         subscribed: body.subscribedToUpdates,
         tags: [],
       }),

@@ -893,7 +893,10 @@ export async function createLesson(
           eq(schema.products.schoolId, ctx.tenantId!),
         ),
       )
-      .limit(1);
+      .limit(1)
+      // Locked, so lessons and sections created at once take their positions
+      // one after another instead of the same one.
+      .for("no key update");
     const product = products[0];
     if (!product) {
       return { ok: false as const, error: createPlatformError("not_found") };
@@ -1644,7 +1647,10 @@ export async function createSection(
           eq(schema.products.publicId, productPublicId),
         ),
       )
-      .limit(1);
+      .limit(1)
+      // Locked, so lessons and sections created at once take their positions
+      // one after another instead of the same one.
+      .for("no key update");
     const product = products[0];
     if (!product) {
       return { ok: false as const, error: createPlatformError("not_found") };

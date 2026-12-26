@@ -23,6 +23,7 @@ import {
 import { ProductEvent, trackProductEvent } from "./product-events.js";
 import { productSales } from "./checkout-items.js";
 import * as schema from "./db/schema/index.js";
+import { isUniqueViolation } from "./db/unique-violation.js";
 import {
   deleteUnreferencedMedia,
   type MediaLitClient,
@@ -450,7 +451,7 @@ export async function createProduct(
   };
   // Names CourseLit writes for the school are stored in its language.
   const { t } = await schoolLearnerTranslator(db, row.schoolId);
-  await db.transaction(async (tx) => {
+  const created = db.transaction(async (tx) => {
     await tx.insert(schema.products).values(row);
     await ensureSalesPage(
       tx as AppDb,
@@ -548,6 +549,20 @@ export async function createProduct(
       });
     }
   });
+  try {
+    await created;
+  } catch (error) {
+    // A product with the same address was created since the check above.
+    if (isUniqueViolation(error, "products_school_slug_uidx")) {
+      return {
+        ok: false,
+        error: createPlatformError("conflict", {
+          safeDetails: { reason: "slug_taken" },
+        }),
+      };
+    }
+    throw error;
+  }
   trackProductEvent({
     event: ProductEvent.PRODUCT_CREATED,
     userId: ctx.principalId,

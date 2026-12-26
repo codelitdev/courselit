@@ -1391,6 +1391,21 @@ export async function ensureLearnerProductMembershipForPublicSignup(
 }
 
 /**
+ * A learner's own request to enrol. Sent twice at once, one request creates
+ * the membership and the other returns it.
+ */
+export async function enrolLearnerThemselves(
+  ...args: Parameters<typeof ensureLearnerProductMembershipForPublicSignup>
+): ReturnType<typeof ensureLearnerProductMembershipForPublicSignup> {
+  try {
+    return await ensureLearnerProductMembershipForPublicSignup(...args);
+  } catch (error) {
+    if (!isUniqueViolation(error, "learner_memberships_direct_entity_uidx")) throw error;
+    return ensureLearnerProductMembershipForPublicSignup(...args);
+  }
+}
+
+/**
  * Gives a visitor a free lead-magnet product in exchange for their email:
  * they become a subscribed contact, get access, and are emailed a link to
  * it. Only products marked as lead magnets whose sole plan is free qualify.
@@ -1777,6 +1792,13 @@ export async function completeLesson(
     }
   }
   return db.transaction(async (tx) => {
+    // A learner's completions are saved one after another, so a repeated
+    // request finds the first one's row.
+    await tx
+      .select({ id: schema.learnerMemberships.id })
+      .from(schema.learnerMemberships)
+      .where(eq(schema.learnerMemberships.id, membership.id))
+      .for("no key update");
     const existing = await tx
       .select()
       .from(schema.lessonProgress)

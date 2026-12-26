@@ -672,6 +672,13 @@ export async function createPlan(
   const now = clock.now();
   try {
     return await db.transaction(async (tx) => {
+      // Locked, so plans created at once see each other: the second of two
+      // identical plans is a duplicate, and only the first becomes the default.
+      await tx
+        .select({ id: schema.products.id })
+        .from(schema.products)
+        .where(eq(schema.products.id, product.id))
+        .for("no key update");
       const defaults = await tx
         .select({ id: schema.storefrontPlans.id })
         .from(schema.storefrontPlans)
