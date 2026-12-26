@@ -27,6 +27,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
+import { SaveErrorBar } from "@/components/content/save-error-bar";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { LearnerIntlPreview } from "@/components/learner-intl-preview";
 import { CourseLitLoading } from "@/components/loading";
@@ -36,6 +37,7 @@ import { Label } from "@/components/ui/codelit/label";
 import { useCourseLitMediaUploader } from "@/lib/course-media-uploader";
 import { loadHomeOffers } from "@/lib/home-offers";
 import { usePlanFeatures } from "@/lib/plan-features";
+import { useDraftSaves } from "@/lib/use-draft-saves";
 import {
   contentStatusLabel,
   resolveEditorRedirect,
@@ -54,7 +56,13 @@ import {
 registerCourseLitBlocks();
 
 /** A site link in the editor: clicking it selects its block, it never opens. */
-function InertSiteLink({ href, children, style, className, onClick }: PageBuilderLinkProps) {
+function InertSiteLink({
+  href,
+  children,
+  style,
+  className,
+  onClick,
+}: PageBuilderLinkProps) {
   return (
     <a
       href={href}
@@ -147,7 +155,17 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
   const [page, setPage] = useState<WebsitePage | null>(null);
   const [slug, setSlug] = useState("");
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [savingSlug, setSavingSlug] = useState(false);
+  // The builder's state as one part: a newer edit replaces one that failed.
+  // Saves run one at a time, in order. Overlapping requests could land out of
+  // order on a slow connection and leave an older theme or layout saved.
+  const {
+    saves,
+    saving: savingState,
+    unsaved,
+    errors: saveErrors,
+  } = useDraftSaves((_part, value) => saveState(value as PageBuilderState));
+  const saving = savingSlug || savingState;
   const [publishing, setPublishing] = useState(false);
   const [resetKey, setResetKey] = useState(0);
   const [initialTheme, setInitialTheme] = useState<BuilderTheme | undefined>(undefined);
@@ -230,6 +248,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
 
   useEffect(() => {
     let active = true;
+    saves.clear();
     setLoading(true);
     void Promise.all([
       websiteRequest<WebsitePage>(
@@ -290,7 +309,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     return () => {
       active = false;
     };
-  }, [pageId]);
+  }, [pageId, saves]);
 
   useEffect(() => {
     if (!salesResourceType || !salesResourceId) {
@@ -344,89 +363,72 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     };
   }, [salesResourceId, salesResourceType]);
 
-  // Saves run one at a time, in order. Overlapping requests could land out of
-  // order on a slow connection and leave an older theme or layout saved.
-  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
-  function handleChange(state: PageBuilderState): Promise<void> {
-    const next = saveQueueRef.current.then(() => saveState(state));
-    saveQueueRef.current = next.catch(() => undefined);
-    return next;
-  }
-
   async function saveState(state: PageBuilderState) {
-    setSaving(true);
-    setError(null);
-    try {
-      await persistCustomThemes(state.customThemes, {
-        aliases: themeAliasesRef.current,
-        knownIds: knownThemeIdsRef.current,
-        snapshots: themeSnapshotsRef.current,
-        create: (input) =>
-          websiteRequest<WebsiteTheme>("/api/v1/school/website/branding/themes", {
-            method: "POST",
-            body: JSON.stringify(input),
-          }),
-        update: (themeId, patch) =>
-          websiteRequest<WebsiteTheme>(
-            `/api/v1/school/website/branding/themes/${encodeURIComponent(themeId)}`,
-            { method: "PATCH", body: JSON.stringify(patch) },
-          ),
+    await persistCustomThemes(state.customThemes, {
+      aliases: themeAliasesRef.current,
+      knownIds: knownThemeIdsRef.current,
+      snapshots: themeSnapshotsRef.current,
+      create: (input) =>
+        websiteRequest<WebsiteTheme>("/api/v1/school/website/branding/themes", {
+          method: "POST",
+          body: JSON.stringify(input),
+        }),
+      update: (themeId, patch) =>
+        websiteRequest<WebsiteTheme>(
+          `/api/v1/school/website/branding/themes/${encodeURIComponent(themeId)}`,
+          { method: "PATCH", body: JSON.stringify(patch) },
+        ),
+    });
+    const selectedThemeId =
+      themeAliasesRef.current.get(state.theme.id) ?? state.theme.id;
+    const selectedThemeSnapshot = themeSnapshot(state.theme);
+    if (
+      appliedThemeIdRef.current !== selectedThemeId ||
+      appliedThemeSnapshotRef.current !== selectedThemeSnapshot
+    ) {
+      await websiteRequest<WebsiteSettings>("/api/v1/school/website/branding", {
+        method: "PATCH",
+        body: JSON.stringify({ themeId: selectedThemeId }),
       });
-      const selectedThemeId =
-        themeAliasesRef.current.get(state.theme.id) ?? state.theme.id;
-      const selectedThemeSnapshot = themeSnapshot(state.theme);
-      if (
-        appliedThemeIdRef.current !== selectedThemeId ||
-        appliedThemeSnapshotRef.current !== selectedThemeSnapshot
-      ) {
-        await websiteRequest<WebsiteSettings>("/api/v1/school/website/branding", {
-          method: "PATCH",
-          body: JSON.stringify({ themeId: selectedThemeId }),
-        });
-        appliedThemeIdRef.current = selectedThemeId;
-        appliedThemeSnapshotRef.current = selectedThemeSnapshot;
-      }
-
-      const pagePatch: {
-        layout: WebsiteWidget[];
-        title?: string;
-        description?: string;
-        socialImage?: PageBuilderState["seo"]["socialImage"];
-        robotsAllowed?: boolean;
-      } = {
-        layout: withoutDefaultCopyright(
-          state.layout,
-          siteBranding.title,
-        ) as WebsiteWidget[],
-      };
-      if (state.seo.title != null) pagePatch.title = state.seo.title;
-      if (state.seo.description != null) pagePatch.description = state.seo.description;
-      if (state.seo.socialImage !== undefined) {
-        pagePatch.socialImage = state.seo.socialImage;
-      }
-      if (state.seo.robotsAllowed != null) {
-        pagePatch.robotsAllowed = state.seo.robotsAllowed;
-      }
-      const updated = await websiteRequest<WebsitePage>(
-        `/api/v1/school/website/pages/${encodeURIComponent(pageId)}`,
-        {
-          method: "PATCH",
-          body: JSON.stringify(pagePatch),
-        },
-      );
-      setPage(updated);
-      setNotice("Draft saved.");
-    } catch (caught: unknown) {
-      setError(caught instanceof Error ? caught.message : "Unable to save page.");
-    } finally {
-      setSaving(false);
+      appliedThemeIdRef.current = selectedThemeId;
+      appliedThemeSnapshotRef.current = selectedThemeSnapshot;
     }
+
+    const pagePatch: {
+      layout: WebsiteWidget[];
+      title?: string;
+      description?: string;
+      socialImage?: PageBuilderState["seo"]["socialImage"];
+      robotsAllowed?: boolean;
+    } = {
+      layout: withoutDefaultCopyright(
+        state.layout,
+        siteBranding.title,
+      ) as WebsiteWidget[],
+    };
+    if (state.seo.title != null) pagePatch.title = state.seo.title;
+    if (state.seo.description != null) pagePatch.description = state.seo.description;
+    if (state.seo.socialImage !== undefined) {
+      pagePatch.socialImage = state.seo.socialImage;
+    }
+    if (state.seo.robotsAllowed != null) {
+      pagePatch.robotsAllowed = state.seo.robotsAllowed;
+    }
+    const updated = await websiteRequest<WebsitePage>(
+      `/api/v1/school/website/pages/${encodeURIComponent(pageId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(pagePatch),
+      },
+    );
+    setPage(updated);
+    setNotice("Draft saved.");
   }
 
   async function handleSlugSave() {
     const nextSlug = slug.trim().replace(/^\/+|\/+$/g, "");
     if (!nextSlug || nextSlug === page?.slug) return;
-    setSaving(true);
+    setSavingSlug(true);
     setError(null);
     try {
       const updated = await websiteRequest<WebsitePage>(
@@ -440,7 +442,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
       setSlug(page?.slug ?? "");
       setError(caught instanceof Error ? caught.message : "Unable to save page URL.");
     } finally {
-      setSaving(false);
+      setSavingSlug(false);
     }
   }
 
@@ -449,6 +451,8 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     setError(null);
     setNotice(null);
     try {
+      // The save error says why; publishing now would leave these edits out.
+      if (!(await saves.flush())) return;
       const published = await websiteRequest<WebsitePage>(
         `/api/v1/school/website/pages/${encodeURIComponent(pageId)}/publish`,
         { method: "POST" },
@@ -467,12 +471,15 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
     setError(null);
     setNotice(null);
     try {
+      // Let a save in flight land first, so it can't recreate the draft.
+      await saves.flush();
       const reverted = await websiteRequest<WebsitePage>(
         `/api/v1/school/website/pages/${encodeURIComponent(pageId)}/discard-draft`,
         { method: "POST" },
       );
       setPage(reverted);
       setSlug(reverted.slug);
+      saves.clear();
       setResetKey((key) => key + 1);
       setNotice("Unpublished changes discarded.");
     } catch (caught: unknown) {
@@ -540,7 +547,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
                 </span>
               ) : null}
               <span className="text-xs text-muted-foreground" aria-live="polite">
-                {saving ? "Saving…" : (notice ?? "")}
+                {saving ? "Saving…" : unsaved ? "Not saved" : (notice ?? "")}
               </span>
               <Button
                 type="button"
@@ -555,7 +562,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
                 type="button"
                 size="sm"
                 onClick={() => void handlePublish()}
-                disabled={publishing || saving || !hasDraftChanges}
+                disabled={publishing || saving || !(hasDraftChanges || unsaved)}
               >
                 <Save className="size-4" />
                 {publishing ? "Publishing…" : "Publish changes"}
@@ -576,6 +583,11 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
             ) : null}
           </div>
         ) : null}
+        <SaveErrorBar
+          errors={saveErrors}
+          saving={saving}
+          onRetry={() => void saves.flush()}
+        />
         {hiddenCodeEmbeds ? (
           <p
             className="shrink-0 border-b px-4 py-2 text-sm text-muted-foreground"
@@ -637,7 +649,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
                   blockStarterSettings={courseLitBlockStarterSettings()}
                   allowThemeEditing
                   linkComponent={InertSiteLink}
-                  onChange={(state) => void handleChange(state)}
+                  onChange={(state) => saves.save("page", state)}
                 />
               </LearnerIntlPreview>
             </MediaUploaderProvider>

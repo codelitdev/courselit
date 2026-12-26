@@ -78,11 +78,17 @@ export async function websiteRequest<T>(path: string, init?: RequestInit): Promi
       ...(init?.body === undefined ? {} : { "content-type": "application/json" }),
       ...init?.headers,
     },
+  }).catch(() => {
+    throw new Error("Couldn't reach the server.");
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as {
       message?: string;
+      details?: { reason?: string };
     } | null;
+    if (body?.details?.reason === "body_too_large") {
+      throw new Error("This is too long to save. Shorten it or split it in two.");
+    }
     throw new Error(body?.message || "Unable to save website content.");
   }
   return (await response.json()) as T;

@@ -1,12 +1,12 @@
 "use client";
 
-import type { MediaRef } from "@courselit/api-contract";
 import type { TextEditorContent } from "@frontlit/text-editor";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AuthGate } from "@/components/auth-gate";
 import { BlogFeaturedImage } from "@/components/content/blog-featured-image";
+import { SaveErrorBar } from "@/components/content/save-error-bar";
 import { WritingEditorDocumentHeader } from "@/components/content/writing-editor-document-header";
 import { WritingEditorShell } from "@/components/content/writing-editor-shell";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/codelit/input";
 import { Label } from "@/components/ui/codelit/label";
 import { Textarea } from "@/components/ui/codelit/textarea";
 import { storefrontUrl } from "@/lib/storefront-url";
+import { useDraftSaves } from "@/lib/use-draft-saves";
 import {
   contentStatusLabel,
   resolveEditorRedirect,
@@ -75,17 +76,32 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
     Partial<Record<keyof BlogDraft, ReturnType<typeof setTimeout>>>
   >({});
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const flushEditor = useRef<() => void>(() => {});
+  const onFlushChangeReady = useCallback((flush: () => void) => {
+    flushEditor.current = flush;
+  }, []);
+  const {
+    saves,
+    saving,
+    unsaved,
+    errors: saveErrors,
+  } = useDraftSaves(async (part, value) => {
+    const updated = await websiteRequest<WebsiteBlog>(
+      `/api/v1/school/website/blogs/${encodeURIComponent(blogId)}`,
+      { method: "PATCH", body: JSON.stringify({ [part]: value }) },
+    );
+    setBlog(updated);
+    metaRef.current = updated.draftMeta;
+  });
   const [publishing, setPublishing] = useState(false);
   const [unpublishOpen, setUnpublishOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [resetKey, setResetKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [excerptSaveError, setExcerptSaveError] = useState<string | null>(null);
   const excerptTooLong = draft.excerpt.length > EXCERPT_MAX_LENGTH;
   const excerptError = excerptTooLong
     ? `Excerpt must be ${EXCERPT_MAX_LENGTH} characters or fewer.`
-    : excerptSaveError;
+    : (saveErrors.excerpt ?? null);
   const liveBlogUrl =
     blog && blog.status !== "draft" && school
       ? storefrontUrl(`/blog/${encodeURIComponent(blog.slug)}`, school.storefrontOrigin)
@@ -102,6 +118,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
 
   useEffect(() => {
     let active = true;
+    saves.clear();
     setLoading(true);
     void Promise.all([
       websiteRequest<WebsiteBlog>(
@@ -131,7 +148,6 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
         setBlog(loaded);
         setSchool(selectedSchool);
         setError(null);
-        setExcerptSaveError(null);
       })
       .catch((caught: unknown) => {
         if (active) {
@@ -147,76 +163,63 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
         if (timer) clearTimeout(timer);
       }
     };
-  }, [blogId]);
+  }, [blogId, saves]);
 
   function setDraftValue(field: keyof BlogDraft, value: string) {
     const nextDraft = { ...draftRef.current, [field]: value };
     draftRef.current = nextDraft;
     setDraft(nextDraft);
-    if (field === "excerpt") {
-      setError(null);
-      setExcerptSaveError(null);
-    }
   }
 
-  async function savePatch(patch: Record<string, unknown>) {
-    setSaving(true);
-    setError(null);
-    if ("excerpt" in patch) setExcerptSaveError(null);
-    try {
-      const updated = await websiteRequest<WebsiteBlog>(
-        `/api/v1/school/website/blogs/${encodeURIComponent(blogId)}`,
-        { method: "PATCH", body: JSON.stringify(patch) },
-      );
-      setBlog(updated);
-      metaRef.current = updated.draftMeta;
-    } catch (caught: unknown) {
-      const message = caught instanceof Error ? caught.message : "Unable to save blog.";
-      if ("excerpt" in patch) setExcerptSaveError(message);
-      else setError(message);
-    } finally {
-      setSaving(false);
+  function saveField(field: keyof BlogDraft) {
+    const current = draftRef.current;
+    if (field === "title") saves.save("title", current.title);
+    if (field === "excerpt" && current.excerpt.length <= EXCERPT_MAX_LENGTH) {
+      saves.save("excerpt", current.excerpt);
     }
-  }
-
-  async function handleFeaturedImageChange(value: MediaRef | null) {
-    await savePatch({ featuredImage: value });
+    if (field === "tags") {
+      saves.save("meta", {
+        ...metaRef.current,
+        tags: current.tags
+          .split(",")
+          .map((tag) => tag.trim())
+          .filter(Boolean),
+      });
+    }
   }
 
   function scheduleSave(field: keyof BlogDraft) {
     const existing = timersRef.current[field];
     if (existing) clearTimeout(existing);
-    if (field === "excerpt" && draftRef.current.excerpt.length > EXCERPT_MAX_LENGTH) {
-      return;
-    }
     timersRef.current[field] = setTimeout(() => {
-      const current = draftRef.current;
-      if (field === "title") void savePatch({ title: current.title });
-      if (field === "excerpt") void savePatch({ excerpt: current.excerpt });
-      if (field === "tags") {
-        void savePatch({
-          meta: {
-            ...metaRef.current,
-            tags: current.tags
-              .split(",")
-              .map((tag) => tag.trim())
-              .filter(Boolean),
-          },
-        });
-      }
+      delete timersRef.current[field];
+      saveField(field);
     }, 600);
   }
 
-  async function handleSlugSave() {
-    const nextSlug = draftRef.current.slug.trim().replace(/^\/+|\/+$/g, "");
-    if (!nextSlug || nextSlug === blog?.slug) return;
-    await savePatch({ slug: nextSlug });
+  /** Hands over edits still waiting for a pause in typing. */
+  function flushTyping() {
+    for (const field of Object.keys(timersRef.current) as Array<keyof BlogDraft>) {
+      clearTimeout(timersRef.current[field]);
+      delete timersRef.current[field];
+      saveField(field);
+    }
+    flushEditor.current();
   }
 
-  async function handleContentChange(content: unknown) {
+  function handleSlugSave() {
+    const nextSlug = draftRef.current.slug.trim().replace(/^\/+|\/+$/g, "");
+    if (!nextSlug || nextSlug === blog?.slug) {
+      saves.drop("slug");
+      return;
+    }
+    saves.save("slug", nextSlug);
+  }
+
+  function handleContentChange(content: unknown) {
     if (!content || typeof content !== "object" || !("type" in content)) return;
     if ((content as { type?: unknown }).type !== "doc") return;
-    await savePatch({ content: content as TextEditorContent });
+    saves.save("content", content as TextEditorContent);
   }
 
   async function handlePublish() {
@@ -224,6 +227,9 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
     setPublishing(true);
     setError(null);
     try {
+      flushTyping();
+      // The save error says why; publishing now would leave these edits out.
+      if (!(await saves.flush())) return;
       const published = await websiteRequest<WebsiteBlog>(
         `/api/v1/school/website/blogs/${encodeURIComponent(blogId)}/publish`,
         { method: "POST" },
@@ -256,12 +262,12 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
   }
 
   async function handleDiscard() {
-    for (const timer of Object.values(timersRef.current)) {
-      if (timer) clearTimeout(timer);
-    }
     setPublishing(true);
     setError(null);
     try {
+      // Let pending saves land first, so they can't recreate the draft.
+      flushTyping();
+      await saves.flush();
       const reverted = await websiteRequest<WebsiteBlog>(
         `/api/v1/school/website/blogs/${encodeURIComponent(blogId)}/discard-draft`,
         { method: "POST" },
@@ -276,7 +282,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
       draftRef.current = nextDraft;
       setDraft(nextDraft);
       setBlog(reverted);
-      setExcerptSaveError(null);
+      saves.clear();
       setResetKey((key) => key + 1);
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : "Unable to discard changes.");
@@ -295,7 +301,11 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
           title={draft.title || "Untitled blog"}
           statusLabel={contentStatusLabel(blog.status)}
           saveStatus={
-            saving ? { kind: "saving" } : { kind: "saved", at: blog.updatedAt ?? null }
+            saving
+              ? { kind: "saving" }
+              : unsaved
+                ? { kind: "error", message: "Not saved" }
+                : { kind: "saved", at: blog.updatedAt ?? null }
           }
           preview={{
             label: "View live blog post",
@@ -318,7 +328,9 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
                 type="button"
                 size="sm"
                 onClick={() => void handlePublish()}
-                disabled={publishing || saving || blog.status === "published"}
+                disabled={
+                  publishing || saving || (blog.status === "published" && !unsaved)
+                }
               >
                 {publishing ? "Publishing…" : "Publish changes"}
               </Button>
@@ -336,7 +348,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
                     id="website-blog-slug"
                     value={draft.slug}
                     onChange={(event) => setDraftValue("slug", event.target.value)}
-                    onBlur={() => void handleSlugSave()}
+                    onBlur={handleSlugSave}
                     disabled={saving || publishing}
                   />
                 </div>
@@ -407,7 +419,7 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
                   school={school}
                   value={blog.draftFeaturedImage}
                   disabled={saving || publishing}
-                  onChange={(value) => void handleFeaturedImageChange(value)}
+                  onChange={(value) => saves.save("featuredImage", value)}
                 />
               ) : null}
 
@@ -475,32 +487,42 @@ export function WebsiteBlogEditor({ blogId }: { blogId: string }) {
                 {error}
               </p>
             ) : null}
+            <SaveErrorBar
+              errors={saveErrors}
+              saving={saving}
+              onRetry={() => void saves.flush()}
+            />
             {school ? (
-              <RichTextEditor
-                key={resetKey}
-                school={school}
-                purpose="blog_artwork"
-                initialContent={blog.draftContent}
-                onChange={(content) => void handleContentChange(content)}
-                placeholder="Start writing…"
-                className="writing-editor h-full min-h-0 gap-0 overflow-x-hidden overflow-y-auto border-0"
-                contentClassName="max-w-[46rem]"
-                editorClassName="writing-editor-content min-h-[420px]"
-                beforeContent={
-                  <WritingEditorDocumentHeader
-                    title={draft.title}
-                    description={draft.excerpt}
-                    onTitleChange={(value) => {
-                      setDraftValue("title", value);
-                      scheduleSave("title");
-                    }}
-                    onDescriptionChange={(value) => {
-                      setDraftValue("excerpt", value);
-                      scheduleSave("excerpt");
-                    }}
-                  />
-                }
-              />
+              // Fills the space left, so only the document scrolls and the
+              // messages above it stay in view.
+              <div className="min-h-0 flex-1 [&>div]:flex [&>div]:h-full [&>div]:flex-col">
+                <RichTextEditor
+                  key={resetKey}
+                  school={school}
+                  purpose="blog_artwork"
+                  initialContent={blog.draftContent}
+                  onChange={handleContentChange}
+                  onFlushChangeReady={onFlushChangeReady}
+                  placeholder="Start writing…"
+                  className="writing-editor h-full min-h-0 gap-0 overflow-x-hidden overflow-y-auto border-0"
+                  contentClassName="max-w-[46rem]"
+                  editorClassName="writing-editor-content min-h-[420px]"
+                  beforeContent={
+                    <WritingEditorDocumentHeader
+                      title={draft.title}
+                      description={draft.excerpt}
+                      onTitleChange={(value) => {
+                        setDraftValue("title", value);
+                        scheduleSave("title");
+                      }}
+                      onDescriptionChange={(value) => {
+                        setDraftValue("excerpt", value);
+                        scheduleSave("excerpt");
+                      }}
+                    />
+                  }
+                />
+              </div>
             ) : null}
           </div>
         </WritingEditorShell>
