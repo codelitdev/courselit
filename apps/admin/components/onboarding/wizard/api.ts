@@ -367,9 +367,15 @@ function textDoc(body: string): Record<string, unknown> {
     .filter(Boolean);
   return {
     type: "doc",
-    content: paragraphs.map((text) => ({
+    content: paragraphs.map((paragraph) => ({
       type: "paragraph",
-      content: [{ type: "text", text }],
+      // A single line break stays a line break for learners.
+      content: paragraph
+        .split("\n")
+        .flatMap((line, index) => [
+          ...(index > 0 ? [{ type: "hardBreak" }] : []),
+          ...(line ? [{ type: "text", text: line }] : []),
+        ]),
     })),
   };
 }
