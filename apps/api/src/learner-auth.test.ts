@@ -300,6 +300,82 @@ describe.serial("learner authentication", () => {
     await runtime.close();
   });
 
+  it("tells a deactivated learner so only after the right code, and starts no session", async () => {
+    let now = new Date("2026-03-01T00:00:00.000Z");
+    const clock = { now: () => new Date(now) };
+    const runtime = await createPgliteRuntime({ clock });
+    try {
+      const world = await seedWorld(runtime, clock);
+      const codes = new Map<string, string>();
+      const request = (email: string) =>
+        requestLearnerEmailCode(
+          runtime.db,
+          { schoolPublicId: world.schoolA.publicId, email },
+          clock,
+          async (message) => {
+            codes.set(message.email, message.otp);
+          },
+        );
+      const verify = (email: string, code: string) =>
+        dispatch(runtime, {
+          method: "POST",
+          path: "/v1/learner/auth/email-code/verify",
+          headers: { "x-school-id": world.schoolA.publicId },
+          body: { email, code },
+        });
+      const wrong = (email: string) =>
+        codes.get(email) === "000000" ? "111111" : "000000";
+
+      const email = "deactivated@example.com";
+      const unknown = "never-seen@example.com";
+      await request(email);
+      expect((await verify(email, codes.get(email)!)).status).toBe(200);
+      const [account] = await runtime.db
+        .update(schema.schoolAccounts)
+        .set({ status: "deactivated" })
+        .where(eq(schema.schoolAccounts.email, email))
+        .returning();
+      await runtime.db
+        .delete(schema.schoolSessions)
+        .where(eq(schema.schoolSessions.schoolAccountId, account!.id));
+
+      // Asking for a code, and a wrong code, answer as for an unknown address.
+      now = new Date("2026-03-01T00:05:00.000Z");
+      expect(await request(email)).toEqual({ ok: true, value: null });
+      expect(await request(unknown)).toEqual({ ok: true, value: null });
+      const refused = await verify(email, wrong(email));
+      const refusedUnknown = await verify(unknown, wrong(unknown));
+      expect(refused.status).toBe(401);
+      expect(refused.body).toMatchObject({ details: { reason: "invalid_code" } });
+      expect(refused).toEqual(refusedUnknown);
+
+      const right = await verify(email, codes.get(email)!);
+      expect(right.status).toBe(401);
+      expect(right.body).toMatchObject({ details: { reason: "account_deactivated" } });
+      expect(right.headers?.["Set-Cookie"]).toBeUndefined();
+      expect(
+        await runtime.db
+          .select()
+          .from(schema.schoolSessions)
+          .where(eq(schema.schoolSessions.schoolAccountId, account!.id)),
+      ).toEqual([]);
+      // The code is used up.
+      expect((await verify(email, codes.get(email)!)).body).toMatchObject({
+        details: { reason: "invalid_code" },
+      });
+
+      // Too many wrong guesses hide it again, even from the right code.
+      now = new Date("2026-03-01T00:10:00.000Z");
+      await request(email);
+      for (let attempt = 0; attempt < 5; attempt++) await verify(email, wrong(email));
+      expect((await verify(email, codes.get(email)!)).body).toMatchObject({
+        details: { reason: "invalid_code" },
+      });
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("no longer turns a CourseLit session into a school session", async () => {
     const clock = freezeRuntimeClock(new Date("2026-03-01T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });

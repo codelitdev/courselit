@@ -985,7 +985,16 @@ export async function admitLearner(
   });
 
   if (schoolAccount.status !== "active") {
-    return { ok: false, error: createPlatformError("unauthenticated") };
+    // The email is proven here, so this tells only the account's owner.
+    return {
+      ok: false,
+      error:
+        schoolAccount.status === "deactivated"
+          ? createPlatformError("unauthenticated", {
+              safeDetails: { reason: "account_deactivated" },
+            })
+          : createPlatformError("unauthenticated"),
+    };
   }
 
   try {

@@ -22,6 +22,7 @@ export function useAuthText(): AuthText {
       captchaFailed: t("captchaFailed"),
       sendCodeFailed: t("sendCodeFailed"),
       invalidCode: t("invalidCode"),
+      accountDeactivated: t("accountDeactivated"),
       saveNameFailed: t("nameStep.saveFailed"),
     }),
     [t],
