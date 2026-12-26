@@ -8,6 +8,8 @@ interface Props {
   params: Promise<{ schoolId: string }>;
   searchParams: Promise<{
     session?: string;
+    /** `submitted` when the payment page sends back a learner who paid. */
+    payment?: string;
   }>;
 }
 
@@ -23,14 +25,19 @@ export async function generateMetadata({
 
 export default async function CheckoutPage({ params, searchParams }: Props) {
   const { schoolId } = await params;
-  const { session } = await searchParams;
+  const { session, payment } = await searchParams;
   if (!session) notFound();
   return (
     <PublicSitePage
       pageSlug="checkout"
       allowEmpty
       systemRoute="checkout"
-      systemContent={<PublicCheckoutSession sessionId={session} />}
+      systemContent={
+        <PublicCheckoutSession
+          sessionId={session}
+          paymentSubmitted={payment === "submitted"}
+        />
+      }
       schoolId={schoolId}
     />
   );

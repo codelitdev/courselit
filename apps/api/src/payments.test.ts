@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "bun:test";
 import {
   paymentProviderFromSettings,
+  paidReturnUrl,
   stripeCheckoutSessionParams,
   type PaymentCheckoutInput,
 } from "./payments.js";
@@ -336,6 +337,18 @@ describe("stripeCheckoutSessionParams", () => {
     const params = stripeCheckoutSessionParams({ ...checkoutInput, schoolName: " Casey Pottery " });
     expect(params["line_items[0][price_data][product_data][name]"]).toBe("Test course");
     expect(params["line_items[0][price_data][product_data][description]"]).toBe("Casey Pottery");
+  });
+
+  it("marks only the return of a learner who paid", () => {
+    const params = stripeCheckoutSessionParams(checkoutInput);
+    expect(params.cancel_url).toBe(checkoutInput.returnUrl);
+    expect(params.success_url).toBe(paidReturnUrl(checkoutInput.returnUrl));
+    expect(paidReturnUrl("https://a.test/checkout?session=cse_1")).toBe(
+      "https://a.test/checkout?session=cse_1&payment=submitted",
+    );
+    expect(paidReturnUrl("https://a.test/done#top")).toBe(
+      "https://a.test/done?payment=submitted#top",
+    );
   });
 
   it("leaves the description out without a school name", () => {

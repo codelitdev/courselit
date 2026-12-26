@@ -57,6 +57,7 @@ import {
   type PaymentCheckoutResult,
   type PaymentProvider,
   type PaymentWebhookScope,
+  resumedCheckoutData,
 } from "./payments.js";
 import {
   findLearnerMembership,
@@ -1655,6 +1656,13 @@ export async function startLearnerCheckout(
         context.publicSchoolId,
         selected.product.publicId,
         selected.plan.publicId,
+        await resumedCheckoutData(
+          db,
+          row,
+          selected.plan.kind,
+          { email: context.learnerEmail, name: context.learnerName },
+          paymentProviderOverride,
+        ),
       ),
     };
   }

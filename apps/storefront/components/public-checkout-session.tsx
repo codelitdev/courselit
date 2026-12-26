@@ -73,6 +73,11 @@ import {
   thankYouResourceName,
   thankYouTitleKey,
 } from "@/lib/checkout-thank-you";
+import {
+  paymentLeftUnfinished,
+  planToRestartWith,
+  resumeStep,
+} from "@/lib/checkout-resume";
 import { checkoutTotal } from "@/lib/checkout-total";
 import {
   type CheckoutTrialState,
@@ -290,6 +295,9 @@ function CheckoutStatusView({
   error,
   refreshing,
   onRefresh,
+  paymentSubmitted,
+  continuing,
+  onContinue,
 }: {
   session: CheckoutSession;
   /** The product or community title, once loaded. */
@@ -302,15 +310,21 @@ function CheckoutStatusView({
   error: string | null;
   refreshing: boolean;
   onRefresh: () => Promise<void>;
+  /** The learner finished on the payment page; its confirmation may be late. */
+  paymentSubmitted: boolean;
+  continuing: boolean;
+  onContinue: () => Promise<void>;
 }) {
   const theme = useSchoolThemeStyle();
   const schoolId = useSchoolId();
   const t = useTranslations("checkout.status");
+  const tCommon = useTranslations("common");
   const resourceName = thankYouResourceName(session, resourceTitle);
   const status = session.checkoutStatus ?? "pending";
   // A started free trial is a success too: access is ready, nothing paid yet.
   const isPaid = checkoutSucceeded(status);
   const isPending = status === "pending";
+  const unfinished = paymentLeftUnfinished(status, paymentSubmitted);
   const addOn = session.items.find((item) => item.kind === "add_on") ?? null;
   // Paid, but the community approves its members: nothing to open yet.
   const awaitingApproval = checkoutAwaitsApproval({
@@ -320,8 +334,12 @@ function CheckoutStatusView({
     membershipStatus,
     autoAcceptMembers,
   });
-  const title = t(thankYouTitleKey(status, awaitingApproval));
-  const message = t(thankYouMessageKey(status, awaitingApproval));
+  const title = t(
+    unfinished ? "notCompletedTitle" : thankYouTitleKey(status, awaitingApproval),
+  );
+  const message = t(
+    unfinished ? "notCompleted" : thankYouMessageKey(status, awaitingApproval),
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-6 text-center">
@@ -360,14 +378,34 @@ function CheckoutStatusView({
         </Text2>
       ) : null}
       {isPending ? (
-        <Button
-          theme={theme}
-          type="button"
-          onClick={() => void onRefresh()}
-          disabled={refreshing}
-        >
-          {refreshing ? t("checking") : t("checkAgain")}
-        </Button>
+        <div className="flex flex-wrap justify-center gap-2">
+          {unfinished ? (
+            <Button
+              theme={theme}
+              type="button"
+              onClick={() => void onContinue()}
+              disabled={continuing}
+            >
+              {t("continuePayment")}
+            </Button>
+          ) : null}
+          <Button
+            theme={theme}
+            type="button"
+            variant={unfinished ? "outline" : undefined}
+            onClick={() => void onRefresh()}
+            disabled={refreshing || continuing}
+          >
+            {refreshing ? t("checking") : t("checkAgain")}
+          </Button>
+          {unfinished ? (
+            <Link href={checkoutRestartPath(session)} prefetch={false}>
+              <Button theme={theme} type="button" variant="outline">
+                {tCommon("back")}
+              </Button>
+            </Link>
+          ) : null}
+        </div>
       ) : null}
       {isPaid && !awaitingApproval ? (
         <Button
@@ -424,7 +462,14 @@ function IncludedProducts({
   );
 }
 
-export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
+export function PublicCheckoutSession({
+  sessionId,
+  paymentSubmitted: returnedAfterPaying = false,
+}: {
+  sessionId: string;
+  /** The payment page sent the learner back after they paid. */
+  paymentSubmitted?: boolean;
+}) {
   const legalPages = useLegalPages();
   const theme = useSchoolThemeStyle();
   const schoolId = useSchoolId();
@@ -454,6 +499,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   const [googleProviderId, setGoogleProviderId] = useState<string | null>("google");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [paymentSubmitted, setPaymentSubmitted] = useState(returnedAfterPaying);
   const [refreshingStatus, setRefreshingStatus] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Where to start again once the session has expired (#1203).
@@ -685,6 +731,19 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     return () => window.clearInterval(timer);
   }, [loadSession, session?.checkoutId, session?.checkoutStatus, session?.id]);
 
+  // The browser's back button can bring this page back as it was left, on its
+  // way to the payment page: ask again where the checkout stands.
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      setBusy(false);
+      const current = sessionRef.current;
+      if (current) void loadSession(current.id).catch(() => {});
+    };
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, [loadSession]);
+
   const selectedPlan = useMemo(
     () =>
       plans.find((plan) => plan.id === selectedPlanId) ??
@@ -892,6 +951,119 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
     }
   }
 
+  async function payInPage(data: CheckoutData, activeSession: CheckoutSession) {
+    const outcome = await openRazorpayCheckout({
+      data,
+      name:
+        product?.title ??
+        activeSession.productTitle ??
+        activeSession.communityName ??
+        t("title"),
+      description: activeSession.planName,
+      text: {
+        loadFailed: t("razorpay.loadFailed"),
+        misconfigured: t("razorpay.misconfigured"),
+        unavailable: t("razorpay.unavailable"),
+      },
+    });
+    if (outcome === "submitted") setPaymentSubmitted(true);
+    await loadSession(activeSession.id);
+    if (outcome === "submitted") setNotice(t("paymentSubmitted"));
+  }
+
+  /** Opens a new checkout for what an unfinished one can no longer sell. */
+  async function restartCheckout(stale: CheckoutSession) {
+    const resource = encodeURIComponent(stale.resourceId);
+    const plansResponse = await fetch(
+      publicApiPath(
+        schoolId,
+        stale.resourceType === "community"
+          ? `/communities/${resource}/plans`
+          : `/products/${resource}/plans`,
+      ),
+      { credentials: "include", cache: "no-store", headers: learnerHeaders() },
+    );
+    const plan = plansResponse.ok
+      ? planToRestartWith(
+          ((await plansResponse.json()) as { items?: Plan[] }).items ?? [],
+          stale.planId,
+        )
+      : null;
+    const response = plan
+      ? await fetch(publicApiPath(schoolId, "/checkout-sessions"), {
+          method: "POST",
+          credentials: "include",
+          headers: learnerHeaders({ "content-type": "application/json" }),
+          body: JSON.stringify({
+            ...checkoutSessionTarget(stale, stale.planId, null, null),
+            planId: plan.id,
+          }),
+        })
+      : null;
+    if (!response?.ok) {
+      window.location.assign(checkoutRestartPath(stale));
+      return;
+    }
+    const next = (await response.json()) as CheckoutSession;
+    if (productId && next.resourceType === "community") {
+      rememberCheckoutProduct(next.id, productId);
+    }
+    // Their discount code follows them if it still fits; the new checkout
+    // shows the price either way before anything is paid.
+    if (stale.coupon) {
+      await fetch(
+        publicApiPath(
+          schoolId,
+          `/checkout-sessions/${encodeURIComponent(next.id)}/coupon`,
+        ),
+        {
+          method: "POST",
+          credentials: "include",
+          headers: learnerHeaders({ "content-type": "application/json" }),
+          body: JSON.stringify({ code: stale.coupon.code }),
+        },
+      ).catch(() => {});
+    }
+    window.location.assign(`/checkout?session=${encodeURIComponent(next.id)}`);
+  }
+
+  /** Takes a learner who came back without paying to the same payment again. */
+  async function continuePayment() {
+    if (!session || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(
+        `/api/v1/learner/checkout-sessions/${encodeURIComponent(session.id)}/checkout`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: learnerHeaders({ "content-type": "application/json" }),
+          body: JSON.stringify({
+            returnUrl: `${window.location.origin}/checkout?session=${encodeURIComponent(session.id)}`,
+          }),
+        },
+      );
+      const body = (await response.json().catch(() => null)) as StartedCheckout | null;
+      const step = resumeStep({ ok: response.ok, status: response.status, body });
+      if (step === "error") throw requestErrorFrom(response.status, body);
+      if (step === "pay") {
+        if (body?.checkoutUrl) window.location.assign(body.checkoutUrl);
+        else if (body?.checkoutData) await payInPage(body.checkoutData, session);
+        return;
+      }
+      // Paid meanwhile? Then show that, and never open a second checkout.
+      const latest = await loadSession(session.id).catch(() => session);
+      if (step === "restart" && latest.checkoutStatus === "pending") {
+        await restartCheckout(latest);
+      }
+    } catch (caught) {
+      setError(errorText(caught, t("errors.continueFailed")));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function continueCheckout() {
     // Wait for a code being applied or removed, so the price is final.
     if (!learner || !session || !selectedPlan || couponBusy || bumpBusy) return;
@@ -992,22 +1164,7 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         return;
       }
       if (checkout.checkoutData?.provider === "razorpay") {
-        await openRazorpayCheckout({
-          data: checkout.checkoutData,
-          name:
-            product?.title ??
-            activeSession.productTitle ??
-            activeSession.communityName ??
-            t("title"),
-          description: activeSession.planName,
-          text: {
-            loadFailed: t("razorpay.loadFailed"),
-            misconfigured: t("razorpay.misconfigured"),
-            unavailable: t("razorpay.unavailable"),
-          },
-        });
-        await loadSession(activeSession.id);
-        setNotice(t("paymentSubmitted"));
+        await payInPage(checkout.checkoutData, activeSession);
         return;
       }
       if (
@@ -1157,6 +1314,9 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
         error={error}
         refreshing={refreshingStatus}
         onRefresh={refreshStatus}
+        paymentSubmitted={paymentSubmitted}
+        continuing={busy}
+        onContinue={continuePayment}
       />
     );
   }

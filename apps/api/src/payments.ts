@@ -172,6 +172,17 @@ export type PaymentProvider = {
   /** What the gateway can do for free trials (see the checklist above). */
   trials: TrialCapability;
   createCheckout(input: PaymentCheckoutInput): Promise<PaymentCheckoutResult>;
+  /**
+   * What an in-page checkout needs to open again for a payment that was never
+   * finished, on the same order or subscription so it can't be paid twice. A
+   * provider with a hosted page leaves it out: its `checkoutUrl` still works.
+   */
+  resumeCheckout?(input: {
+    checkoutId: string;
+    recurring: boolean;
+    customer: { email: string; name: string };
+    notes?: Record<string, string>;
+  }): PaymentCheckoutResult["checkoutData"];
   cancelSubscription?(
     providerSubscriptionId: string,
     options?: CancelSubscriptionOptions,
@@ -332,6 +343,17 @@ export function stripeRefundTarget(providerPaymentId: string): {
 }
 
 /**
+ * Where Stripe sends a learner who finished paying. Without the mark, the
+ * learner went back or cancelled, which the checkout page couldn't tell from
+ * a payment whose confirmation is late (#1376).
+ */
+export function paidReturnUrl(returnUrl: string): string {
+  const [address, ...fragment] = returnUrl.split("#");
+  const marked = `${address}${address!.includes("?") ? "&" : "?"}payment=submitted`;
+  return [marked, ...fragment].join("#");
+}
+
+/**
  * The form fields of a Stripe Checkout session for a school's sale, on the
  * school's own Stripe account. Stripe's page header always shows the account's
  * public business name (a Stripe account setting, not a session field), so the
@@ -348,7 +370,7 @@ export function stripeCheckoutSessionParams(
   const metadata = trialCheckoutMetadata(input, PAYMENT_TRIAL_CAPABILITIES.stripe);
   return {
     mode: recurring ? "subscription" : "payment",
-    success_url: input.returnUrl,
+    success_url: paidReturnUrl(input.returnUrl),
     cancel_url: input.returnUrl,
     customer_email: input.customer.email,
     // Stripe Checkout supports every learner language under the same
@@ -960,6 +982,21 @@ class RazorpayPayment implements PaymentProvider {
     };
   }
 
+  resumeCheckout(
+    input: Parameters<NonNullable<PaymentProvider["resumeCheckout"]>>[0],
+  ): PaymentCheckoutResult["checkoutData"] {
+    return {
+      provider: this.name,
+      publicKey: required(this.settings.keyId, "razorpay_key_id"),
+      ...(input.recurring
+        ? { subscriptionId: input.checkoutId }
+        : { orderId: input.checkoutId }),
+      customerEmail: input.customer.email,
+      customerName: input.customer.name,
+      ...(input.notes ? { notes: input.notes } : {}),
+    };
+  }
+
   verifyWebhook(rawBody: string, headers: Record<string, string | undefined>, _now: Date): void {
     verifyDigest(required(headers["x-razorpay-signature"], "razorpay_signature"), hmacHex(required(this.settings.webhookSecret, "razorpay_webhook_secret"), rawBody), "razorpay_signature_invalid");
   }
@@ -1118,6 +1155,54 @@ export async function getConfiguredPaymentProvider(
   // go through the old one while its credentials are kept.
   if (expectedName) return paymentProviderNamed(settings, expectedName);
   return paymentProviderFromSettings(settings);
+}
+
+/** The in-page checkout of an attempt still waiting for its payment, if it has one. */
+export async function resumedCheckoutData(
+  db: AppDb,
+  attempt: Pick<
+    typeof schema.storefrontCheckoutAttempts.$inferSelect,
+    | "schoolId"
+    | "publicId"
+    | "provider"
+    | "status"
+    | "providerCheckoutId"
+    | "providerCheckoutUrl"
+    | "trialDays"
+  >,
+  planKind: PaymentCheckoutInput["paymentPlan"]["kind"],
+  customer: { email: string; name: string },
+  override?: PaymentProvider,
+): Promise<PaymentCheckoutResult["checkoutData"]> {
+  if (
+    attempt.status !== "pending" ||
+    !attempt.providerCheckoutId ||
+    attempt.providerCheckoutUrl ||
+    !isPaymentProviderName(attempt.provider)
+  ) {
+    return null;
+  }
+  const provider = await getConfiguredPaymentProvider(
+    db,
+    attempt.schoolId,
+    attempt.provider,
+    override,
+  );
+  return (
+    provider?.resumeCheckout?.({
+      checkoutId: attempt.providerCheckoutId,
+      recurring: planKind === "subscription" || planKind === "installment",
+      customer,
+      ...(attempt.trialDays !== null
+        ? {
+            notes: {
+              courselit_checkout_id: attempt.publicId,
+              [TRIAL_METADATA_KEY]: String(attempt.trialDays),
+            },
+          }
+        : {}),
+    }) ?? null
+  );
 }
 
 function paymentProviderNamed(

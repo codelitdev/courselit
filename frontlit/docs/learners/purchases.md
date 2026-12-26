@@ -32,7 +32,7 @@ A learner who already has access sees "You already have access" with a button to
 
 ### After paying
 
-The page shows **Thank you for your purchase!** and confirms "Payment verified successfully. Your access is ready." once the payment provider confirms it. Until then it says the payment has not been received yet and offers **Check status again**. Other outcomes are shown as well: verification failed, payment cancelled, payment refunded, or under review.
+The page shows **Thank you for your purchase!** and confirms "Payment verified successfully. Your access is ready." once the payment provider confirms it. Until then it says the payment has not been received yet and offers **Check status again**. A learner who leaves the payment page without paying sees **Payment not completed** instead, with **Continue to payment** and a way back to the product. Other outcomes are shown as well: verification failed, payment cancelled, payment refunded, or under review.
 
 <Callout type="note" title="Payments need a connected provider">
 

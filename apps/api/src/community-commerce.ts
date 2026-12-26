@@ -81,6 +81,7 @@ import {
   type PaymentCheckoutResult,
   type PaymentProvider,
   type PaymentWebhookScope,
+  resumedCheckoutData,
 } from "./payments.js";
 import { purchasablePlans, schoolAcceptsPayments } from "./payment-readiness.js";
 import { subscriptionPaymentEffect } from "./ended-subscriptions.js";
@@ -836,17 +837,6 @@ export async function startLearnerCommunityCheckout(
     entityId: selected.community.publicId,
   });
   const planChange = communityPlanChange(existingLearnerMembership, selected.plan);
-  // Staff read the answer when approving a request, so a community that
-  // approves its members asks for it on every plan, paid ones included. A
-  // member moving to another plan was let in already.
-  const normalizedJoiningReason = input.joiningReason.trim();
-  if (
-    !selected.community.autoAcceptMembers &&
-    !normalizedJoiningReason &&
-    planChange !== "allowed"
-  ) {
-    return error("validation_failed", { reason: "joining_reason_required" });
-  }
   // A banned or suspended person can't join or pay their way back in, with
   // this account or a new one under the same email.
   const ban = await communityBanFor(
@@ -892,8 +882,26 @@ export async function startLearnerCommunityCheckout(
         context.publicSchoolId,
         selected.community.publicId,
         selected.plan.publicId,
+        await resumedCheckoutData(
+          db,
+          row,
+          selected.plan.kind,
+          { email: context.learnerEmail, name: context.learnerName },
+          paymentProviderOverride,
+        ),
       ),
     };
+  }
+  // Staff read the answer when approving a request, so a community that
+  // approves its members asks for it on every plan, paid ones included. A
+  // member moving to another plan was let in already.
+  const normalizedJoiningReason = input.joiningReason.trim();
+  if (
+    !selected.community.autoAcceptMembers &&
+    !normalizedJoiningReason &&
+    planChange !== "allowed"
+  ) {
+    return error("validation_failed", { reason: "joining_reason_required" });
   }
   if (existingLearnerMembership?.status === "rejected") {
     return error("conflict", { reason: "membership_rejected" });
