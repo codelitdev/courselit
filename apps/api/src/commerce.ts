@@ -997,11 +997,11 @@ export async function applyCheckoutSessionCoupon(
     await expireCheckoutSession(db, row.session, clock);
     return error("not_found");
   }
-  if (claimedByAnother(row.session, input.learnerId)) {
-    return error("conflict", { reason: "checkout_session_already_claimed" });
-  }
   if (row.session.status !== "open" || row.attempt || row.communityAttempt) {
     return error("conflict", { reason: "checkout_session_started" });
+  }
+  if (claimedByAnother(row.session, input.learnerId)) {
+    return error("conflict", { reason: "checkout_session_already_claimed" });
   }
   const limited = await assertRateLimit(
     db,
@@ -1098,11 +1098,11 @@ export async function removeCheckoutSessionCoupon(
     input.learnerId,
   );
   if (!row) return error("not_found");
-  if (claimedByAnother(row.session, input.learnerId)) {
-    return error("conflict", { reason: "checkout_session_already_claimed" });
-  }
   if (row.session.status !== "open" || row.attempt || row.communityAttempt) {
     return error("conflict", { reason: "checkout_session_started" });
+  }
+  if (claimedByAnother(row.session, input.learnerId)) {
+    return error("conflict", { reason: "checkout_session_already_claimed" });
   }
   await db
     .update(schema.storefrontCheckoutSessions)
@@ -1157,11 +1157,11 @@ async function toggleCheckoutSessionOrderBump(
     await expireCheckoutSession(db, row.session, clock);
     return error("not_found");
   }
-  if (claimedByAnother(row.session, input.learnerId)) {
-    return error("conflict", { reason: "checkout_session_already_claimed" });
-  }
   if (row.session.status !== "open" || row.attempt || row.communityAttempt) {
     return error("conflict", { reason: "checkout_session_started" });
+  }
+  if (claimedByAnother(row.session, input.learnerId)) {
+    return error("conflict", { reason: "checkout_session_already_claimed" });
   }
   let offerId: string | null = null;
   if (input.selected) {
