@@ -58,6 +58,8 @@ import {
 
 registerCourseLitBlocks();
 
+type ProductPreview = CourseLitProductPreview & { privacy?: "public" | "unlisted" };
+
 /** A site link in the editor: clicking it selects its block, it never opens. */
 function InertSiteLink({
   href,
@@ -188,7 +190,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [salesPreview, setSalesPreview] = useState<
-    | { resourceType: "product"; resource: CourseLitProductPreview }
+    | { resourceType: "product"; resource: ProductPreview }
     | { resourceType: "community"; resource: CourseLitCommunityPreview }
     | null
   >(null);
@@ -350,7 +352,7 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
         .catch(() => []);
     const loadProduct = (id: string) =>
       Promise.all([
-        websiteRequest<CourseLitProductPreview>(
+        websiteRequest<ProductPreview>(
           schoolId,
           `/api/v1/products/${encodeURIComponent(id)}`,
         ),
@@ -633,6 +635,16 @@ export function WebsitePageEditor({ pageId }: { pageId: string }) {
           >
             During your free trial, HTML and script embeds show only here in the editor.
             They go live for everyone with a paid plan.
+          </p>
+        ) : null}
+        {salesPreview?.resourceType === "product" &&
+        salesPreview.resource.privacy === "unlisted" ? (
+          <p
+            className="shrink-0 border-b px-4 py-2 text-sm text-muted-foreground"
+            role="status"
+          >
+            Search engines are told not to list this page while the product is set to
+            “Only people with the link”, whatever its SEO settings say.
           </p>
         ) : null}
         {page && schoolId ? (
