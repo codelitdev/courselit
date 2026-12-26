@@ -71,6 +71,7 @@ describe.serial("school team memberships and permissions", () => {
       },
       body: {
         permissions: ["products:read", "products:write"],
+        presetId: "content_editor",
         expectedVersion: 1,
       },
     });
@@ -82,6 +83,7 @@ describe.serial("school team memberships and permissions", () => {
       permissions: string[];
     };
     expect(updatedMember.version).toBe(2);
+    expect(updateRes.body).toMatchObject({ presetId: "content_editor" });
     expect(updatedMember.permissions).toEqual(
       expect.arrayContaining(["products:read", "products:write"]),
     );
@@ -118,6 +120,8 @@ describe.serial("school team memberships and permissions", () => {
 
     expect(correctRes.status).toBe(200);
     expect((correctRes.body as { version: number }).version).toBe(3);
+    // Other permissions without a preset no longer match the earlier one.
+    expect(correctRes.body).toMatchObject({ presetId: null });
 
     await runtime.close();
   });

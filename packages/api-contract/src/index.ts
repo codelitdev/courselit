@@ -8757,7 +8757,7 @@ export const contract = c.router({
     pathParams: z.object({ invitationId: z.string().min(1) }),
     body: c.noBody(),
     responses: {
-      200: z.object({ ok: z.literal(true), invitationId: z.string() }),
+      200: invitationSchema,
       401: platformErrorSchema,
       403: platformErrorSchema,
       404: platformErrorSchema,

@@ -107696,13 +107696,16 @@
                         true
                       ]
                     },
-                    "invitationId": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "token": {
                       "type": "string"
                     }
                   },
                   "required": [
                     "ok",
-                    "invitationId"
+                    "id"
                   ]
                 }
               }
@@ -127171,7 +127174,7 @@
     },
     "/v1/school/billing/cancel": {
       "post": {
-        "description": "Schedules the school's CourseLit plan to end when the paid period does; the school keeps the plan until then. Undo it before that date with `POST /v1/school/billing/resume`. Refused with `billing_not_available` on a self-hosted installation. Works only from the owner's signed-in browser session.",
+        "description": "Schedules the school's CourseLit plan to end when the paid period does; the school keeps the plan until then. A new owner can cancel a plan the previous owner pays for, but not resume it. Undo it before that date with `POST /v1/school/billing/resume`. Refused with `billing_not_available` on a self-hosted installation. Works only from the owner's signed-in browser session.",
         "summary": "Cancel the school's CourseLit plan at the end of the paid period (hosted only)",
         "tags": [
           "School & Team"
@@ -127519,7 +127522,7 @@
     },
     "/v1/school/billing/resume": {
       "post": {
-        "description": "Undoes a scheduled cancellation, so the school's CourseLit plan renews and is charged as before. It works while `canResume` is true in `GET /v1/school/billing`. Refused with `billing_not_available` on a self-hosted installation. Works only from the owner's signed-in browser session.",
+        "description": "Undoes a scheduled cancellation, so the school's CourseLit plan renews and is charged as before. It works while `canResume` is true in `GET /v1/school/billing`. Refused with `plan_paid_by_previous_owner` when someone who owned the school before pays for the plan; a new plan can be bought once it ends. Refused with `billing_not_available` on a self-hosted installation. Works only from the owner's signed-in browser session.",
         "summary": "Resume a scheduled cancellation of the school's CourseLit plan (hosted only)",
         "tags": [
           "School & Team"
