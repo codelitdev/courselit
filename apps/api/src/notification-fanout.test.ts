@@ -408,6 +408,11 @@ beforeAll(async () => {
     (await request("PATCH", `/v1/products/${productPublicId}`, admin, { discussions: true }))
       .status,
   ).toBe(200);
+  // Learners reach a course's discussion only while the course is live.
+  await runtime.db
+    .update(schema.products)
+    .set({ status: "published" })
+    .where(eq(schema.products.publicId, productPublicId));
   const courseRead = await request("GET", `/v1/products/${productPublicId}`, admin);
   const coursePublicId = (courseRead.body as { discussionSpaceId: string }).discussionSpaceId;
   const [courseSpace] = await runtime.db
