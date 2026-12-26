@@ -10,7 +10,7 @@ import {
   processNextIntegrationJob,
   type SendLitOperations,
 } from "./integration-provisioning.js";
-import { fromSendLitTrigger, toSendLitTrigger } from "./mail-triggers.js";
+import { fromSendLitTrigger, MailEventName, toSendLitTrigger } from "./mail-triggers.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import { encryptIntegrationSecret } from "./utils/integration-secrets.js";
@@ -512,6 +512,46 @@ async function includeInPlan(
     input.clock,
   );
 }
+
+describe("getting a product a second way (#1381)", () => {
+  it("doesn't start the product's sequences again while the learner has access", async () => {
+    const { runtime, clock, world, adminHeaders, productId } = await setUp();
+    try {
+      const purchases = async () =>
+        (
+          await runtime.db
+            .select({ payload: schema.integrationOutboxJobs.payload })
+            .from(schema.integrationOutboxJobs)
+            .where(eq(schema.integrationOutboxJobs.type, "track_sendlit_event"))
+        ).filter(
+          (job) =>
+            (job.payload as { eventName: string }).eventName ===
+            MailEventName.PRODUCT_PURCHASED,
+        ).length;
+      const account = await grantMembership(runtime, adminHeaders, productId);
+      expect(await purchases()).toBe(1);
+
+      const included = await includeInPlan(runtime, {
+        schoolId: world.schoolA.id,
+        schoolAccountId: account.id,
+        productId,
+        clock,
+      });
+      expect(included.status).toBe("active");
+      expect(await purchases()).toBe(1);
+
+      // Once no access is left, getting it back is a new start.
+      await runtime.db
+        .update(schema.learnerMemberships)
+        .set({ status: "expired" })
+        .where(eq(schema.learnerMemberships.entityId, productId));
+      await grantMembership(runtime, adminHeaders, productId);
+      expect(await purchases()).toBe(2);
+    } finally {
+      await runtime.close();
+    }
+  });
+});
 
 describe("section unlock notifications", () => {
   it("turns on when a section starts dripping and tells each learner once", async () => {
