@@ -192,6 +192,11 @@ export const publicProductListItemSchema = productSchema.extend({
   /** False when no plan can be bought (for example, only paid plans while the
    * school takes no payments). The sales page then says "Not on sale yet". */
   onSale: z.boolean(),
+  /** How the plan behind `priceMinor` is billed: `priceMinor` is one payment
+   * of it. All null when no plan can be bought. */
+  planType: z.enum(["free", "onetime", "emi", "subscription"]).nullable(),
+  billingInterval: z.enum(["month", "year"]).nullable(),
+  installmentCount: z.number().int().positive().nullable(),
 });
 
 /**

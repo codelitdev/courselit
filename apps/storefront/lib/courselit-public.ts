@@ -311,6 +311,10 @@ type PublicOfferListItem = {
   currency: string;
   priceMinor: number | null;
   onSale?: boolean;
+  /** How the price is billed; unset in older API responses. */
+  planType?: "free" | "onetime" | "emi" | "subscription" | null;
+  billingInterval?: "month" | "year" | null;
+  installmentCount?: number | null;
   membersCount?: number;
 };
 
@@ -344,6 +348,9 @@ export async function listPublicHomeOffers(
       featuredImage: item.featuredImage ?? null,
       priceMinor: item.priceMinor,
       ...(item.onSale === false ? { onSale: false } : {}),
+      planType: item.planType ?? null,
+      billingInterval: item.billingInterval ?? null,
+      installmentCount: item.installmentCount ?? null,
       currency: item.currency,
       ...(item.membersCount !== undefined ? { membersCount: item.membersCount } : {}),
     });

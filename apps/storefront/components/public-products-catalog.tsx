@@ -20,6 +20,10 @@ export type PublicCatalogProduct = {
   priceMinor: number | null;
   /** Unset in older API responses; treated as on sale. */
   onSale?: boolean;
+  /** How the price is billed; unset in older API responses. */
+  planType?: "free" | "onetime" | "emi" | "subscription" | null;
+  billingInterval?: "month" | "year" | null;
+  installmentCount?: number | null;
 };
 
 /**
@@ -84,6 +88,7 @@ export function PublicProductsCatalog({
                 image={product.featuredImage}
                 priceMinor={product.priceMinor}
                 onSale={product.onSale}
+                billing={product}
                 currency={product.currency}
                 meta={product.kind === "course" ? t("course") : t("digitalDownload")}
               />

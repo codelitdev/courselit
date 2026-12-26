@@ -15,7 +15,14 @@ type PublicCommunity = {
   enabled?: boolean;
   deletedAt?: string | null;
 };
-type PublicPlan = { amountMinor: number; currency: string; isDefault: boolean };
+type PublicPlan = {
+  amountMinor: number;
+  currency: string;
+  isDefault: boolean;
+  type?: CourseLitHomeOffer["planType"];
+  billingInterval?: CourseLitHomeOffer["billingInterval"];
+  installmentCount?: number | null;
+};
 
 /**
  * The homepage's offers as the storefront builds them (`listPublicHomeOffers`):
@@ -35,6 +42,9 @@ export function homeOffers(
     featuredImage: product.featuredImage ?? null,
     priceMinor: product.priceMinor,
     ...(product.onSale === false ? { onSale: false } : {}),
+    planType: product.planType ?? null,
+    billingInterval: product.billingInterval ?? null,
+    installmentCount: product.installmentCount ?? null,
     currency: product.currency,
   }));
   if (community && community.enabled !== false && !community.deletedAt) {
@@ -48,6 +58,9 @@ export function homeOffers(
       featuredImage: community.featuredImage ?? null,
       priceMinor: plan ? plan.amountMinor : null,
       ...(plan ? {} : { onSale: false }),
+      planType: plan?.type ?? null,
+      billingInterval: plan?.billingInterval ?? null,
+      installmentCount: plan?.installmentCount ?? null,
       currency: plan?.currency ?? "USD",
       membersCount: community.membersCount,
     });

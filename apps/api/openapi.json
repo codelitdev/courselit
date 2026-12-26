@@ -53798,6 +53798,30 @@
                           },
                           "onSale": {
                             "type": "boolean"
+                          },
+                          "planType": {
+                            "type": "string",
+                            "enum": [
+                              "free",
+                              "onetime",
+                              "emi",
+                              "subscription"
+                            ],
+                            "nullable": true
+                          },
+                          "billingInterval": {
+                            "type": "string",
+                            "enum": [
+                              "month",
+                              "year"
+                            ],
+                            "nullable": true
+                          },
+                          "installmentCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "exclusiveMinimum": 0,
+                            "nullable": true
                           }
                         },
                         "required": [
@@ -53819,7 +53843,10 @@
                           "updatedAt",
                           "currency",
                           "priceMinor",
-                          "onSale"
+                          "onSale",
+                          "planType",
+                          "billingInterval",
+                          "installmentCount"
                         ]
                       }
                     },
