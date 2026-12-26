@@ -183,3 +183,29 @@ describe("listing contacts by segment or filter (#1341)", () => {
     });
   });
 });
+
+describe("previewing a contact filter (#1338)", () => {
+  const signedUp = (value: string) => ({
+    aggregator: "and",
+    filters: [{ name: "signedUp", condition: "Before", value }],
+  });
+
+  it.each(["yesterday", ""])("answers 400 for the date %p", async (value) => {
+    for (const body of [
+      { filter: signedUp(value) },
+      { filter: signedUp("2026-01-31"), excludeFilter: signedUp(value) },
+    ]) {
+      const res = await call("POST", "/v1/contacts/filter-preview", body);
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({ code: "validation_failed" });
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("accepts a valid date, and reports a mail service failure as one", async () => {
+    const body = { filter: signedUp("2026-01-31") };
+    expect((await call("POST", "/v1/contacts/filter-preview", body)).status).toBe(200);
+    respond = () => jsonResponse({ error: "down" }, 503);
+    expect((await call("POST", "/v1/contacts/filter-preview", body)).status).toBe(500);
+  });
+});

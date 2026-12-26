@@ -1897,6 +1897,24 @@ export async function filterPreviewContacts(
     return { ok: false, error: createPlatformError("tenant_forbidden") };
   }
 
+  let wireFilter: ReturnType<typeof toSendLitFilter>;
+  let wireExcludeFilter: ReturnType<typeof toSendLitFilter> | undefined;
+  try {
+    wireFilter = toSendLitFilter(filter);
+    // An exclusion without conditions excludes nobody.
+    if (options.excludeFilter?.filters.length) {
+      wireExcludeFilter = toSendLitFilter(options.excludeFilter);
+    }
+  } catch {
+    // The contract checks everything but dates, which are plain strings.
+    return {
+      ok: false,
+      error: createPlatformError("validation_failed", {
+        safeDetails: { reason: "Dates in filters must be ISO 8601, e.g. 2026-01-31." },
+      }),
+    };
+  }
+
   const teamApiKey = await getSendLitTeamApiKey(db, schoolId);
   const cfg = options.config ?? sendLitConfig();
 
@@ -1908,14 +1926,12 @@ export async function filterPreviewContacts(
   }
 
   try {
-    const wireFilter = toSendLitFilter(filter);
     const sendlitResult = await listSendLitContacts(
       teamApiKey,
       {
         filter: JSON.stringify(wireFilter),
-        // An exclusion without conditions excludes nobody.
-        ...(options.excludeFilter?.filters.length
-          ? { excludeFilter: JSON.stringify(toSendLitFilter(options.excludeFilter)) }
+        ...(wireExcludeFilter
+          ? { excludeFilter: JSON.stringify(wireExcludeFilter) }
           : {}),
         rowsPerPage: 20,
       },
