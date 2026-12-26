@@ -11,6 +11,8 @@ import {
   type ProductPhase,
   plural,
 } from "@/lib/product-publishing";
+import { PermissionMessage } from "@/components/permission-message";
+import { hasSchoolPermission } from "@/lib/school-permissions";
 import { cn } from "@/lib/utils";
 import type { AnalyticsRange } from "@/lib/analytics";
 import { ProductAnalytics } from "./product-analytics";
@@ -141,7 +143,8 @@ export function ProductOverview({
   const optionalLeft = optional.some((step) => !step.done);
   const extras = optionalProgress(steps);
 
-  const analytics = (
+  const canReadAnalytics = hasSchoolPermission(school, "analytics:read");
+  const analytics = canReadAnalytics ? (
     <ProductAnalytics
       productId={product.id}
       school={school}
@@ -149,6 +152,9 @@ export function ProductOverview({
       contentCount={product.lessons.length}
       range={analyticsRange}
     />
+  ) : canWrite && optionalLeft ? null : (
+    // Nothing else fills this tab.
+    <PermissionMessage permission="analytics:read" />
   );
 
   if (!canWrite) return analytics;
@@ -342,6 +348,14 @@ export function ProductOverview({
   );
 
   if (!optionalLeft) return main;
+  if (!canReadAnalytics) {
+    return (
+      <div className="space-y-4">
+        {main}
+        {stepsCard}
+      </div>
+    );
+  }
 
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,7fr)_minmax(300px,3fr)]">

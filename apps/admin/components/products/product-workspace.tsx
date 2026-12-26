@@ -215,11 +215,14 @@ export function ProductWorkspace({
         throw new Error("Unable to load the product.");
       }
       const detail = (await loaded.json()) as ProductDetail;
-      const salesPageResponse = await fetch(
-        `/api/v1/sales-pages/product/${encodeURIComponent(productId)}`,
-        { credentials: "include", cache: "no-store", headers },
-      );
-      const salesPage = salesPageResponse.ok
+      const salesPageResponse = hasSchoolPermission(activeSchool, "storefront:read")
+        ? await fetch(`/api/v1/sales-pages/product/${encodeURIComponent(productId)}`, {
+            credentials: "include",
+            cache: "no-store",
+            headers,
+          })
+        : null;
+      const salesPage = salesPageResponse?.ok
         ? ((await salesPageResponse.json()) as ProductDetail["salesPage"])
         : null;
       if (active) setProduct({ ...detail, salesPage });
@@ -457,7 +460,10 @@ export function ProductWorkspace({
   });
   const readyToLaunch = canGoLive(steps);
   const urlLabel = displayUrl(salesPageUrl);
-  const showPeriod = view === "overview" && phase !== "draft";
+  const showPeriod =
+    view === "overview" &&
+    phase !== "draft" &&
+    hasSchoolPermission(school, "analytics:read");
   const discussionPath = productDiscussionPath(product);
   const discussionUrl = discussionPath
     ? storefrontUrl(discussionPath, school.storefrontOrigin)
