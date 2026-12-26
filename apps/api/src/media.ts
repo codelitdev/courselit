@@ -27,6 +27,7 @@ import {
   isWellFormedCommunityContent,
 } from "@courselit/api-contract/community-content";
 import * as schema from "./db/schema/index.js";
+import { isUniqueViolation } from "./db/unique-violation.js";
 import { mediaLinkIn } from "./media-links.js";
 import {
   contentMatchesType,
@@ -1258,7 +1259,7 @@ export async function finalizeMediaUpload(
         });
       });
     } catch (error) {
-      if (String(error).includes("media_school_media_lit_uidx")) {
+      if (isUniqueViolation(error, "media_school_media_lit_uidx")) {
         return {
           ok: false,
           error: createPlatformError("conflict", {
@@ -1477,7 +1478,7 @@ export async function finalizeLearnerAvatarUpload(
         });
       });
     } catch (error) {
-      if (String(error).includes("media_school_media_lit_uidx")) {
+      if (isUniqueViolation(error, "media_school_media_lit_uidx")) {
         return {
           ok: false,
           error: createPlatformError("conflict", {
@@ -1571,7 +1572,7 @@ export async function finalizeLearnerCommunityMediaUpload(
         });
       });
     } catch (error) {
-      if (String(error).includes("media_school_media_lit_uidx")) {
+      if (isUniqueViolation(error, "media_school_media_lit_uidx")) {
         return {
           ok: false,
           error: createPlatformError("conflict", {

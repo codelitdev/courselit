@@ -271,6 +271,51 @@ describe.serial("the same request sent several times at once", () => {
     }
   });
 
+  it("enrols a learner once when a free plan is checked out several times", async () => {
+    const t = await setUp();
+    try {
+      const { productId } = await t.liveCourse();
+      const plans = await t.send("GET", `/v1/products/${productId}/plans`);
+      const planId = (plans.body as { items: { id: string }[] }).items[0]!.id;
+      for (const [email, keys] of [
+        ["same-key@example.com", ["one", "one", "one", "one"]],
+        ["other-keys@example.com", ["a", "b", "c", "d"]],
+      ] as const) {
+        const headers = await t.learner(email);
+        const responses = await Promise.all(
+          keys.map((key) =>
+            t.send(
+              "POST",
+              "/v1/learner/checkout",
+              { planId },
+              { headers: { ...headers, "idempotency-key": `${email}-${key}` } },
+            ),
+          ),
+        );
+        const statuses = responses.map((response) => response.status);
+        expect(statuses).toContain(201);
+        for (const response of responses) {
+          if (response.status === 201) continue;
+          expect(response.status).toBe(409);
+          expect(["checkout_in_progress", "already_member"]).toContain(
+            reason(response)!,
+          );
+        }
+        const [account] = await t.runtime.db
+          .select()
+          .from(schema.schoolAccounts)
+          .where(eq(schema.schoolAccounts.email, email));
+        const memberships = await t.runtime.db
+          .select()
+          .from(schema.learnerMemberships)
+          .where(eq(schema.learnerMemberships.schoolAccountId, account!.id));
+        expect(memberships).toMatchObject([{ status: "active" }]);
+      }
+    } finally {
+      await t.runtime.close();
+    }
+  });
+
   it("locks what a completed lesson and a new plan depend on", async () => {
     const t = await setUp();
     try {

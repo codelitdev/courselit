@@ -51,6 +51,7 @@ import {
   withAddOn,
 } from "./coupons.js";
 import * as schema from "./db/schema/index.js";
+import { isUniqueViolation } from "./db/unique-violation.js";
 import {
   getConfiguredPaymentProvider,
   getPaymentProvider,
@@ -62,6 +63,7 @@ import {
 } from "./payments.js";
 import {
   findLearnerMembership,
+  type LearnerMembershipRow,
   upsertLearnerMembership,
   revokeLearnerMembership,
   unstageLearnerMembership,
@@ -1844,7 +1846,7 @@ export async function startLearnerCheckout(
   try {
     await db.insert(schema.storefrontCheckoutAttempts).values(row);
   } catch (caught) {
-    if (String(caught).includes("storefront_checkout_school_idempotency_uidx")) {
+    if (isUniqueViolation(caught, "storefront_checkout_school_idempotency_uidx")) {
       return error("conflict", { reason: "checkout_in_progress" });
     }
     throw caught;
@@ -1880,22 +1882,33 @@ export async function startLearnerCheckout(
     },
     clock,
   );
-  const membership = await upsertLearnerMembership(
-    db,
-    {
-      schoolId: context.schoolId,
-      schoolAccountId: accountId,
-      entityType: "product",
-      entityId: selected.product.publicId,
-      paymentPlanId: selected.plan.publicId,
-      status: "pending",
-      ...(selected.plan.kind === "free"
-        ? {}
-        : { subscriptionId: null, subscriptionMethod: null }),
-      sessionId: row.publicId,
-    },
-    clock,
-  );
+  let membership: LearnerMembershipRow;
+  try {
+    membership = await upsertLearnerMembership(
+      db,
+      {
+        schoolId: context.schoolId,
+        schoolAccountId: accountId,
+        entityType: "product",
+        entityId: selected.product.publicId,
+        paymentPlanId: selected.plan.publicId,
+        status: "pending",
+        ...(selected.plan.kind === "free"
+          ? {}
+          : { subscriptionId: null, subscriptionMethod: null }),
+        sessionId: row.publicId,
+      },
+      clock,
+    );
+  } catch (caught) {
+    // Another checkout of this learner created the membership first.
+    if (!isUniqueViolation(caught, "learner_memberships_direct_entity_uidx")) {
+      throw caught;
+    }
+    await markCheckoutFailed(db, row.id, clock);
+    await releaseTrialUsage(db, { checkout: "storefront", attemptId: row.id }, clock);
+    return error("conflict", { reason: "checkout_in_progress" });
+  }
   await db
     .update(schema.storefrontCheckoutAttempts)
     .set({ membershipId: membership.id, updatedAt: clock.now() })

@@ -10,6 +10,7 @@ import { majorToMinor, minorToMajor, priceDecimals } from "@courselit/api-contra
 import { MAX_AMOUNT_MINOR } from "@courselit/api-contract/payment-maximums";
 import { and, asc, eq, or } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { isUniqueViolation } from "./db/unique-violation.js";
 import {
   amountAboveMaximum,
   isPaidPlanKind,
@@ -860,10 +861,7 @@ export async function createPlan(
       };
     });
   } catch (error) {
-    if (
-      String(error).includes("storefront_plans_active_") &&
-      String(error).includes("_uidx")
-    ) {
+    if (isUniqueViolation(error, /^storefront_plans_active_/)) {
       return {
         ok: false,
         error: createPlatformError("conflict", {
@@ -1043,10 +1041,7 @@ export async function updatePlan(
         .set(next)
         .where(eq(schema.storefrontPlans.id, row.plan.id));
     } catch (error) {
-      if (
-        String(error).includes("storefront_plans_active_") &&
-        String(error).includes("_uidx")
-      ) {
+      if (isUniqueViolation(error, /^storefront_plans_active_/)) {
         return {
           ok: false as const,
           error: createPlatformError("conflict", {

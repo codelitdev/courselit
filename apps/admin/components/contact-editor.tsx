@@ -35,6 +35,7 @@ import {
   saveContactDataFile,
 } from "@/lib/contact-data-export";
 import { contactErrorMessage } from "@/lib/contact-errors";
+import { type ContactForm, contactChanges } from "@/lib/contact-form";
 import { contactSubscriptionLabel } from "@/lib/contact-filters";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 
@@ -61,20 +62,6 @@ type Contact = {
     tags: string[];
   };
 };
-
-type ContactForm = {
-  name: string;
-  bio: string;
-  status: "active" | "deactivated";
-  subscribed: boolean;
-  tags: string[];
-};
-
-function sameTags(left: string[], right: string[]) {
-  if (left.length !== right.length) return false;
-  const rightTags = new Set(right);
-  return left.every((tag) => rightTags.has(tag));
-}
 
 export function ContactEditor({ contactId }: { contactId: string }) {
   const router = useRouter();
@@ -176,14 +163,10 @@ export function ContactEditor({ contactId }: { contactId: string }) {
   }, [contactId]);
 
   const canEdit = hasSchoolPermission(school, "contacts:write");
-  const hasChanges = Boolean(
-    initialForm.current &&
-      (form.name.trim() !== initialForm.current.name.trim() ||
-        form.bio.trim() !== initialForm.current.bio.trim() ||
-        form.status !== initialForm.current.status ||
-        form.subscribed !== initialForm.current.subscribed ||
-        !sameTags(form.tags, initialForm.current.tags)),
-  );
+  const changes = initialForm.current
+    ? contactChanges(initialForm.current, form)
+    : { profile: null, marketing: null };
+  const hasChanges = Boolean(changes.profile || changes.marketing);
 
   async function saveContact(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -193,21 +176,9 @@ export function ContactEditor({ contactId }: { contactId: string }) {
     setSaved(false);
     setError(null);
     try {
-      const profileChanged = Boolean(
-        initialForm.current &&
-          (form.name.trim() !== initialForm.current.name.trim() ||
-            form.bio.trim() !== initialForm.current.bio.trim() ||
-            form.status !== initialForm.current.status),
-      );
-      const marketingChanged = Boolean(
-        initialForm.current &&
-          (form.subscribed !== initialForm.current.subscribed ||
-            !sameTags(form.tags, initialForm.current.tags)),
-      );
-
       let updatedContact = contact;
 
-      if (profileChanged) {
+      if (changes.profile) {
         const response = await fetch(
           `/api/v1/contacts/${encodeURIComponent(contact.id)}`,
           {
@@ -217,11 +188,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
               "content-type": "application/json",
               "x-school-id": school.id,
             },
-            body: JSON.stringify({
-              name: form.name.trim(),
-              bio: form.bio.trim(),
-              status: form.status,
-            }),
+            body: JSON.stringify(changes.profile),
           },
         );
         if (!response.ok) {
@@ -232,10 +199,14 @@ export function ContactEditor({ contactId }: { contactId: string }) {
             ),
           );
         }
-        updatedContact = (await response.json()) as Contact;
+        // A profile save can't change these, so the page keeps what it shows.
+        updatedContact = {
+          ...((await response.json()) as Contact),
+          marketing: contact.marketing,
+        };
       }
 
-      if (marketingChanged) {
+      if (changes.marketing) {
         const response = await fetch(
           `/api/v1/contacts/${encodeURIComponent(contact.id)}/marketing`,
           {
@@ -245,10 +216,7 @@ export function ContactEditor({ contactId }: { contactId: string }) {
               "content-type": "application/json",
               "x-school-id": school.id,
             },
-            body: JSON.stringify({
-              subscribed: form.subscribed,
-              tags: form.tags,
-            }),
+            body: JSON.stringify(changes.marketing),
           },
         );
         if (!response.ok) {

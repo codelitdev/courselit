@@ -5846,6 +5846,7 @@ async function dispatchRequest(
         },
         parsed.data,
         deps.clock,
+        { config: deps.sendLit },
       );
       return result.ok
         ? {
@@ -6046,6 +6047,7 @@ async function dispatchRequest(
             permissions: context.permissions,
           },
           contactId,
+          { config: deps.sendLit },
         );
         return result.ok
           ? { status: 200, body: result.value }
@@ -6072,6 +6074,7 @@ async function dispatchRequest(
           contactId,
           parsed.data,
           deps.clock,
+          { config: deps.sendLit },
         );
         return result.ok
           ? { status: 200, body: result.value }

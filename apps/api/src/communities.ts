@@ -131,7 +131,7 @@ import {
   normalizeMediaRef,
   reconcileMediaReferencesInTransaction,
 } from "./media.js";
-import { withFreshLinks, withStoredMediaLinks } from "./media-links.js";
+import { withFreshLinks, withFreshRefs, withStoredMediaLinks } from "./media-links.js";
 import { privateArtworkRefusal } from "./public-artwork.js";
 import {
   createLearnerNotification,
@@ -2474,7 +2474,7 @@ export async function updateCommunity(
       };
     });
   } catch (error) {
-    if (String(error).includes("communities_school_slug_uidx")) {
+    if (isUniqueViolation(error, "communities_school_slug_uidx")) {
       return {
         ok: false,
         error: createPlatformError("conflict", {
@@ -4515,6 +4515,13 @@ export async function mapLearnerSpaceFeedPosts(
     }),
   );
   const reactions = new Map(reactionMaps);
+  const spaces = [...new Map(rows.map(({ space }) => [space.id, space])).values()];
+  const pictures = await withFreshRefs(
+    db,
+    viewer.schoolId,
+    spaces.map((space) => normalizeMediaRef(space.featuredImage)),
+  );
+  const pictureOf = new Map(spaces.map((space, index) => [space.id, pictures[index]!]));
 
   const items = rows.flatMap((row) => {
     const community = communityById.get(row.post.communityId);
@@ -4547,7 +4554,7 @@ export async function mapLearnerSpaceFeedPosts(
           slug: row.space.slug,
           description: row.space.description,
           logo: row.space.logo,
-          featuredImage: normalizeMediaRef(row.space.featuredImage),
+          featuredImage: pictureOf.get(row.space.id) ?? null,
         },
         saved: saved.has(row.post.id),
       },

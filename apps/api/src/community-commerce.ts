@@ -1139,18 +1139,32 @@ export async function startLearnerCommunityCheckout(
         existingLearnerMembership.id,
       ])
     ).size > 0;
-  const learnerMembership =
-    (planChange === "allowed" || keepsPaidRequest) && existingLearnerMembership
-      ? existingLearnerMembership
-      : await stageCommunityMembership(
-          db,
-          context,
-          selected.community,
-          selected.plan,
-          normalizedJoiningReason,
-          clock,
-          row.publicId,
-        );
+  let learnerMembership: LearnerMembershipRow;
+  try {
+    learnerMembership =
+      (planChange === "allowed" || keepsPaidRequest) && existingLearnerMembership
+        ? existingLearnerMembership
+        : await stageCommunityMembership(
+            db,
+            context,
+            selected.community,
+            selected.plan,
+            normalizedJoiningReason,
+            clock,
+            row.publicId,
+          );
+  } catch (caught) {
+    // Another checkout of this learner created the membership first.
+    if (!isUniqueViolation(caught, "learner_memberships_direct_entity_uidx")) {
+      throw caught;
+    }
+    await db
+      .update(schema.communityCheckoutAttempts)
+      .set({ status: "failed", updatedAt: clock.now(), completedAt: clock.now() })
+      .where(eq(schema.communityCheckoutAttempts.id, row.id));
+    await releaseTrialUsage(db, trialRef, clock);
+    return error("conflict", { reason: "checkout_in_progress" });
+  }
   await db
     .update(schema.communityCheckoutAttempts)
     .set({ membershipId: learnerMembership.id, updatedAt: clock.now() })

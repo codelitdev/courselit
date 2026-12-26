@@ -6,6 +6,7 @@ import { CouponManager } from "@/components/coupons/coupon-manager";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitLoading } from "@/components/loading";
+import { RestrictedPage } from "@/components/permission-message";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 
 type School = {
@@ -35,6 +36,10 @@ export default function DiscountCodesPage() {
       })
       .catch(() => setError("Unable to load school context."));
   }, []);
+
+  if (school && !hasSchoolPermission(school, "commerce:read")) {
+    return <RestrictedPage title="Discount codes" permission="commerce:read" />;
+  }
 
   return (
     <AuthGate>

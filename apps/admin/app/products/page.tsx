@@ -19,6 +19,7 @@ import { EmptyState } from "@/components/empty-state";
 import { CourseLitLoading } from "@/components/loading";
 import { useSetBreadcrumb } from "@/components/layout/breadcrumb-context";
 import { PageHeader } from "@/components/layout/page-header";
+import { RestrictedPage } from "@/components/permission-message";
 import type { Product, ProductKind, School } from "@/components/products/product-types";
 import { Resources } from "@/components/resources";
 import { Button } from "@/components/ui/codelit/button";
@@ -173,6 +174,9 @@ export default function ProductsPage() {
       .then(async (body: { items?: School[] }) => {
         const selected = body.items?.find((item) => item.selected) ?? body.items?.[0];
         if (!selected) return { selected: null, products: [] };
+        if (!hasSchoolPermission(selected, "products:read")) {
+          return { selected, products: [] };
+        }
         const query = new URLSearchParams({ limit: String(ITEMS_PER_PAGE) });
         if (filter !== "all") query.set("kind", filter);
         if (cursor) query.set("cursor", cursor);
@@ -226,6 +230,10 @@ export default function ProductsPage() {
     if (!nextCursor) return;
     cursorHistory.current.set(page + 1, nextCursor);
     router.push(`/products${buildProductsQuery(filter, page + 1, nextCursor)}`);
+  }
+
+  if (school && !hasSchoolPermission(school, "products:read")) {
+    return <RestrictedPage title="Products" permission="products:read" />;
   }
 
   return (

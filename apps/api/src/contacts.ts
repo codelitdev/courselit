@@ -1007,28 +1007,35 @@ export async function getContact(
     return { ok: false, error: createPlatformError("not_found") };
   }
 
-  let marketing = { subscribed: false, tags: [] as string[] };
-  if (account.sendlitContactId) {
-    const teamApiKey = await getSendLitTeamApiKey(db, schoolId);
-    const cfg = options.config ?? sendLitConfig();
-    if (teamApiKey && cfg.server) {
+  const marketing = await contactMarketing(db, account, options.config);
+  return { ok: true, value: toContactDto(account, ctx.publicSchoolId, marketing) };
+}
+
+/** A contact's subscription and tags, which the mailing service keeps. */
+async function contactMarketing(
+  db: AppDb,
+  account: Pick<
+    typeof schema.schoolAccounts.$inferSelect,
+    "schoolId" | "sendlitContactId"
+  >,
+  config: SendLitConfig = sendLitConfig(),
+): Promise<Contact["marketing"]> {
+  if (account.sendlitContactId && config.server) {
+    const teamApiKey = await getSendLitTeamApiKey(db, account.schoolId);
+    if (teamApiKey) {
       try {
-        const sendlitContact = await getSendLitContact(
+        const { subscribed, tags } = await getSendLitContact(
           teamApiKey,
           account.sendlitContactId,
-          { config: cfg },
+          { config },
         );
-        marketing = {
-          subscribed: sendlitContact.subscribed,
-          tags: sendlitContact.tags ?? [],
-        };
+        return { subscribed, tags: tags ?? [] };
       } catch {
         // Fall back to empty marketing
       }
     }
   }
-
-  return { ok: true, value: toContactDto(account, ctx.publicSchoolId, marketing) };
+  return { subscribed: false, tags: [] };
 }
 
 /** One mailing-service consent event as admins and exports see it. The
@@ -1159,6 +1166,7 @@ export async function createContact(
   ctx: AdminContactContext,
   body: CreateContactBody,
   clock: Clock,
+  options: { config?: SendLitConfig } = {},
 ): Promise<
   | { ok: true; value: { contact: Contact; created: boolean } }
   | { ok: false; error: PlatformError }
@@ -1182,7 +1190,7 @@ export async function createContact(
         )
         .limit(1)
     )[0];
-  const alreadyKnown = (existing: typeof schema.schoolAccounts.$inferSelect) =>
+  const alreadyKnown = async (existing: typeof schema.schoolAccounts.$inferSelect) =>
     existing.status === "deletion_pending"
       ? {
           ok: false as const,
@@ -1193,7 +1201,11 @@ export async function createContact(
       : {
           ok: true as const,
           value: {
-            contact: toContactDto(existing, ctx.publicSchoolId),
+            contact: toContactDto(
+              existing,
+              ctx.publicSchoolId,
+              await contactMarketing(db, existing, options.config),
+            ),
             created: false,
           },
         };
@@ -1565,6 +1577,7 @@ export async function updateContact(
   contactId: string,
   body: UpdateContactBody,
   clock: Clock,
+  options: { config?: SendLitConfig } = {},
 ): Promise<{ ok: true; value: Contact } | { ok: false; error: PlatformError }> {
   const schoolId = getSchoolId(ctx);
   if (!schoolId) {
@@ -1673,7 +1686,8 @@ export async function updateContact(
     });
   }
 
-  return { ok: true, value: toContactDto(updated, ctx.publicSchoolId) };
+  const marketing = await contactMarketing(db, updated, options.config);
+  return { ok: true, value: toContactDto(updated, ctx.publicSchoolId, marketing) };
 }
 
 /**

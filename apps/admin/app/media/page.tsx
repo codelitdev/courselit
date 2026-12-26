@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { CourseLitLoading } from "@/components/loading";
+import { RestrictedPage } from "@/components/permission-message";
 import { Button } from "@/components/ui/codelit/button";
 import {
   Dialog,
@@ -31,9 +32,15 @@ import {
   useCourseLitMediaUploader,
 } from "@/lib/course-media-uploader";
 import { usePlanFeatures } from "@/lib/plan-features";
+import { hasSchoolPermission } from "@/lib/school-permissions";
 import { AuthGate } from "../../components/auth-gate";
 
-type School = { id: string; name: string; selected?: boolean };
+type School = {
+  id: string;
+  name: string;
+  permissions?: readonly string[];
+  selected?: boolean;
+};
 
 export default function MediaPage() {
   const [school, setSchool] = useState<School | null>(null);
@@ -72,7 +79,7 @@ export default function MediaPage() {
         const selected =
           body.items?.find((item) => item.selected) ?? body.items?.[0] ?? null;
         setSchool(selected);
-        if (selected) {
+        if (selected && hasSchoolPermission(selected, "media:read")) {
           try {
             setItems(await listCourseLitMedia(selected.id, "", "library"));
           } catch (caught) {
@@ -162,6 +169,13 @@ export default function MediaPage() {
     }
   }
 
+  const canWrite = hasSchoolPermission(school, "media:write");
+  const canDelete = hasSchoolPermission(school, "media:delete");
+
+  if (school && !hasSchoolPermission(school, "media:read")) {
+    return <RestrictedPage title="Media library" permission="media:read" />;
+  }
+
   return (
     <AuthGate>
       <main className="page-shell">
@@ -210,7 +224,7 @@ export default function MediaPage() {
                 Search
               </Button>
             </form>
-            {school ? (
+            {school && canWrite ? (
               <MediaUploadDialog<CourseLitMedia>
                 {...adapters}
                 open={uploadOpen}
@@ -285,21 +299,25 @@ export default function MediaPage() {
                     )}
                   </div>
                   <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => openAltText(item)}
-                    >
-                      Edit alt text
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={item.usageCount > 0}
-                      onClick={() => setDeleteItem(item)}
-                    >
-                      Delete
-                    </Button>
+                    {canWrite ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openAltText(item)}
+                      >
+                        Edit alt text
+                      </Button>
+                    ) : null}
+                    {canDelete ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={item.usageCount > 0}
+                        onClick={() => setDeleteItem(item)}
+                      >
+                        Delete
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
               </article>

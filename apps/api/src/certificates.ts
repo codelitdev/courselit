@@ -18,6 +18,7 @@ import {
   or,
 } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { isUniqueViolation } from "./db/unique-violation.js";
 import { withFreshLinks } from "./media-links.js";
 import type { CourseLitPermission } from "./permissions.js";
 import { type ArtworkChoice, privateArtworkRefusal } from "./public-artwork.js";
@@ -436,7 +437,7 @@ export async function createCertificateTemplate(
       });
     });
   } catch (error) {
-    if (String(error).includes("certificate_templates_school_name_uidx")) {
+    if (isUniqueViolation(error, "certificate_templates_school_name_uidx")) {
       return {
         ok: false,
         error: createPlatformError("conflict", {
@@ -503,7 +504,7 @@ export async function updateCertificateTemplate(
         .set(next)
         .where(eq(schema.certificateTemplates.id, row.id));
     } catch (error) {
-      if (String(error).includes("certificate_templates_school_name_uidx")) {
+      if (isUniqueViolation(error, "certificate_templates_school_name_uidx")) {
         return {
           ok: false as const,
           error: createPlatformError("conflict", {

@@ -54,6 +54,8 @@ import { newCommunityPoll } from "./community-polls.js";
 import { communityRestrictionForAccount } from "./community-moderation.js";
 import * as schema from "./db/schema/index.js";
 import { upsertLearnerMembership } from "./learner-memberships.js";
+import { withFreshRefs } from "./media-links.js";
+import { privateArtworkRefusal } from "./public-artwork.js";
 import {
   communityContentAccepted,
   communityMediaToAttach,
@@ -453,7 +455,13 @@ export async function listAdminSpaces(
   );
   return {
     ok: true,
-    value: { items: rows.map((row) => toDto(row, unlocks.get(row.id) ?? [])) },
+    value: {
+      items: await withFreshPictures(
+        db,
+        schoolId,
+        rows.map((row) => toDto(row, unlocks.get(row.id) ?? [])),
+      ),
+    },
   };
 }
 
@@ -597,6 +605,20 @@ export async function ensureCommunitySpace(
   return spaceId;
 }
 
+/** Spaces with pictures that load, even a private one from before those were refused. */
+async function withFreshPictures<T extends { featuredImage: MediaRef | null }>(
+  db: AppDb,
+  schoolId: string,
+  spaces: readonly T[],
+): Promise<T[]> {
+  const pictures = await withFreshRefs(
+    db,
+    schoolId,
+    spaces.map((space) => space.featuredImage),
+  );
+  return spaces.map((space, index) => ({ ...space, featuredImage: pictures[index]! }));
+}
+
 /** Adds a change to a space to the school's audit log. */
 function auditSpace(
   db: AppDb,
@@ -644,6 +666,8 @@ export async function createSpace(
   }
   const logo = input.logo?.trim() || DEFAULT_SPACE_ICON;
   if (!isSpaceIconName(logo)) return validation("invalid_logo");
+  const refusal = await privateArtworkRefusal(db, schoolId, [input.featuredImage], []);
+  if (refusal) return { ok: false, error: refusal };
   return db.transaction(async (tx) => {
     // Every community starts with a "General" space; a second one with the same
     // name shows members two identical spaces. The lock makes a double submit
@@ -724,7 +748,10 @@ export async function getAdminSpace(
   const row = await loadCommunitySpace(db, schoolId, spacePublicId);
   if (!row) return notFound();
   const unlocks = await loadUnlocks(db, [row.id]);
-  return { ok: true, value: toDto(row, unlocks.get(row.id) ?? []) };
+  const [space] = await withFreshPictures(db, schoolId, [
+    toDto(row, unlocks.get(row.id) ?? []),
+  ]);
+  return { ok: true, value: space! };
 }
 
 export async function updateSpace(
@@ -758,6 +785,13 @@ export async function updateSpace(
     return validation("invalid_logo");
   }
   if (input.name !== undefined && !input.name.trim()) return validation("invalid_name");
+  const refusal = await privateArtworkRefusal(
+    db,
+    schoolId,
+    [input.featuredImage],
+    [row.featuredImage],
+  );
+  if (refusal) return { ok: false, error: refusal };
   const patch = {
     name: input.name?.trim() ?? row.name,
     description: input.description ?? row.description,
@@ -794,7 +828,10 @@ export async function updateSpace(
   }
   const updated = { ...row, ...patch };
   const loaded = await loadUnlocks(db, [row.id]);
-  return { ok: true, value: toDto(updated, loaded.get(row.id) ?? []) };
+  const [space] = await withFreshPictures(db, schoolId, [
+    toDto(updated, loaded.get(row.id) ?? []),
+  ]);
+  return { ok: true, value: space! };
 }
 
 export async function orderSpaces(
@@ -978,15 +1015,19 @@ export async function listLearnerSpaces(
   return {
     ok: true,
     value: {
-      items: rows.map((row) => ({
-        ...toDto(
-          row,
-          unlocks.get(row.id) ?? [],
-          followed.has(row.id),
-          mayPost(row),
-        ),
-        productId: courseBySpace.get(row.id) ?? null,
-      })),
+      items: await withFreshPictures(
+        db,
+        viewer.schoolId,
+        rows.map((row) => ({
+          ...toDto(
+            row,
+            unlocks.get(row.id) ?? [],
+            followed.has(row.id),
+            mayPost(row),
+          ),
+          productId: courseBySpace.get(row.id) ?? null,
+        })),
+      ),
       locked,
     },
   };
