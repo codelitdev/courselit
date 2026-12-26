@@ -129,6 +129,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          # Every commit, but only the files checked out: fetching all of the
+          # history's files stalled this job for minutes at a time.
+          filter: blob:none
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
