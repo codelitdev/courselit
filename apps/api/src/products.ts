@@ -44,7 +44,7 @@ import {
   schoolAcceptsPayments,
 } from "./payment-readiness.js";
 import type { PaymentProvider } from "./payments.js";
-import { catalogPrices } from "./catalog-prices.js";
+import { type CatalogPrice, catalogPrices } from "./catalog-prices.js";
 import { enableProductDiscussionSpace } from "./spaces.js";
 import { queuePlanIncludedProductsSync } from "./plan-included-products.js";
 import type { AppDb } from "./types.js";
@@ -81,6 +81,10 @@ export type PublicProductListItemDto = ProductDto & {
   priceMinor: number | null;
   /** False when no plan can be bought, so the card mustn't show a price. */
   onSale: boolean;
+  /** How the plan behind `priceMinor` is billed; null when none is on sale. */
+  planType: CatalogPrice["planType"] | null;
+  billingInterval: CatalogPrice["billingInterval"];
+  installmentCount: number | null;
 };
 
 type Ctx = PlatformRequestContext<string, string, CourseLitPermission>;
@@ -339,12 +343,18 @@ export async function listPublicProducts(
   return {
     ok: true,
     value: await Promise.all(
-      page.map(async (row) => ({
-        ...(await toDto(db, row, school.publicId)),
-        currency,
-        priceMinor: priceByProduct.get(row.publicId) ?? null,
-        onSale: priceByProduct.has(row.publicId),
-      })),
+      page.map(async (row) => {
+        const price = priceByProduct.get(row.publicId);
+        return {
+          ...(await toDto(db, row, school.publicId)),
+          currency,
+          priceMinor: price?.priceMinor ?? null,
+          onSale: Boolean(price),
+          planType: price?.planType ?? null,
+          billingInterval: price?.billingInterval ?? null,
+          installmentCount: price?.installmentCount ?? null,
+        };
+      }),
     ),
     nextCursor:
       rows.length > input.limit && page.at(-1)

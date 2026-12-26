@@ -192,6 +192,11 @@ export const publicProductListItemSchema = productSchema.extend({
   /** False when no plan can be bought (for example, only paid plans while the
    * school takes no payments). The sales page then says "Not on sale yet". */
   onSale: z.boolean(),
+  /** How the plan behind `priceMinor` is billed: `priceMinor` is one payment
+   * of it. All null when no plan can be bought. */
+  planType: z.enum(["free", "onetime", "emi", "subscription"]).nullable(),
+  billingInterval: z.enum(["month", "year"]).nullable(),
+  installmentCount: z.number().int().positive().nullable(),
 });
 
 /**
@@ -849,6 +854,8 @@ export const COUPON_REFUSAL_REASONS = [
   "coupon_gateway_unsupported",
   /** The learner's free trial is available; a code can't be combined with it. */
   "coupon_trial_unsupported",
+  /** What is left to pay is less than the payment provider can charge. */
+  "coupon_below_minimum",
 ] as const;
 export const couponRefusalReasonSchema = z.enum(COUPON_REFUSAL_REASONS);
 

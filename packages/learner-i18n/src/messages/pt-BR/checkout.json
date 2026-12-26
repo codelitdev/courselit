@@ -63,11 +63,14 @@
       "coupon_not_applicable": "Este código não pode ser usado com este plano.",
       "coupon_gateway_unsupported": "Este código não pode ser usado com este plano.",
       "coupon_trial_unsupported": "Este código não pode ser usado com um teste grátis.",
+      "coupon_below_minimum": "Com este código, o valor restante ficaria abaixo do mínimo para um pagamento on-line, por isso ele não pode ser usado aqui.",
       "rate_limited": "Muitas tentativas. Aguarde alguns minutos e tente novamente.",
       "generic": "Não foi possível aplicar este código."
     }
   },
   "freePlan": "Plano gratuito",
+  "installmentTerms": "{interval, select, year {{count, plural, one {# pagamento anual} other {# pagamentos anuais}}} other {{count, plural, one {# pagamento mensal} other {# pagamentos mensais}}}} de {price}, {total} no total. Não há mais cobranças após o último.",
+  "installmentTermsDiscounted": "{interval, select, year {{count, plural, one {# pagamento anual} other {# pagamentos anuais}}} other {{count, plural, one {# pagamento mensal} other {# pagamentos mensais}}}}, {total} no total com o seu desconto. Não há mais cobranças após o último.",
   "paymentSubmitted": "Pagamento enviado. Vamos atualizar seu acesso após a confirmação.",
   "paymentProcessing": "Seu pagamento está sendo processado. Esta página será atualizada automaticamente.",
   "access": {
@@ -94,6 +97,9 @@
     "underReview": "Este pagamento está em análise. Entre em contato com a escola para obter ajuda.",
     "thankYouTrial": "Seu teste grátis começou!",
     "trialStarted": "Seu teste grátis começou. Seu acesso está pronto.",
+    "notCompletedTitle": "Pagamento não concluído",
+    "notCompleted": "Não recebemos nenhum pagamento para este pedido. Se você acabou de pagar, esta página será atualizada sozinha em instantes. Se não, você pode continuar para o pagamento.",
+    "continuePayment": "Continuar para o pagamento",
     "checking": "Verificando…",
     "checkAgain": "Verificar status novamente",
     "startLearning": "Começar a aprender",

@@ -108,6 +108,24 @@ describe("block wording in the school's language", () => {
     );
   });
 
+  it("says how a homepage offer is billed", () => {
+    const priced = (overrides: Parameters<typeof offer>[0]) =>
+      offer({ priceMinor: 700, currency: "USD", ...overrides });
+    expect(
+      offerPriceLabel(priced({ planType: "subscription", billingInterval: "month" })),
+    ).toBe("$7.00 / month");
+    expect(
+      offerPriceLabel(
+        priced({ planType: "subscription", billingInterval: "year" }),
+        textFor("fr"),
+      ),
+    ).toEndWith("/ an");
+    expect(offerPriceLabel(priced({ planType: "emi", installmentCount: 3 }))).toBe(
+      "$7.00 × 3",
+    );
+    expect(offerPriceLabel(priced({ planType: "onetime" }))).toBe("$7.00");
+  });
+
   it("keeps English for callers without a language (Markdown for agents)", () => {
     expect(offerKindLabel(offer({ kind: "course" }))).toBe("Course");
     expect(offerPriceLabel(offer({ priceMinor: 2000, currency: "USD" }))).toBe(

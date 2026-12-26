@@ -656,6 +656,27 @@ describe.serial("order bump at checkout", () => {
     expect(env.provider.checkouts).toHaveLength(checkouts);
   });
 
+  it("counts a ticked add-on towards the smallest payment a code may leave", async () => {
+    const env = await setUp();
+    const { course } = await courseWithBump(env);
+    await createCode(env, { code: "NEARLY", discountType: "fixed", amountOffMinor: 4970 });
+    const buyer = await learner(env);
+    const session = await openSession(env, course);
+    const belowMinimum = {
+      status: 409,
+      body: { details: { reason: "coupon_below_minimum" } },
+    };
+    expect(await applyCode(env, session.id, "NEARLY", buyer.headers)).toMatchObject(
+      belowMinimum,
+    );
+    await tick(env, session.id, buyer.headers);
+    expect((await applyCode(env, session.id, "NEARLY", buyer.headers)).status).toBe(200);
+    await untick(env, session.id, buyer.headers);
+    expect(await start(env, session.id, buyer.headers)).toMatchObject(belowMinimum);
+    await tick(env, session.id, buyer.headers);
+    expect((await start(env, session.id, buyer.headers)).status).toBe(201);
+  });
+
   it("counts a purchase with an add-on as one use of a code", async () => {
     const env = await setUp();
     const { course } = await courseWithBump(env);

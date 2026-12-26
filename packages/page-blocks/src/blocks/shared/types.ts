@@ -102,6 +102,10 @@ export type CourseLitHomeOffer = {
   priceMinor: number | null;
   /** False when no plan can be bought yet; unset means on sale. */
   onSale?: boolean;
+  /** How the price is billed; unset reads as a single payment. */
+  planType?: "free" | "onetime" | "emi" | "subscription" | null;
+  billingInterval?: "month" | "year" | null;
+  installmentCount?: number | null;
   currency: string;
   membersCount?: number;
 };

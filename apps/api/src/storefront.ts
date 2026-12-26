@@ -39,7 +39,7 @@ export type StorefrontContext = {
   permissions: ReadonlySet<CourseLitPermission>;
 };
 
-type SourcePlanType = "free" | "onetime" | "emi" | "subscription";
+export type SourcePlanType = "free" | "onetime" | "emi" | "subscription";
 type TargetPlanKind = "free" | "one_time" | "subscription" | "installment";
 
 export type StorefrontPlanDto = {

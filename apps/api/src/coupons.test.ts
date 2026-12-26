@@ -4,10 +4,12 @@ import { eq } from "drizzle-orm";
 import {
   acceptedPaymentAmounts,
   assertCouponUsesLeft,
+  couponBelowMinimum,
   discountedPaymentsFor,
   discountForAmount,
   paymentDiscount,
   priceCheckout,
+  withAddOn,
 } from "./coupons.js";
 import * as schema from "./db/schema/index.js";
 import type { PaymentProvider } from "./payments.js";
@@ -158,6 +160,48 @@ describe("discount code pricing", () => {
         coupon({ percentOff: 100, duration: "forever" }),
       ).free,
     ).toBe(true);
+  });
+
+  it("can't leave a payment the provider won't take", () => {
+    const off = (amountOffMinor: number, row = plan({ amountMinor: 2000 })) =>
+      priceCheckout(
+        row,
+        "USD",
+        coupon({ discountType: "fixed", percentOff: null, amountOffMinor }),
+      );
+    expect(couponBelowMinimum(off(1970), "stripe", "USD")).toBe(true);
+    expect(couponBelowMinimum(off(1950), "stripe", "USD")).toBe(false);
+    // Nothing to pay is fine: free, or a first payment that costs nothing.
+    expect(couponBelowMinimum(off(2000), "stripe", "USD")).toBe(false);
+    const installments = plan({
+      kind: "installment",
+      billingInterval: "month",
+      installmentCount: 3,
+      amountMinor: 2000,
+      emiAmount: 20,
+    });
+    expect(couponBelowMinimum(off(2000, installments), "stripe", "USD")).toBe(false);
+    // Only the first payment is discounted, and it is still too small.
+    expect(couponBelowMinimum(off(1970, installments), "stripe", "USD")).toBe(true);
+    expect(
+      couponBelowMinimum(
+        priceCheckout(plan({ amountMinor: 2000 }), "USD", coupon({ percentOff: 99 })),
+        "stripe",
+        "USD",
+      ),
+    ).toBe(true);
+    // An add-on is paid together with the plan.
+    expect(couponBelowMinimum(withAddOn(off(1970), 500), "stripe", "USD")).toBe(false);
+    // Without a code, a currency without a minimum, or a provider: not the code.
+    expect(
+      couponBelowMinimum(
+        priceCheckout(plan({ amountMinor: 30 }), "USD", null),
+        "stripe",
+        "USD",
+      ),
+    ).toBe(false);
+    expect(couponBelowMinimum(off(1970), "razorpay", "USD")).toBe(false);
+    expect(couponBelowMinimum(off(1970), null, "USD")).toBe(false);
   });
 
   it("accepts the full price for payments after the discount ends", () => {
@@ -790,6 +834,86 @@ describe.serial("discount codes", () => {
     ]);
     const redemptions = await env.runtime.db.select().from(schema.couponRedemptions);
     expect(redemptions).toHaveLength(1);
+  });
+
+  it("refuses a code that leaves less than the provider can charge", async () => {
+    const env = await setup();
+    const target = await createProduct(env, ONE_TIME);
+    const almostAll = await createCoupon(env, {
+      code: "ALMOST",
+      discountType: "fixed",
+      amountOffMinor: 2470,
+    });
+    await createCoupon(env, {
+      code: "MOST",
+      discountType: "fixed",
+      amountOffMinor: 2450,
+    });
+    const buyer = await learner(env);
+    const sessionId = await openSession(env, target);
+    expect(await applyCode(env, sessionId, "ALMOST", buyer)).toMatchObject({
+      status: 409,
+      body: { details: { reason: "coupon_below_minimum" } },
+    });
+    expect((await applyCode(env, sessionId, "MOST", buyer)).status).toBe(200);
+
+    // A code already on the checkout is checked again when paying, and taking
+    // it off lets the learner go on.
+    const [row] = await env.runtime.db
+      .select()
+      .from(schema.coupons)
+      .where(eq(schema.coupons.publicId, almostAll.id));
+    await env.runtime.db
+      .update(schema.storefrontCheckoutSessions)
+      .set({ couponId: row!.id });
+    const checkouts = env.provider.checkouts.length;
+    expect(await startSession(env, sessionId, buyer)).toMatchObject({
+      status: 409,
+      body: { details: { reason: "coupon_below_minimum" } },
+    });
+    expect(env.provider.checkouts).toHaveLength(checkouts);
+    await env.runtime.db
+      .update(schema.storefrontCheckoutSessions)
+      .set({ couponId: null });
+    expect(await startSession(env, sessionId, buyer)).toMatchObject({
+      status: 201,
+      body: { amountMinor: 2500 },
+    });
+  });
+
+  it("refuses such a code on a community plan too", async () => {
+    const env = await setup();
+    const [community] = await env.runtime.db
+      .update(schema.communities)
+      .set({ enabled: true, autoAcceptMembers: true })
+      .where(eq(schema.communities.schoolId, env.world.schoolA.id))
+      .returning();
+    const created = await dispatch(env.runtime, {
+      method: "POST",
+      path: `/v1/communities/${community!.publicId}/plans`,
+      headers: env.admin,
+      body: ONE_TIME,
+    });
+    expect(created.status).toBe(201);
+    await createCoupon(env, { code: "ALMOST", discountType: "percent", percentOff: 99 });
+    const start = (couponCode?: string) =>
+      learner(env).then((buyer) =>
+        dispatch(env.runtime, {
+          method: "POST",
+          path: `/v1/learner/communities/${community!.publicId}/checkout`,
+          headers: { ...buyer, "idempotency-key": `join-${couponCode}` },
+          body: {
+            planId: (created.body as { id: string }).id,
+            couponCode,
+            returnUrl: "http://localhost:3000/checkout",
+          },
+        }),
+      );
+    expect(await start("ALMOST")).toMatchObject({
+      status: 409,
+      body: { details: { reason: "coupon_below_minimum" } },
+    });
+    expect((await start()).status).toBe(201);
   });
 
   it("applies codes to community plans", async () => {

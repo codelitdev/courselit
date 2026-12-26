@@ -1,6 +1,6 @@
 "use client";
 
-import { ENGLISH_PRICE_TEXT, formatPrice, type PriceText } from "@/lib/price";
+import { ENGLISH_PRICE_TEXT, formatPlanPrice, type PriceText } from "@/lib/price";
 import { IntentPrefetchLink } from "@/components/intent-prefetch-link";
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
@@ -18,6 +18,13 @@ import {
 
 type CatalogImage = MediaRef | null;
 
+/** How a catalog price is billed; unset for offers that don't say. */
+export type CatalogBilling = {
+  planType?: string | null;
+  billingInterval?: string | null;
+  installmentCount?: number | null;
+};
+
 /** A catalog price; no price at all means free access. A product with no plan
  * a visitor can buy says so instead, as its sales page does. */
 export function formatCatalogPrice(
@@ -28,16 +35,27 @@ export function formatCatalogPrice(
     freeAccess = "Free access",
     onSale = true,
     notOnSale = "Not on sale yet",
+    billing = {},
   }: {
     text?: PriceText;
     freeAccess?: string;
     onSale?: boolean;
     notOnSale?: string;
+    billing?: CatalogBilling;
   } = {},
 ): string {
   if (!onSale) return notOnSale;
   if (priceMinor === null) return freeAccess;
-  return formatPrice(priceMinor, currency, { text });
+  return formatPlanPrice(
+    {
+      amountMinor: priceMinor,
+      currency,
+      type: billing.planType ?? undefined,
+      billingInterval: billing.billingInterval,
+      installmentCount: billing.installmentCount,
+    },
+    { text },
+  );
 }
 
 export function PublicCatalogCard({
@@ -46,6 +64,7 @@ export function PublicCatalogCard({
   image,
   priceMinor,
   onSale = true,
+  billing,
   currency,
   meta,
 }: {
@@ -55,6 +74,7 @@ export function PublicCatalogCard({
   priceMinor: number | null;
   /** False when nothing can be bought; leave unset for offers that don't say. */
   onSale?: boolean;
+  billing?: CatalogBilling;
   currency: string;
   meta: ReactNode;
 }) {
@@ -84,6 +104,7 @@ export function PublicCatalogCard({
                 freeAccess: t("freeAccess"),
                 onSale,
                 notOnSale: t("notOnSale"),
+                billing,
               })}
             </LearnerBadge>
           </div>

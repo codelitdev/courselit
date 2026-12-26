@@ -63,11 +63,14 @@
       "coupon_not_applicable": "Questo codice non può essere usato con questo piano.",
       "coupon_gateway_unsupported": "Questo codice non può essere usato con questo piano.",
       "coupon_trial_unsupported": "Questo codice non può essere usato con una prova gratuita.",
+      "coupon_below_minimum": "Con questo codice resterebbe da pagare meno dell’importo minimo per un pagamento online, quindi non può essere usato qui.",
       "rate_limited": "Troppi tentativi. Attendi qualche minuto e riprova.",
       "generic": "Impossibile applicare questo codice."
     }
   },
   "freePlan": "Piano gratuito",
+  "installmentTerms": "{interval, select, year {{count, plural, one {# pagamento annuale} other {# pagamenti annuali}}} other {{count, plural, one {# pagamento mensile} other {# pagamenti mensili}}}} da {price}, {total} in totale. Dopo l’ultimo non ci saranno altri addebiti.",
+  "installmentTermsDiscounted": "{interval, select, year {{count, plural, one {# pagamento annuale} other {# pagamenti annuali}}} other {{count, plural, one {# pagamento mensile} other {# pagamenti mensili}}}}, {total} in totale con il tuo sconto. Dopo l’ultimo non ci saranno altri addebiti.",
   "paymentSubmitted": "Pagamento inviato. Aggiorneremo il tuo accesso dopo la conferma.",
   "paymentProcessing": "Il tuo pagamento è in elaborazione. Questa pagina si aggiornerà automaticamente.",
   "access": {
@@ -94,6 +97,9 @@
     "underReview": "Questo pagamento è in fase di verifica. Contatta la scuola per ricevere assistenza.",
     "thankYouTrial": "La tua prova gratuita è iniziata!",
     "trialStarted": "La tua prova gratuita è iniziata. Il tuo accesso è pronto.",
+    "notCompletedTitle": "Pagamento non completato",
+    "notCompleted": "Non abbiamo ricevuto alcun pagamento per questo ordine. Se hai appena pagato, questa pagina si aggiornerà da sola tra poco. Altrimenti puoi continuare con il pagamento.",
+    "continuePayment": "Continua con il pagamento",
     "checking": "Verifica in corso…",
     "checkAgain": "Controlla di nuovo lo stato",
     "startLearning": "Inizia a imparare",

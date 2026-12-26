@@ -1323,6 +1323,20 @@ async function selfEnrolmentPlanId(
   return plans.find((plan) => plan.kind === "free")?.publicId;
 }
 
+type EnrolmentInput = {
+  schoolId: string;
+  publicSchoolId: string;
+  schoolAccountId?: string;
+  learnerId?: string;
+  actorId: string;
+  productPublicId: string;
+  requestId: string;
+};
+
+type EnrolmentResult = Promise<
+  { ok: true; value: LearnerMembershipDto } | { ok: false; error: PlatformError }
+>;
+
 /**
  * A learner enrolling themselves in a product that costs nothing. One that is
  * sold goes through checkout, and a learner staff turned away stays out, as
@@ -1330,19 +1344,54 @@ async function selfEnrolmentPlanId(
  */
 export async function ensureLearnerProductMembershipForPublicSignup(
   db: AppDb,
-  input: {
-    schoolId: string;
-    publicSchoolId: string;
-    schoolAccountId?: string;
-    learnerId?: string;
-    actorId: string;
-    productPublicId: string;
-    requestId: string;
-  },
+  input: EnrolmentInput,
   clock: Clock,
-): Promise<
-  { ok: true; value: LearnerMembershipDto } | { ok: false; error: PlatformError }
-> {
+): EnrolmentResult {
+  return enrolWithoutCheckout(db, input, { grantedByStaff: false }, clock);
+}
+
+/**
+ * Whether the provider may still charge for the subscription behind a
+ * membership: it runs, or a failed renewal is being retried.
+ */
+async function hasLiveSubscription(
+  db: AppDb,
+  schoolId: string,
+  membership: typeof schema.learnerMemberships.$inferSelect | null,
+): Promise<boolean> {
+  if (!membership?.subscriptionId) return false;
+  const rows = await db
+    .select({ id: schema.storefrontSubscriptions.id })
+    .from(schema.storefrontSubscriptions)
+    .innerJoin(
+      schema.storefrontCheckoutAttempts,
+      eq(schema.storefrontCheckoutAttempts.id, schema.storefrontSubscriptions.checkoutId),
+    )
+    .where(
+      and(
+        eq(
+          schema.storefrontSubscriptions.providerSubscriptionId,
+          membership.subscriptionId,
+        ),
+        eq(schema.storefrontCheckoutAttempts.schoolId, schoolId),
+        inArray(schema.storefrontSubscriptions.status, ["active", "past_due"]),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+/**
+ * Access to a product without a checkout. `grantedByStaff` is for the school's
+ * own team only: it also opens a product that is only sold, under no plan, so
+ * the access never reads as a sale or a subscription.
+ */
+async function enrolWithoutCheckout(
+  db: AppDb,
+  input: EnrolmentInput,
+  options: { grantedByStaff: boolean },
+  clock: Clock,
+): EnrolmentResult {
   const product = await loadPublishedProductInSchool(
     db,
     input.schoolId,
@@ -1357,24 +1406,34 @@ export async function ensureLearnerProductMembershipForPublicSignup(
     entityType: "product",
     entityId: product.publicId,
   });
+  if (existing?.status === "rejected") {
+    return {
+      ok: false,
+      error: createPlatformError("conflict", {
+        safeDetails: { reason: "membership_rejected" },
+      }),
+    };
+  }
+  // A grant gives access back to a learner whose renewal failed, but leaves
+  // the subscription theirs: unlinked, nobody could see or cancel it here
+  // while the provider keeps trying to charge for it.
+  const keepsBilling =
+    existing?.status === "active" ||
+    (options.grantedByStaff &&
+      (await hasLiveSubscription(db, input.schoolId, existing)));
   let paymentPlanId: string | null | undefined;
-  if (existing?.status !== "active") {
-    if (existing?.status === "rejected") {
-      return {
-        ok: false,
-        error: createPlatformError("conflict", {
-          safeDetails: { reason: "membership_rejected" },
-        }),
-      };
-    }
+  if (!keepsBilling) {
     paymentPlanId = await selfEnrolmentPlanId(db, input.schoolId, product.publicId);
     if (paymentPlanId === undefined) {
-      return {
-        ok: false,
-        error: createPlatformError("conflict", {
-          safeDetails: { reason: "checkout_required" },
-        }),
-      };
+      if (!options.grantedByStaff) {
+        return {
+          ok: false,
+          error: createPlatformError("conflict", {
+            safeDetails: { reason: "checkout_required" },
+          }),
+        };
+      }
+      paymentPlanId = null;
     }
   }
   return db.transaction(async (tx) => {
@@ -1386,7 +1445,7 @@ export async function ensureLearnerProductMembershipForPublicSignup(
         paymentPlanId,
         // Free access belongs to no checkout: one left unpaid, or a
         // subscription that ended, no longer has a say in it.
-        ...(existing?.status === "active"
+        ...(keepsBilling
           ? {}
           : { sessionId: null, subscriptionId: null, subscriptionMethod: null }),
       },
@@ -1592,7 +1651,7 @@ export async function grantLearnerMembership(
     }),
   );
 
-  const result = await ensureLearnerProductMembershipForPublicSignup(
+  const result = await enrolWithoutCheckout(
     db,
     {
       schoolId: input.schoolId,
@@ -1602,6 +1661,7 @@ export async function grantLearnerMembership(
       productPublicId: input.productPublicId,
       requestId: input.requestId,
     },
+    { grantedByStaff: true },
     clock,
   );
   if (result.ok && !hadAccess) {
