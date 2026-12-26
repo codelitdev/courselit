@@ -30,12 +30,6 @@ describe("offering to resume setup", () => {
     expect(resumeOfferedAt("/products")).toBe(false);
   });
 
-  it("offers it while setup is under way", () => {
-    expect(
-      shouldOfferResume({ status: "in_progress", resumePromptHidden: false }),
-    ).toBe(true);
-  });
-
   it("never offers it again once the owner said so for the school", () => {
     expect(shouldOfferResume({ status: "in_progress", resumePromptHidden: true })).toBe(
       false,

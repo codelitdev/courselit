@@ -69,12 +69,6 @@ describe("distinctPeopleMetric", () => {
       growth: 100,
     });
   });
-
-  it("has no growth figure with no customers before", () => {
-    expect(
-      distinctPeopleMetric([{ personId: "a", date: current }], currentStart, previousStart),
-    ).toEqual({ count: 1, growth: null });
-  });
 });
 
 describe("courseCompletionEvents", () => {

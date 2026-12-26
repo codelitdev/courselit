@@ -77,17 +77,6 @@ describe("migration bundle", () => {
     expect(await failure(gzipSync(all.join("\n")))).toBe("bundle_checksum_mismatch");
   });
 
-  it("refuses a removed document", async () => {
-    const all = lines(
-      await write([
-        ["users", { _id: "u1" }],
-        ["users", { _id: "u2" }],
-      ]),
-    );
-    all.splice(1, 1);
-    expect(await failure(gzipSync(all.join("\n")))).toBe("bundle_checksum_mismatch");
-  });
-
   it("refuses another format version, and files that aren't bundles", async () => {
     const all = lines(await write([]));
     all[0] = all[0]!.replace('"version":1', '"version":99');

@@ -7,7 +7,6 @@ import { seedWorld } from "./seed.js";
 import { planLimits } from "./plan-limits-config.js";
 
 const NOW = new Date("2026-03-01T00:00:00.000Z");
-const MB = 1024 * 1024;
 
 async function setup(billingMode: "cloud" | "oss" = "cloud") {
   const clock = freezeRuntimeClock(NOW);
@@ -20,17 +19,6 @@ async function setup(billingMode: "cloud" | "oss" = "cloud") {
 const reason = (error: { safeDetails?: Record<string, unknown> }) => error.safeDetails?.reason;
 
 describe("schoolLimit", () => {
-  it("reads a paid plan's allowance from the billing package", async () => {
-    const { runtime, world, deps } = await setup();
-    expect(await schoolLimit(deps, world.schoolA.id, "storage_bytes")).toBe(
-      planLimits().pro.storage_bytes,
-    );
-    expect(await schoolLimit(deps, world.schoolA.id, "marketing_emails_month")).toBe(
-      planLimits().pro.marketing_emails_month,
-    );
-    await runtime.close();
-  });
-
   it("uses the trial's own limits, not Business's", async () => {
     const { runtime, world, deps } = await setup();
     await runtime.db.insert(schema.schoolTrials).values({

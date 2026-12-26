@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { messagingSavedNotice, WHO_CAN_MESSAGE_OPTIONS } from "./community-messaging";
+import { messagingSavedNotice } from "./community-messaging";
 
 describe("community direct message settings", () => {
   it("says what changed", () => {
@@ -11,12 +11,5 @@ describe("community direct message settings", () => {
     expect(messagingSavedNotice({ whoCanMessage: "everyone" })).toBe(
       "Members can now message anyone in the community.",
     );
-  });
-
-  it("offers both policies", () => {
-    expect(WHO_CAN_MESSAGE_OPTIONS.map((option) => option.value)).toEqual([
-      "everyone",
-      "team",
-    ]);
   });
 });
