@@ -14,6 +14,8 @@ import {
 } from "./plan-trials.js";
 
 const STRIPE = PAYMENT_TRIAL_CAPABILITIES.stripe;
+/** A provider whose learners can add a card later (none can for now, #1372). */
+const OPTIONAL_CARD: TrialCapability = { ...STRIPE, paymentMethod: "optional" };
 const RAZORPAY = PAYMENT_TRIAL_CAPABILITIES.razorpay;
 const NONE: TrialCapability = { supported: false, reason: "no_payment_provider" };
 
@@ -88,8 +90,12 @@ describe("resolvePlanTrial", () => {
       resolve({ trialDays: 7, trialRequiresPaymentMethod: false }, RAZORPAY),
     ).toEqual(["validation_failed", "trial_requires_payment_method"]);
     expect(
-      resolve({ trialDays: 7, trialRequiresPaymentMethod: false }, STRIPE),
+      resolve({ trialDays: 7, trialRequiresPaymentMethod: false }, OPTIONAL_CARD),
     ).toBeNull();
+    expect(resolve({ trialDays: 7, trialRequiresPaymentMethod: false }, STRIPE)).toEqual([
+      "validation_failed",
+      "trial_requires_payment_method",
+    ]);
     // No trial: the card flag alone is never refused.
     expect(resolve({ trialRequiresPaymentMethod: false }, RAZORPAY)).toBeNull();
   });
@@ -151,7 +157,7 @@ describe("plan trial responses", () => {
       trialDays: null,
       trialRequiresPaymentMethod: true,
     });
-    expect(publicTrialFields(noCard, STRIPE)).toEqual({
+    expect(publicTrialFields(noCard, OPTIONAL_CARD)).toEqual({
       trialDays: 7,
       trialRequiresPaymentMethod: false,
     });

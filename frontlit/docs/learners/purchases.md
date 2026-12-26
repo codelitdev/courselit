@@ -76,7 +76,7 @@ A subscription plan can have a [free trial](/docs/sales/free-trials). The learne
 
 The plan shows the trial, for example "Free for 7 days, then $29.00 / month". The order summary shows **Due today** with no amount to pay, the date of the first payment ("First charge on" and the date), and "Cancel any time before then and you won't be charged." The button reads **Start free trial**.
 
-- With Stripe, the learner enters a card, unless the school lets learners start without one. Then checkout says "No card needed to start your trial."
+- With Stripe, the learner enters a card. Nothing is charged.
 - With Razorpay, the learner approves a small payment that Razorpay refunds straight away, for example "A refundable ₹5 check confirms your payment method."
 - A discount code can't be used together with a trial: "This code can't be used with a free trial."
 - A learner who has already had a trial of the same product or community, or has paid for it before, sees "Your free trial has already been used." and pays the normal price straight away.
@@ -92,7 +92,7 @@ The learner isn't charged if they cancel before the trial ends:
 
 Access continues until the trial ends, then stops. For trials longer than 3 days, a reminder email arrives 3 days before the trial ends, with the date and amount of the first payment and a link to cancel.
 
-If the learner doesn't cancel, the first payment is taken when the trial ends, and the learner gets a normal receipt. If the learner started without a card and doesn't add one, access stops when the trial ends, and they get an email saying the trial has ended, with a link to subscribe.
+If the learner doesn't cancel, the first payment is taken when the trial ends, and the learner gets a normal receipt.
 
 ### On the Purchases page
 

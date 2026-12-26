@@ -44,17 +44,6 @@ Set **Payment type** to **Subscription** and enter the price. The **Free trial**
 Turn on **Free trial** and enter the **Length (days)**. The length starts at 7 days.
 
 </Step>
-
-<Step>
-
-### Choose whether learners need a card (Stripe only)
-
-With Stripe, **Require a card to start the trial** is on by default. Turn it off to let learners start the trial without a card. A learner who doesn't add a card before the trial ends loses access when the trial ends.
-
-With Razorpay, this option isn't shown, because Razorpay always needs a payment method. See [Stripe and Razorpay](#stripe-and-razorpay).
-
-</Step>
-
 <Step>
 
 ### Save
@@ -86,7 +75,6 @@ If the update fails, the plan isn't saved, and you see "Free trials need your pa
 | "Trial length must be a whole number of days from 1 to 90." | Enter a whole number in **Length (days)**. |
 | "Free trials are only for subscription plans." | Set **Payment type** to **Subscription**, or turn off the trial. |
 | "Your payment provider can't offer free trials." | Connect Stripe or Razorpay in [Set up payments](/docs/settings/payments). |
-| "Your payment provider needs a card to start a trial." | Turn on **Require a card to start the trial**. |
 | "Free trials need the community to let everyone in. Turn off member approval, or turn off the trial." | See [Trials and community approval](#trials-and-community-approval). |
 
 ## When checkout sells a plan without its trial
@@ -96,7 +84,6 @@ Sometimes a plan has a trial that checkout can't offer. Then checkout sells the 
 | Warning | Cause and fix |
 | --- | --- |
 | "Your payment provider can't offer free trials, so checkout sells this plan without the trial." | Your school has no provider that supports trials, for example after a [reset of the payment method](/docs/settings/payments#reset-the-payment-method). Connect Stripe or Razorpay again. |
-| "Your payment provider needs a card to start a trial, so checkout sells this plan without the trial. Require a card to offer it." | The plan lets learners start without a card, and you switched from Stripe to Razorpay. Open the plan, turn **Free trial** off and back on, then save. Razorpay trials always need a card, so the trial is saved with one. |
 | "Your payment provider can't offer a trial this long, so checkout sells this plan without the trial. Shorten the trial to offer it." | Shorten the trial. |
 | "This community approves new members, so checkout sells this plan without the trial." | See [Trials and community approval](#trials-and-community-approval). |
 
@@ -131,7 +118,6 @@ At checkout, learners see:
 - **Due today**: 0;
 - the date of the first payment, for example "First charge on 16 Dec 2026";
 - "Cancel any time before then and you won't be charged.";
-- "No card needed to start your trial.", when you turned off **Require a card to start the trial**;
 - a **Start free trial** button instead of **Complete Purchase**.
 
 After the trial starts, the page says "Your free trial has started!" and the learner has full access. Learners who join from inside your community are sent to the checkout page, so they see the trial's terms before they start.
@@ -152,7 +138,6 @@ To learn what learners see after the trial starts, and how they cancel, see [Fre
 | The learner cancels during the trial | The learner isn't charged. Access continues until the trial ends, then stops. |
 | You remove the learner during the trial | Access stops at once. The subscription is cancelled at once and never charged. |
 | The first payment fails | The same as a failed renewal. Access stops while the provider tries again, and comes back if a later try succeeds. Razorpay works slightly differently; see [Stripe and Razorpay](#stripe-and-razorpay). |
-| A trial without a card ends | The learner didn't add a card, so access stops. Nothing is charged. |
 | The learner opens checkout again during the trial | The learner keeps access and doesn't get a second trial. This includes a trial they cancelled that hasn't ended yet. |
 
 Learners cancel a product trial with **Cancel subscription** on their **Products** page, and a community trial by leaving the community.
@@ -163,8 +148,8 @@ Emails come from your school.
 
 | When | Email |
 | --- | --- |
-| The trial starts | "Your free trial of *name* has started": what's included, the end date, the price after the trial and how to cancel. A trial without a card also asks the learner to add a payment method before the trial ends. Learners get this email instead of the usual welcome. |
-| 3 days before the trial ends | A reminder with the date and amount of the first payment, and a link to cancel. A trial without a card gets a link to add a card. |
+| The trial starts | "Your free trial of *name* has started": what's included, the end date, the price after the trial and how to cancel. Learners get this email instead of the usual welcome. |
+| 3 days before the trial ends | A reminder with the date and amount of the first payment, and a link to cancel. |
 | The first payment succeeds | The normal payment receipt: "Your free trial of *name* has ended and your subscription has started." |
 | The trial ends without a payment | "Your free trial of *name* has ended", with a link to subscribe. |
 
@@ -184,10 +169,9 @@ A trial counts as revenue only after it converts, so a trial never adds to your 
 | | Stripe | Razorpay |
 | --- | --- | --- |
 | Longest trial | 90 days | 90 days |
-| Trial without a card | Yes. Turn off **Require a card to start the trial**. | No. A payment method is always needed. |
-| What the learner does at checkout | Enters a card, or nothing for a trial without a card. Nothing is charged. | Approves a ₹5 payment that Razorpay refunds straight away. This checks the payment method. |
+| Trial without a card | No. A card is always needed. | No. A payment method is always needed. |
+| What the learner does at checkout | Enters a card. Nothing is charged. | Approves a ₹5 payment that Razorpay refunds straight away. This checks the payment method. |
 | First payment fails | Access stops while Stripe tries again, and comes back if a later try succeeds. | Access stays while Razorpay tries again, and stops when Razorpay stops trying. This is the same as for a failed Razorpay renewal. |
-| A trial without a card ends | Stripe cancels the subscription and access stops. | Not available. |
 
 ### Razorpay's ₹5 check
 

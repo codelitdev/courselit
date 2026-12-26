@@ -158,7 +158,7 @@ describe("plan trial settings", () => {
     });
     const planId = idOf(created);
 
-    // Stripe can start a trial without a card.
+    // A provider that takes trials without a card.
     const noCard = await patchPlan(env, planId, {
       trialDays: 14,
       trialRequiresPaymentMethod: false,
@@ -512,7 +512,7 @@ describe("payment settings trials", () => {
       .where(eq(schema.schools.id, env.world.schoolA.id));
     expect((await read()).trials).toMatchObject({
       supported: true,
-      paymentMethod: "optional",
+      paymentMethod: "always",
     });
   });
 });

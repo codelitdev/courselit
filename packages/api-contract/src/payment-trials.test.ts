@@ -12,6 +12,14 @@ describe("trialCapability", () => {
     expect(trialCapability("razorpay")).toBe(PAYMENT_TRIAL_CAPABILITIES.razorpay);
   });
 
+  it("needs a card with every provider while learners can't add one later (#1372)", () => {
+    for (const capability of Object.values(PAYMENT_TRIAL_CAPABILITIES)) {
+      expect(trialRefusal(capability, { days: 7, requirePaymentMethod: false })).toBe(
+        "trial_requires_payment_method",
+      );
+    }
+  });
+
   it("is unsupported without a provider or for an unknown one", () => {
     for (const provider of [null, undefined, "", "paypal"]) {
       expect(trialCapability(provider)).toEqual({
@@ -29,7 +37,7 @@ describe("trialCapability", () => {
 });
 
 describe("trialRefusal", () => {
-  const optional = PAYMENT_TRIAL_CAPABILITIES.stripe;
+  const optional = { ...PAYMENT_TRIAL_CAPABILITIES.stripe, paymentMethod: "optional" as const };
   const always = PAYMENT_TRIAL_CAPABILITIES.razorpay;
 
   it("accepts trials within the provider's limits", () => {

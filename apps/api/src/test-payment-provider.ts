@@ -13,7 +13,11 @@ import type {
 /** A deterministic Stripe-shaped test double for checkout lifecycle tests. */
 export class MemoryPaymentProvider implements PaymentProvider {
   readonly name = "stripe" as const;
-  trials: TrialCapability = PAYMENT_TRIAL_CAPABILITIES.stripe;
+  /** Also takes trials without a card, which no real provider offers for now (#1372). */
+  trials: TrialCapability = {
+    ...PAYMENT_TRIAL_CAPABILITIES.stripe,
+    paymentMethod: "optional",
+  };
   readonly checkouts: PaymentCheckoutInput[] = [];
   readonly cancelledSubscriptions: string[] = [];
 

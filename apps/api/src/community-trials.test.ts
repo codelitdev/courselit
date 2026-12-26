@@ -966,14 +966,9 @@ describe.serial("community trials: Stripe lifecycle", () => {
   });
 
   it("ends access when Stripe ends an unpaid trial, and the trial stays used", async () => {
-    const env = await setup("stripe", { trialRequiresPaymentMethod: false });
-    const learner = await env.signUp("no-card-trial@example.com");
+    const env = await setup("stripe");
+    const learner = await env.signUp("unpaid-trial@example.com");
     const trial = await stripeTrial(env, learner);
-    expect(
-      new URLSearchParams(
-        calls.find((call) => call.url.endsWith("/checkout/sessions"))!.body,
-      ).get("payment_method_collection"),
-    ).toBe("if_required");
     env.clock.set(TRIAL_END);
     expectProcessed(
       await env.deliver(
