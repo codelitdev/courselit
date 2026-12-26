@@ -132,6 +132,8 @@ import {
   normalizeMediaRef,
   reconcileMediaReferencesInTransaction,
 } from "./media.js";
+import { withFreshLinks } from "./media-links.js";
+import { privateArtworkRefusal } from "./public-artwork.js";
 import {
   createLearnerNotification,
   createLearnerNotifications,
@@ -761,11 +763,12 @@ async function communityFeaturedImageMap(
     )
     .orderBy(asc(schema.mediaReferences.createdAt), asc(schema.mediaReferences.id));
   const media = new Map<string, MediaRef>();
-  for (const row of rows) {
+  const covers = await withFreshLinks(rows.map((row) => row.media));
+  for (const [index, row] of rows.entries()) {
     if (!media.has(row.reference.resourceInternalId)) {
       media.set(
         row.reference.resourceInternalId,
-        communityFeaturedImageToRef(row.media),
+        communityFeaturedImageToRef(covers[index]!),
       );
     }
   }
@@ -824,9 +827,10 @@ async function communityMediaMap(
     )
     .orderBy(asc(schema.mediaReferences.createdAt), asc(schema.mediaReferences.id));
   const media = new Map<string, CommunityMediaDto[]>();
-  for (const row of rows) {
+  const files = await withFreshLinks(rows.map((row) => row.media));
+  for (const [index, row] of rows.entries()) {
     const items = media.get(row.reference.resourceInternalId) ?? [];
-    items.push(communityMediaToDto(row.media));
+    items.push(communityMediaToDto(files[index]!));
     media.set(row.reference.resourceInternalId, items);
   }
   return media;
@@ -2598,6 +2602,16 @@ export async function updateCommunity(
       }
       let featuredImage: MediaRef | null | undefined;
       if (input.featuredImage !== undefined) {
+        const refusal = await privateArtworkRefusal(
+          tx as AppDb,
+          school.schoolId,
+          [input.featuredImage],
+          [
+            existing.featuredImage,
+            await communityFeaturedImageFor(tx as AppDb, school.schoolId, existing.id),
+          ],
+        );
+        if (refusal) return { ok: false as const, error: refusal };
         await tx
           .delete(schema.mediaReferences)
           .where(
@@ -2637,7 +2651,9 @@ export async function updateCommunity(
             createdAt: now,
             updatedAt: now,
           });
-          featuredImage = mediaRefFromCatalog(selectedMedia);
+          featuredImage = mediaRefFromCatalog(
+            (await withFreshLinks([selectedMedia]))[0]!,
+          );
         } else {
           featuredImage = normalizeMediaRef(input.featuredImage);
         }

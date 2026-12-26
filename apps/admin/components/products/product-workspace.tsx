@@ -62,6 +62,7 @@ import {
   productDiscussionPath,
   productPhase,
 } from "@/lib/product-publishing";
+import { PRIVATE_IMAGE_MESSAGE } from "@/lib/private-image";
 import { hasSchoolPermission } from "@/lib/school-permissions";
 import { storefrontUrl } from "@/lib/storefront-url";
 import { cn } from "@/lib/utils";
@@ -89,6 +90,7 @@ const REASON_MESSAGES: Record<string, string> = {
   ...GO_LIVE_REASON_MESSAGES,
   ...ORDER_BUMP_REASON_MESSAGES,
   ...TRIAL_REASON_MESSAGES,
+  private_media_not_allowed: PRIVATE_IMAGE_MESSAGE,
   payment_plan_required: "Add a payment plan before going live.",
   section_not_empty: "This section has lessons. Delete them before proceeding.",
   download_last_section: "A digital download must keep at least one section.",

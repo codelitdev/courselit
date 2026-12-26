@@ -18,7 +18,9 @@ import {
   or,
 } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
+import { withFreshLinks } from "./media-links.js";
 import type { CourseLitPermission } from "./permissions.js";
+import { type ArtworkChoice, privateArtworkRefusal } from "./public-artwork.js";
 import type { AppDb } from "./types.js";
 import { ActivityType, recordActivity } from "./activities.js";
 
@@ -126,6 +128,14 @@ function parseTemplate(value: string): Record<string, string> {
     // Keep malformed imported templates editable with empty values.
   }
   return {};
+}
+
+/** The signature and logo a certificate template names. */
+function certificateArtwork(template: {
+  signatureImageId?: string | null;
+  logoId?: string | null;
+}): ArtworkChoice[] {
+  return [{ mediaId: template.signatureImageId }, { mediaId: template.logoId }];
 }
 
 function productTemplateToDto(
@@ -252,6 +262,13 @@ export async function upsertProductCertificateTemplate(
         ),
       )
       .limit(1);
+    const refusal = await privateArtworkRefusal(
+      tx as AppDb,
+      ctx.tenantId!,
+      certificateArtwork(input),
+      certificateArtwork(parseTemplate(current[0]?.template ?? "{}")),
+    );
+    if (refusal) return { ok: false as const, error: refusal };
     const now = clock.now();
     const template = JSON.stringify({
       title: input.title,
@@ -385,6 +402,13 @@ export async function createCertificateTemplate(
       }),
     };
   }
+  const refusal = await privateArtworkRefusal(
+    db,
+    ctx.tenantId,
+    certificateArtwork(input.template),
+    [],
+  );
+  if (refusal) return { ok: false, error: refusal };
   const now = clock.now();
   const row = {
     id: uuidv7(clock),
@@ -457,6 +481,15 @@ export async function updateCertificateTemplate(
           safeDetails: { reason: "invalid_template_name" },
         }),
       };
+    }
+    if (input.template) {
+      const refusal = await privateArtworkRefusal(
+        tx as AppDb,
+        ctx.tenantId!,
+        certificateArtwork(input.template),
+        certificateArtwork(parseTemplate(row.template)),
+      );
+      if (refusal) return { ok: false as const, error: refusal };
     }
     const now = clock.now();
     const next = {
@@ -858,7 +891,10 @@ export async function verifyCertificate(
         )
     : [];
   const mediaByPublicId = new Map(
-    mediaRows.map((item) => [item.media.publicId, item.media.canonicalUrl]),
+    (await withFreshLinks(mediaRows.map((item) => item.media))).map((media) => [
+      media.publicId,
+      media.canonicalUrl,
+    ]),
   );
   return {
     id: row.certificate.publicId,

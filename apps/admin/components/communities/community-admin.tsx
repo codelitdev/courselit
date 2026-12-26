@@ -1,6 +1,7 @@
 "use client";
 
 import { goLiveErrorMessage } from "@/lib/go-live-errors";
+import { privateImageErrorMessage } from "@/lib/private-image";
 import { orderBumpErrorMessage } from "@/lib/order-bump";
 import {
   BarChart3,
@@ -82,6 +83,8 @@ function communityApiErrorMessage(error: ApiError | null, fallback: string) {
   if (error?.details?.reason === "refund_failed") {
     return "The payment provider couldn't refund this payment, so the request is still waiting. Try again, or check your payment settings.";
   }
+  const privateImage = privateImageErrorMessage(error?.details?.reason);
+  if (privateImage) return privateImage;
   const goLive = goLiveErrorMessage(error?.details?.reason);
   if (goLive) return goLive;
   const orderBump = orderBumpErrorMessage(error?.details?.reason);

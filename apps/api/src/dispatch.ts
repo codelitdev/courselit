@@ -450,6 +450,7 @@ import {
   listMediaReferences,
   updateMedia,
 } from "./media.js";
+import { withMediaLinkClient } from "./media-links.js";
 import {
   listAdminNotifications,
   listLearnerNotificationPreferences,
@@ -842,7 +843,9 @@ export async function dispatch(
   options: DispatchOptions = {},
 ): Promise<DispatchResponse> {
   const staffSchool: { publicId?: string } = {};
-  const response = await dispatchRequest(deps, request, options, staffSchool);
+  const response = await withMediaLinkClient(deps.mediaLit, () =>
+    dispatchRequest(deps, request, options, staffSchool),
+  );
   // A successful staff write can change the school's public site: have the
   // storefront drop its cached copy. Sent after the response is decided and
   // never awaited, so it can't slow down or fail the change.
