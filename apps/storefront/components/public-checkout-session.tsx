@@ -468,6 +468,8 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
   const [membershipStatus, setMembershipStatus] = useState<MembershipStatus>(null);
   /** The plan an active member is upgrading from, to open a locked space. */
   const [upgradeFromPlanId, setUpgradeFromPlanId] = useState<string | null>(null);
+  const tCommon = useTranslations("common");
+  const tLayout = useTranslations("layout");
   const tCoupon = useTranslations("checkout.coupon");
   const tTrial = useTranslations("checkout.trial");
   const format = useFormatter();
@@ -1158,7 +1160,25 @@ export function PublicCheckoutSession({ sessionId }: { sessionId: string }) {
       />
     );
   }
-  if (error) return <Text2 theme={theme}>{error}</Text2>;
+  if (error) {
+    return (
+      <div className="flex flex-col items-start gap-4">
+        <Text2 theme={theme} role="alert">
+          {error}
+        </Text2>
+        <div className="flex flex-wrap gap-2">
+          <Button theme={theme} type="button" onClick={() => setError(null)}>
+            {tLayout("tryAgain")}
+          </Button>
+          <Link href={checkoutRestartPath(session)} prefetch={false}>
+            <Button theme={theme} type="button" variant="outline">
+              {tCommon("back")}
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     // Narrow screens stack main, summary, then the buy button, so the

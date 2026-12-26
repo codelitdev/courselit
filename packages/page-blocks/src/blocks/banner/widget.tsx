@@ -36,12 +36,14 @@ import { useBlocksText } from "../../i18n";
 import { refusedAsReadOnly } from "../../read-only-school";
 import { imageAspectRatioClass } from "../_shared/image-aspect-ratio";
 import { textSide } from "../_shared/text-side";
+import { sectionDripNotices } from "../curriculum/drip";
 import { PRODUCT_IMAGE_ASPECT_RATIO } from "./constants";
 import {
   type BuyOption,
   buyOptionCopy,
   buyOptions,
   leadMagnetConsentWording,
+  pitchPoints,
   showsPlanName,
 } from "./plan-copy";
 
@@ -62,6 +64,7 @@ function resourceForBanner(
     featuredImage: data.product.featuredImage,
     plans: data.product.plans,
     community: data.product.community,
+    dripped: sectionDripNotices(data.product, new Date()).size > 0,
   };
 }
 
@@ -224,13 +227,7 @@ export default function BannerWidget({
         // Without an image the buy card is short, so the pitch carries a
         // little more.
         <div className="flex flex-wrap gap-x-5 gap-y-2">
-          {(leadMagnet
-            ? [t("free"), t("sentToYourInbox")]
-            : [
-                t("instantAccess"),
-                isDownload ? t("yoursToKeep") : t("learnAtYourOwnPace"),
-              ]
-          ).map((point) => (
+          {pitchPoints({ leadMagnet, isDownload, dripped: resource.dripped }).map((point) => (
             <Text2
               key={point}
               theme={resolvedTheme}
@@ -238,7 +235,7 @@ export default function BannerWidget({
               className="inline-flex items-center gap-1.5"
             >
               <Check className="size-4 text-primary" aria-hidden />
-              {point}
+              {t(point)}
             </Text2>
           ))}
         </div>

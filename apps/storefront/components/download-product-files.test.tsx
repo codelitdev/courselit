@@ -31,9 +31,9 @@ describe("DownloadProductFiles", () => {
     expect(html).not.toContain("/dashboard/courses/prd_1/lsn_1");
   });
 
-  it("tells a learner without access to enroll", () => {
+  it("tells a learner without access to get the download", () => {
     const html = render([{ id: "lsn_1", title: "planner-a.pdf" } as LearnerLesson]);
-    expect(html).toContain(getLearnerMessages("en").course.lesson.enrollToRead);
+    expect(html).toContain(getLearnerMessages("en").course.lesson.getToDownload);
   });
 
   it("says a dripped file, not a lesson, unlocks later (#1204)", () => {

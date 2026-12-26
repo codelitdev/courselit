@@ -44,6 +44,7 @@
     "notEnrolled": "Você não tem inscrição neste curso.",
     "enrollToView": "Inscreva-se para ver esta aula.",
     "enrollToRead": "Inscreva-se para ler esta aula.",
+    "getToDownload": "Obtenha este download para abrir este arquivo.",
     "cannotShow": "Não é possível exibir esta aula.",
     "loadingMedia": "Carregando a mídia da aula…",
     "mediaUnavailable": "Esta mídia não está disponível.",
@@ -87,6 +88,7 @@
       "yourAnswer": "Sua resposta"
     },
     "errors": {
+      "noAnswers": "Responda a pelo menos uma pergunta antes de enviar.",
       "quizChanged": "Este quiz mudou desde que você o abriu. Carregando o novo quiz…",
       "tooManyAttempts": "Você fez muitas tentativas em pouco tempo. Aguarde alguns minutos e tente novamente.",
       "notAvailable": "Este quiz ainda não está disponível.",

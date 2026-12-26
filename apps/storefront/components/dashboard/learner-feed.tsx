@@ -1324,6 +1324,7 @@ export function LearnerFeed({
           }
         }}
         learnerName={learner?.name || learner?.email || t("learnerFallbackName")}
+        learnerImageUrl={learner?.image}
         destinations={postableSpaces}
         destinationId={composeSpaceId}
         destinationLabel={t("selectSpace")}

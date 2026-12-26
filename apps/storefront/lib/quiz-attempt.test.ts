@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { createLearnerTranslator } from "@courselit/learner-i18n";
 import {
   fetchLatestQuizAttempt,
+  hasQuizAnswer,
   quizEvaluationError,
   quizOptionMark,
   quizResultView,
@@ -283,5 +284,16 @@ describe("quizOptionMark", () => {
         expect(t(`course.quiz.marks.${key}`)).not.toBe(`course.quiz.marks.${key}`);
       }
     }
+  });
+});
+
+describe("hasQuizAnswer", () => {
+  it("is false until something is picked, and again once it is unpicked", () => {
+    expect(hasQuizAnswer({})).toBe(false);
+    expect(hasQuizAnswer({ q1: [], q2: [] })).toBe(false);
+  });
+
+  it("is true once any question has an answer", () => {
+    expect(hasQuizAnswer({ q1: [], q2: ["o1"] })).toBe(true);
   });
 });
