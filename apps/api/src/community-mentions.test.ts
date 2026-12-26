@@ -384,6 +384,23 @@ describe("mention notifications", () => {
     );
   });
 
+  it("follows a post that is edited and moved in one go", async () => {
+    const postId = await post("alice", hangoutSpaceId, doc("Moving"));
+    const bobBefore = await mentionCount("bob");
+    const moved = await request(
+      "PATCH",
+      `/v1/learner/community-posts/${postId}`,
+      people.alice!.headers,
+      { content: doc("Moving ", "@owner", " ", "@bob"), spaceId: loungeSpaceId },
+    );
+    expect(moved.status).toBe(200);
+    expect((await mentionNotifications("owner")).map((note) => note.href)).toContainEqual(
+      expect.stringContaining(`/dashboard/s/${loungeSpaceId}/${postId}`),
+    );
+    // Bob can't read the lounge, where the post is now.
+    expect(await mentionCount("bob")).toBe(bobBefore);
+  });
+
   it("respects the learner's preference for mentions", async () => {
     const off = await request(
       "PATCH",

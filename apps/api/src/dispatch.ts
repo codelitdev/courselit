@@ -7041,7 +7041,7 @@ async function dispatchRequest(
     const teamMemberMatch = /^\/v1\/school\/team\/members\/([^/]+)$/.exec(path);
     if (request.method === "PATCH" && teamMemberMatch) {
       const input = request.body as
-        | { permissions?: unknown; expectedVersion?: unknown }
+        | { permissions?: unknown; presetId?: unknown; expectedVersion?: unknown }
         | undefined;
       const permissions = input?.permissions;
       if (
@@ -7061,6 +7061,7 @@ async function dispatchRequest(
         permissions,
         deps.clock,
         typeof input?.expectedVersion === "number" ? input.expectedVersion : undefined,
+        typeof input?.presetId === "string" ? input.presetId : null,
       );
       return result.ok
         ? { status: 200, body: result.value }
@@ -7668,6 +7669,7 @@ async function dispatchRequest(
       return {
         status: 200,
         body: await readSchoolPlan({
+          viewerId: auth.principalId,
           billing: deps.billing,
           billingMode: deps.billingMode,
           schoolInternalId: context.tenantId!,
@@ -7688,6 +7690,9 @@ async function dispatchRequest(
         );
       }
       const changed = await changeSchoolCancellation({
+        publicSchoolId: school.value.publicId,
+        requestId: context.requestId,
+        clock: deps.clock,
         db: deps.db,
         billing: deps.billing,
         principalId: auth.principalId,
@@ -7700,6 +7705,7 @@ async function dispatchRequest(
         status: 200,
         body: {
           plan: await readSchoolPlan({
+          viewerId: auth.principalId,
             billing: deps.billing,
             billingMode: deps.billingMode,
             schoolInternalId: context.tenantId!,

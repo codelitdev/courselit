@@ -82,7 +82,13 @@ function statusBadge(plan: SchoolPlan) {
   }
 }
 
-function failureMessage(status: number, action: "cancel" | "resume") {
+function failureMessage(status: number, reason: string | undefined, action: "cancel" | "resume") {
+  if (reason === "plan_paid_by_previous_owner") {
+    return "The previous owner pays for this plan, so you can't resume it. Choose a new plan once it ends.";
+  }
+  if (reason === "subscription_required") {
+    return "This school has no plan to change. Refresh the page to see its current state.";
+  }
   if (status === 409) {
     return "Your plan is being updated. Please try again in a minute.";
   }
@@ -138,13 +144,16 @@ export function PlanSettings({ schoolId }: { schoolId: string | null }) {
         headers: { "content-type": "application/json", "x-school-id": schoolId },
         body: "{}",
       });
-      const body = (await response.json().catch(() => null)) as { plan?: SchoolPlan } | null;
+      const body = (await response.json().catch(() => null)) as {
+        plan?: SchoolPlan;
+        details?: { reason?: string };
+      } | null;
       if (!response.ok || !body?.plan) {
         if (response.status === 403) {
           showPermissionDeniedToast();
           return;
         }
-        throw new Error(failureMessage(response.status, action));
+        throw new Error(failureMessage(response.status, body?.details?.reason, action));
       }
       setPlan(body.plan);
       setConfirmCancel(false);
@@ -253,8 +262,10 @@ export function PlanSettings({ schoolId }: { schoolId: string | null }) {
             <p className="flex items-start gap-2">
               <CalendarClock className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <span>
-                Your plan is set to end{endsOn ? ` on ${endsOn}` : " at the end of the paid period"}.
-                It stays active until then, and you can resume it any time before.
+                Your plan is set to end{endsOn ? ` on ${endsOn}` : " at the end of the paid period"}.{" "}
+                {plan.canResume
+                  ? "It stays active until then, and you can resume it any time before."
+                  : "It stays active until then. Choose a new plan after that to keep the school online."}
               </span>
             </p>
           ) : (

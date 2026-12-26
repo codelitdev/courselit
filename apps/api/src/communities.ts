@@ -5087,7 +5087,7 @@ export async function updatePost(
           id: existing.id,
           publicId: existing.publicId,
           title: saved.title,
-          spaceId: existing.spaceId,
+          spaceId: saved.spaceId,
         },
         content: saved.content,
       },

@@ -154,6 +154,7 @@ export async function updateSchoolTeamMember(
   permissions: readonly CourseLitPermission[],
   clock: Clock,
   expectedVersion?: number,
+  presetId: string | null = null,
 ): Promise<
   | { ok: true; value: SchoolTeamMemberDto }
   | { ok: false; error: PlatformError }
@@ -249,6 +250,8 @@ export async function updateSchoolTeamMember(
       .update(schema.memberships)
       .set({
         permissions: proposed,
+        // The preset names the old permissions unless a new one is given.
+        presetId,
         version: target.membership.version + 1,
         updatedAt: clock.now(),
       })

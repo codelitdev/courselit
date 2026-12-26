@@ -501,6 +501,45 @@ describe.serial("storefront commerce", () => {
       },
     });
     const cookie = (learner.headers?.["Set-Cookie"] ?? "").split(";", 1)[0];
+    // Someone starts paying: from then on only they may change the checkout.
+    const [account] = await runtime.db
+      .select({ id: schema.schoolAccounts.id })
+      .from(schema.schoolAccounts)
+      .where(eq(schema.schoolAccounts.email, "session-learner@example.com"));
+    await runtime.db
+      .update(schema.storefrontCheckoutSessions)
+      .set({ schoolAccountId: account!.id });
+    const sessionPath = `/v1/public/${world.schoolA.publicId}/checkout-sessions/${sessionId}`;
+    for (const [method, path, body] of [
+      ["POST", "coupon", { code: "ANY" }],
+      ["DELETE", "coupon", undefined],
+      ["POST", "order-bump", {}],
+      ["DELETE", "order-bump", undefined],
+    ] as const) {
+      const change = await dispatch(runtime, {
+        method,
+        path: `${sessionPath}/${path}`,
+        headers: {},
+        body,
+      });
+      expect(change.status).toBe(409);
+      expect(change.body).toMatchObject({
+        details: { reason: "checkout_session_already_claimed" },
+      });
+    }
+    const theirs = await dispatch(runtime, {
+      method: "DELETE",
+      path: `${sessionPath}/coupon`,
+      headers: { cookie },
+    });
+    expect(theirs.status).toBe(200);
+    // A payment may end in another browser, which still shows its result.
+    const elsewhere = await dispatch(runtime, {
+      method: "GET",
+      path: sessionPath,
+      headers: {},
+    });
+    expect(elsewhere.status).toBe(200);
     const started = await dispatch(runtime, {
       method: "POST",
       path: `/v1/learner/checkout-sessions/${sessionId}/checkout`,

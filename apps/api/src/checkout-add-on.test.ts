@@ -853,11 +853,15 @@ describe.serial("order bump at checkout", () => {
     const refused = await start(env, session.id, buyer.headers);
     expect(refused.status).toBe(409);
     expect(refused.body).toMatchObject({ details: { reason: "order_bump_unavailable" } });
-    expect((await tick(env, session.id)).body).toMatchObject({
+    expect((await tick(env, session.id, buyer.headers)).body).toMatchObject({
       details: { reason: "order_bump_unavailable" },
     });
 
-    await untick(env, session.id);
+    // The buyer tried to pay, so only they can take it off now.
+    expect((await untick(env, session.id)).body).toMatchObject({
+      details: { reason: "checkout_session_already_claimed" },
+    });
+    expect((await untick(env, session.id, buyer.headers)).status).toBe(200);
     expect((await start(env, session.id, buyer.headers)).status).toBe(201);
     for (const response of [await tick(env, session.id), await untick(env, session.id)]) {
       expect(response.status).toBe(409);

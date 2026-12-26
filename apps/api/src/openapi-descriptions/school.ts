@@ -113,9 +113,9 @@ export const SCHOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   getSchoolBillingUsage:
     "Reads how much storage the school uses and how many marketing emails it has sent this month, next to what its plan allows. `allowed` is null when unlimited, and `used` is null when the count can't be read right now. Works only from the owner's signed-in browser session.",
   cancelSchoolBillingPlan:
-    "Schedules the school's CourseLit plan to end when the paid period does; the school keeps the plan until then. Undo it before that date with `POST /v1/school/billing/resume`. Refused with `billing_not_available` on a self-hosted installation. Works only from the owner's signed-in browser session.",
+    "Schedules the school's CourseLit plan to end when the paid period does; the school keeps the plan until then. A new owner can cancel a plan the previous owner pays for, but not resume it. Undo it before that date with `POST /v1/school/billing/resume`. Refused with `billing_not_available` on a self-hosted installation. Works only from the owner's signed-in browser session.",
   resumeSchoolBillingPlan:
-    "Undoes a scheduled cancellation, so the school's CourseLit plan renews and is charged as before. It works while `canResume` is true in `GET /v1/school/billing`. Refused with `billing_not_available` on a self-hosted installation. Works only from the owner's signed-in browser session.",
+    "Undoes a scheduled cancellation, so the school's CourseLit plan renews and is charged as before. It works while `canResume` is true in `GET /v1/school/billing`. Refused with `plan_paid_by_previous_owner` when someone who owned the school before pays for the plan; a new plan can be bought once it ends. Refused with `billing_not_available` on a self-hosted installation. Works only from the owner's signed-in browser session.",
   getSchoolOnboarding:
     "Reads how far the setup wizard is, its saved draft, and the checklist of what the school still has to do, such as connecting payments or publishing legal pages. Checklist items are worked out from the school's current state. Works only from the owner's signed-in browser session.",
   updateSchoolOnboarding:
