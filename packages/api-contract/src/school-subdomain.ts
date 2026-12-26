@@ -30,6 +30,7 @@ export const RESERVED_SUBDOMAINS: ReadonlySet<string> = new Set([
   "payment",
   "payments",
   "postmaster",
+  "queue",
   "root",
   "security",
   "signin",
