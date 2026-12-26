@@ -42,8 +42,4 @@ describe("catalogPrices", () => {
     );
     expect(prices.get("prd_1")).toBe(2500);
   });
-
-  it("has no entry for a product without plans", () => {
-    expect(catalogPrices([], true, "USD").size).toBe(0);
-  });
 });

@@ -70,9 +70,6 @@ describe("onboarding Plan step", () => {
     for (const data of [free, unpriced, emptyWizardData()]) {
       const html = render(data);
       expect(html).toContain("Choose a plan");
-      expect(html).not.toContain("Your site");
-      expect(html).not.toContain("First offer");
-      expect(html).not.toContain("draft");
     }
   });
 

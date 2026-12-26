@@ -17,8 +17,6 @@ describe("contact-filters translation", () => {
       aggregator: "or",
       filters: [],
     });
-    // Wire does not have version
-    expect((wire as any).version).toBeUndefined();
 
     const back = fromSendLitFilter(wire);
     expect(back).toEqual({

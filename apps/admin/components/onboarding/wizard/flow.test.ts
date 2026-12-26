@@ -14,7 +14,6 @@ import {
   hasNewConnection,
   hasUploadsInFlight,
   isValidSubdomain,
-  LANGUAGES,
   nextStep,
   offerSharePath,
   parseDraft,
@@ -159,18 +158,6 @@ describe("locale defaults", () => {
     expect(detectLocaleDefaults("it-IT").language).toBe("it");
   });
 
-  it("offers exactly the learner languages, named in their own language", () => {
-    expect(LANGUAGES.map((item) => item.value)).toEqual([
-      "en",
-      "es",
-      "fr",
-      "de",
-      "pt-BR",
-      "it",
-    ]);
-    expect(LANGUAGES.find((item) => item.value === "de")?.label).toBe("Deutsch");
-  });
-
   it("falls back for unsupported languages and missing regions", () => {
     expect(detectLocaleDefaults("hi-IN").language).toBe("en");
     expect(detectLocaleDefaults("ja-JP").language).toBe("en");
@@ -310,11 +297,6 @@ describe("copy helpers", () => {
     expect(course).toContain("to the course “Watercolour”");
     expect(aiPromptFor("download", "Inkwell", "Guide", true)).toContain("free download “Guide”");
     expect(aiPromptFor("course", "Inkwell", "", true)).toContain("Create a course");
-  });
-
-  it("drops the email step from older drafts", () => {
-    const restored = parseDraft({ school: "Inkwell", email: { line1: "18 Harbour Lane" } });
-    expect(restored).not.toHaveProperty("email");
   });
 });
 

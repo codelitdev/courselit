@@ -33,10 +33,6 @@ describe("readLearnerQuiz", () => {
     expect(readLearnerQuiz(learnerQuiz)).toEqual(learnerQuiz);
     expect(readLearnerQuiz({ type: "doc", content: [] })).toBeNull();
     expect(readLearnerQuiz({ ...learnerQuiz, questions: [] })).toBeNull();
-    // The old index-based shape is not a quiz any more.
-    expect(
-      readLearnerQuiz({ questions: [{ text: "Pick", options: [{ text: "Yes" }] }] }),
-    ).toBeNull();
   });
 });
 

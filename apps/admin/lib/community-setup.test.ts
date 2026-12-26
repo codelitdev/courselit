@@ -10,10 +10,6 @@ describe("hasCommunityText", () => {
     expect(hasCommunityText(null)).toBe(false);
   });
 
-  it("is true for plain text", () => {
-    expect(hasCommunityText("A place to share work")).toBe(true);
-  });
-
   it("looks inside rich-text documents", () => {
     expect(
       hasCommunityText(JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] })),

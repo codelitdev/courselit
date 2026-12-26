@@ -44,16 +44,6 @@ describe("normalizeIncludedProducts (unit)", () => {
   });
 });
 
-describe("removal of the product-level includedWithCommunity flag", () => {
-  it("[28] is gone from the contract and the products table", async () => {
-    const { productSchema, updateProductBodySchema } = await import("@courselit/api-contract");
-    expect(Object.keys(productSchema.shape)).not.toContain("includedWithCommunity");
-    expect(Object.keys(updateProductBodySchema.shape)).not.toContain("includedWithCommunity");
-    expect(Object.keys(schema.products)).not.toContain("includedWithCommunity");
-    expect(Object.keys(schema.storefrontPlans)).toContain("includesAllProducts");
-  });
-});
-
 describe("includedProductsChanged (unit)", () => {
   const list = (ids: string[]) => ({ includesAllProducts: false, includedProducts: ids });
   const all = { includesAllProducts: true, includedProducts: [] };

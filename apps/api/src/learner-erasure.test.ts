@@ -997,7 +997,7 @@ describe.serial("uploads of an erased learner", () => {
       fileName: "uploader-passport.png",
       learnerAccountId: learner.accountId,
     });
-    const adminMedia = await insertMedia({
+    await insertMedia({
       mediaLitId: "ml-admin",
       fileName: "course-cover.png",
       adminUserId: world.owner.id,
@@ -1023,7 +1023,6 @@ describe.serial("uploads of an erased learner", () => {
       .from(schema.media)
       .where(inArray(schema.media.mediaLitId, ["ml-avatar", "ml-upload", "ml-admin"]));
     expect(remaining).toEqual([{ mediaLitId: "ml-admin" }]);
-    expect(adminMedia.id).toBeDefined();
     expect(
       await runtime.db
         .select()

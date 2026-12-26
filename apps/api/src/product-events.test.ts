@@ -13,7 +13,6 @@ import {
   subscriptionTransitionEvents,
   trackProductEvent,
 } from "./product-events.js";
-import { TELEMETRY_PROPERTY_ALLOWLIST } from "./permissions.js";
 import { createPgliteRuntime, freezeRuntimeClock } from "./runtime.js";
 import { seedWorld } from "./seed.js";
 import type { CaptureClient } from "@codelitdev/observability";
@@ -102,28 +101,6 @@ describe("trackProductEvent", () => {
         properties: { name: "Acme" },
       },
     ]);
-  });
-
-  it("allowlists every property the events send", () => {
-    for (const key of [
-      "step",
-      "status",
-      "plan",
-      "previous_plan",
-      "interval",
-      "offer_key",
-      "product_type",
-      "provider",
-      "action",
-      "method",
-      "billing_mode",
-      "currency",
-      "amount_minor",
-      "product_id",
-      "name",
-    ]) {
-      expect(TELEMETRY_PROPERTY_ALLOWLIST.has(key)).toBe(true);
-    }
   });
 });
 

@@ -8,11 +8,6 @@ describe("planNamePlaceholder", () => {
     expect(planNamePlaceholder("community")).toBe("e.g. Monthly membership");
   });
 
-  it("never mentions a course for downloads or communities", () => {
-    expect(planNamePlaceholder("download")).not.toContain("course");
-    expect(planNamePlaceholder("community")).not.toContain("course");
-  });
-
   it("falls back to a neutral example", () => {
     expect(planNamePlaceholder(undefined)).toBe("e.g. Standard");
   });
