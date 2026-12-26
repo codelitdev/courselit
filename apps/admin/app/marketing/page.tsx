@@ -65,7 +65,11 @@ import {
   MARKETING_PREVIEW_CONTEXT,
 } from "@/lib/email-editor-blocks";
 import { hasSchoolPermission } from "@/lib/school-permissions";
-import { sequenceDeleteDescription } from "@/lib/sequence-delete";
+import {
+  deleteSequence,
+  sequenceDeleteDescription,
+  sequenceDeleteErrorMessage,
+} from "@/lib/sequence-delete";
 import { BUILTIN_SYSTEM_TEMPLATES } from "@/lib/system-email-templates";
 
 type School = {
@@ -798,16 +802,30 @@ export default function MailsPage() {
     setDeletingSequence(true);
     setSequenceDeleteError(null);
     try {
-      const response = await fetch(
-        `/api/v1/school/mails/sequences/${encodeURIComponent(sequenceId)}`,
-        {
-          method: "DELETE",
-          credentials: "include",
-          headers: { "x-school-id": school.id },
-        },
+      const { response, paused } = await deleteSequence(
+        (method, path) =>
+          fetch(`/api/v1/school/mails/sequences/${path}`, {
+            method,
+            credentials: "include",
+            headers: { "x-school-id": school.id },
+          }),
+        sequenceId,
+        sequenceToDelete.status,
       );
       if (!response.ok) {
-        throw new Error(await getResponseError(response, "Unable to delete sequence."));
+        if (paused) {
+          // It isn't deleted, but it no longer sends: show that in the list.
+          const showPaused = (item: SequenceItem): SequenceItem => ({
+            ...item,
+            status: "paused",
+          });
+          setSequences((prev) =>
+            prev.map((s) => ((s.sequenceId || s.id) === sequenceId ? showPaused(s) : s)),
+          );
+          setSequenceToDelete((item) => item && showPaused(item));
+        }
+        const reason = await getResponseError(response, "Unable to delete sequence.");
+        throw new Error(sequenceDeleteErrorMessage(reason));
       }
       setSequences((prev) => prev.filter((s) => (s.sequenceId || s.id) !== sequenceId));
       setListTotal((total) => Math.max(0, total - 1));
