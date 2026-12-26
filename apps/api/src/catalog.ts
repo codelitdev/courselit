@@ -509,6 +509,9 @@ async function transactionResult<T>(
   }
 }
 
+/** A relative schedule waits at least one day. */
+const MIN_DRIP_DELAY_SECONDS = 86_400;
+
 function normalizeSectionDrip(
   input: SectionDripInput,
   existing?: Pick<
@@ -531,6 +534,14 @@ function normalizeSectionDrip(
     ? (input.dripType ?? null)
     : (existing?.dripType ?? null);
   const dripEnabled = input.dripEnabled ?? existing?.dripEnabled ?? false;
+  // Checked only when the schedule changes, so a section saved without a usable
+  // one before still saves other edits, such as its title.
+  const changesSchedule =
+    explicitType ||
+    input.dripEnabled !== undefined ||
+    input.dripDelaySeconds !== undefined ||
+    input.dripAt !== undefined;
+  if (changesSchedule && dripEnabled && dripType === null) return { ok: false };
 
   // Clearing the release type also clears the values belonging to the old
   // release mode. This keeps PATCH convenient and satisfies the database
@@ -557,6 +568,14 @@ function normalizeSectionDrip(
     (dripType === null && (dripDelaySeconds !== null || dripAt !== null)) ||
     (dripType === "relative-date" && (dripDelaySeconds === null || dripAt !== null)) ||
     (dripType === "exact-date" && (dripDelaySeconds !== null || dripAt === null))
+  ) {
+    return { ok: false };
+  }
+  if (
+    changesSchedule &&
+    dripEnabled &&
+    dripType === "relative-date" &&
+    (dripDelaySeconds ?? 0) < MIN_DRIP_DELAY_SECONDS
   ) {
     return { ok: false };
   }
