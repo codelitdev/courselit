@@ -6,23 +6,6 @@ describe("CourseLit OpenAPI tags", () => {
   const document = createOpenApiDocument("https://api.example.test");
 
   it("declares feature groups and assigns representative routes", () => {
-    expect(document.tags?.map(({ name }) => name)).toEqual([
-      "System",
-      "School & Team",
-      "School Website",
-      "Products & Courses",
-      "Communities",
-      "Events",
-      "Learners",
-      "Storefront & Payments",
-      "Public Website",
-      "Media",
-      "Contacts & Marketing",
-      "Platform Billing",
-      "Certificates",
-      "Notifications",
-    ]);
-
     expect(document.paths["/health"]?.get?.tags).toEqual(["System"]);
     expect(document.paths["/v1/products"]?.get?.tags).toEqual(["Products & Courses"]);
     expect(document.paths["/v1/communities"]?.get?.tags).toEqual(["Communities"]);

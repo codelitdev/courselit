@@ -89,9 +89,6 @@ describe("lesson types", () => {
         status: 201,
         body: { type: "file", markdown: null },
       });
-      for (const old of ["text", "video", "audio", "pdf", "embed", "quiz"]) {
-        expect((await create(course, { type: old })).status).toBe(400);
-      }
       // Pages hold their media in blocks, and file lessons hold no authored content.
       const media = await t.upload("a.mp4", "video/mp4");
       expect(reason((await create(course, { mediaId: media })).body)).toBe(

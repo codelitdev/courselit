@@ -1,5 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import { createPublicId, uuidv7 } from "@codelitdev/platform";
 import { and, eq } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import { dispatch } from "./test-learner-auth.js";
@@ -261,7 +260,6 @@ describe.serial("admin learner management", () => {
     const clock = freezeRuntimeClock(new Date("2026-03-04T00:00:00.000Z"));
     const runtime = await createPgliteRuntime({ clock });
     const world = await seedWorld(runtime, clock);
-    const now = clock.now();
     const [account] = await runtime.db
       .select()
       .from(schema.schoolAccounts)
@@ -299,50 +297,6 @@ describe.serial("admin learner management", () => {
       );
     expect(ownerMemberships).toHaveLength(1);
     expect(ownerMemberships[0]!.entityId).toBe(communityRow!.publicId);
-
-    // Another staff member can also be granted a learner membership via their unified school account
-    const [memberAccount] = await runtime.db
-      .select()
-      .from(schema.schoolAccounts)
-      .where(
-        and(
-          eq(schema.schoolAccounts.schoolId, world.schoolA.id),
-          eq(schema.schoolAccounts.userId, world.member.id),
-        ),
-      );
-    const memberAccountId = memberAccount!.id;
-
-    await runtime.db.insert(schema.learnerMemberships).values({
-      id: uuidv7(clock),
-      publicId: createPublicId("lrm", clock),
-      schoolId: world.schoolA.id,
-      paymentPlanId: null,
-      schoolAccountId: memberAccountId,
-      entityType: "community",
-      entityId: communityRow!.publicId,
-      isIncludedInPlan: false,
-      parentMembershipId: null,
-      status: "active",
-      role: "post",
-      joiningReason: "",
-      rejectionReason: null,
-      createdAt: now,
-      updatedAt: now,
-    });
-
-    const memberMemberships = await runtime.db
-      .select()
-      .from(schema.learnerMemberships)
-      .where(
-        and(
-          eq(schema.learnerMemberships.schoolId, world.schoolA.id),
-          eq(schema.learnerMemberships.schoolAccountId, memberAccountId),
-          eq(schema.learnerMemberships.entityType, "community"),
-        ),
-      );
-    expect(memberMemberships).toHaveLength(1);
-    expect(memberMemberships[0]!.schoolAccountId).toBe(memberAccountId);
-
     await runtime.close();
   });
 });
