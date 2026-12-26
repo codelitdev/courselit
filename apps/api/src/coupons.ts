@@ -13,6 +13,7 @@ import type {
   UpdateCouponBody,
 } from "@courselit/api-contract";
 import { currencyExponent, priceDecimals } from "@courselit/api-contract/money";
+import { MAX_AMOUNT_MINOR } from "@courselit/api-contract/payment-maximums";
 import { and, count, desc, eq, inArray, isNotNull, sql, sum } from "drizzle-orm";
 import * as schema from "./db/schema/index.js";
 import type { PaymentProviderName } from "./payments.js";
@@ -641,6 +642,9 @@ async function validateCoupon(
     const step = 10 ** (currencyExponent(currency) - priceDecimals(currency));
     if (value.amountOffMinor % step !== 0) {
       return failure("validation_failed", "coupon_amount_invalid");
+    }
+    if (value.amountOffMinor > MAX_AMOUNT_MINOR) {
+      return failure("validation_failed", "coupon_amount_too_large");
     }
     value.currency = currency;
   }

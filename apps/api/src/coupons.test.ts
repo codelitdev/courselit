@@ -1130,3 +1130,164 @@ describe.serial("discount codes", () => {
     expect(membership?.status).toBe("active");
   });
 });
+
+describe.serial("amounts beyond 32 bits (#1389)", () => {
+  /** Rp30,000,000.00, in the hundredths a two-decimal currency is stored in. */
+  const PRICE = 3_000_000_000;
+
+  async function rupiahSetup() {
+    const env = await setup();
+    const changed = await dispatch(env.runtime, {
+      method: "PATCH",
+      path: `/v1/schools/${env.world.schoolA.publicId}`,
+      headers: env.admin,
+      body: { currency: "IDR" },
+    });
+    expect(changed.status).toBe(200);
+    return env;
+  }
+
+  it("sells, discounts, refunds and reports a Rp30,000,000.00 course", async () => {
+    const env = await rupiahSetup();
+    const target = await createProduct(env, {
+      name: "Bootcamp",
+      type: "onetime",
+      oneTimeAmount: 30_000_000,
+    });
+    const coupon = await createCoupon(env, {
+      code: "EARLY",
+      discountType: "fixed",
+      amountOffMinor: 2_500_000_000,
+    });
+    const full = await buyWithCode(
+      env,
+      target,
+      (await createCoupon(env, { code: "TINY", discountType: "fixed", amountOffMinor: 100 }))
+        .code,
+      "pi_full",
+      { currency: "IDR" },
+    );
+    await buyWithCode(env, target, "EARLY", "pi_early", { currency: "IDR" });
+    expect(env.provider.checkouts.map((input) => input.paymentPlan.amountMinor)).toEqual([
+      PRICE - 100,
+      500_000_000,
+    ]);
+
+    // Amounts come back as numbers, never as strings.
+    const paid = await env.runtime.db.select().from(schema.storefrontPayments);
+    expect(paid.map((payment) => payment.amountMinor).sort((a, b) => a - b)).toEqual([
+      500_000_000,
+      PRICE - 100,
+    ]);
+    const invoices = await env.runtime.db.select().from(schema.storefrontInvoices);
+    expect(invoices.map((invoice) => invoice.amountMinor)).toContain(PRICE - 100);
+    const items = await env.runtime.db.select().from(schema.checkoutItems);
+    expect(items.map((item) => item.listAmountMinor)).toEqual([PRICE, PRICE]);
+    expect((await getCoupon(env, coupon.id)).body).toMatchObject({
+      amountOffMinor: 2_500_000_000,
+      revenueMinor: 500_000_000,
+      discountGivenMinor: 2_500_000_000,
+    });
+
+    const refunded = await paymentEvent(env, "evt-part", "payment.partially_refunded", {
+      payment_id: "pi_full",
+      amount: PRICE - 100,
+      refunded_amount: 2_200_000_000,
+      currency: "IDR",
+      metadata: { courselit_checkout_id: full.checkoutId },
+    });
+    expect(refunded.status).toBe(200);
+    const report = await dispatch(env.runtime, {
+      method: "GET",
+      path: `/v1/products/${target.productId}/analytics?range=7d`,
+      headers: env.admin,
+    });
+    expect(report.status).toBe(200);
+    const total = PRICE - 100 - 2_200_000_000 + 500_000_000;
+    expect(JSON.stringify(report.body)).toContain(`"amountMinor":${total}`);
+
+    const refund = await paymentEvent(env, "evt-all", "payment.refunded", {
+      payment_id: "pi_full",
+      amount: PRICE - 100,
+      refunded_amount: PRICE - 100,
+      currency: "IDR",
+      metadata: { courselit_checkout_id: full.checkoutId },
+    });
+    expect(refund.status).toBe(200);
+    const [payment] = await env.runtime.db
+      .select()
+      .from(schema.storefrontPayments)
+      .where(eq(schema.storefrontPayments.amountMinor, PRICE - 100));
+    expect(payment).toMatchObject({
+      status: "refunded",
+      refundedAmountMinor: PRICE - 100,
+    });
+  });
+
+  it("sells a community plan at that price and counts it", async () => {
+    const env = await rupiahSetup();
+    const [community] = await env.runtime.db
+      .update(schema.communities)
+      .set({ enabled: true })
+      .where(eq(schema.communities.schoolId, env.world.schoolA.id))
+      .returning();
+    const plan = await dispatch(env.runtime, {
+      method: "POST",
+      path: `/v1/communities/${community!.publicId}/plans`,
+      headers: env.admin,
+      body: {
+        name: "Cohort",
+        type: "subscription",
+        subscriptionMonthlyAmount: 30_000_000,
+        billingInterval: "month",
+      },
+    });
+    expect(plan.status).toBe(201);
+    expect(plan.body).toMatchObject({ amountMinor: PRICE });
+    const buyer = await learner(env);
+    const checkout = await dispatch(env.runtime, {
+      method: "POST",
+      path: `/v1/learner/communities/${community!.publicId}/checkout`,
+      headers: { ...buyer, "idempotency-key": "rupiah-join" },
+      body: {
+        planId: (plan.body as { id: string }).id,
+        returnUrl: "http://localhost:3000/checkout",
+      },
+    });
+    expect(checkout.status).toBe(201);
+    const paid = await pay(env, "evt-cohort", {
+      payment_id: "pi_cohort",
+      subscription_id: "sub_cohort",
+      amount: PRICE,
+      currency: "IDR",
+      metadata: { courselit_community_checkout_id: (checkout.body as { id: string }).id },
+    });
+    expect(paid.status).toBe(200);
+    const [payment] = await env.runtime.db.select().from(schema.communityPayments);
+    expect(payment).toMatchObject({ amountMinor: PRICE, status: "succeeded" });
+    const report = await dispatch(env.runtime, {
+      method: "GET",
+      path: `/v1/communities/${community!.publicId}/analytics?range=7d`,
+      headers: env.admin,
+    });
+    expect(report.body).toMatchObject({
+      revenue: { amountMinor: PRICE },
+      mrr: { amountMinor: PRICE },
+    });
+  });
+
+  it("refuses a fixed discount above the limit, and stores one at it", async () => {
+    const env = await rupiahSetup();
+    const add = (code: string, amountOffMinor: number) =>
+      dispatch(env.runtime, {
+        method: "POST",
+        path: "/v1/coupons",
+        headers: env.admin,
+        body: { code, discountType: "fixed", amountOffMinor },
+      });
+    expect((await add("MOST", 999_999_999_999)).status).toBe(201);
+    const refused = await add("MORE", 1_000_000_000_000);
+    expect(refused.status).toBe(400);
+    expect(refused.body).toMatchObject({ details: { reason: "coupon_amount_too_large" } });
+  });
+});

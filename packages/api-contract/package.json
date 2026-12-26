@@ -64,6 +64,10 @@
       "types": "./src/time-zones.ts",
       "import": "./src/time-zones.ts"
     },
+    "./payment-maximums": {
+      "types": "./src/payment-maximums.ts",
+      "import": "./src/payment-maximums.ts"
+    },
     "./payment-minimums": {
       "types": "./src/payment-minimums.ts",
       "import": "./src/payment-minimums.ts"

@@ -1,0 +1,24 @@
+ALTER TABLE "checkout_items" ALTER COLUMN "list_amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "checkout_items" ALTER COLUMN "amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "checkout_items" ALTER COLUMN "discount_amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "checkout_offers" ALTER COLUMN "special_amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "community_checkout_attempts" ALTER COLUMN "amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "community_checkout_attempts" ALTER COLUMN "subtotal_amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "community_checkout_attempts" ALTER COLUMN "discount_amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "community_invoices" ALTER COLUMN "amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "community_invoices" ALTER COLUMN "discount_amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "community_payments" ALTER COLUMN "amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "community_payments" ALTER COLUMN "refunded_amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "community_payments" ALTER COLUMN "discount_amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "coupon_redemptions" ALTER COLUMN "amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "coupon_redemptions" ALTER COLUMN "discount_amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "coupons" ALTER COLUMN "amount_off_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "storefront_checkout_attempts" ALTER COLUMN "amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "storefront_checkout_attempts" ALTER COLUMN "subtotal_amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "storefront_checkout_attempts" ALTER COLUMN "discount_amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "storefront_invoices" ALTER COLUMN "amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "storefront_invoices" ALTER COLUMN "discount_amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "storefront_payments" ALTER COLUMN "amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "storefront_payments" ALTER COLUMN "refunded_amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "storefront_payments" ALTER COLUMN "discount_amount_minor" SET DATA TYPE bigint;--> statement-breakpoint
+ALTER TABLE "storefront_plans" ALTER COLUMN "amount_minor" SET DATA TYPE bigint;

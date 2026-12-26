@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   index,
@@ -27,9 +28,9 @@ export function checkoutDiscountColumns() {
     couponId: uuid("coupon_id").references(() => coupons.id, { onDelete: "set null" }),
     /** The code as the learner used it; kept after the code is deleted. */
     couponCode: text("coupon_code"),
-    subtotalAmountMinor: integer("subtotal_amount_minor"),
+    subtotalAmountMinor: bigint("subtotal_amount_minor", { mode: "number" }),
     /** Taken off each discounted payment. */
-    discountAmountMinor: integer("discount_amount_minor").notNull().default(0),
+    discountAmountMinor: bigint("discount_amount_minor", { mode: "number" }).notNull().default(0),
     /** How many payments are discounted; null when every payment is. */
     discountedPayments: integer("discounted_payments"),
   };
@@ -73,7 +74,7 @@ export function subscriptionTrialColumns() {
 export function paymentDiscountColumns() {
   return {
     couponCode: text("coupon_code"),
-    discountAmountMinor: integer("discount_amount_minor").notNull().default(0),
+    discountAmountMinor: bigint("discount_amount_minor", { mode: "number" }).notNull().default(0),
   };
 }
 
@@ -113,7 +114,7 @@ export const storefrontPlans = pgTable(
     subscriptionYearlyAmount: numeric("subscription_yearly_amount", {
       mode: "number",
     }),
-    amountMinor: integer("amount_minor").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
     billingInterval: text("billing_interval").$type<"month" | "year" | null>(),
     installmentCount: integer("installment_count"),
     /** A free trial before the first charge; subscription plans only. */
@@ -232,7 +233,7 @@ export const storefrontCheckoutAttempts = pgTable(
       .notNull()
       .default("pending"),
     currency: text("currency").notNull(),
-    amountMinor: integer("amount_minor").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
     ...checkoutDiscountColumns(),
     ...checkoutTrialColumns(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
@@ -331,9 +332,9 @@ export const storefrontPayments = pgTable(
       .$type<"succeeded" | "failed" | "refunded" | "disputed">()
       .notNull(),
     currency: text("currency").notNull(),
-    amountMinor: integer("amount_minor").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
     /** Money given back so far; a partial refund keeps the payment succeeded. */
-    refundedAmountMinor: integer("refunded_amount_minor").notNull().default(0),
+    refundedAmountMinor: bigint("refunded_amount_minor", { mode: "number" }).notNull().default(0),
     ...paymentDiscountColumns(),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
@@ -361,7 +362,7 @@ export const storefrontInvoices = pgTable(
     providerInvoiceId: text("provider_invoice_id"),
     status: text("status").$type<"pending" | "paid" | "refunded" | "void">().notNull(),
     currency: text("currency").notNull(),
-    amountMinor: integer("amount_minor").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
     ...paymentDiscountColumns(),
     pdfUrl: text("pdf_url"),
     hostedInvoiceUrl: text("hosted_invoice_url"),

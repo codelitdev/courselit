@@ -18,6 +18,17 @@ describe("planPriceErrorMessage", () => {
     );
   });
 
+  it("names the highest price that can be charged", () => {
+    expect(
+      planPriceErrorMessage({
+        reason: "amount_above_maximum",
+        maximumAmountMinor: 99_999_999,
+        currency: "USD",
+      }),
+    ).toContain("999,999.99");
+    expect(planPriceErrorMessage({ reason: "amount_above_maximum" })).toContain("too high");
+  });
+
   it("leaves other refusals to the caller", () => {
     expect(planPriceErrorMessage({ reason: "invalid_plan_shape" })).toBeNull();
     expect(planPriceErrorMessage(null)).toBeNull();

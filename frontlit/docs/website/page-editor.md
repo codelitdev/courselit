@@ -70,7 +70,7 @@ Click **Edit SEO settings** to control how the page appears in search results an
 - The **Page title**.
 - A short summary of the page, used as its description.
 - A **Social card image**, shown when the page is shared on social networks.
-- **Search engine visibility**, which controls whether search engines may list the page.
+- **Search engine visibility**, which controls whether search engines may list the page. It has no effect on the sales page of a product set to [**Only people with the link**](/docs/products/publish-and-visibility#choose-who-can-find-it), which search engines are always told not to list.
 
 Like all other edits, these are saved to your draft and go live when you publish.
 

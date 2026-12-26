@@ -1,4 +1,5 @@
 import { majorToMinor, minorToMajor } from "@courselit/api-contract/money";
+import { MAX_AMOUNT_MINOR } from "@courselit/api-contract/payment-maximums";
 
 export type CouponState = "active" | "scheduled" | "expired" | "used_up" | "disabled";
 export type CouponDuration = "once" | "repeating" | "forever";
@@ -166,7 +167,9 @@ export function formToBody(
     }
   } else {
     amountOffMinor = majorToMinor(Number(form.amountOff), currency);
-    if (!form.amountOff.trim() || amountOffMinor === null || amountOffMinor <= 0) {
+    if (Number(form.amountOff) > 0 && (amountOffMinor ?? Infinity) > MAX_AMOUNT_MINOR) {
+      errors.value = API_ERRORS.coupon_amount_too_large!;
+    } else if (!form.amountOff.trim() || amountOffMinor === null || amountOffMinor <= 0) {
       errors.value = "Enter the amount to take off.";
     }
   }
@@ -226,6 +229,7 @@ export function formToBody(
 const API_ERRORS: Record<string, string> = {
   coupon_code_taken: "Another code already uses this name.",
   coupon_amount_invalid: "This amount can't be charged in your currency.",
+  coupon_amount_too_large: "This amount is too large. Enter a smaller one.",
   coupon_targets_required: "Choose at least one product, community or plan.",
   coupon_product_not_found: "One of the chosen products no longer exists.",
   coupon_community_not_found: "One of the chosen communities no longer exists.",

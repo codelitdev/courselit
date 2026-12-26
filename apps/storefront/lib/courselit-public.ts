@@ -176,6 +176,8 @@ export interface PublicProductSummary {
   title: string;
   description: string;
   kind: "course" | "download";
+  /** `unlisted`: only people with the link should find it. */
+  privacy: "public" | "unlisted";
 }
 
 export interface PublicProductDetail extends PublicProductSummary {
