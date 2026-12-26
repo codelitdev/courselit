@@ -49,7 +49,7 @@ What the call does.
 - If the email address has no learner account in this school, CourseLit creates one. The person can then sign in on the school website with their email address and a code, and see the product.
 - If the person already has access, the call succeeds again and returns the existing membership. It never creates a second one.
 - The learner gets an email telling them they have access, but only the first time access is granted.
-- The membership has no payment plan and nothing is charged. It is a free grant.
+- Nothing is charged. If the product has a free plan, `paymentPlanId` is that plan's ID. Otherwise it is `null`.
 
 If the product does not exist in the school or is still a draft, the call fails with `404` and the code `not_found`. Publish it first, see [Create and publish a course](/docs/developers/create-and-publish-a-course).
 
@@ -77,7 +77,7 @@ curl -X POST "$COURSELIT_API_URL/v1/products/$PRODUCT_ID/customers/$CUSTOMER_ID/
 
 ```json
 {
-  "customerId": "sca_0190c0de0000700080000000000000a4",
+  "customerId": "cnt_0190c0de0000700080000000000000a4",
   "membershipStatus": "expired",
   "subscription": null
 }

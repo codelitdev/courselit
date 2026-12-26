@@ -19,7 +19,7 @@ Every operation that acts on a school lives under the `/v1` path of the API host
 | CourseLit's hosted service | `https://api.courselit.app` |
 | A self-hosted deployment | The value of `PUBLIC_API_URL` that your operator configured, see [Self-hosting](/docs/self-hosting) |
 
-Requests and responses are JSON. Send `Content-Type: application/json` on requests with a body. The API rejects JSON bodies larger than 32 KB.
+Requests and responses are JSON. Send `Content-Type: application/json` on requests with a body. The API rejects JSON bodies larger than 128 KB with status `413`.
 
 The service also answers three unversioned paths without credentials.
 

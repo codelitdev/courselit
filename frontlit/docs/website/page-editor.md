@@ -43,6 +43,8 @@ Move your pointer over a block in the page to see its tools:
 
 Every change you make is saved to your draft straight away. You don't need to click a save button. The status shows **Published · changes** on a live page, or **Draft** on a page that has never been published.
 
+A page can hold about 128 KB of text and settings, which is far more than most pages need. Images and videos don't count, because the page only links to them. If a very long page stops saving, split it into two.
+
 ## Publish your changes
 
 When the page looks right, click **Publish changes**. The message **Page published.** appears and visitors see the new version within about a minute. See [How quickly changes appear](/docs/website#how-quickly-changes-appear). The button stays disabled when there is nothing new to publish.

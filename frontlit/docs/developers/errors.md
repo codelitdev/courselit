@@ -33,7 +33,7 @@ When a request fails, the API returns a non-2xx HTTP status and a JSON body in o
 | `forbidden` | 403 | The credential lacks the permission, or is not allowed on this operation, or the action is otherwise not permitted. |
 | `not_found` | 404 | The resource does not exist in this school. A resource that belongs to another school also returns this. |
 | `conflict` | 409 | The request conflicts with current state, such as a slug that is already taken. |
-| `validation_failed` | 400 | The request body, query or a business rule is invalid. |
+| `validation_failed` | 400 | The request body, query or a business rule is invalid. A body that is too large returns this code with the status 413. |
 | `rate_limited` | 429 | Too many requests. See [Rate limits and retries](/docs/developers/rate-limits-and-retries). |
 | `internal_error` | 500 | Something went wrong on the server. Retry later, and report it with the request ID. |
 
@@ -50,6 +50,9 @@ A few reasons you are likely to meet while following the guides.
 | `invalid_plan_shape` | 400 `validation_failed` | The plan fields do not fit its type, for example an amount on a free plan. |
 | `api_key_limit_reached` | 409 `conflict` | The school already has 50 active API keys. |
 | `credential_not_allowed` | 403 `forbidden` | The operation does not accept this kind of credential, for example an API key on payment settings. |
+| `school_read_only` | 403 `forbidden` | The school's trial or plan ended, so it can't be changed until its owner chooses a plan. See [Billing and plan](/docs/settings/billing-and-plan). |
+| `plan_required` | 403 `forbidden` | The school's plan doesn't include this feature, for example SCORM lessons or the audit log. |
+| `body_too_large` | 413 `validation_failed` | The request body is larger than 128 KB. |
 | `lesson_locked` | 403 `forbidden` | A learner tried to complete a lesson that is still locked by a drip schedule. `details.availableAt` says when it opens. |
 | `confirmation` set to `required` | 403 `forbidden` | An MCP tool needs `confirm: true`. See [MCP tools](/docs/developers/mcp-tools). |
 
@@ -57,7 +60,7 @@ Treat `reason` values as hints for people and logs. New reasons can appear, so h
 
 ## Validation errors
 
-Bodies that do not match the operation's schema return `400` with the code `validation_failed`. The response does not list individual fields. Check the request against the operation in the API reference. Malformed JSON and bodies larger than 32 KB are also rejected.
+Bodies that do not match the operation's schema return `400` with the code `validation_failed`. The response does not list individual fields. Check the request against the operation in the API reference. Malformed JSON is rejected the same way. A body larger than 128 KB returns `413` with `details.reason` set to `body_too_large`.
 
 ## Request IDs
 

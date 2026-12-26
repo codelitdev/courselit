@@ -240,7 +240,7 @@ export const OPERATION_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Creates a short-lived link that lets someone preview an unpublished product as a learner would see it.",
 
   // Course content
-  listSections: "Lists a product's sections in order, with the lessons in each.",
+  listSections: "Lists a product's sections in order, without their lessons. Use get_product to read the lessons.",
   createSection: "Adds a section to a product.",
   updateSection: "Renames a section or changes its settings.",
   deleteSection: "Deletes a section and its lessons. Confirm with the user first.",

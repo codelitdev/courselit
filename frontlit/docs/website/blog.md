@@ -44,6 +44,8 @@ The blog editor opens right away. Type the title, a short description and the bo
 
 The editor shows the **Blog title** and a short description above the body, then a rich-text area that starts with the hint "Start writing…". Your work is saved to the draft automatically a moment after you stop typing, and the top bar shows **Saving…** and then **Saved just now** or how long ago it was saved.
 
+A post can hold about 128 KB of text and formatting. Images don't count. If a very long post stops saving, split it into two.
+
 The short description you type under the title is the post's excerpt. It also shows in **Document settings**.
 
 ## Document settings
