@@ -260,6 +260,13 @@
       "when": 1798265411040,
       "tag": "0036_wide_money_amounts",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798266451449,
+      "tag": "0037_trials_need_a_card",
+      "breakpoints": true
     }
   ]
 }
